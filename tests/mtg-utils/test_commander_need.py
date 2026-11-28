@@ -935,6 +935,18 @@ def test_a_death_watcher_is_fed_by_repeatable_links_and_bodies():
     assert _supply(need, "Clone") == "weak"
 
 
+def test_a_wait_that_asks_more_of_the_creature_takes_no_body():
+    # The Swarmlord: "Whenever a creature you control with a counter on it
+    # dies, draw a card." A link that kills a creature of yours can kill one
+    # with a counter; a token maker's token and a card that sacrifices itself
+    # are not known to have one, so neither is a body for it.
+    need = _need("The Swarmlord", "creatures that dies")
+    assert not need.keys
+    assert _supply(need, "Viscera Seer") == "supplies"
+    assert _supply(need, "Raise the Alarm") == "nothing"
+    assert _supply(need, "Sakura-Tribe Elder") == "weak"
+
+
 def test_a_death_needs_breadth_is_judged_on_its_sure_suppliers():
     # The broad line asks how much of the pool is the plan. A death need's page
     # also holds every body and pinger; its plan is the links that always kill,
@@ -1060,15 +1072,18 @@ def test_an_edict_feeds_the_side_that_sacrifices():
 def test_two_death_triggers_of_one_commander_are_two_needs():
     # The Scorpion God watches "a creature with a -1/-1 counter on it dies"
     # and its own death. Needs are told apart by label, so each wait keeps its
-    # own: a token of yours is a body for the first and nothing to the second.
+    # own: an opponent's forced sacrifice feeds the first (weakly: once) and
+    # not the second, which only a kill of your own creature feeds. A token is a body
+    # for neither: the first asks for a counter on the creature
+    # (``DeathWait.narrowed``), the second for the commander itself.
     labels = _labels(_needs("The Scorpion God"))
     assert {"creatures that dies", "the commander dying"} <= set(labels)
-    assert _supply(
-        _need("The Scorpion God", "creatures that dies"), "Raise the Alarm"
-    ) == ("supplies")
-    assert _supply(
-        _need("The Scorpion God", "the commander dying"), "Raise the Alarm"
-    ) == ("nothing")
+    first = _need("The Scorpion God", "creatures that dies")
+    second = _need("The Scorpion God", "the commander dying")
+    assert _supply(first, "Cruel Edict") == "weak"
+    assert _supply(second, "Cruel Edict") == "nothing"
+    assert _supply(first, "Raise the Alarm") == "nothing"
+    assert _supply(second, "Raise the Alarm") == "nothing"
 
 
 #: Cards that feed a death need nothing: the rest of a pool.

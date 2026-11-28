@@ -120,6 +120,10 @@ def _death_rung(
             # watches: Sakura-Tribe Elder is no Elemental (Ashling, the
             # Limitless's "Whenever you sacrifice a nontoken Elemental").
             return None
+        if wait.narrowed:
+            # The card dies, and the wait asks more of the creature than the
+            # read knows of the card ("with a counter on it" — The Swarmlord).
+            return 2
         return 0 if link.certain and wait.whose in ("yours", "any") else 2
     if not link.repeatable:
         return 2

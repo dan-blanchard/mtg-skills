@@ -494,6 +494,12 @@ class DeathWait:
     #: ``True`` when it watches only tokens ("Whenever a creature token dies"),
     #: ``False`` when only nontokens, ``None`` either.
     tokens: bool | None = None
+    #: What else the watched creature has to be, as the filter's own predicate
+    #: tags ("a creature you control with a counter on it": ``Counters`` — The
+    #: Swarmlord). A link kills a creature; whether that creature meets these
+    #: is not a fact of the link, so a body made to die (a token, the card
+    #: itself) is no supplier of a narrowed wait.
+    narrowed: tuple[str, ...] = ()
 
 
 def _death_link(
@@ -929,6 +935,9 @@ def unit_death_waits(tree: ConceptTree, unit: AbilityUnit) -> list[DeathWait]:
                 *_wait_scope(tree, valid, unit),
                 subtypes=filter_subtypes(valid),
                 tokens=_watches_tokens(valid),
+                narrowed=tuple(
+                    sorted(set(filter_predicates(valid)) - _READ_WAIT_PREDICATES)
+                ),
             )
         )
     return waits
@@ -938,6 +947,14 @@ def death_waits(tree: ConceptTree) -> list[DeathWait]:
     """Every trigger of the card that waits for a creature dying, or for a
     sacrifice (:func:`unit_death_waits`)."""
     return [wait for unit in tree.units for wait in unit_death_waits(tree, unit)]
+
+
+#: The predicates of a watched filter the wait's other facts already carry:
+#: ``another``, ``tokens``, the attached host (``_wait_scope``), and ownership
+#: (a creature you control is, but for a stolen one, a creature you own).
+_READ_WAIT_PREDICATES: frozenset[str] = frozenset(
+    {"Another", "Token", "NonToken", "Owned", "EquippedBy", "EnchantedBy"}
+)
 
 
 def _watches_tokens(valid: object) -> bool | None:

@@ -803,7 +803,13 @@ def _death_need(event: str, waits: Sequence[DeathWait], desc: str) -> Need:
     # watches nontoken ones ("Whenever you sacrifice a nontoken Elemental" —
     # Ashling, the Limitless: the token makers feed nothing; the links do).
     fodder: frozenset[str] = frozenset()
-    if any(w.whose in ("yours", "any") and w.tokens is not False for w in waits):
+    # Nor is a token a body for a wait that asks more of the creature ("with a
+    # counter on it" — The Swarmlord): a token maker's token is not known to
+    # meet it.
+    if any(
+        w.whose in ("yours", "any") and w.tokens is not False and not w.narrowed
+        for w in waits
+    ):
         fodder = _TYPE_TOKEN_KEYS["creature"]
     # Whose creature the wait watches is part of the need's name: a commander
     # with two death triggers (Vincent Valentine: "a creature an opponent
