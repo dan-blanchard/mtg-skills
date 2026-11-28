@@ -72,6 +72,11 @@ class Need:
     strength: Callable[[dict], tuple[int, ...]] | None = field(
         default=None, compare=False
     )
+    #: The suppliers the broad line is judged on (:func:`is_broad`), where a
+    #: need's page is ordered by ``strength`` and its strongest group is the
+    #: plan: a death need's sure, repeatable killers, not every body and pinger
+    #: that also feeds it. ``None``: every supplier counts.
+    breadth: Callable[[dict], bool] | None = field(default=None, compare=False)
 
     @property
     def empty(self) -> bool:
@@ -153,7 +158,11 @@ def need_pool_share(need: Need, pool: Sequence[Mapping]) -> float:
     key = (need.kind, need.label, need.idents, need.keys, need.types, len(pool))
     hit = _SHARE_MEMO.get(key)
     if hit is None:
-        hit = sum(1 for c in pool if satisfies(c, need)) / max(1, len(pool))
+        hit = sum(
+            1
+            for c in pool
+            if satisfies(c, need) and (need.breadth is None or need.breadth(dict(c)))
+        ) / max(1, len(pool))
         _SHARE_MEMO[key] = hit
     return hit
 

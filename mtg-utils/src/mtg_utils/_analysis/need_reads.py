@@ -70,20 +70,37 @@ _DEATH_FEED_KEYS: frozenset[str] = frozenset(
 _OWN_WAITS = frozenset({"yours", "self"})
 
 
+def _aimed(link: DeathLink, wait: DeathWait) -> bool:
+    """Whether the link kills a creature of yours only by being aimed at it:
+    the wait needs your own creature to die, and the link takes one creature of
+    either side ("destroy target creature"). A sacrifice is not aimed (CR
+    701.21a: a player sacrifices what they control), nor is a link that reaches
+    every creature."""
+    return (
+        wait.whose in _OWN_WAITS
+        and link.whose == "either"
+        and link.reach == "one"
+        and link.route != "sacrifice"
+    )
+
+
 def _death_rung(
     link: DeathLink, wait: DeathWait, own_types: Collection[str]
 ) -> int | None:
     """How well ``link`` feeds ``wait``: ``0`` a supplier the plan can run on,
     ``1`` a repeatable link that is no such supplier, ``2`` a one-shot one,
     ``None`` no feed at all (``links.deaths.feeds``). Every line is a
-    condition on the link's facts, the lane's own, no rule's:
+    condition on the link's facts, the lane's own, no rule's (Dan's rulings,
+    2026-11-28; they stand until a computed impact number replaces them):
 
-    * a supplier kills for certain and repeatably. A link that kills only when
-      a number is big enough (a pinger's one damage, CR 704.5g) is not one;
-    * where a creature of yours has to die, a link you would have to aim at
-      your own creature ("destroy target creature", every tap) is not one
-      either. A sacrifice is (CR 701.21a: a player sacrifices what they
-      control), and so is a link that reaches every creature;
+    * a supplier is repeatable. Damage, a fight and a toughness reduction kill
+      often enough to be one, though each needs a big enough number (CR
+      704.5g / 704.5f), and toughness reduction is one of the few kills that
+      get past indestructible (``DeathLink.past_indestructible``); so is a link
+      you would have to aim at your own creature. :func:`death_strength`
+      orders them after the links that always kill and need no aiming;
+    * a copy that meets the legend rule (CR 704.5j) is not one: it kills only a
+      legendary creature of yours that you chose to copy;
     * a card that kills itself for certain is a body that needs no outlet: one
       death, like a token maker's token, so it sits with the suppliers where
       the wait watches your creatures (the old feed table held these cards as
@@ -106,23 +123,23 @@ def _death_rung(
         return 0 if link.certain and wait.whose in ("yours", "any") else 2
     if not link.repeatable:
         return 2
-    aimed = (
-        wait.whose in _OWN_WAITS
-        and link.whose == "either"
-        and link.reach == "one"
-        and link.route != "sacrifice"
-    )
-    return 0 if link.certain and not aimed else 1
+    return 1 if link.route == "legend" else 0
 
 
-def _death_rungs(waits: Sequence[DeathWait], card: dict) -> list[tuple[int, DeathLink]]:
+def _death_places(
+    waits: Sequence[DeathWait], card: dict
+) -> list[tuple[int, DeathLink, DeathWait]]:
     own_types = _type_words(card)
     return [
-        (rung, link)
+        (rung, link, wait)
         for link in card_death_links(card)
         for wait in waits
         if (rung := _death_rung(link, wait, own_types)) is not None
     ]
+
+
+def _death_rungs(waits: Sequence[DeathWait], card: dict) -> list[tuple[int, DeathLink]]:
+    return [(rung, link) for rung, link, _wait in _death_places(waits, card)]
 
 
 def supplies_deaths(waits: Sequence[DeathWait], card: dict) -> bool:
@@ -134,10 +151,22 @@ def supplies_deaths(waits: Sequence[DeathWait], card: dict) -> bool:
 
 def supplies_one_death(waits: Sequence[DeathWait], card: dict) -> bool:
     """Whether ``card`` can make a creature ``waits`` watch die, but not as
-    :func:`supplies_deaths` asks: once (a removal spell, a board wipe), only
-    when a number is big enough, or only by aiming at your own creature."""
+    :func:`supplies_deaths` asks: once (a removal spell, a board wipe), or only
+    by the legend rule."""
     rungs = _death_rungs(waits, card)
     return bool(rungs) and all(rung for rung, _link in rungs)
+
+
+def supplies_deaths_surely(waits: Sequence[DeathWait], card: dict) -> bool:
+    """Whether ``card`` is one of the death need's strongest suppliers: a
+    repeatable link that always kills, needs no aiming at your own creature,
+    and kills something other than the card itself. The group a death need's
+    breadth is judged on (``Need.breadth``): bodies, pingers and aimed removal
+    widen the page without making the need an umbrella."""
+    return any(
+        rung == 0 and link.certain and link.whose != "self" and not _aimed(link, wait)
+        for rung, link, wait in _death_places(waits, card)
+    )
 
 
 #: The mana values a death supplier's cost steps at: cheap, middling, dear.
@@ -148,21 +177,23 @@ def death_strength(
     waits: Sequence[DeathWait], bodies: Collection[str], card: dict
 ) -> tuple[int, ...]:
     """Where ``card`` sits on a death need's page, lowest first — the stated
-    order over a link's facts (Dan's decision, 2026-11-28): a repeatable link
-    before a one-shot one (:func:`_death_rung`), a link that reaches every
-    creature before one that reaches one, a cheaper card before a dearer one.
-    A body to kill (a card emitting one of the ``bodies`` keys: a token maker)
-    sits with the suppliers that reach one creature, whatever weaker link it
-    also has: Broken Visage's Spirit token is a body, and its one destroy is a
-    weak link."""
+    order over a link's facts (Dan's decisions, 2026-11-28): a repeatable link
+    before a one-shot one (:func:`_death_rung`), a link that always kills
+    before one that needs a big enough number, a link that needs no aiming
+    before one aimed at your own creature, a link that reaches every creature
+    before one that reaches one, a cheaper card before a dearer one. A body to
+    kill (a card emitting one of the ``bodies`` keys: a token maker) sits with
+    the sure suppliers that reach one creature, whatever weaker link it also
+    has: Broken Visage's Spirit token is a body, and its one destroy is a weak
+    link."""
     cost = sum(float(card.get("cmc") or 0) > step for step in _COST_STEPS)
     places = [
-        (rung, 0 if link.reach == "all" else 1)
-        for rung, link in _death_rungs(waits, card)
+        (rung, int(not link.certain), int(_aimed(link, wait)), int(link.reach != "all"))
+        for rung, link, wait in _death_places(waits, card)
     ]
     if bodies and any(ident_key(i) in bodies for i in _card_idents(card)):
-        places.append((0, 1))
-    return (*min(places, default=(0, 1)), cost)
+        places.append((0, 0, 0, 1))
+    return (*min(places, default=(0, 0, 0, 1)), cost)
 
 
 #: Keys whose emitters let your creatures connect — what a "deals combat damage

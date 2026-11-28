@@ -909,7 +909,7 @@ def _supply(need, name: str) -> str:
     return "weak" if need.weak is not None and need.weak(card) else "nothing"
 
 
-def test_a_death_watcher_is_fed_by_repeatable_certain_links_and_bodies():
+def test_a_death_watcher_is_fed_by_repeatable_links_and_bodies():
     # Meren: "Whenever another creature you control dies". A sacrifice cost
     # you can pay again and again supplies it (CR 701.21a: the creature is put
     # into its owner's graveyard; CR 700.4: that is dying), and so does a body
@@ -923,12 +923,31 @@ def test_a_death_watcher_is_fed_by_repeatable_certain_links_and_bodies():
     assert _supply(need, "Murder") == "weak"
     assert _supply(need, "Wrath of God") == "weak"
     # A repeatable link that kills only when a number is big enough (CR
-    # 704.5g) is weak too: Prodigal Sorcerer's one damage.
-    assert _supply(need, "Prodigal Sorcerer") == "weak"
-    # And so is a destroy you would have to aim at your own creature every
-    # time: Visara the Dreadful's "{T}: Destroy target creature."
-    assert _supply(need, "Visara the Dreadful") == "weak"
+    # 704.5g) supplies it too: damage, fights and toughness reduction are how
+    # creatures are often made to die (Dan's ruling, 2026-11-28). So does a
+    # destroy you would have to aim at your own creature: Visara the Dreadful's
+    # "{T}: Destroy target creature."
+    assert _supply(need, "Prodigal Sorcerer") == "supplies"
+    assert _supply(need, "Visara the Dreadful") == "supplies"
     assert _supply(need, "Serra Angel") == "nothing"
+    # A copy that meets the legend rule (CR 704.5j) is on the page and counts
+    # toward nothing: it kills only a legendary creature you chose to copy.
+    assert _supply(need, "Clone") == "weak"
+
+
+def test_a_death_needs_breadth_is_judged_on_its_sure_suppliers():
+    # The broad line asks how much of the pool is the plan. A death need's page
+    # also holds every body and pinger; its plan is the links that always kill,
+    # again and again, without being aimed at your own creature.
+    need = _need("Meren of Clan Nel Toth", "creatures that dies")
+    assert need.breadth is not None
+    assert need.breadth(test_card("Viscera Seer"))
+    assert need.breadth(test_card("Ashnod's Altar"))
+    assert not need.breadth(test_card("Raise the Alarm"))  # a body
+    assert not need.breadth(test_card("Sakura-Tribe Elder"))  # the card itself
+    assert not need.breadth(test_card("Prodigal Sorcerer"))  # one damage
+    assert not need.breadth(test_card("Visara the Dreadful"))  # aimed
+    assert not need.breadth(test_card("Murder"))  # once
 
 
 def test_a_creature_that_sacrifices_itself_is_a_body_that_needs_no_outlet():
@@ -948,8 +967,9 @@ def test_a_creature_that_sacrifices_itself_is_a_body_that_needs_no_outlet():
 
 
 def test_a_death_needs_page_order_is_read_off_the_links_facts():
-    # Repeatable before one-shot, every creature before one, cheaper before
-    # dearer (Dan's decision, 2026-11-28).
+    # Repeatable before one-shot, a sure kill before one that needs a big
+    # enough number, no aiming before aimed at your own, every creature before
+    # one, cheaper before dearer (Dan's decisions, 2026-11-28).
     need = _need("Meren of Clan Nel Toth", "creatures that dies")
     assert need.strength is not None
     order = sorted(
@@ -957,6 +977,7 @@ def test_a_death_needs_page_order_is_read_off_the_links_facts():
             "Murder",
             "Wrath of God",
             "Prodigal Sorcerer",
+            "Visara the Dreadful",
             "Ashnod's Altar",
             "Viscera Seer",
         ],
@@ -965,6 +986,7 @@ def test_a_death_needs_page_order_is_read_off_the_links_facts():
     assert order == [
         "Viscera Seer",
         "Ashnod's Altar",
+        "Visara the Dreadful",
         "Prodigal Sorcerer",
         "Wrath of God",
         "Murder",
@@ -976,7 +998,7 @@ def test_a_death_needs_page_order_is_read_off_the_links_facts():
         test_card("Viscera Seer")
     )
     assert _supply(need, "Broken Visage") == "supplies"
-    assert need.strength(test_card("Broken Visage"))[:2] == (0, 1)
+    assert need.strength(test_card("Broken Visage"))[:4] == (0, 0, 0, 1)
 
 
 def test_an_opponents_creature_dying_is_fed_by_no_body_of_yours():

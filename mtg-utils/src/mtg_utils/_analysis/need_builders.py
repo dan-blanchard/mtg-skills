@@ -72,6 +72,7 @@ from mtg_utils._analysis.need_reads import (
     _typal_payoff,
     death_strength,
     supplies_deaths,
+    supplies_deaths_surely,
     supplies_one_death,
     typal_payoff_for,
 )
@@ -823,6 +824,7 @@ def _death_need(event: str, waits: Sequence[DeathWait], desc: str) -> Need:
         predicate=partial(supplies_deaths, waits),
         weak=partial(supplies_one_death, waits),
         strength=partial(death_strength, waits, fodder),
+        breadth=partial(supplies_deaths_surely, waits),
     )
 
 

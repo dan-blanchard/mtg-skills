@@ -408,7 +408,10 @@ def need_avenues(
                 tails[i].append(card)
     out: list[tuple[str, int, dict]] = []
     for need, page, tail in zip(needs, pages, tails, strict=True):
-        if not page or is_broad(need, len(page) / max(1, len(nonland_pool))):
+        # The broad line is judged on the need's strongest suppliers where it
+        # names them (``Need.breadth``), on every supplier otherwise.
+        counted = sum(map(need.breadth, page)) if need.breadth else len(page)
+        if not page or is_broad(need, counted / max(1, len(nonland_pool))):
             continue
         have = sum(satisfies(r, need) for r in deck_nonland)
         label = f"{need.label} (commander need)"
