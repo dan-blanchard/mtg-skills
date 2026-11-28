@@ -590,6 +590,11 @@ def _leaves(name: str) -> list[tuple]:
             "Chaos Warp",
             ("move", "either", "one", "effect", "library", "", ("Permanent",)),
         ),
+        # a tuck phase types as a library position, not a zone change
+        (
+            "Excommunicate",
+            ("move", "either", "one", "effect", "library", "", ("Creature",)),
+        ),
         # every creature, to hands
         ("Evacuation", ("move", "either", "all", "effect", "hand", "", ("Creature",))),
         # a permanent that is no creature

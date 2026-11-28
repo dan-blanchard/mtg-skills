@@ -120,10 +120,22 @@ EFFECT_ROUTES: dict[str, tuple[str, str]] = {
 #: The effects that move a permanent off the battlefield without killing it,
 #: read only by the wider "a permanent leaves the battlefield" walk
 #: (:func:`leave_links`): a return to its owner's hand (CR 701.x has no
-#: "bounce"; the move is the instruction itself). tag -> (route, reach).
+#: "bounce"; the move is the instruction itself), or a tuck into its owner's
+#: library ("put target creature on top of its owner's library"). tag ->
+#: (route, reach).
 LEAVE_ROUTES: dict[str, tuple[str, str]] = {
     "Bounce": ("move", "one"),
     "BounceAll": ("move", "all"),
+    "PutAtLibraryPosition": ("move", "one"),
+    "PutOnTopOrBottom": ("move", "one"),
+}
+
+#: Where each of those puts the permanent when the node names no destination.
+_LEAVE_DESTINATIONS: dict[str, str] = {
+    "Bounce": "Hand",
+    "BounceAll": "Hand",
+    "PutAtLibraryPosition": "Library",
+    "PutOnTopOrBottom": "Library",
 }
 
 #: The core types a permanent can have (CR 110.4), plus the filter word for any.
@@ -738,8 +750,7 @@ def _moves_to(
         return "graveyard"
     if not leaves:
         return None
-    if tag_of(node) in LEAVE_ROUTES:
-        destination = destination or "Hand"
+    destination = destination or _LEAVE_DESTINATIONS.get(tag_of(node) or "")
     if origin not in (None, "Battlefield") or destination not in _OFF_BATTLEFIELD:
         return None
     if destination == "Graveyard" or not _names_a_permanent(tree, target):
