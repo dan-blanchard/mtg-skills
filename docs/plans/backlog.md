@@ -20,11 +20,11 @@ phase-rs issue.
 
 **From the cause-graph exploration (2026-11-27, grilled 2026-11-28; `docs/plans/cause-graph-exploration-2026-11-27.md`, results in `~/mtg/tuner-work/cause-graph/`)**
 
-- **The overhaul block: run, with four calls open with Dan** (results in the findings'
-  "Results of the block"). (1) The bands Competitive Brawl is measured against (next entry
-  but one). (2) "A permanent leaves the battlefield" as the next derived family, in place of
-  step 2 below. (3) The three conditions written on death links (ADR-0070). (4) Whether
-  "tuned against the starting deck" becomes a standing reported line; recommended no.
+- **The impact block, in flight** (the findings' "The second round of decisions",
+  2026-11-28). Seven steps: the rules-side check for death links; the interim death pages;
+  Competitive Brawl without role rows; the "leaves the battlefield" read with removal and
+  wipes as strict labels; the impact number; mana, object links and the remaining events;
+  template rows in events. Delete this entry when the block closes.
 - **Derived links: what is left of "a creature dies"** (ADR-0070; step 1, the commander's
   death need, shipped).
   - *Step 2, stopped for Dan.* The family's lanes (`sacrifice_outlets`, `edict_makers`, the

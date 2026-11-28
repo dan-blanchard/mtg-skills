@@ -312,11 +312,60 @@ trigger, mostly their own, fed by blink and bounce. (Then attacks 541, the begin
 472, a spell cast 229. A step needs no cause, and what feeds an attack trigger is a different
 kind of link.)
 
-**Open with Dan.** The bands Competitive Brawl is measured against (recommended: the format's
-own, measured from ladder lists); "a permanent leaves the battlefield" as the next family in
-place of step 2; the three conditions written on death links (ADR-0070); whether "tuned
-against the starting deck" becomes a standing reported line (recommended: no; it took 23
-processor-hours and cannot see one deck's tune).
+## The second round of decisions (grilled with Dan, 2026-11-28)
+
+Dan's aim, restated: a system that relies less on human judgement about which cards fit
+loose categories such as "ramp". Code may grow on the way; the deletion comes at the end.
+
+**Principles.**
+
+- **Membership is the strict rules reading.** A card that deals 1 damage is removal.
+  Relevance never sits inside membership: a past ruling ("repeatable only") becomes a named
+  condition applied only where a count or an offer is made.
+- **Order is computed, not stated.** One impact number per card under a commander: the
+  expected number of the relevant events it causes over a game, from how many objects it
+  reaches, how often it can be used and at what cost, and how surely each event happens. A
+  wipe that kills many once and an outlet that kills one each turn sit on one scale. It
+  replaces the stated order, the supplier / weak split and the breadth line on a need's page.
+- **One read per event hierarchy.** "A permanent leaves the battlefield" records where the
+  permanent went and what it was; "dies", "is exiled", "returns to hand" and the legend rule
+  are slices of it, and a trigger is fed only by links that match what it watches.
+- **Competitive Brawl has no role rows.** It is cEDH on Arena; no swap is made there for
+  being over or under a count of ramp, card draw, interaction or wipes. The land count stays.
+  Ladder lists bear it out: a median of 18 interaction cards against a band of 10 to 12, and
+  ramp from 2 to 23 (`~/mtg/tuner-work/brawl-yardstick/bands/census.md`).
+
+**Build order.**
+
+1. A check on the rules side of the death links (a saved search of the rules for every
+   instruction that moves a permanent from the battlefield to a graveyard, each hit
+   classified), the legend-rule route, and "gets past indestructible" as a link fact.
+2. Death pages until the impact number passes its bar: repeatable damage, fights and
+   toughness reduction count as suppliers, and so does a card aimed at your own creature;
+   order repeatable, certain, unaimed, every creature, cheaper; breadth judged on the
+   strongest group.
+3. Competitive Brawl's role rows dropped; the Brawl yardstick re-run; the other
+   casual-Commander rules brought to Dan as a list with what each was worth.
+4. The "leaves the battlefield" read; removal and board wipes as strict labels over it; the
+   dies lanes as labels.
+5. The impact number, built with 4. Inputs measured from 17Lands and Untapped and stated
+   once; Commander's scaled from two-player data and compared with phase's four-player logs.
+   The commander's own static effects apply first, the rest of the deck second.
+6. Mana (ramp), then object links (a card that is or makes a kind of thing, and a card that
+   counts or needs it: 127 of the 393 signals), then enters, attacks and casts.
+7. Template rows in events (expected removals, expected extra mana per game), printed beside
+   card counts once removal and mana have numbers. The switch waits for Dan.
+
+**Bars.** A label ships when the rules say it is true and every difference from today's lane
+is explained; guide scores are reported and never gate. An impact number changes a tune only
+after it orders cards better than today's blend on one measured check the tuner never reads
+(17Lands within a job, Untapped per commander); where it leads, today's blend only breaks
+near-ties. For the template row, removal is "expected to remove at least one opposing
+permanent over a game".
+
+**Not built, and deferred.** The precon engine trial stays a one-off tool. Counterspells stay
+hand-written until a read of the stack exists. Ramp's definition comes to Dan with a census
+when the mana family starts.
 
 ## Limits
 
