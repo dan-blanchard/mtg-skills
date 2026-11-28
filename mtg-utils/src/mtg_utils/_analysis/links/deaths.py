@@ -25,8 +25,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.lanes._shared import sacrificing_side
+from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
     corrected_scope,
@@ -42,6 +44,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_static_defs,
     list_field,
     negative_pt_field,
+    or_arms,
+    sacrifices_every_match,
     static_affected,
     tag_of,
     trigger_zone_changes,
@@ -80,6 +84,18 @@ ROUTES: dict[str, tuple[str, bool]] = {
     # them, and the rest are put into their owners' graveyards." Only when the
     # copy is of a legendary creature that player controls.
     "legend": ("CR 704.5j + 700.4", False),
+    # Damage to a permanent that is no creature removes counters, and a
+    # state-based action puts the permanent with none left into its owner's
+    # graveyard. Read only by the wider walk (:func:`leave_links`).
+    # 120.3c: "Damage dealt to a planeswalker causes that many loyalty counters
+    # to be removed from that planeswalker." 704.5i: "If a planeswalker has
+    # loyalty 0, it's put into its owner's graveyard."
+    "loyalty": ("CR 120.3c + 704.5i + 700.4", False),
+    # 120.3h: "Damage dealt to a battle causes that many defense counters to be
+    # removed from that battle." 704.5v: "If a battle has defense 0 and it
+    # isn't the source of an ability that has triggered but not yet left the
+    # stack, it's put into its owner's graveyard."
+    "defense": ("CR 120.3h + 704.5v + 700.4", False),
 }
 
 #: The routes indestructible does not stop. 702.12b: "A permanent with
@@ -88,10 +104,28 @@ ROUTES: dict[str, tuple[str, bool]] = {
 #: 701.8b: a permanent "put into its owner's graveyard for any other reason ...
 #: hasn't been 'destroyed'" — a sacrifice (701.21a: "Sacrificing a permanent
 #: doesn't destroy it"), a direct move, toughness 0 (704.5f) and the legend rule
-#: (704.5j) all still put it there. A fight is damage.
+#: (704.5j) all still put it there, and so do loyalty 0 (704.5i) and defense 0
+#: (704.5v). A fight is damage.
 PAST_INDESTRUCTIBLE: frozenset[str] = frozenset(
-    {"sacrifice", "move", "shrink", "legend"}
+    {"sacrifice", "move", "shrink", "legend", "loyalty", "defense"}
 )
+
+#: The routes that only ever kill a creature: lethal damage and toughness 0
+#: are state-based actions on creatures (CR 704.5g, 704.5f), and only
+#: creatures fight (CR 701.14a).
+_CREATURE_ROUTES: frozenset[str] = frozenset({"damage", "fight", "shrink"})
+
+#: The permanent types besides a creature that damage can be dealt to, and the
+#: route by which enough of it puts one into a graveyard.
+DAMAGE_ROUTES: dict[str, str] = {"Planeswalker": "loyalty", "Battle": "defense"}
+
+#: A damage target phase names with a tag of its own, and the noncreature
+#: permanents it can be. CR 115.4: "any target" "may be creatures, players,
+#: planeswalkers, or battles."
+_DAMAGE_TARGET_TAGS: dict[str, tuple[str, ...]] = {
+    "Any": ("Planeswalker", "Battle"),
+    "AttackedPlayerOrPlaneswalker": ("Planeswalker",),
+}
 
 #: phase effect tag -> (route, reach). The reach is the tag's own; an effect
 #: phase types as one object but the recovery stage marks as a population
@@ -110,6 +144,9 @@ EFFECT_ROUTES: dict[str, tuple[str, str]] = {
     "PumpAll": ("shrink", "all"),
     "PutCounter": ("shrink", "one"),
     "PutCounterAll": ("shrink", "all"),
+    # 613.4d: switching power and toughness makes a creature's toughness its
+    # power, so one with power 0 has toughness 0.
+    "SwitchPT": ("shrink", "one"),
     "ChangeZone": ("move", "one"),
     "ChangeZoneAll": ("move", "all"),
     # A copy of a legendary creature you control (:func:`_legend_link`).
@@ -152,10 +189,26 @@ PERMANENT_TYPES: tuple[str, ...] = (
 #: Where a permanent that leaves the battlefield can go, as phase spells it.
 _OFF_BATTLEFIELD: frozenset[str] = frozenset({"Graveyard", "Exile", "Hand", "Library"})
 
+#: An "it": a target that names what an earlier instruction did.
+_IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
+
+#: The effects that hand out abilities (:func:`_conferred_links`).
+_CONFERRING: frozenset[str] = frozenset({"GenericEffect", "Token"})
+
+#: A target that is a filter of its own, not a reference to another object.
+_FILTERS: frozenset[str] = frozenset({"Typed", "Or", "And"})
+
 #: A move's target that points back at something moved earlier: the return
 #: half of a blink, not a new instruction.
 _BACK_REFERENCES: frozenset[str] = frozenset(
-    {"TrackedSet", "ParentTarget", "ExiledBySource"}
+    {
+        "TrackedSet",
+        "ParentTarget",
+        "ParentTargetSlot",
+        "ExiledBySource",
+        "TriggeringSource",
+        "EventTarget",
+    }
 )
 
 #: phase effect tags that can make a creature die but that no route above reads,
@@ -179,10 +232,10 @@ UNREAD_DEATH_EFFECTS: dict[str, str] = {
     "ReproduceEventCounters": "the same kind of counters, -1/-1 among them",
     "BlightEffect": "-1/-1 counters on a creature you control (CR 701.68a)",
     # Toughness set or switched.
-    "SwitchPT": "a 0-power creature's toughness becomes 0 (CR 613.4d)",
     "ExchangeLifeWithStat": "toughness set to a life total (CR 701.12g)",
     # Containers whose contents this read doesn't open.
-    "GenericEffect": "a conferred continuous effect: -N/-N, a granted ability",
+    # Its -N/-N and the abilities it grants are read (:func:`_conferred_links`).
+    "GenericEffect": "a conferred toughness set to a number",
     "ApplyPerpetual": "a perpetual -N/-N (on the battlefield, read as its Pump view)",
     "CreateEmblem": "an emblem's abilities (a known gap)",
     "CreateBoon": "a boon's one-time trigger",
@@ -612,6 +665,8 @@ def _delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
 def _shrinks(tag: str, node: object) -> bool:
     """Whether a pump or a counter lowers toughness: a negative toughness
     (``reads.negative_pt_field``) or a -1/-1 counter."""
+    if tag == "SwitchPT":
+        return True
     if tag in ("Pump", "PumpAll"):
         return isinstance(node, TypedMirrorNode) and negative_pt_field(
             node, "toughness"
@@ -681,31 +736,49 @@ def _link(
     if route == "shrink" and not _shrinks(tag, node):
         return None
     target = getattr(node, "sacrifice_filter", None) or getattr(node, "target", None)
+    if unit is not None and tag_of(target) in _IT:
+        # "Target creature gets +2/+0 … deals 2 damage to that creature"
+        # (Burning Cloak): the object the "it" names, where the chain says.
+        target = named_object(unit, node) or target
     to = "graveyard"
     if route == "move":
         moved = _moves_to(tree, node, target, leaves=leaves)
         if moved is None:
             return None
         to = moved
-    if tag == "ChooseAndSacrificeRest":
-        hit: bool | None = "Creature" in list_field(node, "categories")
-    else:
-        hit = filter_can_name_creature(
-            target, self_is_creature=tree.is_type("Creature")
-        )
-    side = cnode.scope if cnode is not None else ""
-    if hit is None:  # a back-reference, or a filter phase left empty
-        hit = cnode is not None and "Creature" in cnode.subject
-    elif cnode is not None:
+    hit = filter_can_name_creature(target, self_is_creature=tree.is_type("Creature"))
+    if tag == "ChooseAndSacrificeRest" and "Creature" in list_field(node, "categories"):
+        hit = True  # "sacrifices the rest" by card type (Cataclysm)
+    if route == "fight":
+        hit = True  # only creatures fight (CR 701.14a), whatever names them
+    side = ""
+    if tag_of(target) in _FILTERS:
         # The filter names the object; the substrate's scope for one with no
         # controller is a default, not a reading ("target legendary permanent").
-        side = corrected_scope(cnode) or ""
-    types = _named_types(tree, node, target, cnode)
-    if not hit and not (leaves and types and route in ("destroy", "sacrifice", "move")):
+        side = (corrected_scope(cnode) or "") if cnode is not None else ""
+    elif cnode is not None:
+        side = cnode.scope
+    if hit is None:  # a back-reference, or a filter that can't say
+        hit = cnode is not None and "Creature" in cnode.subject
+    if route in _CREATURE_ROUTES:
+        types: tuple[str, ...] = ("Creature",)
+    else:
+        types = _named_types(tree, node, target, cnode)
+        if hit and not types:
+            types = ("Creature",)  # a creature type alone ("target Rebel")
+    # CR 701.8a, 701.21a: only a permanent is destroyed or sacrificed, so an
+    # "it" or "those" a wider link can't type still names one ("Destroy each
+    # creature chosen this way" — Call to the Void).
+    untyped_permanent = route in ("destroy", "sacrifice") and (
+        tag_of(target) in _BACK_REFERENCES
+    )
+    if not hit and not (
+        leaves and (types or untyped_permanent) and route not in _CREATURE_ROUTES
+    ):
         # No creature: a death link names one, and so do damage, a fight and a
-        # toughness reduction; a wider link needs a permanent type to name.
+        # toughness reduction; a wider link needs a permanent to name.
         return None
-    if reach == "one" and acts_on_a_group(node, unit):
+    if reach == "one" and (acts_on_a_group(node, unit) or sacrifices_every_match(node)):
         reach = "all"
     if tag_of(target) == "SelfRef":
         whose = "self"
@@ -735,6 +808,44 @@ def _link(
     )
 
 
+def _counter_damage_links(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    role: str,
+    *,
+    delivery: str,
+    repeatable: bool,
+    unit: AbilityUnit | None = None,
+) -> Iterator[DeathLink]:
+    """The wider walk's links for damage that can be dealt to a planeswalker
+    or a battle (:data:`DAMAGE_ROUTES`), one a type: "any target" (CR 115.4), a
+    filter naming the type ("target player or planeswalker"), or the player or
+    planeswalker a creature attacks. Whose it is comes from the arm naming the
+    type: "target opponent or planeswalker" is any planeswalker."""
+    tag = tag_of(node) or ""
+    if EFFECT_ROUTES.get(tag, ("", ""))[0] != "damage":
+        return
+    target = getattr(node, "target", None)
+    by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
+    reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
+    for kind, route in DAMAGE_ROUTES.items():
+        arms = [arm for arm in or_arms(target) if kind in filter_core_types(arm)]
+        if not arms and kind not in by_tag:
+            continue
+        yield _death_link(
+            tree,
+            route,
+            whose=_side(filter_controller(arms[0], unit) if arms else None, "either"),
+            reach=reach,
+            role=role,
+            delivery=delivery,
+            repeatable=repeatable,
+            verb=tag,
+            types=(kind,),
+            creature=False,
+        )
+
+
 def _moves_to(
     tree: ConceptTree, node: TypedMirrorNode, target: object, *, leaves: bool
 ) -> str | None:
@@ -760,8 +871,8 @@ def _moves_to(
 
 def _names_a_permanent(tree: ConceptTree, filt: object) -> bool:
     """Whether a move's target is a permanent on the battlefield: the card
-    itself where it is a permanent, or a filter with a permanent type and no
-    other zone."""
+    itself where it is a permanent, or a filter with a permanent type or a
+    creature type and no other zone."""
     tag = tag_of(filt)
     if tag == "SelfRef":
         return any(tree.is_type(kind) for kind in PERMANENT_TYPES)
@@ -775,9 +886,23 @@ def _names_a_permanent(tree: ConceptTree, filt: object) -> bool:
         for prop in list_field(filt, "properties")
         if tag_of(prop) == "InZone"
     }
-    return zones <= {"Battlefield"} and bool(
-        set(filter_core_types(filt)) & set(PERMANENT_TYPES)
-    )
+    if not zones <= {"Battlefield"}:
+        return False
+    return bool(_filter_types(filt))
+
+
+def _filter_types(filt: object) -> list[str]:
+    """The permanent types a filter names: its core types, and the type each
+    subtype it names belongs to ("target Equipment" is an artifact, "target
+    nontoken Rebel" a creature, "all Islands" lands — CR 205.3g-m)."""
+    named = [kind for kind in filter_core_types(filt) if kind in PERMANENT_TYPES]
+    for subtype in filter_subtypes(filt):
+        kind = subtype_card_type(subtype)
+        if kind is None and subtype.lower() in LAND_SUBTYPES:
+            kind = "Land"
+        if kind in PERMANENT_TYPES:
+            named.append(kind)
+    return named
 
 
 def _named_types(
@@ -786,12 +911,12 @@ def _named_types(
     """The permanent types an instruction names: its filter's core types, the
     card's own for the card itself, a keep-one sacrifice's categories, or — for
     a back-reference — the types the tree read for it."""
-    if tag_of(node) == "ChooseAndSacrificeRest":
-        named = list_field(node, "categories")
-    elif tag_of(target) == "SelfRef":
+    if tag_of(target) == "SelfRef":
         named = [kind for kind in PERMANENT_TYPES if tree.is_type(kind)]
     else:
-        named = list(filter_core_types(target))
+        named = _filter_types(target)
+        if tag_of(node) == "ChooseAndSacrificeRest":
+            named += list_field(node, "categories")
         if not named and cnode is not None:
             named = [kind for kind in PERMANENT_TYPES if kind in cnode.subject]
     return tuple(dict.fromkeys(kind for kind in named if kind in PERMANENT_TYPES))
@@ -883,7 +1008,9 @@ def _recovered_link(
     )
 
 
-def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DeathLink]:
+def _static_links(
+    tree: ConceptTree, unit: AbilityUnit, *, leaves: bool = False
+) -> Iterator[DeathLink]:
     """The links a static ability makes: a toughness reduction it applies (CR
     704.5f), and the abilities it grants ("... has '{T}: Destroy target black
     creature.'" — CR 113.1a: "Abilities can also be granted to objects by rules
@@ -903,9 +1030,8 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DeathLink]:
                 )
             ):
                 yield _static_shrink(tree, affected, unit)
-            definition = getattr(mod, "definition", None)
-            if isinstance(definition, TypedMirrorNode):
-                yield from _granted_links(tree, definition)
+        for definition, kind in _grants(list_field(sdef, "modifications")):
+            yield from _granted_links(tree, definition, kind, leaves=leaves)
 
 
 def _static_shrink(tree: ConceptTree, affected: object, unit: AbilityUnit) -> DeathLink:
@@ -932,25 +1058,116 @@ def _static_shrink(tree: ConceptTree, affected: object, unit: AbilityUnit) -> De
     )
 
 
+def _grants(mods: list) -> Iterator[tuple[TypedMirrorNode, str]]:
+    """Each ability a list of modifications grants, with its kind: a granted
+    ability's definition (``GrantAbility``, its own kind) and a granted
+    trigger's body (``GrantTrigger`` — "All Slivers have 'When this permanent
+    enters, destroy target artifact or enchantment'": Harmonic Sliver)."""
+    for mod in mods:
+        definition = getattr(mod, "definition", None)
+        if isinstance(definition, TypedMirrorNode):
+            kind = getattr(definition, "kind", None)
+            yield definition, kind if isinstance(kind, str) else "ability"
+        body = getattr(getattr(mod, "trigger", None), "execute", None)
+        if isinstance(body, TypedMirrorNode):
+            yield body, "Triggered"
+
+
 def _granted_links(
-    tree: ConceptTree, definition: TypedMirrorNode
+    tree: ConceptTree,
+    definition: TypedMirrorNode,
+    kind: str,
+    *,
+    leaves: bool = False,
+    repeatable: bool | None = None,
+    costs: bool = True,
 ) -> Iterator[DeathLink]:
-    """The links of an ability a static grants: its first effect and its cost."""
-    kind = getattr(definition, "kind", None)
-    kind = kind if isinstance(kind, str) else "ability"
-    again = kind == "Activated"
+    """The links of a granted ability: its first effect and its cost. It
+    repeats when it is an activated ability, unless ``repeatable`` says."""
+    again = kind == "Activated" if repeatable is None else repeatable
     how = f"granted:{kind.lower()}"
     effect = getattr(definition, "effect", None)
     if isinstance(effect, TypedMirrorNode):
         link = _link(
-            tree, effect, "effect", delivery=how, repeatable=again, root=definition
+            tree,
+            effect,
+            "effect",
+            delivery=how,
+            repeatable=again,
+            root=definition,
+            leaves=leaves,
         )
         if link:
             yield link
+        if leaves:
+            yield from _counter_damage_links(
+                tree, effect, "effect", delivery=how, repeatable=again
+            )
+    if not costs:
+        return
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
-        link = _link(tree, leaf, "cost", delivery=how, repeatable=again)
+        link = _link(tree, leaf, "cost", delivery=how, repeatable=again, leaves=leaves)
         if link:
             yield link
+
+
+def _conferred_links(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    *,
+    delivery: str,
+    repeatable: bool,
+    leaves: bool,
+    unit: AbilityUnit | None = None,
+) -> Iterator[DeathLink]:
+    """The links of abilities an effect hands out: to objects for a while
+    ("Until end of turn, all creatures gain '{T}: This creature deals damage
+    equal to its power to target creature'" — Brawl's ``GenericEffect``), or
+    to a token it makes ("a 1/1 red Devil creature token with 'When this token
+    dies, it deals 1 damage to any target'" — Maestros Diabolist). Such an
+    ability goes off again only when the effect that hands it out does, except
+    a token's activated ability. What a token's ability does to the token
+    itself (its own sacrifice cost) is not read: the read's "itself" is the
+    card. A toughness reduction handed out the same way is a link of its own
+    ("Target creature gets +1/-1 and gains haste until end of turn" —
+    Flowstone Strike, CR 704.5f)."""
+    token = tag_of(node) == "Token"
+    for sdef in list_field(node, "static_abilities"):
+        affected = getattr(sdef, "affected", None)
+        group = tag_of(affected) in _FILTERS
+        lowered = affected if group else getattr(node, "target", None)
+        if (
+            not token
+            and any(
+                tag_of(mod) == "AddToughness"
+                and isinstance(getattr(mod, "value", None), int)
+                and mod.value < 0
+                for mod in list_field(sdef, "modifications")
+            )
+            and filter_can_name_creature(lowered, self_is_creature=False)
+        ):
+            yield _death_link(
+                tree,
+                "shrink",
+                whose=_side(filter_controller(lowered, unit), "either"),
+                reach="all" if group else "one",
+                role="effect",
+                delivery=delivery,
+                repeatable=repeatable,
+                verb="GenericEffect",
+                types=("Creature",),
+            )
+        for definition, kind in _grants(list_field(sdef, "modifications")):
+            for link in _granted_links(
+                tree,
+                definition,
+                kind,
+                leaves=leaves,
+                repeatable=repeatable or (token and kind == "Activated"),
+                costs=not token,
+            ):
+                if not (token and link.whose == "self"):
+                    yield link
 
 
 def _comes_back(tree: ConceptTree, unit: AbilityUnit) -> str:
@@ -1008,9 +1225,34 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         leaves=leaves,
                         back=back,
                     )
-                if link:
+                again = tag_of(getattr(node, "target", None)) in _IT
+                if link and not (again and link in links):
+                    # an "it" that restates the link before it ("deals 4
+                    # damage instead" — Galvanic Blast) is the same way
                     links.append(link)
-        links.extend(_static_links(tree, unit))
+                if leaves and not again:
+                    links.extend(
+                        _counter_damage_links(
+                            tree,
+                            node,
+                            role,
+                            delivery=delivery,
+                            repeatable=repeatable,
+                            unit=unit,
+                        )
+                    )
+                if role == "effect" and tag_of(node) in _CONFERRING:
+                    links.extend(
+                        _conferred_links(
+                            tree,
+                            node,
+                            delivery=delivery,
+                            repeatable=repeatable,
+                            leaves=leaves,
+                            unit=unit,
+                        )
+                    )
+        links.extend(_static_links(tree, unit, leaves=leaves))
     for keyword in tree.card_keywords:
         if keyword in KEYWORD_SACRIFICES:
             rule, whose, how, again = KEYWORD_SACRIFICES[keyword]

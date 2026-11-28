@@ -670,3 +670,195 @@ def test_the_death_links_are_one_slice_of_the_leave_links(name):
         for link in card_leave_links(card)
         if link.to == "graveyard" and link.creature
     )
+
+
+# ── damage to a planeswalker or a battle (CR 120.3c / 120.3h) ──────────────────
+
+
+def test_damage_to_a_planeswalker_is_a_leave_link_and_no_death_link():
+    """Lava Axe "deals 5 damage to target player or planeswalker": loyalty
+    counters come off (CR 120.3c) and a planeswalker with loyalty 0 is put into
+    its owner's graveyard (CR 704.5i). No creature is named."""
+    (axe,) = card_leave_links(test_card("Lava Axe"))
+    assert (axe.route, axe.rule, axe.certain, axe.types, axe.creature) == (
+        "loyalty",
+        "CR 120.3c + 704.5i + 700.4",
+        False,
+        ("Planeswalker",),
+        False,
+    )
+    assert axe.past_indestructible
+    assert not _links("Lava Axe")
+
+
+def test_any_target_is_a_creature_a_planeswalker_or_a_battle():
+    """CR 115.4: "any target" may be a creature, a player, a planeswalker or a
+    battle. The creature link is the death link; the other two are their own."""
+    routes = {link.route: link.types for link in card_leave_links(test_card("Shock"))}
+    assert routes == {
+        "damage": ("Creature",),
+        "loyalty": ("Planeswalker",),
+        "defense": ("Battle",),
+    }
+    assert [link.route for link in _links("Shock")] == ["damage"]
+
+
+def test_damage_to_each_planeswalker_reaches_all():
+    assert (
+        "loyalty",
+        "either",
+        "all",
+        "effect",
+        "graveyard",
+        "",
+        ("Planeswalker",),
+    ) in (_leaves("Magmaquake"))
+
+
+def test_a_planeswalker_arm_says_whose_it_is():
+    """ "Target opponent or planeswalker" (Fireblade Artist): the opponent arm
+    names a player; the planeswalker is anyone's."""
+    (walker,) = [
+        link
+        for link in card_leave_links(test_card("Fireblade Artist"))
+        if link.route == "loyalty"
+    ]
+    assert walker.whose == "either"
+
+
+# ── reach, sides and what an instruction names ─────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "reach"),
+    [
+        # "then sacrifices all creatures they control"
+        ("Living Death", "all"),
+        # "Each player sacrifices all permanents they control that are …"
+        ("All Is Dust", "all"),
+        # a fixed number
+        ("Barter in Blood", "one"),
+        # a count of something else: "for each black creature you control"
+        ("Din of the Fireherd", "one"),
+    ],
+)
+def test_a_sacrifice_of_every_match_reaches_all(name, reach):
+    link = next(
+        link
+        for link in _links(name)
+        if link.route == "sacrifice" and link.role == "effect"
+    )
+    assert link.reach == reach
+
+
+def test_a_keep_some_sacrifice_names_its_filter_and_every_player():
+    """Archfiend of Depravity's "chooses up to two creatures they control, then
+    sacrifices the rest" names creatures by its filter, Cataclysm by its
+    categories; each is every player's."""
+    fiend = _one("Archfiend of Depravity", "sacrifice")
+    assert (fiend.whose, fiend.reach, fiend.repeatable) == ("either", "all", True)
+    assert _one("Cataclysm", "sacrifice").whose == "either"
+
+
+def test_a_sweep_with_no_controller_is_either_sides():
+    """Kindred Dominance's "Destroy all creatures that aren't of the chosen
+    type" names no controller: the tree's default scope is no reading."""
+    assert _one("Kindred Dominance", "destroy").whose == "either"
+
+
+def test_an_it_is_the_object_the_chain_names():
+    """Burning Cloak's "deals 2 damage to that creature" is the targeted
+    creature. Galvanic Blast's "deals 4 damage instead" restates its one link."""
+    cloak = _one("Burning Cloak", "damage")
+    assert (cloak.whose, cloak.reach) == ("either", "one")
+    assert [link.route for link in _links("Galvanic Blast")] == ["damage"]
+
+
+def test_only_creatures_fight():
+    """CR 701.14a: a fight is between creatures, whatever names them — "Then
+    those creatures fight each other" (Longstalk Brawl)."""
+    assert _one("Longstalk Brawl", "fight").whose == "either"
+
+
+@pytest.mark.parametrize(
+    ("name", "facts"),
+    [
+        # an Equipment is an artifact (CR 205.3g)
+        (
+            "Acid Web Spider",
+            ("destroy", "either", "one", "effect", "graveyard", "", ("Artifact",)),
+        ),
+        # a Forest is a land (CR 205.3i)
+        (
+            "Acid Rain",
+            ("destroy", "either", "all", "effect", "graveyard", "", ("Land",)),
+        ),
+        # a Rebel is a creature (CR 205.3m)
+        (
+            "Rebel Informer",
+            ("move", "either", "one", "effect", "library", "", ("Creature",)),
+        ),
+    ],
+)
+def test_a_subtype_names_its_permanent_type(name, facts):
+    assert facts in _leaves(name)
+
+
+def test_a_destroyed_it_is_a_permanent_of_no_known_type():
+    """CR 701.8a: only a permanent is destroyed. Sylvan Basilisk's "destroy
+    that creature" is typed as a reference the tree doesn't type: a leave
+    link, and no death link."""
+    (link,) = card_leave_links(test_card("Sylvan Basilisk"))
+    assert (link.route, link.types, link.creature) == ("destroy", (), False)
+    assert not _links("Sylvan Basilisk")
+
+
+# ── abilities handed out ───────────────────────────────────────────────────────
+
+
+def test_a_granted_trigger_links():
+    """Harmonic Sliver: "All Slivers have 'When this permanent enters, destroy
+    target artifact or enchantment.'" """
+    (link,) = card_leave_links(test_card("Harmonic Sliver"))
+    assert (link.route, link.delivery, link.types) == (
+        "destroy",
+        "granted:triggered",
+        ("Artifact", "Enchantment"),
+    )
+
+
+def test_an_ability_an_effect_hands_out_links():
+    """Brawl: "Until end of turn, all creatures gain '{T}: This creature deals
+    damage equal to its power to target creature.'" A one-shot spell hands it
+    out, so it does not repeat."""
+    (link,) = _links("Brawl")
+    assert (link.route, link.delivery, link.repeatable) == (
+        "damage",
+        "granted:activated",
+        False,
+    )
+
+
+def test_a_tokens_ability_links_and_its_own_sacrifice_does_not():
+    """Maestros Diabolist's Devil has "When this token dies, it deals 1 damage
+    to any target". Awakening Zone's Eldrazi Spawn has "Sacrifice this token:
+    Add {C}", which the read does not take as the card's own sacrifice."""
+    assert "damage" in {link.route for link in _links("Maestros Diabolist")}
+    assert not _links("Awakening Zone")
+
+
+# ── toughness by other means ───────────────────────────────────────────────────
+
+
+def test_a_switch_of_power_and_toughness_is_a_shrink():
+    """CR 613.4d: the creature's toughness becomes its power; at power 0 it
+    has toughness 0 (CR 704.5f)."""
+    switch = _one("Twisted Image", "shrink")
+    assert (switch.certain, switch.verb) == (False, "SwitchPT")
+
+
+def test_a_toughness_reduction_handed_out_with_other_changes_is_a_shrink():
+    """Flowstone Strike: "Target creature gets +1/-1 and gains haste until end
+    of turn", which phase types as one conferred effect."""
+    strike = _one("Flowstone Strike", "shrink")
+    assert (strike.whose, strike.reach, strike.delivery) == ("either", "one", "spell")

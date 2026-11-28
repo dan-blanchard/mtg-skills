@@ -105,6 +105,7 @@ from mtg_utils._card_ir.crosswalk import (
     recursion_card_types,
     replays_own_permanent,
     sacrifice_names_no_player,
+    sacrifices_every_match,
     self_tutor_found_types,
     settap_state,
     static_mode_field,
@@ -2763,16 +2764,6 @@ _MASS_KILL_TAGS: frozenset[str] = frozenset({"DestroyAll", "DamageAll", "PumpAll
 _OVERLOAD_KILLS: frozenset[str] = frozenset({"destroy", "damage", "shrink"})
 
 
-def _sacrifices_all(c: ConceptNode) -> bool:
-    """A forced sacrifice of EVERY matching permanent ("Each player sacrifices
-    all creatures they control" — Living Death, All Is Dust): the count is the
-    number of them, never a fixed number (Innocent Blood) or a share (Pox)."""
-    count = getattr(c.node, "count", None)
-    return tag_of(count) == "Ref" and tag_of(getattr(count, "qty", None)) == (
-        "ObjectCount"
-    )
-
-
 def kills_creatures_en_masse(tree: ConceptTree) -> bool:
     """Whether the card's sweep makes creatures die (CR 700.4) — the board
     wipe a mass-death payoff wants: a creature-answering mass destroy, damage or
@@ -2800,7 +2791,7 @@ def kills_creatures_en_masse(tree: ConceptTree) -> bool:
         if tag in _MASS_KILL_TAGS:
             return True
     for c, types in _edict_answers(tree):
-        if types & CREATURE_OR_PERMANENT and _sacrifices_all(c):
+        if types & CREATURE_OR_PERMANENT and sacrifices_every_match(c.node):
             return True
     for unit in tree.units:
         for c in unit.effects:

@@ -45,6 +45,7 @@ from mtg_utils._card_ir.mirror.runtime import (
     MISSING,
     MirrorVariant,
     TypedMirrorNode,
+    to_plain,
 )
 
 if TYPE_CHECKING:
@@ -6469,6 +6470,22 @@ def effect_targets_optional(root: object, effect_node: object) -> bool:
     if getattr(owner, "optional_targeting", None) is True:
         return True
     return getattr(getattr(owner, "multi_target", None), "min", None) == 0
+
+
+def sacrifices_every_match(node: object) -> bool:
+    """Whether a sacrifice takes EVERY permanent its filter matches ("Each
+    player sacrifices all creatures they control" — Living Death, All Is Dust):
+    its count is the number of objects matching its own filter. Never a fixed
+    number (Innocent Blood), a share (Pox), or a count of something else ("a
+    creature of their choice for each black creature you control" — Din of the
+    Fireherd)."""
+    count = getattr(node, "count", None)
+    counted = getattr(count, "qty", None)
+    if tag_of(count) != "Ref" or tag_of(counted) != "ObjectCount":
+        return False
+    return to_plain(getattr(counted, "filter", None)) == to_plain(
+        getattr(node, "target", None)
+    )
 
 
 def sacrifice_names_no_player(root: object, node: TypedMirrorNode) -> bool:

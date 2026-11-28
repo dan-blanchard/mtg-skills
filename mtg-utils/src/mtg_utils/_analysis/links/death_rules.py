@@ -57,6 +57,11 @@ RULES: dict[str, tuple[str, str]] = {
     # Any damage from a deathtouch source: the damage route, read as uncertain.
     "704.5h": ("route", "damage"),
     "704.5j": ("route", "legend"),
+    # Damage to a planeswalker or a battle, read by the wider walk only
+    # (``deaths.leave_links``). A planeswalker that is also a creature dying
+    # this way is in no death link (a gap).
+    "704.5i": ("route", "loyalty"),
+    "704.5v": ("route", "defense"),
     # ── keywords phase leaves to its engine ──────────────────────────────────
     "702.48a": ("keyword", "Offering"),
     "702.72a": ("keyword", "Champion"),
@@ -85,7 +90,6 @@ RULES: dict[str, tuple[str, str]] = {
     "715.4": ("restates", "704.5s"),
     # ── gaps ─────────────────────────────────────────────────────────────────
     "303.4d": ("gap", "an Aura that is also a creature (an animated Aura)"),
-    "704.5i": ("gap", "a planeswalker that is also a creature, at loyalty 0"),
     "701.54c": ("gap", "the Ring: the blocker's controller sacrifices it"),
     # ── restatements ─────────────────────────────────────────────────────────
     "120.6": ("restates", "704.5g"),
@@ -131,7 +135,6 @@ RULES: dict[str, tuple[str, str]] = {
     # No creature has the world supertype.
     "704.5k": ("other", "the world rule"),
     "704.5m": ("other", _AURA),
-    "704.5v": ("other", _BATTLE),
     "704.5w": ("other", _BATTLE),
     "704.5x": ("other", _BATTLE),
     "704.5y": ("other", _BATTLE),

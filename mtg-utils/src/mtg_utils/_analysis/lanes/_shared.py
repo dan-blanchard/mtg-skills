@@ -547,7 +547,10 @@ def sacrificing_side(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
     decline (Braids, Arisen Nightmare's "each opponent may sacrifice") is still
     theirs; and the "that player" of a trigger watching an opponent is that
     opponent. With no ``unit`` (an ability a static grants), the sacrificed
-    filter's controller alone."""
+    filter's controller alone. A "keep some, sacrifice the rest" is every
+    player's, you among them, whoever chooses (Cataclysm; Tragic Arrogance)."""
+    if tag_of(node) == "ChooseAndSacrificeRest":
+        return "either"
     actor = (
         _sac_actor_scope(node, None, rules=True)
         if unit is None
