@@ -5,7 +5,12 @@ trigger watches for. Each carries facts (the route, the rule, certain or not,
 whose object, how it is delivered, whether it repeats) and never a verdict: no
 card is ruled in or out here, relevance is left to whatever scores the link.
 
-* :mod:`~mtg_utils._analysis.links.deaths` — "a creature dies" (CR 700.4).
+* :mod:`~mtg_utils._analysis.links.deaths` — "a permanent leaves the
+  battlefield" (:func:`card_leave_links`), and its slice "a creature dies" (CR
+  700.4, :func:`card_death_links`).
+* :mod:`~mtg_utils._analysis.links.death_rules` — the gate on the rules side.
+* :mod:`~mtg_utils._analysis.links.labels` — named views over the links
+  (removal, a sweep): membership by the rules alone.
 """
 
 from __future__ import annotations
@@ -15,9 +20,11 @@ from mtg_utils._analysis.links.deaths import (
     DeathWait,
     card_death_links,
     card_death_waits,
+    card_leave_links,
     death_links,
     death_waits,
     feeds,
+    leave_links,
     unit_death_waits,
 )
 
@@ -26,8 +33,10 @@ __all__ = [
     "DeathWait",
     "card_death_links",
     "card_death_waits",
+    "card_leave_links",
     "death_links",
     "death_waits",
     "feeds",
+    "leave_links",
     "unit_death_waits",
 ]

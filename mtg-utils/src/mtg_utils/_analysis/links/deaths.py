@@ -190,6 +190,9 @@ PERMANENT_TYPES: tuple[str, ...] = (
 #: Where a permanent that leaves the battlefield can go, as phase spells it.
 _OFF_BATTLEFIELD: frozenset[str] = frozenset({"Graveyard", "Exile", "Hand", "Library"})
 
+#: The default holder of an ability: the card itself (:func:`_link`).
+_THE_CARD: object = object()
+
 #: An "it": a target that names what an earlier instruction did.
 _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
@@ -722,6 +725,7 @@ def _link(
     cnode: ConceptNode | None = None,
     leaves: bool = False,
     back: str = "",
+    holder: object = _THE_CARD,
 ) -> DeathLink | None:
     """The death link one instruction makes, if any; with ``leaves``, the link
     of any instruction that moves a permanent off the battlefield, whatever its
@@ -746,6 +750,19 @@ def _link(
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
         # (Burning Cloak): the object the "it" names, where the chain says.
         target = named_object(unit, node) or target
+    held = False
+    if (
+        holder is not _THE_CARD
+        and tag_of(target) == "SelfRef"
+        and tag_of(holder) != "SelfRef"
+    ):
+        # "This" in an ability the card hands out is whatever holds it:
+        # "Treasures you control have '{T}, Sacrifice this artifact: …'"
+        # (Goldspan Dragon) sacrifices a Treasure, never the card. A holder
+        # that is no filter (a token just made, an "it") the read can't type.
+        if tag_of(holder) not in _FILTERS:
+            return None
+        target, held = holder, True
     to = "graveyard"
     if route == "move":
         moved = _moves_to(tree, node, target, leaves=leaves)
@@ -790,7 +807,12 @@ def _link(
         return None
     if reach == "one" and (acts_on_a_group(node, unit) or sacrifices_every_match(node)):
         reach = "all"
-    if tag_of(target) == "SelfRef":
+    if held:
+        # the holder's controller pays or acts, whoever that is
+        whose = _host_side(tree, holder) or _side(
+            filter_controller(holder, unit), "either"
+        )
+    elif tag_of(target) == "SelfRef":
         whose = "self"
     elif route == "sacrifice":
         whose = "yours" if role == "cost" else sacrificing_side(unit, node)
@@ -1085,7 +1107,7 @@ def _static_links(
         ):
             yield _static_shrink(tree, affected, unit)
         for definition, kind in _grants(list_field(sdef, "modifications")):
-            yield from _granted_links(tree, definition, kind, leaves=leaves)
+            yield from _granted_links(tree, definition, kind, affected, leaves=leaves)
 
 
 def _static_shrink(tree: ConceptTree, affected: object, unit: AbilityUnit) -> DeathLink:
@@ -1131,13 +1153,14 @@ def _granted_links(
     tree: ConceptTree,
     definition: TypedMirrorNode,
     kind: str,
+    holder: object,
     *,
     leaves: bool = False,
     repeatable: bool | None = None,
-    costs: bool = True,
 ) -> Iterator[DeathLink]:
-    """The links of a granted ability: its first effect and its cost. It
-    repeats when it is an activated ability, unless ``repeatable`` says."""
+    """The links of an ability granted to ``holder`` (the filter it is granted
+    to, or the node of the token that has it): its first effect and its cost.
+    It repeats when it is an activated ability, unless ``repeatable`` says."""
     again = kind == "Activated" if repeatable is None else repeatable
     how = f"granted:{kind.lower()}"
     effect = getattr(definition, "effect", None)
@@ -1150,6 +1173,7 @@ def _granted_links(
             repeatable=again,
             root=definition,
             leaves=leaves,
+            holder=holder,
         )
         if link:
             yield link
@@ -1157,10 +1181,16 @@ def _granted_links(
             yield from _counter_damage_links(
                 tree, effect, "effect", delivery=how, repeatable=again
             )
-    if not costs:
-        return
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
-        link = _link(tree, leaf, "cost", delivery=how, repeatable=again, leaves=leaves)
+        link = _link(
+            tree,
+            leaf,
+            "cost",
+            delivery=how,
+            repeatable=again,
+            leaves=leaves,
+            holder=holder,
+        )
         if link:
             yield link
 
@@ -1181,10 +1211,10 @@ def _conferred_links(
     dies, it deals 1 damage to any target'" — Maestros Diabolist). Such an
     ability goes off again only when the effect that hands it out does, except
     a token's activated ability. What a token's ability does to the token
-    itself (its own sacrifice cost) is not read: the read's "itself" is the
-    card. A toughness reduction handed out the same way is a link of its own
-    ("Target creature gets +1/-1 and gains haste until end of turn" —
-    Flowstone Strike, CR 704.5f)."""
+    itself (its own sacrifice cost) is not read: the read can't type a token
+    just made (:func:`_link`'s ``holder``). A toughness reduction handed out
+    the same way is a link of its own ("Target creature gets +1/-1 and gains
+    haste until end of turn" — Flowstone Strike, CR 704.5f)."""
     token = tag_of(node) == "Token"
     for sdef in list_field(node, "static_abilities"):
         affected = getattr(sdef, "affected", None)
@@ -1207,16 +1237,14 @@ def _conferred_links(
                 types=("Creature",),
             )
         for definition, kind in _grants(list_field(sdef, "modifications")):
-            for link in _granted_links(
+            yield from _granted_links(
                 tree,
                 definition,
                 kind,
+                node if token else lowered,
                 leaves=leaves,
                 repeatable=repeatable or (token and kind == "Activated"),
-                costs=not token,
-            ):
-                if not (token and link.whose == "self"):
-                    yield link
+            )
 
 
 def _comes_back(tree: ConceptTree, unit: AbilityUnit) -> str:

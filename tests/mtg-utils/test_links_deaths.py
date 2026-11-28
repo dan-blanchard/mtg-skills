@@ -866,6 +866,23 @@ def test_a_tokens_ability_links_and_its_own_sacrifice_does_not():
     assert not _links("Awakening Zone")
 
 
+def test_this_in_a_granted_ability_is_its_holder():
+    """Goldspan Dragon: "Treasures you control have '{T}, Sacrifice this
+    artifact: …'" sacrifices a Treasure of yours, never the Dragon. Basal
+    Sliver's "All Slivers have 'Sacrifice this permanent: Add {B}{B}'" lets
+    each Sliver's controller sacrifice it."""
+    assert not _links("Goldspan Dragon")
+    (treasure,) = card_leave_links(test_card("Goldspan Dragon"))
+    assert (treasure.whose, treasure.types, treasure.role, treasure.creature) == (
+        "yours",
+        ("Artifact",),
+        "cost",
+        False,
+    )
+    sliver = _one("Basal Sliver", "sacrifice")
+    assert (sliver.whose, sliver.delivery) == ("either", "granted:activated")
+
+
 # ── toughness by other means ───────────────────────────────────────────────────
 
 
