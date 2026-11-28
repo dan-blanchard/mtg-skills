@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.lanes._shared import sacrificing_side
-from mtg_utils._card_ir.crosswalk.boosts import named_object
+from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
     corrected_scope,
@@ -45,6 +45,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     negative_pt_field,
     or_arms,
+    pt_mod_signs,
     sacrifices_every_match,
     static_affected,
     tag_of,
@@ -194,6 +195,10 @@ _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
 #: The effects that hand out abilities (:func:`_conferred_links`).
 _CONFERRING: frozenset[str] = frozenset({"GenericEffect", "Token"})
+
+#: The targets that can name the object that set a trigger off: phase's own
+#: tag for it, and an "it" the chain gives no object (``boosts.named_object``).
+_EVENT_OBJECTS: frozenset[str] = _IT | {"TriggeringSource"}
 
 #: A target that is a filter of its own, not a reference to another object.
 _FILTERS: frozenset[str] = frozenset({"Typed", "Or", "And"})
@@ -566,8 +571,9 @@ class DeathLink:
     #: (mobilize's Warriors, encore's copies): no nontoken creature dies.
     tokens_only: bool = False
     #: The core types its instruction names ("destroy target artifact":
-    #: ``("Artifact",)``; ``("Permanent",)`` any). Empty where the read names
-    #: none (a keyword's row, a static).
+    #: ``("Artifact",)``; ``("Permanent",)`` any). A link that names a creature
+    #: and nothing more says ``("Creature",)``; empty where the read can't type
+    #: the permanent (a destroyed "it").
     types: tuple[str, ...] = ()
     #: Where the permanent goes: graveyard | exile | hand | library.
     to: str = "graveyard"
@@ -643,7 +649,7 @@ def _death_link(
         repeatable=repeatable,
         verb=verb,
         tokens_only=tokens_only,
-        types=types,
+        types=types or (("Creature",) if creature else ()),
         to=to,
         back=back,
         creature=creature,
@@ -749,15 +755,19 @@ def _link(
     hit = filter_can_name_creature(target, self_is_creature=tree.is_type("Creature"))
     if tag == "ChooseAndSacrificeRest" and "Creature" in list_field(node, "categories"):
         hit = True  # "sacrifices the rest" by card type (Cataclysm)
-    if route == "fight":
-        hit = True  # only creatures fight (CR 701.14a), whatever names them
-    side = ""
-    if tag_of(target) in _FILTERS:
-        # The filter names the object; the substrate's scope for one with no
-        # controller is a default, not a reading ("target legendary permanent").
-        side = (corrected_scope(cnode) or "") if cnode is not None else ""
-    elif cnode is not None:
-        side = cnode.scope
+    if route == "fight" or (route == "shrink" and tag_of(target) in _BACK_REFERENCES):
+        # Only creatures fight (CR 701.14a), and only a creature has a
+        # toughness to lower (CR 208.1, 704.5f), whatever names it: flanking's
+        # "the blocking creature gets -1/-1" (CR 702.25a) is typed as the
+        # trigger's object.
+        hit = True
+    # The tree's scope for a filter with no controller, or for an "it", is a
+    # default and no reading ("target legendary permanent"; "destroy that
+    # creature"): only a scope an overlay stage corrected says whose.
+    side = (corrected_scope(cnode) or "") if cnode is not None else ""
+    if hit is None and tag_of(target) in _EVENT_OBJECTS:
+        # the trigger's own object, or an "it" no earlier clause names
+        hit = _trigger_object_is_creature(tree, unit, node, target)
     if hit is None:  # a back-reference, or a filter that can't say
         hit = cnode is not None and "Creature" in cnode.subject
     if route in _CREATURE_ROUTES:
@@ -787,7 +797,11 @@ def _link(
     elif route == "fight":
         whose = "either"  # both creatures are dealt damage (CR 701.14a)
     else:
-        whose = _side(filter_controller(target, unit), "") or _side(side, "either")
+        whose = (
+            _side(filter_controller(target, unit), "")
+            or _it_side(unit, node, target)
+            or _side(side, "either")
+        )
     decided = (
         role == "effect" and root is not None and effect_decided_by_another(root, node)
     )
@@ -806,6 +820,51 @@ def _link(
         back=back if to == "exile" else "",
         creature=bool(hit),
     )
+
+
+def _watched(unit: AbilityUnit) -> object:
+    """The object a trigger watches: its ``valid_card``, or a damage trigger's
+    ``valid_source``."""
+    watched = getattr(unit.node, "valid_card", None)
+    return getattr(unit.node, "valid_source", None) if watched is None else watched
+
+
+def _trigger_object_is_creature(
+    tree: ConceptTree, unit: AbilityUnit | None, node: TypedMirrorNode, target: object
+) -> bool | None:
+    """Whether the object that set a trigger off is a creature: the filter the
+    trigger watches says ("Whenever a creature enters, this enchantment deals 2
+    damage to it" — Aether Flash); a trigger watching the card names the
+    creature in combat with it, or the card. ``None`` where neither says."""
+    if unit is None or unit.origin != "trigger":
+        return None
+    watched = _watched(unit)
+    if tag_of(watched) == "SelfRef":
+        other = object_recipient(unit, target, node) == "opponents"
+        return other or tree.is_type("Creature")
+    if tag_of(watched) in _FILTERS:
+        return filter_can_name_creature(watched, self_is_creature=False)
+    return None
+
+
+def _it_side(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) -> str:
+    """Whose an "it" is, where the ability says (``boosts.object_recipient``):
+    the creature in combat with the card is another player's ("Whenever this
+    creature becomes blocked by a creature, destroy that creature" — Sylvan
+    Basilisk, CR 509.1a), a trigger watching the card names the card, and one
+    watching your permanents names yours ("Whenever a creature you control
+    enters, … destroy that creature" — The Sibsig Ceremony). ``""`` where it
+    doesn't: that read's "yours" takes in a filter with no controller."""
+    if unit is None or tag_of(target) not in _BACK_REFERENCES:
+        return ""
+    named = object_recipient(unit, target, node)
+    if named == "opponents":
+        return "theirs"
+    if named == "self":
+        return "self"
+    if named == "yours" and unit.origin == "trigger":
+        return _side(filter_controller(_watched(unit), unit), "").replace("theirs", "")
+    return ""
 
 
 def _counter_damage_links(
@@ -1019,17 +1078,12 @@ def _static_links(
         return
     for sdef in iter_static_defs(unit.node):
         affected = static_affected(sdef, unit)
-        for mod in list_field(sdef, "modifications"):
-            value = getattr(mod, "value", None)
-            if (
-                tag_of(mod) == "AddToughness"
-                and isinstance(value, int)
-                and value < 0
-                and filter_can_name_creature(
-                    affected, self_is_creature=tree.is_type("Creature")
-                )
-            ):
-                yield _static_shrink(tree, affected, unit)
+        # A fixed -N or a counted -X ("Enchanted creature gets -1/-1 for each
+        # Swamp you control" — Quag Sickness): ``reads.pt_mod_signs``.
+        if pt_mod_signs(sdef)[1] < 0 and filter_can_name_creature(
+            affected, self_is_creature=tree.is_type("Creature")
+        ):
+            yield _static_shrink(tree, affected, unit)
         for definition, kind in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(tree, definition, kind, leaves=leaves)
 
@@ -1138,12 +1192,7 @@ def _conferred_links(
         lowered = affected if group else getattr(node, "target", None)
         if (
             not token
-            and any(
-                tag_of(mod) == "AddToughness"
-                and isinstance(getattr(mod, "value", None), int)
-                and mod.value < 0
-                for mod in list_field(sdef, "modifications")
-            )
+            and pt_mod_signs(sdef)[1] < 0
             and filter_can_name_creature(lowered, self_is_creature=False)
         ):
             yield _death_link(

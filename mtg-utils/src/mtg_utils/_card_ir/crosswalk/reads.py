@@ -10759,6 +10759,17 @@ _PLAYER_FILTER_TAGS: frozenset[str] = frozenset(
         "DefendingPlayer",
         "Owner",
         "ScopedPlayer",
+        # a player an earlier clause or the event names ("that creature's
+        # controller", "that player")
+        "ParentTargetController",
+        "ParentTargetOwner",
+        "TriggeringPlayer",
+        "DeclaredPlayer",
+        "SourceChosenPlayer",
+        "EventTargetController",
+        "TriggeringSpellController",
+        "PostReplacementSourceController",
+        "AttackedPlayerOrPlaneswalker",
     }
 )
 

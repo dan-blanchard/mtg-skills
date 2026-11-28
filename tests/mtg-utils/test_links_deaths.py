@@ -805,12 +805,31 @@ def test_a_subtype_names_its_permanent_type(name, facts):
 
 
 def test_a_destroyed_it_is_a_permanent_of_no_known_type():
-    """CR 701.8a: only a permanent is destroyed. Sylvan Basilisk's "destroy
-    that creature" is typed as a reference the tree doesn't type: a leave
-    link, and no death link."""
-    (link,) = card_leave_links(test_card("Sylvan Basilisk"))
-    assert (link.route, link.types, link.creature) == ("destroy", (), False)
-    assert not _links("Sylvan Basilisk")
+    """CR 701.8a: only a permanent is destroyed. Call to the Void's "Destroy
+    each creature chosen this way" is typed as a reference the tree doesn't
+    type: a leave link, and no death link."""
+    (link,) = card_leave_links(test_card("Call to the Void"))
+    assert (link.route, link.reach, link.types, link.creature) == (
+        "destroy",
+        "all",
+        (),
+        False,
+    )
+    assert not _links("Call to the Void")
+
+
+def test_a_triggers_it_is_the_object_that_set_it_off():
+    """Sylvan Basilisk's "Whenever this creature becomes blocked by a creature,
+    destroy that creature": the blocker, another player's creature (CR
+    509.1a). Aether Flash's "Whenever a creature enters, this enchantment
+    deals 2 damage to it": the creature the trigger watches."""
+    basilisk = _one("Sylvan Basilisk", "destroy")
+    assert (basilisk.whose, basilisk.types, basilisk.repeatable) == (
+        "theirs",
+        ("Creature",),
+        True,
+    )
+    assert _one("Aether Flash", "damage").whose == "either"
 
 
 # ── abilities handed out ───────────────────────────────────────────────────────
@@ -862,3 +881,28 @@ def test_a_toughness_reduction_handed_out_with_other_changes_is_a_shrink():
     of turn", which phase types as one conferred effect."""
     strike = _one("Flowstone Strike", "shrink")
     assert (strike.whose, strike.reach, strike.delivery) == ("either", "one", "spell")
+
+
+def test_a_shrink_of_an_it_names_a_creature():
+    """Flanking (CR 702.25a): "the blocking creature gets -1/-1 until end of
+    turn", typed as the trigger's object. Only a creature has a toughness to
+    lower, and the blocker is another player's (CR 509.1a)."""
+    flank = _one("Benalish Cavalry", "shrink")
+    assert (flank.whose, flank.types, flank.repeatable) == (
+        "theirs",
+        ("Creature",),
+        True,
+    )
+
+
+def test_a_counted_static_reduction_is_a_shrink():
+    """Quag Sickness: "Enchanted creature gets -1/-1 for each Swamp you
+    control" (``reads.pt_mod_signs``)."""
+    sick = _one("Quag Sickness", "shrink")
+    assert (sick.role, sick.reach) == ("static", "one")
+
+
+def test_damage_to_a_creatures_controller_kills_no_creature():
+    """Chandra's Outrage "deals 4 damage to target creature and 2 damage to
+    that creature's controller": one link, the creature's."""
+    assert [link.route for link in _links("Chandra's Outrage")] == ["damage"]

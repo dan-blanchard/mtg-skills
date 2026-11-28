@@ -256982,6 +256982,179 @@
     "type_line": "Sorcery"
    }
   },
+  "Chandra's Outrage": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals 4 damage to target creature and 2 damage to that creature's controller.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 4
+        },
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "amount": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "target": {
+          "type": "ParentTargetController"
+         },
+         "type": "DealDamage"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red",
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1b3850f0-13ed-40c5-8423-8b196132a97a",
+       "64c6a1a0-c79e-4770-bf6a-f672b6215f7a",
+       "65d1b479-f6f6-4fec-a5a6-1a74d426fb13",
+       "6fd7be4d-e3e7-4dd4-99f9-d7bfe3ad1614",
+       "94ca51cd-0c93-4f03-a92c-6623e5cf6618",
+       "9a5111b5-4911-47f9-bea7-18c4550e167d",
+       "edbfe793-6644-43ed-bbe1-e122c01c5e53"
+      ]
+     },
+     "name": "Chandra's Outrage",
+     "non_ability_text": null,
+     "oracle_text": "Chandra's Outrage deals 4 damage to target creature and 2 damage to that creature's controller.",
+     "power": null,
+     "printings": [
+      "A25",
+      "ARC",
+      "E01",
+      "M11",
+      "M12",
+      "M14",
+      "M20",
+      "MM3",
+      "PMEI"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2019-07-12",
+       "text": "If the target creature is an illegal target by the time Chandra's Outrage tries to resolve, the spell doesn't resolve. No player is dealt damage."
+      }
+     ],
+     "scryfall_oracle_id": "47437865-0032-4f47-b0ab-034cc841bb84",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}{R}",
+    "name": "Chandra's Outrage",
+    "oracle_id": "47437865-0032-4f47-b0ab-034cc841bb84",
+    "oracle_text": "Chandra's Outrage deals 4 damage to target creature and 2 damage to that creature's controller.",
+    "type_line": "Instant"
+   }
+  },
   "Chandra, Acolyte of Flame": {
    "phase_records": [
     {
@@ -991702,6 +991875,207 @@
     "power": "1",
     "toughness": "4",
     "type_line": "Creature — Beast Citizen"
+   }
+  },
+  "Quag Sickness": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [
+       "Aura"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      {
+       "Enchant": {
+        "controller": null,
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       }
+      }
+     ],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "21d56d13-b9de-44db-b235-4f7eea60f424",
+       "a759dcd2-ca07-4428-a3ea-b2e829b1fcb4"
+      ]
+     },
+     "name": "Quag Sickness",
+     "non_ability_text": null,
+     "oracle_text": "Enchant creature\nEnchanted creature gets -1/-1 for each Swamp you control.",
+     "power": null,
+     "printings": [
+      "M11",
+      "M14"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2010-08-15",
+       "text": "The ability cares about lands with the land type Swamp, not necessarily lands named Swamp."
+      },
+      {
+       "date": "2010-08-15",
+       "text": "This ability counts the number of Swamps controlled by Quag Sickness’s controller, not the enchanted creature’s controller (in case they’re different players)."
+      },
+      {
+       "date": "2010-08-15",
+       "text": "This bonus is not fixed; it changes as the number of Swamps you control changes."
+      }
+     ],
+     "scryfall_oracle_id": "c7f2c629-0d3a-4556-951e-6bc5d74fd7bc",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": null,
+        "properties": [
+         {
+          "type": "EnchantedBy"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Enchanted creature gets -1/-1 for each Swamp you control.",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "type": "AddDynamicPower",
+         "value": {
+          "factor": -1,
+          "inner": {
+           "qty": {
+            "filter": {
+             "controller": "You",
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              {
+               "Subtype": "Swamp"
+              }
+             ]
+            },
+            "type": "ObjectCount"
+           },
+           "type": "Ref"
+          },
+          "type": "Multiply"
+         }
+        },
+        {
+         "type": "AddDynamicToughness",
+         "value": {
+          "factor": -1,
+          "inner": {
+           "qty": {
+            "filter": {
+             "controller": "You",
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              {
+               "Subtype": "Swamp"
+              }
+             ]
+            },
+            "type": "ObjectCount"
+           },
+           "type": "Ref"
+          },
+          "type": "Multiply"
+         }
+        }
+       ]
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{B}",
+    "name": "Quag Sickness",
+    "oracle_id": "c7f2c629-0d3a-4556-951e-6bc5d74fd7bc",
+    "oracle_text": "Enchant creature\nEnchanted creature gets -1/-1 for each Swamp you control.",
+    "type_line": "Enchantment — Aura"
    }
   },
   "Quarry Colossus": {
