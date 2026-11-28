@@ -37,6 +37,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     filter_subtypes,
+    has_structural_legend_rule_off,
     iter_cost_leaves,
     iter_static_defs,
     list_field,
@@ -74,7 +75,23 @@ ROUTES: dict[str, tuple[str, bool]] = {
     # 704.5f: "If a creature has toughness 0 or less, it's put into its
     # owner's graveyard."
     "shrink": ("CR 704.5f + 700.4", False),
+    # 704.5j, the legend rule: "If two or more legendary permanents with the
+    # same name are controlled by the same player, that player chooses one of
+    # them, and the rest are put into their owners' graveyards." Only when the
+    # copy is of a legendary creature that player controls.
+    "legend": ("CR 704.5j + 700.4", False),
 }
+
+#: The routes indestructible does not stop. 702.12b: "A permanent with
+#: indestructible can't be destroyed. Such permanents aren't destroyed by lethal
+#: damage, and they ignore the state-based action that checks for lethal damage."
+#: 701.8b: a permanent "put into its owner's graveyard for any other reason ...
+#: hasn't been 'destroyed'" — a sacrifice (701.21a: "Sacrificing a permanent
+#: doesn't destroy it"), a direct move, toughness 0 (704.5f) and the legend rule
+#: (704.5j) all still put it there. A fight is damage.
+PAST_INDESTRUCTIBLE: frozenset[str] = frozenset(
+    {"sacrifice", "move", "shrink", "legend"}
+)
 
 #: phase effect tag -> (route, reach). The reach is the tag's own; an effect
 #: phase types as one object but the recovery stage marks as a population
@@ -95,6 +112,9 @@ EFFECT_ROUTES: dict[str, tuple[str, str]] = {
     "PutCounterAll": ("shrink", "all"),
     "ChangeZone": ("move", "one"),
     "ChangeZoneAll": ("move", "all"),
+    # A copy of a legendary creature you control (:func:`_legend_link`).
+    "BecomeCopy": ("legend", "one"),
+    "CopyTokenOf": ("legend", "one"),
 }
 
 #: phase effect tags that can make a creature die but that no route above reads,
@@ -126,7 +146,12 @@ UNREAD_DEATH_EFFECTS: dict[str, str] = {
     "CreateEmblem": "an emblem's abilities (a known gap)",
     "CreateBoon": "a boon's one-time trigger",
     "PayCost": "a cost paid on resolution: sacrifice a creature (Crypt Lurker)",
+    # A copy of a legendary creature you control (CR 704.5j) by a shape
+    # :func:`_legend_link` does not read.
+    "CreateTokenCopyFromPool": "a token copy of a card from a pool: the legend rule",
     # A sacrifice the keyword's own rule makes.
+    # phase's engine runs these two; the read takes them off the keyword
+    # (KEYWORD_SACRIFICES), so the effect tags stay unread.
     "Encore": "the token copies are sacrificed at the next end step (CR 702.141a)",
     "Exploit": "you may sacrifice a creature (CR 702.110a)",
     # A clause phase left unparsed; RECOVERED_ROUTES reads the ones recovered.
@@ -203,8 +228,6 @@ NO_DEATH_EFFECTS: frozenset[str] = frozenset(
         "ModifyAnnouncedX",
         # objects made or brought in
         "Token",
-        "CopyTokenOf",  # "sacrifice it at end step" is its own delayed trigger
-        "CreateTokenCopyFromPool",
         "Populate",
         "Myriad",  # its tokens are exiled, not put into a graveyard
         "Investigate",
@@ -262,7 +285,6 @@ NO_DEATH_EFFECTS: frozenset[str] = frozenset(
         "CombineHost",
         "ChooseAugmentAndCombineWithHost",
         "ExileHaunting",
-        "BecomeCopy",
         "Animate",
         "Transform",
         "FlipPermanent",
@@ -353,9 +375,11 @@ NO_DEATH_EFFECTS: frozenset[str] = frozenset(
     }
 )
 
-#: Keyword abilities whose own rule has a creature sacrificed; phase leaves these
-#: to its engine, so no effect node carries them. keyword -> (defining subrule,
-#: whose, delivery, repeatable).
+#: Keyword abilities whose own rule has a creature sacrificed and that phase
+#: leaves to its engine, so no effect node carries them (a keyword phase types as
+#: a ``Sacrifice`` node — evoke, echo, annihilator — is read as that node; the
+#: rules gate, ``links.death_rules``, says which is which). keyword -> (defining
+#: subrule, whose, delivery, repeatable).
 KEYWORD_SACRIFICES: dict[str, tuple[str, str, str, bool]] = {
     # "When this creature enters, you may sacrifice a creature."
     "Exploit": ("CR 702.110a", "yours", "triggered:enters", False),
@@ -368,7 +392,34 @@ KEYWORD_SACRIFICES: dict[str, tuple[str, str, str, bool]] = {
     # enchantment, or token": a token creature, or an artifact or enchantment
     # creature.
     "Bargain": ("CR 702.166a", "yours", "cost", False),
+    # "You may cast this spell by paying [cost] and sacrificing a creature
+    # rather than paying its mana cost."
+    "Emerge": ("CR 702.119a", "yours", "cost", False),
+    # "As an additional cost to cast this spell, you may sacrifice a [quality]
+    # permanent": a creature where the quality is a creature type (the Patrons'
+    # Goblin, Fox, Rat, Snake and Moonfolk offering), an artifact creature
+    # under artifact offering.
+    "Offering": ("CR 702.48a", "yours", "cost", False),
+    # "When this permanent enters, sacrifice it unless you exile another
+    # [object] you control."
+    "Champion": ("CR 702.72a", "self", "triggered:enters", False),
+    # "When this creature attacks, sacrifice it at end of combat."
+    "Decayed": ("CR 702.147a", "self", "triggered:attacks", False),
+    # "If this spell's blitz cost was paid, sacrifice the permanent this spell
+    # becomes at the beginning of the next end step."
+    "Blitz": ("CR 702.152a", "self", "delayed", False),
+    # "Whenever this creature attacks, create N 1/1 red Warrior creature tokens
+    # ... Sacrifice them at the beginning of the next end step."
+    "Mobilize": ("CR 702.181a", "yours", "triggered:attacks", True),
+    # "[Cost], Exile this card from your graveyard: For each opponent, create a
+    # token that's a copy of this card ... Sacrifice them at the beginning of
+    # the next end step."
+    "Encore": ("CR 702.141a", "yours", "activated", False),
 }
+
+#: The keyword rows whose sacrifice reaches only the tokens the keyword made:
+#: a link that kills a creature token of yours, and never another creature.
+KEYWORD_TOKEN_SACRIFICES: frozenset[str] = frozenset({"Mobilize", "Encore"})
 
 #: A node phase left unparsed, by the concept the repo's recovery stage read off
 #: its description -> route.
@@ -412,9 +463,20 @@ class DeathLink:
     whose: str  # self | yours | theirs | either
     reach: str  # one | all
     role: str  # effect | cost | static
-    delivery: str  # spell | activated | triggered:<event> | static | granted:<kind>
+    #: spell | activated | triggered:<event> | delayed | replacement | cost |
+    #: on_resolution | static | state | granted:<kind>
+    delivery: str
     repeatable: bool
     verb: str  # phase's effect tag, the keyword, or the modification
+    #: ``True`` when the only creatures it can kill are tokens it made itself
+    #: (mobilize's Warriors, encore's copies): no nontoken creature dies.
+    tokens_only: bool = False
+
+    @property
+    def past_indestructible(self) -> bool:
+        """Whether the route still kills an indestructible creature
+        (:data:`PAST_INDESTRUCTIBLE`, CR 702.12b)."""
+        return self.route in PAST_INDESTRUCTIBLE
 
 
 @dataclass(frozen=True)
@@ -446,6 +508,7 @@ def _death_link(
     verb: str,
     rule: str | None = None,
     certain: bool = True,
+    tokens_only: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -462,6 +525,7 @@ def _death_link(
         delivery=delivery,
         repeatable=repeatable,
         verb=verb,
+        tokens_only=tokens_only,
     )
 
 
@@ -537,6 +601,10 @@ def _link(
     if tag not in EFFECT_ROUTES:
         return None
     route, reach = EFFECT_ROUTES[tag]
+    if route == "legend":
+        return _legend_link(
+            tree, node, role, delivery=delivery, repeatable=repeatable, unit=unit
+        )
     if route == "shrink" and not _shrinks(tag, node):
         return None
     if route == "move" and not (
@@ -583,6 +651,68 @@ def _link(
         repeatable=repeatable,
         verb=tag,
         certain=not decided,
+    )
+
+
+def _excludes_legendary(filt: object) -> bool:
+    """Whether every part of a copy's target filter rules out a legendary
+    permanent ("target nonlegendary creature you control" — Kiki-Jiki, Mirror
+    Breaker)."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        parts = [_excludes_legendary(part) for part in list_field(filt, "filters")]
+        return any(parts) if tag == "And" else bool(parts) and all(parts)
+    return any(
+        tag_of(prop) == "NotSupertype" and getattr(prop, "value", None) == "Legendary"
+        for prop in list_field(filt, "properties")
+    )
+
+
+def _legend_link(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    role: str,
+    *,
+    delivery: str,
+    repeatable: bool,
+    unit: AbilityUnit | None,
+) -> DeathLink | None:
+    """The legend rule's link (CR 704.5j) for a copy effect: you end up with two
+    legendary creatures of one name, choose one, and the other is put into its
+    owner's graveyard. Only where the copy can be of a legendary creature you
+    control and stays legendary: not a copy "except it isn't legendary" (a
+    ``RemoveSupertype`` among the copy's modifications — Helm of the Host,
+    Spark Double), not a target that has to be nonlegendary, not a creature an
+    opponent has to control, and not a card whose own static switches the rule
+    off (``reads.has_structural_legend_rule_off`` — Sakashima of a Thousand
+    Faces). A copy of the card itself needs the card to be legendary."""
+    target = getattr(node, "target", None)
+    if any(
+        tag_of(mod) == "RemoveSupertype"
+        and getattr(mod, "supertype", None) == "Legendary"
+        for mod in list_field(node, "additional_modifications")
+    ):
+        return None
+    if has_structural_legend_rule_off(tree) or _excludes_legendary(target):
+        return None
+    if tag_of(target) == "SelfRef":
+        if not (tree.is_type("Creature") and "Legendary" in tree.card_supertypes):
+            return None
+    elif not filter_can_name_creature(
+        target, self_is_creature=tree.is_type("Creature")
+    ):
+        return None
+    if filter_controller(target, unit) == "Opponent":
+        return None
+    return _death_link(
+        tree,
+        "legend",
+        whose="yours",
+        reach="one",
+        role=role,
+        delivery=delivery,
+        repeatable=repeatable,
+        verb=tag_of(node) or "",
     )
 
 
@@ -715,6 +845,8 @@ def death_links(tree: ConceptTree) -> list[DeathLink]:
     for keyword in tree.card_keywords:
         if keyword in KEYWORD_SACRIFICES:
             rule, whose, how, again = KEYWORD_SACRIFICES[keyword]
+            if whose == "self" and not tree.is_type("Creature"):
+                continue  # the permanent sacrificed is no creature
             links.append(
                 _death_link(
                     tree,
@@ -726,8 +858,26 @@ def death_links(tree: ConceptTree) -> list[DeathLink]:
                     delivery=how,
                     repeatable=again,
                     verb=keyword,
+                    tokens_only=keyword in KEYWORD_TOKEN_SACRIFICES,
                 )
             )
+    if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
+        # 704.5s: once a Saga's lore counters reach its final chapter number
+        # and that chapter has left the stack, "that Saga's controller
+        # sacrifices it" — a state-based action, so no effect node carries it.
+        links.append(
+            _death_link(
+                tree,
+                "sacrifice",
+                rule="CR 704.5s + 701.21a + 700.4",
+                whose="self",
+                reach="one",
+                role="effect",
+                delivery="state",
+                repeatable=False,
+                verb="Saga",
+            )
+        )
     return links
 
 
@@ -846,6 +996,10 @@ def feeds(link: DeathLink, wait: DeathWait) -> bool:
         # A sacrifice is its own act, its controller moving the permanent (CR
         # 701.21a); destruction comes only from a "destroy" effect or the
         # lethal-damage and deathtouch state-based actions (CR 701.8b).
+        return False
+    if link.tokens_only and (wait.tokens is False or wait.whose == "self"):
+        # Only a token the card made dies: no nontoken creature, and never the
+        # card with the wait (CR 111.1: a token is not a card).
         return False
     if wait.whose == "any":
         return True

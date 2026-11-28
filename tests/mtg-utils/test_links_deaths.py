@@ -4,9 +4,11 @@ real card's text gives each route, each side, each delivery, and ``feeds``."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from mtg_utils._analysis.links import deaths
+from mtg_utils._analysis.links import death_rules, deaths
 from mtg_utils._analysis.links.deaths import (
     EFFECT_ROUTES,
     NO_DEATH_EFFECTS,
@@ -59,6 +61,53 @@ def test_every_phase_effect_is_classified():
     assert not routes & unread
     assert not quiet & unread
     assert routes | quiet | unread == set(EFFECT_VARIANTS)
+
+
+def test_every_rule_row_is_placed():
+    """The rules gate's rows point at something that exists: a route row at a
+    route, a keyword row at a keyword whose row cites that rule's family, a
+    restatement at another row. Every route but the definition itself (a direct
+    move, CR 700.4) and a fight (damage, by CR 701.14a) has its rule in the
+    gate, and so has every keyword."""
+    rows = death_rules.RULES
+    kinds = {kind for kind, _detail in rows.values()}
+    assert kinds == {
+        "route",
+        "keyword",
+        "node",
+        "state",
+        "restates",
+        "other",
+        "mention",
+        "gap",
+    }
+    routes = {detail for kind, detail in rows.values() if kind == "route"}
+    assert routes == set(ROUTES) - {"move", "fight"}
+    keywords = {detail for kind, detail in rows.values() if kind == "keyword"}
+    assert keywords == set(deaths.KEYWORD_SACRIFICES)
+    for number, (kind, detail) in rows.items():
+        if kind == "keyword":
+            cited = deaths.KEYWORD_SACRIFICES[detail][0].removeprefix("CR ")
+            assert cited.rstrip("abcdefghijklmnopqrstuvwxyz") == number.rstrip(
+                "abcdefghijklmnopqrstuvwxyz"
+            )
+        if kind == "restates":
+            assert detail in rows
+            assert rows[detail][0] != "restates"
+
+
+def test_death_rules_match_the_newest_local_cr():
+    """Every rule the gate's saved searches hit has a row, and no row is left
+    over. Against the newest ``comprehensive-rules-*.txt`` a ``download-rules``
+    left in the repo (none in CI: skipped): classify a rule a new Comprehensive
+    Rules release adds, and drop one it removes."""
+    from mtg_utils.rules_lookup import load_rules
+
+    repo = Path(__file__).resolve().parents[2]
+    found = sorted(repo.glob("*/comprehensive-rules-*.txt"), key=lambda p: p.name)
+    if not found:
+        pytest.skip("no Comprehensive Rules file downloaded in the repo")
+    assert death_rules.rules_hit(load_rules(found[-1])) == set(death_rules.RULES)
 
 
 def test_every_route_names_its_rule():
@@ -209,6 +258,12 @@ def test_a_granted_ability_links():
         ("Mycoloth", "Devour", ("yours", "effect", "replacement")),
         ("Light 'Em Up", "Casualty", ("yours", "cost", "cost")),
         ("Torch the Tower", "Bargain", ("yours", "cost", "cost")),
+        ("Elder Deep-Fiend", "Emerge", ("yours", "cost", "cost")),
+        ("Patron of the Kitsune", "Offering", ("yours", "cost", "cost")),
+        ("Wren's Run Packmaster", "Champion", ("self", "effect", "triggered:enters")),
+        ("Rot-Curse Rakshasa", "Decayed", ("self", "effect", "triggered:attacks")),
+        ("Star Athlete", "Blitz", ("self", "effect", "delayed")),
+        ("Impulsive Pilferer", "Encore", ("yours", "effect", "activated")),
     ],
 )
 def test_a_keywords_sacrifice(name, keyword, facts):
@@ -216,6 +271,83 @@ def test_a_keywords_sacrifice(name, keyword, facts):
     assert (link.route, link.whose, link.role, link.delivery) == ("sacrifice", *facts)
     assert link.rule.startswith(deaths.KEYWORD_SACRIFICES[keyword][0])
     assert link.repeatable is False
+
+
+def test_a_keyword_that_sacrifices_its_own_tokens_kills_no_other_creature():
+    """Mobilize's Warriors are sacrificed at the next end step (CR 702.181a):
+    a creature token of yours dies on every attack, and nothing else does. So
+    it feeds a wait on any creature of yours and on a token, and neither a wait
+    on a nontoken creature nor one on the card with the wait itself."""
+    (link,) = [
+        link for link in _links("Dalkovan Packbeasts") if link.verb == "Mobilize"
+    ]
+    assert (link.whose, link.delivery, link.repeatable, link.tokens_only) == (
+        "yours",
+        "triggered:attacks",
+        True,
+        True,
+    )
+    assert feeds(link, _wait("Zulaport Cutthroat", "dies"))
+    assert feeds(link, _wait("Grismold, the Dreadsower", "dies"))
+    assert not feeds(link, _wait("Ashling, the Limitless", "sacrificed"))
+    assert not feeds(link, _wait("Kokusho, the Evening Star", "dies"))
+
+
+def test_a_saga_creature_is_sacrificed_after_its_last_chapter():
+    """CR 704.5s: a Saga whose lore counters reach its final chapter number is
+    sacrificed by its controller, a state-based action no effect node carries.
+    A Saga that is a creature dies that way."""
+    (link,) = [link for link in _links("Summon: Valefor") if link.verb == "Saga"]
+    assert (link.route, link.whose, link.delivery, link.repeatable) == (
+        "sacrifice",
+        "self",
+        "state",
+        False,
+    )
+    assert link.rule == "CR 704.5s + 701.21a + 700.4"
+    assert not [link for link in _links("The Eldest Reborn") if link.verb == "Saga"]
+
+
+# ── the legend rule (CR 704.5j) ────────────────────────────────────────────────
+
+
+def test_a_copy_of_your_legendary_creature_makes_one_die():
+    """Clone can enter as a copy of a legendary creature you control; you then
+    choose one and the other is put into its owner's graveyard (CR 704.5j),
+    which is dying (CR 700.4). Only if what it copies is legendary."""
+    (link,) = _links("Clone")
+    assert (link.route, link.whose, link.certain, link.rule) == (
+        "legend",
+        "yours",
+        False,
+        "CR 704.5j + 700.4",
+    )
+    assert link.verb == "BecomeCopy"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Spark Double",  # a copy "except it isn't legendary"
+        "Helm of the Host",  # "except the token isn't legendary"
+        "Kiki-Jiki, Mirror Breaker",  # "target nonlegendary creature you control"
+        "Sakashima of a Thousand Faces",  # the legend rule doesn't apply to yours
+    ],
+)
+def test_a_copy_that_gets_around_the_legend_rule_kills_nothing_by_it(name):
+    assert not [link for link in _links(name) if link.route == "legend"]
+
+
+def test_which_routes_get_past_indestructible():
+    """CR 702.12b: an indestructible permanent can't be destroyed and ignores
+    lethal damage. A sacrifice, toughness 0 and the legend rule are not
+    destruction (CR 701.8b)."""
+    assert set(ROUTES) >= deaths.PAST_INDESTRUCTIBLE
+    assert not _links("Doom Blade")[0].past_indestructible
+    assert not _links("Lightning Bolt")[0].past_indestructible
+    assert _links("Disfigure")[0].past_indestructible
+    assert _links("Viscera Seer")[0].past_indestructible
+    assert _links("Clone")[0].past_indestructible
 
 
 # ── who sacrifices (CR 701.21a) ────────────────────────────────────────────────
