@@ -21,10 +21,31 @@ phase-rs issue.
 **From the cause-graph exploration (2026-11-27, grilled 2026-11-28; `docs/plans/cause-graph-exploration-2026-11-27.md`, results in `~/mtg/tuner-work/cause-graph/`)**
 
 - **The impact block, in flight** (the findings' "The second round of decisions",
-  2026-11-28). Seven steps: the rules-side check for death links; the interim death pages;
-  Competitive Brawl without role rows; the "leaves the battlefield" read with removal and
-  wipes as strict labels; the impact number; mana, object links and the remaining events;
-  template rows in events. Delete this entry when the block closes.
+  2026-11-28). Done: 1 the rules-side check for death links, 2 the interim death pages,
+  3 Competitive Brawl without role rows. Next: 4 the "leaves the battlefield" read with
+  removal and wipes as strict labels, 5 the impact number, 6 mana, object links and the
+  remaining events, 7 template rows in events. Delete this entry when the block closes.
+- **The engine can cross-check a derived read and count its events** (E14,
+  `e14-engine-probe.md`; code on `explore/cause-graph`, `experiments/cause_graph/probe_spike`).
+  A 250-line program on phase's engine crate (its `test-support` builders, unchanged)
+  cast 96% of 31,370 card names on a fixed board in three and a half minutes and
+  recorded every typed event. It sees 2,914 of the 5,122 death-link cards it could cast,
+  agrees on whose creature in 89% of those, and finds the gaps listed below with no
+  table. It reports one board, not what a card can do: the hand read's other 2,208 are
+  situations never set up (a cost the board cannot pay, a flyer, a step, an attack).
+  Open with Dan: use it as the cross-check for every derived read and as the measuring
+  device for the impact number.
+- **In Competitive Brawl the tuner's "dead weight" rule cuts cEDH staples** (the yardstick's
+  second run, `~/mtg/tuner-work/brawl-yardstick/README.md`). A card that serves no theme
+  and fills no template job is filler to the tuner: Demonic Tutor, Vampiric Tutor,
+  Thoughtseize, Blood Moon, Dark Confidant, Drannith Magistrate and Green Sun's Zenith
+  go for Doubling Season and Questing Beast. 36 to 38 swaps on the 20 ladder lists once
+  role rows were dropped (10 to 12 before), 18 priced, -1.0 points in total. Dan's call:
+  the next casual-Commander rule to switch off there. The other reasons left, swaps /
+  priced / worth with the meta read on: upgrades 105 / 52 / +1.8 (-3.1 with it off),
+  near-miss combo 8 / 2 / +1.2, a card most lists run 3 / 3 / +1.4, under-supported
+  theme 3 / 1 / -0.6, protection short 2 / 1 / -0.7, closers short 2 / 0, spread thin
+  1 / 1 / -0.5.
 - **Derived links: what is left of "a creature dies"** (ADR-0070; step 1, the commander's
   death need, shipped).
   - *Step 2, stopped for Dan.* The family's lanes (`sacrifice_outlets`, `edict_makers`, the
@@ -49,14 +70,18 @@ phase-rs issue.
     sacrifice paid as an alternative cost ("rather than pay"), "its controller sacrifices
     it" back-references, emblems, unparsed nodes; 22 effects that can kill by a route not
     read (`UNREAD_DEATH_EFFECTS`: counter changes, toughness switches, containers).
-  - *A route the table lacks, and no gate on the rules side* (found 2026-11-28 answering
-    Dan's "how do we know they cover everything"). The legend rule puts a legendary
-    permanent into its owner's graveyard (CR 704.5j), which for a creature is dying (CR
-    700.4); `ROUTES` has no row for it, and `CopyTokenOf` / `BecomeCopy` sit in
-    `NO_DEATH_EFFECTS`. The roster gate proves every phase effect was classified, not that
-    the routes are every rule that moves a creature from the battlefield to a graveyard.
-    A matching gate: a saved `rules-lookup --grep` for those rules, each hit classified,
-    re-run when the rules file changes.
+  - *Gaps the rules gate names* (`links.death_rules`, the `gap` rows): an Aura that is
+    also a creature (CR 303.4d), a planeswalker that is also a creature at loyalty 0 (CR
+    704.5i), the Ring's forced sacrifice of a blocker (CR 701.54c); and damage from a
+    deathtouch source is still read as an uncertain kill (CR 704.5h). A token made with
+    decayed dies when it attacks: the maker has no link for it (object links).
+  - *Gaps the engine probe found* (`~/mtg/tuner-work/cause-graph/e14-engine-probe.md`,
+    2026-11-28): about 300 cards destroy or sacrifice an artifact or enchantment, which
+    kills an artifact or enchantment creature, and have no death link
+    (`filter_can_name_creature` reads the filter's core type); about 25 switch or
+    exchange power and toughness (`SwitchPT`, in `UNREAD_DEATH_EFFECTS`); Single Combat,
+    Slaughter the Strong and Arcum Dagsson have none either. A control-changing effect
+    can meet the legend rule too.
   - *Waits.* One clause of a multi-clause trigger (Syr Konrad, the Grim) opens no death
     need; a "leaves the battlefield" wait keeps its hand table; a condition or count ("if
     a creature died this turn") is not read as a wait.
@@ -66,20 +91,6 @@ phase-rs issue.
     not counted by "destroy target artifact". Living Death's "sacrifices all creatures" and
     devour's "any number" read as reaching one creature. Reported by the port, not
     re-checked.
-- **The Commander template's ceilings cost Competitive Brawl lists win rate** (the Brawl
-  yardstick's first run, 2026-11-28, `~/mtg/tuner-work/brawl-yardstick/README.md`). On the
-  most-played list of each of the 20 most-played commanders, ten tuner swaps score -0.99 ±
-  0.36 points of win rate by Untapped's per-commander card results (meta read off; -0.84 ±
-  0.38 with it on), against -0.18 for a random swap. Two thirds of the swaps are
-  `role_over` trims (94 cite interaction over its band, 48 ramp) and those lose a quarter
-  of a point each: Force Spike and Daze cut from Emry for Swiftfoot Boots and Ashnod's
-  Altar. A two-player ladder list holds more interaction and ramp than the Commander bands
-  allow. Under half the swaps can be priced. Tool:
-  `docs/plans/precon-audit/brawl_yardstick.py`. A policy call for Dan: the bands
-  Competitive Brawl is measured against (recommended: the format's own, measured from the
-  ladder's published lists). The ruler's size is overstated about fourfold
-  (`e13-brawl-list-score.md`: within a commander, a point of summed card results is about
-  a quarter of a point of real win rate over 250 published lists); its sign held.
 - **A failed `playtest-install-phase` leaves the shared install unusable.** It checks out the
   new tag and copies the new card-data in before the patch and the build, and the old binaries
   cannot read it ("unknown variant"). Copy card-data only after the build succeeds. (The
