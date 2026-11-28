@@ -246,6 +246,13 @@ def template_for(family: Family) -> Template:
         raise ValueError(msg) from None
 
 
+def lands_only(template: Template) -> Template:
+    """``template`` with its land row alone: what a format with no role rows
+    (``Format.role_rows`` — Competitive Brawl) is measured against. The land
+    band comes from the mana audit either way."""
+    return replace(template, rows=tuple(r for r in template.rows if r.key == "lands"))
+
+
 def template_of(hd: HydratedDeck) -> Template:
     """The template a deck is measured against: its family's, or the cube
     template for a limited deck drawn from a cube (``HydratedDeck.pool_kind``).
@@ -253,7 +260,10 @@ def template_of(hd: HydratedDeck) -> Template:
     here."""
     if hd.pool_kind == "cube":
         return CUBE_TEMPLATE
-    return template_for(hd.format.family)
+    template = template_for(hd.format.family)
+    if not hd.format.role_rows:
+        return lands_only(template)
+    return template
 
 
 def banded_slot_budgets(

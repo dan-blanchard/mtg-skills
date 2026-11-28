@@ -3,6 +3,7 @@
 import pytest
 
 from mtg_utils._analysis.budgets import (
+    COMMANDER_TEMPLATE,
     CONSTRUCTED_TEMPLATE,
     CUBE_TEMPLATE,
     LIMITED_TEMPLATE,
@@ -541,3 +542,22 @@ def test_template_fills_is_the_one_membership_read():
 def test_unknown_family_fails_loud():
     with pytest.raises(ValueError, match="no template"):
         template_for("cube")
+
+
+def test_competitive_brawl_is_measured_against_its_lands_alone():
+    """Competitive Brawl is cEDH on Arena: the casual Commander role bands do
+    not describe it (``Format.role_rows``; Dan's decision, 2026-11-28). Its
+    template is the Commander one with only the land row, so no reader counts a
+    list as over or short on ramp, card draw, interaction or board wipes. The
+    other Commander-family formats keep every row."""
+
+    def deck(fmt):
+        return HydratedDeck.from_parsed(
+            {"format": fmt, "cards": [{"name": "Murder", "quantity": 1}]},
+            {"Murder": MURDER},
+        )
+
+    assert [row.key for row in template_of(deck("competitive_brawl")).rows] == ["lands"]
+    for fmt in ("commander", "brawl", "historic_brawl"):
+        assert template_of(deck(fmt)) is COMMANDER_TEMPLATE
+    assert not template_of(deck("competitive_brawl")).fills("interaction", MURDER)

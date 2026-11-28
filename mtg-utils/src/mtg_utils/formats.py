@@ -247,6 +247,14 @@ class Format:
     #: one-copy rule: :meth:`legality` reports it as ``banned_as_commander``, so
     #: ``restricted`` means the one-copy rule wherever a caller reads it.
     restricted_bans_commander: bool = False
+    #: Whether a deck is measured against its family's role rows (ramp, card
+    #: draw, interaction, board wipes). ``False`` for Competitive Brawl: it is
+    #: cEDH on Arena, built to go as hard as it can, and the casual Commander
+    #: bands do not describe it — the ladder's lists hold a median of 18
+    #: interaction cards against a band of 10 to 12, and ramp from 2 to 23
+    #: (Dan's decision, 2026-11-28). The land count still applies: it is mana
+    #: arithmetic (ADR-0041), not a norm.
+    role_rows: bool = True
 
     def __post_init__(self) -> None:
         # The medium flags must agree: Arena-only is a kind of Arena, and a primary
@@ -709,6 +717,7 @@ _ALL: tuple[Format, ...] = (
         restricted_bans_commander=True,
         # Unlike ordinary Brawl, Competitive Brawl has no free mulligan.
         free_mulligan=False,
+        role_rows=False,
         is_arena=True,
         # No paper counterpart at all: the medium is always digital.
         is_arena_only=True,
