@@ -478,6 +478,7 @@ def tune(
         near_misses=suggestable_near_misses(combos, params.target_bracket),
         meta_missing=[c for c in meta_missing if not c["land"]][:META_CORE_ISSUES],
         land_cuts=len(land_plan.cuts) if land_plan is not None and land_pool else 0,
+        role_rows=hd.format.role_rows,
     )
 
     # ADR-0030: a target-bracket constraint gate, only when a target was chosen —

@@ -159,11 +159,17 @@ def cut_candidates(
     # A card supplying one of the commander's needs is no do-nothing filler:
     # Evolution Sage's proliferate and Auntie Ool's -1/-1 counters went as
     # Blight Curse's dead weight (2026-11-02).
+    # Where the template names no job (``Template.has_jobs``: Competitive Brawl,
+    # cEDH on Arena), "does no job and serves no theme" names no filler: this
+    # tier cut the ladder lists' tutors, discard and lock pieces for whatever
+    # issue was looking for a slot (Dan's decision, 2026-11-28).
     for c in sorted(
         (
             c
             for c in classes
-            if c.bucket == "filler" and not (needs is not None and needs(c.record) > 0)
+            if template.has_jobs
+            and c.bucket == "filler"
+            and not (needs is not None and needs(c.record) > 0)
         ),
         key=lambda c: c.cmc,
         reverse=True,

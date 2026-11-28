@@ -68,6 +68,13 @@ class Template:
     base_size: int
     rows: tuple[BudgetRow, ...]
 
+    @property
+    def has_jobs(self) -> bool:
+        """Whether the template names any job beside the land count. One that
+        names none (``lands_only``: Competitive Brawl) cannot call a card
+        filler for doing no job."""
+        return any(r.key != "lands" for r in self.rows)
+
     def row(self, key: str) -> BudgetRow | None:
         for r in self.rows:
             if r.key == key:

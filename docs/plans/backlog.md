@@ -35,62 +35,17 @@ phase-rs issue.
   situations never set up (a cost the board cannot pay, a flyer, a step, an attack).
   Open with Dan: use it as the cross-check for every derived read and as the measuring
   device for the impact number.
-- **In Competitive Brawl the tuner's "dead weight" rule cuts cEDH staples** (the yardstick's
-  second run, `~/mtg/tuner-work/brawl-yardstick/README.md`). A card that serves no theme
-  and fills no template job is filler to the tuner: Demonic Tutor, Vampiric Tutor,
-  Thoughtseize, Blood Moon, Dark Confidant, Drannith Magistrate and Green Sun's Zenith
-  go for Doubling Season and Questing Beast. 36 to 38 swaps on the 20 ladder lists once
-  role rows were dropped (10 to 12 before), 18 priced, -1.0 points in total. Dan's call:
-  the next casual-Commander rule to switch off there. The other reasons left, swaps /
-  priced / worth with the meta read on: upgrades 105 / 52 / +1.8 (-3.1 with it off),
-  near-miss combo 8 / 2 / +1.2, a card most lists run 3 / 3 / +1.4, under-supported
-  theme 3 / 1 / -0.6, protection short 2 / 1 / -0.7, closers short 2 / 0, spread thin
-  1 / 1 / -0.5.
-- **Derived links: what is left of "a creature dies"** (ADR-0070; step 1, the commander's
-  death need, shipped).
-  - *Step 2, stopped for Dan.* The family's lanes (`sacrifice_outlets`, `edict_makers`, the
-    removal and board-wipe lanes) were to become labels over the links, with their hand
-    code deleted in the same commit. They are wider than the event: `sacrifice_outlets`
-    holds cards that only reward a sacrifice (Dragon Appeasement, Mortician Beetle), about
-    180 of its and `edict_makers`' cards never sacrifice a creature, and the removal lanes
-    hold exile, bounce and noncreature targets. The family that covers them is "a permanent
-    leaves the battlefield" (any type, any destination, a fact for each), with "a creature
-    dies" as one slice.
-  - *The next families, by commanders the need read offers nothing for* (census of 4,485
-    commander-eligible cards, `~/mtg/tuner-work/cause-graph/families/`): a permanent
-    enters 605 (mostly the commander's own enters trigger, fed by blink and bounce, which
-    are "leaves the battlefield" links), a creature attacks 541, the beginning of a step
-    472, a spell is cast 229, enters-or-attacks 83. A step needs no cause; what feeds an
-    attack trigger (extra combats, haste, evasion) is a different kind of link.
-  - *Bodies.* Token makers still feed a death need by key, every one a supplier, while a
-    card that kills itself is split by its link. A card that makes the objects another
-    card's cost or filter needs is the second kind of link; build it, then split bodies by
-    repeatability like the causes.
-  - *Read gaps* (each a generic shape, about fifteen cards among the old table's): a
-    sacrifice paid as an alternative cost ("rather than pay"), "its controller sacrifices
-    it" back-references, emblems, unparsed nodes; 22 effects that can kill by a route not
-    read (`UNREAD_DEATH_EFFECTS`: counter changes, toughness switches, containers).
-  - *Gaps the rules gate names* (`links.death_rules`, the `gap` rows): an Aura that is
-    also a creature (CR 303.4d), a planeswalker that is also a creature at loyalty 0 (CR
-    704.5i), the Ring's forced sacrifice of a blocker (CR 701.54c); and damage from a
-    deathtouch source is still read as an uncertain kill (CR 704.5h). A token made with
-    decayed dies when it attacks: the maker has no link for it (object links).
-  - *Gaps the engine probe found* (`~/mtg/tuner-work/cause-graph/e14-engine-probe.md`,
-    2026-11-28): about 300 cards destroy or sacrifice an artifact or enchantment, which
-    kills an artifact or enchantment creature, and have no death link
-    (`filter_can_name_creature` reads the filter's core type); about 25 switch or
-    exchange power and toughness (`SwitchPT`, in `UNREAD_DEATH_EFFECTS`); Single Combat,
-    Slaughter the Strong and Arcum Dagsson have none either. A control-changing effect
-    can meet the legend rule too.
-  - *Waits.* One clause of a multi-clause trigger (Syr Konrad, the Grim) opens no death
-    need; a "leaves the battlefield" wait keeps its hand table; a condition or count ("if
-    a creature died this turn") is not read as a wait.
-  - *Found beside it.* `reads.unit_repeats` treats "Whenever ~ enters or attacks" as firing
-    once (`ENTERS_EVENTS` holds `entersorattacks`), and its docstring cites CR 714.2b for
-    Saga chapters where the chapter rule is 715.2b. An artifact or enchantment creature is
-    not counted by "destroy target artifact". Living Death's "sacrifices all creatures" and
-    devour's "any number" read as reaching one creature. Reported by the port, not
-    re-checked.
+- **Competitive Brawl: an add that needs a free slot has none** (the yardstick's fourth run,
+  `~/mtg/tuner-work/brawl-yardstick/README.md`, 2026-11-28). With role rows gone and
+  nothing counted as filler there (Dan's rulings: `Format.role_rows`, `Template.has_jobs`),
+  nearly every swap is an upgrade inside a job or theme, and seven of twenty ladder lists
+  get no swap. "A card most of the commander's lists run" lost its slot (11 swaps worth
+  +0.7 points with filler cuts, none without), and near-miss combos went from about 12
+  swaps to 3. A candidate for Dan: such an add takes the place of the card the fewest of
+  the commander's lists run. By the yardstick the tuner is level with a random swap there
+  (-0.24 ± 0.46 reading cards alone, -0.27 ± 0.37 reading the lists; random -0.17), where
+  it was a point below; upgrades are the remaining loss (-2.5 to -5.2 points over about
+  60 priced swaps).
 - **A failed `playtest-install-phase` leaves the shared install unusable.** It checks out the
   new tag and copies the new card-data in before the patch and the build, and the old binaries
   cannot read it ("unknown variant"). Copy card-data only after the build succeeds. (The

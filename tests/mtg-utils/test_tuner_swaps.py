@@ -615,6 +615,24 @@ def test_role_search_specs_reference_only_real_presets():
     assert "oracle" not in ROLE_SEARCH["ramp"]
 
 
+def test_a_template_with_no_jobs_has_no_filler_to_cut():
+    """A card that does no job and serves no theme is the first cut under a
+    template that names jobs. Competitive Brawl's names none (the land count
+    alone), so nothing is filler there and the tier is empty."""
+    from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, lands_only
+
+    classes = [_cc("Junk A", "filler", cmc=4.0), _cc("Junk B", "filler", cmc=2.0)]
+    with_jobs = cut_candidates(classes, budgets={}, focus=CutFocus())
+    assert [(why, c.name) for why, c in with_jobs] == [
+        ("filler", "Junk A"),
+        ("filler", "Junk B"),
+    ]
+    without = cut_candidates(
+        classes, budgets={}, focus=CutFocus(), template=lands_only(COMMANDER_TEMPLATE)
+    )
+    assert not [why for why, _c in without if why == "filler"]
+
+
 def test_dead_weight_replaces_filler_with_synergy_not_engine_cards():
     # Real signal so the main-theme search spec resolves (as it does on a live deck).
     sig = Signal(

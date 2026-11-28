@@ -1111,9 +1111,13 @@ def top_issues(
     near_misses: Sequence[Mapping] = (),
     meta_missing: Sequence[Mapping] = (),
     land_cuts: int = 0,
+    role_rows: bool = True,
 ) -> list[Issue]:
     """Rank the scorecard's findings by severity, each with its remedy decided.
     ``commander_r`` is None outside the Commander family (no commander to misfit).
+    ``role_rows`` is the format's (``Format.role_rows``): where a deck is
+    measured against no role rows (Competitive Brawl), a card with no theme and
+    no template job is not filler, so there is no dead weight to replace.
     ``near_misses`` are combo-search's one-card-away combos the deck may complete
     (``tune`` drops the game-winning ones a low target bracket forbids).
     ``meta_missing`` are core cards of the deck's meta archetype it lacks
@@ -1182,7 +1186,12 @@ def top_issues(
     # deck). Both are replaced with stronger on-theme/role cards.
     dead = focus_r.get("filler", 0) + focus_r.get("low_value", 0)
     filler_tol = 2
-    if dead > filler_tol and sourcing.has_redeploy_target():
+    # "No avenue and no template job" judges a card against a template: in a
+    # format with no role rows (Competitive Brawl: cEDH on Arena) it called the
+    # ladder lists' tutors, discard and lock pieces filler — Demonic Tutor,
+    # Thoughtseize, Blood Moon — and cut them for theme cards (Dan's decision,
+    # 2026-11-28).
+    if role_rows and dead > filler_tol and sourcing.has_redeploy_target():
         excess = dead - filler_tol
         issues.append(
             sourcing.issue(

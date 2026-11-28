@@ -45,7 +45,7 @@ _NEAR_MISS = {
 }
 
 
-def _every_issue():
+def _every_issue(**kw):
     """One scorecard that trips every kind ``top_issues`` can emit."""
     budgets = {
         "ramp": _band(2, 10, 12),
@@ -78,7 +78,17 @@ def _every_issue():
         commander_r={"misfit": True, "serves_viable": [], "viable_count": 1},
         sourcing=Sourcing(focus_r, [], budgets, keep={"_serve": None}),
         near_misses=[_NEAR_MISS],
+        **kw,
     )
+
+
+def test_a_format_with_no_role_rows_has_no_dead_weight():
+    """Competitive Brawl is measured against no role rows (``Format.role_rows``),
+    so "no theme and no template job" names no filler there: the same scorecard
+    raises a dead-weight issue with rows and none without (Dan's decision,
+    2026-11-28: it cut the ladder lists' tutors and lock pieces)."""
+    assert "dead_weight" in {i.kind for i in _every_issue()}
+    assert "dead_weight" not in {i.kind for i in _every_issue(role_rows=False)}
 
 
 def test_a_near_miss_outranks_dead_weight_only_when_it_ends_the_game():
