@@ -18,6 +18,7 @@ from mtg_utils._analysis.links.deaths import (
     DeathWait,
     card_death_links,
     card_death_waits,
+    card_leave_links,
     feeds,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
@@ -544,3 +545,123 @@ def test_the_card_itself_feeds_a_wait_on_yours_not_on_itself_elsewhere():
     # equipped by Skullclamp, the card itself is the creature it watches
     assert feeds(devil, _wait("Skullclamp", "dies"))
     assert not feeds(devil, _wait("Doomed Traveler", "dies"))
+
+
+# ── a permanent leaves the battlefield ─────────────────────────────────────────
+
+
+def _leaves(name: str) -> list[tuple]:
+    return [
+        (link.route, link.whose, link.reach, link.role, link.to, link.back, link.types)
+        for link in card_leave_links(test_card(name))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "facts"),
+    [
+        # a return to its owner's hand
+        ("Unsummon", ("move", "either", "one", "effect", "hand", "", ("Creature",))),
+        # exile, for good
+        (
+            "Swords to Plowshares",
+            ("move", "either", "one", "effect", "exile", "", ("Creature",)),
+        ),
+        # exile until the card leaves: "until this enchantment leaves the battlefield"
+        (
+            "Oblivion Ring",
+            (
+                "move",
+                "either",
+                "one",
+                "effect",
+                "exile",
+                "until_leaves",
+                ("Permanent",),
+            ),
+        ),
+        # a blink: your own creature, back at once
+        (
+            "Cloudshift",
+            ("move", "yours", "one", "effect", "exile", "blink", ("Creature",)),
+        ),
+        # a tuck
+        (
+            "Chaos Warp",
+            ("move", "either", "one", "effect", "library", "", ("Permanent",)),
+        ),
+        # every creature, to hands
+        ("Evacuation", ("move", "either", "all", "effect", "hand", "", ("Creature",))),
+        # a permanent that is no creature
+        (
+            "Naturalize",
+            (
+                "destroy",
+                "either",
+                "one",
+                "effect",
+                "graveyard",
+                "",
+                ("Artifact", "Enchantment"),
+            ),
+        ),
+        # an opponent's permanent only
+        (
+            "Cyclonic Rift",
+            ("move", "theirs", "one", "effect", "hand", "", ("Permanent",)),
+        ),
+    ],
+)
+def test_a_cards_leave_link(name, facts):
+    assert facts in _leaves(name)
+
+
+def test_a_card_in_another_zone_leaves_no_battlefield():
+    """A move's target in a graveyard is no permanent: phase marks it with its
+    zone. Regrowth returns a card from a graveyard, Cremate exiles one."""
+    assert not card_leave_links(test_card("Regrowth"))
+    assert not card_leave_links(test_card("Cremate"))
+
+
+def test_a_sacrifice_cost_of_an_artifact_is_a_leave_link_and_no_death_link():
+    """Krark-Clan Ironworks sacrifices an artifact: a permanent of yours leaves
+    the battlefield, and the instruction names no creature."""
+    (link,) = card_leave_links(test_card("Krark-Clan Ironworks"))
+    assert (link.route, link.whose, link.role, link.types, link.creature) == (
+        "sacrifice",
+        "yours",
+        "cost",
+        ("Artifact",),
+        False,
+    )
+    assert not _links("Krark-Clan Ironworks")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Doom Blade",
+        "Wrath of God",
+        "Viscera Seer",
+        "Lightning Bolt",
+        "Disfigure",
+        "Clone",
+        "Massacre Wurm",
+        "Dalkovan Packbeasts",
+        "Summon: Valefor",
+        "Swords to Plowshares",
+        "Naturalize",
+        "Oblivion Ring",
+        "Beast Within",
+    ],
+)
+def test_the_death_links_are_one_slice_of_the_leave_links(name):
+    """ "Dies" is one kind of leaving the battlefield (CR 700.4): the death
+    links are the leave links that put a creature into a graveyard, no more
+    and no fewer."""
+    card = test_card(name)
+    assert card_death_links(card) == tuple(
+        link
+        for link in card_leave_links(card)
+        if link.to == "graveyard" and link.creature
+    )

@@ -117,6 +117,35 @@ EFFECT_ROUTES: dict[str, tuple[str, str]] = {
     "CopyTokenOf": ("legend", "one"),
 }
 
+#: The effects that move a permanent off the battlefield without killing it,
+#: read only by the wider "a permanent leaves the battlefield" walk
+#: (:func:`leave_links`): a return to its owner's hand (CR 701.x has no
+#: "bounce"; the move is the instruction itself). tag -> (route, reach).
+LEAVE_ROUTES: dict[str, tuple[str, str]] = {
+    "Bounce": ("move", "one"),
+    "BounceAll": ("move", "all"),
+}
+
+#: The core types a permanent can have (CR 110.4), plus the filter word for any.
+PERMANENT_TYPES: tuple[str, ...] = (
+    "Creature",
+    "Artifact",
+    "Enchantment",
+    "Planeswalker",
+    "Land",
+    "Battle",
+    "Permanent",
+)
+
+#: Where a permanent that leaves the battlefield can go, as phase spells it.
+_OFF_BATTLEFIELD: frozenset[str] = frozenset({"Graveyard", "Exile", "Hand", "Library"})
+
+#: A move's target that points back at something moved earlier: the return
+#: half of a blink, not a new instruction.
+_BACK_REFERENCES: frozenset[str] = frozenset(
+    {"TrackedSet", "ParentTarget", "ExiledBySource"}
+)
+
 #: phase effect tags that can make a creature die but that no route above reads,
 #: each with how. Gaps, not verdicts: a row moves to :data:`EFFECT_ROUTES` once a
 #: read for it lands. ``test_links_deaths``'s roster gate keeps these, the routes
@@ -471,6 +500,19 @@ class DeathLink:
     #: ``True`` when the only creatures it can kill are tokens it made itself
     #: (mobilize's Warriors, encore's copies): no nontoken creature dies.
     tokens_only: bool = False
+    #: The core types its instruction names ("destroy target artifact":
+    #: ``("Artifact",)``; ``("Permanent",)`` any). Empty where the read names
+    #: none (a keyword's row, a static).
+    types: tuple[str, ...] = ()
+    #: Where the permanent goes: graveyard | exile | hand | library.
+    to: str = "graveyard"
+    #: Whether the permanent comes back: ``blink`` (the same ability returns
+    #: it), ``until_leaves`` (the card returns what it exiled — Oblivion Ring),
+    #: or ``""``.
+    back: str = ""
+    #: Whether the instruction can name a creature (``filter_can_name_creature``).
+    #: A death link always can; a wider link ("destroy target artifact") need not.
+    creature: bool = True
 
     @property
     def past_indestructible(self) -> bool:
@@ -515,6 +557,10 @@ def _death_link(
     rule: str | None = None,
     certain: bool = True,
     tokens_only: bool = False,
+    types: tuple[str, ...] = (),
+    to: str = "graveyard",
+    back: str = "",
+    creature: bool = True,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -532,6 +578,10 @@ def _death_link(
         repeatable=repeatable,
         verb=verb,
         tokens_only=tokens_only,
+        types=types,
+        to=to,
+        back=back,
+        creature=creature,
     )
 
 
@@ -597,28 +647,34 @@ def _link(
     unit: AbilityUnit | None = None,
     root: object = None,
     cnode: ConceptNode | None = None,
+    leaves: bool = False,
+    back: str = "",
 ) -> DeathLink | None:
-    """The death link one instruction makes, if any. ``cnode`` is the tree's own
+    """The death link one instruction makes, if any; with ``leaves``, the link
+    of any instruction that moves a permanent off the battlefield, whatever its
+    type and wherever it goes (:func:`leave_links`). ``cnode`` is the tree's own
     reading of the node: its subject and scope stand in where the filter is a
     back-reference ("it") the filter read can't place, and an overlay stage's
     corrected scope (``reads.corrected_scope``) anywhere; ``root`` is the
     ability whose wrappers name who acts and who decides."""
     tag = tag_of(node) or ""
-    if tag not in EFFECT_ROUTES:
+    routed = EFFECT_ROUTES.get(tag) or (LEAVE_ROUTES.get(tag) if leaves else None)
+    if routed is None:
         return None
-    route, reach = EFFECT_ROUTES[tag]
+    route, reach = routed
     if route == "legend":
         return _legend_link(
             tree, node, role, delivery=delivery, repeatable=repeatable, unit=unit
         )
     if route == "shrink" and not _shrinks(tag, node):
         return None
-    if route == "move" and not (
-        getattr(node, "origin", None) == "Battlefield"
-        and getattr(node, "destination", None) == "Graveyard"
-    ):
-        return None
     target = getattr(node, "sacrifice_filter", None) or getattr(node, "target", None)
+    to = "graveyard"
+    if route == "move":
+        moved = _moves_to(tree, node, target, leaves=leaves)
+        if moved is None:
+            return None
+        to = moved
     if tag == "ChooseAndSacrificeRest":
         hit: bool | None = "Creature" in list_field(node, "categories")
     else:
@@ -632,7 +688,10 @@ def _link(
         # The filter names the object; the substrate's scope for one with no
         # controller is a default, not a reading ("target legendary permanent").
         side = corrected_scope(cnode) or ""
-    if not hit:
+    types = _named_types(tree, node, target, cnode)
+    if not hit and not (leaves and types and route in ("destroy", "sacrifice", "move")):
+        # No creature: a death link names one, and so do damage, a fight and a
+        # toughness reduction; a wider link needs a permanent type to name.
         return None
     if reach == "one" and acts_on_a_group(node, unit):
         reach = "all"
@@ -657,7 +716,74 @@ def _link(
         repeatable=repeatable,
         verb=tag,
         certain=not decided,
+        types=types,
+        to=to,
+        back=back if to == "exile" else "",
+        creature=bool(hit),
     )
+
+
+def _moves_to(
+    tree: ConceptTree, node: TypedMirrorNode, target: object, *, leaves: bool
+) -> str | None:
+    """Where a move puts a permanent it takes off the battlefield, or ``None``
+    when it is no such move. A death is the move the rules define it as (CR
+    700.4), stated: battlefield to graveyard. The wider read also takes a move
+    with no stated origin whose target is a permanent — phase marks a card in
+    another zone with its zone (``InZone``) — to exile, a hand or a library,
+    and never the return half of a blink (a back-reference)."""
+    origin = getattr(node, "origin", None)
+    destination = getattr(node, "destination", None)
+    if (origin, destination) == _DIES:
+        return "graveyard"
+    if not leaves:
+        return None
+    if tag_of(node) in LEAVE_ROUTES:
+        destination = destination or "Hand"
+    if origin not in (None, "Battlefield") or destination not in _OFF_BATTLEFIELD:
+        return None
+    if destination == "Graveyard" or not _names_a_permanent(tree, target):
+        return None
+    return destination.lower()
+
+
+def _names_a_permanent(tree: ConceptTree, filt: object) -> bool:
+    """Whether a move's target is a permanent on the battlefield: the card
+    itself where it is a permanent, or a filter with a permanent type and no
+    other zone."""
+    tag = tag_of(filt)
+    if tag == "SelfRef":
+        return any(tree.is_type(kind) for kind in PERMANENT_TYPES)
+    if tag in ("Or", "And"):
+        parts = [_names_a_permanent(tree, part) for part in list_field(filt, "filters")]
+        return all(parts) if tag == "And" else any(parts)
+    if tag != "Typed":
+        return False
+    zones = {
+        getattr(prop, "zone", None)
+        for prop in list_field(filt, "properties")
+        if tag_of(prop) == "InZone"
+    }
+    return zones <= {"Battlefield"} and bool(
+        set(filter_core_types(filt)) & set(PERMANENT_TYPES)
+    )
+
+
+def _named_types(
+    tree: ConceptTree, node: TypedMirrorNode, target: object, cnode: ConceptNode | None
+) -> tuple[str, ...]:
+    """The permanent types an instruction names: its filter's core types, the
+    card's own for the card itself, a keep-one sacrifice's categories, or — for
+    a back-reference — the types the tree read for it."""
+    if tag_of(node) == "ChooseAndSacrificeRest":
+        named = list_field(node, "categories")
+    elif tag_of(target) == "SelfRef":
+        named = [kind for kind in PERMANENT_TYPES if tree.is_type(kind)]
+    else:
+        named = list(filter_core_types(target))
+        if not named and cnode is not None:
+            named = [kind for kind in PERMANENT_TYPES if kind in cnode.subject]
+    return tuple(dict.fromkeys(kind for kind in named if kind in PERMANENT_TYPES))
 
 
 def _excludes_legendary(filt: object) -> bool:
@@ -816,15 +942,39 @@ def _granted_links(
             yield link
 
 
-def death_links(tree: ConceptTree) -> list[DeathLink]:
-    """Every way the card's own text can make a creature die (CR 700.4). A
-    link repeats when its ability can go off again while the card stays on the
-    battlefield (``reads.unit_repeats``, an "enters or attacks" trigger firing
-    on each attack)."""
+def _comes_back(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """How what a unit exiles returns: ``blink`` when the same ability puts it
+    back onto the battlefield (Cloudshift's "then return that card", Flickerwisp's
+    delayed return), ``until_leaves`` when another ability of the card returns
+    what the card exiled (Oblivion Ring), else ``""``."""
+
+    def returns(nodes: tuple[ConceptNode, ...], targets: frozenset[str]) -> bool:
+        return any(
+            tag_of(node) in ("ChangeZone", "ChangeZoneAll")
+            and getattr(node, "destination", None) == "Battlefield"
+            and tag_of(getattr(node, "target", None)) in targets
+            for _cnode, node in _instructions(nodes)
+        )
+
+    if returns(unit.effects, frozenset({"TrackedSet", "ParentTarget"})):
+        return "blink"
+    if any(returns(u.effects, frozenset({"ExiledBySource"})) for u in tree.units):
+        return "until_leaves"
+    return ""
+
+
+def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
+    """Every way the card's own text can make a creature die (CR 700.4); with
+    ``leaves``, every way it can make a permanent leave the battlefield
+    (:func:`leave_links`: the death links are the slice of those that put a
+    creature into a graveyard). A link repeats when its ability can go off
+    again while the card stays on the battlefield (``reads.unit_repeats``, an
+    "enters or attacks" trigger firing on each attack)."""
     links: list[DeathLink] = []
     for unit in tree.units:
         delivery = _delivery(unit, tree)
         repeatable = unit_repeats(unit, tree, attacks_again=True)
+        back = _comes_back(tree, unit) if leaves else ""
         for role, nodes in (("effect", unit.effects), ("cost", unit.costs)):
             for cnode, node in _instructions(nodes):
                 recovered = cnode.concept in RECOVERED_ROUTES
@@ -844,6 +994,8 @@ def death_links(tree: ConceptTree) -> list[DeathLink]:
                         unit=unit,
                         root=unit.node,
                         cnode=cnode,
+                        leaves=leaves,
+                        back=back,
                     )
                 if link:
                     links.append(link)
@@ -1037,3 +1189,18 @@ def card_death_links(card: dict) -> tuple[DeathLink, ...]:
 def card_death_waits(card: dict) -> tuple[DeathWait, ...]:
     """:func:`death_waits` over every face's tree of ``card``."""
     return tuple(wait for tree in trees_for(dict(card)) for wait in death_waits(tree))
+
+
+def leave_links(tree: ConceptTree) -> list[DeathLink]:
+    """Every way the card's own text can make a permanent leave the battlefield:
+    the death links, and every destroy, sacrifice, exile, return to hand and
+    tuck of a permanent of any type. Each says what the permanent has to be
+    (``types``, ``creature``), where it goes (``to``) and whether it comes back
+    (``back``)."""
+    return death_links(tree, leaves=True)
+
+
+@card_read("leave_links")
+def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
+    """:func:`leave_links` over every face's tree of ``card``."""
+    return tuple(link for tree in trees_for(dict(card)) for link in leave_links(tree))
