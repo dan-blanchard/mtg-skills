@@ -45,10 +45,11 @@ phase-rs issue.
   Arcbound Condor, Thornbite Staff, Kusari-Gama, Gimli's Reckless Might, Hobgoblin Bandit Lord,
   Profane Procession, Immard, Dismiss into Dream. Not modelled: summoning sickness (the cast
   turn counts as a use); a planeswalker's survival (it takes the other-permanent curve);
-  Commander's and Brawl's survival (limited's, stated; measurable from the engine dumps of
-  E16 / E17). Stated numbers awaiting a measurement or Dan's word: the supplies (a graveyard
-  card a turn, half a discard, half a land, half the starting life), the combat shares (attack
-  0.7, blocked or in a state 0.3), an unread condition at 0.5, a creature with a named counter
+  Commander's and Brawl's other-permanent survival (limited's, stated: the engine dumps carry
+  no arrivals for them; their creature rate is measured, E20); the combat shares in a
+  four-player game (limited's are used). Stated numbers awaiting a measurement or Dan's word:
+  the supplies (a graveyard card a turn, half a discard, half a land, half the starting life),
+  an unread condition at 0.5, a creature with a named counter
   0.2, a victim-picked sacrifice a creature 0.25, "keep N"'s spread, Commander's cards seen and
   its floor. The read: Din of the Fireherd's land edict, March of the Machines' static,
   Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",

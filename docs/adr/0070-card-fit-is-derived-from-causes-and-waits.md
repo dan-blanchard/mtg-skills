@@ -338,8 +338,9 @@ yardstick the swaps' mean worth with the lists read goes from -0.27 ± 0.37 poin
 "Tapped", "Subtype:Goblin"), and `Board.names` turns that into the share of creatures on
 the battlefield it names, measured on the six sets (a token 0.18, one colour 0.22, a flyer
 0.15, the mana value and power tables; `~/mtg/tuner-work/cause-graph/impact/narrowing_shares.py`
-and its `narrowing-shares.txt`, saved 2026-11-29) or stated (one creature type 0.05, a
-combat or tapped state 0.3, any other narrowing 0.5). In Commander "Destroy all Goblins"
+and its `narrowing-shares.txt`, saved 2026-11-29) or stated (one creature type 0.05, any
+other narrowing 0.5; a combat or tapped state was a stated 0.3 until E20 measured the combat
+shares, in the last amendment). In Commander "Destroy all Goblins"
 counts 0.25 creatures a game where "destroy all creatures" counts 4.9. The events check cannot test this, since
 it counts removals per cast and a narrow spell is cast when its target is there.
 
@@ -565,7 +566,7 @@ the Commander pool, with retirement canaries), and such a link counts once. And 
 unmodelled limit was measured: a creature is still in play one of its controller's turns after
 the cast 71% of the time, three turns after 48%, ten turns after 18%; another permanent 79%, 66%
 and 36% (`Board.survives_creature` / `survives_other`, from 18.2 million creatures and 4.3
-million other permanents; measured for limited, stated for Brawl and Commander). `turns_out`
+million other permanents; measured for limited; Brawl's and Commander's creature curves are one steady leave rate measured from the engine games' flows, 0.19 and 0.26 a turn, E20; their other-permanent curves are limited's, stated). `turns_out`
 counts each later turn by the share of games that reach it and the share of such permanents
 still in play. Viscera Seer went from 9.8 of your creatures a game to 4.1, Shattergang Brothers
 from 22.5 to 11.0, Royal Assassin from 6.6 to 3.1.
@@ -593,6 +594,28 @@ the twenty held-out decks, from 9), and plan-consistent adds fall by about 4% (N
 the number or what reads them merges on tests alone: it is reviewed against real cards, a
 number is recomputed by hand on a sample, the fixes are verified by someone other than the
 fixer, and a number called measured is saved with the script that made it.
+
+## Amendment, 2026-11-29: the combat shares and the engine's creature stay, measured (E20)
+
+Dan chose two stated inputs to measure next. The combat shares, from six 17Lands sets (68.1
+million creature-turns): a creature able to attack does so on 0.40 of its controller's turns
+(the code had stated 0.7), an attacker is blocked 0.25 of the time, and a creature blocks on
+0.09 of an opponent's turns (one stated 0.3 had stood for both). A card that names an attacking
+or blocking creature is held until there is an attack, and finds 0.69 of that player's
+creatures attacking and 0.21 of the attacked player's blocking. `Board.attack_rate`, `blocked`,
+`blocks`, `attacking_in_an_attack` and `blocking_in_an_attack` carry them; `in_a_state` is gone.
+And the creature stay in the engine's games: of the creatures a player has at the end of their
+own turn, 0.26 are gone by the end of their next in four-player Commander games and 0.19 in
+two-player Brawl games (limited's followed first step is 0.29). The dumps carry no identity, so
+those boards take one steady rate.
+
+The first version of both measurements was wrong (a leave rate divided by creatures that had
+only just arrived; attackers set against a board without the turn's deaths; the any-moment
+share used for a card held until an attack) and a review that re-derived the numbers from the
+files caught it before it merged. The corrected scripts say what the first ones got wrong.
+
+A kill that waits on combat now counts for what combat gives it: Sylvan Basilisk and Phage the
+Untouchable fall under the removal row's line; Settle the Wreckage and Aetherize keep theirs.
 
 ## Consequences
 

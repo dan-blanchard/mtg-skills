@@ -677,13 +677,19 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
 
 
 def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():
-    """E20: a creature able to attack does so on 0.36 of its controller's
+    """E20: a creature able to attack does so on 0.40 of its controller's
     turns, an attacker is blocked a quarter of the time, and a creature blocks
-    on 0.08 of an opponent's turns (limited, six sets). In the engine's games a
-    creature leaves at 0.194 a round in Commander and 0.148 in Brawl."""
-    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.36, 0.25, 0.08)
-    assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.09)
-    assert COMMANDER.survives_creature[1] == 0.806
-    assert COMMANDER.survives_creature[5] == pytest.approx(0.806**5, abs=0.001)
+    on 0.09 of an opponent's turns (limited, six sets). A card held until an
+    attack finds 0.69 of that player's creatures attacking and 0.21 of the
+    attacked player's blocking. In the engine's games 0.26 of a player's
+    creatures are gone by their next turn in Commander and 0.19 in Brawl."""
+    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.40, 0.25, 0.09)
+    assert LIMITED.names(("Attacking",)) == 0.69
+    assert LIMITED.names(("Blocking",)) == 0.21
+    assert LIMITED.names(("Tapped",)) == 0.40
+    assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.10)
+    assert COMMANDER.survives_creature[1] == 0.74
+    assert BRAWL.survives_creature[1] == 0.81
     assert LIMITED.survives_creature[1] == 0.711
-    assert LIMITED.combat_rate("attacksorblocks") == pytest.approx(0.44)
+    # "destroy all attacking creatures" is cast when a player attacks
+    assert _theirs("Settle the Wreckage", dies=False) > 1
