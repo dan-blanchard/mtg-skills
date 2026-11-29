@@ -401,11 +401,26 @@ def test_a_mode_chosen_three_times_adds_its_damage_up():
     )
 
 
-def test_a_sacrifice_of_any_permanent_the_victim_picks_takes_no_creature():
-    """Zoyowa Lava-Tongue's "sacrifices a permanent": a player gives up a
-    land or a Treasure when they can (stated, the conservative reading)."""
-    assert _theirs("Zoyowa Lava-Tongue", dies=False) == 0
-    assert _theirs("Diabolic Edict") > 0
+def test_a_sacrifice_of_any_permanent_the_victim_picks_takes_a_share():
+    """Zoyowa Lava-Tongue's "sacrifices a permanent": the victim gives up a
+    creature a quarter of the time (``Board.victim_creature``, Dan's decision,
+    2026-11-29); Diabolic Edict's creature edict takes one each time."""
+    from mtg_utils._analysis.links.impact import per_use
+
+    zoyowa = next(
+        link
+        for link in counted_links(test_card("Zoyowa Lava-Tongue"))
+        if link.route == "sacrifice"
+    )
+    edict = next(link for link in counted_links(test_card("Diabolic Edict")))
+    picked = per_use(zoyowa, COMMANDER, "theirs")
+    assert picked > 0
+    assert math.isclose(
+        picked,
+        COMMANDER.victim_creature
+        * per_use(replace(zoyowa, spares=()), COMMANDER, "theirs"),
+    )
+    assert per_use(edict, COMMANDER, "theirs") > picked
 
 
 def test_a_counter_narrowing_reads_with_and_without():
@@ -442,17 +457,38 @@ def test_an_x_spell_with_counters_counts_its_counters():
     assert _theirs("Walking Ballista", dies=False) < 3.1
 
 
-def test_a_yours_sacrifice_of_permanents_takes_one_creature_a_use():
-    """Scavenger's Talent's "sacrifice three other nonland permanents": you
-    pick, read as one creature a use."""
-    from mtg_utils._analysis.links.impact import per_use
+def test_an_unpriced_ability_counts_once():
+    """The conservative rule (Dan's decision, 2026-11-29): Scavenger's
+    Talent's "you may sacrifice three other nonland permanents" is under a
+    condition the read doesn't price, so it counts once, not every turn;
+    Viscera Seer's free sacrifice of a creature is priced, every turn."""
+    from mtg_utils._analysis.links.impact import uses
 
-    link = next(
+    talent = next(
         link
         for link in counted_links(test_card("Scavenger's Talent"))
         if link.route == "sacrifice"
     )
-    assert per_use(link, COMMANDER, "yours") <= COMMANDER.conditional + 1e-9
+    assert talent.unpriced
+    assert uses(talent, 2, COMMANDER) <= 1
+    seer = next(link for link in counted_links(test_card("Viscera Seer")))
+    assert not seer.unpriced
+    assert uses(seer, 1, COMMANDER) > 5
+
+
+def test_a_sacrifice_cost_is_priced_up_to_your_creatures():
+    """Shattergang Brothers' "Sacrifice a creature: Each other player
+    sacrifices a creature": no more uses than the creatures you hold and get."""
+    from mtg_utils._analysis.links.impact import turns_out, uses
+
+    link = next(
+        link
+        for link in counted_links(test_card("Shattergang Brothers"))
+        if link.whose == "theirs"
+    )
+    assert link.sacrifices == 1
+    supply = COMMANDER.your_creatures + COMMANDER.arrivals * turns_out(4, COMMANDER)
+    assert uses(link, 4, COMMANDER) <= supply
 
 
 def test_a_loyalty_zero_that_removes_the_walker_counts_once():

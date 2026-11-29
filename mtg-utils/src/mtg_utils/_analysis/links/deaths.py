@@ -755,12 +755,22 @@ class DeathLink:
     #: Pirate; "each creature that player controls" — Balefire Dragon), not
     #: every player's on its side.
     one_player: bool = False
-    #: Energy an activated ability's cost pays each use (CR 107.14: {E} is an
-    #: energy counter): it goes off as often as the energy is there.
-    energy: int = 0
     #: Whether the ability can be activated only in a turn its card attacked
     #: (boast — Eradicator Valkyrie).
     attacked: bool = False
+    #: What of its ability the number cannot price, in plain words
+    #: (:func:`_unpriced_costs`, :func:`_unpriced_event`,
+    #: :func:`_unpriced_restrictions`, :func:`_unpriced_reading`): a cost of
+    #: life, a discard, another permanent's counters, energy; a trigger event
+    #: the number has no rate for; a restriction or condition it doesn't model;
+    #: a reading it can't type; an opponent's choice. Empty: every cost and
+    #: limit is read. ``impact.uses`` counts a link with anything here once
+    #: (Dan's decision, 2026-11-29).
+    unpriced: tuple[str, ...] = ()
+    #: How many creatures of yours its activation cost sacrifices each use
+    #: ("{2}{B}, Sacrifice a creature: …" — Shattergang Brothers: 1): the
+    #: number counts no more uses than you have creatures to give.
+    sacrifices: int = 0
 
     @property
     def past_indestructible(self) -> bool:
@@ -1006,8 +1016,6 @@ class AbilityCost(NamedTuple):
     loyalty_wait: int | None = 0
     #: X shards in its mana cost.
     x: int = 0
-    #: Energy its cost pays ("Pay eight {E}" — Aethersquall Ancient).
-    energy: int = 0
     #: Whether it can be activated only in a turn its card attacked (boast,
     #: CR 702.142a: "Activate only if this creature attacked this turn").
     attacked: bool = False
@@ -1040,13 +1048,9 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
     loyalty), and the X shards in its mana cost."""
     loyalty: int | None = None
     x = 0
-    energy = 0
     for cnode in unit.costs:
         for leaf in iter_cost_leaves(cnode.node):
             cost = _loyalty_cost(leaf)
-            if tag_of(leaf) == "PayEnergy":
-                paid = getattr(getattr(leaf, "amount", None), "value", None)
-                energy += paid if isinstance(paid, int) else 1
             if cost is not None:
                 loyalty = cost
             elif tag_of(leaf) == "Mana":
@@ -1080,9 +1084,7 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
         == "SourceAttackedThisTurn"
         for r in list_field(unit.node, "activation_restrictions")
     )
-    return AbilityCost(
-        loyalty=loyalty, loyalty_wait=wait, x=x, energy=energy, attacked=attacked
-    )
+    return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x, attacked=attacked)
 
 
 def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -1317,18 +1319,32 @@ def _link(
             or _side(side, "either")
         )
     decided = (
-        role == "effect" and root is not None and effect_decided_by_another(root, node)
-    ) or (
-        # "each opponent may sacrifice a nontoken creature … Each opponent who
-        # doesn't loses 2 life for each …" (Fandaniel, Telophoroi Ascian):
-        # the player picks the cheaper loss
-        route == "sacrifice"
-        and role == "effect"
-        and unit is not None
-        and punisher_choice(unit, node)
+        (
+            role == "effect"
+            and root is not None
+            and effect_decided_by_another(root, node)
+        )
+        or (
+            # "Its controller may exile it" (Livio, Oathsworn Sentinel): the
+            # permanent's controller decides
+            role == "effect" and root is not None and _may_by_its_controller(root, node)
+        )
+        or (
+            # "each opponent may sacrifice a nontoken creature … Each opponent who
+            # doesn't loses 2 life for each …" (Fandaniel, Telophoroi Ascian):
+            # the player picks the cheaper loss
+            route == "sacrifice"
+            and role == "effect"
+            and unit is not None
+            and punisher_choice(unit, node)
+        )
     )
     narrowed = () if whose == "self" else _narrowing(event or target)
-    spares = _noncreature_arms(target) if route == "sacrifice" else ()
+    # what a player choosing the permanent can give up instead: an edict's,
+    # and any move each player makes of a permanent they pick ("each player
+    # returns a permanent they control to its owner's hand" — Words of Wind)
+    picked = route == "sacrifice" or _picked_on_resolution(node)
+    spares = _noncreature_arms(target) if picked else ()
     chosen = unit is not None and any(tag_of(c.node) == "Choose" for c in unit.effects)
     if (
         repeatable
@@ -1399,6 +1415,32 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     fixed = getattr(count, "max", count)
     value = getattr(fixed, "value", None)
     return value if isinstance(value, int) else 0
+
+
+def _may_by_its_controller(root: object, node: object) -> bool:
+    """Whether an optional instruction is done by the controller of the
+    object it names, not the ability's controller ("Its controller may exile
+    it": phase's ``actor`` of ``ParentTargetController``)."""
+    player = getattr(node, "actor", None)
+    while isinstance(player, MirrorVariant):
+        player = player.inner
+    if tag_of(player) != "ParentTargetController":
+        return False
+    for holder in iter_typed_nodes(root):
+        if getattr(holder, "effect", None) is node:
+            return getattr(holder, "optional", None) is True
+    return False
+
+
+def _picked_on_resolution(node: object) -> bool:
+    """Whether the player who controls the permanent picks it as the
+    instruction resolves (phase's ``selection: at_resolution`` on a filter of
+    that player's permanents)."""
+    selection = getattr(node, "selection", None)
+    key = selection.key if isinstance(selection, MirrorVariant) else selection
+    return key == "at_resolution" and filter_controller(
+        getattr(node, "target", None)
+    ) in ("ScopedPlayer", "TriggeringPlayer")
 
 
 def _noncreature_arms(filt: object) -> tuple[str, ...]:
@@ -2308,6 +2350,25 @@ def _granted_links(
         ability_mana(getattr(definition, "cost", None)) if kind == "Activated" else None
     )
     delayed = delayed_trigger_conditions(definition)
+    words: tuple[str, ...] = ()
+    if kind == "Activated":
+        words = _unpriced_costs(getattr(definition, "cost", None))
+        words += _unpriced_restrictions(definition)
+    elif trigger is not None:
+        event = _unpriced_event(
+            _granted_event(trigger),
+            getattr(trigger, "valid_card", None),
+            granted=True,
+        )
+        words = (event,) if event else ()
+    if filter_controller(holder) != "You" and any(
+        isinstance(getattr(n, "unless_pay", None), TypedMirrorNode)
+        for n in (trigger, *iter_typed_nodes(definition))
+    ):
+        # "All creatures have 'At the beginning of your upkeep, sacrifice this
+        # creature unless you pay 1 life'" (Vile Consumption): each holder's
+        # controller decides
+        words += ("an opponent's choice",)
     made: _Made | None = None
     for cnode in walk_effect_chain(definition):
         effect = cnode.node
@@ -2335,6 +2396,7 @@ def _granted_links(
             )
         condition = delayed.get(id(effect))
         for link in found:
+            link = _with_unpriced(link, words)  # noqa: PLW2901
             yield link if condition is None else _as_delayed(link, condition)
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
         link = _link(
@@ -2348,7 +2410,7 @@ def _granted_links(
             mana=mana,
         )
         if link:
-            yield link
+            yield _with_unpriced(link, words)
 
 
 def _conferred_links(
@@ -2533,7 +2595,15 @@ def _entering_counters(tree: ConceptTree, kind: str) -> int | None:
 #: The instructions that take a permanent off the battlefield for good when
 #: they name the card itself (``SelfRef``).
 _SELF_REMOVALS: frozenset[str] = frozenset(
-    {"Sacrifice", "Destroy", "ChangeZone", "Exile", "Bounce", "PutAtLibraryPosition"}
+    {
+        "Sacrifice",
+        "Destroy",
+        "ChangeZone",
+        "Exile",
+        "Bounce",
+        "PutAtLibraryPosition",
+        "GiveControl",
+    }
 )
 
 
@@ -2579,8 +2649,14 @@ def _removes_self(node: object) -> bool:
     if tag not in _SELF_REMOVALS:
         return False
     target = getattr(node, "target", None) or getattr(node, "filter", None)
-    if tag_of(target) != "SelfRef":
+    # "Shuffle Floodpits Drowner and target creature … into their owners'
+    # libraries": the card among the objects it moves
+    if not any(tag_of(arm) == "SelfRef" for arm in or_arms(target)):
         return False
+    if tag == "GiveControl":
+        # "That permanent's controller gains control of Starke of Rath": the
+        # card is no longer yours to use
+        return True
     if tag == "ChangeZone":
         # off the battlefield, or exiled from where the ability works ("you
         # may exile Kozilek's Return from your graveyard. If you do, it deals
@@ -2592,6 +2668,180 @@ def _removes_self(node: object) -> bool:
             origin in (None, "Battlefield") and destination not in (None, "Battlefield")
         )
     return True
+
+
+#: The trigger events the number has a rate for (``impact.times``): a step of
+#: a turn (your upkeep, your end step, each turn), an attack, a creature dying
+#: or being sacrificed, a creature entering.
+_PRICED_EVENTS: frozenset[str] = frozenset(
+    {"phase", "attacks", "entersorattacks", "dies", "sacrificed", "enters"}
+)
+
+#: The activation restrictions the number reads: when in a turn it may be
+#: used (any of which leaves it once a turn), and a boast's attack
+#: (``DeathLink.attacked``).
+_PRICED_RESTRICTIONS: frozenset[str] = frozenset(
+    {
+        "AsSorcery",
+        "AsInstant",
+        "OnlyOnceEachTurn",
+        "MaxTimesEachTurn",
+        "DuringYourTurn",
+        "DuringYourUpkeep",
+        "MatchesCardCastTiming",
+    }
+)
+
+
+def _unpriced_costs(cost: object) -> tuple[str, ...]:
+    """What of an activated ability's cost the number cannot price: every
+    leaf but mana, a tap of the card, loyalty, the card's own sacrifice,
+    exile or discard, a sacrifice of your own creatures (which the number
+    prices against the creatures you have: ``DeathLink.sacrifices``), and
+    counters removed from the card itself."""
+    out: list[str] = []
+    for leaf in iter_cost_leaves(cost):
+        tag = tag_of(leaf) or ""
+        target = getattr(leaf, "target", None)
+        named = target if target is not None else getattr(leaf, "filter", None)
+        if tag in ("Mana", "Loyalty"):
+            continue
+        if tag == "Tap" and tag_of(target) in (None, "SelfRef"):
+            continue
+        if tag in ("Sacrifice", "Exile") and tag_of(named) == "SelfRef":
+            continue
+        if tag == "Discard" and getattr(leaf, "self_ref", None) is True:
+            continue
+        if tag == "Sacrifice":
+            if filter_can_name_creature(named, self_is_creature=False) and not (
+                _noncreature_arms(named)
+            ):
+                continue
+            out.append("a sacrifice of a noncreature")
+        elif tag == "RemoveCounter":
+            if tag_of(target) in (None, "SelfRef"):
+                continue
+            out.append("counters elsewhere")
+        else:
+            out.append(_COST_WORDS.get(tag, tag.lower()))
+    return tuple(dict.fromkeys(out))
+
+
+#: A cost leaf the number cannot price, in a plain word.
+_COST_WORDS: dict[str, str] = {
+    "PayLife": "life",
+    "Discard": "a discard",
+    "Exile": "an exile from a graveyard or hand",
+    "PayEnergy": "energy",
+    "TapCreatures": "tapping other permanents",
+    "Tap": "tapping other permanents",
+    "ReturnToHand": "a return to hand",
+    "Untap": "an untap",
+}
+
+
+def _creatures_sacrificed(cost: object) -> int:
+    """How many creatures of yours a cost sacrifices (``DeathLink.sacrifices``)."""
+    total = 0
+    for leaf in iter_cost_leaves(cost):
+        target = getattr(leaf, "target", None)
+        if (
+            tag_of(leaf) == "Sacrifice"
+            and tag_of(target) != "SelfRef"
+            and filter_can_name_creature(target, self_is_creature=False)
+            and not _noncreature_arms(target)
+        ):
+            count = getattr(leaf, "count", 1)
+            total += count if isinstance(count, int) else 1
+    return total
+
+
+def _unpriced_event(event: str | None, watched: object, *, granted: bool) -> str:
+    """The trigger event the number has no rate for, as a word, or ``""``: an
+    entering is priced for a creature (or the card itself)."""
+    if event in ("enters", "entersorattacks") and not (
+        tag_of(watched) in (None, "SelfRef", "AttachedTo")
+        or filter_can_name_creature(watched, self_is_creature=False)
+    ):
+        return f"the event {event}"
+    if event in _PRICED_EVENTS or event is None:
+        return ""
+    return f"the event {event}" + (" (granted)" if granted else "")
+
+
+def _unpriced_restrictions(node: object) -> tuple[str, ...]:
+    """The activation restrictions the number does not model ("Activate only
+    once", "only during combat", a class level, a counter threshold)."""
+    out = []
+    for restriction in list_field(node, "activation_restrictions"):
+        tag = tag_of(restriction) or ""
+        attacked = (
+            tag_of(getattr(getattr(restriction, "data", None), "inner", None))
+            == "SourceAttackedThisTurn"
+        )
+        if tag in _PRICED_RESTRICTIONS or attacked:
+            continue
+        out.append(f"the restriction {tag}")
+    return tuple(out)
+
+
+def _unpriced_reading(link: DeathLink) -> tuple[str, ...]:
+    """What of one link's own reading the number cannot price: a clause phase
+    left unparsed (a recovered reading), a permanent the read can't type, a
+    loss another player decides, a condition the ability states."""
+    out = []
+    if link.verb == "Unimplemented":
+        out.append("a recovered reading")
+    if not link.types:
+        out.append("an untyped object")
+    if not link.certain and ROUTES[link.route][1]:
+        out.append("an opponent's choice")
+    if link.conditional:
+        out.append("a condition")
+    return tuple(out)
+
+
+def _with_unpriced(link: DeathLink, words: tuple[str, ...]) -> DeathLink:
+    """``link`` with ``words`` added to what it can't price."""
+    joined = tuple(dict.fromkeys((*link.unpriced, *words)))
+    return link if joined == link.unpriced else replace(link, unpriced=joined)
+
+
+def _ability_unpriced(unit: AbilityUnit) -> tuple[str, ...]:
+    """What of a whole ability the number cannot price: its cost, its trigger
+    event, its activation restrictions."""
+    words: list[str] = []
+    if unit.origin == "ability" and unit.kind == "Activated":
+        words += _unpriced_costs(getattr(unit.node, "cost", None))
+        words += _unpriced_restrictions(unit.node)
+    if unit.origin == "trigger":
+        event = _unpriced_event(unit.trigger_event, _watched(unit), granted=False)
+        if event:
+            words.append(event)
+    return tuple(dict.fromkeys(words))
+
+
+#: phase's trigger modes as the events the number prices, for a trigger a
+#: card hands out (:func:`_granted_links`).
+_MODE_EVENTS: dict[str, str] = {"Phase": "phase", "Attacks": "attacks"}
+
+
+def _granted_event(trigger: object) -> str | None:
+    """The event of a granted trigger, as a unit's ``trigger_event`` says it."""
+    mode = getattr(trigger, "mode", None)
+    if mode == "ChangesZone":
+        moved = (
+            getattr(trigger, "origin", None),
+            getattr(trigger, "destination", None),
+        )
+        if moved == _DIES:
+            return "dies"
+        if moved[1] == "Battlefield":
+            return "enters"
+        return "changes_zone"
+    return (
+        _MODE_EVENTS.get(mode, str(mode).lower()) if isinstance(mode, str) else "other"
+    )
 
 
 def _mode_times(tree: ConceptTree, unit: AbilityUnit) -> int:
@@ -2622,8 +2872,8 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
     that creates it (``via``: Sneak Attack's sacrifice comes once per
     activation). A "whenever" trigger on a death goes off on each death until
     it ends (``refires`` — Massacre Girl's "Whenever a creature dies this
-    turn"). One on another event than your own attack happens only if that
-    event does (``conditional``): Vraska the Unseen's "whenever a creature
+    turn"). One on another event than your own attack is an event the number
+    has no rate for (``unpriced``): Vraska the Unseen's "whenever a creature
     deals combat damage to Vraska, destroy that creature" kills only what an
     opponent sends at her; Jaya, Fiery Negotiator's "Whenever you attack this
     turn" is yours to make happen."""
@@ -2633,14 +2883,14 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
         getattr(trigger, "origin", None),
         getattr(trigger, "destination", None),
     ) == _DIES
-    return replace(
-        link,
-        delivery="delayed",
-        via=link.delivery,
-        refires=whenever and death,
-        conditional=link.conditional
-        or (whenever and not death and getattr(trigger, "mode", None) != "YouAttack"),
+    mode = getattr(trigger, "mode", None)
+    delayed = replace(
+        link, delivery="delayed", via=link.delivery, refires=whenever and death
     )
+    if whenever and not death and mode != "YouAttack":
+        # the number has no rate for that event (Dan's decision, 2026-11-29)
+        return _with_unpriced(delayed, (f"the delayed event {mode}",))
+    return delayed
 
 
 def _way(link: DeathLink) -> DeathLink:
@@ -2753,6 +3003,22 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 if condition is not None:
                     node_links = [_as_delayed(link, condition) for link in node_links]
                 unit_links.extend(node_links)
+        words = _ability_unpriced(unit)
+        sacrificed = (
+            _creatures_sacrificed(getattr(unit.node, "cost", None))
+            if delivery == "activated"
+            else 0
+        )
+        own = (delivery, "delayed")
+        unit_links = [
+            replace(
+                _with_unpriced(link, words),
+                sacrifices=sacrificed if delivery == "activated" else link.sacrifices,
+            )
+            if link.delivery in own
+            else link
+            for link in unit_links
+        ]
         if paid is not None and paid != AbilityCost():
             # a delayed link the ability sets up is paid for by it too (Jaya,
             # Fiery Negotiator's -2: once a game, as its minus allows)
@@ -2809,6 +3075,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             else:
                 links.append(link)
         links.extend(_static_links(tree, unit, leaves=leaves))
+    links = [_with_unpriced(link, _unpriced_reading(link)) for link in links]
     if "Overload" in tree.card_keywords:
         # 702.96a: cast for its overload cost, the spell's text has "each" for
         # every "target". Each link of the spell that reaches one permanent

@@ -1488,9 +1488,11 @@ def test_keep_some_sacrifice_the_rest_says_how_many():
 
 def test_a_deterrent_kills_only_what_attacks_into_it():
     """Vraska the Unseen's +1: "whenever a creature deals combat damage to
-    Vraska, destroy that creature" happens only if an opponent sends one."""
+    Vraska, destroy that creature" happens only if an opponent sends one: an
+    event the number has no rate for."""
     link = _link_by("Vraska the Unseen", "destroy", delivery="delayed")
-    assert (link.conditional, link.refires) == (True, False)
+    assert not link.refires
+    assert "the delayed event DamageDone" in link.unpriced
 
 
 def test_the_rest_of_a_choice_is_of_what_was_chosen():
@@ -1572,9 +1574,10 @@ def test_an_attached_creatures_effect_reaches_one():
 
 def test_boast_and_energy_are_read():
     """A boast can be activated only in a turn its creature attacked (CR
-    702.142a: Eradicator Valkyrie); "Pay eight {E}" (Aethersquall Ancient)."""
+    702.142a: Eradicator Valkyrie); "Pay eight {E}" (Aethersquall Ancient) is
+    energy, which the number does not price (CR 107.14)."""
     assert _link_by("Eradicator Valkyrie", "sacrifice", role="effect").attacked
-    assert _link_by("Aethersquall Ancient", "move").energy == 8
+    assert "energy" in _link_by("Aethersquall Ancient", "move").unpriced
 
 
 def test_an_or_of_narrowings_is_one_token():
@@ -1648,3 +1651,28 @@ def _chain_effects(ability: dict):
         if ability.get("effect"):
             yield ability["effect"]
         ability = ability.get("sub_ability")
+
+
+@pytest.mark.parametrize(
+    ("name", "route", "word"),
+    [
+        ("Balefire Dragon", "damage", "the event deals_damage"),
+        ("Livio, Oathsworn Sentinel", "move", "an opponent's choice"),
+        ("Vile Consumption", "sacrifice", "an opponent's choice"),
+        ("Izzet Staticaster", "damage", "a recovered reading"),
+        ("Asmoranomardicadaistinaculdacar", "damage", "a sacrifice of a noncreature"),
+    ],
+)
+def test_what_the_number_cannot_price_is_on_the_link(name, route, word):
+    """The conservative rule (Dan's decision, 2026-11-29): what of an ability
+    the number cannot price is a fact of its link (``unpriced``): a trigger
+    event it has no rate for, a choice another player makes, a reading it
+    can't type, a cost of Foods."""
+    links = [link for link in card_leave_links(test_card(name)) if link.route == route]
+    assert any(word in link.unpriced for link in links)
+
+
+@pytest.mark.parametrize("name", ["Viscera Seer", "Goblin Bombardment", "Grave Pact"])
+def test_a_priced_ability_has_nothing_unpriced(name):
+    """Mana, a tap, a sacrifice of your creatures, a creature dying: all read."""
+    assert not any(link.unpriced for link in _links(name) if link.repeatable)

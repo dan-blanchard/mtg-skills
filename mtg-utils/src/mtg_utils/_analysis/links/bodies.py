@@ -42,11 +42,10 @@ class BodyLink:
     mana: int | None
     #: What an activated ability's cost asks past its mana, as a death link
     #: says it (``deaths.ability_cost``): its loyalty cost, the turns a minus
-    #: one waits, its X shards, the energy it pays, a boast's attack.
+    #: one waits, its X shards, a boast's attack.
     loyalty: int | None = None
     loyalty_wait: int | None = 0
     x: int = 0
-    energy: int = 0
     attacked: bool = False
 
 
