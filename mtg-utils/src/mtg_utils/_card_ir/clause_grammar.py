@@ -2985,6 +2985,10 @@ _LIMITED_VERBS: dict[str, re.Pattern[str]] = {
         r"\b(?:on (?:top|the bottom) of|into) (?:its|their) owners?'s? librar",
         re.IGNORECASE,
     ),
+    # the mana family's ("If that card was all colors, draw a card and create
+    # two Treasure tokens" — Jared Carthalion)
+    "add": re.compile(r"\badds?\b", re.IGNORECASE),
+    "create": re.compile(r"\bcreates?\b", re.IGNORECASE),
 }
 #: A condition's own clause, up to the first comma ("If that card has the
 #: chosen name,") or the end of its sentence.

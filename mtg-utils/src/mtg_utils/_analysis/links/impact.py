@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.bodies import card_body_links
@@ -209,6 +209,14 @@ class Board:
     #: Stated, not measured: the life you can spare over a game, half your
     #: starting life (CR 103.4: 20).
     spare_life: float = 10.0
+    #: Stated: the share of your turns on which an extra land play (CR 305.2)
+    #: finds a spare land in hand (``links.mana_impact``). Measured only as a
+    #: bound: on limited's own turns a land was played and another was still
+    #: in hand at the turn's end on 0.47 of them (1.00 on turn one, 0.51 on
+    #: turn four, 0.14 by turn nine; ``~/mtg/tuner-work/cause-graph/impact/
+    #: mana_measured.py``, ``mana-measured.txt``), and with the extra play the
+    #: hand runs out of lands sooner, so the share stated is below it.
+    spare_land: float = 0.3
 
     @property
     def turns(self) -> float:
@@ -891,39 +899,110 @@ def _still_out(board: Board, stays: Stays, later: int) -> float:
     return table[-1] * step ** (later - len(table) + 1)
 
 
-def turns_out(mana_value: float, board: Board, stays: Stays = "") -> float:
-    """Your turns, on average, that a card of ``mana_value`` is out, from the
-    one it can first be cast: each later turn counted by the share of games
-    that reach it and, where ``stays`` says what the card is, by the share of
-    such permanents still in play that many turns on (E19: a creature is gone
-    half the time within three turns)."""
-    first = max(1, math.ceil(mana_value))
-    return sum(
-        reach * _still_out(board, stays, later)
-        for later, reach in enumerate(board.reaches[first:])
+def turn_weights(
+    mana_value: float, board: Board, stays: Stays = "", wait: int = 0
+) -> tuple[tuple[int, float], ...]:
+    """Each of your turns a card of ``mana_value`` is out, from the one it can
+    first be cast (and ``wait`` turns more: a creature's {T} ability waits out
+    summoning sickness, CR 302.6), with its weight: the share of games that
+    reach it and, where ``stays`` says what the card is, the share of such
+    permanents still in play that many turns after the cast (E19: a creature
+    is gone half the time within three turns). :func:`turns_out` is their
+    sum; a resource that lasts counts each from the turn it arrives."""
+    cast = max(1, math.ceil(mana_value))
+    first = cast + max(0, wait)
+    return tuple(
+        (turn, reach * _still_out(board, stays, turn - cast))
+        for turn, reach in enumerate(board.reaches)
+        if turn >= first
     )
 
 
-def _loyalty_uses(
-    loyalty: int,
-    wait: int | None,
+def turns_out(
+    mana_value: float, board: Board, stays: Stays = "", wait: int = 0
+) -> float:
+    """Your turns, on average, that a card of ``mana_value`` is out, from the
+    one it can first be cast (:func:`turn_weights`, summed)."""
+    return sum(weight for _turn, weight in turn_weights(mana_value, board, stays, wait))
+
+
+def use_turns(
+    delivery: str,
     mana_value: float,
     board: Board,
+    *,
+    repeatable: bool,
+    mana: int | None = None,
+    loyalty: int | None = None,
+    loyalty_wait: int | None = 0,
+    x: int = 0,
+    attacked: bool = False,
+    rate: float | None = None,
     stays: Stays = "",
-) -> float:
-    """How many times a loyalty ability (``DeathLink.loyalty``) is used in a
-    game. One loyalty ability of a permanent a turn (CR 606.3): a plus or
-    zero ability is used each of your turns the walker is out; a minus
-    ability once, as soon as the walker can pay it, ``wait`` turns of its
-    plus ability later (an ultimate costing more than the walker enters with;
-    one no plus ability gets to is never used). Stated, not measured: a minus
-    ability used once a game, and the walker kept alive while it plusses
-    (Dan's decision, 2026-11-29)."""
-    if loyalty >= 0:
-        return turns_out(mana_value, board, stays)
-    if wait is None:
-        return 0.0
-    return cast_by(mana_value + wait, board)
+    wait: int = 0,
+    spare: bool = True,
+) -> tuple[tuple[int, float], ...]:
+    """How many times an ability goes off on each of your turns, as ``(turn,
+    uses)``, for a card of ``mana_value`` cast on the first turn it can be;
+    :func:`times` is their sum. One that does not repeat goes off once, in the
+    games that reach that turn. One that repeats goes off on each of your turns
+    the card is out: once for a step trigger, a static or a free ability, less
+    often for an ability that asks mana, an attack, or another event. An
+    activated ability waits for the turn its own mana is there too, the later
+    of the card's mana value and the ability's mana (the card cast on an
+    earlier turn; stated, not measured: Dan's decision, 2026-11-29), and each X
+    in its cost asks ``costs.X_COST_VALUE`` mana (stated, not measured: Dan's
+    decision, 2026-11-29). A loyalty ability (CR 606.2) is used as CR 606.3
+    allows, one a turn: a plus or zero ability each of your turns the walker
+    is out, a minus ability once, as soon as the walker can pay it,
+    ``loyalty_wait`` turns of its plus ability later (an ultimate costing more
+    than the walker enters with; one no plus ability gets to is never used;
+    stated: a minus ability used once a game and the walker kept alive while it
+    plusses, Dan's decision, 2026-11-29). ``rate`` is how often per turn a
+    trigger goes off where its link says more than its delivery does (the
+    card's own combat: :meth:`Board.combat_rate`). ``wait`` holds a repeatable
+    ability back that many turns after the cast (summoning sickness, CR
+    302.6), and ``spare=False`` gives an ability that asks mana every turn it
+    can be used, not a share of your mana (one that adds more mana than it
+    asks pays for itself: ``links.mana_impact``)."""
+
+    def once(value: float) -> tuple[tuple[int, float], ...]:
+        share = cast_by(value, board)
+        return ((max(1, math.ceil(value)), share),) if share else ()
+
+    if loyalty is not None:
+        if not repeatable and loyalty >= 0:
+            # a plus or zero ability that removes the walker (Ajani, Strength
+            # of the Pride's 0: "exile Ajani and …") is used once
+            return once(mana_value)
+        if loyalty >= 0:
+            return turn_weights(mana_value, board, stays, wait)
+        if loyalty_wait is None:
+            return ()
+        return once(mana_value + loyalty_wait)
+    asked = float(mana or 0) + x * X_COST_VALUE
+    start = max(mana_value, asked)
+    if not repeatable:
+        return once(start)
+    weights = turn_weights(start, board, stays, wait)
+    left = sum(weight for _turn, weight in weights)
+    factor = 1.0
+    if attacked:
+        # boast: only in a turn the card attacked (CR 702.142a)
+        factor = board.attack_rate
+        left *= board.attack_rate
+    kind = delivery.partition(":")[0]
+    if delivery == "triggered:phase" or kind == "static":
+        pass
+    elif delivery == "triggered:attacks":
+        factor *= board.attack_rate
+    elif kind == "triggered":
+        factor *= board.event_rate if rate is None else rate
+    elif asked and spare:
+        # mana grows a land a turn; the ability gets its share of it
+        middle = max(1.0, start) + left / 2
+        factor *= min(1.0, middle * board.spare_mana / asked)
+    return tuple((turn, weight * factor) for turn, weight in weights)
 
 
 def times(
@@ -940,45 +1019,98 @@ def times(
     rate: float | None = None,
     stays: Stays = "",
 ) -> float:
-    """How many times an ability goes off in a game, for a card of
-    ``mana_value`` cast on the first turn it can be. One that does not repeat
-    goes off once, in the games that reach that turn. One that repeats goes
-    off on each of your turns the card is out: once for a step trigger, a
-    static or a free ability, less often for an ability that asks mana, an
-    attack, or another event. An activated ability waits for the turn its own
-    mana is there too, the later of the card's mana value and the ability's
-    mana (the card cast on an earlier turn; stated, not measured: Dan's
-    decision, 2026-11-29), and each X in its cost asks ``costs.X_COST_VALUE``
-    mana (stated, not measured: Dan's decision, 2026-11-29); a loyalty ability
-    is counted by :func:`_loyalty_uses`. ``rate`` is how often per turn a
-    trigger goes off where its link says more than its delivery does (the
-    card's own combat: :meth:`Board.combat_rate`)."""
-    if loyalty is not None:
-        if not repeatable and loyalty >= 0:
-            # a plus or zero ability that removes the walker (Ajani, Strength
-            # of the Pride's 0: "exile Ajani and …") is used once
-            return cast_by(mana_value, board)
-        return _loyalty_uses(loyalty, loyalty_wait, mana_value, board, stays)
-    asked = float(mana or 0) + x * X_COST_VALUE
-    start = max(mana_value, asked)
+    """How many times an ability goes off in a game (:func:`use_turns`,
+    summed)."""
+    return sum(
+        count
+        for _turn, count in use_turns(
+            delivery,
+            mana_value,
+            board,
+            repeatable=repeatable,
+            mana=mana,
+            loyalty=loyalty,
+            loyalty_wait=loyalty_wait,
+            x=x,
+            attacked=attacked,
+            rate=rate,
+            stays=stays,
+        )
+    )
+
+
+class Paced(Protocol):
+    """The facts :func:`paced` reads, which a removal link
+    (``deaths.DeathLink``) and a mana link (``mana.ManaLink``) both carry."""
+
+    @property
+    def counter_uses(self) -> int | None: ...
+    @property
+    def watched(self) -> tuple[str, ...]: ...
+    @property
+    def hosted(self) -> int | None: ...
+    @property
+    def untapped_by(self) -> str: ...
+    @property
+    def spends(self) -> tuple[tuple[str, int], ...]: ...
+    @property
+    def sacrifices(self) -> int: ...
+
+
+def paced(
+    count: float,
+    link: Paced,
+    mana_value: float,
+    board: Board,
+    *,
+    repeatable: bool,
+    start: float,
+    stays: Stays = "",
+) -> float:
+    """``count`` uses held to what the link's own facts allow, shared by both
+    numbers: a use that spends counters the card entered with no more often
+    than those counters pay for (``counter_uses``: Walking Ballista's X, read
+    as ``costs.X_COST_VALUE``; Gnarlbark Elm's two -1/-1 counters, two a use:
+    once; counters it is given later are not read, and such an ability counts
+    once); and a repeatable one on the share of turns its event comes
+    (:func:`_share`), no more often than you have creatures to sacrifice (the
+    creatures you hold plus the ones arriving over the turns it is out) or
+    than the game holds another supply it spends (``Board.supply``)."""
+    if link.counter_uses is not None:
+        bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
+        count = min(count, bound * cast_by(mana_value, board))
     if not repeatable:
-        return cast_by(start, board)
+        return count
+    count *= _share(link, board)
     left = turns_out(start, board, stays)
-    if attacked:
-        # boast: only in a turn the card attacked (CR 702.142a)
-        left *= board.attack_rate
-    kind = delivery.partition(":")[0]
-    if delivery == "triggered:phase" or kind == "static":
-        return left
-    if delivery == "triggered:attacks":
-        return left * board.attack_rate
-    if kind == "triggered":
-        return left * (board.event_rate if rate is None else rate)
-    if asked:
-        # mana grows a land a turn; the ability gets its share of it
-        middle = max(1.0, start) + left / 2
-        return left * min(1.0, middle * board.spare_mana / asked)
-    return left
+    if link.sacrifices:
+        supply = board.your_creatures + board.arrivals * left
+        count = min(count, supply / link.sacrifices)
+    for kind, each in link.spends:
+        count = min(count, board.supply(kind, left) / each)
+    return count
+
+
+def leave_turns(
+    mana_value: float, board: Board, stays: Stays
+) -> tuple[tuple[int, float], ...]:
+    """For a permanent of ``mana_value`` cast on the first turn it can be,
+    the share of games in which it leaves play on each of your later turns:
+    the games that reach the turn times the share of such permanents gone by
+    its end that were there at the end of the turn before (the measured
+    survival curves, ``Board.survives_creature`` / ``survives_other``). What a
+    trigger on the card's own death waits for (``links.mana_impact``); leaving
+    is taken as dying (stated: the curves count an exile or a bounce too)."""
+    if not stays:
+        return ()
+    cast = max(1, math.ceil(mana_value))
+    out = []
+    for turn in range(cast + 1, len(board.reaches)):
+        later = turn - cast
+        gone = _still_out(board, stays, later - 1) - _still_out(board, stays, later)
+        if gone > 0 and board.reaches[turn] > 0:
+            out.append((turn, board.reaches[turn] * gone))
+    return tuple(out)
 
 
 def uses(
@@ -1039,18 +1171,11 @@ def uses(
         rate=board.combat_rate(link.combat) if link.combat else None,
         stays=stays,
     )
-    if link.counter_uses is not None:
-        bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
-        count = min(count, bound * cast_by(mana_value, board))
+    count = paced(
+        count, link, mana_value, board, repeatable=repeatable, start=start, stays=stays
+    )
     if not repeatable:
         return count
-    count *= _share(link, board)
-    left = turns_out(start, board, stays)
-    if link.sacrifices:
-        supply = board.your_creatures + board.arrivals * left
-        count = min(count, supply / link.sacrifices)
-    for kind, each in link.spends:
-        count = min(count, board.supply(kind, left) / each)
     if made is not None and link.watched_made:
         # it waits for creatures of a type the card's own tokens have: no
         # more often than the card makes them
@@ -1060,7 +1185,7 @@ def uses(
     return count
 
 
-def _share(link: DeathLink, board: Board) -> float:
+def _share(link: Paced, board: Board) -> float:
     """The share of the turns :func:`times` counts on which a repeatable link
     goes off (:func:`uses`)."""
     share = board.names(link.watched)
@@ -1161,17 +1286,22 @@ def link_impact(
     return min(total, ever)
 
 
+def printed_value(card: dict) -> float:
+    """The mana a card is cast for: its mana value, an X in its own mana cost
+    paid as ``costs.X_COST_VALUE`` (Walking Ballista is cast for more than its
+    printed 0; CR 202.3e)."""
+    return float(card.get("cmc") or 0) + (
+        X_COST_VALUE if "{X}" in (card.get("mana_cost") or "") else 0.0
+    )
+
+
 def cast_value(card: dict, link: DeathLink) -> float:
     """The mana value a link is paid for at: the card's (an X in it counted as
     ``costs.X_COST_VALUE``), or for an overloaded
     spell's every-target form its overload cost (CR 702.96a: "You may choose
     to pay [cost] rather than pay this spell's mana cost"; an alternative
     cost, CR 118.9)."""
-    # An X in the card's own mana cost is paid as ``costs.X_COST_VALUE``
-    # (Walking Ballista is cast for more than its printed 0; CR 202.3e).
-    printed = float(card.get("cmc") or 0) + (
-        X_COST_VALUE if "{X}" in (card.get("mana_cost") or "") else 0.0
-    )
+    printed = printed_value(card)
     if link.verb != "Overload":
         return printed
     for tree in trees_for(dict(card)):

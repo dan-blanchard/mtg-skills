@@ -2071,6 +2071,9 @@ _VERB_FAMILIES: dict[str, frozenset[str]] = {
     "shrink": frozenset({"Pump", "PumpAll", "PutCounter", "PutCounterAll"}),
     "fight": frozenset({"Fight"}),
     "library": frozenset({"PutAtLibraryPosition", "ChangeZone", "ChangeZoneAll"}),
+    # the mana family's instructions (``links.mana``)
+    "add": frozenset({"Mana"}),
+    "create": frozenset({"Token"}),
 }
 
 
@@ -2144,7 +2147,7 @@ def filter_controller_tag(filt: object) -> str | None:
 def _mark_untyped_shapes(
     effects: tuple[ConceptNode, ...], description: str, unit: AbilityUnit
 ) -> tuple[ConceptNode, ...]:
-    """Three shapes in which the typed node itself says more than the text:
+    """Four shapes in which the typed node itself says more than the text:
 
     * a clause phase left unparsed that limits when, how often or with what
       the ability is used (``clause_grammar.parked_limit``): ``"a limit"``;
@@ -2159,7 +2162,10 @@ def _mark_untyped_shapes(
       sets up "would die … exile it instead" and holds no typed replacement
       (Runesword: phase types the replacement as an exile of the targeted
       creature): ``"a replacement"``, an instruction that takes nothing
-      itself (CR 614.1a)."""
+      itself (CR 614.1a);
+    * an instruction after a clause phase left unparsed as "Otherwise" (its
+      ``name``): the text's alternative to the condition before it, typed as
+      a plain next step: ``"a condition"``."""
     unparsed: ConceptNode | None = None
     chooser = next(
         (
@@ -2175,12 +2181,19 @@ def _mark_untyped_shapes(
     )
     out: list[ConceptNode] = []
     changed = False
+    otherwise = False
     for c in effects:
         tag = tag_of(c.node) or ""
         target = getattr(c.node, "target", None)
         words: tuple[str, ...] = ()
+        # the instruction after a parked "Otherwise" happens only when the
+        # sentence before it does not ("If no counters were removed this way,
+        # put a flood counter … Otherwise, add {C}{G}{U}" — Bounty of the
+        # Luxa: phase types it as a plain next step)
+        after_otherwise = otherwise and tag != "Unimplemented"
         if tag == "Unimplemented" and not c.recovered_by:
             unparsed = c
+            otherwise = otherwise or getattr(c.node, "name", None) == "otherwise"
             if parked_limit(str(getattr(c.node, "description", None) or "")):
                 # "Activate no more times each turn than the number of snow
                 # Swamps you control" (Withering Wisps)
@@ -2236,6 +2249,8 @@ def _mark_untyped_shapes(
             and tag_of(target) == "ParentTarget"
         ):
             words = ("a replacement",)
+        if after_otherwise:
+            words = (*words, "a condition")
         if words:
             c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
             changed = True

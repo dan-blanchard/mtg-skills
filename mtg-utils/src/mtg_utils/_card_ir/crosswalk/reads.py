@@ -7631,6 +7631,33 @@ def is_self_enters_trigger(unit: AbilityUnit) -> bool:
 SELF_LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "leaves", "sacrificed"})
 
 
+def enters_tapped_itself(tree: ConceptTree) -> bool:
+    """Whether the card itself enters the battlefield tapped whatever else
+    holds ("This artifact enters tapped" — Worn Powerstone; CR 614.1d: a
+    replacement effect): a ``Moved`` replacement of the card's own whose
+    instruction taps the card itself (``SetTapState`` ``Tap`` of ``SelfRef``)
+    and that states no condition ("enters tapped unless you control two or
+    more basic lands" — Vernal Fen is read as untapped)."""
+    for unit in tree.units:
+        if unit.origin != "replacement" or replacement_event_tag(unit.node) != "Moved":
+            continue
+        if getattr(unit.node, "condition", None) is not None:
+            continue
+        execute = getattr(unit.node, "execute", None)
+        if _present(getattr(execute, "condition", MISSING)) and (
+            getattr(execute, "condition", None) is not None
+        ):
+            continue
+        if any(
+            tag_of(c.node) == "SetTapState"
+            and tag_of(getattr(c.node, "state", None)) == "Tap"
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            for c in unit.effects
+        ):
+            return True
+    return False
+
+
 def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     """Whether UNIT is a trigger that fires when the card ITSELF leaves the
     battlefield (CR 603.6c): a leave event watching ``SelfRef`` -- Chasm

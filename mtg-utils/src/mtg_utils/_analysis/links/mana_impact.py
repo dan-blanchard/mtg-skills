@@ -1,0 +1,386 @@
+"""The mana number: the extra mana a card is expected to give its controller.
+
+Over a game, that is. A mana link (``links.mana``) says how a card's text makes
+mana or a land available. This turns a link's facts into a count, the sister
+of the removal number (``links.impact``) and built on its machinery: a
+:class:`~links.impact.Board` for what a game looks like (how long it lasts,
+``Board.reaches``; how long a permanent stays, ``survives_creature`` /
+``survives_other`` through :func:`~links.impact.turn_weights`; how often a
+creature attacks; the supplies a cost spends), :func:`~links.impact.cast_by`
+for a one-shot.
+
+"Extra" is beyond the land drops: one land played a turn (CR 305.2) is every
+deck's, so a land's own mana counts only what it adds past one a turn, and an
+extra land play (CR 305.2, 505.6b) counts the lands it lets onto the battlefield.
+Every card is taken as drawn and cast on the first turn it can be. By kind:
+
+* a ritual or another use that adds mana: its ``net`` mana (what it adds less
+  what a use asks: a ritual's own cost, an activation's mana), each use;
+* a repeatable source (a rock, a dork): that each of your turns it is out and
+  can be used — a creature's {T} ability waits a turn (CR 302.6), and so does an
+  ability that asks mana the cast turn already spent;
+* a land put onto the battlefield: one mana for each of your turns from then
+  on, a turn later if it enters tapped (lands are taken as staying: stated);
+* an extra land play, or a land put from your hand: a land put onto the
+  battlefield, on the share of your turns a spare land is in hand
+  (``Board.spare_land``, stated);
+* a mana token: its mana once a token where it spends itself (a Treasure, CR
+  111.10a), else its mana each of your turns from the next (a Powerstone, CR
+  111.10h; it is made tapped); a token maker that repeats makes them each time;
+* a counted amount: the creatures you control where it counts them
+  (``Board.your_creatures``); any other count is :data:`UNCOUNTED` and counts
+  once.
+
+Only what the card's controller gets counts (``whose`` ``yours``, or ``each``,
+you among them); mana restricted to some spells (``restricted``) or lasting
+only until end of combat (firebending, ``lasts``) counts here, and the link
+carries the facts so the ramp row can apply Dan's conditions (net mana,
+main-phase mana, lands in the land row) itself.
+
+The conservative rule (Dan's decision, 2026-11-29) as the removal number reads
+it: a link counts every turn only where its ``unpriced`` is empty (the death
+family's whitelist: ``deaths.ability_blockers``, ``delivery_blockers``) and the
+board reads what its trigger watches; anything else counts once, in the share of
+games that reach its turn. Nothing here is wired into ``roles.is_ramp``, the
+template rows or the tuner.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from mtg_utils._analysis.links.impact import (
+    Board,
+    Stays,
+    leave_turns,
+    paced,
+    printed_value,
+    stays_as,
+    turn_weights,
+    use_turns,
+)
+from mtg_utils._analysis.links.labels import makes_mana
+from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
+
+#: Who gets the mana for it to count toward the card's controller's own:
+#: you, or every player, you among them (Mana Flare). A player the card picks
+#: and another player's do not count (the brief's reading of ``whose``).
+YOURS: frozenset[str] = frozenset({"yours", "each"})
+
+#: Stated, not measured: the amount taken for a count the board does not
+#: carry (another player's permanents — Dockside Extortionist; a creature type
+#: — Elvish Archdruid; counters; a multiplier — Nyxbloom Ancient). Such a link
+#: also counts once (``ManaLink.unpriced``: "an amount counted off the board").
+UNCOUNTED = 1.0
+
+#: What a land's own mana replaces: the one mana a turn its land drop gives
+#: (CR 305.2: "A player can normally play one land during their turn").
+LAND_DROP = 1.0
+
+#: The combat events that need the card to attack first (``deaths.COMBAT_EVENTS``):
+#: a creature can't attack until it has been yours since your turn began (CR 302.6).
+_ATTACKING_EVENTS: frozenset[str] = frozenset(
+    {"becomes_blocked", "exerted", "damage_player", "attacksorblocks"}
+)
+
+
+def counted_links(
+    card: dict, *, accepts: Callable[[ManaLink], bool] | None = None
+) -> list[ManaLink]:
+    """The card's links the number counts: in the mana family's label
+    (``labels.makes_mana``) and its controller's own (:data:`YOURS`); with
+    ``accepts``, only links it admits (a row's conditions: ``net``,
+    ``lasts``, ``land_source``)."""
+    return [
+        link
+        for link in card_mana_links(card)
+        if makes_mana(link)
+        and link.whose in YOURS
+        and (accepts is None or accepts(link))
+    ]
+
+
+def _stays(card: dict) -> Stays:
+    """What the card is while it is out: a land is taken as staying (stated,
+    as a land put onto the battlefield is), anything else as
+    ``impact.stays_as`` reads it (a creature dies sooner than a rock)."""
+    front = str(card.get("type_line") or "").partition("//")[0]
+    return "" if "Land" in front.partition("—")[0] else stays_as(card)
+
+
+def _activation_mana(link: ManaLink) -> float:
+    """The mana an activated use asks (an X at ``costs.X_COST_VALUE``); 0 for
+    a spell, a trigger or a static."""
+    if link.delivery not in ("activated", "loyalty"):
+        return 0.0
+    return float(link.mana_in or 0) + link.x * (X_COST_VALUE - 1)
+
+
+def _waits(link: ManaLink, stays: Stays) -> int:
+    """The turns after the cast before a repeatable link can first be used: a
+    creature's own {T} ability, and any trigger of a creature that needs it to
+    attack (its own combat, whatever it makes: Ragavan, Nimble Pilferer's
+    Treasure), wait out summoning sickness (CR 302.6: "can't be activated
+    unless the creature has been under its controller's control continuously
+    since their most recent turn began"; "A creature can't attack unless …");
+    an activated ability of a card that enters tapped (CR 614.1d: Worn
+    Powerstone) waits for its next untap step, and one that asks mana for a
+    turn whose mana the cast did not spend (stated)."""
+    attacks = (
+        link.delivery == "triggered:attacks"
+        or link.attacked
+        or link.combat in _ATTACKING_EVENTS
+    )
+    if stays == "creature" and attacks:
+        return 1
+    if link.kind != "token" and link.creature and link.tap:
+        return 1
+    if link.delivery == "activated" and link.enters_tapped:
+        return 1
+    if link.kind == "mana" and _activation_mana(link) > 0:
+        return 1
+    return 0
+
+
+def uses(
+    link: ManaLink, mana_value: float, board: Board, stays: Stays = ""
+) -> tuple[tuple[int, float], ...]:
+    """How many times ``link`` is expected to be used on each of your turns,
+    as ``(turn, uses)``, by the removal number's own machinery
+    (``impact.use_turns``, ``impact.paced``): a link that does not repeat, or
+    that the conservative rule holds back (``unpriced``; a watched narrowing
+    the board has no share for), once, in the share of games that reach its
+    turn; a repeatable one each of your turns the card is out and able
+    (:func:`_waits`), at its trigger's rate, no more often than the counters,
+    creatures and supplies its cost spends allow. An ability that adds mana
+    pays for itself, so it gets no share of your mana (``spare=False``). A
+    trigger on the card's own death goes off once, in the share of games the
+    card leaves play on each turn (``impact.leave_turns``); a link on a face
+    the card reaches only by transforming is never used (stated: the
+    structure does not say when the card turns, so the conservative rule
+    counts it not at all)."""
+    if link.back_face:
+        return ()
+    if link.own_death:
+        return leave_turns(mana_value, board, stays)
+    repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
+    start = mana_value if link.hosted is None else max(mana_value, link.hosted)
+    activated = link.delivery in ("activated", "loyalty")
+    profile = use_turns(
+        link.delivery,
+        start,
+        board,
+        repeatable=repeatable,
+        # an X in ``mana_in`` counts one; ``use_turns`` prices each X itself
+        mana=max(0, (link.mana_in or 0) - link.x) if activated else None,
+        loyalty=link.loyalty if link.delivery == "loyalty" else None,
+        loyalty_wait=link.loyalty_wait,
+        x=link.x if activated else 0,
+        attacked=link.attacked,
+        rate=board.combat_rate(link.combat) if link.combat else None,
+        stays=stays,
+        wait=_waits(link, stays) if repeatable else 0,
+        spare=False,
+    )
+    total = sum(count for _turn, count in profile)
+    if total <= 0:
+        return ()
+    bounded = paced(
+        total, link, mana_value, board, repeatable=repeatable, start=start, stays=stays
+    )
+    return tuple((turn, count * bounded / total) for turn, count in profile)
+
+
+def _lasting(turn: int, board: Board, wait: int, stays: Stays) -> float:
+    """Your turns, from ``turn`` (``wait`` turns later: a land or token that
+    enters tapped), that something put onto the battlefield on ``turn`` is
+    there to be tapped, in the games that reach ``turn``: each later turn by
+    the share of those games that reach it and, for a token, the share of
+    permanents still in play (``Board.survives_other``)."""
+    if turn >= len(board.reaches) or board.reaches[turn] <= 0:
+        return 0.0
+    weights = turn_weights(turn, board, stays, wait=wait)
+    return sum(weight for _, weight in weights) / board.reaches[turn]
+
+
+def _amount(link: ManaLink, board: Board) -> float:
+    """What one use gives as the link says it, a count of the creatures you
+    control from the board, any other count :data:`UNCOUNTED`."""
+    if link.amount is not None:
+        return float(link.amount)
+    if link.counts == "creatures":
+        return board.your_creatures
+    return UNCOUNTED
+
+
+def _own_mana_in(link: ManaLink, card: dict) -> float:
+    """The part of a token link's ``mana_in`` its tokens ask themselves (a
+    Lander's {2}): ``mana_in`` less what making them asks — the activation's
+    mana, or a spell's own cost, which buys the rest of the card too and is
+    the curve's (a Treasure outlasts the turn it is made; a ritual's mana does
+    not, and its ``net`` keeps its cost)."""
+    made_by = _activation_mana(link)
+    if link.delivery == "spell":
+        made_by = float(card.get("cmc") or 0)
+    return max(0.0, float(link.mana_in or 0) - made_by)
+
+
+def _each_use(
+    link: ManaLink, card: dict, board: Board, *, gross: bool = False
+) -> Callable[[int], float]:
+    """The mana one use on a given turn is worth over the rest of the game.
+    With ``gross`` the mana a use asks (a ritual's own cost, an activation's
+    mana, a token's own activation) is not taken off: the footing of a
+    measure that counts every mana spent."""
+    asked = 0.0 if gross else _activation_mana(link)
+    if link.kind == "mana":
+        per = _amount(link, board) - (0.0 if gross else float(link.mana_in or 0))
+        if link.land_source and link.repeatable:
+            # the land is the land drop: only what it adds past one a turn
+            per -= LAND_DROP
+        return lambda _turn: per
+    if link.kind == "land_play":
+        lands = _amount(link, board) * board.spare_land
+        return lambda turn: lands * _lasting(turn, board, 0, "")
+    if link.kind == "land":
+        lands = _amount(link, board)
+        if link.from_zone == "Hand":
+            # a land card from your hand (PuPu UFO, Burgeoning) needs one
+            # there past the land drop, as an extra land play does
+            lands *= board.spare_land
+        if link.land_source and link.spends_itself:
+            lands -= 1.0  # a land that fetches another goes itself (Evolving Wilds)
+        wait = 1 if link.tapped else 0
+        return lambda turn: lands * _lasting(turn, board, wait, "") - asked
+    # a token
+    own_in = 0.0 if gross else _own_mana_in(link, card)
+    made = _amount(link, board)
+    if link.net is None and link.basic:
+        # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
+        # taken as used the turn it is made
+        return lambda turn: made * _lasting(turn, board, 1, "") - own_in - asked
+    if link.spends_itself:
+        return lambda _turn: made - own_in - asked
+    wait = 1 if link.tapped or (link.creature and link.tap) else 0
+    return lambda turn: (made - own_in) * _lasting(turn, board, wait, "other") - asked
+
+
+def _loses_lands(link: DeathLink) -> bool:
+    """Whether a leave link of the card takes lands of its controller's and
+    nothing else off the battlefield for good: sacrificed (Harrow's cost,
+    Lotus Field's "When this land enters, sacrifice two lands"), returned to
+    hand (a bounce land's "return a land you control to its owner's hand"),
+    put into a library or exiled; never the card itself (a land that fetches
+    another is read by its own link) and never a blink."""
+    return (
+        link.types == ("Land",)
+        and link.whose == "yours"
+        and link.back != "blink"
+        and link.to in ("graveyard", "hand", "library", "exile")
+    )
+
+
+def land_losses(
+    card: dict,
+    board: Board,
+    *,
+    link: ManaLink | None = None,
+    cast_on: float | None = None,
+    chance: float = 1.0,
+) -> float:
+    """The mana a card's own text costs its controller over a game by taking
+    their lands: each land a leave link takes (:func:`_loses_lands`; "any
+    number" is one, :data:`UNCOUNTED`) would have given a mana each of your
+    turns from the next (the land can be tapped before it goes, CR 601.2g:
+    mana abilities are activated while costs are paid), from each use of it
+    (``impact.use_turns``). An instruction counts for every link of the card;
+    a cost only for a link delivered the same way (a spell's additional cost
+    for the spell's own link, an activation's for an activated link). A loss
+    delivered as the link is happens as often as the link does (``chance``:
+    "you may sacrifice a land. If you do, search …" — Springbloom Druid)."""
+    when = printed_value(card) if cast_on is None else cast_on
+    total = 0.0
+    for leave in card_leave_links(card):
+        if not _loses_lands(leave):
+            continue
+        if (
+            leave.role == "cost"
+            and link is not None
+            and leave.delivery != link.delivery
+        ):
+            continue
+        lands = float(leave.amount or UNCOUNTED) * leave.mode_times
+        profile = use_turns(
+            leave.via or leave.delivery,
+            when,
+            board,
+            repeatable=leave.repeatable and not leave.unpriced,
+            mana=leave.mana,
+            loyalty=leave.loyalty,
+            loyalty_wait=leave.loyalty_wait,
+            x=leave.x,
+            stays=_stays(card),
+        )
+        paired = chance if link is not None and leave.delivery == link.delivery else 1.0
+        total += paired * sum(
+            count * lands * _lasting(turn, board, 1, "") for turn, count in profile
+        )
+    return total
+
+
+def link_mana(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    *,
+    cast_on: float | None = None,
+    gross: bool = False,
+) -> float:
+    """The extra mana ``link`` is expected to give ``card``'s controller over
+    a game: each use (:func:`uses`) at what it is worth from its turn on,
+    times ``Board.conditional`` where a stated condition gates it (as a
+    removal link's ``_chance``), less the lands the card's own text takes
+    (:func:`land_losses`). None where the mana is another player's.
+    ``cast_on`` takes the card as cast on that turn rather than its mana
+    value's, and ``gross`` leaves the mana a use asks on (both for a
+    measurement: casts on later turns, every mana spent counted)."""
+    if link.whose not in YOURS:
+        return 0.0
+    stays = _stays(card)
+    when = printed_value(card) if cast_on is None else cast_on
+    profile = uses(link, when, board, stays)
+    worth = _each_use(link, card, board, gross=gross)
+    chance = board.conditional if link.conditional else 1.0
+    made = chance * sum(count * worth(turn) for turn, count in profile)
+    return made - land_losses(card, board, link=link, cast_on=when, chance=chance)
+
+
+def mana_impact(
+    card: dict,
+    board: Board,
+    *,
+    accepts: Callable[[ManaLink], bool] | None = None,
+) -> tuple[float, ManaLink | None]:
+    """The card's extra mana over a game and the link that gives it: the best
+    of its counted links (:func:`counted_links`; two links of one card are
+    most often two choices of one ability, so they are not added, as the
+    removal number takes them)."""
+    best: tuple[float, ManaLink | None] = (0.0, None)
+    for link in counted_links(card, accepts=accepts):
+        got = link_mana(link, card, board)
+        if got > best[0]:
+            best = (got, link)
+    return best
+
+
+def mana_made(
+    card: dict,
+    board: Board,
+    *,
+    accepts: Callable[[ManaLink], bool] | None = None,
+) -> float:
+    """The extra mana ``card`` is expected to give its controller over a game
+    beyond their land drops (:func:`mana_impact`)."""
+    return mana_impact(card, board, accepts=accepts)[0]

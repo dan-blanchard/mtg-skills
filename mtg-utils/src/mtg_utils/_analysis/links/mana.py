@@ -29,7 +29,20 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import card_blockers, host_side, unit_delivery
+from mtg_utils._analysis.links.deaths import (
+    ability_blockers,
+    card_blockers,
+    cost_spends,
+    counter_uses,
+    creatures_sacrificed,
+    delivery_blockers,
+    event_facts,
+    host_side,
+    plain_creatures,
+    unit_delivery,
+    untapped_by,
+)
+from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     SELF_LEAVE_EVENTS,
@@ -39,9 +52,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     activation_restriction_conditions,
     effect_conditional,
     effect_owner_player_scope,
+    enters_tapped_itself,
+    filter_controller,
     filter_controller_side,
     filter_core_types,
     filter_predicates,
+    is_self_leaves_trigger,
     iter_nested_granted_bodies,
     iter_search_landings,
     iter_static_defs,
@@ -479,7 +495,8 @@ NO_MANA_EFFECTS: frozenset[str] = frozenset(
 KEYWORD_MANA: dict[str, tuple[str, str, str, int]] = {
     # 702.189a: "'Firebending N' means 'Whenever this creature attacks, add N
     # {R}. Until end of combat, you don't lose this mana as steps and phases
-    # end.'" The N is not in phase's parse.
+    # end.'" The N is phase's keyword parameter (``ConceptTree.
+    # card_keyword_amounts``).
     "Firebending": ("CR 702.189a", "triggered:attacks", "combat", 1),
 }
 
@@ -501,6 +518,10 @@ _WHOSE: dict[str | None, str] = {
     "any": "either",
     None: "either",
 }
+
+#: The count phase writes for a number an instruction leaves open (u32's
+#: largest value).
+_UNBOUNDED_COUNT = 2**32 - 1
 
 #: The wrapper actor phase hangs on "each player <does X>".
 _EACH_PLAYER_ACTORS: frozenset[str] = frozenset({"All", "EachPlayer"})
@@ -587,6 +608,68 @@ class ManaLink:
     #: Whether the face that has the link is a land: its own mana (Gaea's
     #: Cradle; the land back face of Search for Azcanta).
     land_source: bool = False
+    #: Whether the object whose ability it is is a creature: the card itself,
+    #: or the token made. CR 302.6: a creature's ability with {T} in its cost
+    #: "can't be activated unless the creature has been under its controller's
+    #: control continuously since their most recent turn began".
+    creature: bool = False
+    #: For a counted amount, what it counts where a board carries it:
+    #: ``creatures`` for the creatures you control with nothing narrower named
+    #: ("Add {G} for each creature you control" — Gaea's Cradle), else ``""``
+    #: (a creature type, another player's permanents, counters).
+    counts: str = ""
+    #: The conservative rule's whitelist, as a death link's
+    #: (``DeathLink.unpriced``, Dan's decision, 2026-11-29): which test the
+    #: link fails, in plain words — its ability's cost, restrictions, trigger,
+    #: condition or stated limit (``deaths.ability_blockers``), its delivery
+    #: (``deaths.delivery_blockers``), an amount counted off the board, a
+    #: condition. Empty: every cost and limit is one the number reads; a link
+    #: with anything here counts once. The card's own limits (it doesn't
+    #: untap, it transforms: ``deaths.card_blockers``) already make the link
+    #: not ``repeatable``.
+    unpriced: tuple[str, ...] = ()
+    #: What the ability's cost asks past its mana, as a death link's
+    #: (``deaths.ability_cost``): its loyalty cost (CR 606.4), the turns of
+    #: plussing a minus waits, the X shards in its mana cost, and whether it
+    #: can be activated only in a turn its card attacked.
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    #: The creatures of yours its activation cost sacrifices each use
+    #: (Ashnod's Altar: 1), and the other supplies it spends
+    #: (``deaths.cost_spends``): the number counts no more uses than the game
+    #: holds them.
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    #: For a trigger: the event of the card's own combat it waits for
+    #: (``deaths.COMBAT_EVENTS``), an Equipment's equip mana where it waits for
+    #: its creature's event, and what a watched dying permanent has to be, as
+    #: narrowing tokens (``deaths.event_facts``).
+    combat: str = ""
+    hosted: int | None = None
+    watched: tuple[str, ...] = ()
+    #: How many times an activation whose cost removes counters from the card
+    #: itself can be paid out of the counters it enters with (Noble's Purse's
+    #: three coin counters: 3), as a death link's (``deaths.counter_uses``);
+    #: and the event of the card's own trigger that untaps a card that doesn't
+    #: untap in your untap step (``deaths.untapped_by``).
+    counter_uses: int | None = None
+    untapped_by: str = ""
+    #: Whether the card itself enters the battlefield tapped (CR 614.1d: "This
+    #: artifact enters tapped" — Worn Powerstone; ``reads.enters_tapped_itself``),
+    #: so its own activated abilities wait a turn.
+    enters_tapped: bool = False
+    #: Whether the link is on a face the card reaches only by transforming (CR
+    #: 712.8: each face of a double-faced card has its own characteristics; a
+    #: transforming card enters with its front face up): Itlimoc, Cradle of the
+    #: Sun, the back of Growing Rites of Itlimoc.
+    back_face: bool = False
+    #: Whether it is a trigger on the card itself leaving the battlefield
+    #: (``reads.is_self_leaves_trigger``: "When this creature dies, create ten
+    #: Treasure tokens" — Ancient Adamantoise), which goes off only once the
+    #: card leaves.
+    own_death: bool = False
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -716,7 +799,21 @@ def _mana_link(
         conditional=effect_conditional(root, node)
         or (way.ability is not None and _gated(way.ability)),
         land_source=tree.is_type("Land"),
+        creature=tree.is_type("Creature"),
+        counts=_counts(getattr(getattr(node, "produced", None), "count", None)),
     )
+
+
+def _counts(count: object) -> str:
+    """What a counted amount counts where a board carries it
+    (:attr:`ManaLink.counts`): ``creatures`` for a count of the creatures
+    you control with nothing narrower named (``deaths.plain_creatures``)."""
+    qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
+    if tag_of(qty) != "ObjectCount":
+        return ""
+    filt = getattr(qty, "filter", None)
+    mine = filter_controller(filt) == "You"
+    return "creatures" if mine and plain_creatures(filt) else ""
 
 
 def _recipient(
@@ -902,6 +999,8 @@ def _token_links(
             tapped=getattr(token, "tapped", False) is True,
             basic=lander,
             land_source=tree.is_type("Land"),
+            creature="Creature" in types,
+            counts="" if made is not None else _counts(count),
         )
     for inner_token, inner_way in nested:
         yield from _token_links(
@@ -978,7 +1077,11 @@ def _land_link(
     basic: bool,
     colors: int | None = None,
 ) -> ManaLink:
-    """A ``land`` link: lands put onto a battlefield (CR 305.4)."""
+    """A ``land`` link: lands put onto a battlefield (CR 305.4). A count phase
+    leaves open ("put any number of land cards from among them" — Choco,
+    Seeker of Paradise: u32's largest value) names no amount."""
+    if amount is not None and amount >= _UNBOUNDED_COUNT:
+        amount, counted = None, True
     paid = way.cost
     return ManaLink(
         card=tree.name,
@@ -1002,6 +1105,7 @@ def _land_link(
         tapped=tapped,
         basic=basic,
         land_source=tree.is_type("Land"),
+        creature=tree.is_type("Creature"),
     )
 
 
@@ -1504,6 +1608,7 @@ def _as_token(
         delivery=way.delivery,
         repeatable=way.repeatable,
         tapped=getattr(token, "tapped", False) is True,
+        creature="Creature" in list_field(token, "types"),
     )
 
 
@@ -1511,20 +1616,23 @@ def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
     """The mana a keyword's own rule makes (:data:`KEYWORD_MANA`): a creature
     with firebending adds red mana as it attacks, which lasts until end of
     combat (CR 702.189a)."""
+    amounts = dict(tree.card_keyword_amounts)
     for keyword in tree.card_keywords:
         row = KEYWORD_MANA.get(keyword)
         if row is None or not tree.is_type("Creature"):
             continue
         rule, delivery, lasts, colors = row
+        # "Firebending N": the N phase keeps on the keyword (an X is none)
+        amount = amounts.get(keyword)
         yield ManaLink(
             card=tree.name,
             kind="mana",
             rule=rule,
             whose="yours",
-            amount=None,
-            counted=False,
+            amount=amount,
+            counted=amount is None,
             mana_in=0,
-            net=None,
+            net=amount,
             delivery=delivery,
             repeatable=True,
             tap=False,
@@ -1533,7 +1641,76 @@ def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
             lasts=lasts,
             colors=colors,
             verb=keyword,
+            creature=True,
         )
+
+
+def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
+    """The facts of one ability unit its own links carry for the number, read
+    by the death family's whitelist (Dan's conservative rule, 2026-11-29: the
+    same tests, not a second version): what of it the number does not price
+    (``deaths.ability_blockers``), what its cost asks past its mana
+    (``deaths.ability_cost``, ``creatures_sacrificed``, ``cost_spends``) and
+    what its trigger waits for (``deaths.event_facts``)."""
+    facts: dict[str, object] = {
+        "unpriced": ability_blockers(tree, unit),
+        "own_death": is_self_leaves_trigger(unit),
+    }
+    if _stated_condition(unit):
+        facts["conditional"] = True
+    if unit.origin == "ability" and unit.kind == "Activated":
+        cost = getattr(unit.node, "cost", None)
+        paid = ability_payment(tree, unit)
+        facts.update(
+            loyalty=paid.loyalty,
+            loyalty_wait=paid.loyalty_wait,
+            x=paid.x,
+            attacked=paid.attacked,
+            sacrifices=creatures_sacrificed(cost),
+            spends=cost_spends(cost),
+            counter_uses=counter_uses(tree, unit),
+            untapped_by=untapped_by(tree, unit),
+            enters_tapped=enters_tapped_itself(tree),
+        )
+    event = event_facts(tree, unit)
+    for key in ("combat", "hosted", "watched"):
+        if key in event:
+            facts[key] = event[key]
+    return facts
+
+
+#: The instructions of the mana family a stated condition can sit on (the
+#: recovery stage's mark, ``ConceptNode.unread``).
+_MANA_INSTRUCTIONS: frozenset[str] = frozenset(
+    {"Mana", "Token", "SearchLibrary", "ChangeZone", "ChangeZoneAll", "Dig"}
+)
+
+
+def _stated_condition(unit: AbilityUnit) -> bool:
+    """Whether a condition the ability's text states and no typed node
+    carries sits on one of its mana instructions (the recovery stage's
+    ``"a condition"`` mark, ``recovery.mark_unread``): "If that card was all
+    colors, draw a card and create two Treasure tokens" (Jared Carthalion),
+    "Otherwise, add {C}{G}{U}" (Bounty of the Luxa)."""
+    return any(
+        "a condition" in c.unread and tag_of(c.node) in _MANA_INSTRUCTIONS
+        for c in unit.effects
+    )
+
+
+def _link_words(link: ManaLink) -> tuple[str, ...]:
+    """What of one link's own delivery and reading keeps it from counting
+    every turn: the death family's delivery test (``deaths.delivery_blockers``;
+    a loyalty ability is priced as the activated ability it is, CR 606.3), an
+    amount counted off what a board carries (:attr:`ManaLink.counts`), a
+    condition."""
+    delivery = "activated" if link.delivery == "loyalty" else link.delivery
+    words = list(delivery_blockers(delivery, repeatable=link.repeatable))
+    if link.repeatable and link.counted and not link.counts:
+        words.append("an amount counted off the board")
+    if link.conditional:
+        words.append("a condition")
+    return tuple(words)
 
 
 def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
@@ -1550,8 +1727,20 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         if unit.origin == "keyword":
             claimed.update(id(n) for n in produced if repr(n) in read)
         read.update(repr(n) for n in produced)
-        links.extend(_unit_links(tree, unit, claimed))
-    return (*links, *_keyword_links(tree))
+        own = _unit_way(tree, unit).delivery
+        facts = _unit_facts(tree, unit)
+        links.extend(
+            replace(link, **facts)  # type: ignore[arg-type]
+            if link.delivery == own and not link.unpriced
+            else link
+            for link in _unit_links(tree, unit, claimed)
+        )
+    return tuple(
+        replace(
+            link, unpriced=tuple(dict.fromkeys((*link.unpriced, *_link_words(link))))
+        )
+        for link in (*links, *_keyword_links(tree))
+    )
 
 
 def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
@@ -1576,7 +1765,20 @@ def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     )
 
 
+#: The layouts whose second face the card reaches only by transforming or
+#: flipping it (CR 712.8; a modal double-faced card's either face can be
+#: played, so its back is no such face).
+_TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
+
+
 @card_read("mana_links")
 def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
-    """:func:`mana_links` over every face's tree of ``card``."""
-    return tuple(link for tree in trees_for(dict(card)) for link in mana_links(tree))
+    """:func:`mana_links` over every face's tree of ``card``; a link on a face
+    the card reaches only by transforming says so (``back_face``)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(link, back_face=True) if turned and tree.name != front else link
+        for tree in trees_for(dict(card))
+        for link in mana_links(tree)
+    )

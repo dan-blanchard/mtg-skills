@@ -126,14 +126,15 @@ def test_an_aura_on_a_land_adds_for_that_lands_controller():
 
 def test_firebending_mana_lasts_until_end_of_combat():
     """CR 702.189a: "Whenever this creature attacks, add N {R}. Until end of
-    combat, you don't lose this mana"; the N is not in the parse."""
+    combat, you don't lose this mana"; the N is phase's keyword parameter
+    (Fire Lord Azula's firebending 2)."""
     (link,) = [link for link in _links("Fire Lord Azula") if link.verb == "Firebending"]
     assert (link.rule, link.lasts, link.delivery) == (
         "CR 702.189a",
         "combat",
         "triggered:attacks",
     )
-    assert link.amount is None
+    assert (link.amount, link.net, link.counted) == (2, 2, False)
     assert link.repeatable
     assert makes_mana(link)
 

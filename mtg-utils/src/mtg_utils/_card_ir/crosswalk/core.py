@@ -725,6 +725,10 @@ class ConceptTree:
     # each [text] you control"); "Goblin offering" → ``("Offering",
     # ("Goblin",))``. ``card_keywords`` keeps only the name.
     card_keyword_types: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # Each printed keyword whose parameter is a fixed number, as ``(keyword,
+    # N)`` in ``root.keywords`` order: "Firebending 2" → ``("Firebending",
+    # 2)`` (CR 702.189a: "add N {R}"). ``card_keywords`` keeps only the name.
+    card_keyword_amounts: tuple[tuple[str, int], ...] = ()
     # A planeswalker's printed starting loyalty (CR 306.5b), ``None`` for
     # every other card and for a variable one: a loyalty ability costing more
     # than it is an ultimate (``reads.is_ultimate``).
@@ -1872,6 +1876,7 @@ def build_concept_tree(
     present_keywords: set[str] = set()
     card_keywords: list[str] = []
     card_keyword_types: list[tuple[str, tuple[str, ...]]] = []
+    card_keyword_amounts: list[tuple[str, int]] = []
     kw_list = kws_root if isinstance(kws_root, list) else []
     kw_keys = [kw.key for kw in kw_list if isinstance(kw, MirrorVariant)]
     for kw in kw_list:
@@ -1883,6 +1888,12 @@ def build_concept_tree(
         name = kw.key if isinstance(kw, MirrorVariant) else str(kw)
         present_keywords.add(name)
         card_keywords.append(name)
+        if (
+            isinstance(kw, MirrorVariant)
+            and tag_of(kw.inner) == "Fixed"
+            and isinstance(amount := getattr(kw.inner, "value", None), int)
+        ):
+            card_keyword_amounts.append((name, amount))
         # The parameter is the keyword's own struct (``S_Affinity``), not a
         # ``Typed`` filter node, so its ``type_filters`` list is read directly;
         # a keyword whose parameter is a bare creature type carries it as a
@@ -2181,6 +2192,7 @@ def build_concept_tree(
         card_alt_costs=tuple(card_alt_costs),
         card_keywords=tuple(card_keywords),
         card_keyword_types=tuple(card_keyword_types),
+        card_keyword_amounts=tuple(card_keyword_amounts),
         card_loyalty=card_loyalty,
     )
     # ADR-0038 — substrate-wide Unimplemented recovery runs INSIDE the tree

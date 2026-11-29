@@ -777,7 +777,7 @@ class DeathLink:
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (:func:`_cost_blockers`), its activation
     #: restrictions, its trigger (:func:`_event_blockers`), a condition, an
-    #: instruction harming its own card (:func:`_ability_blockers`), the card
+    #: instruction harming its own card (:func:`ability_blockers`), the card
     #: itself (:func:`card_blockers`: it doesn't untap, needs crew, levels or
     #: transforms), its delivery, amount and reading (:func:`_link_blockers`).
     #: Empty: every cost and limit is one the number reads. ``impact.uses``
@@ -1888,7 +1888,7 @@ def _holds_for_a_creature(root: object, node: object) -> bool:
     )
     return any(
         tag_of(arm) == "TargetMatchesFilter"
-        and _plain_creatures(getattr(arm, "filter", None))
+        and plain_creatures(getattr(arm, "filter", None))
         and "Another" not in filter_predicates(getattr(arm, "filter", None))
         for arm in arms
     )
@@ -3278,7 +3278,7 @@ SUPPLIES: frozenset[str] = frozenset(
 )
 
 
-def _plain_creatures(filt: object) -> bool:
+def plain_creatures(filt: object) -> bool:
     """Whether a filter names creatures and nothing narrower the number would
     have to read: ``Creature`` (or no type) with at most "another", whoever
     controls them. "An Angel you control", "a creature with deathtouch", "a
@@ -3351,7 +3351,7 @@ def _cost_spend(leaf: object) -> tuple[str, int] | None:
         requirement = getattr(leaf, "requirement", None)
         count = _fixed_count(getattr(requirement, "count", None))
         if (
-            _plain_creatures(filt)
+            plain_creatures(filt)
             and filter_controller(filt) == "You"
             and getattr(requirement, "requirement", None) == "count"
             and count is not None
@@ -3411,7 +3411,7 @@ def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
             continue
         if tag == "Discard" and getattr(leaf, "self_ref", None) is True:
             continue
-        if tag == "Sacrifice" and _plain_creatures(named):
+        if tag == "Sacrifice" and plain_creatures(named):
             continue
         if _cost_spend(leaf) is not None:
             continue
@@ -3517,7 +3517,7 @@ def combat_damage_to(unit: AbilityUnit) -> str | None:
     hit = getattr(unit.node, "valid_target", None)
     if tag_of(hit) == "Player":
         return "player"
-    if _plain_creatures(hit):
+    if plain_creatures(hit):
         return "creature"
     return None
 
@@ -3605,7 +3605,7 @@ def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         return (f"the event {event}",)
     if tag_of(watched) == "AttachedTo":
         return ("an enchanted or equipped object's event",)
-    if tag_of(watched) in (None, "SelfRef") or _plain_creatures(watched):
+    if tag_of(watched) in (None, "SelfRef") or plain_creatures(watched):
         return ()
     if event in ("dies", "sacrificed") and _watched_tokens(watched, tree) is not None:
         return ()
@@ -3664,7 +3664,7 @@ def _holds_when_cast(condition: object) -> bool:
     return tag_of(condition) == "WasCast"
 
 
-def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
+def ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
     """What of one ability of the card itself keeps its links from counting
     every turn: its cost (:func:`_cost_blockers`), its activation
     restrictions, its trigger (:func:`_event_blockers`), a condition, an
@@ -3674,8 +3674,7 @@ def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
     the number of snow Swamps you control" — Withering Wisps)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
-        words += _cost_blockers(tree, getattr(unit.node, "cost", None))
-        words += _restriction_blockers(unit.node)
+        words += activation_blockers(tree, unit.node)
     elif unit.origin == "trigger":
         words += _event_blockers(tree, unit)
     words += _condition_blockers(unit)
@@ -3687,7 +3686,7 @@ def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
     return tuple(dict.fromkeys(words))
 
 
-def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
+def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     """The facts of a trigger's event the number rates its links by: whose
     turns a step trigger goes off on (``turns``: phase's trigger with no turn
     constraint goes off on every player's), the card's own combat event
@@ -3782,7 +3781,7 @@ def _untapping_event(tree: ConceptTree) -> str:
             untaps
             and not _event_blockers(tree, unit)
             and not _condition_blockers(unit)
-            and not _event_facts(tree, unit).get("watched")
+            and not event_facts(tree, unit).get("watched")
             and unit.trigger_event != "phase"
         ):
             return unit.trigger_event or ""
@@ -3807,6 +3806,26 @@ def _taps_itself(unit: AbilityUnit) -> bool:
         for cnode in unit.costs
         for leaf in iter_cost_leaves(cnode.node)
     )
+
+
+def counter_uses(tree: ConceptTree, unit: AbilityUnit) -> int | None:
+    """How many times an activated ability whose cost removes counters from
+    the card itself can be paid out of the counters the card enters with
+    (:func:`_counted_counter_uses`; ``DeathLink.counter_uses``), ``None`` for
+    any other ability. The mana family reads it too (``ManaLink.counter_uses``:
+    Noble's Purse's three coin counters)."""
+    spent = _spent_counter(unit)
+    return None if spent is None else _counted_counter_uses(tree, spent)
+
+
+def untapped_by(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """For a {T} ability of a card that doesn't untap during your untap step,
+    the event of the card's own trigger that untaps it (:func:`_untapping_event`:
+    ``DeathLink.untapped_by``, ``ManaLink.untapped_by``), else ``""``."""
+    activated = unit.origin == "ability" and unit.kind == "Activated"
+    if activated and _taps_itself(unit) and _doesnt_untap(tree):
+        return _untapping_event(tree)
+    return ""
 
 
 def card_blockers(tree: ConceptTree) -> tuple[str, ...]:
@@ -3880,20 +3899,38 @@ def _transforms_itself(tree: ConceptTree) -> bool:
     )
 
 
+def delivery_blockers(delivery: str, *, repeatable: bool) -> tuple[str, ...]:
+    """What of a link's delivery keeps it from counting every turn, whatever
+    family the link is of: an ability on another permanent or a token, a
+    delayed trigger, a delivery with no rate here (the mana family's links
+    read it too: ``links.mana``)."""
+    kind = delivery.partition(":")[0]
+    if kind == "granted":
+        return ("an ability on another permanent or a token",)
+    if delivery == "delayed":
+        return ("a delayed trigger",)
+    if kind not in ("activated", "triggered", "static") and repeatable:
+        return (f"the delivery {delivery}",)
+    return ()
+
+
+def activation_blockers(tree: ConceptTree, ability: object) -> tuple[str, ...]:
+    """The cost leaves (:func:`_cost_blockers`) and activation restrictions
+    (:func:`_restriction_blockers`) of one activated ability the number does
+    not price."""
+    return (
+        *_cost_blockers(tree, getattr(ability, "cost", None)),
+        *_restriction_blockers(ability),
+    )
+
+
 def _link_blockers(link: DeathLink) -> tuple[str, ...]:
     """What of one link's own delivery and reading keeps it from counting
     every turn: an ability on another permanent or a token, a delayed
     trigger, a delivery with no rate here; an amount the read does not carry
     (a count off the board); a clause phase left unparsed, a permanent the
     read can't type, a loss another player decides, a condition."""
-    out = []
-    kind = link.delivery.partition(":")[0]
-    if kind == "granted":
-        out.append("an ability on another permanent or a token")
-    elif link.delivery == "delayed":
-        out.append("a delayed trigger")
-    elif kind not in ("activated", "triggered", "static") and link.repeatable:
-        out.append(f"the delivery {link.delivery}")
+    out = list(delivery_blockers(link.delivery, repeatable=link.repeatable))
     if (
         link.repeatable
         and link.route in ("damage", "shrink")
@@ -3933,7 +3970,7 @@ def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     """``link`` with the limits its ability's text states and no node carries
     (``ConceptNode.unread``): a condition (``conditional``), a narrowing
     (:data:`_UNREAD_NARROWINGS`). The ability's words for them are its
-    ``unpriced`` (:func:`_ability_blockers`)."""
+    ``unpriced`` (:func:`ability_blockers`)."""
     tokens = {_UNREAD_NARROWINGS[w] for w in unread if w in _UNREAD_NARROWINGS}
     keeps = next(
         (int(w.split()[1]) for w in unread if w.startswith("keeps ")), link.keeps
@@ -3960,7 +3997,7 @@ def _with_unpriced(link: DeathLink, words: tuple[str, ...]) -> DeathLink:
     return link if joined == link.unpriced else replace(link, unpriced=joined)
 
 
-def _creatures_sacrificed(cost: object) -> int:
+def creatures_sacrificed(cost: object) -> int:
     """How many creatures of yours a cost sacrifices (``DeathLink.sacrifices``)."""
     total = 0
     for leaf in iter_cost_leaves(cost):
@@ -4154,17 +4191,17 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 if condition is not None:
                     node_links = [_as_delayed(link, condition) for link in node_links]
                 unit_links.extend(node_links)
-        words = _ability_blockers(tree, unit)
+        words = ability_blockers(tree, unit)
         sacrificed = (
-            _creatures_sacrificed(getattr(unit.node, "cost", None))
+            creatures_sacrificed(getattr(unit.node, "cost", None))
             if delivery == "activated"
             else 0
         )
         activated = delivery == "activated"
         spends = cost_spends(getattr(unit.node, "cost", None)) if activated else ()
-        facts = _event_facts(tree, unit)
+        facts = event_facts(tree, unit)
         if activated and _taps_itself(unit) and _doesnt_untap(tree):
-            facts = {**facts, "untapped_by": _untapping_event(tree)}
+            facts = {**facts, "untapped_by": untapped_by(tree, unit)}
         own = (delivery, "delayed")
         unit_links = [
             replace(
@@ -4186,9 +4223,8 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 else link
                 for link in unit_links
             ]
-        spent = _spent_counter(unit) if delivery == "activated" else None
-        if spent is not None:
-            uses = _counted_counter_uses(tree, spent)
+        if delivery == "activated":
+            uses = counter_uses(tree, unit)
             if uses is not None:
                 unit_links = [
                     replace(link, counter_uses=uses)

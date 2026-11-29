@@ -11,6 +11,9 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 * :mod:`~mtg_utils._analysis.links.death_rules` — the gate on the rules side.
 * :mod:`~mtg_utils._analysis.links.mana` — "a card makes mana or a land
   available" (CR 106.3, 305.2, 305.4; :func:`card_mana_links`).
+* :mod:`~mtg_utils._analysis.links.mana_impact` — the mana number: the extra
+  mana a card is expected to give its controller over a game, on the removal
+  number's board (``links.impact``). Nothing reads it yet.
 * :mod:`~mtg_utils._analysis.links.labels` — named views over the links
   (removal, a sweep, a sacrifice outlet, making mana): membership by the rules
   alone.
