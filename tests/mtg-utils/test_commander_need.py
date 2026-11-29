@@ -1121,7 +1121,11 @@ _NO_DEATHS = (
 )
 
 
-def test_a_death_needs_page_lists_its_weak_suppliers_after_its_suppliers():
+def test_a_death_needs_page_is_one_list_in_impact_order():
+    """Dan's decisions of 2026-11-28: the page is ordered by the exact impact
+    number, with no weak list apart. Viscera Seer can sacrifice a creature
+    every turn; Wrath of God kills your creatures once; Raise the Alarm makes
+    two bodies; Murder kills one."""
     from mtg_utils._tuner.swaps import need_avenues
 
     need = _need("Meren of Clan Nel Toth", "creatures that dies")
@@ -1132,16 +1136,18 @@ def test_a_death_needs_page_lists_its_weak_suppliers_after_its_suppliers():
     ] + [test_card(name) for name in _NO_DEATHS]
     ((label, _depth, spec),) = need_avenues([need], [], pool)
     assert label == "creatures that dies (commander need)"
-    assert [c["name"] for c in spec["_page"]] == [
+    assert [c["name"] for c in sorted(spec["_page"], key=spec["_lead"])] == [
         "Viscera Seer",
-        "Raise the Alarm",
         "Wrath of God",
+        "Raise the Alarm",
         "Murder",
     ]
-    # The need's own order leads the page's ranking, ahead of play-rate.
-    assert spec["_lead"] is need.strength
-    # The broad line and the deck's count read the suppliers alone: with the
-    # weak ones counted, 4 of 34 cards would be over the tenth that closes a page.
+    # What a cut that supplies the need is upgraded from stays the suppliers.
+    assert [c["name"] for c in spec["_suppliers"]] == [
+        "Viscera Seer",
+        "Raise the Alarm",
+    ]
+    # The deck's count reads the suppliers alone.
     assert len(pool) == 34
     deck = [test_card("Murder"), test_card("Viscera Seer")]
     ((_label, depth, _spec),) = need_avenues([need], deck, pool)

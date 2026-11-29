@@ -25,6 +25,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, Template
 from mtg_utils._analysis.commander_need import (
@@ -370,6 +371,11 @@ _NEED_TARGET = 12
 _NEED_CAP = 0
 
 
+def _by_impact(impact: Callable[[dict], float], card: dict) -> tuple[float]:
+    """A need page's order by its impact number, most events first."""
+    return (-impact(card),)
+
+
 def need_avenues(
     needs: Sequence[Need],
     deck_records: Sequence[dict],
@@ -411,7 +417,10 @@ def need_avenues(
         # The broad line is judged on the need's strongest suppliers where it
         # names them (``Need.breadth``), on every supplier otherwise.
         counted = sum(map(need.breadth, page)) if need.breadth else len(page)
-        if not page or is_broad(need, counted / max(1, len(nonland_pool))):
+        broad = is_broad(need, counted / max(1, len(nonland_pool)))
+        # A need with an impact number has an order of its own however many
+        # cards supply it, so the broad line does not apply.
+        if not page or (broad and need.impact is None):
             continue
         have = sum(satisfies(r, need) for r in deck_nonland)
         label = f"{need.label} (commander need)"
@@ -425,7 +434,11 @@ def need_avenues(
             "_need": need,
             "_cap": _NEED_CAP,
         }
-        if need.strength is not None:
+        if need.impact is not None:
+            # One page in the number's exact order, play-rate only between
+            # equals: a one-shot kill sits low by its own number.
+            spec["_lead"] = partial(_by_impact, need.impact)
+        elif need.strength is not None:
             # The need's own order leads the page (``_ranked_pool``'s ``_lead``).
             spec["_lead"] = need.strength
         # Deep as a main is deep (the deck's commitment to the need), and never

@@ -15,6 +15,8 @@ from mtg_utils._analysis.links.deaths import (
     card_death_links,
     feeds,
 )
+from mtg_utils._analysis.links.impact import COMMANDER, impact
+from mtg_utils._analysis.links.impact import bodies as made_bodies
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import TOKEN_MAKER
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -171,6 +173,36 @@ def supplies_deaths_surely(waits: Sequence[DeathWait], card: dict) -> bool:
         rung == 0 and link.certain and link.whose != "self" and not _aimed(link, wait)
         for rung, link, wait in _death_places(waits, card)
     )
+
+
+def death_impact(
+    waits: Sequence[DeathWait], bodies: Collection[str], card: dict
+) -> float:
+    """How many of the deaths ``waits`` watch for ``card`` is expected to
+    cause over a Commander game (``links.impact``): the most any one wait
+    counts, on the side it watches (both sides for a wait on any creature),
+    from the links that feed it. A card that makes creature tokens adds the
+    bodies it makes where a token is a body for the need (``bodies``, the
+    need's token keys): each is one more creature of yours that can die."""
+    best = 0.0
+    for wait in waits:
+        sides = {"theirs": ("theirs",), "any": ("yours", "theirs")}.get(
+            wait.whose, ("yours",)
+        )
+        best = max(
+            best,
+            sum(
+                impact(
+                    card,
+                    COMMANDER,
+                    side,
+                    dies=True,
+                    accepts=lambda link, wait=wait: feeds(link, wait),
+                )[0]
+                for side in sides
+            ),
+        )
+    return best + (made_bodies(card, COMMANDER) if bodies else 0.0)
 
 
 #: The mana values a death supplier's cost steps at: cheap, middling, dear.

@@ -70,6 +70,7 @@ from mtg_utils._analysis.need_reads import (
     _supports_attackers,
     _takes_from_your_graveyard,
     _typal_payoff,
+    death_impact,
     death_strength,
     supplies_deaths,
     supplies_deaths_surely,
@@ -831,6 +832,7 @@ def _death_need(event: str, waits: Sequence[DeathWait], desc: str) -> Need:
         weak=partial(supplies_one_death, waits),
         strength=partial(death_strength, waits, fodder),
         breadth=partial(supplies_deaths_surely, waits),
+        impact=partial(death_impact, waits, fodder),
     )
 
 

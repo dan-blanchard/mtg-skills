@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import ROUTES, DeathLink, card_leave_links
 
 #: Whose permanent an event is about, as a wait asks: an opponent's or yours.
@@ -155,30 +156,71 @@ def turns_out(mana_value: float, board: Board) -> float:
     return max(0.0, board.turns - max(1.0, mana_value) + 1)
 
 
-def uses(link: DeathLink, mana_value: float, board: Board) -> float:
-    """How many times ``link`` is expected to go off in a game, for a card of
-    ``mana_value`` cast on the first turn it can be. A link that does not
-    repeat goes off once. One that repeats goes off on each of your turns the
-    card is out: once for a step trigger, a static or a free ability, less
-    often for an ability that asks mana, an attack, or another event."""
+def times(
+    delivery: str,
+    mana_value: float,
+    board: Board,
+    *,
+    repeatable: bool,
+    mana: int | None = None,
+) -> float:
+    """How many times an ability goes off in a game, for a card of
+    ``mana_value`` cast on the first turn it can be. One that does not repeat
+    goes off once. One that repeats goes off on each of your turns the card is
+    out: once for a step trigger, a static or a free ability, less often for
+    an ability that asks mana, an attack, or another event."""
     left = turns_out(mana_value, board)
     if left <= 0:
         return 0.0
-    kind = link.delivery.partition(":")[0]
-    if not link.repeatable or (kind == "static" and link.reach != "all"):
-        # a static on one creature (an Aura's -2/-2) takes that creature once
+    if not repeatable:
         return 1.0
-    if link.delivery == "triggered:phase" or kind == "static":
+    kind = delivery.partition(":")[0]
+    if delivery == "triggered:phase" or kind == "static":
         return left
-    if link.delivery == "triggered:attacks":
+    if delivery == "triggered:attacks":
         return left * board.attack_rate
     if kind == "triggered":
         return left * board.event_rate
-    if link.mana:
+    if mana:
         # mana grows a land a turn; the ability gets its share of it
         middle = max(1.0, mana_value) + left / 2
-        return left * min(1.0, middle * board.spare_mana / link.mana)
+        return left * min(1.0, middle * board.spare_mana / mana)
     return left
+
+
+def uses(link: DeathLink, mana_value: float, board: Board) -> float:
+    """How many times ``link`` is expected to go off in a game
+    (:func:`times`). A static on one creature (an Aura's -2/-2) takes that
+    creature once."""
+    one_static = link.delivery == "static" and link.reach != "all"
+    return times(
+        link.delivery,
+        mana_value,
+        board,
+        repeatable=link.repeatable and not one_static,
+        mana=link.mana,
+    )
+
+
+def bodies(card: dict, board: Board) -> float:
+    """How many creature tokens of yours the card is expected to make over a
+    game (``links.bodies``): each one more creature of yours that can die. A
+    count that is X or counted off the board is taken as one."""
+    mana_value = float(card.get("cmc") or 0)
+    return max(
+        (
+            (body.count or 1)
+            * times(
+                body.delivery,
+                mana_value,
+                board,
+                repeatable=body.repeatable,
+                mana=body.mana,
+            )
+            for body in card_body_links(card)
+        ),
+        default=0.0,
+    )
 
 
 def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) -> float:
@@ -204,6 +246,33 @@ def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) ->
     return min(total, board.creatures_on(side) + arriving)
 
 
+def counted_links(
+    card: dict,
+    *,
+    dies: bool = False,
+    accepts: Callable[[DeathLink], bool] | None = None,
+) -> list[DeathLink]:
+    """The card's links the number counts: those that name a creature and
+    leave it off the battlefield (no blink, no token of the card's own). With
+    ``dies``, only links that put the creature into a graveyard (CR 700.4);
+    with ``accepts``, only links it admits. A modal spell whose every mode is
+    counted does one of them whichever mode is chosen (Fire Magic's three
+    sizes of damage), so its links lose their mode share."""
+    counted = [
+        link
+        for link in card_leave_links(card)
+        if link.creature
+        and link.back != "blink"
+        and not link.tokens_only
+        and not (dies and link.to != "graveyard")
+        and (accepts is None or accepts(link))
+    ]
+    in_modes = [link for link in counted if link.modes > 1]
+    if in_modes and len(in_modes) >= in_modes[0].modes:
+        counted = [replace(link, modes=0) for link in counted]
+    return counted
+
+
 def impact(
     card: dict,
     board: Board,
@@ -213,20 +282,13 @@ def impact(
     accepts: Callable[[DeathLink], bool] | None = None,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and the link that gives it:
-    the best of its links (two links of one card are most often two modes or
-    two halves of one ability, so they are not added). With ``dies``, only
-    links that put the creature into a graveyard (CR 700.4); with ``accepts``,
-    only links it admits (``lambda link: feeds(link, wait)`` for one trigger:
-    a sacrifice trigger counts no destroy)."""
+    the best of its counted links (:func:`counted_links`; two links of one
+    card are most often two modes or two halves of one ability, so they are
+    not added). ``accepts=lambda link: feeds(link, wait)`` counts for one
+    trigger: a sacrifice trigger counts no destroy."""
     mana_value = float(card.get("cmc") or 0)
     best: tuple[float, DeathLink | None] = (0.0, None)
-    for link in card_leave_links(card):
-        if not link.creature or link.back == "blink" or link.tokens_only:
-            continue
-        if dies and link.to != "graveyard":
-            continue
-        if accepts is not None and not accepts(link):
-            continue
+    for link in counted_links(card, dies=dies, accepts=accepts):
         got = link_impact(link, mana_value, board, side)
         if got > best[0]:
             best = (got, link)

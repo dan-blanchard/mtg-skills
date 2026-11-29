@@ -1,0 +1,71 @@
+"""Creature tokens a card makes: the bodies a death or sacrifice needs.
+
+A first read of the "makes a creature" side of the object links (ADR-0070):
+each token effect of a card that makes creature tokens for its controller,
+with how many and how it is delivered. Facts, never a verdict.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.deaths import _ability_mana, _delivery, _instructions
+from mtg_utils._card_ir.crosswalk.reads import (
+    amount_factor,
+    has_fixed_count,
+    list_field,
+    tag_of,
+    unit_repeats,
+)
+from mtg_utils._card_ir.trees import trees_for
+
+
+@dataclass(frozen=True)
+class BodyLink:
+    """One way a card's text makes creature tokens for its controller."""
+
+    card: str
+    #: How many tokens one use makes; ``None`` where it is X or counted.
+    count: int | None
+    #: spell | activated | triggered:<event> | on_resolution | …, as a death
+    #: link's delivery.
+    delivery: str
+    repeatable: bool
+    #: The mana an activated ability asks each use; ``None`` otherwise.
+    mana: int | None
+
+
+@card_read("body_links")
+def card_body_links(card: dict) -> tuple[BodyLink, ...]:
+    """Every token effect of the card that makes creature tokens you control
+    (``Token`` with ``Creature`` among its types and no other owner)."""
+    out: list[BodyLink] = []
+    for tree in trees_for(dict(card)):
+        for unit in tree.units:
+            delivery = _delivery(unit, tree)
+            for _cnode, node in _instructions(unit.effects):
+                if tag_of(node) != "Token" or "Creature" not in list_field(
+                    node, "types"
+                ):
+                    continue
+                if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
+                    continue
+                out.append(
+                    BodyLink(
+                        card=tree.name,
+                        count=(
+                            amount_factor(node, "count")
+                            if has_fixed_count(node, "count")
+                            else None
+                        ),
+                        delivery=delivery,
+                        repeatable=unit_repeats(unit, tree, attacks_again=True),
+                        mana=(
+                            _ability_mana(getattr(unit.node, "cost", None))
+                            if delivery == "activated"
+                            else None
+                        ),
+                    )
+                )
+    return tuple(out)

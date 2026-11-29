@@ -77,6 +77,13 @@ class Need:
     #: plan: a death need's sure, repeatable killers, not every body and pinger
     #: that also feeds it. ``None``: every supplier counts.
     breadth: Callable[[dict], bool] | None = field(default=None, compare=False)
+    #: How many of the need's events a card is expected to cause over a game
+    #: (``_analysis.links.impact``). Where a need has it, its page is one
+    #: list in this number's exact order, play-rate only between equals, with
+    #: no weak list apart and no broad line (Dan's decisions, 2026-11-28: the
+    #: number orders cards by measured events and leads the pages that ask
+    #: "how many of this event").
+    impact: Callable[[dict], float] | None = field(default=None, compare=False)
 
     @property
     def empty(self) -> bool:
