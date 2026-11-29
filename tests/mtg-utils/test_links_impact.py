@@ -168,3 +168,12 @@ def test_a_share_comes_from_the_measured_tables():
     assert LIMITED.names(("Non:Artifact", "NotColor:Black")) == pytest.approx(
         (1 - LIMITED.artifact) * (1 - LIMITED.one_colour)
     )
+
+
+def test_a_one_shot_sweep_counts_its_board_in_the_games_it_is_cast():
+    """Blasphemous Act costs nine: it takes the board it is big enough for, in
+    the share of games that reach its turn, and no less."""
+    (act,) = card_leave_links(test_card("Blasphemous Act"))
+    expected = per_use(act, COMMANDER, "theirs") * uses(act, 9, COMMANDER)
+    assert _theirs("Blasphemous Act") == pytest.approx(expected)
+    assert 0 < uses(act, 9, COMMANDER) < 1

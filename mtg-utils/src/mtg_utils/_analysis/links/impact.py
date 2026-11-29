@@ -189,11 +189,15 @@ LIMITED = Board(
     toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
 )
 
-#: Commander, four players. Game length is measured from 1,339 four-player
-#: games of phase's engine between printed precons (10.5 of your own turns on
-#: average). The rest is limited's, scaled: each opponent's creatures and
-#: arrivals are taken as limited's later turns, and the toughness table as
-#: limited's, until measured Commander boards replace them.
+#: Commander, four players. Measured from four-player games of phase's engine
+#: between printed precons: game length from 1,339 of them (10.5 of your own
+#: turns on average), and from 199 with every board logged at each turn's
+#: end, the creatures you and one opponent have, the creatures a player puts
+#: onto the battlefield in a turn (cast or made), the share that are tokens,
+#: and the creatures' current toughness (counters and continuous effects
+#: counted), weighted by the turns each spent on a battlefield. The engine's
+#: pilot is weak and the decks are precons. The other narrowing shares are
+#: limited's.
 COMMANDER = Board(
     name="commander",
     reaches=(
@@ -201,12 +205,12 @@ COMMANDER = Board(
         *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
     ),
     opponents=3,
-    creatures=2.5,
-    your_creatures=2.5,
-    arrivals=0.55,
-    toughness_at_most=LIMITED.toughness_at_most,
+    creatures=1.64,
+    your_creatures=2.73,
+    arrivals=1.1,
+    toughness_at_most=(0.0, 0.23, 0.41, 0.62, 0.8, 0.9, 0.94, 0.96, 0.97),
+    token=0.29,
 )
-
 
 #: The measured boards by name (``Format.board``).
 BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, COMMANDER)}
@@ -397,8 +401,10 @@ def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) ->
     once = per_use(link, board, side)
     if link.reach == "all" and link.whose != "self":
         there = board.creatures_on(side)
-        later = arriving * (times - 1) / times * (once / there if there else 0.0)
-        total = once + later
+        later = (
+            arriving * max(0.0, times - 1) / times * (once / there if there else 0.0)
+        )
+        total = once * min(1.0, times) + later
     else:
         total = once * times
     if link.whose == "self":
