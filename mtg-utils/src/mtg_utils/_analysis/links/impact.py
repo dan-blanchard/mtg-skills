@@ -75,8 +75,10 @@ class Board:
     #: games that reach that turn. Measured for limited: 18.2 million creatures
     #: and 4.3 million other permanents over six sets
     #: (``~/mtg/tuner-work/cause-graph/impact/survival.py``, pooled in
-    #: ``survival.txt``; E19). Brawl's and Commander's are limited's, stated:
-    #: more opponents and more sweepers would shorten them.
+    #: ``survival.txt``; E19). Brawl's and Commander's creature curves come
+    #: from the engine games' flows at one steady leave rate
+    #: (:func:`_at_a_steady_rate`, E20); their other-permanent curves are
+    #: limited's, stated.
     survives_creature: tuple[float, ...]
     survives_other: tuple[float, ...]
     opponents: int
@@ -145,11 +147,18 @@ class Board:
     )
     #: Stated, not measured (the replay data has neither): the share of
     #: creatures that are of one creature type or have a keyword other than
-    #: flying, that are in one combat or tapped state at the moment it
-    #: matters, and that meet a narrowing the number has no share for.
+    #: flying, and that meet a narrowing the number has no share for.
     one_subtype: float = 0.05
-    in_a_state: float = 0.3
     other_narrowing: float = 0.5
+    #: Measured on limited, six sets pooled (E20:
+    #: ``~/mtg/tuner-work/cause-graph/impact/combat_shares.py``, output
+    #: ``combat-shares.txt``; 28.8 million attackers, 79.9 million
+    #: creature-turns): the share of attackers that are blocked, and the share
+    #: of a player's creatures that block on an opponent's turn. Brawl's and
+    #: Commander's are limited's, stated: with three opponents a creature has
+    #: more players to attack and more who can attack it.
+    blocked: float = 0.25
+    blocks: float = 0.08
     #: Stated, not measured: the share of creatures with a counter of a kind
     #: a filter names ("with a -1/-1 counter on it"; "without a fate
     #: counter" is the rest).
@@ -175,8 +184,14 @@ class Board:
     #: Stated: how often per turn a trigger on something other than a step or
     #: an attack goes off.
     event_rate: float = 0.5
-    #: Stated: the share of your turns a creature attacks.
-    attack_rate: float = 0.7
+    #: The share of its controller's turns a creature able to attack does
+    #: (in play since their last turn). Measured on limited (E20, the same
+    #: script: 0.36 pooled, 0.32 to 0.40 by set, falling from 0.67 on turn 2
+    #: to 0.31 on turn 10 as boards stall); Brawl's and Commander's are
+    #: limited's, stated. It also stands for the share of a player's creatures
+    #: that are tapped on the next player's turn, which the data does not
+    #: carry: the ones that attacked.
+    attack_rate: float = 0.36
     #: Stated, not measured: the supplies an activation cost spends
     #: (``DeathLink.spends``, :meth:`supply`): the cards put into your
     #: graveyard each of your turns (a spell resolved or a creature died), the
@@ -240,10 +255,10 @@ class Board:
             # "of the chosen type" names one creature type as surely as a
             # printed one does
             "IsChosenCreatureType": self.one_subtype,
-            "Tapped": self.in_a_state,
-            "Untapped": 1 - self.in_a_state,
-            "Attacking": self.in_a_state,
-            "Blocking": self.in_a_state,
+            "Tapped": self.attack_rate,
+            "Untapped": 1 - self.attack_rate,
+            "Attacking": self.attack_rate,
+            "Blocking": self.blocks,
             # the creatures in combat with the card: how often it fights is
             # read by ``per_use``, not as a share of the board
             "CombatRelation": 1.0,
@@ -345,20 +360,22 @@ class Board:
 
     def combat_rate(self, event: str) -> float:
         """How often per round the card's own combat sets off a trigger
-        (``deaths.COMBAT_EVENTS``), from the two stated combat shares: it
-        attacks on :attr:`attack_rate` of your turns, and an attacker is blocked
-        (or a creature blocks in a round) :attr:`in_a_state` of the time. Being
-        exerted as it attacks keeps it from untapping in your next untap step
-        (CR 701.43a), so at most every other attack. Stated, not measured."""
-        attack, fought = self.attack_rate, self.in_a_state
+        (``deaths.COMBAT_EVENTS``), from the measured combat shares (E20): it
+        attacks on :attr:`attack_rate` of your turns, an attacker is blocked
+        :attr:`blocked` of the time, and a creature blocks on :attr:`blocks`
+        of an opponent's turns (one opponent's turn a round is counted, as
+        measured in two-player play). Being exerted as it attacks keeps it
+        from untapping in your next untap step (CR 701.43a), so at most every
+        other attack."""
+        attack, blocked, blocks = self.attack_rate, self.blocked, self.blocks
         return {
-            "becomes_blocked": attack * fought,
-            "blocks": fought,
-            "blocksorbecomesblocked": fought + attack * fought,
-            "attacksorblocks": min(1.0, attack + fought),
+            "becomes_blocked": attack * blocked,
+            "blocks": blocks,
+            "blocksorbecomesblocked": blocks + attack * blocked,
+            "attacksorblocks": min(1.0, attack + blocks),
             "exerted": attack / 2,
-            "damage_player": attack * (1.0 - fought),
-            "damage_creature": fought + attack * fought,
+            "damage_player": attack * (1.0 - blocked),
+            "damage_creature": blocks + attack * blocked,
         }.get(event, self.event_rate)
 
     def creatures_on(self, side: Side) -> float:
@@ -427,6 +444,25 @@ _SURVIVES_OTHER: tuple[float, ...] = (
     *(0.51, 0.467, 0.428, 0.394, 0.364),
 )
 
+
+def _at_a_steady_rate(leaves: float) -> tuple[float, ...]:
+    """A stay curve from one leave rate a round: the share still in play
+    after 0 to 10 rounds. The engine's board dumps carry no identity, so a
+    creature cannot be followed there; the flow can (creatures at a round's
+    start plus arrivals, less creatures at its end), and that gives one rate
+    (E20: ``~/mtg/tuner-work/cause-graph/impact/engine_survival.py``, output
+    ``engine-survival.txt``). Limited's followed curve is steeper in the
+    first turn and flatter after."""
+    return tuple(round((1.0 - leaves) ** rounds, 3) for rounds in range(11))
+
+
+#: Creatures leave at 0.148 a round in 215 two-player Brawl games of phase's
+#: engine and at 0.194 in 198 four-player Commander games (E20). The pilot is
+#: weak, so real tables likely remove more. Other permanents' arrivals are not
+#: in the dumps, so their curve stays limited's, stated.
+_BRAWL_SURVIVES_CREATURE = _at_a_steady_rate(0.148)
+_COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.194)
+
 LIMITED = Board(
     name="limited",
     reaches=(
@@ -468,7 +504,7 @@ BRAWL = Board(
         *(1.0, 1.0, 1.0, 1.0, 0.995, 0.97, 0.9, 0.751, 0.605, 0.495, 0.391),
         *(0.3, 0.216, 0.147, 0.13, 0.067, 0.053, 0.037, 0.028, 0.016, 0.014),
     ),
-    survives_creature=_SURVIVES_CREATURE,
+    survives_creature=_BRAWL_SURVIVES_CREATURE,
     survives_other=_SURVIVES_OTHER,
     opponents=1,
     creatures=1.36,
@@ -504,7 +540,7 @@ COMMANDER = Board(
         *(1.0, 1.0, 1.0, 0.999, 0.999, 0.999, 0.978, 0.924, 0.835, 0.702, 0.588),
         *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
     ),
-    survives_creature=_SURVIVES_CREATURE,
+    survives_creature=_COMMANDER_SURVIVES_CREATURE,
     survives_other=_SURVIVES_OTHER,
     opponents=3,
     creatures=1.64,
@@ -711,13 +747,10 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         # player's attackers, the active player's creature on each player's
         # turn (The Abyss)
         there /= sum(board.players(one) for one in sides)
-    if attackers:
-        # "all attacking creatures" (Aetherize, Settle the Wreckage): one
-        # player attacks in a turn (CR 506.2: the active player is the
-        # attacking player), cast when they do, so the attacking share is the
-        # share of their creatures that attack (``attack_rate``, stated) in
-        # place of the moment-at-random ``in_a_state``
-        there *= board.attack_rate / board.in_a_state
+    # "All attacking creatures" (Aetherize, Settle the Wreckage): one player
+    # attacks in a turn (CR 506.2: the active player is the attacking player),
+    # and the narrowing's own share is the share of their creatures that
+    # attack (``attack_rate``).
     takes = _big_enough(link, board)
     if link.reach == "all" and link.keeps:
         # "then sacrifices the rest": each player keeps ``keeps`` of theirs
@@ -772,8 +805,8 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         # the creatures in combat with the card ("exile all creatures blocked
         # by this creature" — Wall of Nets): a creature blocks or is blocked
         # by one creature in most combats, and the card fights in the share of
-        # rounds a creature is in a combat state (stated, not measured)
-        count = min(count, 1.0) * board.in_a_state
+        # rounds it blocks or attacks and is blocked (measured, E20)
+        count = min(count, 1.0) * board.combat_rate("blocksorbecomesblocked")
     if link.refires:
         # it goes off only once a creature dies: the chance its first round,
         # at its own number, kills one of the creatures on every side

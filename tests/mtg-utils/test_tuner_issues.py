@@ -501,7 +501,7 @@ def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
         "Shock",
         "Fatal Push",  # a kill under a stated condition is on the line
         "Naturalize",
-        "Sylvan Basilisk",
+        "Aether Flash",
         "Counterspell",
         "Pacifism",
     ):
@@ -516,11 +516,16 @@ def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
         "Stone Rain",
     ):
         assert not is_interaction(test_card(name), board=COMMANDER), name
+    # A kill that waits on combat counts by the measured combat shares (E20: an
+    # attacker is blocked a quarter of the time, and a creature attacks on
+    # about a third of its turns): "whenever this becomes blocked by a
+    # creature, destroy that creature" is under the line.
+    assert not is_interaction(test_card("Sylvan Basilisk"), board=COMMANDER)
     # the lanes' answer where the format has no measured board
-    assert not is_interaction(test_card("Sylvan Basilisk"))
+    assert not is_interaction(test_card("Aether Flash"))
     on_board = DeckMana.of([], board=COMMANDER)
-    assert "interaction" in role_of(test_card("Sylvan Basilisk"), deck_mana=on_board)
-    assert "interaction" not in role_of(test_card("Sylvan Basilisk"))
+    assert "interaction" in role_of(test_card("Aether Flash"), deck_mana=on_board)
+    assert "interaction" not in role_of(test_card("Aether Flash"))
 
 
 def test_on_a_measured_board_the_wipe_row_counts_a_sweep_of_two_or_more():

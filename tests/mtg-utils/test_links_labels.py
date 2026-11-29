@@ -251,13 +251,19 @@ def test_creature_removals_is_the_impact_number_over_removal_links():
         )
 
 
-def test_a_destroy_of_the_creature_a_trigger_names_counts_in_the_row():
+def test_a_destroy_of_the_creature_a_trigger_names_is_typed_and_counted():
     """Phage the Untouchable destroys the creature it deals combat damage to:
-    the link is typed a creature and counts toward the removal row."""
-    from mtg_utils._analysis.links.impact import COMMANDER
-    from mtg_utils._analysis.links.labels import removes_for_a_row
+    the link is typed a creature and has a number. Whether it reaches the
+    removal row's line is the measured combat shares' call (E20: a creature
+    blocks or is blocked on about a sixth of rounds), and at seven mana it
+    does not."""
+    from mtg_utils._analysis.links.impact import COMMANDER, impact
+    from mtg_utils._analysis.links.labels import removal_links, removes_for_a_row
 
-    assert removes_for_a_row(test_card("Phage the Untouchable"), COMMANDER)
+    phage = test_card("Phage the Untouchable")
+    assert any(link.creature and link.types for link in removal_links(phage))
+    assert 0 < impact(phage, COMMANDER, "theirs")[0] < COMMANDER.removal_line
+    assert not removes_for_a_row(phage, COMMANDER)
 
 
 def test_the_rulings_on_the_rows():

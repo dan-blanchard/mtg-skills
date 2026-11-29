@@ -318,7 +318,7 @@ def test_a_share_reads_each_narrowing_by_what_it_names():
     assert LIMITED.names(("Non:Demon",)) == 1 - LIMITED.one_subtype
     assert LIMITED.names(("Non:Land",)) == 1
     assert LIMITED.names(("IsChosenCreatureType",)) == LIMITED.one_subtype
-    assert LIMITED.names(("Untapped",)) == 1 - LIMITED.in_a_state
+    assert LIMITED.names(("Untapped",)) == 1 - LIMITED.attack_rate
     assert LIMITED.names(("NotSupertype:Basic",)) == 1
 
 
@@ -501,11 +501,13 @@ def test_a_loyalty_zero_that_removes_the_walker_counts_once():
 
 def test_a_combat_relation_sweep_takes_one_a_use():
     """Wall of Nets' "exile all creatures blocked by this creature": one
-    creature in the share of rounds the card fights (``in_a_state``)."""
+    creature in the share of rounds the card blocks or is blocked."""
     link = next(link for link in counted_links(test_card("Wall of Nets")))
     from mtg_utils._analysis.links.impact import per_use
 
-    assert per_use(link, COMMANDER, "theirs") <= COMMANDER.in_a_state
+    assert per_use(link, COMMANDER, "theirs") <= COMMANDER.combat_rate(
+        "blocksorbecomesblocked"
+    )
 
 
 def test_a_link_the_whitelist_fails_counts_once():
@@ -672,3 +674,16 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
     card = test_card("Omnath, Locus of Rage")
     assert _theirs("Omnath, Locus of Rage", dies=False) > 0.5
     assert bodies(card, COMMANDER) > 1
+
+
+def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():
+    """E20: a creature able to attack does so on 0.36 of its controller's
+    turns, an attacker is blocked a quarter of the time, and a creature blocks
+    on 0.08 of an opponent's turns (limited, six sets). In the engine's games a
+    creature leaves at 0.194 a round in Commander and 0.148 in Brawl."""
+    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.36, 0.25, 0.08)
+    assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.09)
+    assert COMMANDER.survives_creature[1] == 0.806
+    assert COMMANDER.survives_creature[5] == pytest.approx(0.806**5, abs=0.001)
+    assert LIMITED.survives_creature[1] == 0.711
+    assert LIMITED.combat_rate("attacksorblocks") == pytest.approx(0.44)
