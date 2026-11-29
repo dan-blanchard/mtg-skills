@@ -713,6 +713,23 @@ class DeathLink:
     #: each creature", three times; CR 700.2d: "as if that mode appeared that
     #: many times in sequence"). 1 for every other link.
     mode_times: int = 1
+    #: For a link of a loyalty ability (CR 606.1), its loyalty cost (CR
+    #: 606.4): +N, 0 or -N, and -1 for a -X. ``None`` for any other link.
+    loyalty: int | None = None
+    #: For a minus loyalty ability, the turns of the walker's best plus ability
+    #: it waits before the walker can pay it (an ultimate costing more than its
+    #: printed loyalty, CR 306.5b); 0 when it can be paid as the walker
+    #: arrives, ``None`` when no plus ability ever gets it there.
+    loyalty_wait: int | None = 0
+    #: The X shards in an activated ability's mana cost, which ``mana``
+    #: counts 0 (CR 107.3k: X is chosen anew each activation).
+    x: int = 0
+    #: For a sacrifice, the types of the filter's arms that admit a permanent
+    #: that is no creature ("sacrifices a permanent": ``("Permanent",)``; "a
+    #: creature or planeswalker": ``("Planeswalker",)``), where an arm that
+    #: names several types asks all of them ("an artifact creature" is a
+    #: creature): what a player choosing the sacrifice can give up instead.
+    spares: tuple[str, ...] = ()
 
     @property
     def past_indestructible(self) -> bool:
@@ -770,6 +787,7 @@ def _death_link(
     conditional: bool = False,
     each_player: bool = False,
     narrowed: tuple[str, ...] = (),
+    spares: tuple[str, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -796,6 +814,7 @@ def _death_link(
         conditional=conditional,
         each_player=each_player,
         narrowed=narrowed,
+        spares=spares,
     )
 
 
@@ -900,6 +919,74 @@ def ability_mana(cost: object) -> int:
         for leaf in iter_cost_leaves(cost)
         if tag_of(leaf) == "Mana"
     )
+
+
+class AbilityCost(NamedTuple):
+    """What an activated ability's cost asks past its mana (:func:`ability_cost`)."""
+
+    #: The loyalty cost: +N, 0, -N, -1 for a -X; ``None``: no loyalty ability.
+    loyalty: int | None = None
+    #: Turns of plussing a minus ability waits; ``None``: never payable.
+    loyalty_wait: int | None = 0
+    #: X shards in its mana cost.
+    x: int = 0
+
+
+#: The count phase writes for a number the cost leaves open (an X: u32's
+#: largest value).
+_UNBOUNDED_COUNT = 2**32 - 1
+
+
+def _loyalty_cost(leaf: object) -> int | None:
+    """A cost leaf's loyalty cost (CR 606.4), or ``None`` for another cost.
+    phase writes a -X as removing X loyalty counters (``RemoveCounter`` of the
+    ``loyalty`` kind), read as -1: a minus the walker can pay as it arrives."""
+    if tag_of(leaf) == "Loyalty":
+        amount = getattr(leaf, "amount", None)
+        return amount if isinstance(amount, int) else -1
+    kind = getattr(getattr(leaf, "counter_type", None), "data", None)
+    if tag_of(leaf) == "RemoveCounter" and kind == "loyalty":
+        count = getattr(leaf, "count", None)
+        fixed = isinstance(count, int) and 0 < count < _UNBOUNDED_COUNT
+        return -count if fixed else -1
+    return None
+
+
+def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
+    """What an activated ability's cost asks past its mana: its loyalty cost,
+    how many turns of the walker's best plus ability a minus cost waits
+    before the walker can pay it (CR 306.5b: it enters with its printed
+    loyalty), and the X shards in its mana cost."""
+    loyalty: int | None = None
+    x = 0
+    for cnode in unit.costs:
+        for leaf in iter_cost_leaves(cnode.node):
+            cost = _loyalty_cost(leaf)
+            if cost is not None:
+                loyalty = cost
+            elif tag_of(leaf) == "Mana":
+                shards = getattr(getattr(leaf, "cost", None), "shards", None)
+                if isinstance(shards, (list, tuple)):
+                    x += sum(1 for shard in shards if shard == "X")
+    wait: int | None = 0
+    if loyalty is not None and loyalty < 0:
+        short = -loyalty - (tree.card_loyalty or 0)
+        plus = max(
+            [
+                0,
+                *(
+                    cost
+                    for other in tree.units
+                    if other.kind == "Activated"
+                    for cnode in other.costs
+                    for leaf in iter_cost_leaves(cnode.node)
+                    if (cost := _loyalty_cost(leaf)) is not None
+                ),
+            ]
+        )
+        if short > 0:
+            wait = -(-short // plus) if plus > 0 else None
+    return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x)
 
 
 def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -1101,6 +1188,14 @@ def _link(
     decided = (
         role == "effect" and root is not None and effect_decided_by_another(root, node)
     )
+    narrowed = () if whose == "self" else _narrowing(event or target)
+    spares = _noncreature_arms(target) if route == "sacrifice" else ()
+    if repeatable and _takes_itself(
+        tree, route, reach, role, whose, target, narrowed, _amount(node), held=held
+    ):
+        # The sweep takes the card that makes it (Crypt Rats' "X damage to
+        # each creature"): it goes off once, then the card is gone.
+        repeatable = False
     return _death_link(
         tree,
         route,
@@ -1120,13 +1215,63 @@ def _link(
         conditional=root is not None and effect_conditional(root, node),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
-        narrowed=() if whose == "self" else _narrowing(event or target),
+        narrowed=narrowed,
+        spares=spares,
         each_player=route == "sacrifice"
         and role == "effect"
         and (
             tag == "ChooseAndSacrificeRest"
             or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
         ),
+    )
+
+
+def _noncreature_arms(filt: object) -> tuple[str, ...]:
+    """The types of a filter's arms that admit a permanent that is no
+    creature: an arm whose types leave out ``Creature`` (``Permanent``,
+    ``Enchantment``; an arm with no type is a permanent), where one arm's
+    several types are all asked of one object (an "artifact creature" is a
+    creature)."""
+    out: list[str] = []
+    for arm in or_arms(filt):
+        if tag_of(arm) != "Typed":
+            continue
+        words = [w for w in list_field(arm, "type_filters") if isinstance(w, str)]
+        if "Creature" not in words:
+            out.extend(words or ["Permanent"])
+    return tuple(dict.fromkeys(out))
+
+
+def _takes_itself(
+    tree: ConceptTree,
+    route: str,
+    reach: str,
+    role: str,
+    whose: str,
+    target: object,
+    narrowed: tuple[str, ...],
+    amount: int | None,
+    *,
+    held: bool,
+) -> bool:
+    """Whether a sweep the card makes takes the card itself: it reaches every
+    creature, the card's side included, with no "other" (``Another``) and no
+    narrowing that could leave the card out, the card is a creature, and the
+    route kills whatever it reaches (a destroy, a move) or is
+    sized by an X the player picks to kill (damage or a shrink of no fixed
+    number). A fixed amount is left repeatable: the card's toughness is not
+    read here."""
+    return (
+        reach == "all"
+        and role == "effect"
+        and not held
+        and whose in ("either", "yours")
+        and tree.is_type("Creature")
+        and not narrowed
+        and "Another" not in filter_predicates(target)
+        and (route not in ("damage", "shrink") or amount is None)
+        # a sacrifice is its player's to make, and a fight names two
+        and route not in ("sacrifice", "fight")
     )
 
 
@@ -1946,6 +2091,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             if delivery == "activated"
             else None
         )
+        paid = ability_cost(tree, unit) if delivery == "activated" else None
         # "If a creature dealt damage this way would die this turn, exile it
         # instead" (Anger of the Gods): what the ability's effects would put
         # into a graveyard is exiled (CR 614.1a), so nothing it hits dies.
@@ -2033,6 +2179,13 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 if condition is not None:
                     node_links = [_as_delayed(link, condition) for link in node_links]
                 unit_links.extend(node_links)
+        if paid is not None and paid != AbilityCost():
+            unit_links = [
+                replace(link, **paid._asdict())
+                if link.delivery == "activated"
+                else link
+                for link in unit_links
+            ]
         for link in unit_links:
             if instead and link.role == "effect" and link.to == "graveyard":
                 if leaves:  # exiled instead: no death

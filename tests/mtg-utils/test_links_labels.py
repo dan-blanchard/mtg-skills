@@ -249,3 +249,12 @@ def test_creature_removals_is_the_impact_number_over_removal_links():
             creature_removals(card, COMMANDER)
             == impact(card, COMMANDER, "theirs", accepts=removes)[0]
         )
+
+
+def test_a_destroy_of_the_creature_a_trigger_names_counts_in_the_row():
+    """Phage the Untouchable destroys the creature it deals combat damage to:
+    the link is typed a creature and counts toward the removal row."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.links.labels import removes_for_a_row
+
+    assert removes_for_a_row(test_card("Phage the Untouchable"), COMMANDER)

@@ -10,7 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import ability_mana, instructions, unit_delivery
+from mtg_utils._analysis.links.deaths import (
+    AbilityCost,
+    ability_cost,
+    ability_mana,
+    instructions,
+    unit_delivery,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
@@ -34,6 +40,12 @@ class BodyLink:
     repeatable: bool
     #: The mana an activated ability asks each use; ``None`` otherwise.
     mana: int | None
+    #: What an activated ability's cost asks past its mana, as a death link
+    #: says it (``deaths.ability_cost``): its loyalty cost, the turns a minus
+    #: one waits, its X shards.
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
 
 
 @card_read("body_links")
@@ -44,6 +56,9 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     for tree in trees_for(dict(card)):
         for unit in tree.units:
             delivery = unit_delivery(unit, tree)
+            paid = (
+                ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
+            )
             for _cnode, node in instructions(unit.effects):
                 if tag_of(node) != "Token" or "Creature" not in list_field(
                     node, "types"
@@ -66,6 +81,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                             if delivery == "activated"
                             else None
                         ),
+                        **paid._asdict(),
                     )
                 )
     return tuple(out)

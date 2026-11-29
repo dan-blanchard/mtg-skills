@@ -15,6 +15,7 @@ that could fill one slot; every card is assumed drawn and cast when it can be.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -25,23 +26,20 @@ from mtg_utils._analysis.links.deaths import (
     ROUTES,
     DeathLink,
     card_leave_links,
-    death_links,
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_can_name_creature,
     filter_controller,
-    iter_cost_leaves,
     iter_static_defs,
     list_field,
-    memo_on,
     static_affected,
     tag_of,
 )
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
-    from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
+    pass
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
 #: or any player's (a trigger on any creature dying: one link is counted
@@ -130,6 +128,10 @@ class Board:
     one_subtype: float = 0.05
     in_a_state: float = 0.3
     other_narrowing: float = 0.5
+    #: Stated, not measured: the share of creatures with a counter of a kind
+    #: a filter names ("with a -1/-1 counter on it"; "without a fate
+    #: counter" is the rest).
+    with_counter: float = 0.2
     #: The share of creatures a kill of no fixed size is big enough for: X
     #: damage, damage equal to a creature's power, a fight. Measured per cast
     #: over six sets (``impact/constants.py``, ``constants.txt``): the
@@ -198,6 +200,10 @@ class Board:
             return self.legendary if kind == "HasSupertype" else 1 - self.legendary
         if kind == "NotSupertype" and rest == "Basic":
             return 1.0  # no creature card is printed basic
+        if kind == "Counters":
+            return self._counters(rest)
+        if kind == "AnyOf" and rest:
+            return self._any_of(rest)
         if kind == "Non":
             # "nonartifact" leaves out artifact creatures; a creature is no
             # land, enchantment or planeswalker to begin with; "non-Demon"
@@ -213,6 +219,32 @@ class Board:
         comparator, _, number = rest.partition(":")
         if table is not None and number.lstrip("-").isdigit():
             return _compared(table, comparator, int(number))
+        return self.other_narrowing
+
+    def _counters(self, rest: str) -> float:
+        """A counter narrowing (``deaths._narrowing``: ``Counters:EQ:0:fate``,
+        ``Counters:GE:1:M1M1``, ``Counters:EQ:0`` with no kind): none of them
+        is the creatures without such a counter, one or more those with it."""
+        comparator, _, tail = rest.partition(":")
+        number, _, _kind = tail.partition(":")
+        if not number.isdigit():
+            return self.other_narrowing
+        n = int(number)
+        if (comparator, n) in (("EQ", 0), ("LT", 1), ("LE", 0)):
+            return 1 - self.with_counter
+        if (comparator, n) in (("GE", 1), ("GT", 0)):
+            return self.with_counter
+        return self.other_narrowing
+
+    def _any_of(self, rest: str) -> float:
+        """One of several things (``AnyOf:[…]``): any of several creature
+        types is each type's share added (East-Mark Cavalier's "Goblin or
+        Orc"), and "a creature or a planeswalker" names every creature."""
+        if "'Creature'" in rest:
+            return 1.0
+        subtypes = re.findall(r"key='Subtype'[^)]*inner='([^']+)'", rest)
+        if subtypes:
+            return min(1.0, len(subtypes) * self.one_subtype)
         return self.other_narrowing
 
     def creatures_on(self, side: Side) -> float:
@@ -423,6 +455,22 @@ def board_under(card: dict, board: Board) -> Board | None:
     )
 
 
+def _size(link: DeathLink) -> int | None:
+    """The fixed number a damage or toughness route works with, as one use
+    gives it: a mode chosen more than once adds its damage or its -N up (CR
+    700.2d: "as if that mode appeared that many times in sequence" — Fiery
+    Confluence's 1 damage three times is 3), and a delayed "whenever a
+    creature dies this turn" -N that each death sets off again (``refires``
+    — Massacre Girl) grows until a round kills nothing, so it is read as a
+    kill of no fixed size, in the share of uses whose first round kills a
+    creature (:func:`per_use`; stated, not measured)."""
+    if link.refires:
+        return None
+    if link.amount is not None:
+        return link.amount * link.mode_times
+    return None
+
+
 def _big_enough(link: DeathLink, board: Board) -> float:
     """The share of creatures a link's route is big enough to take: all of
     them for a destroy, a sacrifice or a move; those small enough for damage
@@ -431,7 +479,7 @@ def _big_enough(link: DeathLink, board: Board) -> float:
     if link.route == "fight":
         return board.unsized
     if link.route in ("damage", "shrink"):
-        return board.killable(link.amount)
+        return board.killable(_size(link))
     return 1.0
 
 
@@ -457,6 +505,29 @@ def _edict(link: DeathLink) -> bool:
     return link.route == "sacrifice" and link.role == "effect"
 
 
+#: What a player can give up instead of a creature that a board holds only
+#: a few of: a planeswalker or a battle is no way out the number counts.
+_ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
+
+
+def _victim_picks_another(link: DeathLink) -> bool:
+    """Whether a sacrifice another player makes lets them pick a permanent
+    that is no creature and no planeswalker or battle (``DeathLink.spares``:
+    "sacrifices a permanent" — Zoyowa Lava-Tongue; "a creature or
+    enchantment"): the number
+    takes it as no creature, since the player gives up a land or a Treasure
+    when they can. A sacrifice of every permanent it names, or of all but
+    the ones kept ("sacrifices the rest" — Cataclysm), still takes the
+    creatures. Stated, not measured: the conservative reading (Dan's decision
+    to make)."""
+    return (
+        _edict(link)
+        and link.reach == "one"
+        and link.whose in ("theirs", "either")
+        and bool(set(link.spares) - _ANSWERS_TOO)
+    )
+
+
 def _each_side(link: DeathLink) -> bool:
     """Whether one use takes from each side on its own: a link that reaches
     all, or a sacrifice every player it names makes. Any other link takes
@@ -476,7 +547,7 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     if link.whose == "self":
         return 0.0 if side == "theirs" else 1.0
     sides = _sides(link, side)
-    if not sides:
+    if not sides or _victim_picks_another(link):
         return 0.0
     if len(sides) > 1 and _each_side(link):
         return sum(per_use(link, board, one) for one in sides)
@@ -491,9 +562,17 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     elif _edict(link):
         players = board.players(sides[0])
         asked = players if link.each_player else 1
-        count = asked * min(float(link.amount or 1), there / players)
+        number = (link.amount or 1) * link.mode_times
+        count = asked * min(float(number), there / players)
     else:
-        count = 1.0 - math.exp(-there * takes)
+        # one creature for each time the mode is chosen, never more than are
+        # there to take
+        count = min(link.mode_times * (1.0 - math.exp(-there * takes)), there)
+    if link.refires:
+        # it goes off only once a creature dies: the chance its first round,
+        # at its own number, kills one of the creatures on every side
+        first = board.killable(link.amount)
+        count *= 1.0 - math.exp(-board.creatures_on("any") * first)
     return count * _chance(link, board)
 
 
@@ -510,44 +589,22 @@ def turns_out(mana_value: float, board: Board) -> float:
     return sum(board.reaches[max(1, math.ceil(mana_value)) :])
 
 
-@dataclass(frozen=True)
-class Activation:
-    """What a link's activated ability asks past the mana the link says
-    (CR 602.1: "[Cost]: [Effect.]"), where that changes how often it is
-    used: an {X} in the cost, and a loyalty cost."""
-
-    #: The X shards in its mana cost: each counted at ``costs.X_COST_VALUE``
-    #: mana a use (CR 107.3k: X is chosen anew each activation), where the
-    #: link's ``mana`` counts it 0. Stated, not measured (Dan's decision,
-    #: 2026-11-29).
-    x: int = 0
-    #: The loyalty it puts on (+N) or takes off (-N, CR 606.4); -1 for a -X,
-    #: a minus the walker can pay as it arrives. ``None``: no loyalty ability.
-    loyalty: int | None = None
-    #: The walker's printed loyalty (CR 306.5b), and the most its plus
-    #: abilities put on in a turn (0: none).
-    starting: int | None = None
-    plus: int = 0
-
-
-def _loyalty_uses(activation: Activation, mana_value: float, board: Board) -> float:
-    """How many times a loyalty ability is used in a game. One loyalty ability
-    of a permanent a turn (CR 606.3): a plus or zero ability is used each of
-    your turns the walker is out; a minus ability once, as soon as the walker
-    can pay it, its plus ability used each turn before (an ultimate costing
-    more than the walker enters with waits those turns, and never comes with
-    no plus ability). Stated, not measured: a minus ability used once a game,
-    and the walker kept alive while it plusses (Dan's decision,
-    2026-11-29)."""
-    cost = activation.loyalty
-    if cost is None or cost >= 0:
+def _loyalty_uses(
+    loyalty: int, wait: int | None, mana_value: float, board: Board
+) -> float:
+    """How many times a loyalty ability (``DeathLink.loyalty``) is used in a
+    game. One loyalty ability of a permanent a turn (CR 606.3): a plus or
+    zero ability is used each of your turns the walker is out; a minus
+    ability once, as soon as the walker can pay it, ``wait`` turns of its
+    plus ability later (an ultimate costing more than the walker enters with;
+    one no plus ability gets to is never used). Stated, not measured: a minus
+    ability used once a game, and the walker kept alive while it plusses
+    (Dan's decision, 2026-11-29)."""
+    if loyalty >= 0:
         return turns_out(mana_value, board)
-    short = -cost - (activation.starting or 0)
-    if short <= 0:
-        return cast_by(mana_value, board)
-    if activation.plus <= 0:
+    if wait is None:
         return 0.0
-    return cast_by(mana_value + math.ceil(short / activation.plus), board)
+    return cast_by(mana_value + wait, board)
 
 
 def times(
@@ -557,7 +614,9 @@ def times(
     *,
     repeatable: bool,
     mana: int | None = None,
-    activation: Activation | None = None,
+    loyalty: int | None = None,
+    loyalty_wait: int | None = 0,
+    x: int = 0,
 ) -> float:
     """How many times an ability goes off in a game, for a card of
     ``mana_value`` cast on the first turn it can be. One that does not repeat
@@ -567,13 +626,12 @@ def times(
     attack, or another event. An activated ability waits for the turn its own
     mana is there too, the later of the card's mana value and the ability's
     mana (the card cast on an earlier turn; stated, not measured: Dan's
-    decision, 2026-11-29); a loyalty ability is counted by
-    :func:`_loyalty_uses`."""
-    if activation is not None and activation.loyalty is not None:
-        return _loyalty_uses(activation, mana_value, board)
-    asked = float(mana or 0)
-    if activation is not None and activation.x:
-        asked += activation.x * X_COST_VALUE
+    decision, 2026-11-29), and each X in its cost asks ``costs.X_COST_VALUE``
+    mana (stated, not measured: Dan's decision, 2026-11-29); a loyalty ability
+    is counted by :func:`_loyalty_uses`."""
+    if loyalty is not None:
+        return _loyalty_uses(loyalty, loyalty_wait, mana_value, board)
+    asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
     if not repeatable:
         return cast_by(start, board)
@@ -592,23 +650,22 @@ def times(
     return left
 
 
-def uses(
-    link: DeathLink,
-    mana_value: float,
-    board: Board,
-    activation: Activation | None = None,
-) -> float:
+def uses(link: DeathLink, mana_value: float, board: Board) -> float:
     """How many times ``link`` is expected to go off in a game
-    (:func:`times`). A static on one creature (an Aura's -2/-2) takes that
-    creature once."""
+    (:func:`times`): a delayed link as often as the ability that makes it
+    (``via``: Slave of Bolas' end-step sacrifice comes once, with the
+    spell). A static on one creature (an Aura's -2/-2) takes that creature
+    once."""
     one_static = link.delivery == "static" and link.reach != "all"
     return times(
-        link.delivery,
+        link.via or link.delivery,
         mana_value,
         board,
         repeatable=link.repeatable and not one_static,
         mana=link.mana,
-        activation=activation,
+        loyalty=link.loyalty,
+        loyalty_wait=link.loyalty_wait,
+        x=link.x,
     )
 
 
@@ -626,6 +683,9 @@ def bodies(card: dict, board: Board) -> float:
                 board,
                 repeatable=body.repeatable,
                 mana=body.mana,
+                loyalty=body.loyalty,
+                loyalty_wait=body.loyalty_wait,
+                x=body.x,
             )
             for body in card_body_links(card)
         ),
@@ -638,7 +698,6 @@ def link_impact(
     mana_value: float,
     board: Board,
     side: Side,
-    activation: Activation | None = None,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
@@ -646,7 +705,7 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`)."""
-    count = uses(link, mana_value, board, activation)
+    count = uses(link, mana_value, board)
     if count <= 0:
         return 0.0
     if link.whose == "self":
@@ -656,9 +715,7 @@ def link_impact(
     if not sides:
         return 0.0
     if len(sides) > 1 and _each_side(link):
-        return sum(
-            link_impact(link, mana_value, board, one, activation) for one in sides
-        )
+        return sum(link_impact(link, mana_value, board, one) for one in sides)
     left = turns_out(mana_value, board)
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
@@ -671,90 +728,6 @@ def link_impact(
     else:
         total = once * count
     return min(total, ever)
-
-
-#: The count phase writes for a number the cost leaves open (an X: u32's
-#: largest value).
-_UNBOUNDED_COUNT = 2**32 - 1
-
-
-def _removes_loyalty(leaf: object) -> bool:
-    """Whether a cost leaf removes loyalty counters (CR 606.4's loyalty cost
-    as phase writes a -X: ``RemoveCounter`` of the ``loyalty`` kind)."""
-    kind = getattr(getattr(leaf, "counter_type", None), "data", None)
-    return tag_of(leaf) == "RemoveCounter" and kind == "loyalty"
-
-
-def _activation(tree: ConceptTree, unit: AbilityUnit) -> Activation | None:
-    """What an activated ability's cost asks that its links' ``mana`` does
-    not say (:class:`Activation`), or ``None`` when it asks nothing more."""
-    loyalty: int | None = None
-    x = 0
-    for cnode in unit.costs:
-        for leaf in iter_cost_leaves(cnode.node):
-            if tag_of(leaf) == "Loyalty":
-                amount = getattr(leaf, "amount", None)
-                loyalty = amount if isinstance(amount, int) else -1
-            elif _removes_loyalty(leaf):
-                # phase writes a -X as removing X loyalty counters
-                count = getattr(leaf, "count", None)
-                fixed = isinstance(count, int) and 0 < count < _UNBOUNDED_COUNT
-                loyalty = -count if fixed else -1
-            elif tag_of(leaf) == "Mana":
-                shards = getattr(getattr(leaf, "cost", None), "shards", None)
-                if isinstance(shards, (list, tuple)):
-                    x += sum(1 for shard in shards if shard == "X")
-    if loyalty is None and not x:
-        return None
-    pluses = [
-        getattr(leaf, "amount", 0)
-        for other in tree.units
-        if other.kind == "Activated"
-        for cnode in other.costs
-        for leaf in iter_cost_leaves(cnode.node)
-        if tag_of(leaf) == "Loyalty" and isinstance(getattr(leaf, "amount", None), int)
-    ]
-    return Activation(
-        x=x,
-        loyalty=loyalty,
-        starting=tree.card_loyalty,
-        plus=max([0, *pluses]),
-    )
-
-
-def _tree_activations(tree: ConceptTree) -> dict[DeathLink, Activation]:
-    """Each leave link of the tree's activated abilities whose cost asks more
-    than its ``mana`` (:func:`_activation`), keyed by the link with its
-    ``back`` cleared. A link carries no pointer to its ability, so each such
-    ability is walked alone (``death_links`` over a tree holding that unit
-    only); the key leaves out ``back``, which reads the card's other
-    abilities (what returns an exiled card). Where two abilities give the
-    same link, the dearer loyalty cost stands."""
-    out: dict[DeathLink, Activation] = {}
-    for unit in tree.units:
-        if unit.origin != "ability" or unit.kind != "Activated":
-            continue
-        activation = _activation(tree, unit)
-        if activation is None:
-            continue
-        alone = replace(tree, units=(unit,))
-        for link in death_links(alone, leaves=True):
-            if link.delivery != "activated":
-                continue
-            key = replace(link, back="")
-            held = out.get(key)
-            if held is None or (activation.loyalty or 0) < (held.loyalty or 0):
-                out[key] = activation
-    return out
-
-
-def activations(card: dict) -> dict[DeathLink, Activation]:
-    """:func:`_tree_activations` over every face of ``card``, walked once a
-    tree."""
-    out: dict[DeathLink, Activation] = {}
-    for tree in trees_for(dict(card)):
-        out.update(memo_on(tree, "_xw_impact_activations", _tree_activations))
-    return out
 
 
 def cast_value(card: dict, link: DeathLink) -> float:
@@ -799,14 +772,8 @@ def counted_links(
 
 def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
-    paid for (:func:`cast_value`) and with what its ability's cost asks
-    (:func:`activations`)."""
-    activation = (
-        activations(card).get(replace(link, back=""))
-        if link.delivery == "activated"
-        else None
-    )
-    return link_impact(link, cast_value(card, link), board, side, activation)
+    paid for (:func:`cast_value`)."""
+    return link_impact(link, cast_value(card, link), board, side)
 
 
 def impact(

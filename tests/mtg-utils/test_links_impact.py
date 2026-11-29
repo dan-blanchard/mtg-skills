@@ -3,6 +3,7 @@ The tests pin what the arithmetic orders, never a number a constant sets."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -16,7 +17,6 @@ from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
-    activations,
     board_under,
     card_link_impact,
     cast_by,
@@ -52,8 +52,8 @@ def _yours(name: str) -> float:
         ("Fleshbag Marauder", "Cruel Edict"),
         # a sweep each turn against a sweep once
         ("Pestilence", "Massacre Girl"),
-        # 13 damage against 1 to each creature
-        ("Blasphemous Act", "Massacre Girl"),
+        # 13 damage against 2 to each creature
+        ("Blasphemous Act", "Pyroclasm"),
     ],
 )
 def test_more_creatures_dying_is_more_impact(more, less):
@@ -122,9 +122,9 @@ def test_a_minus_loyalty_ability_is_used_once():
     )
     tirel = test_card("Elspeth Tirel")
     (sweep,) = [link for link in counted_links(tirel) if link.reach == "all"]
-    activation = activations(tirel)[replace(sweep, back="")]
-    assert (activation.loyalty, activation.starting, activation.plus) == (-5, 4, 2)
-    assert uses(sweep, 5, COMMANDER, activation) == cast_by(6, COMMANDER)
+    # -5 against 4 printed: one turn of +2 first
+    assert (sweep.loyalty, sweep.loyalty_wait) == (-5, 1)
+    assert uses(sweep, 5, COMMANDER) == cast_by(6, COMMANDER)
     assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
 
 
@@ -132,16 +132,15 @@ def test_a_plus_loyalty_ability_is_used_each_turn():
     """Chandra, Pyromaster's +1 pings a creature on each of your turns."""
     pyromaster = test_card("Chandra, Pyromaster")
     (ping,) = counted_links(pyromaster)
-    activation = activations(pyromaster)[replace(ping, back="")]
-    assert activation.loyalty == 1
-    assert uses(ping, 4, COMMANDER, activation) == turns_out(4, COMMANDER)
+    assert ping.loyalty == 1
+    assert uses(ping, 4, COMMANDER) == turns_out(4, COMMANDER)
 
 
 def test_a_minus_x_loyalty_ability_is_a_minus():
     """phase writes Chandra Nalaar's -X as removing X loyalty counters."""
     nalaar = test_card("Chandra Nalaar")
     link = next(link for link in counted_links(nalaar) if link.verb == "DealDamage")
-    assert activations(nalaar)[replace(link, back="")].loyalty == -1
+    assert link.loyalty == -1
     assert _theirs("Chandra Nalaar") <= 1
 
 
@@ -152,11 +151,23 @@ def test_an_x_in_an_ability_cost_is_mana_it_asks():
 
     rats = test_card("Crypt Rats")
     (sweep,) = counted_links(rats)
-    activation = activations(rats)[replace(sweep, back="")]
-    assert activation.x == 1
-    assert uses(sweep, 1, COMMANDER, activation) == uses(
-        replace(sweep, mana=int(X_COST_VALUE)), 1, COMMANDER
+    assert sweep.x == 1
+    assert uses(sweep, 1, COMMANDER) == uses(
+        replace(sweep, mana=int(X_COST_VALUE), x=0), 1, COMMANDER
     )
+
+
+def test_a_sweep_that_kills_the_card_itself_goes_off_once():
+    """Crypt Rats' X damage to each creature takes the Rats too; Pestilence,
+    an enchantment, sweeps each turn, and Massacre Girl's "all other
+    creatures" leaves her out."""
+    (rats,) = counted_links(test_card("Crypt Rats"))
+    assert not rats.repeatable
+    assert _theirs("Crypt Rats") < _theirs("Wrath of God")
+    (pestilence,) = [
+        link for link in counted_links(test_card("Pestilence")) if link.reach == "all"
+    ]
+    assert pestilence.repeatable
 
 
 def test_a_one_shot_ability_waits_for_its_own_mana():
@@ -345,3 +356,65 @@ def test_each_board_carries_its_own_row_lines():
         assert sweeps_for_a_row(wrath, board), board.name
         assert removes_for_a_row(test_card("Doom Blade"), board), board.name
         assert not sweeps_for_a_row(test_card("Doom Blade"), board), board.name
+
+
+def test_a_delayed_link_goes_off_as_often_as_the_ability_that_makes_it():
+    """Slave of Bolas' end-step sacrifice comes with the spell, once: the
+    link says it is delayed and made by a spell (``via``)."""
+    (sacrifice,) = [
+        link
+        for link in counted_links(test_card("Slave of Bolas"))
+        if link.route == "sacrifice"
+    ]
+    assert (sacrifice.delivery, sacrifice.via) == ("delayed", "spell")
+    assert uses(sacrifice, 5, COMMANDER) == cast_by(5, COMMANDER)
+    assert _yours("Slave of Bolas") <= 1
+
+
+def test_a_refiring_shrink_reads_as_a_kill_of_no_fixed_size():
+    """Massacre Girl's "whenever a creature dies this turn, each creature
+    other than Massacre Girl gets -1/-1" goes off again on each death: it
+    takes more than her first -1/-1 does."""
+    links = counted_links(test_card("Massacre Girl"))
+    (first,) = [link for link in links if not link.refires]
+    (again,) = [link for link in links if link.refires]
+    assert per_use(again, COMMANDER, "theirs") > per_use(first, COMMANDER, "theirs")
+    started = 1 - math.exp(
+        -COMMANDER.creatures_on("any") * COMMANDER.killable(again.amount)
+    )
+    assert per_use(again, COMMANDER, "theirs") == pytest.approx(
+        COMMANDER.creatures_on("theirs") * COMMANDER.unsized * started
+    )
+
+
+def test_a_mode_chosen_three_times_adds_its_damage_up():
+    """Fiery Confluence's 1 damage to each creature, chosen three times, is 3
+    damage (CR 700.2d)."""
+    (sweep,) = [
+        link
+        for link in counted_links(test_card("Fiery Confluence"))
+        if link.reach == "all"
+    ]
+    assert (sweep.amount, sweep.mode_times) == (1, 3)
+    assert per_use(sweep, COMMANDER, "theirs") == pytest.approx(
+        per_use(replace(sweep, amount=3, mode_times=1), COMMANDER, "theirs")
+    )
+
+
+def test_a_sacrifice_of_any_permanent_the_victim_picks_takes_no_creature():
+    """Zoyowa Lava-Tongue's "sacrifices a permanent": a player gives up a
+    land or a Treasure when they can (stated, the conservative reading)."""
+    assert _theirs("Zoyowa Lava-Tongue", dies=False) == 0
+    assert _theirs("Diabolic Edict") > 0
+
+
+def test_a_counter_narrowing_reads_with_and_without():
+    assert COMMANDER.names(("Counters:EQ:0:fate",)) == 1 - COMMANDER.with_counter
+    assert COMMANDER.names(("Counters:GE:1:M1M1",)) == COMMANDER.with_counter
+
+
+def test_a_walkers_minus_that_makes_tokens_is_counted_once():
+    """Elspeth Tirel's -2 makes three Soldiers once a game, not each turn."""
+    from mtg_utils._analysis.links.impact import bodies
+
+    assert bodies(test_card("Elspeth Tirel"), COMMANDER) <= 3
