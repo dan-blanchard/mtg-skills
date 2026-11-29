@@ -30,8 +30,8 @@ class Board:
     """What a game looks like to the card's controller."""
 
     name: str
-    #: Your own turns in a game.
-    turns: float
+    #: Index N: the share of games that last at least N of your own turns.
+    reaches: tuple[float, ...]
     opponents: int
     #: Creatures one opponent has on the battlefield, averaged over your turns.
     creatures: float
@@ -62,6 +62,11 @@ class Board:
     #: Stated: the share of your turns a creature attacks.
     attack_rate: float = 0.7
 
+    @property
+    def turns(self) -> float:
+        """Your own turns in a game, on average."""
+        return sum(self.reaches[1:])
+
     def killable(self, amount: int | None) -> float:
         """The share of creatures a damage or toughness route of ``amount``
         kills (CR 704.5g, 704.5f)."""
@@ -76,33 +81,41 @@ class Board:
         return self.opponents * self.creatures
 
 
-#: Limited, two players. Measured from 17Lands' public replay data for
-#: Foundations Premier Draft (791,159 games): game length, each side's
-#: creatures at the end of the player's turns, creatures cast per turn, and
-#: the printed toughness of the creatures on the opposing battlefield weighted
-#: by the turns each spent there (tokens left out, counters and Auras unread).
+#: Limited, two players. Measured from 17Lands' public replay data for six
+#: Premier Draft sets (FDN, BLB, DFT, DSK, FIN, TDM; 4,914,092 games): how
+#: long games last (9.2 of your own turns on average), each side's creatures
+#: at the end of the player's turns over all turns (empty boards counted),
+#: creatures cast per turn, and the printed toughness of the creatures on the
+#: opposing battlefield weighted by the turns each spent there (tokens, a
+#: fifth of creature-turns, left out; counters and Auras unread).
 LIMITED = Board(
     name="limited",
-    turns=4.7,
+    reaches=(
+        *(1.0, 1.0, 1.0, 1.0, 0.996, 0.983, 0.944, 0.853, 0.71, 0.546, 0.392),
+        *(0.267, 0.175, 0.111, 0.07, 0.044, 0.027, 0.017, 0.011, 0.007, 0.004),
+    ),
     opponents=1,
-    creatures=1.6,
-    your_creatures=1.6,
-    arrivals=0.6,
-    toughness_at_most=(0.01, 0.41, 0.73, 0.91, 0.98, 0.99, 1.0),
+    creatures=1.56,
+    your_creatures=2.04,
+    arrivals=0.55,
+    toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
 )
 
 #: Commander, four players. Game length is measured from 1,339 four-player
-#: games of phase's engine between printed precons (10.5 of your own turns).
-#: The rest is limited's, scaled: no measured Commander boards exist, so each
-#: opponent's creatures and arrivals are taken as limited's later turns, and
-#: the toughness table as limited's.
+#: games of phase's engine between printed precons (10.5 of your own turns on
+#: average). The rest is limited's, scaled: each opponent's creatures and
+#: arrivals are taken as limited's later turns, and the toughness table as
+#: limited's, until measured Commander boards replace them.
 COMMANDER = Board(
     name="commander",
-    turns=10.5,
+    reaches=(
+        *(1.0, 1.0, 1.0, 0.999, 0.999, 0.999, 0.978, 0.924, 0.835, 0.702, 0.588),
+        *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
+    ),
     opponents=3,
     creatures=2.5,
     your_creatures=2.5,
-    arrivals=0.6,
+    arrivals=0.55,
     toughness_at_most=LIMITED.toughness_at_most,
 )
 
@@ -151,9 +164,17 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     return count * _chance(link, board)
 
 
+def cast_by(mana_value: float, board: Board) -> float:
+    """The share of games that reach the turn a card of ``mana_value`` can
+    first be cast."""
+    turn = max(1, math.ceil(mana_value))
+    return board.reaches[turn] if turn < len(board.reaches) else 0.0
+
+
 def turns_out(mana_value: float, board: Board) -> float:
-    """Your turns from the one a card of ``mana_value`` can first be cast."""
-    return max(0.0, board.turns - max(1.0, mana_value) + 1)
+    """Your turns, on average, from the one a card of ``mana_value`` can first
+    be cast: each later turn counted by the share of games that reach it."""
+    return sum(board.reaches[max(1, math.ceil(mana_value)) :])
 
 
 def times(
@@ -166,14 +187,13 @@ def times(
 ) -> float:
     """How many times an ability goes off in a game, for a card of
     ``mana_value`` cast on the first turn it can be. One that does not repeat
-    goes off once. One that repeats goes off on each of your turns the card is
-    out: once for a step trigger, a static or a free ability, less often for
-    an ability that asks mana, an attack, or another event."""
+    goes off once, in the games that reach that turn. One that repeats goes
+    off on each of your turns the card is out: once for a step trigger, a
+    static or a free ability, less often for an ability that asks mana, an
+    attack, or another event."""
     left = turns_out(mana_value, board)
-    if left <= 0:
-        return 0.0
     if not repeatable:
-        return 1.0
+        return cast_by(mana_value, board)
     kind = delivery.partition(":")[0]
     if delivery == "triggered:phase" or kind == "static":
         return left

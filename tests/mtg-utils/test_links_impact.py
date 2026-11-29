@@ -96,10 +96,14 @@ def test_an_ability_that_asks_more_mana_goes_off_less_often():
     assert 0 < uses(dear, 3, COMMANDER) < uses(sorcerer, 3, COMMANDER)
 
 
-def test_a_card_too_dear_to_cast_in_the_game_does_nothing():
+def test_a_dearer_card_is_cast_in_fewer_games():
+    """A one-shot goes off in the share of games that reach the turn it can
+    be cast: nearly all for two mana, about half of limited's for nine."""
     (blade,) = card_leave_links(test_card("Doom Blade"))
-    assert uses(blade, LIMITED.turns + 2, LIMITED) == 0
     assert uses(blade, 2, LIMITED) == 1
+    assert 0.4 < uses(blade, 9, LIMITED) < 0.7
+    assert uses(blade, 40, LIMITED) == 0
+    assert turns_out(2, LIMITED) > turns_out(6, LIMITED) > 0
 
 
 def test_a_sacrifice_trigger_counts_no_destroy():
