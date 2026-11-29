@@ -60,16 +60,17 @@ class Board:
     #: Index N: the share of games that last at least N of your own turns.
     reaches: tuple[float, ...]
     opponents: int
-    #: Creatures one player has on the battlefield at the end of another
-    #: player's turn, averaged over the turns: an opponent at the end of
-    #: yours, as measured. The same count is read for your own side
-    #: (:meth:`creatures_on`), so both sides are counted at one moment: your
-    #: own board at the end of your own turn, right after you cast, is a
-    #: different question and about 1.3 to 1.7 times as many (E16, E17:
-    #: Commander 2.73 against 1.64, Brawl 1.92 against 1.36, limited 2.04
-    #: against 1.56). A stated reading of which moment counts, not a
-    #: measure.
+    #: Creatures one opponent has on the battlefield at the end of your turn,
+    #: averaged over your turns (empty boards counted).
     creatures: float
+    #: Creatures you have on the battlefield at the end of your own turn,
+    #: averaged over your turns. Both counts are measured at the end of the
+    #: player's own turn, the moment that player acts, and are read as they
+    #: stand: a sacrifice outlet or your own wrath finds more creatures on
+    #: your side than on any one opponent's (Dan's decision, 2026-11-29:
+    #: "Keep 2.7 yours, 1.6 theirs"; E16 and E17 note the two counts answer
+    #: different questions).
+    your_creatures: float
     #: Creatures one player puts onto the battlefield in a turn.
     arrivals: float
     #: Index N: the share of creatures on the battlefield with toughness N or
@@ -215,9 +216,12 @@ class Board:
         return self.other_narrowing
 
     def creatures_on(self, side: Side) -> float:
-        """The creatures on ``side`` at one moment: one player's count for
-        yours, each opponent's for theirs, both for any (:attr:`creatures`)."""
-        return self.players(side) * self.creatures
+        """The creatures on ``side``: yours (:attr:`your_creatures`), each
+        opponent's for theirs (:attr:`creatures`), both for any."""
+        theirs = self.opponents * self.creatures
+        return {"yours": self.your_creatures, "theirs": theirs}.get(
+            side, self.your_creatures + theirs
+        )
 
     def players(self, side: Side) -> int:
         """The players whose creatures ``side`` names."""
@@ -259,7 +263,7 @@ def _compared(table: tuple[float, ...], comparator: str, number: int) -> float:
 
 #: Limited, two players. Measured from 17Lands' public replay data for six
 #: Premier Draft sets (FDN, BLB, DFT, DSK, FIN, TDM; 4,914,092 games): how
-#: long games last (9.2 of your own turns on average), the opponent's
+#: long games last (9.2 of your own turns on average), each side's
 #: creatures at the end of the player's turns over all turns (empty boards
 #: counted), creatures cast per turn, and the printed toughness of the
 #: creatures on the opposing battlefield weighted by the turns each spent
@@ -274,6 +278,7 @@ LIMITED = Board(
     ),
     opponents=1,
     creatures=1.56,
+    your_creatures=2.04,
     arrivals=0.55,
     toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
     # Measured: 0.42 of a 40-card deck.
@@ -291,7 +296,7 @@ LIMITED = Board(
 
 #: Brawl, two players. Measured from 216 two-player games of phase's engine
 #: between nine Competitive Brawl ladder lists under its Historic Brawl rules
-#: (E17): game length, the opponent's creatures at the end of each of your
+#: (E17): game length, each side's creatures at the end of each of your
 #: turns, the creatures a player puts onto the battlefield in a turn, the
 #: share that are tokens and the creatures' current toughness (to 20,
 #: ``impact/toughness_tail.py``). The pilot is weak and favours creature
@@ -306,6 +311,7 @@ BRAWL = Board(
     ),
     opponents=1,
     creatures=1.36,
+    your_creatures=1.92,
     arrivals=0.71,
     toughness_at_most=(
         *(0.0, 0.37, 0.65, 0.79, 0.85, 0.92, 0.95, 0.96, 0.97, 0.97),
@@ -322,7 +328,7 @@ BRAWL = Board(
 #: Commander, four players. Measured from four-player games of phase's engine
 #: between printed precons: game length from 1,339 of them (10.5 of your own
 #: turns on average), and from 199 with every board logged at each turn's
-#: end, the creatures one opponent has at the end of your turn, the
+#: end, the creatures you and one opponent have at the end of your turn, the
 #: creatures a player puts onto the battlefield in a turn (cast or made), the
 #: share that are tokens, and the creatures' current toughness (counters and
 #: continuous effects counted, to 20: ``impact/toughness_tail.py``; shares to
@@ -337,6 +343,7 @@ COMMANDER = Board(
     ),
     opponents=3,
     creatures=1.64,
+    your_creatures=2.73,
     arrivals=1.1,
     toughness_at_most=(
         *(0.0, 0.23, 0.41, 0.62, 0.8, 0.9, 0.94, 0.96, 0.97, 0.98),
@@ -511,7 +518,8 @@ class Activation:
 
     #: The X shards in its mana cost: each counted at ``costs.X_COST_VALUE``
     #: mana a use (CR 107.3k: X is chosen anew each activation), where the
-    #: link's ``mana`` counts it 0.
+    #: link's ``mana`` counts it 0. Stated, not measured (Dan's decision,
+    #: 2026-11-29).
     x: int = 0
     #: The loyalty it puts on (+N) or takes off (-N, CR 606.4); -1 for a -X,
     #: a minus the walker can pay as it arrives. ``None``: no loyalty ability.
@@ -529,7 +537,8 @@ def _loyalty_uses(activation: Activation, mana_value: float, board: Board) -> fl
     can pay it, its plus ability used each turn before (an ultimate costing
     more than the walker enters with waits those turns, and never comes with
     no plus ability). Stated, not measured: a minus ability used once a game,
-    and the walker kept alive while it plusses."""
+    and the walker kept alive while it plusses (Dan's decision,
+    2026-11-29)."""
     cost = activation.loyalty
     if cost is None or cost >= 0:
         return turns_out(mana_value, board)
@@ -556,8 +565,10 @@ def times(
     off on each of your turns the card is out: once for a step trigger, a
     static or a free ability, less often for an ability that asks mana, an
     attack, or another event. An activated ability waits for the turn its own
-    mana is there too (the card cast on an earlier turn); a loyalty ability
-    is counted by :func:`_loyalty_uses`."""
+    mana is there too, the later of the card's mana value and the ability's
+    mana (the card cast on an earlier turn; stated, not measured: Dan's
+    decision, 2026-11-29); a loyalty ability is counted by
+    :func:`_loyalty_uses`."""
     if activation is not None and activation.loyalty is not None:
         return _loyalty_uses(activation, mana_value, board)
     asked = float(mana or 0)

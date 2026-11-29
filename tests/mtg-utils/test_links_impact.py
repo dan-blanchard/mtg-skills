@@ -74,18 +74,23 @@ def test_your_own_outlet_kills_yours_and_none_of_theirs():
     """Viscera Seer sacrifices your creatures each turn, and no more of them
     than you ever have."""
     assert _theirs("Viscera Seer") == 0
-    ever = COMMANDER.creatures_on("yours") + COMMANDER.arrivals * turns_out(
-        1, COMMANDER
-    )
+    ever = COMMANDER.your_creatures + COMMANDER.arrivals * turns_out(1, COMMANDER)
     assert COMMANDER.turns / 2 < _yours("Viscera Seer") <= ever
 
 
-def test_both_sides_are_counted_at_one_moment():
-    """Your side holds one player's creatures, as each opponent's side does
-    (E16: your own board right after you cast is a different question)."""
+def test_each_side_is_the_count_measured_at_the_end_of_its_own_turn():
+    """Your side holds the creatures you have at the end of your turn, each
+    opponent's side what one opponent has then (Dan's decision, 2026-11-29:
+    "Keep 2.7 yours, 1.6 theirs"): your own wrath finds more of yours than of
+    any one opponent's."""
+    assert (LIMITED.your_creatures, BRAWL.your_creatures) == (2.04, 1.92)
+    assert COMMANDER.your_creatures == 2.73
     for board in (LIMITED, BRAWL, COMMANDER):
-        assert board.creatures_on("yours") == board.creatures
+        assert board.creatures_on("yours") == board.your_creatures
         assert board.creatures_on("theirs") == board.opponents * board.creatures
+    (wrath,) = card_leave_links(test_card("Wrath of God"))
+    assert per_use(wrath, COMMANDER, "yours") == pytest.approx(COMMANDER.your_creatures)
+    assert _yours("Wrath of God") > COMMANDER.creatures
 
 
 def test_a_one_target_kill_counts_once_for_a_wait_on_any_creature():
