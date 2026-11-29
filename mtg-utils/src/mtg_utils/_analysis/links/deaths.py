@@ -599,9 +599,6 @@ class DeathLink:
     #: Whether the instruction happens only under a condition the ability
     #: states ("if you attacked this turn", ``reads.effect_conditional``).
     conditional: bool = False
-    #: How many modes a modal spell offers when the link is one of them (CR
-    #: 700.2), else 0.
-    modes: int = 0
     #: Whether every player a sacrifice names makes it ("each opponent
     #: sacrifices a creature" — Grave Pact), not one chosen or watched player
     #: ("target opponent sacrifices" — Cruel Edict).
@@ -660,7 +657,6 @@ def _death_link(
     amount: int | None = None,
     mana: int | None = None,
     conditional: bool = False,
-    modes: int = 0,
     each_player: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
@@ -686,7 +682,6 @@ def _death_link(
         amount=amount,
         mana=mana,
         conditional=conditional,
-        modes=modes,
         each_player=each_player,
     )
 
@@ -922,7 +917,6 @@ def _link(
         amount=_amount(node),
         mana=mana,
         conditional=root is not None and effect_conditional(root, node),
-        modes=_modes(tree, unit, role),
         each_player=route == "sacrifice"
         and role == "effect"
         and (
@@ -930,15 +924,6 @@ def _link(
             or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
         ),
     )
-
-
-def _modes(tree: ConceptTree, unit: AbilityUnit | None, role: str) -> int:
-    """How many modes the spell offers, for an effect of one of its mode
-    abilities (``ConceptTree.card_modal_mode_descriptions``, paired with the
-    card's abilities by index)."""
-    offered = len(tree.card_modal_mode_descriptions)
-    is_mode = unit is not None and unit.origin == "ability" and role == "effect"
-    return offered if is_mode and unit.index < offered else 0
 
 
 def _watched(unit: AbilityUnit) -> object:
@@ -1025,7 +1010,6 @@ def _counter_damage_links(
             amount=_amount(node),
             mana=mana,
             conditional=unit is not None and effect_conditional(unit.node, node),
-            modes=_modes(tree, unit, role),
         )
 
 

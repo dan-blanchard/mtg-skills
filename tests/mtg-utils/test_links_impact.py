@@ -15,7 +15,6 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.impact import (
     COMMANDER,
     LIMITED,
-    counted_links,
     impact,
     per_use,
     turns_out,
@@ -124,11 +123,3 @@ def test_a_card_sacrifices_itself_once():
     """Sakura-Tribe Elder's "Sacrifice this creature" is one death however
     long the game runs."""
     assert _yours("Sakura-Tribe Elder") == 1
-
-
-def test_a_modal_spell_whose_every_mode_removes_has_no_mode_share():
-    """Fire Magic's three modes are three sizes of damage to each creature:
-    whichever is chosen, creatures die. Seeker's Folly's other mode makes an
-    opponent discard, so its sweep keeps the share."""
-    assert {link.modes for link in counted_links(test_card("Fire Magic"))} == {0}
-    assert {link.modes for link in counted_links(test_card("Seeker's Folly"))} == {2}

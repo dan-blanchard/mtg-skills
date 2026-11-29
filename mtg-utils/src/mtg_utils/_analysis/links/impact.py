@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import ROUTES, DeathLink, card_leave_links
@@ -42,18 +42,14 @@ class Board:
     #: Index N: the share of creatures on the battlefield with toughness N or
     #: less.
     toughness_at_most: tuple[float, ...]
-    #: Stated, not measured: the share of creatures a kill of unknown size
-    #: (X, or a number counted off the board) is big enough for.
-    unknown_number: float = 0.75
-    #: Stated: how often a fight kills the other creature.
-    fight: float = 0.6
-    #: Stated: how often a condition the ability states holds, and how often
-    #: another player lets an optional loss happen.
+    #: The share of creatures a kill of no fixed size is big enough for: X
+    #: damage, damage equal to a creature's power, a fight. Measured per cast
+    #: over six sets: 0.97 for sixteen such spells, 1.03 for two fight spells.
+    unsized: float = 0.95
+    #: Stated, not measured: how often a condition the ability states holds,
+    #: and how often another player lets an optional loss happen. The four
+    #: measured cards split: three real conditions near 0, one filter near 1.
     conditional: float = 0.5
-    #: How often a modal spell's removal mode is the one chosen. Measured on
-    #: Foundations' four modal removal spells (their removals per cast against
-    #: the number with no modes: 0.55 to 1.1, mean 0.78).
-    modal: float = 0.75
     #: Stated: the share of your mana an ability may take each turn.
     spare_mana: float = 0.5
     #: Stated: how often per turn a trigger on something other than a step or
@@ -71,7 +67,7 @@ class Board:
         """The share of creatures a damage or toughness route of ``amount``
         kills (CR 704.5g, 704.5f)."""
         if amount is None:
-            return self.unknown_number
+            return self.unsized
         table = self.toughness_at_most
         return table[min(amount, len(table) - 1)]
 
@@ -127,9 +123,10 @@ BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, COMMANDER)}
 def _big_enough(link: DeathLink, board: Board) -> float:
     """The share of creatures a link's route is big enough to take: all of
     them for a destroy, a sacrifice or a move; those small enough for damage
-    or a toughness reduction; a stated share for a fight."""
+    or a toughness reduction; a fight is a kill the size of a creature's
+    power."""
     if link.route == "fight":
-        return board.fight
+        return board.unsized
     if link.route in ("damage", "shrink"):
         return board.killable(link.amount)
     return 1.0
@@ -138,11 +135,11 @@ def _big_enough(link: DeathLink, board: Board) -> float:
 def _chance(link: DeathLink, board: Board) -> float:
     """How often a use happens at all: a stated share for a condition the
     ability states and for a loss another player may decline (a certain route
-    on an uncertain link), and the measured share of casts on which a modal
-    spell's removal mode is the one chosen."""
+    on an uncertain link). A modal spell takes no share: measured per cast
+    over six sets, sixteen modal removal spells removed as often as the number
+    says with no mode share at all (1.08 of it)."""
     declined = not link.certain and ROUTES[link.route][1]
-    chance = board.conditional if link.conditional or declined else 1.0
-    return chance * (board.modal if link.modes > 1 else 1.0)
+    return board.conditional if link.conditional or declined else 1.0
 
 
 def per_use(link: DeathLink, board: Board, side: Side) -> float:
@@ -281,10 +278,8 @@ def counted_links(
     leave it off the battlefield (no blink unless ``blinks``: a blink is no
     removal and is a leave; no token of the card's own). With ``dies``, only
     links that put the creature into a graveyard (CR 700.4);
-    with ``accepts``, only links it admits. A modal spell whose every mode is
-    counted does one of them whichever mode is chosen (Fire Magic's three
-    sizes of damage), so its links lose their mode share."""
-    counted = [
+    with ``accepts``, only links it admits."""
+    return [
         link
         for link in card_leave_links(card)
         if link.creature
@@ -293,10 +288,6 @@ def counted_links(
         and not (dies and link.to != "graveyard")
         and (accepts is None or accepts(link))
     ]
-    in_modes = [link for link in counted if link.modes > 1]
-    if in_modes and len(in_modes) >= in_modes[0].modes:
-        counted = [replace(link, modes=0) for link in counted]
-    return counted
 
 
 def impact(
