@@ -10,17 +10,33 @@ where a count or an offer is made.
 * :func:`sweep_links` — those that reach every permanent their filter names.
 * :func:`removes_for_a_row`, :func:`sweeps_for_a_row` — what a template row
   counts: the label, where the impact number reaches the row's line.
+* :func:`outlet_links` / :func:`card_outlet_links` — the sacrifices of your
+  own permanents a card makes you do (a sacrifice outlet).
+* :func:`sacrifice_payoff_waits` — the triggers that wait for you to sacrifice
+  (a sacrifice payoff).
 """
 
 from __future__ import annotations
 
-from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from typing import TYPE_CHECKING
+
+from mtg_utils._analysis.links.deaths import (
+    SACRIFICE_EVENTS,
+    DeathLink,
+    DeathWait,
+    card_leave_links,
+    death_waits,
+    leave_links,
+)
 from mtg_utils._analysis.links.impact import (
     Board,
     counted_links,
     link_impact,
     per_use,
 )
+
+if TYPE_CHECKING:  # pragma: no cover
+    from mtg_utils._card_ir.crosswalk import ConceptTree
 
 #: Whose permanent a removal link can take: an opponent's, or either side's.
 _NOT_ONLY_YOURS: frozenset[str] = frozenset({"theirs", "either"})
@@ -152,3 +168,60 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
 
 def is_sweep(card: dict) -> bool:
     return bool(sweep_links(card))
+
+
+def makes_you_sacrifice(link: DeathLink) -> bool:
+    """Whether a link is a sacrifice outlet: a sacrifice (CR 701.21a: "its
+    controller moves it from the battlefield directly to its owner's
+    graveyard") of another permanent of yours, chosen from what you control
+    rather than only the tokens the card made (mobilize's, encore's), and of
+    something other than lands alone (a land sacrifice is
+    ``land_sacrifice_makers``'). The card sacrificing only itself (``self``,
+    Sakura-Tribe Elder) is its own signal; another player's sacrifice
+    (``theirs``, ``either`` — Diabolic Edict, Fleshbag Marauder) is an edict.
+
+    Membership is the strict reading of the card's own text: an activation cost
+    (Viscera Seer), a spell's additional or alternative cost (Bone Splinters,
+    Flare of Cultivation; CR 601.2f, 118.9), a keyword's own sacrifice
+    (exploit, emerge, devour, casualty), a sacrifice a trigger forces on you
+    (Lord of the Pit's upkeep), the end-step sacrifice of a creature it lends
+    you (Slave of Bolas), and a sacrifice in an ability the card hands out
+    (Goldspan Dragon's Treasures) are all in. How much one matters is the
+    impact number's question."""
+    return (
+        link.route == "sacrifice"
+        and link.whose == "yours"
+        and not link.tokens_only
+        and bool(link.types)
+        and not _lands_only(link)
+    )
+
+
+def outlet_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's sacrifice-outlet links (:func:`makes_you_sacrifice`) — the
+    read the ``sacrifice_outlets`` lane emits on."""
+    return tuple(link for link in leave_links(tree) if makes_you_sacrifice(link))
+
+
+def card_outlet_links(card: dict) -> tuple[DeathLink, ...]:
+    """The card's sacrifice-outlet links over every face
+    (:func:`makes_you_sacrifice`)."""
+    return tuple(link for link in card_leave_links(card) if makes_you_sacrifice(link))
+
+
+def is_sacrifice_outlet(card: dict) -> bool:
+    return bool(card_outlet_links(card))
+
+
+def pays_off_your_sacrifice(wait: DeathWait) -> bool:
+    """Whether a wait is a sacrifice payoff: it waits for a sacrifice, and one
+    of yours can set it off (``yours``, ``self``, or any player's — Mayhem
+    Devil). A trigger watching only an opponent's sacrifice (Malik, Grim
+    Manipulator) rewards your edicts instead."""
+    return wait.event in SACRIFICE_EVENTS and wait.whose != "theirs"
+
+
+def sacrifice_payoff_waits(tree: ConceptTree) -> tuple[DeathWait, ...]:
+    """One tree's sacrifice-payoff waits (:func:`pays_off_your_sacrifice`) — the
+    read the ``sacrifice_payoffs`` lane emits on."""
+    return tuple(wait for wait in death_waits(tree) if pays_off_your_sacrifice(wait))

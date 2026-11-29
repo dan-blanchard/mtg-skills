@@ -936,8 +936,8 @@ def _discard_outlet(tree: ConceptTree) -> list[Signal]:
     gates as the structural arm above (a cost leaf carries no recipient
     field, so :func:`discard_recipient_scope` trivially reads ``None`` and
     passes; CR 602.1a's "paid by the activator" default needs no
-    controller check here, matching :func:`_sac_leaf_is_you_outlet`'s same
-    reasoning for sacrifice_outlets). The walk skips
+    controller check here, as for a sacrifice paid as a cost, which the
+    links read as yours). The walk skips
     :data:`_DISCARD_OUTLET_SKIP_FIELDS` — ``unless_pay``/``branches``/
     ``per_choice_effect``/``mode`` alternative-payer and ambiguous-chooser
     shapes corpus-verified to over-fire when read this deeply (+60

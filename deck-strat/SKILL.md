@@ -414,6 +414,7 @@ archetype-audit <deck.json> <deck.hydrated.json> \
     --include-commanders \
     --preset tokens \
     --preset sacrifice-outlet \
+    --preset sacrifice-payoff \
     --preset reanimate \
     --theme 'goad=goad|attacks each combat if able' \
     --theme 'aristocrats-drain=whenever .* creature .* dies|sacrifice .* creature' \
@@ -433,7 +434,7 @@ Map theme density (in card copies) to conditional sections:
 | Theme detected (≥ warn threshold) | Conditional section to render |
 |---|---|
 | tokens + token-doubler | Token-doubling math section |
-| aristocrats-drain + sacrifice-outlet | Aristocrats sequencing section |
+| aristocrats-drain + sacrifice-outlet or sacrifice-payoff | Aristocrats sequencing section |
 | goad + opponents-create-tokens | Politics scripts section |
 | extra-combats | Combat multiplier math section |
 | extra-turns | Extra-turn sequencing section |
@@ -609,7 +610,8 @@ re-run reproduces the same shape if signals fire again.
 - **Politics scripts** (triggered by goad + opponents-create-tokens):
   scripted lines for steering opponent attention, who to curse first,
   when to deploy goad effects.
-- **Aristocrats sequencing** (aristocrats-drain + sacrifice-outlet):
+- **Aristocrats sequencing** (aristocrats-drain + sacrifice-outlet or
+  sacrifice-payoff):
   the pre-wipe-iterate-sacs question with sac-trigger vs. death-trigger
   asymmetry called out. Per-payoff trigger count.
 - **Combo execution** (game-winning combo present): step-by-step stack

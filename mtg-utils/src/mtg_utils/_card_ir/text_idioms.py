@@ -532,22 +532,3 @@ _MASS_DEATH_REF = re.compile(
 _BECOMES_TARGET_SRC_OPP = re.compile(
     r"of (?:a |an )?(?:spell|ability)[^.]*?an opponent controls?", re.IGNORECASE
 )
-
-_SAC_COUNT = r"(?:a|an|another|two|three|any number of|x|\d+)"
-_SAC_TYPE = r"(?:creature|artifact|permanent|enchantment|token|planeswalker)"
-# A free-spell pitch ("you may sacrifice three black creatures rather than pay this
-# spell's mana cost" — Flare of Denial, Salvage Titan, Delraich, Demon of Death's
-# Gate, Dark Triumph). CR 118.9.
-_PITCH_SAC = re.compile(
-    rf"sacrifice {_SAC_COUNT}\b[^.]*?{_SAC_TYPE}[^.]*\brather than pay\b",
-    re.IGNORECASE,
-)
-# A keyworded cost paid in a non-land sacrifice phase drops with the keyword cost:
-# graveyard-cast ("Flashback—Sacrifice three creatures" — Dread Return; Cabal
-# Therapy's flashback sac) and a morph turn-up ("Morph—Sacrifice another creature" —
-# Gift of Doom). CR 702.34 / 702.37.
-_KEYWORD_COST_SAC = re.compile(
-    rf"(?:flashback|escape|buyback|morph|megamorph|disturb|embalm)\b[^.]*\bsacrifice "
-    rf"{_SAC_COUNT}\b[^.]*?{_SAC_TYPE}",
-    re.IGNORECASE,
-)

@@ -475,6 +475,13 @@ def _sac_actor_scope(
         "DeclaredPlayer",
     ):
         return "opponents"
+    if ctrl == "ChosenPlayer":
+        # "Choose an opponent. That player sacrifices a creature of their
+        # choice" (Myrkul's Edict's d20 row, the one Commander-legal card that
+        # names a chosen player on a sacrificed filter, phase v0.133.0): the
+        # chosen opponent's own creature (CR 701.21a). A card that let you
+        # choose any player would need the choice's own filter read here.
+        return "opponents"
     if ctrl in ("All", "EachPlayer", "Each"):
         return "each"
     if unit is not None and getattr(unit, "origin", None) == "trigger":

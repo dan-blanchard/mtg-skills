@@ -419,7 +419,7 @@ of the library presets. Available categories:
   `extra-upkeeps` — the "take another of this step" payoff pile that
   Obeka / Aurelia / Godo archetypes anchor.
 - **Functional**: top-manipulation, self-mill, counterspell, bounce,
-  discard, tutors, tokens, sacrifice-outlet, burn, reanimate,
+  discard, tutors, tokens, sacrifice-outlet, sacrifice-payoff, burn, reanimate,
   graveyard-return, cantrip, card-draw, lifegain, plus-one-counters,
   blink.
 

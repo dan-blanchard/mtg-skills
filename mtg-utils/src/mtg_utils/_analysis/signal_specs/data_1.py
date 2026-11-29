@@ -134,19 +134,42 @@ _CREATURES_ENTERING_IDENTS = _TOKEN_MAKER_IDENTS | {
     "creature_recursion|you|battlefield",
 }
 
-# The aristocrats serve (sacrifice_outlets you, death_matters any): the creature-
-# token fodder, the outlets, the death payoffs on every side, the edicts, and the
-# death-value fodder (a permanent whose own death trigger replaces it).
+# The aristocrats serve (sacrifice_outlets / sacrifice_payoffs you, death_matters
+# any): the creature-token fodder, the outlets and the sacrifice payoffs, the death
+# payoffs on every side, the edicts, and the death-value fodder (a permanent whose
+# own death trigger replaces it).
 _ARISTOCRATS_IDENTS = (
     _TOKEN_MAKER_IDENTS
     | _DEATH_PAYOFF_IDENTS
     | {
         "sacrifice_outlets|you|",
+        "sacrifice_payoffs|you|",
         "edict_makers|opponents|",
         "edict_makers|each|",
         "self_death_payoff|you|",
     }
 )
+
+_SACRIFICE_SPEC = _spec(
+    "Sacrifice — fodder & outlets",
+    "token fodder and free sacrifice outlets",
+    # Fodder tokens, outlets, sacrifice payoffs, death payoffs on every side, edicts
+    # and death-value fodder (Ichor Wellspring). Saga reminders and basic-land
+    # sacrifices are noise; lane gaps: punisher edicts (Torment of Hailfire), granted
+    # dies-draws (Henzie), haunt.
+    None,
+    serve_idents=_ARISTOCRATS_IDENTS,
+    extras=(
+        _SELF_RECUR_EXTRA,
+        _DEATH_DRAIN_EXTRA,
+        _BOARD_WIPE_EXTRA,
+        _SELF_SAC_CREATURE_EXTRA,
+        # Dies-return GRANTERS (Feign Death, Supernatural Stamina, Undying Evil):
+        # loop a key creature with a sac outlet — core aristocrats fuel.
+        _DIES_RECURSION_EXTRA,
+    ),
+)
+
 
 # The kind-agnostic counter serve (any_counter_matters / any_counter_makers, you).
 _ANY_COUNTER_IDENTS = frozenset(
@@ -659,29 +682,11 @@ SPECS_1: dict[tuple[str, str], SignalSpec] = {
     # (Rhystic Study, Esper Sentinel, The One Ring) as Spellslinger. Copies aren't cast
     # (CR 707.10), so spell-copy payoffs belong to spell_copy, not here.
     ("spellcast_matters", "you"): _SPELLSLINGER_SPEC,
-    # `create .*token` was type-blind — it served every Treasure/Clue/Food maker
-    # (~428 in WBR), none of which are sacrifice fodder. Require the literal "creature
-    # token" (CR 111.10 token types); and exclude "sacrifice a land" (fetchlands) from
-    # the outlet branch.
-    ("sacrifice_outlets", "you"): _spec(
-        "Sacrifice — fodder & outlets",
-        "token fodder and free sacrifice outlets",
-        # Fodder tokens, outlets, death payoffs on every side, edicts and death-value
-        # fodder (Ichor Wellspring). Saga reminders and basic-land sacrifices are noise;
-        # lane gaps: punisher edicts (Torment of Hailfire), granted dies-draws (Henzie),
-        # haunt.
-        None,
-        serve_idents=_ARISTOCRATS_IDENTS,
-        extras=(
-            _SELF_RECUR_EXTRA,
-            _DEATH_DRAIN_EXTRA,
-            _BOARD_WIPE_EXTRA,
-            _SELF_SAC_CREATURE_EXTRA,
-            # Dies-return GRANTERS (Feign Death, Supernatural Stamina, Undying Evil):
-            # loop a key creature with a sac outlet — core aristocrats fuel.
-            _DIES_RECURSION_EXTRA,
-        ),
-    ),
+    # One theme, two halves (the outlets that make the sacrifices and the payoffs
+    # that reward them): a commander with either opens the one avenue, as
+    # magecraft_matters shares spellcast_matters' spec.
+    ("sacrifice_outlets", "you"): _SACRIFICE_SPEC,
+    ("sacrifice_payoffs", "you"): _SACRIFICE_SPEC,
     # Self-death PAYOFF (Kokusho / Junji / Ryusei / Lord Xander): the commander's OWN
     # "when ~ dies, <value>" trigger is the engine, so it wants to re-fire that death.
     # Serves dies-recursion (return it after the trigger → repeat), sac outlets (kill it

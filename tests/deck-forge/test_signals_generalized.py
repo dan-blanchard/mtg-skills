@@ -1277,16 +1277,16 @@ def test_a_symmetric_cast_trigger_that_draws_for_you_is_a_spellslinger_payoff():
     assert ("spellcast_matters", "you") not in _ks_real("Eidolon of the Great Revel")
 
 
-def test_a_forced_sacrifice_is_a_drawback_not_an_outlet():
+def test_a_forced_sacrifice_is_an_outlet_and_a_drawback():
     """A sacrifice a mandatory trigger forces at a time its controller doesn't
     pick — Rust Elemental's and Lord of the Pit's upkeep, Desecration
-    Elemental's "whenever a player casts a spell" — is the card's drawback,
-    not an outlet (Ashling's deck took Desecration Elemental for its
-    sacrifice, Dance of the Elements 2026-11-02). One its controller times
-    stays an outlet: Disciple of Bolas sacrifices as it enters, Viscera Seer
-    as a cost."""
+    Elemental's "whenever a player casts a spell" — is still a sacrifice of
+    yours (CR 701.21a), so the strict reading counts it an outlet (Dan's
+    decision, 2026-11-28; how much it matters is the impact number's), and it
+    stays the card's drawback. Disciple of Bolas sacrifices as it enters,
+    Viscera Seer as a cost."""
     for name in ("Rust Elemental", "Lord of the Pit", "Desecration Elemental"):
-        assert ("sacrifice_outlets", "you") not in _ks_real(name), name
+        assert ("sacrifice_outlets", "you") in _ks_real(name), name
         assert ("self_drawback", "you") in _ks_real(name), name
     for name in ("Disciple of Bolas", "Viscera Seer"):
         assert ("sacrifice_outlets", "you") in _ks_real(name), name

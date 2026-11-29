@@ -60,7 +60,7 @@ def test_combat_damaged_player_is_an_opponent(name, edicts):
 
 
 @pytest.mark.parametrize(
-    ("name", "outlet"),
+    ("name", "payoff"),
     [
         # "Whenever an opponent sacrifices a creature, you create a Treasure
         # token": an edict payoff, not a sacrifice of yours.
@@ -72,8 +72,10 @@ def test_combat_damaged_player_is_an_opponent(name, edicts):
         ("Mortician Beetle", True),
     ],
 )
-def test_opponents_sacrifice_trigger_is_no_outlet(name, outlet):
-    assert bool(_keyed(name, "sacrifice_outlets")) is outlet
+def test_opponents_sacrifice_trigger_is_no_payoff(name, payoff):
+    """The sacrifice payoffs (``sacrifice_payoffs``, split from the outlets on
+    2026-11-28): a trigger one of your sacrifices can set off."""
+    assert bool(_keyed(name, "sacrifice_payoffs")) is payoff
 
 
 # ── debuff_makers: granted flanking, back-referenced -1/-1 counters ──────────

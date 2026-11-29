@@ -418,6 +418,12 @@ class ConceptNode:
     # written only by the recovery stage (``recovery.mark_populations``) and
     # read by ``reads.acts_on_a_group``.
     population: bool = False
+    # What the ability's text says of a sacrifice phase types on an "it"
+    # (``Sacrifice{target: ParentTarget}``, written for "sacrifice it", "its
+    # controller sacrifices it" and a misbound "sacrifice this creature"
+    # alike): ``"controller"`` or ``"card"``, written only by the recovery
+    # stage (``recovery.mark_sacrificed_its``) and read by the links.
+    sacrificed_it: str = ""
 
     @property
     def reading(self) -> tuple[str, ...]:

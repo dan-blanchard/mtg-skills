@@ -53,6 +53,7 @@ _MISSING_FACE_PINS = {
     "Leave // Chance": "Chance",
     "Mouth // Feed": "Feed",
     "Commit // Memory": "Memory",
+    "Start // Finish": "Finish",
 }
 # Pins whose row reads a back face phase does record: the face to build.
 _BACK_FACE_PINS = {
@@ -323,6 +324,9 @@ _MISPARSE_ROWS = {
     ),
     "chosen_keyword_moved_shadow": (
         "the keyword choice parsed as an activation cost, its grant dropped"
+    ),
+    "sacrifice_cost_subject_dropped": (
+        "the additional cost's sacrifice parsed with a filter naming no type"
     ),
 }
 

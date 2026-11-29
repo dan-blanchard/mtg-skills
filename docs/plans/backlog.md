@@ -25,8 +25,8 @@ phase-rs issue.
   3 Competitive Brawl without role rows, and of 4 the "leaves the battlefield" read with
   the removal and sweep labels (`links/labels.py`, read by nothing yet). Next: 5 the
   impact number, which gives the template rows' strict labels their condition; the rest
-  of 4 (the dies lanes as labels: the sacrifice-outlet lane first, its key today mixes
-  makers with "whenever you sacrifice" payoffs); 6 mana, object links and the remaining
+  of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
+  lane next); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
 - **The impact block's next pieces, in the order Dan set** (third grilling, 2026-11-28;
   done so far: impact-ordered death, sacrifice and leaves pages, the removal row in
@@ -34,8 +34,8 @@ phase-rs issue.
   narrow a filter is, the board-wipe row at a line of two creatures):
   splitting the `conditional` flag into real conditions and filters (Fatal Push's
   mana-value clause is typed as a condition); the lanes as labels with
-  their hand code deleted (the sacrifice-outlet lane first, then edicts, removal, wipes,
-  blink); the mana number and the ramp row (net mana, not lands, main-phase mana); the
+  their hand code deleted (the sacrifice-outlet lane done 2026-11-29; then edicts, removal,
+  wipes, blink); the mana number and the ramp row (net mana, not lands, main-phase mana); the
   other rows in events. Done since: a board and row lines for each format with one, and
   the removal row as a floor in events.
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
@@ -52,20 +52,15 @@ phase-rs issue.
   system is replaced by links and impact, in Dan's words, "just pick the worst card as
   in the one with the least impact for its role (maybe also taking mana cost into
   account)".
-- **The sacrifice-outlet lane as a label: sized, not started**
-  (`~/mtg/tuner-work/cause-graph/tools/outlet_label.py`, 2026-11-28). A label "a
-  sacrifice link of another permanent of yours that is no land" and the lane's bare key
-  agree on 1,018 cards. The lane alone holds 108: 83 are payoffs ("whenever you
-  sacrifice", which the lane keeps under the maker key and the links read as a wait), 17
-  pay the sacrifice as an alternative cost the typed tree does not carry ("rather than
-  pay", "Flashback—Sacrifice a creature": phase has the cost as a string in
-  `card_alt_costs`), 7 are another player's sacrifice. The label alone holds 124: 65
-  forced sacrifices the lane calls a drawback (Lord of the Pit), 28 "sacrifice it at
-  the beginning of the next end step" of a creature the card borrowed or made, 21
-  keywords' own sacrifices (emerge, offering), 10 in abilities handed out. So the
-  conversion has to split the key into its maker and its wait, and its consumers (the
-  sacrifice theme's page, the non-creature death needs' feed keys) have to be moved
-  with it.
+- **The sacrifice-outlet lane is a label; its payoffs are their own key** (2026-11-29).
+  `sacrifice_outlets|you|` is `links.labels.makes_you_sacrifice` over the derived
+  links, the lane's hand code and its synthesis arms deleted; the "whenever you
+  sacrifice" payoffs are `sacrifice_payoffs` (`pays_off_your_sacrifice`), sharing the
+  one sacrifice avenue. Two ledger rows keep Plumb the Forbidden and Start // Finish;
+  Ob Nixilis of the Black Oath's emblem row retired (the label reads it). The census is
+  `~/mtg/tuner-work/cause-graph/families/outlet-differences.md`. Open: the edict lane is
+  still hand-written, and the readers kept on both keys (named in the census) wait on a
+  ruling.
 - **The mana family's census is ready for Dan** (`~/mtg/tuner-work/cause-graph/families/mana-census.md`,
   2026-11-28; it recommends nothing). Today's ramp role holds 1,885 nonland cards. The
   strictest reading (the card's own text can put mana into its controller's pool, or a

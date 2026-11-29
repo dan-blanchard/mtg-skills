@@ -974,18 +974,6 @@ def test_landfall_fires():
 
 
 @pytest.mark.parametrize(
-    ("name", "should_fire"),
-    [
-        ("Ashnod's Altar", True),  # a you-sac activation COST is the outlet
-        ("Mortician Beetle", True),  # a "sacrificed" trigger payoff
-        ("Diabolic Edict", False),  # an edict (target player sacrifices)
-    ],
-)
-def test_sacrifice_outlets_edict_split(name, should_fire):
-    assert (("sacrifice_outlets", "you", "") in _idents(name)) is should_fire
-
-
-@pytest.mark.parametrize(
     ("name", "keys"),
     [
         # A payoff (lifegain_matters) is a lifegain card; a self-bleed engine
@@ -1371,368 +1359,145 @@ def test_reanimator_not_fired_by_noncreature_return():
     assert "reanimator" not in _keys("Astelli Reclaimer")
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["Grave Pact", "Dictate of Erebos"],  # "each opponent sacrifices" — an EDICT
-)
-def test_sacrifice_outlets_not_fired_by_edict(name):
-    """An "each opponent sacrifices a creature" edict (phase mislabels the
-    sacrificed subject ``controller: You`` but tags the ability ``player_scope:
-    Opponent``) is NOT a you-sac outlet (CR 701.21a)."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-def test_sacrifice_outlets_self_sac_preserved():
-    """Mycoloth's Devour ("you may sacrifice any number of creatures") still fires
-    — it carries no opponents ``player_scope`` to veto it (CR 702.82a)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Mycoloth")
+# ── sacrifice_outlets: the label over the derived links (ADR-0070) ──────────
+# ``links.labels.makes_you_sacrifice``: a sacrifice (CR 701.21a) of another
+# permanent of yours, not only tokens the card made, not lands alone. The
+# strict reading of the card's own text: forced, keyword and handed-out
+# sacrifices are all in (Dan's decision, 2026-11-28).
+_OUTLET = ("sacrifice_outlets", "you", "")
+_PAYOFF = ("sacrifice_payoffs", "you", "")
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "Siege-Gang Commander",  # "{1}{R}, Sacrifice a Goblin:" Composite cost
-        "Vampiric Rites",  # "{1}{B}, Sacrifice a creature:" Composite cost
+        "Grave Pact",  # "each opponent sacrifices": an edict
+        "Dictate of Erebos",
+        "Sheoldred's Edict",  # a modal "each opponent sacrifices" charm
+        "Tomb Blade",  # "unless that player sacrifices": the target's choice
+        "Witch-king, Bringer of Ruin",  # "defending player sacrifices"
+        "Labyrinth Raptor",
+        "Nicol Bolas, Planeswalker",  # "that player … then sacrifices"
+        "Undercity Plague",
+        "Liliana of the Veil",  # -6: target player's piles
+        "Michiko Konda, Truth Seeker",  # a source an opponent controls
     ],
 )
-def test_sacrifice_outlets_composite_cost_leaf(name):
-    """ADR-0038 W4 giants: a ``Sacrifice`` cost folded into a Composite
-    activation cost (mana + sacrifice) decorates as ONE opaque concept at
-    the top level — :func:`iter_cost_leaves` walks the Composite/OneOf
-    nesting to surface the individual Sacrifice leaf (CR 602.1a — a cost is
-    always paid by the activator, so no edict/controller read applies)."""
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
-
-
-def test_sacrifice_outlets_or_filter_controller_recurses():
-    """Boilerbilges Ripper's "you may sacrifice another creature OR
-    enchantment" is an ``Or`` filter at the target's top level; the
-    controller ``You`` tag lives on a SUB-arm, not the ``Or`` wrapper
-    itself. ADR-0038 W4 giants bugfix: the controller read now recurses
-    ``Or``/``And`` via :func:`~mtg_utils._card_ir.crosswalk.filter_controller`
-    (the OLD bare ``tag_of(target) == "Typed"`` gate always returned False
-    for a multi-type target, even when a sub-arm named ``You``)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Boilerbilges Ripper")
-
-
-def test_sacrifice_outlets_cast_additional_cost_text_idiom():
-    """ "As an additional cost to cast this spell, sacrifice a creature."
-    (Goremand, CR 601.2f) surfaces NO typed Sacrifice node anywhere in
-    phase's tree for a Spell ability (probed byte-for-byte: the ability's
-    own ``cost`` field is ``None`` — the mana cost lives outside
-    ``abilities`` entirely). A last-resort ``tree.oracle`` text idiom is
-    the ONLY available source (ADR-0038 W4 giants)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Goremand")
+def test_another_players_sacrifice_is_no_outlet(name):
+    """A sacrifice another player makes is an edict, not an outlet: a player
+    sacrifices only a permanent they control (CR 701.21a)."""
+    assert _OUTLET not in _idents(name)
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "Light 'Em Up",  # Casualty 2 (CR 702.153a)
-        "High Fae Negotiator",  # Bargain (CR 702.166a)
-    ],
-)
-def test_sacrifice_outlets_casualty_bargain_keyword(name):
-    """Casualty / Bargain are BOTH "As an additional cost to cast this
-    spell, you may sacrifice a <creature/artifact/enchantment/token>" (CR
-    702.153a / 702.166a) — phase's typed tree carries no node for either
-    keyword's cost at all, so the Scryfall keyword array is the only
-    structured source (:data:`_SWEEP_KEYWORD_LANES` row, ADR-0038 W4
-    giants)."""
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
-
-
-def test_sacrifice_outlets_mandatory_shed_last_voyage():
-    """MANDATORY SHED (recorded session adjudication, ADR-0038 W4 giants):
-    "When this Aura leaves the battlefield, sacrifice enchanted creature."
-    — Last Voyage of the _____'s sacrificed subject carries an
-    ``EnchantedBy`` predicate and NO ``controller`` tag; it is a forced
-    Aura-death consequence (CR 303.4b), not a discretionary outlet, and
-    must never fire ``sacrifice_outlets``."""
-    assert "sacrifice_outlets" not in _keys("Last Voyage of the _____")
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Sheoldred's Edict",  # modal "Each opponent sacrifices a ..." charm
-        "Tomb Blade",  # "unless THAT PLAYER sacrifices" damage-avoidance
-    ],
-)
-def test_sacrifice_outlets_shed_opponent_directed(name):
-    """A modal "each opponent sacrifices" charm (Sheoldred's Edict) and an
-    "unless that player sacrifices" damage-avoidance clause (Tomb Blade,
-    the alt-cost payer is the effect's TARGET, not this ability's
-    controller) are OPPONENT-directed, not you-sac outlets — the legacy
-    flat-parsed IR mis-scopes both to "any" and over-fires; this session
-    adjudicated the class a SHED (CR 701.21a)."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Tectonic Split",  # "sacrifice half the lands you control" (cast cost)
-        "Infernal Denizen",  # "sacrifice two Swamps" (Composite cost leaf)
-    ],
-)
-def test_sacrifice_outlets_land_only_excluded(name):
-    """A land-only sacrifice subject — whether the bare core type ``Land``
-    or an ALL-:data:`~mtg_utils._analysis._subtypes.LAND_SUBTYPES`
-    subtype list (Swamp, Mountain, ...) — stays ``land_sacrifice_makers``
-    territory (CR 701.21), never ``sacrifice_outlets``, across BOTH the
-    additional-cost-to-cast text idiom and the Composite cost-leaf arm
-    (ADR-0038 W4 giants)."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-def test_sacrifice_outlets_land_subtype_effect_arm_excluded():
-    """ADR-0038 W5 tails bugfix: a land-SUBTYPE-only ``Sacrifice`` EFFECT
-    ("sacrifice a Swamp" — Akuta, Born of Ash's upkeep trigger) previously
-    slipped past the effect arm's exclusion, which only tested the bare
-    core-type tuple ``("Land",)`` and never the CR 205.3i subtype
-    vocabulary (:data:`~mtg_utils._analysis._subtypes.LAND_SUBTYPES`)
-    the cost-leaf arm already read. Both arms now share ONE subject-presence
-    read (:func:`~mtg_utils._analysis.lanes._sac_subject_present`),
-    so a Swamp-only sacrifice stays ``land_sacrifice_makers`` territory here
-    too (CR 701.21a — a player may only sacrifice a permanent they control;
-    the LAND-subtype scoping is a lane boundary, not a rules distinction)."""
-    assert "sacrifice_outlets" not in _keys("Akuta, Born of Ash")
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Hardened Tactician",  # "{1}, Sacrifice a token: Draw a card."
-        "Rat King, Pale Piper",  # "{2}, Sacrifice a token: Draw a card."
-    ],
-)
-def test_sacrifice_outlets_token_predicate_cost_leaf(name):
-    """ADR-0038 W5 tails: a ``Token`` PREDICATE-only sacrifice subject
-    ("sacrifice a token") carries NO core type or subtype word —
-    :func:`~mtg_utils._card_ir.crosswalk.filter_core_types` /
-    :func:`~mtg_utils._card_ir.crosswalk.filter_subtypes` only read a
-    filter's ``type_filters``, never its ``properties`` predicate list
-    where phase tags ``Token`` — so it previously fell through the ``not
-    core and not sub`` empty-subject gate in the Composite cost-leaf walk.
-    A token IS a permanent (CR 111.1) and a cost is always paid by the
-    activator (CR 602.1a), so this is unambiguously a you-sac outlet."""
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
-
-
-def test_sacrifice_outlets_token_predicate_effect_arm():
-    """ADR-0038 W5 tails: the SAME ``Token``-predicate gap
-    (:func:`test_sacrifice_outlets_token_predicate_cost_leaf`) also hit the
-    EFFECT arm — Chitterspitter's "you may sacrifice a token" trigger
-    carries an explicit ``controller: You`` on a Token-predicate-only
-    filter; :func:`~mtg_utils._analysis.lanes._is_you_sac_subject`
-    now reads the shared :func:`~mtg_utils._analysis.lanes._sac_subject_present`
-    helper instead of the pre-flattened ``c.subject`` tuple, so this fires
-    too (CR 111.1, CR 701.21a)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Chitterspitter")
-
-
-def test_sacrifice_outlets_unset_controller_defaults_to_you():
-    """ADR-0038 W6 endgame — the DOMINANT residual class: a Sacrifice EFFECT
-    whose target carries NO ``controller`` tag at all now defaults to you
-    (CR 109.5 — "you"/"your" means an object's controller; Magic's
-    templating omits an explicit "you" subject on a bare imperative
-    addressed to the ability's own controller): Disciple of Bolas's
-    "sacrifice another creature" as it enters. Lord of the Pit's bare
-    imperative reads as yours too, but its upkeep trigger forces it at a time
-    you don't pick — the card's drawback, no outlet (the tuner's batch 12,
-    2026-11-02; ``_forced_sacrifice_unit``)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Disciple of Bolas")
-    assert ("sacrifice_outlets", "you", "") not in _idents("Lord of the Pit")
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Witch-king, Bringer of Ruin",  # "defending player sacrifices ..."
-        "Labyrinth Raptor",  # "defending player sacrifices ..."
-    ],
-)
-def test_sacrifice_outlets_unset_controller_other_actor_excluded(name):
-    """ADR-0038 W6 endgame: phase leaves the ``controller`` tag EQUALLY
-    unset for "defending player sacrifices a creature" as it does for a
-    genuine bare-imperative self-sac (see
-    :func:`test_sacrifice_outlets_unset_controller_defaults_to_you`) — a
-    naive unset-to-you default over-fires here. The clause-head
-    disambiguator (:func:`~mtg_utils._analysis.lanes.
-    _sac_effect_names_other_actor`) reads the owning ability's OWN
-    templated text and heads the sacrifice clause with "defending player,"
-    a non-controller actor (CR 701.21a — a player may only sacrifice a
-    permanent THEY control)."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Nicol Bolas, Planeswalker",  # "-9: ... discards ..., then sacrifices ..."
-        "Undercity Plague",  # "Target player loses..., discards..., sacrifices..."
-    ],
-)
-def test_sacrifice_outlets_unset_controller_compound_predicate_excluded(name):
-    """ADR-0038 W6 endgame: a compound predicate shares ONE subject across
-    several comma-joined verbs — "That player or that planeswalker's
-    controller discards seven cards, then sacrifices seven permanents"
-    (Nicol Bolas) and "Target player loses 1 life, discards a card, then
-    sacrifices a permanent" (Undercity Plague) both put real distance
-    between the actor and "sacrifices". A first-attempt proximity-window
-    probe missed both and over-fired; the clause-head test
-    (:func:`~mtg_utils._analysis.lanes._sac_effect_names_
-    other_actor`) correctly heads the WHOLE sentence, not just the words
-    immediately before "sacrifices" (CR 701.21a)."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-def test_sacrifice_outlets_granted_activated_cost():
-    """ADR-0038 W6 endgame: Lunarch Mantle's Aura grants an enchanted
-    creature "Sacrifice a permanent: This creature gains flying" — a
-    GRANTED activated ability whose OWN cost carries a non-land Sacrifice
-    leaf. A COST is always paid by the ACTIVATOR (CR 602.1a); for a granted
-    ability that's whoever controls the recipient permanent, which deck-
-    signal purposes treat as "you" (a beneficial Aura is overwhelmingly
-    attached to your own creature)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Lunarch Mantle")
-
-
-def test_sacrifice_outlets_ward_cost_excluded():
-    """ADR-0038 W6 endgame: Mishra, Tamer of Mak Fawa's granted "Ward—
-    Sacrifice a permanent" is a Ward cost — phase's ``tag_of`` collapses
-    ``T_Ward__Sacrifice`` to the SAME ``"Sacrifice"`` string as a regular
-    cost leaf, but a Ward cost is paid by the OPPONENT who targeted the
-    warded permanent (CR 702.21a: "counter that spell or ability unless
-    THAT PLAYER pays [cost]"), never the ability's own controller — the
-    granted-cost descent excludes it by CLASS NAME, not tag."""
-    assert "sacrifice_outlets" not in _keys("Mishra, Tamer of Mak Fawa")
-
-
-# ── ADR-0039 W7: the ParentTargetController you-outlet split ──────────────
-# CR 701.21a (sacrifice), CR 109.5 ("you"/"your" = an object's controller).
-# ``_sac_ptc_you_eligible`` (crosswalk_signals.py): a Sacrifice effect whose
-# subject's controller is ``ParentTargetController`` fires "you" when the
-# referenced parent is genuinely AMBIGUOUS (an unrestricted trigger subject
-# — "a creature enters", "a source deals damage to this creature", "for
-# each creature") and stays excluded when the SAME unit anchors the parent
-# to an explicit non-you actor (a targeted player, an opponent-restricted
-# trigger source, or a targeted-player reference locked inside an opaque
-# Unimplemented node).
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Funeral March",  # Aura: "its controller sacrifices a creature"
+        "Funeral March",  # "its controller sacrifices a creature of their choice"
         "Tainted Aether",  # "a creature enters, its controller sacrifices"
         "Phyrexian Obliterator",  # "that source's controller sacrifices"
         "Fade Away",  # "for each creature, its controller sacrifices"
         "Maarika, Brutal Gladiator",  # "that creature's controller sacrifices"
-        "Strangling Grasp",  # enchanted permanent's controller (Vengeful Strangler)
+        "Strangling Grasp",  # the enchanted permanent's controller
     ],
 )
-def test_sacrifice_outlets_parent_target_controller_ambiguous_fires(name):
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
+def test_a_sacrifice_either_player_makes_is_no_outlet(name):
+    """ "Its controller sacrifices" over an object either player can control is
+    a sacrifice of either side's (``whose == "either"``): it stays with the
+    edicts, and is no outlet. The old lane read these as yours (its W7
+    ``ParentTargetController`` split); the label reads the rules."""
+    assert _OUTLET not in _idents(name)
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "Liliana of the Veil",  # -6: "target player controls" (Unimplemented residue)
-        "Michiko Konda, Truth Seeker",  # valid_source controller=Opponent
-    ],
-)
-def test_sacrifice_outlets_parent_target_controller_other_actor_excluded(name):
-    """Liliana's -6 locks "target player" inside an opaque Unimplemented
-    node's description (no structured ``TargetPlayer`` controller tag
-    survives anywhere in the unit — caught by the Unimplemented-residue
-    other-actor scan); Michiko's trigger is restricted to a source "an
-    opponent controls" (``valid_source: Typed(controller='Opponent')``) —
-    the referenced parent can never be you."""
-    assert "sacrifice_outlets" not in _keys(name)
-
-
-# ── ADR-0039 W7: Exploit keyword → sacrifice_outlets ───────────────────────
-def test_sacrifice_outlets_exploit_keyword():
-    """Silumgar Scavenger's Exploit reminder text ("When this creature
-    enters, you may sacrifice a creature.") sits entirely inside stripped
-    parens, so no "sacrifice" word survives ANY oracle-text idiom, and
-    phase carries no typed Sacrifice node for the keyword's own cost
-    either. The printed Scryfall "Exploit" keyword is the only structured
-    source (CR 702.110a) — mirrors legacy's unconditional keyword-array
-    read, the same channel Casualty/Bargain already use."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Silumgar Scavenger")
-
-
-# ── ADR-0039 W7: created-token Devour (structural, not a bridge) ──────────
-def test_sacrifice_outlets_created_token_devour():
-    """Dragon Broodmother's "create a 1/1 ... Dragon creature token with
-    flying and devour 2" decorates Devour as a typed
-    ``MirrorVariant(key='Devour')`` on the created ``Token`` effect's OWN
-    ``keywords`` list — a genuine structural read (CR 702.82a, CR 602.1a:
-    a cost is paid by the token's own controller, "you" for a token you
-    create), not a text idiom."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Dragon Broodmother")
-
-
-# ── ADR-0039 W7: ledgered bridges (bridge_ledger.py; convergence coverage
-# lives in test_bridge_ledger.py — these are membership pins only) ────────
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Salvage Titan",  # "sacrifice three artifacts rather than pay..."
-        "Flare of Fortitude",  # "sacrifice a nontoken white creature rather..."
-        "Delraich",  # "sacrifice three black creatures rather than pay..."
-    ],
-)
-def test_sacrifice_outlets_bridge_alt_cost_pitch(name):
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Dread Return",  # "Flashback—Sacrifice three creatures."
-        "Cabal Therapy",  # "Flashback—Sacrifice a creature."
+        "Ashnod's Altar",  # an activation cost
+        "Siege-Gang Commander",  # "{1}{R}, Sacrifice a Goblin:"
+        "Vampiric Rites",
+        "Boilerbilges Ripper",  # "another creature or enchantment"
+        "Hardened Tactician",  # "Sacrifice a token: Draw a card."
+        "Rat King, Pale Piper",
+        "Chitterspitter",  # "you may sacrifice a token" (an upkeep trigger)
+        "Disciple of Bolas",  # "sacrifice another creature" as it enters
+        "Lunarch Mantle",  # "Sacrifice a permanent:" in the ability it hands out
+        "Goremand",  # "As an additional cost to cast this spell" (CR 601.2f)
+        "Salvage Titan",  # an alternative cost (CR 118.9)
+        "Flare of Fortitude",
+        "Delraich",
+        "Dread Return",  # "Flashback—Sacrifice three creatures." (CR 702.34a)
+        "Cabal Therapy",
         "Gift of Doom",  # "Morph—Sacrifice another creature."
+        "Mycoloth",  # devour (CR 702.82a)
+        "Thromok the Insatiable",  # a devour phase leaves unparsed
+        "Dragon Broodmother",  # devour on a token it makes
+        "Dracoplasm",  # "As this creature enters, sacrifice any number"
+        "Silumgar Scavenger",  # exploit (CR 702.110a)
+        "Light 'Em Up",  # casualty (CR 702.153a)
+        "High Fae Negotiator",  # bargain (CR 702.166a)
+        "Anhelo, the Painter",  # casualty handed to your spells
+        "Silverquill, the Disputant",
+        "Ob Nixilis of the Black Oath",  # the emblem's "Sacrifice a creature:"
     ],
 )
-def test_sacrifice_outlets_bridge_keyword_cost(name):
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
+def test_a_sacrifice_of_yours_is_an_outlet(name):
+    assert _OUTLET in _idents(name)
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "Anhelo, the Painter",  # "the first ... spell ... has casualty 2"
-        "Silverquill, the Disputant",  # "Each instant and sorcery spell ... has casualty 1"
+        # "At the beginning of your upkeep, sacrifice a creature other than this
+        # creature": the old lane called it a drawback; the strict reading
+        # counts it (the impact number weighs it).
+        "Lord of the Pit",
+        # "When this Aura leaves the battlefield, sacrifice enchanted
+        # creature": a creature you control (CR 701.21a).
+        "Last Voyage of the _____",
     ],
 )
-def test_sacrifice_outlets_bridge_casualty_granted(name):
-    assert ("sacrifice_outlets", "you", "") in _idents(name)
+def test_a_sacrifice_forced_on_you_is_an_outlet(name):
+    assert _OUTLET in _idents(name)
 
 
-def test_sacrifice_outlets_bridge_devour_unimplemented():
-    """Thromok the Insatiable's own Devour parks as an Unimplemented
-    residue ("Devour X, where X is the number of creatures devoured this
-    way") rather than a typed keyword entry (contrast Dragon Broodmother's
-    CREATED-TOKEN Devour, a genuine structural read)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Thromok the Insatiable")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Tectonic Split",  # "sacrifice half the lands you control"
+        "Infernal Denizen",  # "sacrifice two Swamps"
+        "Akuta, Born of Ash",  # "sacrifice a Swamp"
+    ],
+)
+def test_a_land_sacrifice_is_no_outlet(name):
+    """Lands alone are ``land_sacrifice_makers``' (the label's own decision,
+    CR 205.3i's land subtypes naming lands)."""
+    assert _OUTLET not in _idents(name)
 
 
-def test_sacrifice_outlets_bridge_etb_self_sac_unimplemented():
-    """Dracoplasm's written-out (un-keyworded) self-sac ETB ("As this
-    creature enters, sacrifice any number of creatures...") parks as an
-    Unimplemented residue."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Dracoplasm")
+def test_a_ward_cost_is_no_outlet():
+    """Mishra, Tamer of Mak Fawa's "Ward—Sacrifice a permanent" is paid by the
+    player who targets (CR 702.21a)."""
+    assert _OUTLET not in _idents("Mishra, Tamer of Mak Fawa")
 
 
-def test_sacrifice_outlets_bridge_emblem_activated_cost():
-    """Ob Nixilis of the Black Oath's -8 emblem grants "{1}{B}, Sacrifice a
-    creature: ..." — the emblem's OWN granted activated ability's cost
-    parks entirely inside an opaque ``CreateEmblem.statics`` description
-    string (CR 602.1a — a cost is paid by the activator)."""
-    assert ("sacrifice_outlets", "you", "") in _idents("Ob Nixilis of the Black Oath")
+@pytest.mark.parametrize(
+    ("name", "outlet", "payoff"),
+    [
+        ("Ashnod's Altar", True, False),  # the outlet
+        # "Whenever a player sacrifices a creature": a payoff yours set off
+        ("Mortician Beetle", False, True),
+        # both: an upkeep sacrifice and "Whenever you sacrifice a creature"
+        ("Smothering Abomination", True, True),
+        ("Diabolic Edict", False, False),  # an edict
+        # "Whenever an opponent sacrifices a creature": an edict payoff
+        ("Malik, Grim Manipulator", False, False),
+    ],
+)
+def test_sacrifice_outlets_and_payoffs_split(name, outlet, payoff):
+    """The one mixed key split on 2026-11-28: a card that makes you sacrifice
+    is an outlet, a trigger waiting for your sacrifice a payoff
+    (``links.labels.pays_off_your_sacrifice``)."""
+    idents = _idents(name)
+    assert (_OUTLET in idents, _PAYOFF in idents) == (outlet, payoff)
 
 
 def test_death_matters_not_fired_by_noncreature_arrival():
@@ -19287,7 +19052,7 @@ def test_a_tracked_set_keep_is_a_keep_n_wrath(name):
 def test_granted_casualty_is_a_sacrifice_outlet():
     # "Each instant and sorcery spell you cast has casualty 1": a
     # ``CastWithKeyword{Casualty 1}`` static (CR 702.153a: you sacrifice as you
-    # cast)
+    # cast), read by the links as a sacrifice the card hands out
     from mtg_utils._analysis.lanes.board_and_ramp import _sacrifice_outlets
 
     for name in ("Anhelo, the Painter", "Silverquill, the Disputant"):

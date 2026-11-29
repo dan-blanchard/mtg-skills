@@ -341,6 +341,7 @@ _REAL_CASES: dict[str, str] = {
     "ring_matters": "Faramir, Field Commander",
     "ring_tempters": "Boromir, Warden of the Tower",
     "sacrifice_outlets": "Disciple of Bolas",
+    "sacrifice_payoffs": "Mayhem Devil",
     "sacrifice_protection": "Sigarda, Host of Herons",
     "saddle_matters": "Guidelight Matrix",
     "saga_matters": "Keldon Warcaller",

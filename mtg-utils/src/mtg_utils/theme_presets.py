@@ -2895,40 +2895,15 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
         ),
         should_not_match=("Lightning Bolt", "Anointed Procession", "Intangible Virtue"),
     ),
-    # Sacrifice outlet / payoff (task #83 structural-view conversion). The
-    # crosswalk `sacrifice_outlets` signal (see
-    # `_analysis.lanes._sacrifice_outlets`) is DELIBERATELY
-    # broader than the old "sacrifice X: <effect>" regex: it is the
-    # concept's own true scope — a repeatable activated-cost outlet
-    # (Viscera Seer, Ashnod's Altar), a ONE-SHOT outlet (an alt-cost pitch
-    # — Salvage Titan, Anchor to Reality; an ETB "sacrifice any number" —
-    # Angelic Aberration; Devour/Exploit/Casualty/Bargain), a GRANTED
-    # outlet (Lunarch Mantle), OR a sacrifice PAYOFF (a `sacrificed`/
-    # `exploited` trigger with no outlet of its own — Cabal Therapist,
-    # Blood Artist-style death-payoff cousins) — CR 701.21. A random
-    # 25-card sample of the ~875 corpus cards this view gains over the old
-    # regex (session adjudication) confirmed every one is genuinely
-    # sacrifice-related (one-shot/alt-cost/granted outlets or payoffs),
-    # not noise the regex correctly excluded — the regex's narrower
-    # "repeatable, colon-suffixed cost" phrasing was UNDER-catching this
-    # whole family, not over-catching a different one.
-    #
-    # DEFERRED single-card gap (not fixed here — a lane change needs the
-    # full corpus-diff + CR-citation bar, out of scope for a view
-    # conversion): Rakdos Riteknife (equipment) grants its wielder
-    # "{T}, Sacrifice a creature: Put a blood counter…" bundled into ONE
-    # static ability alongside a dynamic +1/+0 pump ("Equipped creature
-    # gets +1/+0 for each blood counter … and has '…'"). phase-rs parses
-    # that combined static ability as a bare `AddDynamicPower`
-    # modification with NO `GrantAbility` node for the quoted granted
-    # ability at all (verified via `_ir_lookup.trees_for` — the granted
-    # activated ability's text is dropped from the typed tree entirely),
-    # so `_sac_outlet_granted_cost`'s `GrantAbility` walk has nothing to
-    # find. This is a phase-rs parse gap on the "buff + grant" combined
-    # idiom, not a crosswalk-lane bug; the old regex caught it via the
-    # mid-sentence ", sacrifice a creature:" text this view can't yet
-    # reach structurally. One card of 303 (recall 0.997) — the view is
-    # still correct to ship; this card is the residual tail.
+    # Sacrifice outlet: the `sacrifice_outlets` signal, the sacrifice-outlet label
+    # over the derived links (``links.labels.makes_you_sacrifice``, ADR-0070) — a
+    # card whose own text makes you sacrifice another permanent of yours (CR
+    # 701.21a): a repeatable activated-cost outlet (Viscera Seer, Ashnod's Altar),
+    # a one-shot one (Bone Splinters' additional cost, Salvage Titan's alternative
+    # cost, exploit, devour, casualty), a sacrifice a trigger forces on you (Lord
+    # of the Pit), or one in an ability the card hands out (Lunarch Mantle). A
+    # payoff for the sacrifice is the `sacrifice-payoff` preset (the mixed key
+    # split on 2026-11-28).
     #
     # A creature that sacrifices only itself as a cost (Sakura-Tribe Elder, Spore
     # Frog: ``sacrifice_outlets|you|self``) matches too: a sacrifice you make,
@@ -2936,11 +2911,10 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
     Preset(
         name="sacrifice-outlet",
         description=(
-            "Has a sacrifice outlet (repeatable activated, one-shot "
-            "alt-cost, granted, or ETB) OR triggers on a sacrifice you "
-            "make (sacrifice PAYOFF) — CR 701.21. Broader than the old "
-            "'repeatable activated cost' regex; see the crosswalk "
-            "conversion note above."
+            "Makes you sacrifice another permanent of yours — a repeatable "
+            "activated outlet, a spell's additional or alternative cost, a "
+            "keyword (exploit, devour, casualty), a forced or granted sacrifice "
+            "— or a creature that sacrifices itself (CR 701.21a)."
         ),
         signal_keys=("sacrifice_outlets",),
         should_match=("Viscera Seer", "Ashnod's Altar"),
@@ -2949,6 +2923,27 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Llanowar Elves",
             "Diabolic Edict",
             "Fleshbag Marauder",
+            "Mayhem Devil",
+        ),
+    ),
+    # Sacrifice payoff: the `sacrifice_payoffs` signal, a trigger waiting for a
+    # sacrifice of yours (``links.labels.pays_off_your_sacrifice``) — "Whenever
+    # you sacrifice another permanent" (Gixian Infiltrator), any player's (Mayhem
+    # Devil), exploit's "when this creature exploits a creature" (CR 702.110b).
+    # One watching only an opponent's sacrifice (Malik, Grim Manipulator) rewards
+    # edicts instead.
+    Preset(
+        name="sacrifice-payoff",
+        description=(
+            'Triggers on a sacrifice you make ("Whenever you sacrifice …") — '
+            "the reward side of the sacrifice theme (CR 701.21a)."
+        ),
+        signal_keys=("sacrifice_payoffs",),
+        should_match=("Mayhem Devil", "Gixian Infiltrator"),
+        should_not_match=(
+            "Viscera Seer",
+            "Lightning Bolt",
+            "Malik, Grim Manipulator",
         ),
     ),
     # Burn: direct damage to creature or player (task #83 structural-view

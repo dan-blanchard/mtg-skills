@@ -49,6 +49,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     list_field,
+    memo_on,
     negative_pt_field,
     or_arms,
     pt_mod_signs,
@@ -538,6 +539,12 @@ RECOVERED_ROUTES: dict[str, str] = {
     "fight": "fight",
 }
 
+#: The wait events a sacrifice alone feeds: "Whenever you sacrifice …" and
+#: exploit's "when this creature exploits a creature" (CR 702.110b: it exploits
+#: a creature "when the controller of the exploit ability sacrifices a creature
+#: as that ability resolves").
+SACRIFICE_EVENTS: frozenset[str] = frozenset({"sacrificed", "exploited"})
+
 #: The zone change a death is (CR 700.4), as ``reads.trigger_zone_changes`` spells it.
 _DIES: tuple[str, str] = ("Battlefield", "Graveyard")
 
@@ -879,7 +886,8 @@ def _link(
     if route == "shrink" and not _shrinks(tag, node):
         return None
     target = getattr(node, "sacrifice_filter", None) or getattr(node, "target", None)
-    if unit is not None and tag_of(target) in _IT:
+    an_it = unit is not None and tag_of(target) in _IT
+    if an_it:
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
         # (Burning Cloak): the object the "it" names, where the chain says.
         target = named_object(unit, node) or target
@@ -949,6 +957,10 @@ def _link(
         whose = "self"
     elif route == "sacrifice":
         whose = "yours" if role == "cost" else sacrificing_side(unit, node)
+        if whose == "yours" and unit is not None and an_it:
+            whose = _sacrificed_it_side(
+                unit, node, target, cnode.sacrificed_it if cnode else ""
+            )
     elif route == "fight":
         whose = "either"  # both creatures are dealt damage (CR 701.14a)
     else:
@@ -1010,6 +1022,32 @@ def _trigger_object_is_creature(
     if tag_of(watched) in _FILTERS:
         return filter_can_name_creature(watched, self_is_creature=False)
     return None
+
+
+def _sacrificed_it_side(
+    unit: AbilityUnit, node: TypedMirrorNode, target: object, reading: str
+) -> str:
+    """Whose permanent a sacrificed "it" is, where the ability's structure
+    names nobody who sacrifices (``sacrificing_side`` reads the ones it
+    names). Phase writes three texts as this one node, and the recovery stage
+    marks which (``ConceptNode.sacrificed_it``, ``reading`` here):
+
+    * ``"controller"`` — the object's controller is told to sacrifice it, so
+      the side is the named object's: either player's for "Target artifact
+      creature's controller sacrifices it" (Arcum Dagsson), another player's
+      for the creature in combat with the card (Basalt Golem);
+    * ``"card"`` — the text names the card itself (Heart Wolf's "sacrifice
+      this creature", bound by phase to the ability's target);
+    * ``""`` — you are told to sacrifice it ("Sacrifice it at the beginning of
+      the next end step" — Slave of Bolas), and a player sacrifices only a
+      permanent they control (CR 701.21a), so it is yours or nothing."""
+    if reading == "card":
+        return "self"
+    if reading != "controller":
+        return "yours"
+    if tag_of(target) in _FILTERS:
+        return _side(filter_controller(target, unit), "either")
+    return "theirs" if _it_side(unit, node, target) == "theirs" else "either"
 
 
 def _it_side(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) -> str:
@@ -1644,7 +1682,7 @@ def unit_death_waits(tree: ConceptTree, unit: AbilityUnit) -> list[DeathWait]:
         == _DIES
     ):
         valids, event = [getattr(trig, "valid_card", None)], "dies"
-    elif event in ("sacrificed", "exploited"):
+    elif event in SACRIFICE_EVENTS:
         valids = [getattr(trig, "valid_card", None)]
     else:
         return []
@@ -1771,7 +1809,7 @@ def feeds(link: DeathLink, wait: DeathWait) -> bool:
     """Can this link make the creature that wait watches die? ``yours`` /
     ``theirs`` are read from one player's seat: the card with the link and the
     card with the wait are in the same deck."""
-    if wait.event in ("sacrificed", "exploited") and link.route != "sacrifice":
+    if wait.event in SACRIFICE_EVENTS and link.route != "sacrifice":
         # A sacrifice is its own act, its controller moving the permanent (CR
         # 701.21a); destruction comes only from a "destroy" effect or the
         # lethal-damage and deathtouch state-based actions (CR 701.8b).
@@ -1803,13 +1841,16 @@ def card_death_waits(card: dict) -> tuple[DeathWait, ...]:
     return tuple(wait for tree in trees_for(dict(card)) for wait in death_waits(tree))
 
 
-def leave_links(tree: ConceptTree) -> list[DeathLink]:
+def leave_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
     """Every way the card's own text can make a permanent leave the battlefield:
     the death links, and every destroy, sacrifice, exile, return to hand and
     tuck of a permanent of any type. Each says what the permanent has to be
     (``types``, ``creature``), where it goes (``to``) and whether it comes back
-    (``back``)."""
-    return death_links(tree, leaves=True)
+    (``back``). Walked once a tree (``reads.memo_on``): the card read, the
+    lanes that are views over the links and the ledger share it."""
+    return memo_on(
+        tree, "_xw_leave_links", lambda t: tuple(death_links(t, leaves=True))
+    )
 
 
 @card_read("leave_links")

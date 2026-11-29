@@ -499,3 +499,32 @@ def test_class_cost_reduction_grammar(text, reduces):
     from mtg_utils._card_ir.clause_grammar import class_cost_reduction
 
     assert class_cost_reduction(text) is reduces
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Target artifact creature's controller sacrifices it."
+        "Arcum Dagsson",
+        # "… Sacrifice it at the beginning of the next end step."
+        "Slave of Bolas",
+        # "When that creature leaves the battlefield this turn, sacrifice
+        # this creature."
+        "Heart Wolf",
+    ],
+)
+def test_sacrificed_it_mark_canary(name):
+    """Phase types "its controller sacrifices it", "sacrifice it" and a
+    "sacrifice this creature" it binds to the ability's target as one node, a
+    ``Sacrifice`` of ``ParentTarget`` with nobody named. The recovery stage
+    marks which the text says (``ConceptNode.sacrificed_it``, read by the
+    links). Fails once phase names who sacrifices, or binds the card: then
+    read that and drop the mark's case."""
+    raw = _raw_effects(name, "Sacrifice")
+    assert raw, f"sacrificed-it mark: RETIRE-READY — {name} has no Sacrifice effect"
+    assert all(
+        (e.get("target") or {}).get("type") == "ParentTarget"
+        and set(e) <= {"type", "target", "count"}
+        for e in raw
+    ), f"sacrificed-it mark: RETIRE-READY — phase types {name}'s sacrifice anew"

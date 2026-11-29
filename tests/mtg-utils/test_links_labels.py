@@ -6,12 +6,17 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
+    card_outlet_links,
     is_removal,
+    is_sacrifice_outlet,
     is_sweep,
     removal_links,
+    sacrifice_payoff_waits,
 )
-from mtg_utils.testkit import test_card
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card, test_signals
 
 
 @pytest.mark.parametrize(
@@ -75,3 +80,113 @@ def test_a_removal_link_that_reaches_all_is_a_sweep(name):
 @pytest.mark.parametrize("name", ["Doom Blade", "Lightning Bolt", "Cruel Edict"])
 def test_removal_of_one_permanent_is_no_sweep(name):
     assert not is_sweep(test_card(name))
+
+
+@pytest.mark.parametrize(
+    ("name", "verb"),
+    [
+        ("Viscera Seer", "Sacrifice"),  # "Sacrifice a creature: Scry 1."
+        ("Lord of the Pit", "Sacrifice"),  # an upkeep sacrifice forced on you
+        ("Slave of Bolas", "Sacrifice"),  # the borrowed creature, at end step
+        ("It of the Horrid Swarm", "Emerge"),  # CR 702.119a
+        ("Patron of the Kitsune", "Offering"),  # CR 702.48a
+        ("Silumgar Scavenger", "Exploit"),  # CR 702.110a
+        ("Anhelo, the Painter", "Casualty"),  # handed to your spells
+    ],
+)
+def test_a_sacrifice_of_another_permanent_of_yours_is_an_outlet(name, verb):
+    """The sacrifice-outlet label (CR 701.21a): another permanent of yours, by
+    whatever the card's own text says — a cost, an effect, a keyword."""
+    assert verb in {link.verb for link in card_outlet_links(test_card(name))}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Diabolic Edict",  # another player's
+        "Fleshbag Marauder",  # each player's: either side
+        "Sakura-Tribe Elder",  # only itself (its own ``self`` subject)
+        "Tectonic Split",  # lands alone
+        "Mayhem Devil",  # a payoff, no sacrifice of its own
+    ],
+)
+def test_a_sacrifice_that_is_not_yours_to_choose_is_no_outlet(name):
+    assert not is_sacrifice_outlet(test_card(name))
+
+
+@pytest.mark.parametrize(
+    ("name", "payoff"),
+    [
+        ("Gixian Infiltrator", True),  # "Whenever you sacrifice another permanent"
+        ("Mayhem Devil", True),  # "Whenever a player sacrifices a permanent"
+        ("Malik, Grim Manipulator", False),  # an opponent's: an edict payoff
+        ("Viscera Seer", False),  # an outlet, no wait
+    ],
+)
+def test_a_wait_for_your_sacrifice_is_a_payoff(name, payoff):
+    test_signals(name)  # seeds the snapshot's trees (CI-safe)
+    waits = [
+        wait
+        for tree in trees_for(test_card(name))
+        for wait in sacrifice_payoff_waits(tree)
+    ]
+    assert bool(waits) is payoff
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Target artifact creature's controller sacrifices it."
+        "Arcum Dagsson",
+        # "Target creature's controller sacrifices it, then creates X 1/1 …"
+        "Mercy Killing",
+        # "… choose target creature that player controls. The player
+        # sacrifices that creature."
+        "Ashling, the Extinguisher",
+        # "… that creature's controller sacrifices it at end of combat."
+        "Basalt Golem",
+    ],
+)
+def test_a_sacrifice_its_controller_makes_is_no_outlet(name):
+    """Where the text tells the object's controller to sacrifice it, the
+    sacrifice is theirs, whoever that is: an edict, not a sacrifice of
+    yours."""
+    assert not card_outlet_links(test_card(name))
+    assert any(
+        link.route == "sacrifice" and link.whose in ("either", "theirs")
+        for link in card_leave_links(test_card(name))
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Gain control of target creature. … Sacrifice it at the beginning
+        # of the next end step."
+        "Slave of Bolas",
+        # "Put target creature card from an opponent's graveyard onto the
+        # battlefield under your control. … Sacrifice it …"
+        "Macabre Mockery",
+    ],
+)
+def test_a_sacrifice_you_are_told_to_make_is_an_outlet(name):
+    """ "Sacrifice it" tells you to: a player sacrifices only a permanent they
+    control (CR 701.21a), so the link is yours and never another player's."""
+    links = [
+        link for link in card_leave_links(test_card(name)) if link.route == "sacrifice"
+    ]
+    assert {link.whose for link in links} == {"yours"}
+    assert card_outlet_links(test_card(name))
+
+
+@pytest.mark.parametrize("name", ["Heart Wolf", "Kjeldoran Guard"])
+def test_a_sacrifice_of_the_card_phase_bound_to_the_target_is_the_cards(name):
+    """ "When that creature leaves the battlefield this turn, sacrifice this
+    creature": phase binds the sacrifice to the targeted creature, and the
+    text names the card. No outlet, and no removal."""
+    links = [
+        link for link in card_leave_links(test_card(name)) if link.route == "sacrifice"
+    ]
+    assert {link.whose for link in links} == {"self"}
+    assert not card_outlet_links(test_card(name))
+    assert not removal_links(test_card(name))

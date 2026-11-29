@@ -1409,6 +1409,7 @@ archetype-audit <deck.json> <deck.hydrated.json> \
     --include-commanders \
     --preset tokens \
     --preset sacrifice-outlet \
+    --preset sacrifice-payoff \
     --preset reanimate \
     --min-density 8 --warn-density 10 \
     --show-matches

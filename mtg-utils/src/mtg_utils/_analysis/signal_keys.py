@@ -170,6 +170,17 @@ STEP_TRIGGER_KEYS: Final = {
     "extra_end_step": "end_step_triggers",
 }
 
+# The two halves of the sacrifice theme (ADR-0070; Dan's decision, 2026-11-28),
+# one mixed key until then. Both are views over the derived links
+# (``links.labels``), the strict reading of the card's own text.
+#: A card that makes you sacrifice another permanent of yours (CR 701.21a): an
+#: outlet — Viscera Seer, Bone Splinters, exploit, Lord of the Pit's upkeep.
+#: Subject ``self`` is a creature that sacrifices only itself (Sakura-Tribe Elder).
+SACRIFICE_OUTLETS: Final = "sacrifice_outlets"
+#: A card whose trigger waits for a sacrifice of yours: a payoff — Mayhem Devil,
+#: Gixian Infiltrator, exploit's "when this creature exploits a creature".
+SACRIFICE_PAYOFFS: Final = "sacrifice_payoffs"
+
 # The creature-boost signals (ADR-0065; Dan's rulings, 2026-11-25).
 #: A creature raising its OWN power or toughness: subject "" for a triggered or
 #: perpetual effect on itself (prowess, bushido, Glaze Fiend), ``activated`` for
@@ -277,7 +288,7 @@ SUBJECT_ROLES: Final[Mapping[tuple[str, str], SubjectRole]] = MappingProxyType(
         # an edict on a targeted player (Diabolic Edict): the crime it commits
         ("edict_makers", "target"): SubjectRole.DOER,
         # a creature that sacrifices itself (Sakura-Tribe Elder): loop fuel
-        ("sacrifice_outlets", "self"): SubjectRole.DOER,
+        (SACRIFICE_OUTLETS, "self"): SubjectRole.DOER,
         # ── page-only doers: a theme's page counts them, no avenue opens. A
         # reanimation spell or a bounce-your-own creature re-delivers a self-ETB
         # card (the ``self_etb_payload`` page) without being a recast engine itself,

@@ -70,7 +70,10 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
         # choice an edict forces); see `_keep_n_wrath`'s docstring.
         "keep_n_wrath",
         "landfall",
+        # the sacrifice outlets (makers) and the sacrifice payoffs (waits): one
+        # key until 2026-11-28, split when the outlet lane became a label (ADR-0070)
         "sacrifice_outlets",
+        "sacrifice_payoffs",
         "lifegain_matters",
         "blink_flicker",
         "tokens_matter",
@@ -1580,35 +1583,13 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # granted-ability-body Unimplemented; ramp_dropped_add_mana_clause
 # — a 24-card name-keyed enumeration, each CR-verified this session
 # against legacy's own independent classification).
-# sacrifice_outlets PROMOTED (ADR-0039 W7, 2026-07-11) — landfall
-# rule met: live_only 191 -> 166, and every remaining live_only
-# card is a TESTED adjudicated shed (land_sacrifice_makers
-# territory, the Grave-Pact edict-mislabel class, bare-self/
-# subject-dropped, TargetPlayer/ScopedPlayer edicts, "any player"
-# ambiguity — a corpus-wide predicate scan over ALL 166 confirmed
-# zero unaccounted-for exclusions). Three closers: (1) the
-# ``ParentTargetController`` you-outlet split
-# (:func:`_sac_ptc_you_eligible` — 6 cards: Funeral March, Tainted
-# Aether, Phyrexian Obliterator, Fade Away, Maarika Brutal
-# Gladiator, Vengeful Strangler // Strangling Grasp; corpus-
-# verified against all 16 commander-legal ParentTargetController
-# Sacrifice-effect hits, the prior W6 deferral resolved rather
-# than re-litigated blind); (2) two real structural reads — the
-# Exploit keyword joining the Casualty/Bargain
-# :data:`_SWEEP_KEYWORD_LANES` row (Silumgar Scavenger) and a
-# created-token Devour read (:func:`_has_created_token_devour` —
-# Dragon Broodmother's typed ``MirrorVariant(key='Devour')`` on
-# the Token effect's own keywords list); (3) the granted-casualty
-# ``CastWithKeyword`` static read, and one ADR-0039 ledgered bridge for the
-# residual NO-typed-Sacrifice-node bucket (bridge_ledger.py:
-# ``sac_emblem_activated_cost``). ADR-0039 task #82 grammar sprint
-# graduated the other three OFF the ledger onto typed
-# ``tree_synthesis`` marker-node reads (``sac_alt_cost_pitch`` /
-# ``sac_keyword_cost`` / ``sac_etb_self_sac_unimplemented``), and
-# Devour on the card's own body joined the Scryfall-keyword sweep
-# alongside Casualty/Bargain/Exploit (formerly
-# ``sac_devour_unimplemented``). See :func:`_sacrifice_outlets`'s
-# own docstring for the full arm history.
+# sacrifice_outlets PROMOTED (ADR-0039 W7, 2026-07-11); since 2026-11-29 it is
+# the sacrifice-outlet label over the derived links (ADR-0070,
+# ``links.labels.makes_you_sacrifice``), its hand-written arms deleted, and
+# its payoff half the ``sacrifice_payoffs`` key. Two ledgered bridges keep the
+# cards the label cannot read (bridge_ledger.py: Plumb the Forbidden's untyped
+# sacrifice, Start // Finish's missing face). See
+# ``~/mtg/tuner-work/cause-graph/families/outlet-differences.md`` for the census.
 # target_player_draws PROMOTED (ADR-0039 W7, 2026-07-12) —
 # landfall rule met: 183 both / 70 live_only -> 0 genuine gaps.
 # One real structural gain, a buried-grant Draw descent (Thief of

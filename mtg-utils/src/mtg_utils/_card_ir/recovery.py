@@ -47,6 +47,7 @@ from mtg_utils._card_ir.clause_grammar import (
     population_effects,
     replacement_sentences,
     replacement_token,
+    sacrificed_it_reading,
     scan_clause,
     static_token,
     trigger_condition_end,
@@ -1924,6 +1925,30 @@ def mark_populations(
     return tuple(out) if changed else effects
 
 
+def mark_sacrificed_its(
+    effects: tuple[ConceptNode, ...], description: str
+) -> tuple[ConceptNode, ...]:
+    """``effects`` with the one sacrifice of an "it" marked by what the
+    ability's own text says of it (``ConceptNode.sacrificed_it``,
+    ``clause_grammar.sacrificed_it_reading``). Phase types "Target creature's
+    controller sacrifices it" (Mercy Killing), "Sacrifice it at the beginning
+    of the next end step" (Slave of Bolas) and a "sacrifice this creature" it
+    binds to the target (Heart Wolf) as the same node, so only the text tells
+    who sacrifices what. The node is left as phase wrote it."""
+    its = [
+        c
+        for c in effects
+        if tag_of(c.node) == "Sacrifice"
+        and tag_of(getattr(c.node, "target", None)) == "ParentTarget"
+    ]
+    reading = sacrificed_it_reading(description) if len(its) == 1 else ""
+    if not reading:
+        return effects
+    return tuple(
+        replace(c, sacrificed_it=reading) if c is its[0] else c for c in effects
+    )
+
+
 def _unit_descriptions(tree: ConceptTree) -> dict[int, str]:
     """id(unit) → its own text: the unit's ``description``, or — for a modal
     spell whose modes phase writes as description-less abilities — the card's
@@ -1977,14 +2002,17 @@ def apply_unimplemented_recovery(
             )
             if recovered is not granted:
                 object.__setattr__(body, GRANTED_RECOVERY_ATTR, recovered)
-        new_effects = mark_populations(
-            mark_perpetual_cards(
-                _with_body_keywords(
-                    recover_concepts(unit.effects, unit, table, tree.name),
-                    tree.name,
+        new_effects = mark_sacrificed_its(
+            mark_populations(
+                mark_perpetual_cards(
+                    _with_body_keywords(
+                        recover_concepts(unit.effects, unit, table, tree.name),
+                        tree.name,
+                        unit,
+                    ),
                     unit,
                 ),
-                unit,
+                descriptions[id(unit)],
             ),
             descriptions[id(unit)],
         )

@@ -607,7 +607,8 @@ _RIDER_KEYS: frozenset[str] = frozenset(
         "keyword_bodies",
         "graveyard_makers",
         "graveyard_matters",
-        "sacrifice_outlets",
+        signal_keys.SACRIFICE_OUTLETS,
+        signal_keys.SACRIFICE_PAYOFFS,
         "activated_ability",
     }
 )

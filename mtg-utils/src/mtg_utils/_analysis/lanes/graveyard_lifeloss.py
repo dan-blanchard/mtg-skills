@@ -2085,9 +2085,9 @@ def _edict_targets_its_player(unit: AbilityUnit, sacrificed: object) -> bool:
 
 
 def _edict_makers(tree: ConceptTree) -> list[Signal]:
-    """edict_makers — a FORCED player sacrifice (CR 701.21a / 800.4a). The INVERSE of
-    the ``sacrifice_outlets`` you-sac gate. Two structural tells, each reading the
-    sacrifice's OWN node/wrapper (never a sibling's):
+    """edict_makers — a FORCED player sacrifice (CR 701.21a). The other side
+    of ``sacrifice_outlets``, which is a sacrifice you make. Two structural tells,
+    each reading the sacrifice's OWN node/wrapper (never a sibling's):
 
     * the wrapper ``player_scope`` names a non-controller actor
       (:func:`_sac_is_edict`, modal arms included) — phase MISLABELS the sacrificed
@@ -2320,9 +2320,10 @@ def _land_sacrifice_makers(tree: ConceptTree) -> list[Signal]:
     sacrifices a land" — Smallpox, Death Cloud — counts, you sac too, scoped
     ``each`` by :func:`_land_sac_scope`). The Land-only
     branch ``sacrifice_outlets`` deliberately EXCLUDES
-    (:func:`_is_you_sac_subject` returns False on a ``("Land",)`` subject), so it is a
-    clean complement; a mixed "creature or land" sac (Reprocess, Larval Scoutlander's
-    "sacrifice a land OR Lander") is ``sacrifice_outlets``, not this. An OPPONENT
+    (``links.labels.makes_you_sacrifice``: a link naming lands alone is no
+    outlet), so it is a clean complement; a mixed "creature or land" sac
+    (Reprocess, Larval Scoutlander's "sacrifice a land OR Lander") is
+    ``sacrifice_outlets``, not this. An OPPONENT
     land-edict (land destruction — Yawning Fissure "each opponent sacrifices a land",
     Din of the Fireherd "target opponent ... sacrifices a land") is NOT a self engine
     and is gated out by :func:`_sac_targets_opponent`, working around phase's

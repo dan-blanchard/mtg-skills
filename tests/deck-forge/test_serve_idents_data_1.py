@@ -459,17 +459,25 @@ def test_damage_redirect_soak_payoffs_ride_the_lane():
 
 
 @pytest.mark.parametrize(
-    ("key", "scope"), [("sacrifice_outlets", "you"), ("death_matters", "any")]
+    ("key", "scope"),
+    [
+        ("sacrifice_outlets", "you"),
+        ("sacrifice_payoffs", "you"),
+        ("death_matters", "any"),
+    ],
 )
 def test_aristocrats_serve_reads_death_value_fodder(key, scope):
     serve = _ident_serve(
         key,
         scope,
         "sacrifice_outlets|you|",
+        "sacrifice_payoffs|you|",
         "death_matters|any|",
         "self_death_payoff|you|",
     )
     assert serve.matches(_card("Blood Artist"))
+    # the sacrifice payoffs, split from the outlets on 2026-11-28
+    assert serve.matches(_card("Mayhem Devil"))
     # A permanent whose own death trigger pays you back is fodder; the regex
     # wanted a value verb within 45 characters of "dies".
     assert serve.matches(_card("Kokusho, the Evening Star"))
@@ -884,6 +892,14 @@ def test_stax_serves_ride_the_two_stax_lanes(key, scope):
     # A ramp spell and a life-for-cards engine are not stax.
     assert not serve.matches(_card("Rampant Growth"))
     assert not serve.matches(_card("Necropotence"))
+
+
+def test_both_sacrifice_halves_open_one_avenue():
+    """A commander with an outlet or a payoff opens the one sacrifice avenue
+    (``signal_specs.data_1._SACRIFICE_SPEC``), as the mixed key did."""
+    assert spec_for(_sig("sacrifice_outlets", "you")) is spec_for(
+        _sig("sacrifice_payoffs", "you")
+    )
 
 
 def test_creature_recursion_serve_is_the_self_sacrifice_outlets():

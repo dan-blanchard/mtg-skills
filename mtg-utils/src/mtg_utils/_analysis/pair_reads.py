@@ -272,7 +272,11 @@ PAIR_READS: dict[str, PairRead] = {
             candidate=("death_matters|*", "self_death_payoff|you|*"),
             anchor_kind="commander",
             # a creature that sacrifices only itself (``|self``) is no death engine
-            anchor=("death_matters|*", "sacrifice_outlets|you|"),
+            anchor=(
+                "death_matters|*",
+                "sacrifice_outlets|you|",
+                "sacrifice_payoffs|you|",
+            ),
             weight=3.0,
             label="Death payoff x death-engine commander",
             rationale=(

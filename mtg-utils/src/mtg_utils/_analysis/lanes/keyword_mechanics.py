@@ -1702,9 +1702,9 @@ def _opponent_discard(tree: ConceptTree) -> list[Signal]:
     independently via its own typed ``DiscardCard``); a Stickers {TK}
     parse failure (``opp_discard_tk_sticker_parse_failure`` — Yawgmoth
     Merfolk Soul, the base_pt_set TK-frontier sibling); two zero-residue
-    dropped conjuncts sharing ``_no_typed_discard_node`` (the
-    ``sacrifice_outlets`` broad-gap/narrow-match precedent — Fungal
-    Shambler, Mindculling); a zero-unit text-only-tree back-reference
+    dropped conjuncts sharing ``_no_typed_discard_node`` (a broad gap with
+    a narrow match per bridge — Fungal Shambler, Mindculling); a zero-unit
+    text-only-tree back-reference
     (``opp_discard_driven_despair_missing_face`` — Driven // Despair's
     "Despair" half, wired into the text-only branch at the top of this
     function).

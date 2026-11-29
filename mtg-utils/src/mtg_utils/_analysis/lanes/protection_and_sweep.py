@@ -1666,42 +1666,6 @@ _SWEEP_SYNTH_KEYS: tuple[tuple[str, str], ...] = (
 #     b13 already ports alt_cost_keyword off the same keyword and its
 #     comment leaves recast_etb to this sweep. The keyword drops the old
 #     `\bsneak\b` over-fires (Cheatyface, Lightfoot Rogue).
-#   • casualty / bargain / exploit → sacrifice_outlets (ADR-0038 W4 giants
-#     + ADR-0039 W7; CR 702.153a / 702.166a / 702.110a). Casualty/Bargain
-#     ARE "As an additional cost to cast this spell, you may sacrifice a
-#     <creature/artifact/enchantment/token>", the exact you-sac-cost shape
-#     phase's typed tree carries NO node for at all — Light 'Em Up /
-#     Xander's Pact's Casualty, High Fae Negotiator / Johann's Stopgap's
-#     Bargain. Exploit ("When this creature enters, you may sacrifice a
-#     creature") is the SAME shape — mirrors legacy's
-#     ``_DIRECT_KEYWORD_SIGNALS["exploit"]`` unconditional keyword-array
-#     read; covers the keyword-only tail with no ``exploited`` trigger
-#     reachable (Silumgar Scavenger — its Exploit reminder text sits
-#     entirely inside stripped parens, so no "sacrifice" word survives
-#     ANY oracle-text idiom either; the printed keyword is the ONLY
-#     structured source). Native exploiters that DO carry an ``exploited``
-#     trigger_event already open this key via the first arm in
-#     :func:`_sacrifice_outlets`; this row is additive, never conflicting.
-#     The GRANTED form (Anhelo, the Painter's "the first spell you cast
-#     each turn has casualty 2" — the keyword lives on the GRANT, not this
-#     card's own array) is NOT covered by this row — see the
-#     ``casualty_granted_onto_other_spell`` ledgered bridge instead.
-#   • devour → sacrifice_outlets (ADR-0039 task #82 grammar sprint; CR
-#     702.82a — "As this creature enters, you may sacrifice any number of
-#     creatures. This creature enters with N +1/+1 counters ..."). ALWAYS
-#     a you-sac ETB cost, unconditionally, for EVERY Devour card — the
-#     SAME shape as Casualty/Bargain/Exploit above. The 23 OTHER
-#     commander-legal Devour creatures (Mycoloth, Skullmulcher, Bloodspore
-#     Thrinax, ...) already carry a typed Sacrifice cost node for their own
-#     Devour and already fire this key structurally — this row is additive
-#     there (dedupe absorbs it, the Ashad-precedent harmless re-fire) and
-#     closes the ONE genuine gap (Thromok the Insatiable, whose own Devour
-#     parks as a bare ``Unimplemented`` residue — graduated OFF the
-#     ``sac_devour_unimplemented`` ledgered bridge). A CREATED TOKEN's OWN
-#     Devour (Dragon Broodmother) is a DIFFERENT card-level keyword array —
-#     Dragon Broodmother's own printed keywords never include Devour, so
-#     this row does not double-cover :func:`_has_created_token_devour`'s
-#     typed ``MirrorVariant`` read.
 #   * umbra armor (CR 702.89a: "If enchanted permanent would be destroyed,
 #     instead remove all damage marked on it and destroy this Aura"; 702.89b:
 #     the older "totem armor" printings) shields the permanent the Aura
@@ -1725,12 +1689,6 @@ _SWEEP_SYNTH_KEYS: tuple[tuple[str, str], ...] = (
 _SWEEP_KEYWORD_LANES: tuple[tuple[frozenset[str], str, str, str], ...] = (
     (frozenset({"power-up"}), "powerup_matters", "you", ""),
     (frozenset({"sneak"}), "recast_etb", "you", ""),
-    (
-        frozenset({"casualty", "bargain", "exploit", "devour"}),
-        "sacrifice_outlets",
-        "you",
-        "",
-    ),
     (frozenset({"umbra armor", "totem armor"}), "board_protection", "you", ""),
     (frozenset({"cipher"}), "combat_damage_matters", "opponents", ""),
     (frozenset({"squad"}), "token_copy_makers", "you", "self"),

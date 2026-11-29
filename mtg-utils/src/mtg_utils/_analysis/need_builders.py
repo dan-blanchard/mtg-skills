@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import plays_extra_lands
 from mtg_utils._analysis.signal_base import Ident, ident_key
-from mtg_utils._analysis.signal_keys import TOKEN_MAKER
+from mtg_utils._analysis.signal_keys import (
+    SACRIFICE_OUTLETS,
+    SACRIFICE_PAYOFFS,
+    TOKEN_MAKER,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     _present,
     counter_kind,
@@ -109,9 +113,12 @@ _GRAVEYARD_LEAVE_KEYS: frozenset[str] = frozenset(
 #: a 1,240-card page topped by Faithless Looting and Farewell, a hair under the
 #: broad cutoff, so a graveyard commander's theme cuts went to it).
 #: The signal keys a commander's own text emits when it spends or counts
-#: deaths: the token makers among them want sacrifice outlets for their tokens
+#: deaths — a death payoff, a sacrifice outlet (Ghave's cost) or a sacrifice
+#: payoff: the token makers among them want sacrifice outlets for their tokens
 #: (``_resource_needs``).
-_DEATH_KEYS: frozenset[str] = frozenset({"death_matters", "sacrifice_outlets"})
+_DEATH_KEYS: frozenset[str] = frozenset(
+    {"death_matters", SACRIFICE_OUTLETS, SACRIFICE_PAYOFFS}
+)
 
 
 _UMBRELLA_KEYS: frozenset[str] = frozenset(
@@ -1270,7 +1277,12 @@ def _resource_needs(
             consumers -= _UMBRELLA_KEYS
             consumers |= _EXTRA_CONSUMER_KEYS.get(key, frozenset())
             if key == TOKEN_MAKER:
-                consumers |= {"sacrifice_outlets", "death_matters"}
+                # what spends the tokens and what rewards them dying
+                consumers |= {
+                    SACRIFICE_OUTLETS,
+                    SACRIFICE_PAYOFFS,
+                    "death_matters",
+                }
             extra_idents = _EXTRA_CONSUMER_IDENTS.get(key, frozenset())
             if not (consumers or extra_idents) or key in seen:
                 continue

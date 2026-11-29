@@ -11,7 +11,6 @@ from functools import partial
 
 from mtg_utils._analysis._subtypes import (
     CREATURE_SUBTYPES,
-    LAND_SUBTYPES,
     subtype_card_type,
 )
 from mtg_utils._analysis.lanes._shared import (
@@ -21,7 +20,6 @@ from mtg_utils._analysis.lanes._shared import (
     TOKEN_SUBTYPE_PAYOFF_KEYS,
     _condition_leaves,
     _is_generic_creature_filter,
-    _kept,
     _sac_is_edict,
     is_unserved_artifact_kind,
     typed_token_payoff_signals,
@@ -61,7 +59,6 @@ from mtg_utils._card_ir.crosswalk import (
     adds_creature_type,
     aggregate_filter,
     cast_keyword_type_words,
-    cast_with_keyword_name,
     change_zone_dirs,
     controller_paid_cost_leaves,
     count_distinct_operand_filter,
@@ -72,7 +69,6 @@ from mtg_utils._card_ir.crosswalk import (
     effects_exclusive,
     entered_this_turn_filters,
     filter_controller,
-    filter_controller_side,
     filter_core_types,
     filter_inzone_zones,
     filter_owned_controller,
@@ -102,7 +98,6 @@ from mtg_utils._card_ir.crosswalk import (
     or_arms,
     ref_count_filter,
     reveal_until_player,
-    self_drawbacks,
     static_mode_field,
     static_mode_tag,
     tag_of,
@@ -120,107 +115,7 @@ from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
 )
-from mtg_utils._card_ir.recovery import IMPERATIVE, OTHER_PLAYER, SELF, TEAM_OBJECT
-
-
-def _sac_subject_present(tgt: object) -> bool:
-    """Whether a sacrifice target filter names a present, non-land(-subtype)
-    subject — shared by the cost-leaf arm and the effect arm (ADR-0038 W5
-    tails).
-
-    Reads BOTH the bare core type (``Land``) and the CR 205.3i subtype
-    vocabulary (:data:`LAND_SUBTYPES`) — Alpine Guide / Landslide / The
-    First Eruption's "sacrifice a Mountain" stays ``land_sacrifice_makers``
-    territory. A ``Token`` PREDICATE-only subject ("sacrifice a token" —
-    Hardened Tactician, Rat King, Pale Piper; CR 111.1 tokens are
-    permanents) is ALSO a present subject even though it carries no core
-    type or subtype word — :func:`filter_core_types` /
-    :func:`filter_subtypes` only read ``type_filters``, never the
-    ``properties`` predicate list, so a bare ``{Token}`` filter previously
-    fell through the ``not core and not sub`` empty-subject gate.
-    """
-    if tag_of(tgt) == "Or":
-        # phase v0.104.0 keeps West Wind Avatar's "a token or a land" as an
-        # ``Or``; a present subject on any branch is an outlet.
-        return any(_sac_subject_present(b) for b in or_arms(tgt))
-    core = filter_core_types(tgt)
-    sub = filter_subtypes(tgt)
-    if not core and not sub:
-        return "Token" in filter_predicates(tgt)
-    non_land_core = [w for w in core if w != "Land"]
-    non_land_sub = [w for w in sub if w.lower() not in LAND_SUBTYPES]
-    return bool(non_land_core or non_land_sub)
-
-
-def _sac_leaf_is_you_outlet(leaf: TypedMirrorNode) -> bool:
-    """Whether a cost-position ``Sacrifice`` LEAF (:func:`iter_cost_leaves`) is a
-    you-sac outlet: a present, non-land(-subtype) subject
-    (:func:`_sac_subject_present`).
-
-    A COST is ALWAYS paid by the activator (CR 602.1a — "activation cost must
-    be paid by the player who is activating it"), so no controller/edict read
-    applies here, unlike the EFFECT arm below.
-    """
-    return _sac_subject_present(getattr(leaf, "target", None))
-
-
-# ADR-0038 W4 giants: "As an additional cost to cast this spell, sacrifice
-# <subject>." (CR 601.2f) is phase's cleanest structural gap in this key —
-# probed byte-for-byte on Bone Splinters / Abjure: the Spell ability's own
-# ``cost`` field is ``None``, no Sacrifice node exists ANYWHERE in the typed
-# tree for the additional cost (the mana cost lives outside ``abilities``
-# entirely). A last-resort ``tree.oracle`` idiom over the templated Oracle
-# boilerplate (last-resort tier — :func:`_sacrifice_outlets`'s docstring
-# tracked this exact gap as documented residue before this session). The
-# clause is isolated to the SAME sentence (``[^.]*?`` never crosses a
-# period) so a LATER sentence's unrelated "sacrifice" (Feed the Cycle's
-# forage reminder, a different paragraph) never bleeds in; the land-only
-# exclusion mirrors the leaf/effect arms above (Tectonic Split's "sacrifice
-# half the lands you control" stays out).
-_CAST_ADD_SAC_RX = re.compile(
-    r"as an additional cost to cast this spell,[^.]*?\bsacrifice\s+([^.]*)\.",
-    re.IGNORECASE,
-)
-# The captured subject clause is land-only when EVERY word in it is a
-# quantifier / article / "land(s)" / "you control" / "rounded up" filler word
-# — a token-set test (not a phrase regex) so "sacrifice a land." / "sacrifice
-# five lands." / "sacrifice X lands." / "sacrifice half the lands you
-# control, rounded up." (Crop Rotation, Harrow, Gaea's Balance, Devastating
-# Summons, Tectonic Split) all match while "a creature or land" (mixed —
-# Merciless Resolve) and anything naming a non-land type keeps a real word
-# outside this set and stays IN (fires).
-_CAST_ADD_SAC_LAND_ONLY_WORDS: frozenset[str] = frozenset(
-    {
-        "a",
-        "an",
-        "the",
-        "half",
-        "all",
-        "x",
-        "one",
-        "two",
-        "three",
-        "four",
-        "five",
-        "six",
-        "seven",
-        "eight",
-        "nine",
-        "ten",
-        "rounded",
-        "up",
-        "down",
-        "you",
-        "control",
-        "land",
-        "lands",
-    }
-)
-
-
-def _cast_add_sac_clause_is_land_only(clause: str) -> bool:
-    words = re.findall(r"[a-zA-Z]+", clause.lower())
-    return bool(words) and all(w in _CAST_ADD_SAC_LAND_ONLY_WORDS for w in words)
+from mtg_utils._card_ir.recovery import OTHER_PLAYER, TEAM_OBJECT
 
 
 def _sacrifice_self_cost(tree: ConceptTree) -> list[Signal]:
@@ -273,574 +168,38 @@ def _sacrifices_itself(cost: object) -> bool:
     )
 
 
-def _forced_sacrifice_unit(unit: AbilityUnit, tree: ConceptTree) -> bool:
-    """Whether ``unit`` is a mandatory trigger of a card that hurts its own
-    controller (:func:`crosswalk.self_drawbacks`' harm) and fires at a time
-    they don't pick — a phase of the turn (Rust Elemental's and Lord of the
-    Pit's upkeep, Braids, Cabal Minion's) or a spell any player casts
-    (Desecration Elemental) — so a sacrifice in it is the card's drawback,
-    not an outlet: nothing in the deck is sacrificed on its controller's
-    terms, and Ashling's deck wants no Desecration Elemental for its
-    sacrifice (Dance of the Elements, 2026-11-02). A trigger its controller
-    times — the cast that enters it (Fleshbag Marauder, Disciple of Bolas),
-    its own attack, a spell they cast — stays an outlet, and so does a
-    sacrifice the harm read doesn't charge to you: the ambiguous
-    "its controller sacrifices" shapes (Tainted Aether, Strangling Grasp)
-    keep their W7 adjudication. The W6 unset-controller default below
-    (Desecration Elemental's class) still reads the sacrifice as yours; this
-    read says it is not an outlet."""
-    if unit.origin != "trigger" or getattr(unit.node, "optional", False) is True:
-        return False
-    if unit.trigger_event == "phase":
-        forced = True
-    elif getattr(unit.node, "mode", None) == "SpellCast":
-        # "a player casts" carries no caster (``trigger_caster_scope`` None).
-        forced = trigger_caster_scope(unit.node) != "you"
-    else:
-        forced = False
-    if not forced or not self_drawbacks(tree).harm:
-        return False
-    # "Its controller sacrifices" over an ambiguous parent (Strangling Grasp's
-    # enchanted permanent) keeps the W7 you-outlet adjudication.
-    return not any(
-        getattr(n, "controller", None)
-        in ("ParentTargetController", "EventTargetController")
-        for n in iter_typed_nodes(unit.node)
-    )
-
-
 def _sacrifice_outlets(tree: ConceptTree) -> list[Signal]:
-    """A sac outlet / sac payoff (Ashnod's Altar, Mortician Beetle — CR 701.21).
+    """``sacrifice_outlets|you|``: the card's own text can make you sacrifice
+    another permanent of yours (CR 701.21a) — Viscera Seer's "Sacrifice a
+    creature: Scry 1", Bone Splinters' additional cost, exploit, Lord of the
+    Pit's upkeep sacrifice. A view over the derived links (ADR-0070): the
+    ``links.labels.makes_you_sacrifice`` label, which states each condition
+    once. A payoff for the sacrifice ("Whenever you sacrifice …" — Mayhem
+    Devil) is ``sacrifice_payoffs``, a sacrifice another player makes
+    (Fleshbag Marauder) ``edict_makers``, and the creature sacrificing only
+    itself the ``self`` subject (:func:`_sacrifice_self_cost`)."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import outlet_links
 
-    Mirrors the deleted ``_signals_ir``'s triggers ~10472/10483 + effect outlet ~9226.
-    Five
-    inputs: (a) a ``sacrificed`` trigger (you sacrifice → reward; one watching
-    only an opponent's sacrifice rewards edicts instead — Malik, Grim
-    Manipulator, Tergrid); (b) an
-    ``exploited`` trigger (CR 702.110); (c) a YOU-sac outlet — an activation COST
-    (the cost IS the outlet, paid by the controller — Viscera Seer, Ashnod's Altar,
-    Spawning Pit), including a Sacrifice leaf folded into a Composite/OneOf
-    activation cost (:func:`_sac_leaf_is_you_outlet`, ADR-0038 W4 giants —
-    Siege-Gang Commander's "{1}{R}, Sacrifice a Goblin:"; the DOMINANT gap
-    this key carried — phase decorates a Composite cost as ONE opaque
-    concept, never surfacing the nested Sacrifice leaf the top-level
-    ``unit.costs`` walk reads). A trigger's ``unless_pay`` alternative
-    (Cosmic Larva's land-only "sacrifice X unless you sacrifice a land" —
-    ``land_sacrifice_makers`` territory) is DELIBERATELY NOT read here: the
-    SAME node shape also carries "deals damage unless THAT PLAYER
-    sacrifices" (Tomb Blade, Demanding Dragon) — the alt-cost payer there is
-    the effect's TARGET, not this ability's controller, and CR 602.1a's
-    "paid by the activator" default does not extend to an ``unless``
-    escape-hatch on a non-activated ability; probed +17 crosswalk_only
-    over-fires when tried, reverted this session. (d) a
-    ``Sacrifice`` EFFECT whose sacrificed subject is explicitly YOU-controlled
-    (Greven, Cabal Therapist — :func:`_is_you_sac_subject`'s controller read
-    now recurses ``Or``/``And`` filters via :func:`filter_controller` rather
-    than a bare-``Typed``-only ``getattr``, ADR-0038 W4 giants bugfix —
-    Boilerbilges Ripper's "another creature or enchantment"); (e)
-    the "additional cost to cast" text idiom (:data:`_CAST_ADD_SAC_RX`) and
-    the Casualty / Bargain keyword rows (CR 702.153a / 702.166a — see
-    :data:`_SWEEP_KEYWORD_LANES`), the two shapes phase's typed tree carries
-    NO node for at all (probed: Bone Splinters' Spell ability's ``cost`` is
-    ``None``).
-
-    ADR-0038 W5 tails: the cost-leaf and effect-subject arms now share ONE
-    subject-presence read, :func:`_sac_subject_present`, fixing two gaps.
-    (1) A land-SUBTYPE-only sacrifice ("sacrifice a Swamp" — Akuta, Born of
-    Ash) previously slipped past the EFFECT arm's exclusion, which only
-    tested the bare core type tuple ``("Land",)`` — the cost-leaf arm
-    already read :data:`LAND_SUBTYPES`, the effect arm did not; both now
-    share the one land check. (2) A ``Token`` PREDICATE-only subject
-    ("sacrifice a token" — Hardened Tactician, Rat King Pale Piper,
-    Fountainport, Chitterspitter, Glimmer Bairn, Combine Chrysalis, Izoni)
-    carries no core type or subtype word (:func:`filter_core_types` /
-    :func:`filter_subtypes` only read ``type_filters``; ``Token`` lives in
-    the filter's ``properties`` list), so it previously fell through the
-    ``not core and not sub`` empty-subject gate on BOTH arms — a real
-    outlet either way a token comes from a permanent you control (CR
-    111.1, CR 701.21a).
-
-    An effect that makes ANOTHER player sacrifice (``TargetPlayer`` — Diabolic
-    Edict; ``null``/each — Barter in Blood, Fleshbag Marauder; ``ScopedPlayer``
-    — Sheoldred; a wrapper ``player_scope`` naming Opponent/All/Each — Grave
-    Pact, Dictate of Erebos, Baleful Beholder's modal mode arm, and the wider
-    modal-charm family: Sheoldred's Edict, Kaya's Guile, Riveteers Charm,
-    Umbral Juke — CR 701.21a) is an edict → ``edict_makers``, excluded (a
-    legacy-IR over-fire class this session adjudicated as a SHED: the old
-    flat-parsed IR mis-scopes several of these modal "each opponent
-    sacrifices" arms to "any", firing sacrifice_outlets where the structural
-    wrapper/controller read here correctly does not). A bare-self ("sacrifice
-    this/it") or Land-only sac (:data:`LAND_SUBTYPES`) is excluded too; the
-    bare-self / subject-dropped raw fallback stays a documented residue (see
-    the recall-completion b1 note below).
-
-    ADR-0038 W6 endgame — the unset-controller class (Lord of the Pit,
-    Disciple of Bolas, Desecration Elemental: the DOMINANT residual class
-    this wave, ~80 cards). A sac EFFECT whose target carries NO ``controller``
-    tag at all (neither ``You`` nor an edict actor) now DEFAULTS to you
-    (CR 109.5 — "you"/"your" on an object means its controller; Magic's
-    templating omits an explicit "you" subject on a bare imperative
-    addressed to the ability's own controller) UNLESS the owning unit's own
-    templated text heads the sacrifice clause with a non-controller actor
-    (:func:`_sac_effect_names_other_actor` — "defending player sacrifices",
-    "each opponent sacrifices", "any player may sacrifice" — Witch-king
-    Bringer of Ruin, Nefarox, Labyrinth Raptor, Prowling Pangolin, Brain
-    Gorgers). A prior probe defaulted blindly and reverted after a +10
-    over-fire on exactly those third-party shapes (phase leaves their
-    ``controller`` EQUALLY unset); the clause-head disambiguator is what
-    makes the default safe — see :func:`_sac_effect_names_other_actor`'s own
-    docstring for the compound-predicate corpus misses (Nicol Bolas
-    Planeswalker, Undercity Plague) a naive proximity window hit first. Two
-    shapes remain OUT even with the default: Last Voyage of the _____'s
-    "sacrifice enchanted creature" (an ``EnchantedBy`` target, a forced
-    Aura-death consequence, not a discretionary outlet — MANDATORY SHED,
-    recorded session adjudication) carries a present, non-land, non-Token
-    subject (``type_filters=['Creature']`` alongside the ``EnchantedBy``
-    predicate — :func:`_sac_subject_present` returns ``True``) and an
-    unset controller with NO other-actor phrase in its text either, so a
-    blind unset-to-you default DOES fire on it — :func:`_is_you_sac_subject`
-    carries an explicit ``EnchantedBy``-predicate guard alongside the
-    other-actor check, catching a TRACKED REFERENCE to a specific object as
-    a fundamentally different shape from a freely-chosen "a creature"; "any
-    player may sacrifice" (Prowling Pangolin, Brain Gorgers) is caught by
-    the clause-head test (neither you nor an opponent specifically — a true
-    coin-flip actor, correctly excluded).
-
-    ADR-0038 W6 endgame — a GRANTED activated-ability outlet
-    (:func:`_sac_outlet_granted_cost` — Lunarch Mantle, Fallen Ideal, Street
-    Urchin, Clan Crafter, Animal Boneyard, Consecrated by Blood: an Aura /
-    Equipment / static ``GrantAbility`` whose granted ability's OWN
-    activation cost is a non-land, non-Ward Sacrifice leaf). A ``GrantTrigger``-
-    conferred sac (a curse-shaped TRIGGERED grant — "Enchanted creature has
-    'At the beginning of your upkeep, sacrifice a creature.'" — Wayward
-    Angel, Cultist of the Absolute, Inevitable End) is a DIFFERENT wrapper
-    tag and stays OUT, deliberately: that shape is overwhelmingly an
-    opponent-facing curse, not a self-outlet. Scope "you".
-
-    ADR-0039 W7 — PROMOTED, three closers on top of the W6 base. (1) The
-    ``ParentTargetController`` you-outlet split (:func:`_sac_ptc_you_eligible`
-    — "for each creature, its controller sacrifices" fires "you" when the
-    referenced parent is an UNRESTRICTED trigger subject (Tainted Aether,
-    Phyrexian Obliterator, Fade Away, Maarika, Funeral March, Vengeful
-    Strangler // Strangling Grasp) and stays excluded when the same unit
-    anchors the parent to an explicit non-you actor (Liliana of the Veil's
-    -6, Michiko Konda). (2) Three real structural reads: Exploit/Devour join
-    Casualty/Bargain's keyword-array lane (:data:`_SWEEP_KEYWORD_LANES`,
-    Silumgar Scavenger / Thromok the Insatiable) and a created-token Devour
-    read (:func:`_has_created_token_devour`, Dragon Broodmother's typed
-    ``MirrorVariant(key='Devour')``). (3) Casualty granted to your spells is
-    phase's ``CastWithKeyword{Casualty N}`` static (Anhelo, Silverquill; its
-    ledger row retired 2026-11-27, phase typed it at every tag from v0.66.0),
-    and one ledgered bridge (``bridge_ledger.py``) closes the residual
-    NO-typed-Sacrifice-node bucket: ``sac_emblem_activated_cost`` covers Ob
-    Nixilis of the Black Oath's emblem — an opaque-description residue,
-    gap-gated so a future phase bump or grammar verb retires the row
-    automatically.
-
-    ADR-0039 task #82 grammar sprint — three more graduated OFF the ledger.
-    A CR 118.9 alternative-cost pitch ("you may sacrifice ... rather than
-    pay this spell's mana cost" — Salvage Titan), a keyworded alternative
-    cost whose own cost is a Sacrifice leaf ("Flashback—Sacrifice three
-    creatures" — Dread Return; CR 702.34a/702.37a), and Devour's
-    un-keyworded written-out ETB sibling (Dracoplasm; CR 614.12/701.21a)
-    now synthesize a typed ``synth_sac_outlet_dropped_cost`` marker node
-    (``tree_synthesis``'s ``sac_alt_cost_pitch`` / ``sac_keyword_cost`` /
-    ``sac_etb_self_sac_unimplemented`` arms — the regex runs ONCE at
-    synthesis, gated on the SAME no-typed-Sacrifice-node absence proof the
-    ledgered bridges shared), and the lane reads it structurally below —
-    no ``bridge_ledger`` involvement, no per-idiom lane special-casing.
-    Devour ON THE CARD'S OWN BODY (as opposed to a created token's) simply
-    joins the Scryfall-keyword sweep alongside Casualty/Bargain/Exploit,
-    since the keyword itself is the structured source (Thromok the
-    Insatiable — formerly the ``sac_devour_unimplemented`` bridge).
-    """
-    for unit in tree.units:
-        # An opponent's sacrifice rewards your edicts, not your sacrifices
-        # ("Whenever an opponent sacrifices a creature, you create a Treasure
-        # token" — Malik, Grim Manipulator; Tergrid, God of Fright).
-        if (
-            unit.trigger_event in ("sacrificed", "exploited")
-            and trigger_subject_scope(unit.node) != "opponents"
-        ):
-            return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    for unit in tree.units:
-        # A COST is always paid by the controller → a you-sac outlet.
-        for c in unit.costs:
-            if c.concept == "sacrifice" and _is_you_sac_subject(c, cost=True):
-                return [
-                    Signal("sacrifice_outlets", "you", "", c.raw, tree.name, "high")
-                ]
-        for leaf in iter_cost_leaves(getattr(unit.node, "cost", None)):
-            if tag_of(leaf) == "Sacrifice" and _sac_leaf_is_you_outlet(leaf):
-                return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-        # An EFFECT-role sac is an edict UNLESS its subject is explicitly you AND
-        # the sac's OWN ability wrapper does not name a non-controller actor (the
-        # per-effect player_scope guard catches the "each opponent sacrifices" edicts
-        # phase mislabels as a you-controlled sacrificed subject — Grave Pact, Dictate
-        # of Erebos, Baleful Beholder's modal mode arm). A sacrifice a trigger
-        # forces on you at a time you don't pick is the card's drawback, not an
-        # outlet (:func:`_forced_sacrifice_unit`).
-        if _forced_sacrifice_unit(unit, tree):
-            continue
-        for c in unit.effects:
-            if (
-                c.concept == "sacrifice"
-                and _is_you_sac_subject(c, cost=False, unit=unit)
-                and not _sac_is_edict(unit, c.node)
-            ):
-                return [
-                    Signal("sacrifice_outlets", "you", "", c.raw, tree.name, "high")
-                ]
-            # phase v0.104.0 parks an intervening-if / either-or sacrifice
-            # ("sacrifice another creature or a token" — Old Man Willow; "if
-            # it's a creature, sacrifice that many permanents" — Phyrexian
-            # Totem) as an Unimplemented residue the ``sacrifice`` token
-            # recovers, with no typed subject. The lane's own decision: a
-            # clause that opens on the instruction names no other actor, so
-            # you sacrifice — the typed arm's unset-controller default.
-            if c.recovered_by == "sacrifice" and _recovered_you_sacrifice(c):
-                return [
-                    Signal("sacrifice_outlets", "you", "", c.raw, tree.name, "high")
-                ]
-    # Casualty granted to your spells ("Each instant and sorcery spell you cast
-    # has casualty 1" — Silverquill, the Disputant; Anhelo, the Painter): phase's
-    # ``CastWithKeyword{Casualty N}`` static, and you sacrifice as you cast (CR
-    # 702.153a).
-    for unit in tree.units:
-        if (
-            unit.origin == "static"
-            and cast_with_keyword_name(unit.node) == "Casualty"
-            and filter_controller_side(getattr(unit.node, "affected", None)) == "you"
-        ):
-            return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    m = _CAST_ADD_SAC_RX.search(_kept(tree))
-    if m and not _cast_add_sac_clause_is_land_only(m.group(1)):
+    if outlet_links(tree):
         return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    if _sac_outlet_granted_cost(tree):
-        return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    if _has_created_token_devour(tree):
-        return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    # ADR-0039 task #82 grammar sprint — the CR 118.9 alt-cost pitch / CR
-    # 702.34/702.37 keyword alt-cost / Devour's un-keyworded ETB sibling
-    # dropped-cost idioms now synthesize a typed marker node
-    # (``tree_synthesis``'s ``sac_alt_cost_pitch`` / ``sac_keyword_cost`` /
-    # ``sac_etb_self_sac_unimplemented`` arms) the lane reads structurally —
-    # graduated OFF the ledgered-bridge mechanism (formerly three
-    # bridge_ledger rows; see the module's own git history for the retired
-    # text). Devour ON THE CARD'S OWN BODY (Thromok the Insatiable) is a
-    # separate graduation: it joins the Casualty/Bargain/Exploit Scryfall-
-    # keyword sweep (:data:`_SWEEP_KEYWORD_LANES`) instead, since the
-    # keyword itself IS the structured source, same as those three.
-    for c in tree.iter_concepts():
-        if c.concept == "synth_sac_outlet_dropped_cost":
-            return [Signal("sacrifice_outlets", "you", "", "", tree.name, "high")]
-    # recall-completion b1: the subject-dropped / modal you-sac raw fallback
-    # (_SAC_OUTLET_RAW) is DELIBERATELY NOT ported. The IR gates it PER-EFFECT
-    # (``cat in (sacrifice, choose)`` AND the SAME effect's ``e.raw`` matches), but
-    # the crosswalk substrate carries NO per-effect raw (``c.raw`` is empty for a
-    # subject-dropped sacrifice). A card-level gate (has a sacrifice/choose concept)
-    # + an oracle-clause match over-fires (+11 crosswalk_only: Braids, Serendib Djinn,
-    # Phyrexian War Beast — "sacrifice unless" downsides and upkeep saccers), so it
-    # stays a documented ``live_only`` residue (ADR-0035 convergence tail). CR
-    # 701.16 / 701.21. The ``ParentTargetController`` symmetric-sac class and the
-    # Casualty-GRANT shape are CLOSED (ADR-0039 W7 — :func:`_sac_ptc_you_eligible`
-    # and the ``CastWithKeyword{Casualty}`` static read, this docstring's own
-    # W7 paragraph). Still-deferred: a ``GrantTrigger``-conferred sac (a TRIGGERED,
-    # not activated, granted ability — "Enchanted creature has 'At the beginning of
-    # your upkeep, sacrifice a creature.'" — Wayward Angel, Cultist of the Absolute,
-    # Inevitable End: this shape is overwhelmingly a CURSE Aura meant for an
-    # OPPONENT's creature, not a self-outlet, so :func:`_sac_outlet_granted_cost`
-    # deliberately scopes to ``GrantAbility`` — an ACTIVATED grant — only) and a
-    # phase parse gap where a cost quantifier shape ("up to three permanents", "one
-    # or more artifacts" — Baba Lysaga, Radiant Lotus) decorates a wholly EMPTY
-    # target filter (no type info recoverable structurally) — see the ADR-0038 W4
-    # giants / W5 tails session reports.
     return []
 
 
-def _sac_outlet_granted_cost(tree: ConceptTree) -> bool:
-    """Whether TREE grants (via ``GrantAbility``) an ACTIVATED ability whose
-    OWN activation cost carries a non-land, non-Ward Sacrifice leaf (ADR-0038
-    W6 endgame — Lunarch Mantle "Sacrifice a permanent: gains flying",
-    Fallen Ideal, Street Urchin, Clan Crafter, Animal Boneyard, Consecrated
-    by Blood).
+def _sacrifice_payoffs(tree: ConceptTree) -> list[Signal]:
+    """``sacrifice_payoffs|you|``: a trigger of the card waits for a sacrifice
+    of yours — "Whenever you sacrifice another permanent" (Gixian
+    Infiltrator), any player's (Mayhem Devil), or exploit's "when this creature
+    exploits a creature" (CR 702.110b). A view over the derived waits
+    (``links.labels.pays_off_your_sacrifice``). A trigger watching only an
+    opponent's sacrifice (Malik, Grim Manipulator) rewards your edicts, and is
+    not one."""
+    from mtg_utils._analysis.links.labels import sacrifice_payoff_waits
 
-    A COST is always paid by the ability's ACTIVATOR (CR 602.1a) — for a
-    GRANTED activated ability that's whoever controls the permanent it's
-    granted to. Deck-signal purposes treat that as "you": a beneficial
-    Aura/Equipment/static granting a NEW activated outlet is overwhelmingly
-    attached to your OWN permanent (unlike a curse-shaped TRIGGERED grant —
-    see the caller's docstring), so the same CR 109.5 "you" convention
-    applies in practice. :func:`iter_typed_nodes` reaches the granted
-    ability's ``.definition.cost`` even though it sits behind a field
-    outside the fixed unit/effect walk (the same generic-descent precedent
-    ``opponent_discard``'s Mindlash Sliver read and the discard/draw
-    GrantAbility arms use elsewhere in this module).
-
-    A ``Ward`` cost (Mishra, Tamer of Mak Fawa's "Ward—Sacrifice a
-    permanent") is EXCLUDED by class name, not tag — phase's ``tag_of``
-    collapses ``T_Ward__Sacrifice`` to the SAME ``"Sacrifice"`` string as a
-    regular cost leaf, but a Ward cost is paid by the OPPONENT who targeted
-    the warded permanent (CR 702.21a: "counter that spell or ability unless
-    THAT PLAYER pays [cost]"), never the ability's own controller.
-    """
-    for n in tree.iter_typed():
-        if tag_of(n) != "GrantAbility":
-            continue
-        defn = getattr(n, "definition", None)
-        cost = getattr(defn, "cost", None)
-        for leaf in iter_cost_leaves(cost):
-            if (
-                tag_of(leaf) == "Sacrifice"
-                and not type(leaf).__name__.startswith("T_Ward__")
-                and _sac_leaf_is_you_outlet(leaf)
-            ):
-                return True
-    return False
-
-
-def _has_created_token_devour(tree: ConceptTree) -> bool:
-    """Whether TREE creates a token whose OWN keyword array carries Devour
-    (CR 702.82a — "As this creature enters, you may sacrifice any number
-    of creatures") — Dragon Broodmother's "create a 1/1 ... Dragon
-    creature token with flying and devour 2" (ADR-0039 W7).
-
-    Devour is a sac COST paid by the token's own controller as it enters
-    — for a token YOU create, that's "you" (the same CR 109.5/602.1a
-    convention :func:`_sac_outlet_granted_cost` applies to a granted
-    activated cost). Phase decorates the created token's Devour as a
-    typed ``MirrorVariant(key='Devour', inner=<N>)`` entry on the
-    ``Token`` effect's own ``keywords`` list — reachable directly (no
-    text-idiom needed) once the walk descends into that specific list;
-    :func:`iter_typed_nodes` does NOT surface it on its own (a
-    ``MirrorVariant`` unwraps to its ``inner`` scalar on the generic
-    walk, never yielding the variant node itself), so this reads the
-    ``Token`` node's ``keywords`` field directly. Corpus-verified: the
-    ONLY commander-legal created-token Devour instance is Dragon
-    Broodmother (phase v0.20.0, 2026-07-11); Thromok the Insatiable's
-    Devour is on its OWN body, parked as an ``Unimplemented`` residue
-    instead, and its OWN printed Scryfall keyword array carries "Devour"
-    regardless — the ``devour`` row in :data:`_SWEEP_KEYWORD_LANES` covers
-    it (ADR-0039 task #82, formerly the ``sac_devour_unimplemented``
-    ledgered bridge).
-    """
-    for n in tree.iter_typed():
-        if tag_of(n) != "Token":
-            continue
-        for kw in getattr(n, "keywords", None) or []:
-            if isinstance(kw, MirrorVariant) and kw.key == "Devour":
-                return True
-    return False
-
-
-# ADR-0038 W6 endgame: a Sacrifice EFFECT whose target filter carries NO
-# ``controller`` tag at all (``None`` — Lord of the Pit, Disciple of Bolas,
-# Desecration Elemental, the dominant live_only class this wave) is
-# genuinely ambiguous in phase's own structure — CR 109.5 defines "you" as
-# an object's controller and Magic's templating omits an explicit "you"
-# subject on a bare imperative addressed to the ability's own controller
-# ("sacrifice a creature", no actor named — self, CR 109.5) while ALWAYS
-# spelling out a THIRD-PARTY subject at the head of its own clause when
-# someone else is meant ("defending player sacrifices", "each opponent
-# sacrifices", "any player may sacrifice" — Witch-king Bringer of Ruin,
-# Nefarox, Labyrinth Raptor, Prowling Pangolin, Brain Gorgers). Phase
-# leaves the target ``controller`` EQUALLY unset for both shapes (probed:
-# Labyrinth Raptor's "defending player sacrifices" carries the identical
-# ``controller=None`` as Lord of the Pit's bare "sacrifice a creature"), so
-# a blind unset-to-you default over-fires on the third-party shapes (a
-# prior W5 probe hit exactly this and reverted). :func:`_sac_effect_names_
-# other_actor` reads the owning unit's ``description`` (verified populated
-# with the FULL multi-clause ability text on the outer trigger/activated
-# node, even when the Sacrifice sits on a nested ``sub_ability`` — Lord of
-# the Pit, Disciple of Bolas), isolates the SENTENCE naming "sacrific-",
-# strips a leading dependent/trigger clause ("Whenever ~ attacks," / "When
-# ~ enters,") and an activated-ability cost prefix ("{4}, {T}, Sacrifice
-# ~:"), and checks whether the REMAINING main clause's own SUBJECT (its
-# leading words) is a non-controller actor. A clause-HEAD test (not a bare
-# proximity window) is required because Magic's compound predicates share
-# one subject across several comma-joined verbs — "Target player loses 1
-# life, discards a card, then sacrifices a permanent" and "That player or
-# that planeswalker's controller discards seven cards, then sacrifices
-# seven permanents" (Undercity Plague, Nicol Bolas Planeswalker) both put
-# real distance between the actor and "sacrifices"; a first-attempt
-# proximity-window probe missed both and over-fired. The clause-head test
-# also correctly REJECTS a later, unrelated clause naming an opponent
-# (Lord of Tresserhorn's "you sacrifice two creatures, and target opponent
-# draws two cards" — "target opponent" heads its OWN clause after "and",
-# not the sacrifice clause). Corpus-verified against the full
-# unset-controller class: 79/81 default to you, exactly the 2 "any player
-# may sacrifice" cards (Prowling Pangolin, Brain Gorgers — neither you nor
-# an opponent specifically, a true coin-flip actor) exclude.
-def _recovered_you_sacrifice(c: ConceptNode) -> bool:
-    """A recovered sacrifice (the ``recovered_by == "sacrifice"`` branch in
-    _sacrifice_outlets) the seam reads as an instruction to you: it opens on the
-    verb (``IMPERATIVE``), not the card itself (``SELF`` — an upkeep drawback),
-    not on another side (scope), not lands (the outlet lane's land carve-out)."""
-    return (
-        IMPERATIVE in c.subject
-        and SELF not in c.subject
-        and "Land" not in c.subject
-        and c.scope not in ("opponents", "each")
-    )
-
-
-_SAC_DEPENDENT_CLAUSE_RX = re.compile(
-    r"^(when|whenever|at the beginning of|if|as|before|during)\b",
-    re.IGNORECASE,
-)
-_SAC_OTHER_ACTOR_HEAD_RX = re.compile(
-    r"^\s*(defending player|that player|target player|target opponent|"
-    r"each opponent|another player|its controller|their controller|"
-    r"a player other than you|any player|each player|an opponent|"
-    r"that planeswalker.s controller)\b",
-    re.IGNORECASE,
-)
-
-
-def _sac_effect_names_other_actor(unit: AbilityUnit) -> bool:
-    """Whether UNIT's own templated ability text HEADS the sacrifice clause
-    with a non-controller actor (:data:`_SAC_OTHER_ACTOR_HEAD_RX`, after
-    stripping a leading dependent clause / activated-ability cost prefix) —
-    the CR 109.5 "you" default does NOT apply (ADR-0038 W6 endgame).
-    """
-    desc = getattr(getattr(unit, "node", None), "description", "") or ""
-    for sentence in re.split(r"(?<=[.!?])\s+", desc):
-        if "sacrific" not in sentence.lower():
-            continue
-        clause = sentence
-        while _SAC_DEPENDENT_CLAUSE_RX.match(clause) and "," in clause:
-            clause = clause.split(",", 1)[1]
-        if ":" in clause and not _SAC_DEPENDENT_CLAUSE_RX.match(clause.strip()):
-            clause = clause.rsplit(":", 1)[-1]
-        if _SAC_OTHER_ACTOR_HEAD_RX.match(clause):
-            return True
-    return False
-
-
-# ADR-0039 W7: controller tags that anchor a ``ParentTargetController``
-# Sacrifice effect's referenced "parent" to an explicit non-you actor
-# elsewhere in the SAME unit — a targeted player (To the Slaughter,
-# Dispense Justice, Choice of Damnations all carry a sibling/ancestor
-# ``controller: TargetPlayer`` node in the SAME ability chain the
-# sacrifice descends from) or an opponent-restricted trigger source
-# (Michiko Konda's "a source AN OPPONENT controls deals damage to you" —
-# ``valid_source: Typed(controller='Opponent')``). CR 701.21a.
-_SAC_PTC_OTHER_ACTOR_CONTROLLERS: frozenset[str] = frozenset(
-    {"TargetPlayer", "TargetOpponent", "Opponent", "Opponents", "EachOpponent"}
-)
-# Liliana of the Veil's -6 ("Separate all permanents TARGET PLAYER
-# controls into two piles. That player sacrifices...") locks the "target
-# player" actor inside an opaque ``Unimplemented`` node's description —
-# no structured ``TargetPlayer`` controller tag survives anywhere in the
-# unit for the controller-tag scan above to catch. A same-unit
-# Unimplemented residue naming a non-you actor is the same tell.
-_SAC_PTC_UNIMPL_OTHER_ACTOR_RX = re.compile(
-    r"\b(target player|target opponent|each opponent|defending player|"
-    r"another player|any player|an opponent)\b",
-    re.IGNORECASE,
-)
-
-
-def _sac_ptc_you_eligible(unit: AbilityUnit) -> bool:
-    """Whether a ``ParentTargetController``-scoped Sacrifice effect's
-    referenced parent is genuinely AMBIGUOUS as to controller (so the CR
-    109.5 "you" convention applies) rather than anchored to an explicit
-    opponent/targeted-player actor elsewhere in the owning unit (ADR-0039
-    W7 — Funeral March, Tainted Aether, Phyrexian Obliterator, Vengeful
-    Strangler // Strangling Grasp, Fade Away, Maarika, Brutal Gladiator:
-    the "its controller sacrifices" / "that source's controller
-    sacrifices" idiom over an UNRESTRICTED trigger subject — "a creature
-    enters", "a source deals damage to this creature", "for each
-    creature" — carries no other controller tag AND no
-    ``Unimplemented``-residue other-actor phrase anywhere in the unit).
-
-    Corpus-verified against every commander-legal ``ParentTargetController``
-    Sacrifice-effect hit (16 cards, phase v0.20.0, 2026-07-11): this rule
-    reproduces the exact 6-card you-outlet / 10-card edict-or-land split by
-    hand adjudication (5 of the 10 are land-only and excluded upstream by
-    the land check regardless; Liliana of the Veil's -6 needs the
-    Unimplemented-residue arm specifically — its own controller-tag scan
-    alone false-fired, +1 crosswalk_only caught and fixed this session).
-    """
-    for n in iter_typed_nodes(unit.node):
-        ctrl = getattr(n, "controller", None)
-        if isinstance(ctrl, str) and ctrl in _SAC_PTC_OTHER_ACTOR_CONTROLLERS:
-            return False
-        if tag_of(n) == "Unimplemented" and _SAC_PTC_UNIMPL_OTHER_ACTOR_RX.search(
-            getattr(n, "description", "") or ""
-        ):
-            return False
-    return True
-
-
-def _is_you_sac_subject(
-    c: object, *, cost: bool, unit: AbilityUnit | None = None
-) -> bool:
-    """Whether a ``sacrifice`` concept-node is a YOU-sac outlet (not an edict).
-
-    The sacrificed subject must be present and not land-only (a bare-self / land sac
-    is a different lane — :func:`_sac_subject_present`, reading the TARGET filter
-    directly rather than the pre-flattened ``c.subject`` tuple). For an EFFECT
-    (``cost=False``) the sacrificed filter's ``controller`` must be explicitly
-    ``You``, OR unset with no other-actor phrase in the owning ``unit``'s own text
-    (:func:`_sac_effect_names_other_actor`, ADR-0038 W6 endgame — CR 109.5) — a
-    ``TargetPlayer``/``ScopedPlayer`` controller, an unset controller whose text
-    DOES name another actor, or an unset controller on an ``EnchantedBy``-tracked
-    subject (Last Voyage of the _____'s "sacrifice enchanted creature" — a forced
-    Aura-death consequence per CR 303.4b, not a discretionary outlet; a tracked
-    REFERENCE to a specific object is a fundamentally different shape than a
-    freely-chosen "a creature", so the ``you`` default does not extend to it,
-    MANDATORY SHED) is edict/non-outlet territory. A COST is always paid by the
-    controller, so its subject controller is not consulted.
-
-    ADR-0038 W5 tails bugfix: the land exclusion now reads the CR 205.3i subtype
-    vocabulary too (:data:`LAND_SUBTYPES`), not just the bare core type ``Land`` —
-    the OLD ``subj == ("Land",)`` check let a land-SUBTYPE-only sacrifice ("sacrifice
-    a Swamp" — Akuta, Born of Ash) slip through as a false ``sacrifice_outlets``
-    fire (land_sacrifice_makers territory, CR 701.21a); the cost-leaf arm already
-    carried this precision (:func:`_sac_leaf_is_you_outlet`), the effect arm did not.
-
-    ADR-0038 W4 giants bugfix: the controller read uses :func:`filter_controller`
-    (recurses ``Or``/``And``) rather than a bare ``getattr`` gated to ``tag_of ==
-    "Typed"`` — a multi-type target ("another creature OR enchantment" —
-    Boilerbilges Ripper) is an ``Or`` filter at the top, so the OLD inline check
-    always returned ``False`` even when a sub-arm carried ``controller: You``.
-
-    ADR-0039 W7: a ``ParentTargetController`` controller — the sacrificed
-    filter's controller is whoever controls a REFERENCED object, not a
-    plain unset gap — now also qualifies when the reference is genuinely
-    ambiguous (:func:`_sac_ptc_you_eligible`, CR 701.21a): "for each
-    creature, its controller sacrifices" (Tainted Aether, Fade Away),
-    "whenever a source deals damage to this creature, that source's
-    controller sacrifices" (Phyrexian Obliterator) and the analogous
-    enchant/combat-damage idioms are symmetric — they hit YOU whenever
-    YOUR OWN creature/source is the one referenced, a genuine (if
-    involuntary) self-outlet — while a targeted-player idiom (Liliana of
-    the Veil's -6, To the Slaughter, Dispense Justice, Choice of
-    Damnations) or an opponent-restricted trigger source (Michiko Konda)
-    stays excluded.
-    """
-    target = getattr(getattr(c, "node", None), "target", None)
-    if not _sac_subject_present(target):
-        return False
-    if cost:
-        return True
-    ctrl = filter_controller(target)
-    if ctrl == "You":
-        return True
-    if (
-        ctrl is None
-        and unit is not None
-        and "EnchantedBy" not in filter_predicates(target)
-    ):
-        return not _sac_effect_names_other_actor(unit)
-    # phase v0.86.0: "that creature's controller" resolved off the TRIGGERING
-    # EVENT's target is ``EventTargetController`` (Maarika, Brutal Gladiator's
-    # "Whenever ~ deals damage to a creature, … that creature's controller
-    # sacrifices it") — the same ambiguous-actor idiom as ``ParentTargetController``.
-    if ctrl in ("ParentTargetController", "EventTargetController") and unit is not None:
-        return _sac_ptc_you_eligible(unit)
-    return False
+    if sacrifice_payoff_waits(tree):
+        return [Signal("sacrifice_payoffs", "you", "", "", tree.name, "high")]
+    return []
 
 
 def _lifegain_matters(tree: ConceptTree) -> list[Signal]:
@@ -3808,6 +3167,8 @@ def _spellcast_matters(tree: ConceptTree) -> list[Signal]:
 
 LANES = (
     _sacrifice_outlets,
+    # a new key: its place moves no existing ident's first-wins dedupe
+    _sacrifice_payoffs,
     _sacrifice_self_cost,
     _lifegain_matters,
     _blink_flicker,

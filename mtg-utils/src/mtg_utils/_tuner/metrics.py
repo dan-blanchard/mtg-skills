@@ -314,6 +314,13 @@ _CARES_ALIASES: dict[str, tuple[str, ...]] = {
     "activated_ability": ("untap_engine",),
     # an extra step is cared about by the triggers it repeats
     **{maker: (payoff,) for maker, payoff in signal_keys.STEP_TRIGGER_KEYS.items()},
+    # The sacrifice theme's two halves share one avenue (one spec), and each is
+    # cared about by both, as the one mixed key was until 2026-11-28: the outlets
+    # (Viscera Seer) and the payoffs (Mayhem Devil).
+    **dict.fromkeys(
+        (signal_keys.SACRIFICE_OUTLETS, signal_keys.SACRIFICE_PAYOFFS),
+        (signal_keys.SACRIFICE_OUTLETS, signal_keys.SACRIFICE_PAYOFFS),
+    ),
 }
 
 
@@ -366,6 +373,14 @@ NO_FEEDER_READ: frozenset[str] = frozenset(
         "untap_engine",
         *signal_keys.STEP_TRIGGER_KEYS.values(),
     }
+)
+#: The sacrifice theme's halves care about each other (``_CARES_ALIASES``), and
+#: neither is a payoff the other has to feed: a sacrifice payoff is fed by a
+#: Treasure or a Clue sacrificing itself (Mayhem Devil) as much as by an
+#: outlet. Left out of :func:`payoff_feeders` only; a sacrifice is still
+#: something a card does (``card_gates``' doers).
+_HALVES_OF_ONE_THEME: frozenset[str] = frozenset(
+    {signal_keys.SACRIFICE_OUTLETS, signal_keys.SACRIFICE_PAYOFFS}
 )
 #: Keys that say what a card IS, not what it does on its own — its types, a
 #: body's keywords, a static pump — so they never make a payoff "alive" by
@@ -445,7 +460,9 @@ def payoff_feeders() -> Mapping[str, frozenset[str]]:
     return {
         key: frozenset(f for f in feeders if f in SERVED_SIGNAL_KEYS)
         for key, feeders in inverse.items()
-        if key not in NO_FEEDER_READ and feeders & SERVED_SIGNAL_KEYS
+        if key not in NO_FEEDER_READ
+        and key not in _HALVES_OF_ONE_THEME
+        and feeders & SERVED_SIGNAL_KEYS
     }
 
 

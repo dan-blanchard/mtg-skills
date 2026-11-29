@@ -75,6 +75,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
+    filter_predicates,
     filter_subtypes,
     graveyard_recursion,
     has_nested_damage_reaching,
@@ -309,55 +310,55 @@ def _keyword_dropped_match(tree: ConceptTree) -> bool:
     )
 
 
-# ── sacrifice_outlets residual class (ADR-0039 W7) ────────────────────────
-# Two bridges close the "NO typed Sacrifice node ANYWHERE in the tree"
-# residual bucket (a card-level gap — the crosswalk's own
-# ``iter_typed_nodes`` walk, corpus-verified against the SAME shape legacy's
-# ``project.py._sacrifice_grant_markers`` gates its own regex fallback on:
-# "no structural sacrifice effect anywhere" — so a card with a Sacrifice
-# node ELSEWHERE on the SAME card, even for an unrelated edict clause,
-# correctly stands every one of these bridges down, matching legacy's own
-# gating exactly). CR 701.21a throughout.
+# ── sacrifice_outlets: the label's two gaps (ADR-0070) ─────────────────────
+# The key is the sacrifice-outlet label over the derived links
+# (``links.labels.makes_you_sacrifice``). Two cards the label cannot read keep
+# their serving here, each until phase types what is missing. CR 701.21a.
 _REMINDER_RX = re.compile(r"\([^)]*\)")
 
 
-def _no_typed_sacrifice_node(tree: ConceptTree) -> bool:
-    """The shared gap for every ``sacrifice_outlets`` bridge below: no
-    ``Sacrifice``-tagged node reachable anywhere in the tree. Self-retiring
-    by construction — the day phase decomposes any of these idioms into a
-    typed Sacrifice cost/effect node, every bridge below stands down on
-    that card without any further edit."""
-    return not any(tag_of(n) == "Sacrifice" for n in tree.iter_typed())
+def _untyped_sacrifice(concept: object) -> bool:
+    """A ``sacrifice`` concept whose sacrificed filter phase typed with no type
+    and no property: the subject is dropped."""
+    target = getattr(getattr(concept, "node", None), "target", None)
+    return (
+        tag_of(target) == "Typed"
+        and not filter_core_types(target)
+        and not filter_subtypes(target)
+        and not filter_predicates(target)
+    )
 
 
-def _sac_kept(tree: ConceptTree) -> str:
-    """Reminder-stripped oracle text — mirrors legacy's OWN paren-strip
-    (``project.py._sacrifice_grant_markers``'s ``re.sub(r"\\([^)]*\\)", ...
-    )``) so a bridge's blast radius matches legacy's byte-for-byte, not an
-    independently-invented pattern."""
-    return _REMINDER_RX.sub(" ", tree.oracle or "")
+def _untyped_sacrifice_gap(tree: ConceptTree) -> bool:
+    """A sacrifice phase typed with an empty filter ("you may sacrifice one or
+    more creatures" — Plumb the Forbidden): goes False once phase types the
+    subject, and the label reads the card from then on."""
+    return any(
+        c.concept == "sacrifice" and _untyped_sacrifice(c) for c in tree.iter_concepts()
+    )
 
 
-# (6) An emblem's OWN granted activated ability whose COST is a Sacrifice
-# leaf, parked entirely as opaque ``CreateEmblem.statics`` description text
-# ("You get an emblem with '{1}{B}, Sacrifice a creature: You gain X life
-# and draw X cards...'" — Ob Nixilis of the Black Oath; CR 602.1a — a cost
-# is always paid by the activator, so an emblem's OWN granted-cost outlet
-# is "you", mirroring :func:`~mtg_utils._analysis.lanes.
-# _sac_outlet_granted_cost`'s GrantAbility precedent). Anchored on a comma
-# immediately before the IMPERATIVE "Sacrifice" (a cost position) followed
-# by a colon (the cost/effect separator) — a third-person "sacrifices"
-# EDICT effect inside an emblem (Sorin, Solemn Visitor's "that player
-# sacrifices a creature of their choice") does NOT match: no comma-cost
-# prefix, no colon, and the verb form fails the ``\bSacrifice\b`` word
-# boundary against "sacrifices".
-_SAC_EMBLEM_COST_RX = re.compile(
-    r'emblem with\s*"[^".]*,\s*sacrifice\b[^:."]*:', re.IGNORECASE
+#: Plumb the Forbidden's additional cost (CR 601.2f: the total cost includes
+#: "sacrificing permanents").
+_SACRIFICE_CREATURES_COST_RX = re.compile(
+    r"\bas an additional cost to cast this spell, you may sacrifice one or more "
+    r"creatures\b",
+    re.IGNORECASE,
 )
 
 
-def _sac_emblem_cost_match(tree: ConceptTree) -> bool:
-    return bool(_SAC_EMBLEM_COST_RX.search(_sac_kept(tree)))
+def _missing_face_gap(tree: ConceptTree) -> bool:
+    """A face phase has no record of (the text-only tree): goes False once
+    phase covers the face, and the label reads it from then on."""
+    return tree.is_text_only
+
+
+#: The additional cost of an Aftermath half phase has no record of (Start //
+#: Finish's "As an additional cost to cast this spell, sacrifice a creature.").
+_SACRIFICE_A_CREATURE_COST_RX = re.compile(
+    r"\bas an additional cost to cast this spell, sacrifice an? creature\b",
+    re.IGNORECASE,
+)
 
 
 # ── cheat_into_play residual class (ADR-0039 W7 endgame) ────────────────────
@@ -510,9 +511,8 @@ def _cheat_modal_unsupported_match(tree: ConceptTree) -> bool:
 # day phase decomposes any one idiom below into a typed damage node whose
 # recipient resolves, this shared gap goes False for THAT card specifically
 # (``effect_reaches_player`` finds it and returns early) while staying True
-# for every other card still missing its own structure — the
-# ``_no_typed_sacrifice_node`` precedent, same shared-broad-gap /
-# narrow-per-bridge-match shape.
+# for every other card still missing its own structure: a shared broad gap
+# with a narrow match per bridge.
 def _no_player_reaching_damage_node(tree: ConceptTree) -> bool:
     for unit in tree.iter_units():
         for n in unit.iter_typed():
@@ -1125,10 +1125,8 @@ def _warchanter_condition_match(tree: ConceptTree) -> bool:
 # ``_no_typed_discard_node`` — the gap for the dropped-clause bridge below
 # (Mindculling's row retired at phase v0.118.0, which types its discard): no
 # ``Discard``/``DiscardCard``-tagged node reachable ANYWHERE in the tree,
-# mirroring ``sacrifice_outlets``' ``_no_typed_sacrifice_node`` precedent
-# exactly (a broad, self-retiring
-# absence proof; the narrow per-card ``match`` below is what keeps each
-# bridge a scalpel, not a lane).
+# (a broad, self-retiring absence proof; the narrow per-card ``match`` below
+# is what keeps each bridge a scalpel, not a lane).
 def _no_typed_discard_node(tree: ConceptTree) -> bool:
     return not any(tag_of(n) in ("Discard", "DiscardCard") for n in tree.iter_typed())
 
@@ -1252,8 +1250,8 @@ def _named_synergy_match(tree: ConceptTree) -> bool:
 # the pay-{E} sub-ability chain IS structured (GainEnergy -> PayEnergy ->
 # AdditionalPhase all typed), but the "untap all creatures you control"
 # clause between them carries NO node at all, not even an Unimplemented
-# residue: the SAME absence-proof gap shape as the sacrifice_outlets /
-# direct_damage "ZERO trace" bridges above. Anchored to the card's full
+# residue: the SAME absence-proof gap shape as the direct_damage "ZERO
+# trace" bridges above. Anchored to the card's full
 # surrounding sentence (not the bare "untap all creatures you control"
 # substring, which alone hits 32 commander-legal cards — Vitalize,
 # Aurelia, Drumbellower, … — every one of them ALREADY structurally read
@@ -2887,34 +2885,45 @@ BRIDGES: dict[str, Bridge] = {
             match=_keyword_dropped_match,
         ),
         Bridge(
-            bridge_id="sac_emblem_activated_cost",
+            bridge_id="sacrifice_cost_subject_dropped",
             key="sacrifice_outlets",
-            # Filed dropped_clause; phase v0.104.0 parks the clause as an
-            # ``emblem_creation`` residue
-            # — phase tried and failed, so the kind follows the evidence.
+            # phase types the Sacrifice and drops its subject: a wrong typed
+            # node, no residue.
             kind="upstream_parse_failure",
             todo=(
-                "upstream phase-rs report candidate (Dan posts): "
-                "CreateEmblem's granted-ability text parks entirely as an "
-                "opaque S_statics.description string — no typed activated- "
-                "ability-with-cost structure survives for the emblem's OWN "
-                "granted Sacrifice-cost outlet. Retires on a phase bump "
-                "that decomposes an emblem's granted ability the way a "
-                "GrantAbility's granted ability already is (task #82 / "
-                "phase bump)"
+                "upstream phase-rs report candidate (Dan posts): 'you may "
+                "sacrifice one or more creatures' as an additional cost parses "
+                "as a Sacrifice whose filter names no type — retires on the "
+                "phase bump that types the subject (the outlet link then reads "
+                "it)"
             ),
             census=(
-                "1 hit / 31,622 commander-legal, no-typed-Sacrifice-node "
-                "subset scanned for a comma-cost-prefixed imperative "
-                "'Sacrifice ...:' inside an emblem's quoted granted text, "
-                "phase v0.20.0, 2026-07-11 (Sorin, Solemn Visitor's emblem "
-                "ALSO grants a sacrifice-shaped ability but it's a "
-                "third-person 'that player sacrifices' EDICT, not a cost — "
-                "the comma+colon cost anchor correctly excludes it)"
+                "1 hit / 32,573 commander-legal (Plumb the Forbidden); the "
+                "empty-filter Sacrifice shape holds 3 (Choice of Damnations' "
+                "and Tectonic Split's are another player's or lands), phase "
+                "v0.133.0, 2026-11-29"
             ),
-            pins=("Ob Nixilis of the Black Oath",),
-            gap=_no_typed_sacrifice_node,
-            match=_sac_emblem_cost_match,
+            pins=("Plumb the Forbidden",),
+            gap=_untyped_sacrifice_gap,
+            match=_oracle_match(_SACRIFICE_CREATURES_COST_RX),
+        ),
+        Bridge(
+            bridge_id="sacrifice_cost_aftermath_face_missing",
+            key="sacrifice_outlets",
+            kind="missing_face",
+            todo=(
+                "upstream phase-rs report candidate (Dan posts): phase has no "
+                "record of Start // Finish's Finish half, so its additional "
+                "cost reaches no tree but the text-only one — retires when "
+                "phase emits the face (the outlet link then reads it)"
+            ),
+            census=(
+                "1 hit / 1,583 text-only faces of 32,573 commander-legal "
+                "(Start // Finish), phase v0.133.0, 2026-11-29"
+            ),
+            pins=("Start // Finish",),
+            gap=_missing_face_gap,
+            match=_oracle_match(_SACRIFICE_A_CREATURE_COST_RX),
         ),
         Bridge(
             bridge_id="cheat_dropped_clause_zero_residue",
