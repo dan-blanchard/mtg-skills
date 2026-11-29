@@ -403,5 +403,10 @@ when the mana family starts.
 - Code: `experiments/cause_graph/` on the local branch `explore/cause-graph` (worktree
   `../mtg-skills-cause-graph`; `cause_graph.py` is the dies-family read)
 - Isolated phase v0.133.0 build: `~/mtg/tuner-work/cause-graph/cache/phase`
+- The "leaves the battlefield" read against today's lanes and the engine (ADR-0070's second
+  amendment): every difference with its reason in `families/leaves-differences.md`; the
+  lists and the scripts that make them in `families/` and `tools/` (`leaves_check.py`,
+  `lane_only.py`, `derived_only.py`, `explain_differences.py`); the engine comparison in
+  `probe-spike/compare-leaves-*.txt`
 - The decision record: `docs/adr/0070-card-fit-is-derived-from-causes-and-waits.md` (its
   draft was `docs/plans/cause-graph-drafts/` on that branch)

@@ -22,9 +22,23 @@ phase-rs issue.
 
 - **The impact block, in flight** (the findings' "The second round of decisions",
   2026-11-28). Done: 1 the rules-side check for death links, 2 the interim death pages,
-  3 Competitive Brawl without role rows. Next: 4 the "leaves the battlefield" read with
-  removal and wipes as strict labels, 5 the impact number, 6 mana, object links and the
-  remaining events, 7 template rows in events. Delete this entry when the block closes.
+  3 Competitive Brawl without role rows, and of 4 the "leaves the battlefield" read with
+  the removal and sweep labels (`links/labels.py`, read by nothing yet). Next: 5 the
+  impact number, which gives the template rows' strict labels their condition; the rest
+  of 4 (the dies lanes as labels: the sacrifice-outlet lane first, its key today mixes
+  makers with "whenever you sacrifice" payoffs); 6 mana, object links and the remaining
+  events; 7 template rows in events. Delete this entry when the block closes.
+- **Gaps in the "leaves the battlefield" read** (ADR-0070's second amendment; each a
+  shape, listed with its cards in `~/mtg/tuner-work/cause-graph/families/leaves-differences.md`):
+  a clause phase left unparsed is read only where the recovery stage names a creature
+  (92 cards the removal lanes hold); a return to hand of an "it" (`Bounce` can also
+  return a card from a graveyard, so the tree has to say the object is on the
+  battlefield: Aether Membrane, Dissipation Field); removing loyalty counters outright
+  (Vampire Hexmage); an emblem's abilities; a toughness set to a number. Card-level
+  faults seen on the way, none fixed: Searing Rays (a recovered clause's subject),
+  Justice and Sandals of Abdallah (phase's target), Lluwen, Imperfect Naturalist (no
+  zone on a milled card's filter), Zealous Persecution (phase drops the -1/-1 half),
+  Keldon Firebombers ("except for three" dropped), Global Ruin (reach).
 - **The engine can cross-check a derived read and count its events** (E14,
   `e14-engine-probe.md`; code on `explore/cause-graph`, `experiments/cause_graph/probe_spike`).
   A 250-line program on phase's engine crate (its `test-support` builders, unchanged)
