@@ -78,9 +78,11 @@ def test_exile_until_the_card_leaves(name):
     assert ("exile_until_leaves", "you", "") in _idents(name)
 
 
-def test_a_leaves_return_alone_is_no_exile_until_leaves():
-    # Parallax Wave exiles off an activated ability, not its own enters trigger.
-    assert "exile_until_leaves" not in _keys("Parallax Wave")
+def test_an_activated_exile_its_leaves_trigger_returns_is_exile_until_leaves():
+    # Parallax Wave exiles off an activated ability, and its leaves trigger
+    # returns every card it exiled: an exile until it leaves (CR 610.3;
+    # ``crosswalk.exiles_until_host_leaves``).
+    assert "exile_until_leaves" in _keys("Parallax Wave")
 
 
 # ── A granted "return it": the creature it was granted to ────────────────────

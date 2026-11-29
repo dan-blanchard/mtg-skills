@@ -6531,13 +6531,19 @@ def effect_chosen_on_resolution(root: object, effect_node: object) -> bool:
 def effect_conditional(root: object, effect_node: object) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
-    ability's (a trigger's "unless it escaped"), or a coin flip's result it is
+    ability's (a trigger's "unless it escaped", its intervening "if"), or a
+    coin flip's result it is
     an outcome of ("flip a coin. If you win the flip, destroy that creature" —
     Creepy Doll; CR 705.2: the call matches the result or it doesn't)."""
     owner = _find_owner_wrapper(root, effect_node)
+    # A trigger's own intervening "if" sits on its ``execute`` and holds for
+    # every instruction of the ability ("At the beginning of your upkeep, if
+    # there are four or more creatures on the battlefield, sacrifice this
+    # enchantment and destroy all creatures" — Planar Collapse; CR 603.4).
+    head = getattr(root, "execute", None)
     if any(
         _present(c := getattr(node, "condition", MISSING)) and c is not None
-        for node in (owner, root)
+        for node in (owner, root, head)
     ):
         return True
     return any(
@@ -6740,22 +6746,26 @@ def exiles_until_host_leaves(
     """Whether an exile lasts until the card that made it leaves the battlefield
     (CR 610.3: a zone change "until" a specified event): the wrapper owning it
     carries ``UntilHostLeavesPlay`` ("until this creature leaves the
-    battlefield" — Banisher Priest), or it is the
-    card's own enters trigger and the card's own leaves trigger returns what it
-    exiled — the two triggers the older wording prints ("When this enchantment
-    leaves the battlefield, return the exiled card to the battlefield under its
-    owner's control" — Oblivion Ring, Fiend Hunter, Journey to Nowhere), which
-    phase types as a ``ChangeZoneAll`` of ``ExiledBySource`` since v0.131.0."""
+    battlefield" — Banisher Priest), or another ability of the card returns
+    what the card exiled, which phase types as a ``ChangeZoneAll`` of
+    ``ExiledBySource`` since v0.131.0: the older wording's leaves trigger,
+    beside an enters trigger ("When this enchantment leaves the battlefield,
+    return the exiled card to the battlefield under its owner's control" —
+    Oblivion Ring, Fiend Hunter, Journey to Nowhere) or an activated or other
+    triggered exile (Parallax Wave, Admonition Angel's landfall, Helvault's
+    "When Helvault is put into a graveyard from the battlefield"), or an
+    ability that sacrifices the card to return them (Synod Sanctum, Safe
+    Haven)."""
     if effect_owner_duration(unit.node, effect_node) == "UntilHostLeavesPlay":
         return True
-    if tree is None or not is_self_enters_trigger(unit):
+    if tree is None:
         return False
     return any(
         tag_of(c.node) == "ChangeZoneAll"
         and getattr(c.node, "destination", None) == "Battlefield"
         and tag_of(getattr(c.node, "target", None)) == "ExiledBySource"
         for other in tree.units
-        if is_self_leaves_trigger(other)
+        if other is not unit
         for c in other.effects
     )
 
@@ -7608,11 +7618,33 @@ def unit_repeats(
     spell's abilities are read as the units above. A static ability's granted
     body repeats with the grant; a replacement or keyword payload is not read.
     """
+    if getattr(unit.node, "consumes_source", None) is True:
+        # "{2}{B}, Discard this card: …" (Ultimo, Civilization's End): the
+        # card is gone with the first use
+        return False
     if unit.origin == "trigger":
+        modal = getattr(getattr(unit.node, "execute", None), "modal", None)
+        if any(
+            tag_of(c) == "NoRepeatThisGame" for c in list_field(modal, "constraints")
+        ):
+            # "choose one that hasn't been chosen" (Henrika Domnathi): each
+            # mode once a game
+            return False
         attacks = attacks_again and unit.trigger_event == "entersorattacks"
         if (is_self_enters_trigger(unit) and not attacks) or is_self_leaves_trigger(
             unit
         ):
+            return False
+        own = tag_of(getattr(unit.node, "valid_card", None)) in (None, "SelfRef")
+        if own and unit.trigger_event == "becomemonstrous":
+            # "When this creature becomes monstrous" (Hythonia the Cruel)
+            # fires once: it stays monstrous until it leaves (CR 701.37b)
+            return False
+        if own and unit.trigger_event == "transformed" and not _turns_itself_over(tree):
+            # a face's own "when this transforms into …" (Thing in the Ice's
+            # Awoken Horror, Avacyn, the Purifier) fires as the card turns
+            # over to it (CR 701.27a): once, where that face has no way to
+            # turn over again (a werewolf's does — Huntmaster of the Fells)
             return False
         if unit.trigger_event == "exploited" and (
             tag_of(getattr(unit.node, "valid_source", None)) == "SelfRef"
@@ -7629,11 +7661,32 @@ def unit_repeats(
     if unit.origin == "ability":
         if unit.kind != "Activated":
             return False
+        if any(
+            tag_of(r) == "OnlyOnce"
+            for r in list_field(unit.node, "activation_restrictions")
+        ):
+            # "Activate only once" — exhaust (CR 702.177a: Winter, Cursed
+            # Rider)
+            return False
         return not any(
             tag_of(n) == "Sacrifice" and tag_of(getattr(n, "target", None)) == "SelfRef"
             for n in iter_typed_nodes(getattr(unit.node, "cost", None))
         )
     return unit.origin == "static"
+
+
+def _turns_itself_over(tree: ConceptTree) -> bool:
+    """Whether a face can transform again: daybound or nightbound, or an
+    ability of its own that transforms the card (``Transform`` of
+    ``SelfRef``)."""
+    if {"Daybound", "Nightbound"} & set(tree.card_keywords):
+        return True
+    return any(
+        tag_of(n) == "Transform"
+        and tag_of(getattr(n, "target", None)) in (None, "SelfRef")
+        for u in tree.units
+        for n in iter_typed_nodes(u.node)
+    )
 
 
 class LandSearch(NamedTuple):
@@ -10700,15 +10753,18 @@ def delayed_trigger_conditions(root: object) -> dict[int, object]:
     return out
 
 
-def exiles_what_it_hits_instead(unit: AbilityUnit) -> bool:
-    """Whether an ability sets up, over the objects it acts on, a replacement
-    that exiles one instead of putting it into a graveyard (CR 614.1a: "Effects
-    that use the word 'instead' are replacement effects"): "If a creature dealt
-    damage this way would die this turn, exile it instead" (Anger of the Gods),
-    "If that creature would die this turn, exile it instead" (Lava Coil).
-    phase types the clause as an ``AddTargetReplacement`` whose replacement
-    watches a ``Moved`` event bound for a graveyard and exiles the object
-    (``SelfRef``: the object the replacement is on) instead. A card-wide
+def exiles_what_it_hits_instead(unit: AbilityUnit) -> tuple[str, ...] | None:
+    """The core types of the objects an ability's own replacement exiles
+    instead of putting into a graveyard (CR 614.1a: "Effects that use the word
+    'instead' are replacement effects"), ``()`` for any object it acts on, or
+    ``None`` where it sets up no such replacement: "If that creature would die
+    this turn, exile it instead" (Lava Coil: any it hits, ``()``); "If a
+    creature dealt damage this way would die this turn, exile it instead"
+    (Anger of the Gods, Annihilating Fire: ``("Creature",)``, so a planeswalker
+    it damages still goes to the graveyard). phase types the clause as an
+    ``AddTargetReplacement`` whose replacement watches a ``Moved`` event bound
+    for a graveyard, on ``SelfRef`` (the object the replacement is on) or
+    ``And[SelfRef, filter]``, and exiles the object instead. A card-wide
     replacement (Kalitas, Traitor of Ghet's static) is a unit of its own and
     is not this."""
     for node in unit.iter_typed():
@@ -10726,8 +10782,15 @@ def exiles_what_it_hits_instead(unit: AbilityUnit) -> bool:
             tag_of(body) in ("ChangeZone", "ChangeZoneAll")
             and getattr(body, "destination", None) == "Exile"
         ):
-            return True
-    return False
+            valid = getattr(rep, "valid_card", None)
+            parts = getattr(valid, "filters", None) if tag_of(valid) == "And" else ()
+            return tuple(
+                kind
+                for part in parts or ()
+                if tag_of(part) != "SelfRef"
+                for kind in filter_core_types(part)
+            )
+    return None
 
 
 def graveyard_exile_replacement_side(

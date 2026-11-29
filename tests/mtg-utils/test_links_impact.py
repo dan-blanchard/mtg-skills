@@ -141,7 +141,7 @@ def test_a_minus_x_loyalty_ability_is_a_minus():
     nalaar = test_card("Chandra Nalaar")
     link = next(link for link in counted_links(nalaar) if link.verb == "DealDamage")
     assert link.loyalty == -1
-    assert _theirs("Chandra Nalaar") <= 1
+    assert link_impact(link, 4, COMMANDER, "theirs") <= 1
 
 
 def test_an_x_in_an_ability_cost_is_mana_it_asks():
@@ -418,3 +418,51 @@ def test_a_walkers_minus_that_makes_tokens_is_counted_once():
     from mtg_utils._analysis.links.impact import bodies
 
     assert bodies(test_card("Elspeth Tirel"), COMMANDER) <= 3
+
+
+# ── the 2026-11-29 verification of the number ──────────────────────────────────
+
+
+def test_keep_one_sacrifice_the_rest_counts_what_is_left():
+    """Cataclysm: each opponent keeps a creature of about 1.64 (a Poisson
+    count): about 2.5 of theirs a use, not 4.92."""
+    assert 2.3 < _theirs("Cataclysm") < 2.7
+
+
+@pytest.mark.parametrize(
+    "name", ["Nevinyrral's Disk", "Planar Collapse", "Perilous Vault", "Urza's Sylex"]
+)
+def test_a_sweep_that_removes_its_card_counts_once(name):
+    assert _theirs(name, dies=False) <= _theirs("Wrath of God") + 0.01
+
+
+def test_an_x_spell_with_counters_counts_its_counters():
+    """Walking Ballista: cast for X = 3 (``costs.X_COST_VALUE``), three pings
+    at most."""
+    assert _theirs("Walking Ballista", dies=False) < 3.1
+
+
+def test_a_yours_sacrifice_of_permanents_takes_one_creature_a_use():
+    """Scavenger's Talent's "sacrifice three other nonland permanents": you
+    pick, read as one creature a use."""
+    from mtg_utils._analysis.links.impact import per_use
+
+    link = next(
+        link
+        for link in counted_links(test_card("Scavenger's Talent"))
+        if link.route == "sacrifice"
+    )
+    assert per_use(link, COMMANDER, "yours") <= COMMANDER.conditional + 1e-9
+
+
+def test_a_loyalty_zero_that_removes_the_walker_counts_once():
+    """Ajani, Strength of the Pride's 0 exiles Ajani with what it takes."""
+    assert _theirs("Ajani, Strength of the Pride", dies=False) < 5
+
+
+def test_a_combat_relation_sweep_takes_one_a_use():
+    """Wall of Nets' "exile all creatures blocked by this creature"."""
+    link = next(link for link in counted_links(test_card("Wall of Nets")))
+    from mtg_utils._analysis.links.impact import per_use
+
+    assert per_use(link, COMMANDER, "theirs") <= 1.0

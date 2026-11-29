@@ -411,8 +411,10 @@ A wipe or a repeatable kill closes a gap faster than a kill spell. 22 of the 55 
 precons sit under Commander's floor. `min + 1` is the card count from which the deck is past
 the floor (the cards held, less the ones it could lose and still expect the floor, each
 counted as the row's average member, plus one); `swaps.job_room` reads it. (Until
-2026-11-29 it was a separate `plenty` field, and the average card mixed in board wipes,
-which in Commander are no member of the interaction row.)
+2026-11-29 it was a separate `plenty` field. The average is now taken over the row's own
+members, but in Commander every sweep the board-wipe row counts also passes the
+interaction row's label, so every wipe is a member too and the average is the same as
+before; whether a wipe belongs in the interaction row is the owner's open decision.)
 
 **A board for each format with one** (`impact.BOARDS`, `Format.board`). Commander's is the
 measured engine board (E16: 199 four-player games for the boards, 1,339 for length). Brawl's

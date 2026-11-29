@@ -177,6 +177,9 @@ class Board:
 
     def _names_one(self, token: str) -> float:
         kind, _, rest = token.partition(":")
+        if kind == "Either":
+            # one of several narrowings (an ``Or`` of them): at most their sum
+            return min(1.0, sum(self._names_one(part) for part in rest.split("|")))
         fixed = {
             "Token": self.token,
             "NonToken": 1 - self.token,
@@ -191,6 +194,10 @@ class Board:
             "Attacking": self.in_a_state,
             "Blocking": self.in_a_state,
         }
+        if kind == "Subtype" and "|" in rest:
+            # any of several creature types ("an Assassin, Mercenary, Pirate,
+            # Rogue, or Warlock"): each type's share added
+            return min(1.0, len(rest.split("|")) * self.one_subtype)
         if kind in fixed:
             return fixed[kind]
         if kind in ("WithKeyword", "WithoutKeyword"):
@@ -219,6 +226,12 @@ class Board:
         comparator, _, number = rest.partition(":")
         if table is not None and number.lstrip("-").isdigit():
             return _compared(table, comparator, int(number))
+        if table is not None and number == "X":
+            # a number counted off the board ("mana value equal to the
+            # number of slime counters" — Necroplasm): "equal to" one value
+            # is, on average over the values, one table step's share; a bound
+            # either way is taken as half (stated, not measured)
+            return 1.0 / len(table) if comparator == "EQ" else 0.5
         return self.other_narrowing
 
     def _counters(self, rest: str) -> float:
@@ -532,7 +545,9 @@ def _each_side(link: DeathLink) -> bool:
     """Whether one use takes from each side on its own: a link that reaches
     all, or a sacrifice every player it names makes. Any other link takes
     one creature from wherever its target is."""
-    return link.reach == "all" or (_edict(link) and link.each_player)
+    return (link.reach == "all" and not link.one_player) or (
+        _edict(link) and link.each_player
+    )
 
 
 def per_use(link: DeathLink, board: Board, side: Side) -> float:
@@ -554,26 +569,57 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     if len(sides) > 1 and _edict(link):
         # one player sacrifices: whichever side it is
         return max(per_use(link, board, one) for one in sides)
-    # the creatures there its filter names
+    # the creatures there its filter names; one player's, for a sweep of what
+    # one player controls (Angrath, Minotaur Pirate's -11)
     there = sum(board.creatures_on(one) for one in sides) * board.names(link.narrowed)
+    if link.one_player:
+        there /= sum(board.players(one) for one in sides)
     takes = _big_enough(link, board)
-    if link.reach == "all":
+    if link.reach == "all" and link.keeps:
+        # "then sacrifices the rest": each player keeps ``keeps`` of theirs
+        players = board.players(sides[0])
+        count = players * _left_over(there / players, link.keeps) * takes
+    elif link.reach == "all":
         count = there * takes
     elif _edict(link):
         players = board.players(sides[0])
         asked = players if link.each_player else 1
         number = (link.amount or 1) * link.mode_times
+        if sides == ("yours",) and set(link.spares) - _ANSWERS_TOO:
+            # "sacrifice three other nonland permanents" (Scavenger's Talent):
+            # you pick, a creature when you want one to die and the rest
+            # whatever else you have; read as one creature a use (stated, not
+            # measured: a decision for the number's owner)
+            number = 1
         count = asked * min(float(number), there / players)
     else:
         # one creature for each time the mode is chosen, never more than are
         # there to take
         count = min(link.mode_times * (1.0 - math.exp(-there * takes)), there)
+    if "CombatRelation" in link.narrowed:
+        # the creatures in combat with the card ("exile all creatures blocked
+        # by this creature" — Wall of Nets): a creature blocks or is blocked
+        # by one creature in most combats (stated, not measured)
+        count = min(count, 1.0)
     if link.refires:
         # it goes off only once a creature dies: the chance its first round,
         # at its own number, kills one of the creatures on every side
         first = board.killable(link.amount)
         count *= 1.0 - math.exp(-board.creatures_on("any") * first)
     return count * _chance(link, board)
+
+
+def _left_over(mean: float, kept: int) -> float:
+    """The creatures one player has past the ``kept`` they keep, on average,
+    when a player's creatures are counted as arriving independently (a
+    Poisson count of ``mean``, as :func:`per_use` reads one creature there):
+    E[max(N - kept, 0)]. Cataclysm on Commander's board takes about 0.83 of
+    an opponent's 1.64 creatures. Stated, not measured: the board's counts
+    are means, not their spread (a decision for the board's owner)."""
+    short = sum(
+        (kept - n) * math.exp(-mean) * mean**n / math.factorial(n) for n in range(kept)
+    )
+    return max(0.0, mean - kept + short)
 
 
 def cast_by(mana_value: float, board: Board) -> float:
@@ -617,6 +663,8 @@ def times(
     loyalty: int | None = None,
     loyalty_wait: int | None = 0,
     x: int = 0,
+    energy: int = 0,
+    attacked: bool = False,
 ) -> float:
     """How many times an ability goes off in a game, for a card of
     ``mana_value`` cast on the first turn it can be. One that does not repeat
@@ -630,12 +678,22 @@ def times(
     mana (stated, not measured: Dan's decision, 2026-11-29); a loyalty ability
     is counted by :func:`_loyalty_uses`."""
     if loyalty is not None:
+        if not repeatable and loyalty >= 0:
+            # a plus or zero ability that removes the walker (Ajani, Strength
+            # of the Pride's 0: "exile Ajani and …") is used once
+            return cast_by(mana_value, board)
         return _loyalty_uses(loyalty, loyalty_wait, mana_value, board)
-    asked = float(mana or 0) + x * X_COST_VALUE
+    # energy is read as mana the ability asks (stated: a card that makes
+    # energy makes about what a land does a turn — a decision for the
+    # number's owner)
+    asked = float(mana or 0) + x * X_COST_VALUE + energy
     start = max(mana_value, asked)
     if not repeatable:
         return cast_by(start, board)
     left = turns_out(start, board)
+    if attacked:
+        # boast: only in a turn the card attacked (CR 702.142a)
+        left *= board.attack_rate
     kind = delivery.partition(":")[0]
     if delivery == "triggered:phase" or kind == "static":
         return left
@@ -657,6 +715,27 @@ def uses(link: DeathLink, mana_value: float, board: Board) -> float:
     spell). A static on one creature (an Aura's -2/-2) takes that creature
     once."""
     one_static = link.delivery == "static" and link.reach != "all"
+    if link.counter_uses is not None:
+        # each use spends a counter the card entered with (Walking
+        # Ballista's X, read as ``costs.X_COST_VALUE``): no more uses than
+        # those counters, in the games that reach its turn (stated, not
+        # measured: counters it is given later are not read)
+        bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
+        return min(
+            bound * cast_by(mana_value, board),
+            times(
+                link.via or link.delivery,
+                mana_value,
+                board,
+                repeatable=link.repeatable,
+                mana=link.mana,
+                loyalty=link.loyalty,
+                loyalty_wait=link.loyalty_wait,
+                x=link.x,
+                energy=link.energy,
+                attacked=link.attacked,
+            ),
+        )
     return times(
         link.via or link.delivery,
         mana_value,
@@ -666,6 +745,8 @@ def uses(link: DeathLink, mana_value: float, board: Board) -> float:
         loyalty=link.loyalty,
         loyalty_wait=link.loyalty_wait,
         x=link.x,
+        energy=link.energy,
+        attacked=link.attacked,
     )
 
 
@@ -686,6 +767,8 @@ def bodies(card: dict, board: Board) -> float:
                 loyalty=body.loyalty,
                 loyalty_wait=body.loyalty_wait,
                 x=body.x,
+                energy=body.energy,
+                attacked=body.attacked,
             )
             for body in card_body_links(card)
         ),
@@ -731,11 +814,16 @@ def link_impact(
 
 
 def cast_value(card: dict, link: DeathLink) -> float:
-    """The mana value a link is paid for at: the card's, or for an overloaded
+    """The mana value a link is paid for at: the card's (an X in it counted as
+    ``costs.X_COST_VALUE``), or for an overloaded
     spell's every-target form its overload cost (CR 702.96a: "You may choose
     to pay [cost] rather than pay this spell's mana cost"; an alternative
     cost, CR 118.9)."""
-    printed = float(card.get("cmc") or 0)
+    # An X in the card's own mana cost is paid as ``costs.X_COST_VALUE``
+    # (Walking Ballista is cast for more than its printed 0; CR 202.3e).
+    printed = float(card.get("cmc") or 0) + (
+        X_COST_VALUE if "{X}" in (card.get("mana_cost") or "") else 0.0
+    )
     if link.verb != "Overload":
         return printed
     for tree in trees_for(dict(card)):

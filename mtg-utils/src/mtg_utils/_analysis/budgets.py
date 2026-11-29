@@ -338,8 +338,11 @@ def slot_budgets(
     events_row = tmpl.row("interaction") if floor is not None else None
     # The deck's expected removals (its interaction and board-wipe cards'),
     # and, for the card counts the floor is told in, what the row's own
-    # members remove (a wipe adds to the events; in Commander it is no
-    # member of the interaction row, so it is not one of its cards).
+    # members remove. In Commander every sweep the board-wipe row counts
+    # also passes the interaction row's label (``labels.removes_for_a_row``),
+    # so each wipe is a member here too and its removals count among the
+    # members'; the average member changes nothing for a deck of today's
+    # cards.
     removals, member_removals, members = 0.0, 0.0, 0
     for record in records:
         if not record:

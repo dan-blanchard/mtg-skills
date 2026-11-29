@@ -22,7 +22,7 @@ from mtg_utils._analysis.links.deaths import (
     feeds,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import test_card, test_phase_records
 
 
 def _links(name: str) -> tuple[DeathLink, ...]:
@@ -65,19 +65,25 @@ def test_every_phase_effect_is_classified():
 
 
 def test_every_effect_that_kills_nothing_is_classified_for_leaving():
-    """The leave side's gate: each effect that makes no creature die moves a
-    permanent off the battlefield by a route the wider walk reads (a bounce, a
-    tuck), by one it doesn't read yet (forage's Food, CR 701.61a), or moves
-    none. A new variant placed among the quiet ones has to say which."""
-    leave, unread, still = (
-        set(deaths.LEAVE_ROUTES),
-        set(deaths.UNREAD_LEAVE_EFFECTS),
-        set(deaths.NO_LEAVE_EFFECTS),
-    )
-    assert not leave & unread
-    assert not leave & still
-    assert not unread & still
-    assert leave | unread | still == set(NO_DEATH_EFFECTS)
+    """The leave side's gate: each phase effect is a death route or a death
+    gap (every one of which can move a permanent off the battlefield), a leave
+    route the wider walk reads (a bounce, a tuck), a leave gap it doesn't read
+    yet (forage's Food, CR 701.61a; Meld's exile, CR 701.42a), or one that
+    moves no permanent. The five tables are disjoint and cover phase's closed
+    ``Effect`` enum, checked against the enum itself: a new variant fails here
+    until it is placed in exactly one."""
+    tables = {
+        "EFFECT_ROUTES": set(EFFECT_ROUTES),
+        "UNREAD_DEATH_EFFECTS": set(UNREAD_DEATH_EFFECTS),
+        "LEAVE_ROUTES": set(deaths.LEAVE_ROUTES),
+        "UNREAD_LEAVE_EFFECTS": set(deaths.UNREAD_LEAVE_EFFECTS),
+        "NO_LEAVE_EFFECTS": set(deaths.NO_LEAVE_EFFECTS),
+    }
+    names = list(tables)
+    for i, one in enumerate(names):
+        for other in names[i + 1 :]:
+            assert not tables[one] & tables[other], (one, other)
+    assert set().union(*tables.values()) == set(EFFECT_VARIANTS)
 
 
 def test_every_rule_row_is_placed():
@@ -859,18 +865,18 @@ def test_a_subtype_names_its_permanent_type(name, facts):
     assert facts in _leaves(name)
 
 
-def test_a_destroyed_it_is_a_permanent_of_no_known_type():
+def test_a_destroyed_set_is_of_what_was_chosen():
     """CR 701.8a: only a permanent is destroyed. Call to the Void's "Destroy
-    each creature chosen this way" is typed as a reference the tree doesn't
-    type: a leave link, and no death link."""
+    each creature chosen this way" destroys the set the choice before it
+    names: creatures, so a death link."""
     (link,) = card_leave_links(test_card("Call to the Void"))
     assert (link.route, link.reach, link.types, link.creature) == (
         "destroy",
         "all",
-        (),
-        False,
+        ("Creature",),
+        True,
     )
-    assert not _links("Call to the Void")
+    assert _links("Call to the Void")
 
 
 def test_a_triggers_it_is_the_object_that_set_it_off():
@@ -1324,3 +1330,321 @@ def test_feeds_is_right_by_itself():
         link for link in _leave_links("Swords to Plowshares") if link.to == "exile"
     )
     assert not feeds(swords, _wait("Blood Artist", "dies"))
+
+
+# ── the 2026-11-29 verification of the fixes ──────────────────────────────────
+
+
+def _link_by(name: str, route: str, **facts: object) -> DeathLink:
+    """The one leave link of ``name`` on ``route`` with the facts given."""
+    (link,) = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == route and all(getattr(link, k) == v for k, v in facts.items())
+    ]
+    return link
+
+
+def test_a_delayed_link_carries_its_loyalty():
+    """A delayed trigger a minus loyalty ability sets up is paid for by it:
+    Jaya, Fiery Negotiator's -2 "Whenever you attack this turn, Jaya deals
+    damage … to that creature" is used once a game, as its minus allows."""
+    link = _link_by("Jaya, Fiery Negotiator", "damage", delivery="delayed")
+    assert (link.loyalty, link.via) == (-2, "activated")
+    assert not link.refires  # a "whenever you attack" is no death event
+
+
+@pytest.mark.parametrize("name", ["Parallax Wave", "Helvault", "Safe Haven"])
+def test_an_exile_another_ability_returns_comes_back(name):
+    """An activated exile the card's leaves trigger, or an ability that
+    sacrifices the card, returns (CR 610.3): ``until_leaves``."""
+    links = [link for link in card_leave_links(test_card(name)) if link.to == "exile"]
+    assert links
+    assert {link.back for link in links} == {"until_leaves"}
+
+
+@pytest.mark.parametrize(
+    ("name", "route"),
+    [
+        ("Nevinyrral's Disk", "destroy"),
+        ("Planar Collapse", "destroy"),
+        ("Perilous Vault", "move"),
+        ("Urza's Sylex", "destroy"),
+        ("Coercive Portal", "destroy"),
+        ("The Echoverse Fulcrum", "destroy"),
+        ("Magmasaur", "damage"),
+        ("Infected Vermin", "damage"),
+        ("Bloodfire Infusion", "damage"),
+        ("Worldslayer", "destroy"),
+        ("Ajani, Strength of the Pride", "move"),
+        ("Mjölnir, Hammer of Thor", "damage"),
+    ],
+)
+def test_a_sweep_that_removes_its_own_card_goes_off_once(name, route):
+    """By what the sweep takes against what the card is, or what its ability
+    does to the card: Nevinyrral's Disk is an artifact it destroys; Infected
+    Vermin a 1/1 its "1 damage to each creature" kills; Planar Collapse,
+    Coercive Portal and Magmasaur sacrifice themselves with the sweep;
+    Perilous Vault, Urza's Sylex and The Echoverse Fulcrum exile themselves
+    as the cost; Bloodfire Infusion sacrifices the creature it enchants
+    (CR 704.5m); Worldslayer's sweep takes the creature it is on;
+    Mjölnir, Hammer of Thor is discarded to it."""
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == route and link.reach == "all"
+    ]
+    assert links
+    assert not any(link.repeatable for link in links)
+
+
+@pytest.mark.parametrize("name", ["Master of the Wild Hunt", "Balefire Dragon"])
+def test_a_sweep_that_leaves_its_card_repeats(name):
+    """Balefire Dragon damages the creatures of the player it hit; Master of the
+    Wild Hunt's Wolves deal damage to one target creature."""
+    assert any(link.repeatable for link in card_leave_links(test_card(name)))
+
+
+def test_one_players_sweep():
+    """ "Each creature that player controls" (Balefire Dragon) and "Destroy all
+    creatures target opponent controls" (Angrath, Minotaur Pirate's -11) take
+    one player's creatures."""
+    assert _link_by("Balefire Dragon", "damage").one_player
+    link = _link_by("Angrath, Minotaur Pirate", "destroy")
+    assert (link.whose, link.one_player) == ("theirs", True)
+
+
+def test_a_waits_own_arm_asks_nothing_of_the_others():
+    """ "Whenever this creature or another creature you control with flying
+    dies" (Jackdaw Savior): the other creatures have to fly."""
+    (wait,) = _waits("Jackdaw Savior")
+    assert wait.narrowed == ("WithKeyword:Flying",)
+
+
+def test_a_reference_after_a_token_is_not_always_the_token():
+    """Grenzo's Rebuttal's "Destroy each permanent chosen this way" follows a
+    choice, not its Ogre; Ezuri's Predation's tokens fight the opponents'
+    creatures (CR 701.14a); Firion's copy of an Equipment is an artifact."""
+    grenzo = _link_by("Grenzo's Rebuttal", "destroy")
+    assert (grenzo.tokens_only, grenzo.whose) == (False, "either")
+    fight = _link_by("Ezuri's Predation", "fight")
+    assert (fight.tokens_only, fight.whose) == (False, "either")
+    firion = _link_by("Firion, Wild Rose Warrior", "sacrifice")
+    assert (firion.types, firion.creature) == (("Artifact",), False)
+
+
+def test_a_blitz_is_not_the_token_sacrifice_beside_it():
+    """Jaxis, the Troublemaker's delayed sacrifice of the token it copies is
+    not its blitz (CR 702.152a): the blitz link of itself stays."""
+    assert _link_by("Jaxis, the Troublemaker", "sacrifice", verb="Blitz")
+
+
+def test_an_unprinted_loyalty_pays_a_minus_on_arrival():
+    """Dakkon, Shadow Slayer enters with loyalty equal to the lands you
+    control: its -3 waits no turns the read can count."""
+    link = _link_by("Dakkon, Shadow Slayer", "move")
+    assert (link.loyalty, link.loyalty_wait) == (-3, 0)
+
+
+def test_exile_instead_keeps_to_its_own_filter():
+    """ "If a creature dealt damage this way would die this turn, exile it
+    instead" (Annihilating Fire): a planeswalker it damages still goes to the
+    graveyard."""
+    assert _link_by("Annihilating Fire", "damage").to == "exile"
+    assert _link_by("Annihilating Fire", "loyalty").to == "graveyard"
+
+
+def test_a_pawprint_mode_repeats_by_its_own_pawprints():
+    """ "Choose up to five {P} worth of modes" (CR 700.2d): Season of
+    Gathering's two-pawprint wipe twice, Season of Weaving's three-pawprint
+    bounce once."""
+    assert _link_by("Season of Gathering", "destroy").mode_times == 2
+    assert _link_by("Season of Weaving", "move").mode_times == 1
+
+
+def test_a_subtype_arm_spares_its_type():
+    """ "Sacrifice a creature or Vehicle" (Momentum Breaker): a Vehicle is an
+    artifact."""
+    (link,) = [
+        link
+        for link in card_leave_links(test_card("Momentum Breaker"))
+        if link.route == "sacrifice" and link.whose == "theirs"
+    ]
+    assert link.spares == ("Artifact",)
+
+
+def test_any_of_subtypes_is_one_token():
+    """ "A Goblin or Orc" (East-Mark Cavalier): one subtype token naming
+    each."""
+    assert _link_by("East-Mark Cavalier", "destroy").narrowed == ("Subtype:Goblin|Orc",)
+
+
+def test_keep_some_sacrifice_the_rest_says_how_many():
+    """Cataclysm keeps a creature among its four permanents; Archfiend of
+    Depravity's player keeps up to two creatures."""
+    assert _link_by("Cataclysm", "sacrifice").keeps == 1
+    assert _link_by("Archfiend of Depravity", "sacrifice").keeps == 2
+
+
+def test_a_deterrent_kills_only_what_attacks_into_it():
+    """Vraska the Unseen's +1: "whenever a creature deals combat damage to
+    Vraska, destroy that creature" happens only if an opponent sends one."""
+    link = _link_by("Vraska the Unseen", "destroy", delivery="delayed")
+    assert (link.conditional, link.refires) == (True, False)
+
+
+def test_the_rest_of_a_choice_is_of_what_was_chosen():
+    """ "Each player chooses a creature they control. Destroy the rest"
+    (Divine Reckoning): creatures."""
+    link = _link_by("Divine Reckoning", "destroy")
+    assert (link.types, link.creature) == (("Creature",), True)
+
+
+def test_a_counter_spent_from_its_own_card_is_counted():
+    """Walking Ballista's "Remove a +1/+1 counter from this creature" spends
+    the X counters it enters with."""
+    link = _link_by("Walking Ballista", "damage")
+    assert link.counter_uses == -1
+
+
+@pytest.mark.parametrize(
+    ("name", "route", "whose"),
+    [
+        ("Oracle en-Vec", "destroy", "theirs"),
+        ("Izzet Staticaster", "damage", "either"),
+        ("Despotic Scepter", "destroy", "yours"),
+        ("Circling Vultures", "sacrifice", "self"),
+    ],
+)
+def test_whose_a_clause_takes(name, route, whose):
+    """A parked clause's scope is its actor, not whose permanent it takes:
+    Oracle en-Vec destroys the target opponent's chosen creatures, Izzet
+    Staticaster damages either side's; "target permanent you own" (Despotic
+    Scepter) is yours; Circling Vultures sacrifices itself."""
+    assert _link_by(name, route).whose == whose
+
+
+def test_a_targeted_aura_is_no_creature():
+    """ "Destroy target Aura attached to a creature you control" (Miracle
+    Worker) kills no creature."""
+    assert not _links("Miracle Worker")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Winter, Cursed Rider",
+        "Hythonia the Cruel",
+        "Kalemne's Captain",
+        "Thing in the Ice // Awoken Horror",
+        "Henrika Domnathi // Henrika, Infernal Seer",
+        "Ultimo, Civilization's End",
+        "Mark of Eviction",
+        "Flowstone Embrace",
+    ],
+)
+def test_an_ability_used_once(name):
+    """Exhaust (CR 702.177a: "Activate only once"); becoming monstrous (CR
+    701.37b); a face's own "transforms into" with nothing that turns it back;
+    "choose one that hasn't been chosen"; "Discard this card"; an Aura's own
+    removal of the creature it is on (CR 704.5m)."""
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.whose != "self" and link.route != "legend"
+    ]
+    assert links
+    assert not any(link.repeatable for link in links)
+
+
+def test_a_werewolfs_transform_trigger_repeats():
+    """Huntmaster of the Fells turns over again (its upkeep transform)."""
+    assert any(
+        link.repeatable
+        for link in _links("Huntmaster of the Fells // Ravager of the Fells")
+    )
+
+
+def test_an_attached_creatures_effect_reaches_one():
+    """ "Enchanted creature gets +2/-2" (Flowstone Embrace) is one creature."""
+    assert _link_by("Flowstone Embrace", "shrink").reach == "one"
+
+
+def test_boast_and_energy_are_read():
+    """A boast can be activated only in a turn its creature attacked (CR
+    702.142a: Eradicator Valkyrie); "Pay eight {E}" (Aethersquall Ancient)."""
+    assert _link_by("Eradicator Valkyrie", "sacrifice", role="effect").attacked
+    assert _link_by("Aethersquall Ancient", "move").energy == 8
+
+
+def test_an_or_of_narrowings_is_one_token():
+    """ "Target attacking or blocking creature" (Kjeldoran Javelineer)."""
+    assert _link_by("Kjeldoran Javelineer", "damage").narrowed == (
+        "Either:Attacking|Blocking",
+    )
+
+
+def test_a_comparison_with_a_counted_number_keeps_its_comparator():
+    """ "Each creature with mana value equal to the number of slime counters"
+    (Necroplasm)."""
+    assert "Cmc:EQ:X" in _link_by("Necroplasm", "destroy").narrowed
+
+
+# ── retirement canaries: phase misparses the read works around or trusts ─────
+
+
+@pytest.mark.retirement_canary
+def test_open_coin_flip_canary():
+    """Goblin Assassin: phase types "each player flips a coin" with no outcome
+    and parks "Each player whose coin comes up tails sacrifices a creature" as
+    a clause; ``deaths._after_an_open_flip`` reads the parked clause as the
+    flip's outcome."""
+    (rec,) = test_phase_records("Goblin Assassin")
+    flip = rec["triggers"][0]["execute"]["effect"]
+    assert flip["type"] == "FlipCoins"
+    assert not flip.get("win_effect"), "phase types the flip's outcome"
+    assert not flip.get("lose_effect"), (
+        "deaths._after_an_open_flip: RETIRE-READY — phase types Goblin Assassin's "
+        "flip outcome. Delete _after_an_open_flip and this canary."
+    )
+
+
+@pytest.mark.retirement_canary
+def test_mageta_except_canary():
+    """Mageta the Lion's "Destroy all creatures except Mageta the Lion": phase
+    drops the "except", so the read takes the card itself and calls the
+    ability a one-shot (a known wrong fact, no workaround yet)."""
+    (rec,) = test_phase_records("Mageta the Lion")
+    target = rec["abilities"][0]["effect"]["target"]
+    assert not any(p.get("type") == "Another" for p in target.get("properties", [])), (
+        "Mageta the Lion: RETIRE-READY — phase keeps the except. Its sweep repeats; "
+        "update the expectation below and delete this canary."
+    )
+    assert not _link_by("Mageta the Lion", "destroy").repeatable
+
+
+@pytest.mark.retirement_canary
+def test_release_list_canary():
+    """Release's "sacrifices an artifact, a creature, an enchantment, a land,
+    and a planeswalker": phase types the list as one ``Or`` of a single
+    sacrifice, so the read takes it as the player's choice (``spares``) and
+    the number counts no creature (a known wrong fact, no workaround yet)."""
+    recs = test_phase_records("Catch // Release")
+    sacrifices = [
+        node
+        for rec in recs
+        for ab in rec.get("abilities", [])
+        for node in _chain_effects(ab)
+        if node.get("type") == "Sacrifice"
+    ]
+    assert any(node["target"]["type"] == "Or" for node in sacrifices), (
+        "Catch // Release: RETIRE-READY — phase types each sacrifice. Check its "
+        "spares and delete this canary."
+    )
+
+
+def _chain_effects(ability: dict):
+    while ability:
+        if ability.get("effect"):
+            yield ability["effect"]
+        ability = ability.get("sub_ability")

@@ -610,6 +610,13 @@ def _sacrifice_actor(
     return _sac_actor_scope(node, unit, rules=rules)
 
 
+def punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether a ``Sacrifice`` is the sacrificing player's choice with a
+    penalty for declining (:func:`_punisher_choice`): a loss that player may
+    decline."""
+    return _punisher_choice(unit, node)
+
+
 def _punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     """Whether a ``Sacrifice`` is the sacrificing player's choice with a
     penalty for declining — an optional sacrifice whose next step fires only

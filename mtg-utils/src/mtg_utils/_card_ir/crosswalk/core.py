@@ -575,6 +575,11 @@ class ConceptTree:
     # must never enter a power-for-cost numeric gate; CR 202.3b treats the back
     # face's mana value as the front's).
     power: int | None = None
+    # The card's own fixed printed toughness, as ``power`` (``None`` for a
+    # ``*`` or no toughness): whether its own sweep of N damage or -N/-N kills
+    # it (``links.deaths``: Infected Vermin, a 1/1, and its "1 damage to each
+    # creature").
+    toughness: int | None = None
     has_printed_cost: bool = False
     # The phase record's face oracle text (``S_Root.oracle_text``), verbatim.
     # Carried for the b12 SANCTIONED byte-identical mirror ports (the live
@@ -629,12 +634,15 @@ class ConceptTree:
     # non-modal card (the overwhelming majority) — cheap, additive, mirrors
     # the b16 field-addition precedent (``power``/``has_printed_cost``).
     card_modal_mode_descriptions: tuple[str, ...] = ()
-    # How many times one cast of a modal spell can choose the same mode: its
-    # ``max_choices`` where the card-root ``modal`` allows a repeat ("Choose
-    # three. You may choose the same mode more than once." — Fiery Confluence:
-    # 3; CR 700.2d: the spell "is treated as if that mode appeared that many
-    # times in sequence"), else 1.
-    card_mode_repeats: int = 1
+    # How many times one cast of a modal spell can choose each mode, paired
+    # with ``root.abilities`` by index as the descriptions are: where the
+    # card-root ``modal`` allows a repeat (CR 700.2d: the spell "is treated as
+    # if that mode appeared that many times in sequence"), its ``max_choices``
+    # ("Choose three. You may choose the same mode more than once." — Fiery
+    # Confluence: 3 each), or for a pawprint spell the {P} budget over the
+    # mode's own pawprints ("Choose up to five {P} worth of modes" — Season of
+    # Gathering's two-pawprint wipe: 2); empty where no mode repeats.
+    card_mode_times: tuple[int, ...] = ()
     # The mana value of each mode's own additional cost on a spree or tiered
     # spell (CR 702.172a / 702.183a: "as an additional cost to cast this spell,
     # pay the costs associated with those modes"), from the card-root
@@ -1806,6 +1814,11 @@ def build_concept_tree(
     if isinstance(pw, TypedMirrorNode) and tag_of(pw) == "Fixed":
         v = getattr(pw, "value", None)
         power = v if isinstance(v, int) else None
+    tg = getattr(root, "toughness", None)
+    toughness: int | None = None
+    if isinstance(tg, TypedMirrorNode) and tag_of(tg) == "Fixed":
+        v = getattr(tg, "value", None)
+        toughness = v if isinstance(v, int) else None
     # ADR-0039 W8: CR 100.2a copy-limit relaxation, read off the typed
     # ``deck_copy_limit`` union (mirrors old-IR ``card_ir._allows_many_copies``).
     dcl = getattr(root, "deck_copy_limit", None)
@@ -1909,13 +1922,18 @@ def build_concept_tree(
             card_modal_mode_descriptions = tuple(
                 d for d in cm_descs if isinstance(d, str)
             )
-    card_mode_repeats = 1
+    card_mode_times: tuple[int, ...] = ()
     if (
         isinstance(card_modal, TypedMirrorNode)
         and getattr(card_modal, "allow_repeat_modes", None) is True
         and isinstance(most := getattr(card_modal, "max_choices", None), int)
     ):
-        card_mode_repeats = max(1, most)
+        paws = getattr(card_modal, "mode_pawprints", None)
+        count = getattr(card_modal, "mode_count", None)
+        if isinstance(paws, list) and all(isinstance(p, int) and p > 0 for p in paws):
+            card_mode_times = tuple(max(1, most // p) for p in paws)
+        elif isinstance(count, int):
+            card_mode_times = (max(1, most),) * count
     card_modal_mode_costs: tuple[int, ...] = ()
     if isinstance(card_modal, TypedMirrorNode):
         cm_costs = getattr(card_modal, "mode_costs", None)
@@ -2136,6 +2154,7 @@ def build_concept_tree(
         card_supertypes=card_supertypes,
         cmc=cmc,
         power=power,
+        toughness=toughness,
         has_printed_cost=has_printed_cost,
         oracle=oracle if isinstance(oracle, str) else "",
         many_copies=many_copies,
@@ -2143,7 +2162,7 @@ def build_concept_tree(
         card_partner_kinds=tuple(card_partner_kinds),
         can_be_commander=can_be_commander,
         card_modal_mode_descriptions=card_modal_mode_descriptions,
-        card_mode_repeats=card_mode_repeats,
+        card_mode_times=card_mode_times,
         card_modal_mode_costs=card_modal_mode_costs,
         card_enchant_filter=card_enchant_filter,
         card_modal_conditions=tuple(card_modal_conditions),
