@@ -15,6 +15,7 @@ that could fill one slot; every card is assumed drawn and cast when it can be.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from mtg_utils._analysis.links.deaths import ROUTES, DeathLink, card_leave_links
@@ -163,9 +164,10 @@ def uses(link: DeathLink, mana_value: float, board: Board) -> float:
     left = turns_out(mana_value, board)
     if left <= 0:
         return 0.0
-    if not link.repeatable:
-        return 1.0
     kind = link.delivery.partition(":")[0]
+    if not link.repeatable or (kind == "static" and link.reach != "all"):
+        # a static on one creature (an Aura's -2/-2) takes that creature once
+        return 1.0
     if link.delivery == "triggered:phase" or kind == "static":
         return left
     if link.delivery == "triggered:attacks":
@@ -183,7 +185,7 @@ def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) ->
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
     and what arrived since each time after; no link takes more creatures than
-    are ever there."""
+    are ever there, and a card takes itself once."""
     times = uses(link, mana_value, board)
     if times <= 0:
         return 0.0
@@ -197,22 +199,33 @@ def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) ->
         total = once + later
     else:
         total = once * times
+    if link.whose == "self":
+        return min(total, 1.0)  # the card itself leaves once
     return min(total, board.creatures_on(side) + arriving)
 
 
 def impact(
-    card: dict, board: Board, side: Side, *, dies: bool = False
+    card: dict,
+    board: Board,
+    side: Side,
+    *,
+    dies: bool = False,
+    accepts: Callable[[DeathLink], bool] | None = None,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and the link that gives it:
     the best of its links (two links of one card are most often two modes or
     two halves of one ability, so they are not added). With ``dies``, only
-    links that put the creature into a graveyard (CR 700.4)."""
+    links that put the creature into a graveyard (CR 700.4); with ``accepts``,
+    only links it admits (``lambda link: feeds(link, wait)`` for one trigger:
+    a sacrifice trigger counts no destroy)."""
     mana_value = float(card.get("cmc") or 0)
     best: tuple[float, DeathLink | None] = (0.0, None)
     for link in card_leave_links(card):
         if not link.creature or link.back == "blink" or link.tokens_only:
             continue
         if dies and link.to != "graveyard":
+            continue
+        if accepts is not None and not accepts(link):
             continue
         got = link_impact(link, mana_value, board, side)
         if got > best[0]:

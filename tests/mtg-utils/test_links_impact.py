@@ -7,7 +7,11 @@ from dataclasses import replace
 
 import pytest
 
-from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.deaths import (
+    card_death_waits,
+    card_leave_links,
+    feeds,
+)
 from mtg_utils._analysis.links.impact import (
     COMMANDER,
     LIMITED,
@@ -95,3 +99,23 @@ def test_a_card_too_dear_to_cast_in_the_game_does_nothing():
     (blade,) = card_leave_links(test_card("Doom Blade"))
     assert uses(blade, LIMITED.turns + 2, LIMITED) == 0
     assert uses(blade, 2, LIMITED) == 1
+
+
+def test_a_sacrifice_trigger_counts_no_destroy():
+    """Mazirek, Kraul Death Priest waits for a sacrifice: Wrath of God destroys,
+    Fleshbag Marauder makes each player sacrifice."""
+    (wait,) = card_death_waits(test_card("Mazirek, Kraul Death Priest"))
+
+    def fed(name: str) -> float:
+        return impact(
+            test_card(name), COMMANDER, "theirs", accepts=lambda link: feeds(link, wait)
+        )[0]
+
+    assert fed("Wrath of God") == 0
+    assert fed("Fleshbag Marauder") > 0
+
+
+def test_a_card_sacrifices_itself_once():
+    """Sakura-Tribe Elder's "Sacrifice this creature" is one death however
+    long the game runs."""
+    assert _yours("Sakura-Tribe Elder") == 1

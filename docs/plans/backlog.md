@@ -28,6 +28,22 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane first, its key today mixes
   makers with "whenever you sacrifice" payoffs); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
+- **Open with Dan: where the impact number leads** (ADR-0070's third amendment; files in
+  `~/mtg/tuner-work/cause-graph/impact/`). It orders cards by measured events far better
+  than today's blend (0.82 against 0.05, Foundations, 20 cards) and worse by win rate
+  (+0.11 against +0.23, six sets, 207 removal cards). Recommended: it leads the pages
+  that ask "how many of this event" (a commander's death and sacrifice needs, where it
+  replaces the stated order), today's blend keeps ordering the template jobs, and the
+  removal row takes the strict label with the number as its condition (expected to take
+  at least one opposing permanent a game). A check on a second set's replay data would
+  need a 440 MB download from 17Lands' public datasets.
+- **The impact number's known limits** (each a fact a link does not carry yet): how
+  narrow a filter is ("tapped creature", "nonblack"); a cost that spends your own
+  creatures (Goblin Bombardment's damage is bounded by what you sacrifice); a commander's
+  own statics changing the board (Maha, Its Feathers Night makes every opposing creature
+  toughness 1: the plan is a `Board` adjusted per commander); permanents other than
+  creatures; repeatable links are checked against no measurement yet (limited has few);
+  Commander's boards are scaled from limited, not measured.
 - **Gaps in the "leaves the battlefield" read** (ADR-0070's second amendment; each a
   shape, listed with its cards in `~/mtg/tuner-work/cause-graph/families/leaves-differences.md`):
   a clause phase left unparsed is read only where the recovery stage names a creature

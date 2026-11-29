@@ -821730,6 +821730,217 @@
     "type_line": "Artifact — Book"
    }
   },
+  "Mazirek, Kraul Death Priest": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Insect",
+       "Shaman"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Flying"
+     ],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Black",
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "13175ed2-c306-4a0a-a50d-b50879e2add6",
+       "1522122b-e4bf-4dba-b22c-efa18bc6c33b",
+       "19d3cbfc-6781-416e-ab78-3508a24cace2",
+       "5c3ac233-29f7-4ed7-9363-85022d72f633",
+       "940ae3c2-7ac2-412b-afd0-c8b0099bc3aa",
+       "aee3d3be-b0a8-4a15-8422-83a8040a67f5",
+       "ce045260-7811-45f7-8cbe-902b1cbc6177",
+       "e7fb8520-1bc4-40e7-a4cc-2933ed7e0c00"
+      ]
+     },
+     "name": "Mazirek, Kraul Death Priest",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nWhenever a player sacrifices another permanent, put a +1/+1 counter on each creature you control.",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "2XM",
+      "C15",
+      "CMA",
+      "EOC",
+      "PLST",
+      "PZ1",
+      "SLD",
+      "SOC"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2020-08-07",
+       "text": "A legendary permanent that is put into a graveyard because of the \"legend rule\" isn't sacrificed."
+      },
+      {
+       "date": "2020-08-07",
+       "text": "If you sacrifice Mazirek and other permanents at the same time, Mazirek's last ability triggers for the other permanents."
+      },
+      {
+       "date": "2020-08-07",
+       "text": "If you sacrifice a permanent as part of casting a spell or activating an ability, Mazirek's last ability will resolve before that spell or ability."
+      },
+      {
+       "date": "2020-08-07",
+       "text": "Mazirek's last ability is a triggered ability, not an activated ability. It doesn't allow you to sacrifice a permanent whenever you want; rather, you need some other way of sacrificing permanents."
+      }
+     ],
+     "scryfall_oracle_id": "e0420f2c-d578-421e-ae75-e7dc5f70661a",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever a player sacrifices another permanent, put a +1/+1 counter on each creature you control.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "controller": "You",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         },
+         "type": "PutCounterAll"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "Sacrificed",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "controller": null,
+        "properties": [
+         {
+          "type": "Another"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Permanent"
+        ]
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 5.0,
+    "color_identity": [
+     "B",
+     "G"
+    ],
+    "colors": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{B}{G}",
+    "name": "Mazirek, Kraul Death Priest",
+    "oracle_id": "e0420f2c-d578-421e-ae75-e7dc5f70661a",
+    "oracle_text": "Flying\nWhenever a player sacrifices another permanent, put a +1/+1 counter on each creature you control.",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Legendary Creature — Insect Shaman"
+   }
+  },
   "Meddle": {
    "phase_records": [
     {

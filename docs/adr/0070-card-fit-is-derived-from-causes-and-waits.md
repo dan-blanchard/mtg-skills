@@ -241,6 +241,53 @@ adds to 561 and 106, plan line 418 unchanged. Two decks moved: Dance of the Elem
 sacrifice of "it" is now a supplier: Thunderkin Awakener for Grief) and Witherbloom
 Pestilence (the order of the sacrifice page).
 
+## Amendment, 2026-11-28: the impact number
+
+**The number.** `links/impact.py` turns a link's facts into a count: the creatures a card is
+expected to make leave the battlefield over a game. It is how many times the link goes off
+(`uses`: once for a one-shot; each of your turns the card is out for a step trigger, a
+static or a free ability; less often for an ability that asks mana, an attack or another
+event) times how many creatures one use takes (`per_use`: every creature the route is big
+enough for when it reaches all; up to its number from each player a sacrifice asks; one
+creature when one it can take is there). A link that reaches all takes what is there the
+first time and what arrived since each time after; no link takes more creatures than are
+ever there; a card takes itself once. No order is stated anywhere (Dan's decision: the
+order "should fall out mathematically" from "the number of things dying due to the same
+card").
+
+**The inputs** are a `Board`, each number measured once and saying where, or marked as
+stated. Limited's are measured from 17Lands' public replay data for Foundations Premier
+Draft (791,159 games): game length, each side's creatures by turn, the toughness of the
+creatures on the battlefield. Commander's game length is measured from 1,339 four-player
+engine games between printed precons; its boards are limited's later turns, scaled, since
+no measured Commander boards exist. Stated and unmeasured: how often a condition holds or
+a player declines (0.5), a fight kills (0.6), an X is big enough (0.75), an ability gets
+half your mana, an event trigger goes off every other turn.
+
+**New link facts it reads**: the fixed number of a damage or toughness route and how many
+permanents a sacrifice asks of each player (`amount`), the mana an activated ability asks
+each use (`mana`), whether every player a sacrifice names makes it (`each_player`),
+whether the ability states a condition (`conditional`), how many modes a modal spell
+offers (`modes`).
+
+**Checked against two measured truths the tuner never reads** (result files in
+`~/mtg/tuner-work/cause-graph/impact/`):
+
+- *Measured events.* On the turns a Foundations player cast exactly one card, the opposing
+  creatures that left the battlefield outside combat. For the 20 cards with a link that
+  goes off at cast, the number orders them at 0.82 (Spearman; 0.98 linear: Day of Judgment
+  3.43 against 3.24 measured, single removal 0.82 to 0.93 against 0.82 to 0.98). Today's
+  blend of job read, play-rate and card quality orders the same cards at 0.05. One set,
+  twenty cards, and the one constant measured here (how often a modal spell's removal
+  mode is chosen) was measured on four of them.
+- *Win rates.* Within the removal cards of six sets (207 cards), against each card's
+  measured result (win rate with the card seen minus with it unseen): the number orders
+  them at +0.11, today's blend at +0.23, play-rate alone at +0.30.
+
+So the number counts events well and is no measure of how good a card is. Nothing reads
+it yet. Where it leads and where today's blend stays is Dan's call (the backlog's open
+item).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
