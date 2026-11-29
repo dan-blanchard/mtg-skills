@@ -7631,6 +7631,28 @@ def is_self_enters_trigger(unit: AbilityUnit) -> bool:
 SELF_LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "leaves", "sacrificed"})
 
 
+def drawing_players(unit: AbilityUnit) -> str:
+    """Whose drawing a card a trigger waits for, where the trigger names a
+    player and nothing narrower: ``"opponents"`` ("Whenever an opponent draws
+    a card" — Smothering Tithe), ``"you"``, ``"each"`` (a player); ``""`` for
+    any other unit. Phase's ``Drawn`` mode keeps the drawing player as its
+    ``valid_target``. CR 504.1: in each draw step "the active player draws a
+    card", so each such player draws at least once on each of their turns."""
+    if unit.origin != "trigger" or unit.trigger_event != "drawn":
+        return ""
+    player = getattr(unit.node, "valid_target", None)
+    if player is None:
+        return "each"
+    if (
+        tag_of(player) != "Typed"
+        or list_field(player, "properties")
+        or list_field(player, "type_filters")
+    ):
+        return ""
+    side = getattr(player, "controller", None)
+    return {"Opponent": "opponents", "You": "you", None: "each"}.get(side, "")
+
+
 def enters_tapped_itself(tree: ConceptTree) -> bool:
     """Whether the card itself enters the battlefield tapped whatever else
     holds ("This artifact enters tapped" — Worn Powerstone; CR 614.1d: a

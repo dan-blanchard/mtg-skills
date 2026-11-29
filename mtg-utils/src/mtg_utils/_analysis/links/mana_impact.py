@@ -48,6 +48,7 @@ template rows or the tuner.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
@@ -79,6 +80,28 @@ UNCOUNTED = 1.0
 #: (CR 305.2: "A player can normally play one land during their turn").
 LAND_DROP = 1.0
 
+#: Stated (Dan's decision, 2026-11-30: "gain lasts 2 turns"): an extra land
+#: play, or a land put from your hand, plays a land early that would have been
+#: played as a later land drop, so its gain is one mana for this many of your
+#: turns, the time until the land would have been played anyway.
+EXTRA_LAND_TURNS = 2
+
+#: Stated (Dan's decision, 2026-11-30: "half your creatures for a tribe"): a
+#: count of the creatures of one creature type you control (or on the
+#: battlefield) is this share of your creatures, since a deck that runs the
+#: card is built on the type.
+TRIBE_SHARE = 0.5
+
+
+def counts_as_yours(link: ManaLink) -> bool:
+    """Whether what ``link`` makes counts toward the card's controller's own
+    mana: yours, every player's (you among them), or a player or object the
+    card's controller chooses (``ManaLink.chosen``: a target player, the land
+    an Aura enchants — Dan's decision, 2026-11-30: "where the card's
+    controller chooses the object a benefit lands on, it is their own")."""
+    return link.whose in YOURS or (link.whose == "either" and link.chosen)
+
+
 #: The combat events that need the card to attack first (``deaths.COMBAT_EVENTS``):
 #: a creature can't attack until it has been yours since your turn began (CR 302.6).
 _ATTACKING_EVENTS: frozenset[str] = frozenset(
@@ -97,7 +120,7 @@ def counted_links(
         link
         for link in card_mana_links(card)
         if makes_mana(link)
-        and link.whose in YOURS
+        and counts_as_yours(link)
         and (accepts is None or accepts(link))
     ]
 
@@ -144,6 +167,22 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     return 0
 
 
+def _rules_rate(link: ManaLink, board: Board) -> float | None:
+    """A trigger's uses on each of your turns where the rules give its rate
+    (``ManaLink.rated_by``): a player drawing a card goes off once on each of
+    their turns, which is the board's opponents a round for "an opponent"
+    (CR 504.1: the active player draws in each draw step; Dan's decision,
+    2026-11-30); the land an Aura enchants is tapped for mana once each of
+    your turns (stated; Dan's decision, 2026-11-30). ``None``: the delivery's
+    own rate (``impact.use_turns``)."""
+    return {
+        "draws:opponents": float(board.opponents),
+        "draws:each": float(board.opponents + 1),
+        "draws:you": 1.0,
+        "enchanted": 1.0,
+    }.get(link.rated_by)
+
+
 def uses(
     link: ManaLink, mana_value: float, board: Board, stays: Stays = ""
 ) -> tuple[tuple[int, float], ...]:
@@ -168,6 +207,7 @@ def uses(
     repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")
+    rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
     profile = use_turns(
         link.delivery,
         start,
@@ -179,11 +219,18 @@ def uses(
         loyalty_wait=link.loyalty_wait,
         x=link.x if activated else 0,
         attacked=link.attacked,
-        rate=board.combat_rate(link.combat) if link.combat else None,
+        rate=rate,
         stays=stays,
         wait=_waits(link, stays) if repeatable else 0,
         spare=False,
     )
+    if repeatable and link.sacrifices and link.kind == "mana":
+        # a sacrifice for mana is used at the rate creatures arrive, not
+        # capped by the creatures standing (Dan's decision, 2026-11-30: "Only
+        # the creatures that arrive, not the standing board"; ``Board.arrivals``)
+        each = board.arrivals / link.sacrifices
+        profile = tuple((turn, count * each) for turn, count in profile)
+        link = replace(link, sacrifices=0)
     total = sum(count for _turn, count in profile)
     if total <= 0:
         return ()
@@ -193,16 +240,29 @@ def uses(
     return tuple((turn, count * bounded / total) for turn, count in profile)
 
 
-def _lasting(turn: int, board: Board, wait: int, stays: Stays) -> float:
+def _lasting(
+    turn: int, board: Board, wait: int, stays: Stays, turns: int | None = None
+) -> float:
     """Your turns, from ``turn`` (``wait`` turns later: a land or token that
     enters tapped), that something put onto the battlefield on ``turn`` is
     there to be tapped, in the games that reach ``turn``: each later turn by
     the share of those games that reach it and, for a token, the share of
-    permanents still in play (``Board.survives_other``)."""
+    permanents still in play (``Board.survives_other``); with ``turns``, no
+    more than that many of them."""
     if turn >= len(board.reaches) or board.reaches[turn] <= 0:
         return 0.0
     weights = turn_weights(turn, board, stays, wait=wait)
+    if turns is not None:
+        weights = weights[:turns]
     return sum(weight for _, weight in weights) / board.reaches[turn]
+
+
+def _early_land(turn: int, board: Board) -> float:
+    """A land played early on ``turn`` (an extra land play, a land put from
+    your hand): the share of that turn a spare land is in hand
+    (``Board.spare_land``, measured) times one mana for :data:`EXTRA_LAND_TURNS`
+    of your turns (stated; Dan's decision, 2026-11-30)."""
+    return board.spare_land_on(turn) * _lasting(turn, board, 0, "", EXTRA_LAND_TURNS)
 
 
 def _amount(link: ManaLink, board: Board) -> float:
@@ -212,6 +272,11 @@ def _amount(link: ManaLink, board: Board) -> float:
         return float(link.amount)
     if link.counts == "creatures":
         return board.your_creatures
+    if link.counts == "tribe":
+        return TRIBE_SHARE * board.your_creatures
+    if link.counts.startswith("theirs:"):
+        # the opponents' permanents of those types, measured on each board
+        return board.their_permanents(frozenset(link.counts[7:].split("+")))
     return UNCOUNTED
 
 
@@ -242,14 +307,15 @@ def _each_use(
             per -= LAND_DROP
         return lambda _turn: per
     if link.kind == "land_play":
-        lands = _amount(link, board) * board.spare_land
-        return lambda turn: lands * _lasting(turn, board, 0, "")
+        lands = _amount(link, board)
+        return lambda turn: lands * _early_land(turn, board)
+    if link.kind == "land" and link.from_zone == "Hand":
+        # a land card from your hand (PuPu UFO, Burgeoning) is a land played
+        # early, as an extra land play is (Dan's decision, 2026-11-30)
+        lands = _amount(link, board)
+        return lambda turn: lands * _early_land(turn, board) - asked
     if link.kind == "land":
         lands = _amount(link, board)
-        if link.from_zone == "Hand":
-            # a land card from your hand (PuPu UFO, Burgeoning) needs one
-            # there past the land drop, as an extra land play does
-            lands *= board.spare_land
         if link.land_source and link.spends_itself:
             lands -= 1.0  # a land that fetches another goes itself (Evolving Wilds)
         wait = 1 if link.tapped else 0
@@ -346,7 +412,7 @@ def link_mana(
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted)."""
-    if link.whose not in YOURS:
+    if not counts_as_yours(link):
         return 0.0
     stays = _stays(card)
     when = printed_value(card) if cast_on is None else cast_on

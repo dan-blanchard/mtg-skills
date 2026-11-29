@@ -57,6 +57,14 @@ if TYPE_CHECKING:  # pragma: no cover
 Side = str  # "theirs" | "yours" | "any"
 
 
+#: The spare-land share by own turn, measured on limited (``Board.spare_land``;
+#: index 0 is no turn).
+_SPARE_LAND: tuple[float, ...] = (
+    *(1.0, 1.0, 0.90, 0.71, 0.51, 0.35, 0.23, 0.17, 0.14, 0.14, 0.14),
+    *(0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.20, 0.21, 0.21, 0.21),
+)
+
+
 @dataclass(frozen=True)
 class Board:
     """What a game looks like to the card's controller. Every boards' own
@@ -209,19 +217,56 @@ class Board:
     #: Stated, not measured: the life you can spare over a game, half your
     #: starting life (CR 103.4: 20).
     spare_life: float = 10.0
-    #: Stated: the share of your turns on which an extra land play (CR 305.2)
-    #: finds a spare land in hand (``links.mana_impact``). Measured only as a
-    #: bound: on limited's own turns a land was played and another was still
-    #: in hand at the turn's end on 0.47 of them (1.00 on turn one, 0.51 on
-    #: turn four, 0.14 by turn nine; ``~/mtg/tuner-work/cause-graph/impact/
-    #: mana_measured.py``, ``mana-measured.txt``), and with the extra play the
-    #: hand runs out of lands sooner, so the share stated is below it.
-    spare_land: float = 0.3
+    #: Index N: the share of your own turns N on which a spare land is in hand
+    #: for an extra land play (CR 305.2) to put onto the battlefield (Dan's
+    #: decision, 2026-11-30: "Measured spare-land share"). Measured on
+    #: limited: a land played that turn and another still in hand at its end,
+    #: over 43.8 million own turns of six sets (``~/mtg/tuner-work/cause-graph/
+    #: impact/mana_measured.py``, ``mana-measured.txt``); past the table, its
+    #: last value. Brawl's and Commander's are limited's, stated.
+    spare_land: tuple[float, ...] = _SPARE_LAND
+    #: One opponent's permanents at the end of your own turn, averaged over
+    #: your turns (empty boards counted): artifacts (artifact creatures and
+    #: lands among them), enchantments, either, lands (Dan's decision,
+    #: 2026-11-30: "Measure what can be"). Limited's measured from the
+    #: 17Lands ids typed through the card pool (a token id the pool lacks, 0.38
+    #: a turn, left out: a floor); Commander's and Brawl's from the engine's
+    #: dumps (``~/mtg/tuner-work/cause-graph/impact/opponent_permanents.py``,
+    #: ``opponent-permanents.txt``).
+    their_artifacts: float = 0.373
+    their_enchantments: float = 0.281
+    their_artifacts_or_enchantments: float = 0.654
+    their_lands: float = 4.099
 
     @property
     def turns(self) -> float:
         """Your own turns in a game, on average."""
         return sum(self.reaches[1:])
+
+    def spare_land_on(self, turn: int) -> float:
+        """The share of your turn ``turn`` a spare land is in hand
+        (:attr:`spare_land`; past the table, its last value)."""
+        table = self.spare_land
+        return table[min(max(turn, 0), len(table) - 1)]
+
+    def their_permanents(self, types: frozenset[str]) -> float:
+        """The permanents of ``types`` (a set of card types) all opponents
+        control at the end of your turn: :attr:`their_artifacts_or_enchantments`
+        for artifacts and enchantments together, each other type's count
+        added (creatures: :attr:`creatures`)."""
+        each = {
+            "Artifact": self.their_artifacts,
+            "Enchantment": self.their_enchantments,
+            "Land": self.their_lands,
+            "Creature": self.creatures,
+        }
+        rest = set(types)
+        total = 0.0
+        if {"Artifact", "Enchantment"} <= rest:
+            total += self.their_artifacts_or_enchantments
+            rest -= {"Artifact", "Enchantment"}
+        total += sum(each.get(kind, 0.0) for kind in rest)
+        return self.opponents * total
 
     def killable(self, amount: int | None) -> float:
         """The share of creatures a damage or toughness route of ``amount``
@@ -542,6 +587,10 @@ BRAWL = Board(
         0.99,
     ),
     token=0.26,
+    their_artifacts=0.31,
+    their_enchantments=0.178,
+    their_artifacts_or_enchantments=0.489,
+    their_lands=4.958,
     cards_seen=16.8,
     # Stated: half the starting life of a two-player Brawl game (CR 103.4d: 25).
     spare_life=12.5,
@@ -578,6 +627,10 @@ COMMANDER = Board(
         1.0,
     ),
     token=0.29,
+    their_artifacts=0.864,
+    their_enchantments=0.191,
+    their_artifacts_or_enchantments=1.05,
+    their_lands=4.83,
     # Scaled, not measured: seven cards and one a turn over 10.5 turns, plus
     # the extra draws limited's games show.
     cards_seen=18.8,

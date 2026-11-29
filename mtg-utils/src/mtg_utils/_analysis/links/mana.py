@@ -43,6 +43,7 @@ from mtg_utils._analysis.links.deaths import (
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
+from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     SELF_LEAVE_EVENTS,
@@ -50,6 +51,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     AbilityCost,
     ability_cost,
     activation_restriction_conditions,
+    drawing_players,
     effect_conditional,
     effect_owner_player_scope,
     enters_tapped_itself,
@@ -670,6 +672,27 @@ class ManaLink:
     #: Treasure tokens" — Ancient Adamantoise), which goes off only once the
     #: card leaves.
     own_death: bool = False
+    #: Whether the card's controller chooses the object or player the mana
+    #: lands on: a target player ("target player creates a Treasure token" —
+    #: Prismari Command), the land an Aura enchants (Wild Growth's "its
+    #: controller adds an additional {G}"). ``whose`` stays ``either``, since
+    #: the choice can be another player; the mana number counts it as yours
+    #: (Dan's decision, 2026-11-30: "where the card's controller chooses the
+    #: object a benefit lands on, it is their own").
+    chosen: bool = False
+    #: What a trigger's rate is read from where the rules give it, for the
+    #: number (``links.mana_impact``): ``draws:opponents`` / ``draws:each`` /
+    #: ``draws:you`` for a trigger on a player drawing a card (CR 504.1: the
+    #: active player draws a card each draw step — Smothering Tithe watches
+    #: each opponent's), ``enchanted`` for the land an Aura enchants being
+    #: tapped for mana or holding the mana ability it grants (Wild Growth,
+    #: Overgrowth: used each of your turns). ``""``: no such reading.
+    rated_by: str = ""
+    #: Whether the use waits on another player declining to pay ("that player
+    #: may pay {2}. If the player doesn't, you create a Treasure token" —
+    #: Smothering Tithe): an opponent's choice, which the number prices at the
+    #: board's stated share (``Board.conditional``) rather than counting once.
+    opponent_pays: bool = False
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -804,16 +827,58 @@ def _mana_link(
     )
 
 
+#: The card types a count of opponents' permanents reads off the board
+#: (``impact.Board.their_permanents``).
+_BOARD_TYPES: frozenset[str] = frozenset(
+    {"Artifact", "Enchantment", "Land", "Creature"}
+)
+
+
 def _counts(count: object) -> str:
     """What a counted amount counts where a board carries it
-    (:attr:`ManaLink.counts`): ``creatures`` for a count of the creatures
-    you control with nothing narrower named (``deaths.plain_creatures``)."""
+    (:attr:`ManaLink.counts`): ``creatures`` for the creatures you control
+    with nothing narrower named (``deaths.plain_creatures``); ``theirs:`` and
+    the card types joined by ``+`` for the permanents of those types your
+    opponents control ("the number of artifacts and enchantments your
+    opponents control" — Dockside Extortionist: ``theirs:Artifact+Enchantment``);
+    ``tribe`` for the creatures of one creature type you control, or on the
+    battlefield ("for each Elf you control" — Elvish Archdruid; "for each Elf
+    on the battlefield" — Priest of Titania). Dan's decisions, 2026-11-30:
+    "Measure what can be; half your creatures for a tribe"."""
     qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
     if tag_of(qty) != "ObjectCount":
         return ""
     filt = getattr(qty, "filter", None)
-    mine = filter_controller(filt) == "You"
-    return "creatures" if mine and plain_creatures(filt) else ""
+    if filter_controller(filt) == "You" and plain_creatures(filt):
+        return "creatures"
+    arms = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
+    types: set[str] = set()
+    for arm in arms:
+        words = list_field(arm, "type_filters")
+        if (
+            tag_of(arm) != "Typed"
+            or getattr(arm, "controller", None) != "Opponent"
+            or list_field(arm, "properties")
+            or not words
+            or not all(isinstance(w, str) and w in _BOARD_TYPES for w in words)
+        ):
+            types = set()
+            break
+        types.update(w for w in words if isinstance(w, str))
+    if types:
+        return "theirs:" + "+".join(sorted(types))
+    words = list_field(filt, "type_filters")
+    subtypes = [w for w in words if isinstance(w, MirrorVariant) and w.key == "Subtype"]
+    if (
+        tag_of(filt) == "Typed"
+        and getattr(filt, "controller", None) in (None, "You")
+        and not list_field(filt, "properties")
+        and len(subtypes) == 1
+        and str(subtypes[0].inner).lower() in CREATURE_TYPES
+        and all(w in subtypes or w == "Creature" for w in words)
+    ):
+        return "tribe"
+    return ""
 
 
 def _recipient(
@@ -823,6 +888,26 @@ def _recipient(
     Aura's "its controller" is the enchanted object's (Wild Growth)."""
     enchant = tree.card_enchant_filter if "Aura" in tree.card_subtypes else None
     return _WHOSE[mana_recipient_side(unit, node, watch=watch, enchant=enchant)]
+
+
+def _recipient_chosen(
+    tree: ConceptTree, unit: AbilityUnit, node: object, watch: object = None
+) -> bool:
+    """Whether the card's controller chooses whose pool a ``Mana`` effect adds
+    to (:attr:`ManaLink.chosen`): a target player, or the controller of the
+    land an Aura with no side in its enchant restriction enchants."""
+    aura = "Aura" in tree.card_subtypes
+    enchant = tree.card_enchant_filter if aura else None
+    side = mana_recipient_side(unit, node, watch=watch, enchant=enchant)
+    return side == "chosen" or (aura and side == "any")
+
+
+def _enchanted(tree: ConceptTree, holder: object) -> bool:
+    """Whether ``holder`` is the permanent the card, an Aura, enchants
+    (``AttachedTo`` / an ``EnchantedBy`` filter)."""
+    return "Aura" in tree.card_subtypes and (
+        tag_of(holder) == "AttachedTo" or "EnchantedBy" in filter_predicates(holder)
+    )
 
 
 def _under(nodes: list[TypedMirrorNode]) -> dict[int, TypedMirrorNode]:
@@ -944,6 +1029,7 @@ def _token_links(
     elif actor in _OPPONENT_MAKERS:
         side = "opponents"
     whose = outer if outer is not None and side == "you" else _WHOSE[side]
+    chosen = side == "chosen"
     count = getattr(token, "count", None)
     made = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
     if known is not None or own_mana is not None:
@@ -1001,6 +1087,7 @@ def _token_links(
             land_source=tree.is_type("Land"),
             creature="Creature" in types,
             counts="" if made is not None else _counts(count),
+            chosen=chosen,
         )
     for inner_token, inner_way in nested:
         yield from _token_links(
@@ -1442,12 +1529,15 @@ def _unit_links(
             own = _Way("delayed", repeatable=False, watch=delayed[id(node)])
         else:
             own = way
-        yield _mana_link(
-            tree,
-            node,
-            own,
-            whose=_recipient(tree, unit, node, own.watch),
-            root=ability,
+        yield replace(
+            _mana_link(
+                tree,
+                node,
+                own,
+                whose=_recipient(tree, unit, node, own.watch),
+                root=ability,
+            ),
+            chosen=_recipient_chosen(tree, unit, node, own.watch),
         )
 
     # Tokens it makes, and the tokens their abilities make.
@@ -1518,12 +1608,15 @@ def _unit_links(
             left = _Way("emblem", repeatable=True)
         else:
             left = holders.get(id(node), way)
-        yield _mana_link(
-            tree,
-            node,
-            left,
-            whose=_recipient(tree, unit, node),
-            root=root,
+        yield replace(
+            _mana_link(
+                tree,
+                node,
+                left,
+                whose=_recipient(tree, unit, node),
+                root=root,
+            ),
+            chosen=_recipient_chosen(tree, unit, node),
         )
 
 
@@ -1577,6 +1670,14 @@ def _grant_links(
                 body_way,
                 whose=holder_whose if recipient == "yours" else recipient,
                 root=body,
+            )
+            enchanted = _enchanted(tree, holder)
+            link = replace(
+                link,
+                chosen=(enchanted and holder_whose == "either")
+                if recipient == "yours"
+                else _recipient_chosen(tree, unit, node, watch=trigger),
+                rated_by="enchanted" if enchanted else "",
             )
             if last:
                 link = _as_token(tree, link, made, way)
@@ -1652,9 +1753,17 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     (``deaths.ability_blockers``), what its cost asks past its mana
     (``deaths.ability_cost``, ``creatures_sacrificed``, ``cost_spends``) and
     what its trigger waits for (``deaths.event_facts``)."""
+    rated = _rated_by(tree, unit)
     facts: dict[str, object] = {
-        "unpriced": ability_blockers(tree, unit),
+        "unpriced": tuple(
+            word
+            for word in ability_blockers(tree, unit)
+            # an event the rules give a rate for (``rated_by``)
+            if not (rated and word.startswith("the event "))
+        ),
         "own_death": is_self_leaves_trigger(unit),
+        "rated_by": rated,
+        "opponent_pays": _opponent_pays(unit),
     }
     if _stated_condition(unit):
         facts["conditional"] = True
@@ -1698,6 +1807,36 @@ def _stated_condition(unit: AbilityUnit) -> bool:
     )
 
 
+def _rated_by(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """A trigger's rate where the rules give it (:attr:`ManaLink.rated_by`): a
+    player drawing a card (``reads.drawing_players``; CR 504.1: "the active
+    player draws a card" each draw step — Dan's decision, 2026-11-30: "Each
+    opponent draws once a turn"), or the land the card, an Aura, enchants
+    being tapped for mana (each of your turns — Dan's decision, 2026-11-30:
+    "Yours, every turn it stays")."""
+    if unit.origin != "trigger":
+        return ""
+    players = drawing_players(unit)
+    if players:
+        return f"draws:{players}"
+    watched = getattr(unit.node, "valid_card", None)
+    if unit.trigger_event == "tapsformana" and _enchanted(tree, watched):
+        return "enchanted"
+    return ""
+
+
+def _opponent_pays(unit: AbilityUnit) -> bool:
+    """Whether the ability lets another player pay to keep it from you: a
+    ``PayCost`` the triggering player makes, the rest of the ability gated on
+    it not being paid ("that player may pay {2}. If the player doesn't, you
+    create a Treasure token" — Smothering Tithe)."""
+    return any(
+        tag_of(c.node) == "PayCost"
+        and tag_of(getattr(c.node, "payer", None)) == "TriggeringPlayer"
+        for c in unit.effects
+    )
+
+
 def _link_words(link: ManaLink) -> tuple[str, ...]:
     """What of one link's own delivery and reading keeps it from counting
     every turn: the death family's delivery test (``deaths.delivery_blockers``;
@@ -1705,10 +1844,15 @@ def _link_words(link: ManaLink) -> tuple[str, ...]:
     amount counted off what a board carries (:attr:`ManaLink.counts`), a
     condition."""
     delivery = "activated" if link.delivery == "loyalty" else link.delivery
-    words = list(delivery_blockers(delivery, repeatable=link.repeatable))
+    words = [
+        word
+        for word in delivery_blockers(delivery, repeatable=link.repeatable)
+        # the land an Aura enchants is one the number prices (``rated_by``)
+        if not (link.rated_by == "enchanted" and word.startswith("an ability on"))
+    ]
     if link.repeatable and link.counted and not link.counts:
         words.append("an amount counted off the board")
-    if link.conditional:
+    if link.conditional and not link.opponent_pays:
         words.append("a condition")
     return tuple(words)
 

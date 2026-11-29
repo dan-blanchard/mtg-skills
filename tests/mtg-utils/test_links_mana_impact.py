@@ -6,8 +6,6 @@ constant a board sets."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -20,7 +18,9 @@ from mtg_utils._analysis.links.impact import (
     turns_out,
 )
 from mtg_utils._analysis.links.mana_impact import (
+    EXTRA_LAND_TURNS,
     LAND_DROP,
+    TRIBE_SHARE,
     UNCOUNTED,
     counted_links,
     link_mana,
@@ -137,43 +137,7 @@ def test_a_land_put_by_a_trigger_or_an_activation(board):
 # ── an extra land play ─────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
-def test_an_extra_land_play_is_a_land_on_the_turns_a_spare_land_is_in_hand(board):
-    """Exploration: each of your turns it is out, one more land onto the
-    battlefield untapped, on the share of turns a spare land is in hand
-    (``Board.spare_land``, stated)."""
-    expected = sum(
-        weight * board.spare_land * _from(turn, board) / board.reaches[turn]
-        for turn, weight in turn_weights(1, board, "other")
-    )
-    assert _made("Exploration", board) == pytest.approx(expected)
-    doubled = replace(board, spare_land=board.spare_land / 2)
-    assert _made("Exploration", doubled) == pytest.approx(expected / 2)
-
-
 # ── a mana token ───────────────────────────────────────────────────────────────
-
-
-def test_a_treasure_trigger_the_rule_cannot_price_counts_once():
-    """Smothering Tithe waits for an opponent's draw and for that player to
-    decline to pay: the event has no rate and the choice is another player's,
-    so its Treasure comes once, at the stated share a condition holds."""
-    link = _link("Smothering Tithe")
-    assert link.unpriced
-    assert _made("Smothering Tithe") == pytest.approx(
-        LIMITED.conditional * cast_by(4, LIMITED)
-    )
-
-
-def test_a_count_the_board_does_not_carry_counts_once():
-    """Dockside Extortionist's Treasures are counted off the opponents'
-    artifacts and enchantments, which no board carries: one (stated), once."""
-    link = _link("Dockside Extortionist")
-    assert link.counted
-    assert not link.counts
-    assert _made("Dockside Extortionist") == pytest.approx(
-        UNCOUNTED * cast_by(2, LIMITED)
-    )
 
 
 def test_a_treasure_spells_own_cost_is_the_curves():
@@ -224,17 +188,6 @@ def test_a_lands_own_mana_counts_what_it_adds_past_its_land_drop(board):
     )
 
 
-def test_a_count_of_one_creature_type_counts_once():
-    """Elvish Archdruid counts the Elves you control: a creature type is no
-    share of the board (a deck that runs the card runs its tribe), so the
-    count is one, once."""
-    link = _link("Elvish Archdruid")
-    assert link.counted
-    assert not link.counts
-    assert "an amount counted off the board" in link.unpriced
-    assert _made("Elvish Archdruid") == pytest.approx(UNCOUNTED * cast_by(3, LIMITED))
-
-
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
 def test_firebending_adds_its_n_on_the_turns_it_attacks(board):
     """CR 702.189a: "Whenever this creature attacks, add N {R}. Until end of
@@ -254,14 +207,16 @@ def test_firebending_adds_its_n_on_the_turns_it_attacks(board):
 
 
 def test_mana_for_another_player_counts_nothing():
-    """A gift's Treasure goes to an opponent (CR 702.174h) and a target
-    player's can be anyone's: neither is the controller's own."""
+    """A gift's Treasure goes to an opponent (CR 702.174h): not the
+    controller's own. A target player's is the player the controller chooses,
+    so it counts as theirs (Dan's decision, 2026-11-30)."""
     assert _made("Blooming Blast") == 0.0
     plunderer = test_card("Generous Plunderer")
     assert all(link.whose == "yours" for link in counted_links(plunderer))
     command = test_card("Prismari Command")
-    assert not counted_links(command)
-    assert _made("Prismari Command") == 0.0
+    (link,) = counted_links(command)
+    assert (link.whose, link.chosen) == ("either", True)
+    assert _made("Prismari Command") == pytest.approx(cast_by(3, LIMITED))
 
 
 def test_the_number_orders_the_kinds_by_what_they_give():
@@ -463,3 +418,141 @@ def test_phase_still_types_these_conditions_as_plain_steps(name, tag):
     marked = [(unit, c) for unit, c in nodes if "a condition" in c.unread]
     assert marked
     assert not any(effect_conditional(unit.node, c.node) for unit, c in marked)
+
+
+# ── Dan's decisions of 2026-11-30 on the six open readings ─────────────────────
+
+
+def _early(turn: int, board) -> float:
+    """A land played early on ``turn``: the measured spare-land share times
+    one mana for the stated two turns, in the games reaching ``turn``."""
+    two = turn_weights(turn, board, "")[:EXTRA_LAND_TURNS]
+    return board.spare_land_on(turn) * sum(w for _, w in two) / board.reaches[turn]
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
+@pytest.mark.parametrize(
+    ("name", "plays"), [("Exploration", 1), ("Azusa, Lost but Seeking", 2)]
+)
+def test_an_extra_land_play_is_a_land_early_for_two_turns(board, name, plays):
+    """Exploration and Azusa (CR 305.2: "continuous effects may increase this
+    number"): each of your turns they are out, a land played early, on the
+    measured share of that turn a spare land is in hand (``Board.spare_land``:
+    1.00 on turn one, 0.51 on turn four), worth one mana for two turns, the
+    time until it would have been played anyway (Dan's decision,
+    2026-11-30)."""
+    card = test_card(name)
+    stays = "creature" if "Creature" in card["type_line"] else "other"
+    expected = sum(
+        weight * plays * _early(turn, board)
+        for turn, weight in turn_weights(card["cmc"], board, stays)
+    )
+    assert _made(name, board) == pytest.approx(expected)
+    assert board.spare_land_on(1) == 1.0
+    assert board.spare_land_on(4) < board.spare_land_on(2)
+
+
+def test_a_land_put_from_hand_by_an_effect_is_a_land_played_early():
+    """PuPu UFO's "{T}: You may put a land card from your hand onto the
+    battlefield" follows the extra land play's reading: a spare land on the
+    measured share, two turns of mana; its {T} waits out summoning sickness
+    (CR 302.6)."""
+    board = COMMANDER
+    expected = sum(
+        weight * _early(turn, board)
+        for turn, weight in turn_weights(2, board, "creature", wait=1)
+    )
+    assert _made("PuPu UFO", board) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
+def test_a_trigger_on_an_opponents_draw_goes_off_once_a_round_for_each(board):
+    """Smothering Tithe: each opponent draws a card on each of their turns
+    (CR 504.1: "the active player draws a card"), so the trigger goes off the
+    board's opponents a round; the player declines to pay {2} at the board's
+    stated share for another player's choice (``Board.conditional``; Dan's
+    decision, 2026-11-30: "Each opponent draws once a turn; half pay")."""
+    link = _link("Smothering Tithe")
+    assert (link.rated_by, link.opponent_pays, link.unpriced) == (
+        "draws:opponents",
+        True,
+        (),
+    )
+    assert _made("Smothering Tithe", board) == pytest.approx(
+        board.conditional * board.opponents * turns_out(4, board, "other")
+    )
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
+def test_a_count_of_opponents_permanents_reads_the_board(board):
+    """Dockside Extortionist's "the number of artifacts and enchantments your
+    opponents control" reads each board's measured count (one opponent's
+    artifacts or enchantments, times the opponents)."""
+    link = _link("Dockside Extortionist")
+    assert link.counts == "theirs:Artifact+Enchantment"
+    assert _made("Dockside Extortionist", board) == pytest.approx(
+        board.opponents * board.their_artifacts_or_enchantments * cast_by(2, board)
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "mv"), [("Elvish Archdruid", 3), ("Priest of Titania", 2)]
+)
+def test_a_count_of_one_creature_type_is_half_your_creatures(name, mv):
+    """ "For each Elf you control" (Elvish Archdruid) or "on the battlefield"
+    (Priest of Titania): half your creatures, stated (Dan's decision,
+    2026-11-30: a deck that runs the card is built on the type), each turn."""
+    link = _link(name)
+    assert link.counts == "tribe"
+    assert not link.unpriced
+    board = COMMANDER
+    assert _made(name, board) == pytest.approx(
+        TRIBE_SHARE * board.your_creatures * turns_out(mv, board, "creature", wait=1)
+    )
+
+
+def test_any_other_count_stays_one_once():
+    """Rofellos counts the Forests you control, which no board carries: one,
+    once."""
+    link = _only("Rofellos, Llanowar Emissary")
+    assert not link.counts
+    assert _made("Rofellos, Llanowar Emissary", COMMANDER) == pytest.approx(
+        UNCOUNTED * cast_by(2, COMMANDER)
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "mv", "amount"),
+    [("Wild Growth", 1, 1), ("Utopia Sprawl", 1, 1), ("Overgrowth", 3, 2)],
+)
+def test_an_aura_on_the_land_you_choose_adds_to_you_every_turn_it_stays(
+    name, mv, amount
+):
+    """The Aura's controller chooses the land it enchants, so its mana is
+    theirs (Dan's decision, 2026-11-30: "Yours, every turn it stays"): once
+    each of your turns, on the measured curve for a noncreature permanent."""
+    link = _only(name)
+    assert (link.whose, link.chosen, link.rated_by) == ("either", True, "enchanted")
+    assert _made(name, COMMANDER) == pytest.approx(
+        amount * turns_out(mv, COMMANDER, "other")
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "amount"), [("Ashnod's Altar", 2), ("Phyrexian Altar", 1)]
+)
+def test_a_sacrifice_for_mana_is_used_as_creatures_arrive(name, amount):
+    """A mana ability that sacrifices a creature is used at the rate creatures
+    arrive (``Board.arrivals``), not the standing board (Dan's decision,
+    2026-11-30: "Only the creatures that arrive")."""
+    assert _made(name, COMMANDER) == pytest.approx(
+        amount * COMMANDER.arrivals * turns_out(3, COMMANDER, "other")
+    )
+
+
+def test_a_sacrifice_of_a_type_the_board_counts_no_arrivals_for_counts_once():
+    """Krark-Clan Ironworks sacrifices an artifact; the board counts no
+    artifact arrivals, so it counts once."""
+    assert _made("Krark-Clan Ironworks", COMMANDER) == pytest.approx(
+        2 * cast_by(4, COMMANDER)
+    )
