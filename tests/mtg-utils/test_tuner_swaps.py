@@ -633,6 +633,30 @@ def test_a_template_with_no_jobs_has_no_filler_to_cut():
     assert not [why for why, _c in without if why == "filler"]
 
 
+def test_with_no_jobs_a_slot_comes_from_the_least_run_card():
+    """Dan's decision of 2026-11-28, for now: where the template names no job
+    (Competitive Brawl) an add that needs a slot takes the place of the card
+    the fewest of the commander's ladder lists run, fewest first. With no
+    meta archetype read, nothing gives up a slot this way, and under a
+    template that names jobs the tier does not exist."""
+    from dataclasses import replace
+
+    from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, lands_only
+
+    def run(name: str, share: float | None):
+        return replace(_cc(name, "engine", cmc=2.0), meta_share=share)
+
+    classes = [run("In Most Lists", 0.9), run("In Few Lists", 0.1), run("Unread", None)]
+    no_jobs = lands_only(COMMANDER_TEMPLATE)
+    queue = cut_candidates(classes, budgets={}, focus=CutFocus(), template=no_jobs)
+    assert [c.name for why, c in queue if why == "least_run"] == [
+        "In Few Lists",
+        "In Most Lists",
+    ]
+    with_jobs = cut_candidates(classes, budgets={}, focus=CutFocus())
+    assert not [why for why, _c in with_jobs if why == "least_run"]
+
+
 def test_dead_weight_replaces_filler_with_synergy_not_engine_cards():
     # Real signal so the main-theme search spec resolves (as it does on a live deck).
     sig = Signal(

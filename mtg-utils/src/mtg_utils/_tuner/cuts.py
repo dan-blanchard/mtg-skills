@@ -195,6 +195,26 @@ def cut_candidates(
     ):
         push("low_value", c)
 
+    # 1c. Where the template names no job there is no filler to give up a slot,
+    #     so an add that needs one takes the place of the card the fewest of the
+    #     commander's ladder lists run (``CardClass.meta_share``, ADR-0059),
+    #     fewest first. Dan's decision, 2026-11-28, for now: once jobs are read
+    #     off links and impact, the slot goes to the card with the least impact
+    #     for its role. Without a meta archetype nothing here gives up a slot.
+    if not template.has_jobs:
+        for c in sorted(
+            (
+                c
+                for c in classes
+                if c.meta_share is not None
+                and c.bucket not in ("commander", "land")
+                and c.name not in focus.commander_cards
+                and not (needs is not None and needs(c.record) > 0)
+            ),
+            key=lambda c: c.meta_share or 0.0,
+        ):
+            push("least_run", c)
+
     # 2. Over-band Spine excess, weakest (low synergy, high CMC) first. Never a card
     #    also filling a floor role. Dual-purpose cards are eligible (the role is over),
     #    sorted last so the least-synergistic excess goes first. Membership is the
@@ -388,6 +408,8 @@ def _cut_why(reason: str, card: CardClass | None = None) -> str:
         if card is not None and card.grant_grade == "weak":
             return "weak ability grant for its cost — upgrade target"
         return "barely played for this theme — upgrade target"
+    if reason == "least_run":
+        return "the card the fewest of this commander's ladder lists run"
     role = over_role(reason)
     if role is not None:
         return f"{role.replace('_', ' ')} over template band"
