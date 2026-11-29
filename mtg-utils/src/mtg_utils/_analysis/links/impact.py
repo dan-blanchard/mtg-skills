@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.bodies import card_body_links
@@ -70,6 +70,15 @@ class Board:
     #: reaches.py``, its output in ``reaches.txt``; Brawl's from E17's
     #: ``inputs-brawl-engine.json``).
     reaches: tuple[float, ...]
+    #: Index K: the share of creatures (and of other permanents) still in
+    #: play K of their controller's own turns after they were cast, among the
+    #: games that reach that turn. Measured for limited: 18.2 million creatures
+    #: and 4.3 million other permanents over six sets
+    #: (``~/mtg/tuner-work/cause-graph/impact/survival.py``, pooled in
+    #: ``survival.txt``; E19). Brawl's and Commander's are limited's, stated:
+    #: more opponents and more sweepers would shorten them.
+    survives_creature: tuple[float, ...]
+    survives_other: tuple[float, ...]
     opponents: int
     #: Creatures one opponent has on the battlefield at the end of your turn,
     #: averaged over your turns (empty boards counted).
@@ -402,12 +411,25 @@ def _compared(table: tuple[float, ...], comparator: str, number: int) -> float:
 #: there (tokens, a fifth of creature-turns, left out; counters and Auras
 #: unread). The narrowing shares are the defaults, measured on the same
 #: battlefields.
+#: How long a permanent stays in play, measured on limited (E19; see
+#: ``Board.survives_creature``).
+_SURVIVES_CREATURE: tuple[float, ...] = (
+    *(1.0, 0.711, 0.578, 0.475, 0.395, 0.33),
+    *(0.28, 0.242, 0.214, 0.194, 0.179),
+)
+_SURVIVES_OTHER: tuple[float, ...] = (
+    *(1.0, 0.794, 0.713, 0.655, 0.604, 0.555),
+    *(0.51, 0.467, 0.428, 0.394, 0.364),
+)
+
 LIMITED = Board(
     name="limited",
     reaches=(
         *(1.0, 1.0, 1.0, 1.0, 0.996, 0.983, 0.944, 0.853, 0.71, 0.546, 0.392),
         *(0.267, 0.175, 0.111, 0.07, 0.044, 0.027, 0.017, 0.011, 0.007, 0.004),
     ),
+    survives_creature=_SURVIVES_CREATURE,
+    survives_other=_SURVIVES_OTHER,
     opponents=1,
     creatures=1.56,
     your_creatures=2.04,
@@ -441,6 +463,8 @@ BRAWL = Board(
         *(1.0, 1.0, 1.0, 1.0, 0.995, 0.97, 0.9, 0.751, 0.605, 0.495, 0.391),
         *(0.3, 0.216, 0.147, 0.13, 0.067, 0.053, 0.037, 0.028, 0.016, 0.014),
     ),
+    survives_creature=_SURVIVES_CREATURE,
+    survives_other=_SURVIVES_OTHER,
     opponents=1,
     creatures=1.36,
     your_creatures=1.92,
@@ -475,6 +499,8 @@ COMMANDER = Board(
         *(1.0, 1.0, 1.0, 0.999, 0.999, 0.999, 0.978, 0.924, 0.835, 0.702, 0.588),
         *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
     ),
+    survives_creature=_SURVIVES_CREATURE,
+    survives_other=_SURVIVES_OTHER,
     opponents=3,
     creatures=1.64,
     your_creatures=2.73,
@@ -774,14 +800,50 @@ def cast_by(mana_value: float, board: Board) -> float:
     return board.reaches[turn] if turn < len(board.reaches) else 0.0
 
 
-def turns_out(mana_value: float, board: Board) -> float:
-    """Your turns, on average, from the one a card of ``mana_value`` can first
-    be cast: each later turn counted by the share of games that reach it."""
-    return sum(board.reaches[max(1, math.ceil(mana_value)) :])
+#: What a card is while it is out, for how long it stays (``stays``):
+#: a creature, another permanent, or ``""`` for one whose stay is not counted.
+Stays = Literal["creature", "other", ""]
+
+
+def stays_as(card: dict) -> Stays:
+    """What ``card`` is on the battlefield, by its front face's type line: a
+    creature dies sooner than an artifact or an enchantment does."""
+    front = str(card.get("type_line") or "").partition("//")[0]
+    return "creature" if "Creature" in front.partition("—")[0] else "other"
+
+
+def _still_out(board: Board, stays: Stays, later: int) -> float:
+    """The share of permanents of that kind still in play ``later`` of your
+    turns after the cast (``Board.survives_creature`` / ``survives_other``);
+    past the measured table, falling by the table's last step each turn."""
+    if not stays:
+        return 1.0
+    table = board.survives_creature if stays == "creature" else board.survives_other
+    if later < len(table):
+        return table[later]
+    step = table[-1] / table[-2]
+    return table[-1] * step ** (later - len(table) + 1)
+
+
+def turns_out(mana_value: float, board: Board, stays: Stays = "") -> float:
+    """Your turns, on average, that a card of ``mana_value`` is out, from the
+    one it can first be cast: each later turn counted by the share of games
+    that reach it and, where ``stays`` says what the card is, by the share of
+    such permanents still in play that many turns on (E19: a creature is gone
+    half the time within three turns)."""
+    first = max(1, math.ceil(mana_value))
+    return sum(
+        reach * _still_out(board, stays, later)
+        for later, reach in enumerate(board.reaches[first:])
+    )
 
 
 def _loyalty_uses(
-    loyalty: int, wait: int | None, mana_value: float, board: Board
+    loyalty: int,
+    wait: int | None,
+    mana_value: float,
+    board: Board,
+    stays: Stays = "",
 ) -> float:
     """How many times a loyalty ability (``DeathLink.loyalty``) is used in a
     game. One loyalty ability of a permanent a turn (CR 606.3): a plus or
@@ -792,7 +854,7 @@ def _loyalty_uses(
     ability used once a game, and the walker kept alive while it plusses
     (Dan's decision, 2026-11-29)."""
     if loyalty >= 0:
-        return turns_out(mana_value, board)
+        return turns_out(mana_value, board, stays)
     if wait is None:
         return 0.0
     return cast_by(mana_value + wait, board)
@@ -810,6 +872,7 @@ def times(
     x: int = 0,
     attacked: bool = False,
     rate: float | None = None,
+    stays: Stays = "",
 ) -> float:
     """How many times an ability goes off in a game, for a card of
     ``mana_value`` cast on the first turn it can be. One that does not repeat
@@ -829,12 +892,12 @@ def times(
             # a plus or zero ability that removes the walker (Ajani, Strength
             # of the Pride's 0: "exile Ajani and …") is used once
             return cast_by(mana_value, board)
-        return _loyalty_uses(loyalty, loyalty_wait, mana_value, board)
+        return _loyalty_uses(loyalty, loyalty_wait, mana_value, board, stays)
     asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
     if not repeatable:
         return cast_by(start, board)
-    left = turns_out(start, board)
+    left = turns_out(start, board, stays)
     if attacked:
         # boast: only in a turn the card attacked (CR 702.142a)
         left *= board.attack_rate
@@ -853,7 +916,11 @@ def times(
 
 
 def uses(
-    link: DeathLink, mana_value: float, board: Board, side: Side | None = None
+    link: DeathLink,
+    mana_value: float,
+    board: Board,
+    side: Side | None = None,
+    stays: Stays = "",
 ) -> float:
     """How many times ``link`` is expected to go off in a game
     (:func:`times`): a delayed link as often as the ability that makes it
@@ -903,6 +970,7 @@ def uses(
         x=link.x,
         attacked=link.attacked,
         rate=board.combat_rate(link.combat) if link.combat else None,
+        stays=stays,
     )
     if link.counter_uses is not None:
         bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
@@ -910,7 +978,7 @@ def uses(
     if not repeatable:
         return count
     count *= _share(link, board)
-    left = turns_out(start, board)
+    left = turns_out(start, board, stays)
     if link.sacrifices:
         supply = board.your_creatures + board.arrivals * left
         count = min(count, supply / link.sacrifices)
@@ -970,6 +1038,7 @@ def bodies(card: dict, board: Board) -> float:
                 loyalty=body.loyalty,
                 loyalty_wait=body.loyalty_wait,
                 x=body.x,
+                stays=stays_as(card),
                 attacked=body.attacked,
             )
             for body in card_body_links(card)
@@ -983,6 +1052,7 @@ def link_impact(
     mana_value: float,
     board: Board,
     side: Side,
+    stays: Stays = "",
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
@@ -990,7 +1060,7 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`)."""
-    count = uses(link, mana_value, board, side)
+    count = uses(link, mana_value, board, side, stays)
     if count <= 0:
         return 0.0
     if link.whose == "self":
@@ -1000,8 +1070,8 @@ def link_impact(
     if not sides:
         return 0.0
     if len(sides) > 1 and _each_side(link):
-        return sum(link_impact(link, mana_value, board, one) for one in sides)
-    left = turns_out(mana_value, board)
+        return sum(link_impact(link, mana_value, board, one, stays) for one in sides)
+    left = turns_out(mana_value, board, stays)
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
     once = per_use(link, board, side)
@@ -1067,7 +1137,7 @@ def counted_links(
 def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
     paid for (:func:`cast_value`)."""
-    return link_impact(link, cast_value(card, link), board, side)
+    return link_impact(link, cast_value(card, link), board, side, stays_as(card))
 
 
 def impact(

@@ -74,8 +74,11 @@ def test_your_own_outlet_kills_yours_and_none_of_theirs():
     """Viscera Seer sacrifices your creatures each turn, and no more of them
     than you ever have."""
     assert _theirs("Viscera Seer") == 0
-    ever = COMMANDER.your_creatures + COMMANDER.arrivals * turns_out(1, COMMANDER)
-    assert COMMANDER.turns / 2 < _yours("Viscera Seer") <= ever
+    out = turns_out(1, COMMANDER, "creature")
+    ever = COMMANDER.your_creatures + COMMANDER.arrivals * out
+    # once a turn it is out, and a creature is out fewer turns than the game has
+    assert out / 2 < _yours("Viscera Seer") <= min(out, ever)
+    assert out < turns_out(1, COMMANDER)
 
 
 def test_each_side_is_the_count_measured_at_the_end_of_its_own_turn():
@@ -551,7 +554,7 @@ def test_priced_limits_make_repeatable_removal_repeat():
         _theirs("Royal Assassin", dies=False)
     )
     for name in ("Grim Lavamancer", "Vona, Butcher of Magan", "Tradewind Rider"):
-        assert _theirs(name, dies=False) > 2, name
+        assert _theirs(name, dies=False) > 1.5, name
 
 
 def test_a_supply_caps_the_uses():
@@ -620,3 +623,21 @@ def test_the_board_reads_its_supplies_and_combat_rates():
     assert COMMANDER.combat_rate("becomes_blocked") < COMMANDER.attack_rate
     assert COMMANDER.combat_rate("exerted") == COMMANDER.attack_rate / 2
     assert COMMANDER.supply("life", 5) == COMMANDER.spare_life
+
+
+def test_a_repeatable_ability_counts_only_the_turns_its_card_stays_out():
+    """E19, measured on limited: a creature is still in play one of its
+    controller's turns later 71% of the time and three turns later 48%;
+    another permanent 79% and 66%. A repeatable ability counts over those
+    turns, not over every turn the game has left."""
+    whole = turns_out(2, COMMANDER)
+    creature = turns_out(2, COMMANDER, "creature")
+    other = turns_out(2, COMMANDER, "other")
+    assert creature < other < whole
+    assert LIMITED.survives_creature[1] == 0.711
+    assert LIMITED.survives_other[3] == 0.655
+    # Royal Assassin kills each turn it is out: fewer creatures than a Wrath
+    # takes at once, now that it has to live to do it.
+    assert _theirs("Royal Assassin", dies=False) < _theirs("Wrath of God", dies=False)
+    # a one-shot is not shortened
+    assert _theirs("Doom Blade", dies=False) == pytest.approx(0.98, abs=0.02)
