@@ -604,6 +604,14 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     full = row([blade] * 40)
     assert full["events"] >= 5
     assert full["deviation"] == 0
+    # Past the floor an upgrade of a removal card may give its slot to the
+    # plan (``plenty`` at or under the cards held); at or under it, none may.
+    assert full["plenty"] <= full["current"]
+    assert thin["plenty"] > thin["current"]
+    at_floor = next(
+        row([blade] * n) for n in range(1, 60) if row([blade] * n)["deviation"] == 0
+    )
+    assert at_floor["plenty"] == at_floor["current"] + 1
     # A wipe closes the gap faster than a kill spell does.
     assert row([wrath, counter])["remaining"] < thin["remaining"]
     # With no measured board the row is the card-count band, as before.
