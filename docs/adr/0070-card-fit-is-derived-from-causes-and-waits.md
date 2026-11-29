@@ -566,7 +566,7 @@ the Commander pool, with retirement canaries), and such a link counts once. And 
 unmodelled limit was measured: a creature is still in play one of its controller's turns after
 the cast 71% of the time, three turns after 48%, ten turns after 18%; another permanent 79%, 66%
 and 36% (`Board.survives_creature` / `survives_other`, from 18.2 million creatures and 4.3
-million other permanents; measured for limited; Brawl's and Commander's creature curves are one steady leave rate measured from the engine games' flows, 0.19 and 0.26 a turn, E20; their other-permanent curves are limited's, stated). `turns_out`
+million other permanents; measured for limited; Brawl's and Commander's creature curves are one steady leave rate measured from the engine games' flows, 0.17 and 0.25 a turn, E20; their other-permanent curves are limited's, stated). `turns_out`
 counts each later turn by the share of games that reach it and the share of such permanents
 still in play. Viscera Seer went from 9.8 of your creatures a game to 4.1, Shattergang Brothers
 from 22.5 to 11.0, Royal Assassin from 6.6 to 3.1.
@@ -605,9 +605,11 @@ or blocking creature is held until there is an attack, and finds 0.69 of that pl
 creatures attacking and 0.21 of the attacked player's blocking. `Board.attack_rate`, `blocked`,
 `blocks`, `attacking_in_an_attack` and `blocking_in_an_attack` carry them; `in_a_state` is gone.
 And the creature stay in the engine's games: of the creatures a player has at the end of their
-own turn, 0.26 are gone by the end of their next in four-player Commander games and 0.19 in
-two-player Brawl games (limited's followed first step is 0.29). The dumps carry no identity, so
-those boards take one steady rate.
+own turn, about a quarter are gone by the end of their next in four-player Commander games and
+about a sixth in two-player Brawl games (limited's followed first step is 0.29). The dumps carry
+no identity, so the rate is a range by what is assumed of creatures that arrive and leave
+between two counts (0.21 to 0.29, and 0.10 to 0.20); the boards take one steady rate, 0.25 and
+0.17, the figures an independent re-derivation settled on.
 
 The first version of both measurements was wrong (a leave rate divided by creatures that had
 only just arrived; attackers set against a board without the turn's deaths; the any-moment

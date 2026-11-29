@@ -264,7 +264,9 @@ class Board:
             "Tapped": self.attack_rate,
             "Untapped": 1 - self.attack_rate,
             # a card that names an attacking or a blocking creature is held
-            # until there is an attack
+            # until there is an attack; with several opponents it can wait
+            # for whichever attack suits it, so every opponent's creatures
+            # count at these shares (stated for Commander)
             "Attacking": self.attacking_in_an_attack,
             "Blocking": self.blocking_in_an_attack,
             # the creatures in combat with the card: how often it fights is
@@ -466,16 +468,18 @@ def _at_a_steady_rate(leaves: float) -> tuple[float, ...]:
     return tuple(round((1.0 - leaves) ** rounds, 3) for rounds in range(11))
 
 
-#: Of the creatures a player has at the end of their own turn, 0.19 are gone
-#: by the end of their next in 215 two-player Brawl games of phase's engine
-#: (between 0.188 and 0.193, by whether creatures that arrived on other
-#: players' turns are still there), and 0.26 in 198 four-player Commander
-#: games (between 0.250 and 0.268) (E20). Limited's followed first step is
-#: 0.29. The pilot is weak, so real tables likely remove more. Other
-#: permanents' arrivals are not in the dumps, so their curve stays limited's,
-#: stated.
-_BRAWL_SURVIVES_CREATURE = _at_a_steady_rate(0.19)
-_COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.26)
+#: Of the creatures a player has at the end of their own turn, about a
+#: quarter are gone by the end of their next in 198 four-player Commander
+#: games of phase's engine, and about a sixth in 215 two-player Brawl games
+#: (E20). With no identity in the dumps the rate is a range, by what is
+#: assumed of creatures that arrive and leave between two counts: 0.21 to
+#: 0.29 in Commander and 0.10 to 0.20 in Brawl. The figures used, 0.25 and
+#: 0.17, are the ones an independent re-derivation settled on. Limited's
+#: followed first step is 0.29. The pilot is weak, so real tables likely
+#: remove more. Other permanents' arrivals are not in the dumps, so their
+#: curve stays limited's, stated.
+_BRAWL_SURVIVES_CREATURE = _at_a_steady_rate(0.17)
+_COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.25)
 
 LIMITED = Board(
     name="limited",

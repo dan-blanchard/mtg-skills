@@ -47,7 +47,10 @@ phase-rs issue.
   turn counts as a use); a planeswalker's survival (it takes the other-permanent curve);
   Commander's and Brawl's other-permanent survival (limited's, stated: the engine dumps carry
   no arrivals for them; their creature rate is measured, E20); the combat shares in a
-  four-player game (limited's are used). Stated numbers awaiting a measurement or Dan's word:
+  four-player game (limited's are used); Wall of Nets, a defender, takes the rate of a
+  creature that blocks or is blocked where it only blocks (the link does not say the card has
+  defender); the engine's creature leave rate is a range (0.21 to 0.29 in Commander), since the
+  dumps carry no identity: a dump with object ids would settle it. Stated numbers awaiting a measurement or Dan's word:
   the supplies (a graveyard card a turn, half a discard, half a land, half the starting life),
   an unread condition at 0.5, a creature with a named counter
   0.2, a victim-picked sacrifice a creature 0.25, "keep N"'s spread, Commander's cards seen and

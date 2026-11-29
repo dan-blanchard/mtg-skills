@@ -681,15 +681,15 @@ def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones()
     turns, an attacker is blocked a quarter of the time, and a creature blocks
     on 0.09 of an opponent's turns (limited, six sets). A card held until an
     attack finds 0.69 of that player's creatures attacking and 0.21 of the
-    attacked player's blocking. In the engine's games 0.26 of a player's
-    creatures are gone by their next turn in Commander and 0.19 in Brawl."""
+    attacked player's blocking. In the engine's games 0.25 of a player's
+    creatures are gone by their next turn in Commander and 0.17 in Brawl."""
     assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.40, 0.25, 0.09)
     assert LIMITED.names(("Attacking",)) == 0.69
     assert LIMITED.names(("Blocking",)) == 0.21
     assert LIMITED.names(("Tapped",)) == 0.40
     assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.10)
-    assert COMMANDER.survives_creature[1] == 0.74
-    assert BRAWL.survives_creature[1] == 0.81
+    assert COMMANDER.survives_creature[1] == 0.75
+    assert BRAWL.survives_creature[1] == 0.83
     assert LIMITED.survives_creature[1] == 0.711
     # "destroy all attacking creatures" is cast when a player attacks
     assert _theirs("Settle the Wreckage", dies=False) > 1
