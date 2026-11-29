@@ -3670,7 +3670,7 @@ def test_lifeloss_makers_degraded_typed_each_opponent(name, scope):
 # touched at all (Force of Will's "rather than pay this spell's mana
 # cost"); (d) a KEYWORD's own cost payload (Deep Analysis's "Flashback—
 # {1}{U}, Pay 3 life.") — see _spell_additional_cost_concepts /
-# _spell_alt_cost_paylife_concepts / _keyword_cost_concepts
+# _spell_alt_cost_concepts / _keyword_cost_concepts
 # (crosswalk.py).
 @pytest.mark.parametrize(
     ("name", "scope"),

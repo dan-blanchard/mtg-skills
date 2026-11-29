@@ -64,6 +64,22 @@ def test_every_phase_effect_is_classified():
     assert routes | quiet | unread == set(EFFECT_VARIANTS)
 
 
+def test_every_effect_that_kills_nothing_is_classified_for_leaving():
+    """The leave side's gate: each effect that makes no creature die moves a
+    permanent off the battlefield by a route the wider walk reads (a bounce, a
+    tuck), by one it doesn't read yet (forage's Food, CR 701.61a), or moves
+    none. A new variant placed among the quiet ones has to say which."""
+    leave, unread, still = (
+        set(deaths.LEAVE_ROUTES),
+        set(deaths.UNREAD_LEAVE_EFFECTS),
+        set(deaths.NO_LEAVE_EFFECTS),
+    )
+    assert not leave & unread
+    assert not leave & still
+    assert not unread & still
+    assert leave | unread | still == set(NO_DEATH_EFFECTS)
+
+
 def test_every_rule_row_is_placed():
     """The rules gate's rows point at something that exists: a route row at a
     route, a keyword row at a keyword whose row cites that rule's family, a
@@ -88,7 +104,7 @@ def test_every_rule_row_is_placed():
     assert keywords == set(deaths.KEYWORD_SACRIFICES)
     for number, (kind, detail) in rows.items():
         if kind == "keyword":
-            cited = deaths.KEYWORD_SACRIFICES[detail][0].removeprefix("CR ")
+            cited = deaths.KEYWORD_SACRIFICES[detail].rule.removeprefix("CR ")
             assert cited.rstrip("abcdefghijklmnopqrstuvwxyz") == number.rstrip(
                 "abcdefghijklmnopqrstuvwxyz"
             )
@@ -256,9 +272,6 @@ def test_a_granted_ability_links():
     ("name", "keyword", "facts"),
     [
         ("Silumgar Butcher", "Exploit", ("yours", "effect", "triggered:enters")),
-        ("Mycoloth", "Devour", ("yours", "effect", "replacement")),
-        ("Light 'Em Up", "Casualty", ("yours", "cost", "cost")),
-        ("Torch the Tower", "Bargain", ("yours", "cost", "cost")),
         ("Elder Deep-Fiend", "Emerge", ("yours", "cost", "cost")),
         ("Patron of the Kitsune", "Offering", ("yours", "cost", "cost")),
         ("Wren's Run Packmaster", "Champion", ("self", "effect", "triggered:enters")),
@@ -270,8 +283,50 @@ def test_a_granted_ability_links():
 def test_a_keywords_sacrifice(name, keyword, facts):
     (link,) = [link for link in _links(name) if link.verb == keyword]
     assert (link.route, link.whose, link.role, link.delivery) == ("sacrifice", *facts)
-    assert link.rule.startswith(deaths.KEYWORD_SACRIFICES[keyword][0])
+    assert link.rule.startswith(deaths.KEYWORD_SACRIFICES[keyword].rule)
     assert link.repeatable is False
+
+
+@pytest.mark.parametrize(
+    ("name", "facts"),
+    [
+        ("Mycoloth", ("Creature", "effect", "replacement")),
+        ("Light 'Em Up", ("Creature", "cost", "spell")),
+        ("Make Disappear", ("Creature", "cost", "spell")),
+        ("Torch the Tower", ("Artifact", "cost", "spell")),
+        ("Feasting Hobbit", ("Artifact", "effect", "replacement")),
+    ],
+)
+def test_a_keyword_phase_types_as_a_node_is_one_sacrifice(name, facts):
+    """Devour, casualty and bargain are typed by phase as the card's own
+    ``Sacrifice`` node (a replacement's effect, the spell's additional cost):
+    read as that node, one sacrifice and never a second link off the keyword.
+    "Devour Food 3" sacrifices Foods (CR 702.82c; a Food is an artifact, CR
+    205.3g), bargain an artifact, an enchantment or a token (CR 702.166a)."""
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == "sacrifice" and link.whose == "yours"
+    ]
+    (link,) = links
+    assert (link.types[0], link.role, link.delivery) == facts
+    assert link.verb == "Sacrifice"
+
+
+def test_a_keyword_quality_types_what_it_sacrifices():
+    """ "Artifact offering" (CR 702.48a: "sacrifice a [quality] permanent")
+    sacrifices an artifact, no creature by itself: a leave link, no death
+    link (Blast-Furnace Hellkite). "Goblin offering" sacrifices a creature."""
+    card = test_card("Blast-Furnace Hellkite")
+    (link,) = [link for link in card_leave_links(card) if link.verb == "Offering"]
+    assert (link.types, link.creature) == (("Artifact",), False)
+    assert not [
+        link for link in _links("Blast-Furnace Hellkite") if link.verb == "Offering"
+    ]
+    (goblin,) = [
+        link for link in _links("Patron of the Akki") if link.verb == "Offering"
+    ]
+    assert (goblin.types, goblin.creature) == (("Creature",), True)
 
 
 def test_a_keyword_that_sacrifices_its_own_tokens_kills_no_other_creature():
@@ -1045,3 +1100,227 @@ def test_a_payment_to_keep_a_permanent_comes_due_at_each_upkeep():
     ]
     assert link.repeatable
     assert link.delivery == "triggered:phase"
+
+
+# ── the 2026-11-29 review of the links against real cards ──────────────────────
+
+
+def _leave_links(name: str) -> tuple[DeathLink, ...]:
+    return card_leave_links(test_card(name))
+
+
+@pytest.mark.parametrize("name", ["Anger of the Gods", "Lava Coil", "Torch the Tower"])
+def test_exile_it_instead_kills_nothing(name):
+    """ "If a creature dealt damage this way would die this turn, exile it
+    instead" (CR 614.1a: "instead" makes a replacement effect): what the
+    spell's damage would put into a graveyard is exiled, so no creature dies
+    (Anger of the Gods' ruling). A leave link to exile, no death link."""
+    assert not [link for link in _links(name) if link.role == "effect"]
+    hits = [link for link in _leave_links(name) if link.route in ("damage", "loyalty")]
+    assert hits
+    assert {link.to for link in hits} == {"exile"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Ohran Viper",
+        "Stinkweed Imp",
+        "Toxin Sliver",
+        "Creepy Doll",
+        "Frozen Solid",
+        "Dwindle",
+    ],
+)
+def test_the_creature_a_trigger_hit_is_a_creature(name):
+    """ "Whenever this creature deals combat damage to a creature, destroy that
+    creature" names the damaged creature (phase's ``EventTarget``, the
+    trigger's ``valid_target``); "When enchanted creature blocks, destroy it"
+    the creature the Aura is on (its enchant ability, CR 303.4a). Each is a
+    creature: a death link."""
+    (link,) = [link for link in _links(name) if link.route == "destroy"]
+    assert (link.types, link.creature) == (("Creature",), True)
+
+
+def test_a_coin_flip_outcome_is_conditional():
+    """ "Flip a coin. If you win the flip, destroy that creature" (Creepy Doll):
+    the destruction happens only on the flip's result (CR 705.2)."""
+    (link,) = [link for link in _links("Creepy Doll") if link.route == "destroy"]
+    assert link.conditional
+
+
+@pytest.mark.parametrize("name", ["Kudzu", "Erosion"])
+def test_an_auras_land_is_a_land(name):
+    """An Aura's trigger on the land it enchants ("Enchant land": Kudzu's
+    "destroy it", Erosion's "destroy that land") takes a land: a leave link
+    typed Land, no death link."""
+    (link,) = [link for link in _leave_links(name) if link.route == "destroy"]
+    assert (link.types, link.creature) == (("Land",), False)
+    assert not [link for link in _links(name) if link.route == "destroy"]
+
+
+@pytest.mark.parametrize(
+    ("name", "types", "to"),
+    [
+        ("Kiki-Jiki, Mirror Breaker", ("Creature",), "graveyard"),
+        ("Feldon of the Third Path", ("Creature", "Artifact"), "graveyard"),
+        ("Thatcher Revolt", ("Creature",), "graveyard"),
+        ("Splinter Twin", ("Creature",), "exile"),
+    ],
+)
+def test_the_tokens_a_card_just_made_are_its_own(name, types, to):
+    """ "Create a token that's a copy of …. Sacrifice it at the beginning of the
+    next end step" (Kiki-Jiki, Mirror Breaker; phase's ``LastCreated``), "Sacrifice
+    those tokens" (Thatcher Revolt; ``TrackedSet``), and the copy an Aura's
+    granted ability makes and exiles (Splinter Twin): the tokens it made, yours,
+    and nothing else (``tokens_only``)."""
+    (link,) = [
+        link
+        for link in _leave_links(name)
+        if link.tokens_only and link.route != "legend"
+    ]
+    assert (link.whose, link.types, link.creature, link.to) == (
+        "yours",
+        types,
+        True,
+        to,
+    )
+    assert link.delivery == "delayed"
+
+
+@pytest.mark.parametrize("name", ["Animate Dead", "Dance of the Dead"])
+def test_the_creature_an_aura_returned_is_yours(name):
+    """ "Return enchanted creature card to the battlefield under your control
+    … When this Aura leaves the battlefield, that creature's controller
+    sacrifices it": the creature entered under your control (CR 110.2), so its
+    sacrifice is yours, of a creature card."""
+    (link,) = [link for link in _links(name) if link.route == "sacrifice"]
+    assert (link.whose, link.types, link.tokens_only) == ("yours", ("Creature",), False)
+
+
+@pytest.mark.parametrize(
+    "name", ["Banishing Light", "Banisher Priest", "Ixalan's Binding", "Oblivion Ring"]
+)
+def test_an_exile_until_this_leaves_comes_back(name):
+    """ "Exile target … until this enchantment leaves the battlefield" (CR
+    610.3) and Oblivion Ring's older pair of triggers: the exiled permanent
+    returns when the card leaves (``reads.exiles_until_host_leaves``)."""
+    (link,) = [link for link in _leave_links(name) if link.to == "exile"]
+    assert link.back == "until_leaves"
+
+
+def test_a_delayed_trigger_says_it_is_one():
+    """A link a delayed triggered ability delivers (CR 603.7) says so, with how
+    the ability that made it is delivered: Slave of Bolas' end-step sacrifice
+    once per cast, Sneak Attack's once per activation; Massacre Girl's
+    "Whenever a creature dies this turn" goes off on each death that turn."""
+    (slave,) = [link for link in _links("Slave of Bolas") if link.route == "sacrifice"]
+    assert (slave.delivery, slave.via, slave.repeatable) == ("delayed", "spell", False)
+    (sneak,) = [link for link in _links("Sneak Attack") if link.route == "sacrifice"]
+    assert (sneak.delivery, sneak.via, sneak.repeatable) == (
+        "delayed",
+        "activated",
+        True,
+    )
+    first, second = _links("Massacre Girl")
+    assert (first.delivery, first.refires) == ("triggered:enters", False)
+    assert (second.delivery, second.via, second.refires) == (
+        "delayed",
+        "triggered:enters",
+        True,
+    )
+
+
+def test_a_trigger_granted_to_a_group_repeats():
+    """ "All Slivers have 'When this permanent enters, destroy target artifact
+    or enchantment'" (Harmonic Sliver): each Sliver that enters fires its own
+    (CR 603.2), so it goes off again while the card stays."""
+    (link,) = _leave_links("Harmonic Sliver")
+    assert (link.delivery, link.repeatable) == ("granted:triggered", True)
+
+
+def test_the_card_sacrificing_itself_has_no_narrowing():
+    """Heart Wolf's "sacrifice this creature" is the card itself, not the Dwarf
+    its ability targets: no ``Subtype:Dwarf`` narrowing."""
+    (link,) = [link for link in _links("Heart Wolf") if link.route == "sacrifice"]
+    assert (link.whose, link.narrowed) == ("self", ())
+
+
+def test_the_planeswalker_a_creature_attacks_is_theirs():
+    """ "Deals 1 damage to the player or planeswalker it's attacking" (Hellrider):
+    a planeswalker the defending player controls (CR 506.2)."""
+    (link,) = [link for link in _leave_links("Hellrider") if link.route == "loyalty"]
+    assert link.whose == "theirs"
+
+
+def test_a_waits_narrowing_keeps_what_it_names():
+    """A wait keeps what else its filter asks, with the value: "another
+    non-Spirit creature" (Requiem Angel), "a black creature" and "a green
+    creature" (Savra, Queen of the Golgari)."""
+    (angel,) = _waits("Requiem Angel")
+    assert angel.narrowed == ("Non:Spirit",)
+    assert {w.narrowed for w in _waits("Savra, Queen of the Golgari")} == {
+        ("HasColor:Black",),
+        ("HasColor:Green",),
+    }
+
+
+def test_a_counter_narrowing_says_without():
+    """ "Destroy each nonland permanent without a fate counter on it" (Oblivion
+    Stone): the counter comparison and its kind."""
+    (link,) = [
+        link for link in _leave_links("Oblivion Stone") if link.verb == "DestroyAll"
+    ]
+    assert "Counters:EQ:0:fate" in link.narrowed
+
+
+def test_a_coin_flip_edict_is_each_players():
+    """ "Each player flips a coin. Each player whose coin comes up tails
+    sacrifices a creature" (Goblin Assassin): an edict of each player, one
+    creature each, on the flip's result."""
+    (link,) = _links("Goblin Assassin")
+    assert (link.reach, link.each_player, link.conditional) == ("one", True, True)
+
+
+def test_an_exploit_payoff_fires_once():
+    """ "When this creature exploits a creature" (Rot-Tide Gargantua) fires as
+    its own exploit resolves (CR 702.110b), which triggers as it enters (CR
+    702.110a): once."""
+    (link,) = [link for link in _links("Rot-Tide Gargantua") if link.whose == "theirs"]
+    assert link.repeatable is False
+
+
+def test_exiling_a_creature_that_died_is_no_leave():
+    """ "When the creature dies this turn, exile the creature" (Whippoorwill):
+    it has died (CR 700.4) and is exiled out of a graveyard."""
+    assert not _leave_links("Whippoorwill")
+
+
+def test_a_mode_chosen_again_is_counted():
+    """ "Choose three. You may choose the same mode more than once" (Fiery
+    Confluence): its 1 damage to each creature can come three times in one cast
+    (CR 700.2d)."""
+    (link,) = [link for link in _links("Fiery Confluence") if link.route == "damage"]
+    assert (link.amount, link.mode_times) == (1, 3)
+
+
+def test_feeds_is_right_by_itself():
+    """``feeds`` holds for any link and wait, whatever its caller filters: an
+    "exploits" wait of the card's own is fed only by its own exploit (CR
+    702.110b; Viscera Seer feeds no Sidisi's Faithful); a sacrifice wait on a
+    creature by no Treasure (Goldspan Dragon, Smothering Abomination); a "dies"
+    wait by no exile (Swords to Plowshares, Blood Artist; CR 700.4)."""
+    sidisi = _wait("Sidisi's Faithful", "exploited")
+    assert sidisi.by_self
+    seer = next(link for link in _links("Viscera Seer") if link.role == "cost")
+    assert not feeds(seer, sidisi)
+    own = next(link for link in _links("Sidisi's Faithful") if link.verb == "Exploit")
+    assert feeds(own, sidisi)
+    treasure = next(
+        link for link in _leave_links("Goldspan Dragon") if link.route == "sacrifice"
+    )
+    assert not feeds(treasure, _wait("Smothering Abomination", "sacrificed"))
+    swords = next(
+        link for link in _leave_links("Swords to Plowshares") if link.to == "exile"
+    )
+    assert not feeds(swords, _wait("Blood Artist", "dies"))

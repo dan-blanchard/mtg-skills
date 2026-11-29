@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import _ability_mana, _instructions, unit_delivery
+from mtg_utils._analysis.links.deaths import ability_mana, instructions, unit_delivery
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
@@ -44,7 +44,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     for tree in trees_for(dict(card)):
         for unit in tree.units:
             delivery = unit_delivery(unit, tree)
-            for _cnode, node in _instructions(unit.effects):
+            for _cnode, node in instructions(unit.effects):
                 if tag_of(node) != "Token" or "Creature" not in list_field(
                     node, "types"
                 ):
@@ -62,7 +62,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         delivery=delivery,
                         repeatable=unit_repeats(unit, tree, attacks_again=True),
                         mana=(
-                            _ability_mana(getattr(unit.node, "cost", None))
+                            ability_mana(getattr(unit.node, "cost", None))
                             if delivery == "activated"
                             else None
                         ),

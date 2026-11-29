@@ -6530,12 +6530,20 @@ def effect_chosen_on_resolution(root: object, effect_node: object) -> bool:
 
 def effect_conditional(root: object, effect_node: object) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
-    ("When you do, …"; "If that spell is countered this way, …") or its whole
-    ability's (a trigger's "unless it escaped")."""
+    ("When you do, …"; "If that spell is countered this way, …"), its whole
+    ability's (a trigger's "unless it escaped"), or a coin flip's result it is
+    an outcome of ("flip a coin. If you win the flip, destroy that creature" —
+    Creepy Doll; CR 705.2: the call matches the result or it doesn't)."""
     owner = _find_owner_wrapper(root, effect_node)
-    return any(
+    if any(
         _present(c := getattr(node, "condition", MISSING)) and c is not None
         for node in (owner, root)
+    ):
+        return True
+    return any(
+        node is effect_node
+        for outcome in iter_flip_outcomes(root)
+        for node in _iter_typed_nodes(outcome)
     )
 
 
@@ -7586,7 +7594,9 @@ def unit_repeats(
 
     A triggered ability repeats unless it is the source's own enters
     (:func:`is_self_enters_trigger`) or leaves (:func:`is_self_leaves_trigger`)
-    trigger, or a Saga's chapter (CR 715.2b: it triggers as the lore counters
+    trigger, its own "exploits a creature" trigger (CR 702.110b: it fires as the
+    exploit ability that triggered on its entering resolves), or a Saga's
+    chapter (CR 715.2b: it triggers as the lore counters
     reach its number, so each chapter fires once). The source's own "enters or
     attacks" trigger (``entersorattacks``) reads as its enters unless
     ``attacks_again``: then it repeats, firing on each attack. An activated
@@ -7603,6 +7613,13 @@ def unit_repeats(
         if (is_self_enters_trigger(unit) and not attacks) or is_self_leaves_trigger(
             unit
         ):
+            return False
+        if unit.trigger_event == "exploited" and (
+            tag_of(getattr(unit.node, "valid_source", None)) == "SelfRef"
+        ):
+            # "When this creature exploits a creature" (Rot-Tide Gargantua)
+            # fires only as its own exploit ability resolves (CR 702.110b),
+            # and that triggers as the card enters (CR 702.110a): once.
             return False
         return not (
             unit.trigger_event == "counter_added"
@@ -10662,6 +10679,55 @@ def basic_land_type_grants(node: object) -> tuple[str | None, ...]:
         else:
             out.append(filter_controller_side(affected))
     return tuple(out)
+
+
+def delayed_trigger_conditions(root: object) -> dict[int, object]:
+    """``id(node) -> condition`` for every node inside a delayed triggered
+    ability the ability ``root`` creates (CR 603.7: "An effect may create a
+    delayed triggered ability that can do something at a later time"; phase's
+    ``CreateDelayedTrigger``), the condition being that trigger's own:
+    ``AtNextPhase`` for "sacrifice it at the beginning of the next end step"
+    (Sneak Attack), ``WheneverEvent`` for "Whenever a creature dies this turn,
+    each creature other than Massacre Girl gets -1/-1" (Massacre Girl). A delayed
+    ability inside another keeps the outer one's condition."""
+    out: dict[int, object] = {}
+    for node in _iter_typed_nodes(root):
+        if tag_of(node) != "CreateDelayedTrigger":
+            continue
+        condition = getattr(node, "condition", None)
+        for inner in _iter_typed_nodes(getattr(node, "effect", None)):
+            out.setdefault(id(inner), condition)
+    return out
+
+
+def exiles_what_it_hits_instead(unit: AbilityUnit) -> bool:
+    """Whether an ability sets up, over the objects it acts on, a replacement
+    that exiles one instead of putting it into a graveyard (CR 614.1a: "Effects
+    that use the word 'instead' are replacement effects"): "If a creature dealt
+    damage this way would die this turn, exile it instead" (Anger of the Gods),
+    "If that creature would die this turn, exile it instead" (Lava Coil).
+    phase types the clause as an ``AddTargetReplacement`` whose replacement
+    watches a ``Moved`` event bound for a graveyard and exiles the object
+    (``SelfRef``: the object the replacement is on) instead. A card-wide
+    replacement (Kalitas, Traitor of Ghet's static) is a unit of its own and
+    is not this."""
+    for node in unit.iter_typed():
+        if tag_of(node) != "AddTargetReplacement":
+            continue
+        rep = getattr(node, "replacement", None)
+        if (
+            not isinstance(rep, TypedMirrorNode)
+            or replacement_event_tag(rep) != "Moved"
+            or getattr(rep, "destination_zone", None) != "Graveyard"
+        ):
+            continue
+        body = getattr(getattr(rep, "execute", None), "effect", None)
+        if (
+            tag_of(body) in ("ChangeZone", "ChangeZoneAll")
+            and getattr(body, "destination", None) == "Exile"
+        ):
+            return True
+    return False
 
 
 def graveyard_exile_replacement_side(

@@ -91,6 +91,12 @@ RULES: dict[str, tuple[str, str]] = {
     # ── gaps ─────────────────────────────────────────────────────────────────
     "303.4d": ("gap", "an Aura that is also a creature (an animated Aura)"),
     "701.54c": ("gap", "the Ring: the blocker's controller sacrifices it"),
+    # A Food can be a creature (Tough Cookie, an Artifact Creature — Food
+    # Golem), and phase's Forage effect is unread (deaths.UNREAD_LEAVE_EFFECTS).
+    "701.61a": ("gap", "forage sacrifices a Food, which can be a creature"),
+    # A world enchantment animated into a creature (Opalescence) is one, as an
+    # animated Aura is for 303.4d.
+    "704.5k": ("gap", "the world rule, for a world permanent animated"),
     # ── restatements ─────────────────────────────────────────────────────────
     "120.6": ("restates", "704.5g"),
     "302.7": ("restates", "704.5g"),
@@ -129,11 +135,8 @@ RULES: dict[str, tuple[str, str]] = {
     "701.6a": ("other", _SPELL),
     "701.27j": ("other", _SPELL),
     "701.28h": ("other", _SPELL),
-    "701.61a": ("other", "forage sacrifices a Food"),
     "702.16c": ("other", _AURA),
     "702.89a": ("other", "umbra armor destroys the Aura"),
-    # No creature has the world supertype.
-    "704.5k": ("other", "the world rule"),
     "704.5m": ("other", _AURA),
     "704.5w": ("other", _BATTLE),
     "704.5x": ("other", _BATTLE),

@@ -1520,7 +1520,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # Lithoform Blight + Yavimaya Bloomsage // Channel). Closed via
 # three new root-level cost-surface readers
 # (_spell_additional_cost_concepts's PayLife carve-out,
-# _spell_alt_cost_paylife_concepts for casting_options
+# _spell_alt_cost_concepts for casting_options
 # AlternativeCost, _keyword_cost_concepts for a keyword's
 # own cost payload — all crosswalk.py), two narrow static
 # accessors (_has_paylife_as_colored_mana, K'rrik;

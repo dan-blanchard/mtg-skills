@@ -1853,7 +1853,7 @@ def _lifeloss_makers(tree: ConceptTree) -> list[Signal]:
     life ... rather than pay this spell's mana cost.") rides a SEPARATE
     root field, ``casting_options`` (``kind='AlternativeCost'``), that NO
     prior crosswalk reader touched at all — see
-    :func:`_spell_alt_cost_paylife_concepts`. Both merge onto every
+    :func:`_spell_alt_cost_concepts`. Both merge onto every
     Spell-kind unit's ``costs`` (with a Dargo-class carrier fallback for a
     hypothetical Spell-less card) in ``build_concept_tree``, so this lane's
     existing cost arm sees them with no lane-local change. (f) the

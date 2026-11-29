@@ -1117,7 +1117,9 @@ _NO_DEATHS = (
     "Sign in Blood",
     "Night's Whisper",
     "Reanimate",
-    "Animate Dead",
+    # Not Animate Dead: its "that creature's controller sacrifices it" when the
+    # Aura leaves is a death of the creature it returned under your control.
+    "Zombify",
 )
 
 

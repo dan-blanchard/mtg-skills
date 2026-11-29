@@ -40,6 +40,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from typing import Literal
 
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.cost_text import (
@@ -326,6 +327,10 @@ ARTIFACT_TOKEN_SUBTYPES: frozenset[str] = frozenset(
 
 OTHER = "other"
 
+#: Where a cost concept merged onto the spell's unit comes from
+#: (:attr:`ConceptNode.cost_surface`).
+CostSurface = Literal["", "alternative", "keyword", "upkeep", "echo"]
+
 
 @dataclass(frozen=True)
 class ConceptNode:
@@ -433,7 +438,7 @@ class ConceptNode:
     # 702.30a). ``""`` for an activation cost and a spell's additional cost.
     # A read that prices what casting the card always costs skips the marked
     # ones (``job_quality.removal._spell_sacrifices``).
-    cost_surface: str = ""
+    cost_surface: CostSurface = ""
 
     @property
     def reading(self) -> tuple[str, ...]:
@@ -624,6 +629,12 @@ class ConceptTree:
     # non-modal card (the overwhelming majority) — cheap, additive, mirrors
     # the b16 field-addition precedent (``power``/``has_printed_cost``).
     card_modal_mode_descriptions: tuple[str, ...] = ()
+    # How many times one cast of a modal spell can choose the same mode: its
+    # ``max_choices`` where the card-root ``modal`` allows a repeat ("Choose
+    # three. You may choose the same mode more than once." — Fiery Confluence:
+    # 3; CR 700.2d: the spell "is treated as if that mode appeared that many
+    # times in sequence"), else 1.
+    card_mode_repeats: int = 1
     # The mana value of each mode's own additional cost on a spree or tiered
     # spell (CR 702.172a / 702.183a: "as an additional cost to cast this spell,
     # pay the costs associated with those modes"), from the card-root
@@ -1224,6 +1235,12 @@ def _cost_concepts(ability: TypedMirrorNode) -> tuple[ConceptNode, ...]:
 _QUALITY_COST_TAGS = frozenset({"Behold", "Reveal"})
 
 
+#: The card types a keyword's bare parameter can name, besides a creature type.
+_PERMANENT_TYPE_WORDS: frozenset[str] = frozenset(
+    {"Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"}
+)
+
+
 def _splice_quality(inner: object) -> tuple[str, ...]:
     """The type words of a splice's "onto [quality]" (CR 702.47a), which phase
     writes in the keyword's ``subtype`` field: ``("Arcane",)`` (Glacial Ray),
@@ -1343,7 +1360,7 @@ def _casting_option_cost_leaves(
             yield from iter_typed_nodes(cost)
 
 
-# The alternative-cost leaves :func:`_spell_alt_cost_paylife_concepts` reads.
+# The alternative-cost leaves :func:`_spell_alt_cost_concepts` reads.
 # A sacrifice among them (CR 118.9: a cost its controller "may pay rather than
 # paying the spell's mana cost" — the Flares' "sacrifice a nontoken green
 # creature", Demon of Death's Gate, Fireblast's two Mountains) is a sacrifice
@@ -1351,21 +1368,25 @@ def _casting_option_cost_leaves(
 _ALT_COST_PRIMITIVE_TAGS = _PAYLIFE_COST_TAGS | frozenset({"TapCreatures", "Sacrifice"})
 
 
-def _spell_alt_cost_paylife_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
-    """Role=cost ``PayLife`` concepts from the card's ALTERNATIVE casting
-    cost(s) (CR 118.9) — Force of Will's "You may pay 1 life and exile a
-    blue card from your hand rather than pay this spell's mana cost.",
-    Snuff Out's "you may pay 4 life rather than pay this spell's mana
-    cost." phase models an alternative cost as a root-level
-    ``casting_options`` entry (``kind='AlternativeCost'``) — a DISTINCT
-    field from ``additional_cost`` (CR 601.2b is paid ON TOP of the mana
-    cost; an alternative cost REPLACES it) that NO existing crosswalk
+def _spell_alt_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
+    """Role=cost concepts from the card's ALTERNATIVE casting cost(s) (CR
+    118.9), marked ``cost_surface="alternative"``: a ``PayLife`` — Force of
+    Will's "You may pay 1 life and exile a blue card from your hand rather
+    than pay this spell's mana cost.", Snuff Out's "you may pay 4 life rather
+    than pay this spell's mana cost." —, a ``TapCreatures`` and a
+    ``Sacrifice`` (:data:`_ALT_COST_PRIMITIVE_TAGS`). phase models an
+    alternative cost as a root-level ``casting_options`` entry
+    (``kind='AlternativeCost'``) — a DISTINCT field from ``additional_cost``
+    (CR 601.2b is paid ON TOP of the mana cost; an alternative cost REPLACES
+    it) that NO existing crosswalk
     reader touches at all, so a PayLife leaf inside it has zero path back
     into ``unit.costs``. Narrow by construction: only the leaves
     :data:`_ALT_COST_PRIMITIVE_TAGS` names are read — a ``PayLife`` (the
-    primitive ``lifeloss_makers``'s CR 119.4 cost arm needs) and a
+    primitive ``lifeloss_makers``'s CR 119.4 cost arm needs), a
     ``TapCreatures`` (Zahid, Djinn of the Lamp's "tap an untapped artifact you
-    control", the artifacts payoff's tap-cost arm); a general alt-cost concept
+    control", the artifacts payoff's tap-cost arm) and a ``Sacrifice`` (the
+    Flares' "sacrifice a nontoken green creature", the links' sacrifice
+    outlets); a general alt-cost concept
     surface (Composite's OTHER siblings — Force of Will's Exile leaf) is left
     for a future consumer to widen, same discipline as
     :func:`_spell_additional_cost_concepts`'s own carve-out.
@@ -1392,16 +1413,19 @@ _KEYWORD_COST_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Discard", "Sacrifice
 # way to cast the card. Their discard (Deepcavern Imp's "Echo—Discard a card",
 # Vexing Sphinx's "Cumulative upkeep—Discard a card") is no discard outlet (Dan,
 # 2026-10-09): a forced payment to keep the permanent, not a discard you make on
-# demand. Only their life payments are read.
+# demand. Their life payments and sacrifices are read; their discards are not.
 _UPKEEP_PAYMENT_KEYWORDS: frozenset[str] = frozenset({"Echo", "CumulativeUpkeep"})
-_UPKEEP_PAYMENT_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Sacrifice"}
+_UPKEEP_PAYMENT_TAGS: frozenset[str] = _KEYWORD_COST_TAGS - {"Discard"}
 
 
 def _keyword_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
-    """Role=cost ``PayLife`` (and ``Discard``, :data:`_KEYWORD_COST_TAGS`)
-    concepts inside a KEYWORD's own alternative-cost payload (CR 702 —
+    """Role=cost ``PayLife``, ``Discard`` and ``Sacrifice`` concepts
+    (:data:`_KEYWORD_COST_TAGS`; an upkeep payment's without its discard,
+    :data:`_UPKEEP_PAYMENT_TAGS`) inside a KEYWORD's own cost payload (CR 702 —
     Flashback/Warp/Blitz/Morph "Pay N life" variants, Sabin, Master Monk's
-    "Blitz—{2}{R}{R}, Discard a card") —
+    "Blitz—{2}{R}{R}, Discard a card", Cabal Therapy's "Flashback—Sacrifice a
+    creature", Phyrexian Soulgorger's "Cumulative upkeep—Sacrifice a
+    creature"), each marked with where it comes from (``cost_surface``) —
     Deep Analysis's "Flashback—{1}{U}, Pay 3 life.", Timeline Culler's
     "Warp—{B}, Pay 2 life.", Tenacious Underdog's "Blitz—{2}{B}{B}, Pay 2
     life.", Zombie Cutthroat's "Morph—Pay 5 life." Each keyword rides
@@ -1437,7 +1461,7 @@ def _keyword_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
             if tag_of(n) in tags:
                 cn = _decorate_effect(n, "cost")
                 if cn is not None:
-                    surface = "keyword"
+                    surface: CostSurface = "keyword"
                     if upkeep:
                         surface = "echo" if kw.key == "Echo" else "upkeep"
                     out.append(replace(cn, cost_surface=surface))
@@ -1849,9 +1873,19 @@ def build_concept_tree(
         elif (
             isinstance(kw, MirrorVariant)
             and isinstance(kw.inner, str)
-            and kw.inner.lower() in CREATURE_TYPES
+            and (
+                kw.inner.lower() in CREATURE_TYPES or kw.inner in _PERMANENT_TYPE_WORDS
+            )
         ):
+            # a bare creature type, or a bare card type ("artifact offering" —
+            # Blast-Furnace Hellkite)
             card_keyword_types.append((name, (kw.inner,)))
+        elif isinstance(kw, MirrorVariant) and (
+            words := _type_filter_words([getattr(kw.inner, "quality", None)])
+        ):
+            # "Devour [quality] N" (CR 702.82c): "devour Food 3" — Feasting
+            # Hobbit — carries its quality as one type-filter entry
+            card_keyword_types.append((name, tuple(words)))
         elif name == "Splice" and (words := _splice_quality(kw.inner)):
             # "Splice onto [quality]" (CR 702.47a): Arcane, a spell type (CR
             # 205.3k), or "instant or sorcery"
@@ -1875,6 +1909,13 @@ def build_concept_tree(
             card_modal_mode_descriptions = tuple(
                 d for d in cm_descs if isinstance(d, str)
             )
+    card_mode_repeats = 1
+    if (
+        isinstance(card_modal, TypedMirrorNode)
+        and getattr(card_modal, "allow_repeat_modes", None) is True
+        and isinstance(most := getattr(card_modal, "max_choices", None), int)
+    ):
+        card_mode_repeats = max(1, most)
     card_modal_mode_costs: tuple[int, ...] = ()
     if isinstance(card_modal, TypedMirrorNode):
         cm_costs = getattr(card_modal, "mode_costs", None)
@@ -1934,12 +1975,12 @@ def build_concept_tree(
     spell_ac_costs = _spell_additional_cost_concepts(root)
     spell_ac_attached = False
     # An alternative casting cost's PayLife leaf (CR 118.9 — see
-    # :func:`_spell_alt_cost_paylife_concepts`) merges onto every Spell-kind
+    # :func:`_spell_alt_cost_concepts`) merges onto every Spell-kind
     # unit the SAME way, alongside (never instead of) the additional-cost
     # merge — a card can carry both (none in the corpus today, but nothing
     # about the two idioms is mutually exclusive: CR 601.2b/118.9 are
     # independent cost layers).
-    alt_costs = _spell_alt_cost_paylife_concepts(root)
+    alt_costs = _spell_alt_cost_concepts(root)
     alt_attached = False
     # A keyword's own alternative-cost PayLife leaf (CR 702 — Flashback's
     # "Pay N life" variant, see :func:`_keyword_cost_concepts`)
@@ -2102,6 +2143,7 @@ def build_concept_tree(
         card_partner_kinds=tuple(card_partner_kinds),
         can_be_commander=can_be_commander,
         card_modal_mode_descriptions=card_modal_mode_descriptions,
+        card_mode_repeats=card_mode_repeats,
         card_modal_mode_costs=card_modal_mode_costs,
         card_enchant_filter=card_enchant_filter,
         card_modal_conditions=tuple(card_modal_conditions),
