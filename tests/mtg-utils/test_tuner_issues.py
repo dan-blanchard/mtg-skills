@@ -500,12 +500,19 @@ def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
         "Fatal Push",  # a kill under a stated condition is on the line
         "Naturalize",
         "Sylvan Basilisk",
-        "Armageddon",
         "Counterspell",
         "Pacifism",
     ):
         assert is_interaction(test_card(name), board=COMMANDER), name
-    for name in ("Cloudshift", "Flickerwisp", "Aquus Steed", "Llanowar Elves"):
+    # Land destruction is removal by the label and counts toward no row.
+    for name in (
+        "Cloudshift",
+        "Flickerwisp",
+        "Aquus Steed",
+        "Llanowar Elves",
+        "Armageddon",
+        "Stone Rain",
+    ):
         assert not is_interaction(test_card(name), board=COMMANDER), name
     # the lanes' answer where the format has no measured board
     assert not is_interaction(test_card("Sylvan Basilisk"))
@@ -535,7 +542,14 @@ def test_on_a_measured_board_the_wipe_row_counts_a_sweep_of_two_or_more():
         "Vandalblast",  # artifacts, by the label alone
     ):
         assert is_board_wipe(test_card(name), board=COMMANDER), name
-    for name in ("Hurricane", "Tivadar's Crusade", "Cruel Edict", "Doom Blade"):
+    for name in (
+        "Hurricane",
+        "Tivadar's Crusade",
+        "Cruel Edict",
+        "Doom Blade",
+        "Armageddon",  # lands count toward no row
+        "Acid Rain",
+    ):
         assert not is_board_wipe(test_card(name), board=COMMANDER), name
     # the lanes' answer where the format has no measured board
     assert is_board_wipe(test_card("Hurricane"))

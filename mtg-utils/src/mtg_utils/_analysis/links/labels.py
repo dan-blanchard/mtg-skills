@@ -58,6 +58,14 @@ def is_removal(card: dict) -> bool:
 ROW_LINE = 0.5
 
 
+def _lands_only(link: DeathLink) -> bool:
+    """Whether a link takes lands and nothing else. Land destruction is
+    removal by the label, and counts toward no template row (Dan's decision,
+    2026-11-28): a deck's removal and board-wipe counts are not met by taking
+    lands."""
+    return bool(link.types) and set(link.types) <= {"Land"}
+
+
 def sweeps(link: DeathLink) -> bool:
     """Whether a removal link is a sweep: it reaches every permanent its
     filter names, or makes every player it names sacrifice ("each opponent
@@ -75,11 +83,14 @@ WIPE_LINE = 2.0
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the board-wipe row on ``board``: a sweep
     of permanents that are no creatures (all artifacts, all enchantments)
-    counts by the label alone until boards of other permanents are measured;
-    a sweep of creatures counts where one use takes :data:`WIPE_LINE` of the
-    opponents' or more."""
+    counts by the label alone until boards of other permanents are measured,
+    lands excepted (:func:`_lands_only`); a sweep of creatures counts where
+    one use takes :data:`WIPE_LINE` of the opponents' or more."""
     links = [link for link in counted_links(card) if sweeps(link)]
-    if any(sweeps(link) and not link.creature for link in card_leave_links(card)):
+    if any(
+        sweeps(link) and not link.creature and not _lands_only(link)
+        for link in card_leave_links(card)
+    ):
         return True
     return any(round(per_use(link, board, "theirs"), 2) >= WIPE_LINE for link in links)
 
@@ -87,11 +98,12 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
 def removes_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the removal row on ``board``: one of its
     removal links takes a permanent that is no creature (counted by the label
-    alone until boards of other permanents are measured), or its impact on
+    alone until boards of other permanents are measured; lands excepted,
+    :func:`_lands_only`), or its impact on
     opposing creatures reaches :data:`ROW_LINE`. A blink is no removal, and a
     cost you pay is none."""
     links = removal_links(card)
-    if any(not link.creature for link in links):
+    if any(not link.creature and not _lands_only(link) for link in links):
         return True
     mana_value = float(card.get("cmc") or 0)
     # To two places: a kill under a stated condition is half of a near-certain

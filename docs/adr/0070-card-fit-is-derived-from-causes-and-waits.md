@@ -352,6 +352,12 @@ overloaded spell has a second link that reaches all (CR 702.96a). Against today'
 Commander both count 708 cards, today's alone 152, the label's alone 223 (the
 each-opponent edicts, and sweeps of lands and other noncreature permanents).
 
+**Lands count toward neither row** (Dan's decision, 2026-11-28). Land destruction is
+removal by the label, and a "destroy all lands" is a sweep, but a link that takes lands
+and nothing else counts toward no template row (`labels._lands_only`): a deck's removal
+and board-wipe counts are not met by taking lands. A named condition on a fact, applied
+only where the count is made.
+
 **Measured against the guides** (reported, never a gate), N49 against N44, guide adds
 and plan line: the 25, 121 and 508 to 119 and 518; the held-out twenty, 106 and 418 to 111
 and 418; the fresh ten, 49 and 173 to 53 and 172. By step: the impact-ordered pages and
