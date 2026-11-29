@@ -14,6 +14,9 @@ where a count or an offer is made.
   own permanents a card makes you do (a sacrifice outlet).
 * :func:`sacrifice_payoff_waits` — the triggers that wait for you to sacrifice
   (a sacrifice payoff).
+* :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
+  mana or a land available to its controller (the mana family). Nothing reads
+  them yet.
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ from mtg_utils._analysis.links.impact import (
     link_impact,
     per_use,
 )
+from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
+from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 
 if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._card_ir.crosswalk import ConceptTree
@@ -216,6 +221,34 @@ def card_outlet_links(card: dict) -> tuple[DeathLink, ...]:
 
 def is_sacrifice_outlet(card: dict) -> bool:
     return bool(card_outlet_links(card))
+
+
+#: Who can get what a mana link makes for it to count as the card's
+#: controller's: you, every player (you among them — Mana Flare), or a player
+#: the card picks or the controller of an object it names, who can be you
+#: (Prismari Command's "target player creates a Treasure"; Wild Growth's
+#: enchanted land). Only another player's (a gift of a Treasure, Generous
+#: Plunderer's second Treasure) is not.
+_CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "each", "either"})
+
+
+def makes_mana(link: ManaLink) -> bool:
+    """Whether a mana link is in the mana family's label (Dan's definition,
+    2026-11-28): the card's own text can put mana into its controller's pool
+    (CR 106.3: a spell or ability "instructs a player to add that mana"), a
+    token that does (a Treasure, CR 111.10a), a land onto its battlefield (CR
+    305.4: a put is not a land play), or an extra land play beyond the one a
+    turn (CR 305.2). Membership asks only whether it can: a filter that adds
+    no more than it asks (Prophetic Prism, ``net`` 0), firebending's mana that
+    lasts until end of combat (``lasts``), restricted mana and a land's own
+    mana are all in, and the conditions a template row puts on them are that
+    row's (net mana, main-phase mana, lands in the land row)."""
+    return link.kind in MANA_KINDS and link.whose in _CAN_BE_YOURS
+
+
+def ramp_links(card: dict) -> tuple[ManaLink, ...]:
+    """The card's links in the mana family's label (:func:`makes_mana`)."""
+    return tuple(link for link in card_mana_links(card) if makes_mana(link))
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:

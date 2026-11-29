@@ -28,9 +28,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.job_quality._common import (
     cast_cost,
-    fixed_value,
     front_mana_cost,
-    mana_in,
     one_unit,
 )
 from mtg_utils._analysis.lanes import additional_land_play
@@ -51,6 +49,7 @@ from mtg_utils._card_ir.crosswalk import (
     tag_of,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
     amount_factor,
     filter_predicates,
     has_fixed_count,
@@ -59,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_replacement_multiplier,
     mana_restrictions,
     mana_spell_type_restriction,
+    produced_amount,
     trigger_phase,
     trigger_scope,
     unit_own_mana,
@@ -127,54 +127,26 @@ class _Read:
 
 def _mana_amount(node: object) -> tuple[int, bool | str]:
     """(mana per use, scales?) of a ``Mana`` effect: a Fixed count, a colors list's
-    length, Mixed's colors + colorless; ``"paid"`` for counters on itself."""
-    p = getattr(node, "produced", None)
-    if p is None:
-        return 0, False
-    cnt = getattr(p, "count", None)
-    if cnt is not None:
-        if tag_of(cnt) == "Fixed":
-            v = fixed_value(cnt)
-            return (1 if v is None else v), False
-        qty = getattr(cnt, "qty", None)
-        if tag_of(qty) == "CountersOn" and tag_of(getattr(qty, "scope", None)) == (
-            "Source"
-        ):
-            return 1, "paid"
+    length, Mixed's colors + colorless (the shared read
+    ``reads.produced_amount``); a count reads as :data:`_SCALING`, and
+    ``"paid"`` marks one mana per counter on itself."""
+    got = produced_amount(node)
+    if got.per_own_counter:
+        return 1, "paid"
+    if got.counted or got.amount is None:
         return _SCALING, True
-    if tag_of(p) == "Mixed":
-        cl = getattr(p, "colorless_count", 0)
-        colors = getattr(p, "colors", None) or []
-        return len(colors) + (cl if isinstance(cl, int) else 0), False
-    colors = getattr(p, "colors", None)
-    if isinstance(colors, list) and colors:
-        return len(colors), False
-    if tag_of(p) == "DistinctColorsAmongPermanents":
-        return _SCALING, True
-    return 1, False
+    return got.amount, False
 
 
 def _cost_shape(ability: object) -> tuple[int, bool, bool, bool]:
     """(mana in, spends the card itself, needs something else, taps) of an
-    ability's cost. Sacrificing or exiling the card itself (Lotus Petal, Simian
-    Spirit Guide) is one use; sacrificing another permanent, tapping other
-    creatures or removing counters needs a supply the board may not have."""
-    cost = getattr(ability, "cost", None)
-    self_spent, other, tap = False, False, False
-    for leaf in iter_cost_leaves(cost):
-        t = tag_of(leaf)
-        if t == "Sacrifice":
-            if tag_of(getattr(leaf, "target", None)) == "SelfRef":
-                self_spent = True
-            else:
-                other = True
-        elif t in ("Exile", "Discard"):
-            self_spent = True
-        elif t in ("TapCreatures", "RemoveCounter"):
-            other = True
-        elif t == "Tap":
-            tap = True
-    return mana_in(cost), self_spent, other, tap
+    ability's cost (the shared read ``reads.ability_cost``). Sacrificing,
+    exiling or discarding the card itself (Lotus Petal, Simian Spirit Guide) is
+    one use; sacrificing another permanent, discarding another card (Skirge
+    Familiar), tapping other creatures or removing counters needs a supply the
+    board may not have."""
+    cost = ability_cost(getattr(ability, "cost", None))
+    return cost.mana, cost.spends_itself, cost.needs_other, cost.tap
 
 
 def _restricted(eff: TypedMirrorNode) -> bool:

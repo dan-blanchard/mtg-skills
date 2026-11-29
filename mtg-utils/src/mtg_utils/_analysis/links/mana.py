@@ -1,0 +1,1555 @@
+"""The mana family: every way a card's own text makes mana or a land available.
+
+CR 106.3: mana "is produced by the effects of mana abilities", and also by
+spells and by abilities that aren't mana abilities; "A spell or ability that
+produces mana instructs a player to add that mana." CR 106.4: that mana goes
+into the player's mana pool, which "empties at the end of each step and phase".
+CR 305.2: "A player can normally play one land during their turn; however,
+continuous effects may increase this number." CR 305.4: putting a land onto
+the battlefield "isn't the same as 'playing a land'".
+
+* :func:`mana_links` — one :class:`ManaLink` per way one tree's text puts mana
+  into a player's pool, makes a token that does (a Treasure), puts a land onto
+  the battlefield, or lets a player play an extra land, each with the facts
+  that make it strong or weak: how much, against how much mana it asks, whose,
+  how delivered, whether it repeats, how long the mana lasts, what it can be
+  spent on.
+* :func:`card_mana_links` — the same over every face of a card.
+
+Nothing here rules a card in or out (ADR-0070): the label over these links is
+``links.labels.makes_mana``. :data:`EFFECT_KINDS`, :data:`UNREAD_MANA_EFFECTS`,
+:data:`WORTH_MANA_EFFECTS` and :data:`NO_MANA_EFFECTS` partition phase's closed
+``Effect`` enum (the roster gate in ``test_links_mana``); no row names a card.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.deaths import host_side, unit_delivery
+from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_WRAPPER_ACTORS,
+    SELF_LEAVE_EVENTS,
+    YOUR_ACTORS,
+    AbilityCost,
+    ability_cost,
+    activation_restriction_conditions,
+    effect_conditional,
+    effect_owner_player_scope,
+    filter_controller_side,
+    filter_core_types,
+    filter_predicates,
+    iter_nested_granted_bodies,
+    iter_search_landings,
+    iter_static_defs,
+    iter_typed_nodes,
+    land_search_colors,
+    list_field,
+    mana_recipient_side,
+    mana_replacement_multiplier,
+    mana_restriction_kinds,
+    memo_on,
+    produced_amount,
+    produced_colors,
+    root_target_filter,
+    search_count,
+    search_count_is_counted,
+    static_mode_tag,
+    tag_of,
+    token_creator_side,
+    trigger_def_event,
+    unit_land_search,
+    unit_own_mana,
+    unit_repeats,
+)
+from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+#: kind -> the rules it rests on.
+KINDS: dict[str, str] = {
+    # 106.3 / 106.4 above.
+    "mana": "CR 106.3 + 106.4",
+    # 111.2: "The player who creates a token is its owner. The token enters the
+    # battlefield under that player's control." The token's own ability is the
+    # mana (a predefined token's rule names it, :data:`MANA_TOKENS`).
+    "token": "CR 111.2",
+    # 305.4 above; a search is 701.23a ("find a card that matches the given
+    # description").
+    "land": "CR 305.4",
+    # 305.2 above; 505.6b: a player may play one land "unless an effect states
+    # the player may play additional lands".
+    "land_play": "CR 305.2 + 505.6b",
+}
+
+
+@dataclass(frozen=True)
+class TokenAbility:
+    """What a predefined token's own ability does, from its rule (phase's
+    ``Token`` node names the token and carries no ability for it)."""
+
+    rule: str
+    #: ``mana`` (it adds mana) or ``land`` (it puts a land onto the battlefield).
+    makes: str
+    amount: int
+    mana_in: int
+    tap: bool
+    spends_itself: bool
+    #: How many colours its mana can be (``any`` is 5); 0 for colorless.
+    colors: int
+    #: Phase's spend-restriction tag for the same words where a card prints
+    #: them ("This mana can't be spent to cast a nonartifact spell" is
+    #: ``SpellTypeOrAbilityActivation`` on The Mightstone and Weakstone).
+    restricted: str = ""
+
+
+#: The predefined tokens whose own ability makes mana or a land (CR 111.10).
+MANA_TOKENS: dict[str, TokenAbility] = {
+    # 111.10a: "a colorless Treasure artifact token with '{T}, Sacrifice this
+    # token: Add one mana of any color.'"
+    "Treasure": TokenAbility(
+        rule="CR 111.10a",
+        makes="mana",
+        amount=1,
+        mana_in=0,
+        tap=True,
+        spends_itself=True,
+        colors=5,
+    ),
+    # 111.10c: "a colorless Gold artifact token with 'Sacrifice this token: Add
+    # one mana of any color.'"
+    "Gold": TokenAbility(
+        rule="CR 111.10c",
+        makes="mana",
+        amount=1,
+        mana_in=0,
+        tap=False,
+        spends_itself=True,
+        colors=5,
+    ),
+    # 111.10h: "'{T}: Add {C}. This mana can't be spent to cast a nonartifact
+    # spell.'"
+    "Powerstone": TokenAbility(
+        rule="CR 111.10h",
+        makes="mana",
+        amount=1,
+        mana_in=0,
+        tap=True,
+        spends_itself=False,
+        colors=0,
+        restricted="SpellTypeOrAbilityActivation",
+    ),
+    # 111.10w: "with indestructible and '{T}: Add {C}. This mana can't be spent
+    # to cast a nonartifact spell.'"
+    "Vibranium": TokenAbility(
+        rule="CR 111.10w",
+        makes="mana",
+        amount=1,
+        mana_in=0,
+        tap=True,
+        spends_itself=False,
+        colors=0,
+        restricted="SpellTypeOrAbilityActivation",
+    ),
+    # 111.10u: "'{2}, {T}, Sacrifice this token: Search your library for a basic
+    # land card, put it onto the battlefield tapped, then shuffle.'"
+    "Lander": TokenAbility(
+        rule="CR 111.10u",
+        makes="land",
+        amount=1,
+        mana_in=2,
+        tap=True,
+        spends_itself=True,
+        colors=5,
+    ),
+}
+
+#: phase effect tag -> the kind of link it can make, each read below.
+EFFECT_KINDS: dict[str, str] = {
+    "Mana": "mana",
+    # 701.10f: "To double the amount of a type of mana in a player's mana pool,
+    # that player adds an amount of mana of that type equal to the amount they
+    # already have." Read when its target is the mana pool (Doubling Cube).
+    "Double": "mana",
+    # A mana ability handed to the land the Aura returns on ("It's an Aura
+    # enchantment with enchant Forest you control and 'Enchanted Forest has
+    # "{T}: Add {G}{G}"'" — Old-Growth Troll).
+    "ReturnAsAura": "mana",
+    "Token": "token",
+    # 702.174h: "'Gift a Treasure' means the effect is 'The chosen player creates
+    # a Treasure token.'" The chosen player is an opponent (702.174a).
+    "GiftDelivery": "token",
+    "ChangeZone": "land",
+    "ChangeZoneAll": "land",
+    # "reveal cards from the top of your library until you reveal a land
+    # card. Put that card onto the battlefield" (Clifftop Lookout).
+    "RevealUntil": "land",
+    "Dig": "land",
+    "SearchLibrary": "land",
+    # A one-turn extra land play ("You may play an additional land this turn" —
+    # Explore), and the mana abilities it hands out for a while.
+    "GenericEffect": "land_play",
+    # 114.4: "Abilities of emblems function in the command zone": an emblem's
+    # mana trigger (Wrenn and One's).
+    "CreateEmblem": "mana",
+}
+
+_COPY = "a copy of an object, with whatever mana ability that object has"
+
+#: phase effect tags that can make mana or a land available by a way no read
+#: above follows, each with how. Gaps, not verdicts: a row moves to
+#: :data:`EFFECT_KINDS` once a read for it lands.
+UNREAD_MANA_EFFECTS: dict[str, str] = {
+    "Unimplemented": (
+        "an unparsed clause; the recovery stage's 'ramp' and 'extra_land_drop' "
+        "readings are text reads and are not followed"
+    ),
+    # Token copies and copies keep the copied object's mana abilities (CR
+    # 707.2: a copy "acquires the copiable values of the original object's
+    # characteristics", its text among them), and which object is copied is
+    # not in the node.
+    "CopyTokenOf": _COPY,
+    "CopyTokenBlockingAttacker": _COPY,
+    "Encore": _COPY,  # CR 702.141a: token copies of the card
+    "Myriad": _COPY,
+    "Populate": _COPY,  # CR 701.36a: a copy of a creature token you control
+    "CreateTokenCopyFromPool": _COPY,
+    "BecomeCopy": _COPY,
+    # 707.10: a copy of a spell "copies both the characteristics of the spell
+    # and all decisions made for it": a copied ritual adds its mana again.
+    "CopySpell": "a copy of a spell that adds mana (a ritual)",
+    "CastCopyOfCard": "a cast copy of a card that adds mana",
+    "EpicCopy": "a copy of a spell each upkeep (epic)",
+    "EachPlayerCopyChosen": "each player's copy of a chosen spell",
+    # Digital-only instructions, defined outside the Comprehensive Rules.
+    "CreateCardCopyByName": "a card made by name, which can be a land or a rock",
+    "Conjure": "a conjured card onto the battlefield, which can be a land",
+    "Seek": "a sought land card put onto the battlefield",
+    # Control of a permanent that makes mana gives its abilities to the new
+    # controller (CR 602.2: only a permanent's controller activates them).
+    "GainControl": "control of a land or a mana permanent",
+    "GainControlAll": "control of lands or mana permanents",
+    "ExchangeControl": "an exchange of a land or a mana permanent",
+    "GiveControl": "control of a mana permanent given to another player",
+    "GainActivatedAbilitiesOfTarget": "the mana abilities of another permanent",
+    "CreateBoon": "a boon's one-time trigger",
+    "ApplyPerpetual": "a perpetual grant of a mana ability (digital-only)",
+    "RuntimeHandled": "an instruction phase's engine runs by name",
+    # A dungeon room's or the initiative's Undercity room's own text (CR 309.4:
+    # the dungeon card's rooms), not the card's.
+    "VentureInto": "a dungeon room that makes a Treasure",
+    "VentureIntoDungeon": "a dungeon room that makes a Treasure",
+    "TakeTheInitiative": "an Undercity room",
+}
+
+#: phase effect tags worth mana that are not this family's label: cost
+#: reductions, free casts and untaps get labels of their own later.
+WORTH_MANA_EFFECTS: frozenset[str] = frozenset(
+    {
+        "ReduceNextSpellCost",  # the next spell costs less (CR 601.2f)
+        "SetTapState",  # an untap: a land or a rock taps for mana again
+        "CastFromZone",  # a cast without paying its mana cost
+        "FreeCastFromZones",
+        "Cascade",  # CR 702.85a
+        "Discover",
+        "Ripple",
+    }
+)
+
+#: phase effect tags that make no mana and put no land onto the battlefield by
+#: themselves. A container's contents (a vote's outcomes, a delayed trigger's
+#: body, a coin flip's or die roll's results, a modal choice) are units'
+#: effects of their own and are read as such (Journey to the Lost City's d20
+#: row "put a land card from among those cards onto the battlefield"); a
+#: transformed or melded card's other face is read off its own tree.
+NO_MANA_EFFECTS: frozenset[str] = frozenset(
+    {
+        "AbandonScheme",
+        "Adapt",
+        "AddPendingETBCounters",
+        "AddPendingEntersModifications",
+        "AddRestriction",
+        "AddTargetReplacement",
+        "AdditionalPhase",
+        "Amass",
+        "Animate",
+        "ApplyPostReplacementDamage",
+        "ApplySticker",
+        "ArrangePlanarDeckTop",
+        "AssembleContraptionOnSprocket",
+        "AssembleContraptions",
+        "AssembleContraptionsFromRollDifference",
+        "Attach",
+        "BecomeBlocked",
+        "BecomeMonarch",
+        "BecomePrepared",
+        "BecomeSaddled",
+        "BecomeUnprepared",
+        "Behold",
+        "BlightEffect",
+        "Bolster",
+        "Bounce",
+        "BounceAll",
+        "ChangeSpeed",
+        "ChangeTargets",
+        "ChaosEnsues",
+        "Choose",
+        "ChooseAndSacrificeRest",
+        "ChooseAugmentAndCombineWithHost",
+        "ChooseCard",
+        "ChooseCounterAdjustment",
+        "ChooseCounterKind",
+        "ChooseDamageSource",
+        "ChooseDrawnThisTurnPayOrTopdeck",
+        "ChooseFromZone",
+        "ChooseObjectsIntoTrackedSet",
+        "ChooseOneOf",  # a container
+        "ChoosePermanent",
+        "Clash",
+        "Cleanup",
+        "Cloak",  # a face-down 2/2 creature
+        "CollectEvidence",
+        "CombineHost",
+        "CompletePlayerAction",
+        "Connive",
+        "ControlNextTurn",
+        "Counter",
+        "CounterAll",
+        "CrankContraptions",
+        "CreateDamageReplacement",
+        "CreateDelayedTrigger",  # a container: its body is read
+        "CreateDrawReplacement",
+        "CreatePlaneswalkReplacement",
+        "DamageAll",
+        "DamageEachPlayer",
+        "DealDamage",
+        "Destroy",
+        "DestroyAll",
+        "Detain",
+        "Discard",
+        "DiscardCard",
+        "DoublePT",
+        "DoublePTAll",
+        "DraftFromSpellbook",  # to your hand
+        "Draw",
+        "EachDealsDamageEqualToPower",
+        "EachSourceDealsDamage",
+        "EmpowerJace",
+        "EndCombatPhase",
+        "EndTheTurn",
+        "Endure",
+        "ExchangeLifeTotals",
+        "ExchangeLifeWithStat",
+        "ExileFaceDownPile",
+        "ExileFromTopUntil",
+        "ExileHaunting",
+        "ExileResolvingSpellInsteadOfGraveyard",
+        "ExileTop",
+        "ExileTopCardContest",
+        "Exploit",
+        # 701.44a: a revealed land card goes into its controller's hand.
+        "Explore",
+        "ExploreAll",
+        "ExtraTurn",  # another turn's land play is the one a turn (CR 305.2)
+        "Fight",
+        "FlipCoins",  # a container
+        "FlipPermanent",
+        "ForEachCategory",  # a container
+        "Forage",
+        "ForceAttack",
+        "ForceBlock",
+        # CR 107.14: {E} "represents one energy counter", which is no mana.
+        "GainEnergy",
+        "GainLife",
+        "GivePlayerCounter",
+        "Goad",
+        "GoadAll",
+        # Playing lands from another zone is no extra land play (CR 305.2).
+        "GrantCastingPermission",
+        "GrantExtraLoyaltyActivations",
+        "GrantNextSpellAbility",
+        "Harness",
+        "Heist",
+        "HeistExile",
+        "HideawayConceal",
+        "HordePlayCard",
+        "Incubate",
+        "Intensify",
+        "Investigate",
+        "Learn",  # a Lesson to your hand
+        "LoseAllPlayerCounters",
+        "LoseLife",
+        "LoseTheGame",
+        "MadnessCast",  # an alternative cost, paid in mana
+        "Manifest",  # a face-down 2/2 creature
+        "ManifestDread",
+        "Meld",
+        "Mill",
+        "MiracleCast",
+        "ModifyAnnouncedX",
+        "Monstrosity",
+        "MoveCounters",
+        "MultiplyCounter",
+        "NoOp",
+        "NoteManaSpent",  # a record of mana spent, read as a wait
+        "NoteNumber",
+        "OpenAttractions",
+        "OpenBoosterPack",
+        "OpponentGuess",
+        "PairWith",
+        "PayCost",  # mana paid, never added
+        "PhaseIn",
+        "PhaseOut",
+        "PhysicalContest",
+        "Planeswalk",
+        "PreventDamage",
+        "ProcessRadCounters",
+        "Proliferate",
+        "ProliferateTarget",
+        "Pump",
+        "PumpAll",
+        "PutAtLibraryPosition",
+        "PutChosenCounter",
+        "PutCounter",
+        "PutCounterAll",
+        "PutOnTopOrBottom",
+        "PutSticker",
+        "ReassembleContraption",
+        "ReassembleContraptionOnSprocket",
+        "RedistributeLifeTotals",
+        "Regenerate",
+        # A record of an air or earth bend; firebending is the keyword
+        # (:data:`KEYWORD_MANA`).
+        "RegisterBending",
+        "RememberCard",
+        "RemoveAllDamage",
+        "RemoveCounter",
+        "RemoveFromCombat",
+        "Renown",
+        "ReproduceEventCounters",
+        "ResumeDamageBatch",
+        "Reveal",
+        "RevealChosenNumbers",
+        "RevealFromHand",
+        "RevealHand",
+        "RevealTop",
+        "ReverseTurnOrder",
+        "RingTemptsYou",
+        "RollDie",  # a container
+        "RollToVisitAttractions",
+        "Sacrifice",
+        "Scry",
+        "SearchOutsideGame",  # to your hand
+        "SeparateIntoPiles",  # a container
+        "SetClassLevel",  # a level's abilities are units of their own
+        "SetDayNight",
+        "SetLifeTotal",
+        "SetRoomDoorLock",
+        "Shuffle",
+        "SkipNextStep",
+        "SkipNextTurn",
+        "SolveCase",
+        "Specialize",
+        "StartYourEngines",
+        "Surveil",
+        "Suspect",
+        "SwapChosenLabels",
+        "SwitchPT",
+        "TargetOnly",
+        "TimeTravel",
+        "Transform",
+        "Tribute",
+        "TurnFaceDown",
+        "TurnFaceUp",
+        "UnattachAll",
+        "Unsuspect",
+        "Vote",  # a container
+        "WinTheGame",
+    }
+)
+
+#: Keyword abilities whose own rule makes mana, which phase leaves to its
+#: engine (no ``Mana`` node carries them). keyword -> (defining subrule,
+#: delivery, lasts, colours).
+KEYWORD_MANA: dict[str, tuple[str, str, str, int]] = {
+    # 702.189a: "'Firebending N' means 'Whenever this creature attacks, add N
+    # {R}. Until end of combat, you don't lose this mana as steps and phases
+    # end.'" The N is not in phase's parse.
+    "Firebending": ("CR 702.189a", "triggered:attacks", "combat", 1),
+}
+
+#: The static modes of an extra land play (CR 305.2): Exploration's
+#: ``MayPlayAdditionalLand`` and Azusa, Lost but Seeking's counted
+#: ``AdditionalLandDrop``.
+LAND_PLAY_MODES: frozenset[str] = frozenset(
+    {"MayPlayAdditionalLand", "AdditionalLandDrop"}
+)
+
+#: A side as :func:`reads.token_creator_side` / :func:`reads.mana_recipient_side`
+#: spell it -> ``whose``. A player the card picks, or the controller of an
+#: object it names, can be you or another: ``either``.
+_WHOSE: dict[str | None, str] = {
+    "you": "yours",
+    "opponents": "theirs",
+    "each": "each",
+    "chosen": "either",
+    "any": "either",
+    None: "either",
+}
+
+#: The wrapper actor phase hangs on "each player <does X>".
+_EACH_PLAYER_ACTORS: frozenset[str] = frozenset({"All", "EachPlayer"})
+
+
+@dataclass(frozen=True)
+class ManaLink:
+    """One way a card's text makes mana or a land available. Facts, never a
+    verdict."""
+
+    card: str
+    kind: str  # a KINDS key: mana | token | land | land_play
+    rule: str
+    #: Who gets the mana, the token or the land: ``yours``, ``each`` (every
+    #: player, you among them — Mana Flare), ``theirs`` (only another player —
+    #: a gift), or ``either`` (a player the card picks, or the controller of an
+    #: object it names, who can be you — Prismari Command's target player, the
+    #: land an Aura enchants).
+    whose: str
+    #: How much one use gives: mana added, a token's mana times the tokens made,
+    #: lands put onto the battlefield, extra land plays. ``None`` where it is
+    #: counted off the board or X, or not in the parse (firebending's N).
+    amount: int | None
+    #: Whether the amount scales with a count of something (Gaea's Cradle).
+    counted: bool
+    #: The mana one use asks, the same for every kind: an activated ability's
+    #: cost (an X counts one; Prophetic Prism's {1}), or a spell's own mana
+    #: value (casting it is the use: Dark Ritual's 1, Big Score's 4); 0 for a
+    #: permanent's trigger, static or replacement. A token adds each token's
+    #: own activation (a Lander's {2}). ``None`` where a count of tokens that
+    #: each ask mana is not known.
+    mana_in: int | None
+    #: ``amount - mana_in`` where both are known, for the kinds that make mana
+    #: (``mana``, a mana ``token``): a filter that adds no more than it asks
+    #: has 0 (Prophetic Prism), Big Score's two Treasures for four mana -2.
+    #: ``None`` for a land, a land play and a Lander.
+    net: int | None
+    #: spell | activated | loyalty | triggered:<event> | delayed | static |
+    #: replacement | granted:<kind> | granted:token | emblem | keyword, as a
+    #: death link's.
+    delivery: str
+    repeatable: bool
+    #: Whether it costs a {T} of the object that has it, so a creature waits out
+    #: summoning sickness (CR 302.6; CR 106.12: "tap for mana").
+    tap: bool
+    #: Whether a use sacrifices, exiles, discards or returns that object itself
+    #: (Lotus Petal, Simian Spirit Guide, a Treasure; ``reads.ability_cost``).
+    #: "Discard a card" (Skirge Familiar) is another card.
+    spends_itself: bool
+    #: Phase's spend-restriction tags (CR 106.6), joined by ``+``; ``""`` for
+    #: mana that can be spent on anything.
+    restricted: str
+    #: How long the mana stays: ``step`` (CR 106.4), ``combat`` (firebending,
+    #: CR 702.189a), ``turn`` ("Until end of turn, you don't lose this mana").
+    #: ``""`` for a land or a land play.
+    lasts: str
+    #: How many colours the mana can be (any colour is 5, colorless 0); ``None``
+    #: where it repeats what another source made (Mana Flare) or for a land put.
+    colors: int | None
+    #: phase's effect tag, the keyword, or the token's name.
+    verb: str
+    #: Whether a stated condition gates it: an "if" on the effect or its
+    #: ability, or an "Activate only if" (CR 602.1b: text that "may restrict
+    #: when a player can activate the ability").
+    conditional: bool = False
+    #: For a ``land`` (and a Lander): the zone the land comes from (``Library``,
+    #: ``Hand``, ``Graveyard``, ``Exile``; ``""`` unknown).
+    from_zone: str = ""
+    #: Whether what it puts onto the battlefield enters tapped: the land, or
+    #: the token made (a tapped Powerstone).
+    tapped: bool = False
+    #: For a ``land``: whether it can find only a basic land (or a land of a
+    #: basic land type).
+    basic: bool = False
+    #: Whether the face that has the link is a land: its own mana (Gaea's
+    #: Cradle; the land back face of Search for Azcanta).
+    land_source: bool = False
+
+
+def _restricted(node: TypedMirrorNode) -> str:
+    """A ``Mana`` effect's spend restrictions (CR 106.6), joined by ``+``
+    (``reads.mana_restriction_kinds``)."""
+    return "+".join(mana_restriction_kinds(node))
+
+
+def _lasts(node: object) -> str:
+    """How long a ``Mana`` effect's mana stays: ``turn`` for an ``EndOfTurn``
+    expiry ("Until end of turn, you don't lose this mana as steps and phases
+    end" — Klauth, Unrivaled Ancient), else ``step`` (CR 106.4)."""
+    return "turn" if getattr(node, "expiry", None) == "EndOfTurn" else "step"
+
+
+def _colors(node: object) -> int | None:
+    """How many colours a ``Mana`` effect's mana can be (any is 5, colorless
+    0); ``None`` for mana that repeats what was tapped for (Mana Flare)."""
+    if not isinstance(node, TypedMirrorNode) or (
+        tag_of(getattr(node, "produced", None)) == "TriggerEventManaType"
+    ):
+        return None
+    got = produced_colors(node)
+    return 5 if got == "any" else len(got - {"C"})
+
+
+def _gated(ability: object) -> bool:
+    """Whether an ability may be activated only while a condition holds ("Activate
+    only if you control three or more artifacts" — Mox Opal). CR 602.1b: text
+    after the colon "may restrict when a player can activate the ability"."""
+    return next(activation_restriction_conditions(ability), MISSING) is not MISSING
+
+
+def _net(amount: int | None, mana_in: int | None) -> int | None:
+    return None if amount is None or mana_in is None else amount - mana_in
+
+
+@dataclass(frozen=True)
+class _Way:
+    """How the instructions being read are delivered."""
+
+    delivery: str
+    repeatable: bool
+    #: The ability whose cost is paid each use (an activated ability's node, a
+    #: granted activated ability's definition), else ``None``.
+    ability: object = None
+    #: The trigger whose event a "that player" names, when it is not the unit's.
+    watch: object = None
+
+    @property
+    def cost(self) -> AbilityCost:
+        """What the ability's cost asks each use (``reads.ability_cost``)."""
+        return ability_cost(getattr(self.ability, "cost", None))
+
+
+def _asked(tree: ConceptTree, way: _Way) -> int:
+    """The mana one use asks before what it makes (:attr:`ManaLink.mana_in`):
+    an activated ability's cost, or a spell's own mana value — casting it is
+    the use, and it is gone after (CR 608.2n). A permanent's trigger or static
+    asks nothing each time (casting the permanent is the deck's curve, not a
+    use)."""
+    if way.ability is not None:
+        return way.cost.mana
+    return tree.cmc if way.delivery == "spell" else 0
+
+
+def _transforms_itself(root: object) -> bool:
+    """Whether an ability turns the card over (CR 701.27a: "turn it over so
+    that its other face is up"): after it, that face's abilities are gone, so
+    what it makes comes once (Treasure Map's three Treasures)."""
+    return any(
+        tag_of(node) == "Transform"
+        and tag_of(getattr(node, "target", None)) == "SelfRef"
+        for node in iter_typed_nodes(root)
+    )
+
+
+def _unit_way(tree: ConceptTree, unit: AbilityUnit) -> _Way:
+    """A unit's delivery (a death link's, with a loyalty ability its own) and
+    whether it repeats (``reads.unit_repeats``; an ability that transforms the
+    card does not)."""
+    delivery = unit_delivery(unit, tree)
+    ability = unit.node if delivery == "activated" else None
+    way = _Way(delivery, repeatable=False, ability=ability)
+    if ability is not None and way.cost.loyalty:
+        delivery = "loyalty"
+    return _Way(
+        delivery,
+        repeatable=unit_repeats(unit, tree, attacks_again=True)
+        and not _transforms_itself(unit.node),
+        ability=ability,
+    )
+
+
+def _mana_link(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    way: _Way,
+    *,
+    whose: str,
+    root: object,
+) -> ManaLink:
+    """The link of one ``Mana`` effect, delivered ``way``."""
+    got = produced_amount(node)
+    paid = way.cost
+    mana_in = _asked(tree, way)
+    return ManaLink(
+        card=tree.name,
+        kind="mana",
+        rule=KINDS["mana"],
+        whose=whose,
+        amount=got.amount,
+        counted=got.counted,
+        mana_in=mana_in,
+        net=_net(got.amount, mana_in),
+        delivery=way.delivery,
+        # A use that exiles or returns the card (Simian Spirit Guide, from your
+        # hand) does not come again, as one that sacrifices it does not
+        # (``reads.unit_repeats``).
+        repeatable=way.repeatable and not paid.spends_itself,
+        tap=paid.tap,
+        spends_itself=paid.spends_itself,
+        restricted=_restricted(node),
+        lasts=_lasts(node),
+        colors=_colors(node),
+        verb="Mana",
+        conditional=effect_conditional(root, node)
+        or (way.ability is not None and _gated(way.ability)),
+        land_source=tree.is_type("Land"),
+    )
+
+
+def _recipient(
+    tree: ConceptTree, unit: AbilityUnit, node: object, watch: object = None
+) -> str:
+    """Whose pool a ``Mana`` effect adds to (``reads.mana_recipient_side``); an
+    Aura's "its controller" is the enchanted object's (Wild Growth)."""
+    enchant = tree.card_enchant_filter if "Aura" in tree.card_subtypes else None
+    return _WHOSE[mana_recipient_side(unit, node, watch=watch, enchant=enchant)]
+
+
+def _under(nodes: list[TypedMirrorNode]) -> dict[int, TypedMirrorNode]:
+    """id -> the node of ``nodes`` it sits under, for every typed node below
+    one of them."""
+    out: dict[int, TypedMirrorNode] = {}
+    for top in nodes:
+        for node in iter_typed_nodes(top):
+            if node is not top:
+                out.setdefault(id(node), top)
+    return out
+
+
+def _produces(node: object) -> bool:
+    """A ``Mana`` effect that adds mana (the tag also spells mana costs)."""
+    produced = getattr(node, "produced", MISSING)
+    return tag_of(node) == "Mana" and produced is not MISSING and produced is not None
+
+
+def _granted(
+    node: object, way: _Way, *, lasting: bool
+) -> Iterator[tuple[TypedMirrorNode, _Way, TypedMirrorNode | None]]:
+    """Each ability handed out under ``node`` (``reads.iter_nested_granted_bodies``):
+    ``(body, way, trigger)`` — a granted ability's definition, or a granted
+    trigger's (or an emblem's) body with the trigger it rides. An activated
+    one goes off each time it is activated while the grant lasts; a triggered
+    one each time its event happens, unless it is its holder's own leaving
+    (``reads.SELF_LEAVE_EVENTS``); either only as often as a one-shot grant is
+    made when that grant ends this turn. A whole static handed out is not a
+    body of its own: the abilities it grants are walked."""
+    for kind, body in iter_nested_granted_bodies(node):
+        if kind == "trigger":
+            execute = getattr(body, "execute", None)
+            if not isinstance(execute, TypedMirrorNode):
+                continue
+            own_leaving = tag_of(getattr(body, "valid_card", None)) == "SelfRef" and (
+                trigger_def_event(body) in SELF_LEAVE_EVENTS
+            )
+            again = way.repeatable if not lasting else not own_leaving
+            yield execute, _Way("granted:triggered", repeatable=again), body
+            continue
+        if getattr(body, "mode", MISSING) not in (MISSING, None):
+            continue  # a static def (``GrantStaticAbility``): its grants follow
+        kind_name = getattr(body, "kind", None)
+        activated = kind_name in (None, MISSING, "Activated")
+        again = way.repeatable if not lasting else True
+        yield (
+            body,
+            _Way(
+                f"granted:{'activated' if activated else str(kind_name).lower()}",
+                repeatable=again,
+                ability=body if activated else None,
+            ),
+            None,
+        )
+
+
+def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
+    """Whose the object a granted ability sits on is: the card itself is
+    yours; an Equipment's creature is yours and an Aura's is its enchant
+    filter's side (``deaths.host_side``); a filter names its side; an "it"
+    the chain's first target's (a target with no side can be anyone's)."""
+    tag = tag_of(holder)
+    if tag == "SelfRef" or holder is None:
+        return "yours"
+    host = host_side(tree, holder)
+    if host is not None:
+        return host
+    if tag in ("Typed", "Or", "And"):
+        return _WHOSE.get(filter_controller_side(holder), "either")
+    named = root_target_filter(unit)
+    side = filter_controller_side(named) if named is not None else None
+    return _WHOSE.get(side, "either") if side in ("you", "opponents") else "either"
+
+
+def _token_links(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    token: TypedMirrorNode,
+    way: _Way,
+    *,
+    root: object,
+    outer: str | None = None,
+) -> Iterator[ManaLink]:
+    """The link of a token a unit makes, when it makes mana or a land (a
+    predefined mana token, :data:`MANA_TOKENS`, or a token whose own
+    definition has a mana ability — Kozilek's Predator's Eldrazi Spawn), and
+    the links of tokens its own abilities make (Fable of the Mirror-Breaker's
+    Goblin Shaman makes a Treasure as it attacks). ``outer`` is whose the
+    token making this one is. Its ``mana_in`` is what making it asks
+    (:func:`_asked`: Big Score's four) plus each token's own activation."""
+    name = str(getattr(token, "name", "") or "")
+    types = list_field(token, "types")
+    known = MANA_TOKENS.get(name) or next(
+        (MANA_TOKENS[t] for t in types if t in MANA_TOKENS), None
+    )
+    own_mana: tuple[TypedMirrorNode, _Way] | None = None
+    nested: list[tuple[TypedMirrorNode, _Way]] = []
+    for sdef in list_field(token, "static_abilities"):
+        for body, body_way, _trigger in _granted(sdef, way, lasting=True):
+            inner = [n for n in iter_typed_nodes(body) if tag_of(n) == "Token"]
+            below = _under(inner)  # what the tokens it makes have, not its own
+            for node in iter_typed_nodes(body):
+                if id(node) in below:
+                    continue
+                if own_mana is None and _produces(node):
+                    own_mana = (node, body_way)
+                elif tag_of(node) == "Token":
+                    nested.append(
+                        (node, _Way("granted:token", repeatable=body_way.repeatable))
+                    )
+    side = token_creator_side(unit, token)
+    if effect_owner_player_scope(root, token) in _EACH_PLAYER_ACTORS:
+        side = "each"  # "each player creates a Treasure" (Marching Duodrone)
+    whose = outer if outer is not None and side == "you" else _WHOSE[side]
+    count = getattr(token, "count", None)
+    made = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
+    if known is not None or own_mana is not None:
+        if known is not None:
+            per, per_in, tap, spends = (
+                known.amount,
+                known.mana_in,
+                known.tap,
+                known.spends_itself,
+            )
+            colors: int | None = known.colors
+            restricted, rule = known.restricted, f"{known.rule} + 111.2"
+            counted = made is None
+        else:
+            # the token's own mana ability (``known`` is None, so it has one)
+            node, body_way = cast("tuple[TypedMirrorNode, _Way]", own_mana)
+            got = produced_amount(node)
+            paid = body_way.cost
+            per, per_in, tap, spends = (
+                got.amount,
+                paid.mana,
+                paid.tap,
+                paid.spends_itself,
+            )
+            colors, restricted = _colors(node), _restricted(node)
+            rule = "CR 111.2 + 106.3"
+            counted = made is None or got.counted
+        many = isinstance(made, int)
+        amount = per * made if per is not None and many else None
+        # a token that asks nothing asks nothing however many are made
+        tokens_in = per_in * made if many else (0 if per_in == 0 else None)
+        mana_in = None if tokens_in is None else _asked(tree, way) + tokens_in
+        lander = known is not None and known.makes == "land"
+        yield ManaLink(
+            card=tree.name,
+            kind="token",
+            rule=rule,
+            whose=whose,
+            amount=amount,
+            counted=counted,
+            mana_in=mana_in,
+            net=None if lander else _net(amount, mana_in),
+            delivery=way.delivery,
+            repeatable=way.repeatable and not way.cost.spends_itself,
+            tap=tap,
+            spends_itself=spends,
+            restricted=restricted,
+            lasts="" if lander else "step",
+            colors=colors,
+            verb=name or "Token",
+            conditional=effect_conditional(root, token),
+            from_zone="Library" if lander else "",
+            tapped=getattr(token, "tapped", False) is True,
+            basic=lander,
+            land_source=tree.is_type("Land"),
+        )
+    for inner_token, inner_way in nested:
+        yield from _token_links(
+            tree, unit, inner_token, inner_way, root=root, outer=whose
+        )
+
+
+def _gift_link(tree: ConceptTree, node: object, way: _Way) -> ManaLink | None:
+    """A gift of a Treasure (CR 702.174h: "The chosen player creates a Treasure
+    token"), which goes to an opponent (702.174a: "you may choose an
+    opponent") only if the gift is promised."""
+    if tag_of(getattr(node, "kind", None)) != "Treasure":
+        return None
+    treasure = MANA_TOKENS["Treasure"]
+    mana_in = _asked(tree, way)
+    return ManaLink(
+        card=tree.name,
+        kind="token",
+        rule=f"CR 702.174h + {treasure.rule.removeprefix('CR ')}",
+        whose="theirs",
+        amount=treasure.amount,
+        counted=False,
+        mana_in=mana_in,
+        net=treasure.amount - mana_in,
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        tap=True,
+        spends_itself=True,
+        restricted="",
+        lasts="step",
+        colors=treasure.colors,
+        verb="GiftDelivery",
+        conditional=True,
+    )
+
+
+def _land_put_whose(root: object, node: TypedMirrorNode, filt: object) -> str:
+    """Whose battlefield a put land enters: ``enters_under`` you, the moved
+    card's controller filter, or the wrapper's actor ("Each player may put a
+    land card from their hand onto the battlefield" — Kynaios and Tiro of
+    Meletis). The ability's controller by default."""
+    if getattr(node, "enters_under", None) == "You":
+        return "yours"
+    actor = effect_owner_player_scope(root, node)
+    if actor in OPPONENT_WRAPPER_ACTORS:
+        return "theirs"
+    if actor is not None and actor not in YOUR_ACTORS:
+        return "each"
+    side = filter_controller_side(filt)
+    if side == "opponents":
+        return "theirs"
+    owners = [
+        getattr(prop, "controller", None)
+        for prop in list_field(filt, "properties")
+        if tag_of(prop) == "Owned"
+    ]
+    if "ScopedPlayer" in owners:
+        return "each"
+    return "yours"
+
+
+def _land_link(
+    tree: ConceptTree,
+    way: _Way,
+    *,
+    rule: str,
+    whose: str,
+    amount: int | None,
+    counted: bool,
+    verb: str,
+    conditional: bool,
+    from_zone: str,
+    tapped: bool,
+    basic: bool,
+    colors: int | None = None,
+) -> ManaLink:
+    """A ``land`` link: lands put onto a battlefield (CR 305.4)."""
+    paid = way.cost
+    return ManaLink(
+        card=tree.name,
+        kind="land",
+        rule=rule,
+        whose=whose,
+        amount=amount,
+        counted=counted,
+        mana_in=_asked(tree, way),
+        net=None,
+        delivery=way.delivery,
+        repeatable=way.repeatable and not paid.spends_itself,
+        tap=paid.tap,
+        spends_itself=paid.spends_itself,
+        restricted="",
+        lasts="",
+        colors=colors,
+        verb=verb,
+        conditional=conditional,
+        from_zone=from_zone,
+        tapped=tapped,
+        basic=basic,
+        land_source=tree.is_type("Land"),
+    )
+
+
+def _land_put(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    way: _Way,
+    *,
+    root: object,
+    searched: bool,
+) -> ManaLink | None:
+    """The link of a land card put onto the battlefield from a zone (CR 305.4):
+    from your hand (Burgeoning), your graveyard (Splendid Reclamation), the
+    top of your library without a search (Shigeki, Jukai Visionary), exile,
+    or from among cards an earlier instruction set aside (a die roll's result
+    on Journey to the Lost City: ``TrackedSetFiltered`` with a land filter).
+    A search's own landing is the search's link (``searched``)."""
+    tag = tag_of(node)
+    if getattr(node, "destination", None) != "Battlefield":
+        return None
+    filt = getattr(node, "filter" if tag == "Dig" else "target", None)
+    if tag_of(filt) == "TrackedSetFiltered":
+        filt = getattr(filt, "filter", None)
+    if set(filter_core_types(filt)) != {"Land"}:
+        return None
+    origin = "Library" if tag == "Dig" else getattr(node, "origin", None)
+    if origin == "Battlefield" or (origin == "Library" and searched):
+        return None
+    if tag == "ChangeZone":
+        amount: int | None = 1
+    elif tag == "Dig":
+        keep = getattr(node, "keep_count", None)
+        amount = keep if isinstance(keep, int) else None
+    else:
+        amount = None  # every land card the zone holds
+    return _land_link(
+        tree,
+        way,
+        rule=KINDS["land"],
+        whose=_land_put_whose(root, node, filt),
+        amount=amount,
+        counted=amount is None,
+        verb=tag or "",
+        conditional=effect_conditional(root, node),
+        from_zone=origin if isinstance(origin, str) else "",
+        tapped=getattr(node, "enter_tapped", False) is True,
+        basic="HasSupertype" in filter_predicates(filt),
+    )
+
+
+def _revealed_land(
+    tree: ConceptTree, node: TypedMirrorNode, way: _Way, *, root: object
+) -> ManaLink | None:
+    """The link of "reveal cards from the top of your library until you reveal
+    a land card. Put that card onto the battlefield" (Clifftop Lookout): phase's
+    ``RevealUntil`` kept onto the battlefield with a land filter (CR 305.4)."""
+    filt = getattr(node, "filter", None)
+    if getattr(node, "kept_destination", None) != "Battlefield" or set(
+        filter_core_types(filt)
+    ) != {"Land"}:
+        return None
+    count = getattr(node, "count", None)
+    amount = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
+    player = tag_of(getattr(node, "player", None))
+    return _land_link(
+        tree,
+        way,
+        rule=KINDS["land"],
+        whose="yours" if player in (None, "Controller") else "either",
+        amount=amount if isinstance(amount, int) else None,
+        counted=not isinstance(amount, int),
+        verb="RevealUntil",
+        conditional=effect_conditional(root, node),
+        from_zone="Library",
+        tapped=getattr(node, "enter_tapped", False) is True,
+        basic="HasSupertype" in filter_predicates(filt),
+    )
+
+
+def _land_colors(colors: object) -> int:
+    """How many colours a found land can make (``reads.land_search_colors``):
+    any land or any basic is 5, else the basic types' colours."""
+    if isinstance(colors, str):
+        return 5
+    return len(colors) if isinstance(colors, frozenset) else 0
+
+
+def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | None:
+    """The link of a unit's search of your library that puts a land onto the
+    battlefield (CR 701.23a + 305.4; ``reads.unit_land_search``): Cultivate's
+    one land tapped, Nature's Lore's untapped Forest, Harrow's two, Scapeshift's
+    "that many" (counted). A landcycling search ends in your hand and makes no
+    link."""
+    search = unit_land_search(unit)
+    if search is None or not search.to_battlefield or search.cycling:
+        return None
+    node = next(
+        (c.node for c in unit.effects if tag_of(c.node) == "SearchLibrary"), None
+    )
+    return _land_link(
+        tree,
+        way,
+        rule="CR 701.23a + 305.4",
+        whose="yours",
+        amount=None if search.counted else search.count,
+        counted=search.counted,
+        verb="SearchLibrary",
+        conditional=node is not None and effect_conditional(unit.node, node),
+        from_zone="Library",
+        tapped=search.enters_tapped,
+        basic=search.colors != "any",
+        colors=_land_colors(search.colors),
+    )
+
+
+def _others_search_link(
+    tree: ConceptTree, unit: AbilityUnit, way: _Way
+) -> ManaLink | None:
+    """The link of a search a player other than you alone makes, which
+    ``reads.unit_land_search`` (your own library) leaves out: "each player may
+    search their library for up to two basic land cards, put them onto the
+    battlefield" (Veteran Explorer) is ``each``; a search the wrapper hands to
+    opponents only is ``theirs``. CR 701.23a + 305.4."""
+    landings = [d for d, _tapped in iter_search_landings(unit)]
+    if "Battlefield" not in landings:
+        return None
+    for cnode in unit.effects:
+        node = cnode.node
+        if tag_of(node) != "SearchLibrary" or not isinstance(node, TypedMirrorNode):
+            continue
+        colors = land_search_colors(getattr(node, "filter", None))
+        if colors is None:
+            continue
+        actor = effect_owner_player_scope(unit.node, node)
+        if actor in OPPONENT_WRAPPER_ACTORS:
+            whose = "theirs"
+        elif actor is not None and actor not in YOUR_ACTORS:
+            whose = "each"
+        else:
+            continue
+        counted = search_count_is_counted(node)
+        return _land_link(
+            tree,
+            way,
+            rule="CR 701.23a + 305.4",
+            whose=whose,
+            amount=None if counted else search_count(node),
+            counted=counted,
+            verb="SearchLibrary",
+            conditional=effect_conditional(unit.node, node),
+            from_zone="Library",
+            tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
+            basic=colors != "any",
+            colors=_land_colors(colors),
+        )
+    return None
+
+
+def _land_play_count(sdef: object) -> int:
+    """How many extra lands a land-play static lets a player play: Azusa's
+    ``AdditionalLandDrop{count: 2}``, else one."""
+    mode = getattr(sdef, "mode", None)
+    inner = mode.inner if isinstance(mode, MirrorVariant) else None
+    count = inner.inner if isinstance(inner, MirrorVariant) else None
+    return count if isinstance(count, int) else 1
+
+
+def _land_play_modes(sdef: object) -> bool:
+    """Whether a static def lets a player play an additional land: its own
+    mode, or an ``AddStaticMode`` it hands out for a while (Explore)."""
+    if static_mode_tag(sdef) in LAND_PLAY_MODES:
+        return True
+    return any(
+        tag_of(mod) == "AddStaticMode" and static_mode_tag(mod) in LAND_PLAY_MODES
+        for mod in list_field(sdef, "modifications")
+    )
+
+
+def _land_play_link(tree: ConceptTree, sdef: object, way: _Way) -> ManaLink:
+    """The link of an extra land play (CR 305.2 + 505.6b): a lasting static
+    (Exploration, Azusa, Lost but Seeking) or one that lasts this turn
+    (Explore). Whose by the static's ``affected`` player filter."""
+    affected = getattr(sdef, "affected", None)
+    side = filter_controller_side(affected) if tag_of(affected) == "Typed" else None
+    if side == "you":
+        whose = "yours"
+    elif side == "opponents":
+        whose = "theirs"
+    elif tag_of(affected) == "Typed" or (
+        tag_of(affected) == "Player" and way.delivery == "static"
+    ):
+        whose = "each"  # "Each player may play an additional land" (Rites of
+        # Flourishing)
+    elif tag_of(affected) == "Player":
+        whose = "either"  # a player the card picks, this turn
+    else:
+        whose = "yours"
+    return ManaLink(
+        card=tree.name,
+        kind="land_play",
+        rule=KINDS["land_play"],
+        whose=whose,
+        amount=_land_play_count(sdef),
+        counted=False,
+        mana_in=_asked(tree, way),
+        net=None,
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        tap=False,
+        spends_itself=False,
+        restricted="",
+        lasts="",
+        colors=None,
+        verb=static_mode_tag(sdef) or "AddStaticMode",
+        conditional=getattr(sdef, "condition", None) is not None,
+        land_source=tree.is_type("Land"),
+    )
+
+
+def _special_mana_link(
+    tree: ConceptTree, *, verb: str, rule: str, whose: str, way: _Way
+) -> ManaLink:
+    """A link that multiplies mana rather than naming an amount: a
+    ``ProduceMana`` replacement ("it produces three times as much of that mana
+    instead" — Nyxbloom Ancient) or a doubled mana pool (Doubling Cube)."""
+    paid = way.cost
+    return ManaLink(
+        card=tree.name,
+        kind="mana",
+        rule=rule,
+        whose=whose,
+        amount=None,
+        counted=True,
+        mana_in=_asked(tree, way),
+        net=None,
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        tap=paid.tap,
+        spends_itself=paid.spends_itself,
+        restricted="",
+        lasts="step",
+        colors=None,
+        verb=verb,
+        land_source=tree.is_type("Land"),
+    )
+
+
+def _unit_links(
+    tree: ConceptTree, unit: AbilityUnit, claimed: set[int]
+) -> Iterator[ManaLink]:
+    """Every mana link of one ability unit. ``claimed`` holds the nodes
+    already read, the tree's other units' among them: phase can carry one
+    instruction in two units (cumulative upkeep's "Add {R}" is the keyword's
+    and its upkeep trigger's — Braid of Fire), and it is one link."""
+    root = unit.node
+    way = _unit_way(tree, unit)
+    every = list(iter_typed_nodes(root))
+    tokens = [n for n in every if tag_of(n) == "Token"]
+    in_token = _under(tokens)
+    delayed = {
+        key: getattr(getattr(top, "condition", None), "trigger", None)
+        for key, top in _under(
+            [n for n in every if tag_of(n) == "CreateDelayedTrigger"]
+        ).items()
+    }
+    claimed.update(in_token)
+    # The last token the unit's instructions make: what a later "it has …"
+    # (``LastCreated``) hands an ability to.
+    made = next(
+        (
+            c.node
+            for c in reversed(unit.effects)
+            if tag_of(c.node) == "Token" and id(c.node) not in in_token
+        ),
+        None,
+    )
+    # A one-shot grant's length is on the ``GenericEffect`` that holds it, and
+    # so is the object it hands an ability to where its static names no filter
+    # of its own ("Target land gains …": the effect's target).
+    handed = {
+        id(sdef): node
+        for node in every
+        if tag_of(node) == "GenericEffect"
+        for sdef in list_field(node, "static_abilities")
+    }
+
+    # Mana abilities handed out to other objects: a static's (Cryptolith Rite,
+    # Chromatic Lantern's lands), one handed out for a while (a
+    # ``GenericEffect``), an Aura's returned grant (``ReturnAsAura``).
+    for sdef in iter_static_defs(root):
+        if id(sdef) in in_token:
+            continue
+        affected = getattr(sdef, "affected", None)
+        if tag_of(affected) == "SelfRef" and sdef is root:
+            continue  # the card's own ability: ``unit_own_mana`` below
+        effect = handed.get(id(sdef))
+        lasting = getattr(effect, "duration", None) != "UntilEndOfTurn"
+        if effect is not None and tag_of(affected) not in ("Typed", "Or", "And"):
+            affected = getattr(effect, "target", None) or affected
+        yield from _grant_links(
+            tree,
+            unit,
+            sdef,
+            affected,
+            way,
+            lasting=lasting,
+            claimed=claimed,
+            condition=getattr(sdef, "condition", None) is not None,
+            made=made,
+        )
+        if _land_play_modes(sdef):
+            yield _land_play_link(tree, sdef, way)
+    for node in every:
+        if tag_of(node) == "ReturnAsAura" and id(node) not in in_token:
+            yield from _grant_links(
+                tree,
+                unit,
+                node,
+                getattr(node, "enchant_filter", None),
+                way,
+                lasting=True,
+                claimed=claimed,
+                condition=False,
+            )
+
+    # The card's own mana: its effect chain, and an ability it grants itself.
+    for node, ability in unit_own_mana(unit):
+        if id(node) in claimed or not _produces(node):
+            continue
+        claimed.add(id(node))
+        if ability is not root:
+            own = _Way("activated", repeatable=True, ability=ability)
+        elif id(node) in delayed:
+            own = _Way("delayed", repeatable=False, watch=delayed[id(node)])
+        else:
+            own = way
+        yield _mana_link(
+            tree,
+            node,
+            own,
+            whose=_recipient(tree, unit, node, own.watch),
+            root=ability,
+        )
+
+    # Tokens it makes, and the tokens their abilities make.
+    for token in tokens:
+        if id(token) not in in_token and id(token) not in claimed:
+            yield from _token_links(tree, unit, token, way, root=root)
+
+    search = _search_link(tree, unit, way) or _others_search_link(tree, unit, way)
+    if search is not None:
+        yield search
+    for cnode in unit.effects:
+        node = cnode.node
+        tag = tag_of(node)
+        if not isinstance(node, TypedMirrorNode) or id(node) in in_token:
+            continue
+        link: ManaLink | None = None
+        if tag in ("ChangeZone", "ChangeZoneAll", "Dig"):
+            link = _land_put(tree, node, way, root=root, searched=search is not None)
+        elif tag == "RevealUntil":
+            link = _revealed_land(tree, node, way, root=root)
+        elif tag == "GiftDelivery":
+            link = _gift_link(tree, node, way)
+        elif (
+            tag == "Double" and tag_of(getattr(node, "target_kind", None)) == "ManaPool"
+        ):
+            mine = tag_of(getattr(node, "target", None)) in (None, "Controller")
+            link = _special_mana_link(
+                tree,
+                verb="Double",
+                rule="CR 701.10f + 106.4",
+                whose="yours" if mine else "either",
+                way=way,
+            )
+        if link is not None:
+            yield link
+
+    if (
+        unit.origin == "replacement"
+        and getattr(root, "event", None) == "ProduceMana"
+        and mana_replacement_multiplier(root) >= 2  # type: ignore[arg-type]
+    ):
+        side = filter_controller_side(getattr(root, "valid_card", None))
+        yield _special_mana_link(
+            tree,
+            verb="ProduceMana",
+            rule="CR 106.3 + 614.1a",
+            whose={"you": "yours", "opponents": "theirs"}.get(side or "", "each"),
+            way=_Way("replacement", repeatable=True),
+        )
+
+    # Anything left: a mana ability or trigger in an emblem the unit makes (CR
+    # 114.4: "Abilities of emblems function in the command zone" — Wrenn and
+    # One's -4), handed out by an effect no read above names (Machine God's
+    # Effigy's copy "has '{T}: Add {U}'"), or the unit's own instruction in a
+    # place the reads above do not name (cumulative upkeep's "Add {R}" — Braid
+    # of Fire, CR 702.24a).
+    emblems = _under([n for n in every if tag_of(n) == "CreateEmblem"])
+    holders: dict[int, _Way] = {}
+    for body, body_way, _trigger in _granted(root, way, lasting=True):
+        for node in iter_typed_nodes(body):
+            if _produces(node):
+                holders.setdefault(id(node), body_way)
+    for node in every:
+        if not _produces(node) or id(node) in claimed:
+            continue
+        claimed.add(id(node))
+        if id(node) in emblems:
+            left = _Way("emblem", repeatable=True)
+        else:
+            left = holders.get(id(node), way)
+        yield _mana_link(
+            tree,
+            node,
+            left,
+            whose=_recipient(tree, unit, node),
+            root=root,
+        )
+
+
+def _grant_links(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    granting: object,
+    holder: object,
+    way: _Way,
+    *,
+    lasting: bool,
+    claimed: set[int],
+    condition: bool,
+    made: TypedMirrorNode | None = None,
+) -> Iterator[ManaLink]:
+    """The mana links of the abilities ``granting`` (a static def, an Aura's
+    returned grants) hands to ``holder``: "Creatures you control have '{T}: Add
+    one mana of any color'" (Cryptolith Rite), and a token an ability handed
+    out makes ("Enchanted creature has '… create a Treasure token'" — Sticky
+    Fingers: the enchanted creature's controller creates it). Each says whose
+    the holder is and what its own cost asks. A holder that is the token the
+    unit just made (``LastCreated``: Grave Birthing's Eldrazi Scion "has
+    'Sacrifice this token: Add {C}'") makes the link that token's (``made``)."""
+    holder_whose = _holder_whose(tree, unit, holder)
+    last = tag_of(holder) == "LastCreated" and made is not None
+    if last:
+        holder_whose = _WHOSE[token_creator_side(unit, made)]
+    for body, body_way, trigger in _granted(granting, way, lasting=lasting):
+        inner = [n for n in iter_typed_nodes(body) if tag_of(n) == "Token"]
+        below = _under(inner)
+        for token in inner:
+            if id(token) in below or id(token) in claimed:
+                continue
+            claimed.update({id(token), *(id(n) for n in iter_typed_nodes(token))})
+            yield from _token_links(
+                tree,
+                unit,
+                token,
+                _Way(body_way.delivery, repeatable=body_way.repeatable),
+                root=body,
+                outer=holder_whose,
+            )
+        for node in iter_typed_nodes(body):
+            if not _produces(node) or id(node) in claimed:
+                continue
+            claimed.add(id(node))
+            recipient = _recipient(tree, unit, node, watch=trigger)
+            link = _mana_link(
+                tree,
+                node,
+                body_way,
+                whose=holder_whose if recipient == "yours" else recipient,
+                root=body,
+            )
+            if last:
+                link = _as_token(tree, link, made, way)
+            yield replace(link, conditional=True) if condition else link
+
+
+def _as_token(
+    tree: ConceptTree, link: ManaLink, token: TypedMirrorNode, way: _Way
+) -> ManaLink:
+    """A mana ability handed to the token just made, as that token's link:
+    one use of each token the effect makes (CR 111.2), delivered as the token
+    is (``way``), asking what making it asks (:func:`_asked`)."""
+    count = getattr(token, "count", None)
+    made = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
+    many = isinstance(made, int)
+    amount = link.amount * made if many and link.amount is not None else None
+    per_in = link.mana_in or 0
+    tokens_in = per_in * made if many else (0 if per_in == 0 else None)
+    mana_in = None if tokens_in is None else _asked(tree, way) + tokens_in
+    return replace(
+        link,
+        kind="token",
+        rule="CR 111.2 + 106.3",
+        verb=str(getattr(token, "name", "") or "Token"),
+        amount=amount,
+        counted=link.counted or not many,
+        mana_in=mana_in,
+        net=_net(amount, mana_in),
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        tapped=getattr(token, "tapped", False) is True,
+    )
+
+
+def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
+    """The mana a keyword's own rule makes (:data:`KEYWORD_MANA`): a creature
+    with firebending adds red mana as it attacks, which lasts until end of
+    combat (CR 702.189a)."""
+    for keyword in tree.card_keywords:
+        row = KEYWORD_MANA.get(keyword)
+        if row is None or not tree.is_type("Creature"):
+            continue
+        rule, delivery, lasts, colors = row
+        yield ManaLink(
+            card=tree.name,
+            kind="mana",
+            rule=rule,
+            whose="yours",
+            amount=None,
+            counted=False,
+            mana_in=0,
+            net=None,
+            delivery=delivery,
+            repeatable=True,
+            tap=False,
+            spends_itself=False,
+            restricted="",
+            lasts=lasts,
+            colors=colors,
+            verb=keyword,
+        )
+
+
+def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
+    """Every unit's links, then the keywords'. A keyword's payload unit that
+    repeats an instruction another unit already carries (cumulative upkeep's
+    "Add {R}", typed once in the keyword and once in its upkeep trigger —
+    Braid of Fire, CR 702.24a) is not read twice."""
+    claimed: set[int] = set()
+    units = sorted(tree.units, key=lambda unit: unit.origin == "keyword")
+    read: set[str] = set()
+    links: list[ManaLink] = []
+    for unit in units:
+        produced = [n for n in iter_typed_nodes(unit.node) if _produces(n)]
+        if unit.origin == "keyword":
+            claimed.update(id(n) for n in produced if repr(n) in read)
+        read.update(repr(n) for n in produced)
+        links.extend(_unit_links(tree, unit, claimed))
+    return (*links, *_keyword_links(tree))
+
+
+def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
+    """Every way one tree's text makes mana or a land available. Walked once a
+    tree (``reads.memo_on``): the card read and the labels share it."""
+    return memo_on(
+        tree,
+        "_xw_mana_links",
+        _tree_links,
+    )
+
+
+@card_read("mana_links")
+def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
+    """:func:`mana_links` over every face's tree of ``card``."""
+    return tuple(link for tree in trees_for(dict(card)) for link in mana_links(tree))

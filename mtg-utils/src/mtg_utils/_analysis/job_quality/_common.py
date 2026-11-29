@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.costs import effective_mana_value
 from mtg_utils._analysis.write_back import WriteBackSidecar, content_key
-from mtg_utils._card_ir.crosswalk import ENTERS_EVENTS, iter_cost_leaves, tag_of
+from mtg_utils._card_ir.crosswalk import ENTERS_EVENTS, tag_of
+from mtg_utils._card_ir.crosswalk.reads import cost_mana_asked
 from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
@@ -61,20 +62,9 @@ def fixed_value(node: object) -> int | None:
 
 
 def mana_in(cost: object) -> int:
-    """The mana a cost asks: every ``Mana`` leaf's generic plus one per shard
-    (Phyrexian and hybrid shards one each; X one, unlike its mana value of 0 —
-    CR 202.3e — since an X activation asks at least one mana each use). 0 when
-    the cost holds no mana."""
-    total = 0
-    for leaf in iter_cost_leaves(cost):
-        if tag_of(leaf) == "Mana":
-            c = getattr(leaf, "cost", None)
-            generic = getattr(c, "generic", 0)
-            shards = getattr(c, "shards", None)
-            total += (generic if isinstance(generic, int) else 0) + (
-                len(shards) if isinstance(shards, (list, tuple)) else 0
-            )
-    return total
+    """The mana a cost asks (the shared read ``reads.cost_mana_asked``: X and
+    each Phyrexian or hybrid shard count one)."""
+    return cost_mana_asked(cost)
 
 
 def activation_mana(unit: AbilityUnit | None) -> int | None:

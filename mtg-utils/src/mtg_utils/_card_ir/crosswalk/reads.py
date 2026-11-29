@@ -533,6 +533,21 @@ def mana_restrictions(node: TypedMirrorNode) -> tuple[str, ...]:
     return ()
 
 
+def mana_restriction_kinds(node: TypedMirrorNode) -> tuple[str, ...]:
+    """Every kind of spend restriction a ``Mana`` effect carries (CR 106.6),
+    sorted: the strings :func:`mana_restrictions` reads and the keys of the
+    typed ones :func:`mana_spell_type_restriction` opens (``SpellType`` —
+    Delighted Halfling's legendary spells; ``SpellTypeOrAbilityActivation`` —
+    The Mightstone and Weakstone). Empty when unrestricted."""
+    rs = getattr(node, "restrictions", MISSING)
+    typed = (
+        {r.key for r in rs if isinstance(r, MirrorVariant)}
+        if _present(rs) and isinstance(rs, (list, tuple))
+        else set()
+    )
+    return tuple(sorted({*mana_restrictions(node), *typed}))
+
+
 def mana_spell_type_restriction(node: TypedMirrorNode) -> str:
     """The spell type a ``Mana`` effect's mana is limited to (CR 106.6), or ``""``.
 
@@ -626,6 +641,83 @@ def cost_mana_value(cost: object) -> int | None:
     if not (isinstance(generic, int) and isinstance(shards, (list, tuple))):
         return None
     return generic + sum(1 for s in shards if s != "X")
+
+
+def cost_mana_asked(cost: object) -> int:
+    """The mana an ability's cost asks each use: every ``Mana`` leaf's generic
+    plus one per shard (a Phyrexian or hybrid shard one each; an X one, unlike
+    its mana value of 0 — CR 202.3e — since an X activation asks at least one
+    mana each use). 0 when the cost holds no mana ({T} alone: Llanowar Elves;
+    "{1}, {T}" is 1: Prophetic Prism)."""
+    total = 0
+    for leaf in iter_cost_leaves(cost):
+        if tag_of(leaf) == "Mana":
+            c = getattr(leaf, "cost", None)
+            generic = getattr(c, "generic", 0)
+            shards = getattr(c, "shards", None)
+            total += (generic if isinstance(generic, int) else 0) + (
+                len(shards) if isinstance(shards, (list, tuple)) else 0
+            )
+    return total
+
+
+class AbilityCost(NamedTuple):
+    """What an ability's cost asks each use (:func:`ability_cost`)."""
+
+    #: The mana it asks (:func:`cost_mana_asked`).
+    mana: int
+    #: Whether it taps the object that has the ability ({T}).
+    tap: bool
+    #: Whether it sacrifices, exiles, discards or returns that object itself
+    #: (Lotus Petal, Simian Spirit Guide, a channel card): one use.
+    spends_itself: bool
+    #: Whether it needs something else the board may not have: another
+    #: permanent sacrificed, another card discarded or exiled, other creatures
+    #: tapped, counters removed (Ashnod's Altar, Skirge Familiar).
+    needs_other: bool
+    #: Whether it puts on or removes loyalty counters (a loyalty ability, CR
+    #: 606.4).
+    loyalty: bool
+
+
+def _names_the_source(leaf: object) -> bool:
+    """Whether a cost leaf names the object that has the ability: a
+    ``SelfRef`` target or filter, or a discard marked ``self_ref``. "Discard a
+    card" (Skirge Familiar) names no card: another card from your hand."""
+    if getattr(leaf, "self_ref", None) is True:
+        return True
+    return any(
+        tag_of(getattr(leaf, field, None)) == "SelfRef"
+        for field in ("target", "filter")
+    )
+
+
+def ability_cost(cost: object) -> AbilityCost:
+    """What an ability's cost asks each use. CR 602.2b: an ability is activated
+    by the process for casting a spell; CR 601.2f: "Costs may include paying
+    mana, tapping permanents, sacrificing permanents, discarding cards, and so
+    on." """
+    tap = spends = other = loyalty = False
+    for leaf in iter_cost_leaves(cost):
+        tag = tag_of(leaf)
+        if tag == "Tap":
+            tap = True
+        elif tag == "Loyalty":
+            loyalty = True
+        elif tag in ("Sacrifice", "Exile", "Discard", "ReturnToHand"):
+            if _names_the_source(leaf):
+                spends = True
+            else:
+                other = True
+        elif tag in ("TapCreatures", "RemoveCounter"):
+            other = True
+    return AbilityCost(
+        mana=cost_mana_asked(cost),
+        tap=tap,
+        spends_itself=spends,
+        needs_other=other,
+        loyalty=loyalty,
+    )
 
 
 def mana_value_paying_life(parts: Iterable[tuple[str, int | None]]) -> int | None:
@@ -3377,6 +3469,67 @@ def mana_replacement_multiplier(node: TypedMirrorNode) -> int:
         f = getattr(mm, "factor", None)
         return f if isinstance(f, int) else 2
     return 0
+
+
+class ProducedAmount(NamedTuple):
+    """How much one ``Mana`` effect adds (CR 106.3: the effect "instructs a
+    player to add that mana")."""
+
+    #: The fixed number: Sol Ring's {C}{C} is 2, Dark Ritual's {B}{B}{B} 3.
+    #: ``None`` where it is counted off the board or X.
+    amount: int | None
+    #: Whether it scales with a count of something: Gaea's Cradle's creatures,
+    #: Everflowing Chalice's charge counters.
+    counted: bool
+    #: Whether the count is of counters on the card itself, one mana each
+    #: (Everflowing Chalice's "{C} for each charge counter on this artifact").
+    per_own_counter: bool = False
+
+
+def produced_amount(node: object) -> ProducedAmount:
+    """How much a ``Mana`` effect adds: a ``Fixed`` count, a colours list's
+    length (Dark Ritual's three Blacks), ``Mixed``'s colours plus colorless; a
+    ``Ref`` count (a creature count, X) or a colours-among-permanents count is
+    counted, with no number; a choice among fixed combinations is one
+    combination's size. An effect with no ``produced`` adds nothing.
+
+    The ramp job read's amount (``job_quality.ramp._mana_amount``) is this
+    read: it once read every ``ChoiceAmongCombinations`` as 1, and since this
+    read it is the combination's size — 2 for the filter lands (Cascade Bluffs)
+    and for Firemind Vessel, Component Pouch, Interplanar Beacon, Cadaverous
+    Bloom and Guild Globe, 4 for Open the Omenpaths."""
+    p = getattr(node, "produced", None)
+    if not _present(p):
+        return ProducedAmount(amount=0, counted=False)
+    cnt = getattr(p, "count", None)
+    if _present(cnt):
+        if tag_of(cnt) == "Fixed":
+            v = getattr(cnt, "value", None)
+            return ProducedAmount(amount=v if isinstance(v, int) else 1, counted=False)
+        qty = getattr(cnt, "qty", None)
+        own = tag_of(qty) == "CountersOn" and tag_of(getattr(qty, "scope", None)) == (
+            "Source"
+        )
+        return ProducedAmount(amount=None, counted=True, per_own_counter=own)
+    if tag_of(p) == "Mixed":
+        cl = getattr(p, "colorless_count", 0)
+        colors = getattr(p, "colors", None) or []
+        return ProducedAmount(
+            amount=len(colors) + (cl if isinstance(cl, int) else 0), counted=False
+        )
+    colors = getattr(p, "colors", None)
+    if isinstance(colors, list) and colors:
+        return ProducedAmount(amount=len(colors), counted=False)
+    options = getattr(p, "options", None)
+    if tag_of(p) == "ChoiceAmongCombinations" and isinstance(options, list):
+        # a filter land's "{U}{U}, {U}{R}, or {R}{R}" (Cascade Bluffs): each
+        # option is one combination, all of one size
+        sizes = {len(o) for o in options if isinstance(o, list)}
+        if len(sizes) == 1:
+            return ProducedAmount(amount=sizes.pop(), counted=False)
+    if tag_of(p) == "DistinctColorsAmongPermanents":
+        return ProducedAmount(amount=None, counted=True)
+    return ProducedAmount(amount=1, counted=False)
 
 
 def produced_contribution(node: TypedMirrorNode) -> str:
@@ -7387,6 +7540,16 @@ def search_count(node: TypedMirrorNode) -> int:
     return min(n, SEARCH_COUNT_CAP) if n is not None and n > 0 else 1
 
 
+def search_count_is_counted(node: TypedMirrorNode) -> bool:
+    """Whether a ``SearchLibrary``'s count is X or counted off the board, so
+    :func:`search_count`'s number is a stand-in: no fixed count and no fixed
+    split pile ("up to that many" — Scapeshift)."""
+    split = getattr(node, "split", MISSING)
+    if _present(split) and isinstance(getattr(split, "primary_count", None), int):
+        return False
+    return _count_value(node) is None
+
+
 def is_self_enters_trigger(unit: AbilityUnit) -> bool:
     """Whether UNIT is a trigger that fires when the card ITSELF enters: an
     enters event watching ``SelfRef`` -- never another permanent entering (Deep
@@ -7465,6 +7628,11 @@ class LandSearch(NamedTuple):
     enters_tapped: bool  # a land it puts onto the battlefield enters tapped
     on_self_etb: bool  # it rides the card's own enters trigger
     cycling: bool  # a landcycling search: from your hand, into your hand
+    #: The count is X or counted off the board ("up to that many" — Scapeshift;
+    #: "up to X, where X is the number of lands you control" — Boundless
+    #: Realms): ``count`` then holds :func:`search_count`'s reading of 1, which
+    #: the land-count callers (the goldfish fetch, the ramp job read) keep.
+    counted: bool = False
 
 
 def self_searches(unit: AbilityUnit) -> list[TypedMirrorNode]:
@@ -7601,31 +7769,36 @@ def land_searches(tree: ConceptTree) -> tuple[LandSearch, ...]:
     ``cycling`` (CR 702.29a/e: from your hand, into your hand). The count is the
     unit's FIRST self search, the base clause: Primal Growth's "if this spell was
     kicked, instead search for up to two" rides a later, condition-gated search."""
-    out: list[LandSearch] = []
-    for unit in tree.units:
-        if not any(tag_of(c.node) == "SearchLibrary" for c in unit.effects):
-            continue
-        if _unit_search_vetoed(unit):
-            continue
-        found = [
-            (node, colors)
-            for node in self_searches(unit)
-            if (colors := land_search_colors(getattr(node, "filter", None))) is not None
-        ]
-        if not found:
-            continue
-        landings = list(iter_search_landings(unit))
-        out.append(
-            LandSearch(
-                colors=_merge_land_colors(colors for _n, colors in found),
-                count=_battlefield_count(unit, found[0][0]),
-                to_battlefield=any(d == "Battlefield" for d, _t in landings),
-                enters_tapped=any(d == "Battlefield" and t for d, t in landings),
-                on_self_etb=is_self_enters_trigger(unit),
-                cycling=_is_cycling_search(unit),
-            )
-        )
-    return tuple(out)
+    return tuple(
+        search for unit in tree.units if (search := unit_land_search(unit)) is not None
+    )
+
+
+def unit_land_search(unit: AbilityUnit) -> LandSearch | None:
+    """One unit's search of YOUR library for a land (:func:`land_searches`),
+    or ``None``: so a reader that needs how the search is delivered (a spell,
+    an enters trigger, an activation) has the unit beside it."""
+    if not any(tag_of(c.node) == "SearchLibrary" for c in unit.effects):
+        return None
+    if _unit_search_vetoed(unit):
+        return None
+    found = [
+        (node, colors)
+        for node in self_searches(unit)
+        if (colors := land_search_colors(getattr(node, "filter", None))) is not None
+    ]
+    if not found:
+        return None
+    landings = list(iter_search_landings(unit))
+    return LandSearch(
+        colors=_merge_land_colors(colors for _n, colors in found),
+        count=_battlefield_count(unit, found[0][0]),
+        to_battlefield=any(d == "Battlefield" for d, _t in landings),
+        enters_tapped=any(d == "Battlefield" and t for d, t in landings),
+        on_self_etb=is_self_enters_trigger(unit),
+        cycling=_is_cycling_search(unit),
+        counted=search_count_is_counted(found[0][0]),
+    )
 
 
 def produced_colors(node: TypedMirrorNode) -> frozenset[str] | Literal["any"]:
@@ -10121,6 +10294,64 @@ def token_creator_side(unit: AbilityUnit, node: object) -> TokenCreatorSide | No
     scope = _scope_from_player_node(owner)
     if scope in ("you", "opponents", "each", "any"):
         return cast("TokenCreatorSide", scope)
+    return None
+
+
+def mana_recipient_side(
+    unit: AbilityUnit,
+    node: object,
+    *,
+    watch: object = None,
+    enchant: object = None,
+) -> TokenCreatorSide | None:
+    """The side of the player who adds the mana a ``Mana`` effect ``node``
+    makes (CR 106.3: the effect "instructs a player to add that mana"), in
+    :func:`token_creator_side`'s words. Read off the effect's
+    ``target.recipient``:
+
+    * none, or ``Controller`` — ``"you"`` (Sol Ring);
+    * ``TriggeringPlayer`` — the player who tapped the watched permanent: of
+      the side its filter names, else ``"each"`` ("Whenever a player taps a
+      land for mana, that player adds …" — Mana Flare; ``watch`` is the
+      trigger whose event it is, when the effect sits in a trigger the unit
+      sets up — High Tide's);
+    * ``ScopedPlayer`` — the player of an "each player's [step]" trigger
+      (:func:`scoped_player_scope`: Magus of the Vineyard is ``"each"``);
+    * ``Player`` / ``TargetPlayer`` / a typed player filter naming no side —
+      ``"chosen"``, a player the card picks (Bigger on the Inside);
+    * ``ParentTargetController`` — the side of the object the chain names:
+      an Aura's enchanted land by its enchant filter (``enchant``: "Enchant
+      land" is ``"any"``; Wild Growth), else the chain's first target
+      (:func:`root_target_filter`).
+
+    ``None`` for a recipient this read can't place."""
+    target = getattr(node, "target", MISSING)
+    rec = (
+        getattr(target, "recipient", MISSING)
+        if _present(target) and target is not None
+        else MISSING
+    )
+    if not _present(rec) or rec is None:
+        return "you"
+    tag = tag_of(rec)
+    if tag == "Controller":
+        return "you"
+    if tag == "TriggeringPlayer":
+        watched = getattr(watch if watch is not None else unit.node, "valid_card", None)
+        side = filter_controller_side(watched)
+        return side if side in ("you", "opponents") else "each"
+    if tag == "ScopedPlayer":
+        scoped = scoped_player_scope(unit)
+        return "you" if scoped is None else cast("TokenCreatorSide", scoped)
+    if tag in ("Player", "TargetPlayer"):
+        return "chosen"
+    if tag == "ParentTargetController":
+        named = enchant if enchant is not None else root_target_filter(unit)
+        side = filter_controller_side(named) if named is not None else None
+        return side if side in ("you", "opponents") else "any"
+    if tag == "Typed":
+        side = filter_controller_side(rec)
+        return side if side in ("you", "opponents") else "chosen"
     return None
 
 

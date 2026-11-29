@@ -798,7 +798,7 @@ def _ability_mana(cost: object) -> int:
     )
 
 
-def _delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
+def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
     """How a unit's instructions are delivered."""
     if unit.origin == "trigger":
         return f"triggered:{unit.trigger_event or 'other'}"
@@ -835,7 +835,7 @@ def _instructions(
             yield cnode, cnode.node
 
 
-def _host_side(tree: ConceptTree, affected: object) -> str | None:
+def host_side(tree: ConceptTree, affected: object) -> str | None:
     """Whose the creature an Equipment or Aura is attached to is, when the
     filter names it: an Equipment's is yours (CR 702.6a: equip attaches it to
     "target creature you control"; another effect or a change of control can
@@ -950,7 +950,7 @@ def _link(
         reach = "all"
     if held:
         # the holder's controller pays or acts, whoever that is
-        whose = _host_side(tree, holder) or _side(
+        whose = host_side(tree, holder) or _side(
             filter_controller(holder, unit), "either"
         )
     elif tag_of(target) == "SelfRef":
@@ -1316,14 +1316,14 @@ def _static_shrink(
     tree: ConceptTree, affected: object, unit: AbilityUnit, amount: int | None
 ) -> DeathLink:
     """A static toughness reduction's link: on the card itself, on the one
-    creature an Aura or Equipment is attached to (:func:`_host_side`), or on
+    creature an Aura or Equipment is attached to (:func:`host_side`), or on
     every creature its filter names."""
     is_self = tag_of(affected) == "SelfRef"
     one = is_self or bool(_ATTACHED_HOST_PREDICATES & set(filter_predicates(affected)))
     if is_self:
         whose = "self"
     else:
-        whose = (one and _host_side(tree, affected)) or _side(
+        whose = (one and host_side(tree, affected)) or _side(
             filter_controller(affected, unit), "either"
         )
     return _death_link(
@@ -1507,7 +1507,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
     "enters or attacks" trigger firing on each attack)."""
     links: list[DeathLink] = []
     for unit in tree.units:
-        delivery = _delivery(unit, tree)
+        delivery = unit_delivery(unit, tree)
         repeatable = unit_repeats(unit, tree, attacks_again=True)
         back = _comes_back(tree, unit) if leaves else ""
         mana = (
@@ -1782,7 +1782,7 @@ def _wait_scope(
     if tag == "SelfRef":
         return "self", False, ()
     if tag == "AttachedTo":  # the creature this Aura or Equipment is on
-        return _host_side(tree, valid) or "any", False, ("Creature",)
+        return host_side(tree, valid) or "any", False, ("Creature",)
     parts = list_field(valid, "filters") if tag in ("Or", "And") else [valid]
     whose: set[str] = set()
     another = False

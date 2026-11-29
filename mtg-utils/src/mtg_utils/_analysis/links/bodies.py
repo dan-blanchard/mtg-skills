@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import _ability_mana, _delivery, _instructions
+from mtg_utils._analysis.links.deaths import _ability_mana, _instructions, unit_delivery
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
@@ -43,7 +43,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     out: list[BodyLink] = []
     for tree in trees_for(dict(card)):
         for unit in tree.units:
-            delivery = _delivery(unit, tree)
+            delivery = unit_delivery(unit, tree)
             for _cnode, node in _instructions(unit.effects):
                 if tag_of(node) != "Token" or "Creature" not in list_field(
                     node, "types"
