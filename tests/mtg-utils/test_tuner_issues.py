@@ -493,7 +493,9 @@ def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
     from mtg_utils.testkit import test_card
 
     assert get_format("commander").board == "commander"
-    assert get_format("historic_brawl").board == ""
+    assert get_format("historic_brawl").board == "brawl"
+    assert get_format("sealed").board == "limited"
+    assert get_format("standard").board == ""
     for name in (
         "Murder",
         "Shock",

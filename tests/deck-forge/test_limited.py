@@ -8,6 +8,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from mtg_utils._analysis.budgets import NO_CEILING
 from mtg_utils._deck_forge import engine
 from mtg_utils._deck_forge.app import build_app
 from mtg_utils._deck_forge.engine import DeckRuleError
@@ -348,7 +349,10 @@ def test_a_cube_pools_budget_rows_are_the_cube_templates():
     assert not retail["creatures"]["advisory"]
     cube = rows({"Bear": ["hob"], "Eagle": ["lea"], "Troll": ["ice"]})
     assert cube["creatures"]["advisory"]
-    assert cube["interaction"]["max"] > retail["interaction"]["max"]
+    # Either kind of limited deck holds its removal to the floor in events,
+    # which has no ceiling (Dan's decisions, 2026-11-28).
+    assert cube["interaction"]["max"] == retail["interaction"]["max"] == NO_CEILING
+    assert retail["interaction"]["events_floor"] == 2
 
 
 def test_export_writes_the_derived_sideboard():

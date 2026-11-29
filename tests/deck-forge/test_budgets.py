@@ -583,6 +583,10 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     )
     assert removals_a_game(wrath, COMMANDER) > 3 > removals_a_game(blade, COMMANDER)
     assert removals_a_game(counter, COMMANDER) == 1
+    # Removal of a permanent that is no creature counts one; burn that can
+    # also hit a planeswalker counts for the creatures it kills, no more.
+    assert removals_a_game(test_card("Disenchant"), COMMANDER) == 1
+    assert removals_a_game(test_card("Shock"), COMMANDER) < 1
 
     def row(cards):
         return slot_budgets(

@@ -51,10 +51,16 @@ class Board:
     #: Index N: the share of creatures on the battlefield with toughness N or
     #: less.
     toughness_at_most: tuple[float, ...]
-    #: The share of a deck a game sees (the opening hand and every card
+    #: How many cards of a deck a game sees (the opening hand and every card
     #: drawn): what turns a deck's cards into what a game of it holds.
-    #: Measured in limited (0.42 of 40 cards).
-    seen: float = 0.42
+    #: Measured in limited (0.42 of a 40-card deck).
+    cards_seen: float = 16.8
+    #: The lines a template row counts a card at on this board (Dan's
+    #: decisions, 2026-11-28): the removal row where the card is expected to
+    #: take this many opposing creatures over a game, the board-wipe row where
+    #: one use of a sweep takes this many.
+    removal_line: float = 0.5
+    wipe_line: float = 2.0
     #: The share of creatures on the battlefield a narrowing names, measured
     #: on the same six sets: a token, one colour, a flyer, an artifact
     #: creature, a legendary one; and by index N, those with mana value or
@@ -191,6 +197,37 @@ LIMITED = Board(
     your_creatures=2.04,
     arrivals=0.55,
     toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
+    # Fitted to the measured counts (Dan's decision): every card players
+    # evidently use as removal (111 of 116 measured above the per-cast noise)
+    # has a number of 0.21 or more, and the sweeps measured to take about two
+    # creatures have 0.78 or more where the narrow ones have 0.42.
+    removal_line=0.2,
+    wipe_line=0.75,
+)
+
+#: Brawl, two players. Measured from 216 two-player games of phase's engine
+#: between nine Competitive Brawl ladder lists under its Historic Brawl rules
+#: (E17): game length, each side's creatures at each turn's end, the
+#: creatures a player puts onto the battlefield in a turn, the share that
+#: are tokens and the creatures' current toughness. The pilot is weak and
+#: favours creature lists, and eleven of the twenty lists could not be
+#: played. The cards a game sees are scaled from limited's draws, and the
+#: lines are limited's, the other two-player board.
+BRAWL = Board(
+    name="brawl",
+    reaches=(
+        *(1.0, 1.0, 1.0, 1.0, 0.995, 0.97, 0.9, 0.751, 0.605, 0.495, 0.391),
+        *(0.3, 0.216, 0.147, 0.13, 0.067, 0.053, 0.037, 0.028, 0.016, 0.014),
+    ),
+    opponents=1,
+    creatures=1.36,
+    your_creatures=1.92,
+    arrivals=0.71,
+    toughness_at_most=(0.0, 0.37, 0.65, 0.79, 0.85, 0.92, 0.95, 0.96, 0.97),
+    token=0.26,
+    cards_seen=16.8,
+    removal_line=LIMITED.removal_line,
+    wipe_line=LIMITED.wipe_line,
 )
 
 #: Commander, four players. Measured from four-player games of phase's engine
@@ -215,12 +252,12 @@ COMMANDER = Board(
     toughness_at_most=(0.0, 0.23, 0.41, 0.62, 0.8, 0.9, 0.94, 0.96, 0.97),
     token=0.29,
     # Scaled, not measured: seven cards and one a turn over 10.5 turns, plus
-    # the extra draws limited's games show, of 99.
-    seen=0.19,
+    # the extra draws limited's games show.
+    cards_seen=18.8,
 )
 
 #: The measured boards by name (``Format.board``).
-BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, COMMANDER)}
+BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
 
 
 def board_under(card: dict, board: Board) -> Board | None:

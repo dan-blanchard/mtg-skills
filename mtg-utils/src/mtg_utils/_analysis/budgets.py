@@ -28,7 +28,6 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.costs import effective_mana_value
-from mtg_utils._analysis.links.impact import Board
 from mtg_utils._analysis.roles import DeckMana, removals_a_game, role_of
 from mtg_utils.card_classify import is_creature, is_land
 from mtg_utils.formats import Family
@@ -373,7 +372,8 @@ def slot_budgets(
         if row.key == "ramp":
             out[row.key]["top_end_shift"] = shift
         if row.key == "interaction" and board is not None and floor is not None:
-            out[row.key].update(_removal_floor_row(have, removals, board, floor))
+            seen = board.cards_seen / max(1, deck_size)
+            out[row.key].update(_removal_floor_row(have, removals, seen, floor))
     return out
 
 
@@ -385,7 +385,7 @@ def slot_budgets(
 #: a floor with no ceiling. Commander's five is scaled, not measured: two for
 #: each of three opponents is six, and the printed precons hold a median of
 #: about five.
-REMOVAL_FLOORS: dict[str, float] = {"commander": 5.0}
+REMOVAL_FLOORS: dict[str, float] = {"commander": 5.0, "brawl": 2.0, "limited": 2.0}
 
 #: The template roles whose cards count toward a deck's expected removals: a
 #: board wipe is a card that removes several creatures.
@@ -395,15 +395,16 @@ _REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
 NO_CEILING = 10**3
 
 
-def _removal_floor_row(have: int, removals: float, board: Board, floor: float) -> dict:
+def _removal_floor_row(have: int, removals: float, seen: float, floor: float) -> dict:
     """The interaction row in events: what the deck's removal is expected to
-    do over a game (its cards' removals times the share of the deck a game
-    sees) against the floor. The card fields keep their meaning so every
-    reader of a row still works: ``min`` is the cards the deck holds plus the
-    single removal spells that would close the gap, and ``max`` is no ceiling,
-    so nothing is trimmed or held back for too much removal."""
-    events = removals * board.seen
-    short = max(0, math.ceil((floor - events) / board.seen - 1e-9))
+    do over a game (its cards' removals times ``seen``, the share of the deck
+    a game sees: ``Board.cards_seen`` of the deck's size) against the floor.
+    The card fields keep their meaning so every reader of a row still works:
+    ``min`` is the cards the deck holds plus the single removal spells that
+    would close the gap, and ``max`` is no ceiling, so nothing is trimmed or
+    held back for too much removal."""
+    events = removals * seen
+    short = max(0, math.ceil((floor - events) / seen - 1e-9))
     return {
         "min": have + short,
         "max": NO_CEILING,

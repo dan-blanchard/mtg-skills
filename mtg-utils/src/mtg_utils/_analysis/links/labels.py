@@ -85,14 +85,17 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     of permanents that are no creatures (all artifacts, all enchantments)
     counts by the label alone until boards of other permanents are measured,
     lands excepted (:func:`_lands_only`); a sweep of creatures counts where
-    one use takes :data:`WIPE_LINE` of the opponents' or more."""
+    one use takes the board's line (``Board.wipe_line``; :data:`WIPE_LINE` in
+    Commander) of the opponents' or more."""
     links = [link for link in counted_links(card) if sweeps(link)]
     if any(
         sweeps(link) and not link.creature and not _lands_only(link)
         for link in card_leave_links(card)
     ):
         return True
-    return any(round(per_use(link, board, "theirs"), 2) >= WIPE_LINE for link in links)
+    return any(
+        round(per_use(link, board, "theirs"), 2) >= board.wipe_line for link in links
+    )
 
 
 def creature_removals(card: dict, board: Board) -> float:
@@ -109,11 +112,20 @@ def creature_removals(card: dict, board: Board) -> float:
     )
 
 
+#: Damage to a planeswalker or a battle: a removal route by the rules, and
+#: no sure removal of one (a Shock rarely finishes a planeswalker).
+_DAMAGE_TO_ANOTHER_PERMANENT: frozenset[str] = frozenset({"loyalty", "defense"})
+
+
 def takes_another_permanent(card: dict) -> bool:
     """Whether a removal link of the card takes a permanent that is no
-    creature and no land: the removal the number does not count yet."""
+    creature and no land outright (damage to a planeswalker or a battle
+    aside): the removal the number does not count yet."""
     return any(
-        not link.creature and not _lands_only(link) for link in removal_links(card)
+        not link.creature
+        and not _lands_only(link)
+        and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
+        for link in removal_links(card)
     )
 
 
@@ -122,7 +134,8 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     removal links takes a permanent that is no creature (counted by the label
     alone until boards of other permanents are measured; lands excepted,
     :func:`_lands_only`), or its impact on
-    opposing creatures reaches :data:`ROW_LINE`. A blink is no removal, and a
+    opposing creatures reaches the board's line (``Board.removal_line``;
+    :data:`ROW_LINE` in Commander). A blink is no removal, and a
     cost you pay is none."""
     links = removal_links(card)
     if any(not link.creature and not _lands_only(link) for link in links):
@@ -131,7 +144,7 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     # To two places: a kill under a stated condition is half of a near-certain
     # one (0.4997 in Commander), and Dan's line counts it.
     return any(
-        round(link_impact(link, mana_value, board, "theirs"), 2) >= ROW_LINE
+        round(link_impact(link, mana_value, board, "theirs"), 2) >= board.removal_line
         for link in counted_links(card)
         if removes(link)
     )

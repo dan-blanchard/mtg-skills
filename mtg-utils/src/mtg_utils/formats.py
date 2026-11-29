@@ -665,6 +665,7 @@ def _limited(name: str, label: str) -> Format:
         free_mulligan=False,
         colorless_any_basic=False,
         is_arena=True,
+        board="limited",
     )
 
 
@@ -696,6 +697,7 @@ _ALL: tuple[Format, ...] = (
         is_arena=True,
         arena_pool=True,
         size_rule="CR 903.12d",
+        board="brawl",
     ),
     _commander_variant(
         "historic_brawl",
@@ -711,6 +713,7 @@ _ALL: tuple[Format, ...] = (
         size_choices_by_medium={"paper": (60, 100)},
         # Arena's Historic Brawl queue is unranked ("Play").
         arena_event="Play_Brawl_Historic",
+        board="brawl",
     ),
     _commander_variant(
         "competitive_brawl",

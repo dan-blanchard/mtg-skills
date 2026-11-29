@@ -177,3 +177,24 @@ def test_a_one_shot_sweep_counts_its_board_in_the_games_it_is_cast():
     expected = per_use(act, COMMANDER, "theirs") * uses(act, 9, COMMANDER)
     assert _theirs("Blasphemous Act") == pytest.approx(expected)
     assert 0 < uses(act, 9, COMMANDER) < 1
+
+
+def test_each_board_carries_its_own_row_lines():
+    """Commander's lines are Dan's (0.5 of a removal, a sweep of two); the
+    two-player boards carry the lines fitted to limited's measured counts,
+    where an opponent has under two creatures and no sweep could reach two."""
+    from mtg_utils._analysis.links.impact import BOARDS, BRAWL
+    from mtg_utils._analysis.links.labels import (
+        removes_for_a_row,
+        sweeps_for_a_row,
+    )
+
+    assert set(BOARDS) == {"limited", "brawl", "commander"}
+    assert (COMMANDER.removal_line, COMMANDER.wipe_line) == (0.5, 2.0)
+    assert (LIMITED.removal_line, LIMITED.wipe_line) == (0.2, 0.75)
+    assert (BRAWL.removal_line, BRAWL.wipe_line) == (0.2, 0.75)
+    wrath = test_card("Wrath of God")
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert sweeps_for_a_row(wrath, board), board.name
+        assert removes_for_a_row(test_card("Doom Blade"), board), board.name
+        assert not sweeps_for_a_row(test_card("Doom Blade"), board), board.name
