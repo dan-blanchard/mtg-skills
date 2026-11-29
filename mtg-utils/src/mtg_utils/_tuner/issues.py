@@ -1149,6 +1149,15 @@ def top_issues(
             f"{row_name(role, b)} short by {deficit} "
             f"({b['current']}/{b['min']}-{b['max']})"
         )
+        if "events" in b:
+            # A row measured in events: what the deck's removal is expected
+            # to do over a game, against the floor.
+            message = (
+                f"{row_name(role, b)}: expects to remove about {b['events']:g} "
+                f"opposing permanents a game, under the {b['events_floor']:g} it "
+                f"wants (about {deficit} more removal cards; it holds "
+                f"{b['current']})"
+            )
         by = sourcing.grant_cover(role)
         if by is not None:
             message += f" — covered by {by}'s ability grant"

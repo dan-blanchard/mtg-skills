@@ -561,3 +561,48 @@ def test_competitive_brawl_is_measured_against_its_lands_alone():
     for fmt in ("commander", "brawl", "historic_brawl"):
         assert template_of(deck(fmt)) is COMMANDER_TEMPLATE
     assert not template_of(deck("competitive_brawl")).fills("interaction", MURDER)
+
+
+def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
+    """Dan's decisions of 2026-11-28: in Commander the interaction row
+    measures what the deck's removal is expected to do over a game against a
+    floor of five, with no ceiling. A board wipe counts for the creatures it
+    takes, a counterspell for one, and the card fields keep their meaning:
+    ``min`` is the cards held plus the single removal spells that would close
+    the gap, ``max`` no ceiling."""
+    from mtg_utils._analysis.budgets import NO_CEILING, REMOVAL_FLOORS
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.roles import DeckMana, removals_a_game
+    from mtg_utils.testkit import test_card
+
+    on_board = DeckMana.of([], board=COMMANDER)
+    wrath, blade, counter = (
+        test_card("Wrath of God"),
+        test_card("Doom Blade"),
+        test_card("Counterspell"),
+    )
+    assert removals_a_game(wrath, COMMANDER) > 3 > removals_a_game(blade, COMMANDER)
+    assert removals_a_game(counter, COMMANDER) == 1
+
+    def row(cards):
+        return slot_budgets(
+            cards, deck_size=100, land_band=(36, 38), deck_mana=on_board
+        )["interaction"]
+
+    thin = row([blade, counter])
+    assert thin["events_floor"] == REMOVAL_FLOORS["commander"] == 5
+    assert thin["events"] < 1
+    assert thin["current"] == 2
+    assert thin["deviation"] == -thin["remaining"] < 0
+    assert thin["min"] == thin["current"] + thin["remaining"]
+    assert thin["max"] == NO_CEILING
+    # More removal is never over: forty kill spells meet the floor and trim nothing.
+    full = row([blade] * 40)
+    assert full["events"] >= 5
+    assert full["deviation"] == 0
+    # A wipe closes the gap faster than a kill spell does.
+    assert row([wrath, counter])["remaining"] < thin["remaining"]
+    # With no measured board the row is the card-count band, as before.
+    plain = slot_budgets([blade, counter], deck_size=100, land_band=(36, 38))
+    assert "events" not in plain["interaction"]
+    assert plain["interaction"]["max"] == 12

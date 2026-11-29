@@ -95,6 +95,28 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     return any(round(per_use(link, board, "theirs"), 2) >= WIPE_LINE for link in links)
 
 
+def creature_removals(card: dict, board: Board) -> float:
+    """How many opposing creatures a card is expected to remove over a game
+    it is seen in: the best of its removal links (``impact.link_impact``)."""
+    mana_value = float(card.get("cmc") or 0)
+    return max(
+        (
+            link_impact(link, mana_value, board, "theirs")
+            for link in counted_links(card)
+            if removes(link)
+        ),
+        default=0.0,
+    )
+
+
+def takes_another_permanent(card: dict) -> bool:
+    """Whether a removal link of the card takes a permanent that is no
+    creature and no land: the removal the number does not count yet."""
+    return any(
+        not link.creature and not _lands_only(link) for link in removal_links(card)
+    )
+
+
 def removes_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the removal row on ``board``: one of its
     removal links takes a permanent that is no creature (counted by the label

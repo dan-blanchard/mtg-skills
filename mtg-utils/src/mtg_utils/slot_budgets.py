@@ -59,4 +59,6 @@ def main(
             flag = f"+{b['deviation']} (over)"
         label = b.get("label") or role.replace("_", " ")
         band = f"{b['min']}-{b['max']}"
+        if "events" in b:
+            band = f"{b['events']:g} removals a game, floor {b['events_floor']:g}"
         click.echo(f"{label:28} {b['current']:>3}   band {band}   {flag}")

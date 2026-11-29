@@ -22,12 +22,14 @@ counted roles here — they are Tier-2 advisory flags (ADR-0024).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.costs import effective_mana_value
-from mtg_utils._analysis.roles import DeckMana, role_of
+from mtg_utils._analysis.links.impact import Board
+from mtg_utils._analysis.roles import DeckMana, removals_a_game, role_of
 from mtg_utils.card_classify import is_creature, is_land
 from mtg_utils.formats import Family
 
@@ -327,6 +329,9 @@ def slot_budgets(
     scale = deck_size / tmpl.base_size
     bands = tmpl.bands_for(shape)
     current: dict[str, int] = dict.fromkeys(bands, 0)
+    board = deck_mana.board if deck_mana is not None else None
+    floor = REMOVAL_FLOORS.get(board.name) if board is not None else None
+    removals = 0.0
     for record in records:
         if not record:
             continue
@@ -334,6 +339,8 @@ def slot_budgets(
         for row in tmpl.rows:
             if row.counts(record, roles):
                 current[row.key] += 1
+        if board is not None and floor is not None and roles & _REMOVAL_ROLES:
+            removals += removals_a_game(record, board)
     shift = top_end_ramp_shift(records, scale) if "ramp" in bands else 0
     out: dict[str, dict] = {}
     for row in tmpl.rows:
@@ -365,7 +372,47 @@ def slot_budgets(
         }
         if row.key == "ramp":
             out[row.key]["top_end_shift"] = shift
+        if row.key == "interaction" and board is not None and floor is not None:
+            out[row.key].update(_removal_floor_row(have, removals, board, floor))
     return out
+
+
+#: The removal row's floor in events, by the format's measured board (Dan's
+#: decisions, 2026-11-28): expected opposing permanents a deck removes over a
+#: game. Measured in two-player play: in 4.9 million 17Lands games a deck
+#: expecting under one removal loses 0.6 to 1.5 points of win rate in every
+#: set, the gain is in by two, and more never hurts in any set, so the row is
+#: a floor with no ceiling. Commander's five is scaled, not measured: two for
+#: each of three opponents is six, and the printed precons hold a median of
+#: about five.
+REMOVAL_FLOORS: dict[str, float] = {"commander": 5.0}
+
+#: The template roles whose cards count toward a deck's expected removals: a
+#: board wipe is a card that removes several creatures.
+_REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
+
+#: A row with no ceiling says so with a ``max`` no deck reaches.
+NO_CEILING = 10**3
+
+
+def _removal_floor_row(have: int, removals: float, board: Board, floor: float) -> dict:
+    """The interaction row in events: what the deck's removal is expected to
+    do over a game (its cards' removals times the share of the deck a game
+    sees) against the floor. The card fields keep their meaning so every
+    reader of a row still works: ``min`` is the cards the deck holds plus the
+    single removal spells that would close the gap, and ``max`` is no ceiling,
+    so nothing is trimmed or held back for too much removal."""
+    events = removals * board.seen
+    short = max(0, math.ceil((floor - events) / board.seen - 1e-9))
+    return {
+        "min": have + short,
+        "max": NO_CEILING,
+        "target": have + short,
+        "remaining": short,
+        "deviation": -short,
+        "events": round(events, 1),
+        "events_floor": floor,
+    }
 
 
 #: A card on the deck's top end: mana value five or more on the curve

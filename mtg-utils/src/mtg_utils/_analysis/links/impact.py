@@ -51,6 +51,10 @@ class Board:
     #: Index N: the share of creatures on the battlefield with toughness N or
     #: less.
     toughness_at_most: tuple[float, ...]
+    #: The share of a deck a game sees (the opening hand and every card
+    #: drawn): what turns a deck's cards into what a game of it holds.
+    #: Measured in limited (0.42 of 40 cards).
+    seen: float = 0.42
     #: The share of creatures on the battlefield a narrowing names, measured
     #: on the same six sets: a token, one colour, a flyer, an artifact
     #: creature, a legendary one; and by index N, those with mana value or
@@ -210,6 +214,9 @@ COMMANDER = Board(
     arrivals=1.1,
     toughness_at_most=(0.0, 0.23, 0.41, 0.62, 0.8, 0.9, 0.94, 0.96, 0.97),
     token=0.29,
+    # Scaled, not measured: seven cards and one a turn over 10.5 turns, plus
+    # the extra draws limited's games show, of 99.
+    seen=0.19,
 )
 
 #: The measured boards by name (``Format.board``).

@@ -28,7 +28,12 @@ from dataclasses import dataclass, field
 from mtg_utils._analysis._subtypes import CREATURE_SUBTYPES, LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read, has_trees
 from mtg_utils._analysis.links.impact import Board
-from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
+from mtg_utils._analysis.links.labels import (
+    creature_removals,
+    removes_for_a_row,
+    sweeps_for_a_row,
+    takes_another_permanent,
+)
 from mtg_utils._analysis.tree_synthesis.mana_ramp_lands import known_token_mana
 from mtg_utils._analysis.tree_synthesis.mechanics_misc import OUTLAW_SUBTYPES
 from mtg_utils._card_ir.compat_lookup import ir_for
@@ -428,6 +433,21 @@ def is_board_wipe(card: dict, *, board: Board | None = None) -> bool:
 #: stack) and an Aura that neutralizes a creature in place (Dan's decisions,
 #: 2026-11-28).
 _HAND_WRITTEN_INTERACTION = ("counterspell", "pacify-aura")
+
+
+def removals_a_game(card: dict, board: Board) -> float:
+    """What a card adds to a deck's expected removals over a game it is seen
+    in, for the removal row's floor in events (Dan's decisions, 2026-11-28):
+    the opposing creatures it is expected to remove (``links.labels``), and
+    one for a card whose answer the number does not count yet, where it
+    counts less than one: removal of a permanent that is no creature, a
+    counterspell, an Aura that neutralizes a creature in place."""
+    counted = creature_removals(card, board)
+    if counted < 1 and (
+        takes_another_permanent(card) or _matches_any(card, _HAND_WRITTEN_INTERACTION)
+    ):
+        return 1.0
+    return counted
 
 
 def is_interaction(card: dict, *, board: Board | None = None) -> bool:
