@@ -6029,3 +6029,55 @@ def test_a_return_of_your_gear_waits_on_the_decks_gear():
     gear = Counter({"creature": 30, "equipment": 10})
     assert dead_payoff(forge, Counter(), Counter(), auras)
     assert not dead_payoff(forge, Counter(), Counter(), gear)
+
+
+def test_an_event_themes_page_is_reordered_within_its_kinds():
+    """Dan's decision of 2026-11-29: an event theme's page keeps the mix its
+    own order gives it (which positions go to makers, payoffs and fodder), and
+    within a kind the higher number comes first; equal numbers keep the page's
+    order."""
+    from mtg_utils._tuner.swaps import _within_kinds
+
+    def kind_of(card):
+        return card["kind"], card["n"]
+
+    page = [
+        {"name": "maker low", "kind": "maker", "n": 1.0},
+        {"name": "payoff first", "kind": "payoff", "n": 0.0},
+        {"name": "maker high", "kind": "maker", "n": 5.0},
+        {"name": "fodder low", "kind": "fodder", "n": 1.0},
+        {"name": "payoff second", "kind": "payoff", "n": 0.0},
+        {"name": "maker tied", "kind": "maker", "n": 1.0},
+        {"name": "fodder high", "kind": "fodder", "n": 3.0},
+    ]
+    assert [card["name"] for card in _within_kinds(page, kind_of)] == [
+        "maker high",
+        "payoff first",
+        "maker low",
+        "fodder high",
+        "payoff second",
+        "maker tied",
+        "fodder low",
+    ]
+
+
+def test_a_sacrifice_pages_kinds_are_read_off_the_links():
+    """A maker is a card expected to make you sacrifice a creature (the
+    impact number over its outlet links), a payoff waits for a sacrifice of
+    yours, and fodder makes creature tokens."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._tuner.swaps import EVENT_PAGE_KINDS
+
+    kind_of = EVENT_PAGE_KINDS["sacrifice"]
+    seer = kind_of(COMMANDER, test_card("Viscera Seer"))
+    splinters = kind_of(COMMANDER, test_card("Bone Splinters"))
+    assert seer[0] == splinters[0] == "maker"
+    # a free repeatable outlet makes more sacrifices than a one-shot cost
+    assert seer[1] > splinters[1] > 0
+    assert kind_of(COMMANDER, test_card("Mayhem Devil"))[0] == "payoff"
+    assert kind_of(COMMANDER, test_card("Bitterblossom"))[0] == "fodder"
+    assert kind_of(COMMANDER, test_card("Sol Ring")) == ("other", 0.0)
+    # the death theme's makers are what kills your own creatures
+    death = EVENT_PAGE_KINDS["death"]
+    assert death(COMMANDER, test_card("Viscera Seer"))[0] == "maker"
+    assert death(COMMANDER, test_card("Blood Artist"))[0] == "payoff"

@@ -36,6 +36,12 @@ from mtg_utils._analysis.commander_need import (
     typal_payoff_for,
 )
 from mtg_utils._analysis.job_quality import JobRead, read_for
+from mtg_utils._analysis.links.deaths import DeathWait, card_death_waits
+from mtg_utils._analysis.links.impact import Board, bodies, impact
+from mtg_utils._analysis.links.labels import (
+    makes_you_sacrifice,
+    pays_off_your_sacrifice,
+)
 from mtg_utils._analysis.ranking import rank_candidates
 from mtg_utils._analysis.roles import DeckMana, protects, role_of
 from mtg_utils._analysis.signal_specs import (
@@ -369,6 +375,67 @@ _NEED_TARGET = 12
 #: 739 / 331 / 109 and 573 / 253 / 76 — the shared adds displaced the mains'
 #: guide hits.
 _NEED_CAP = 0
+
+
+def _event_page_kind(
+    makes: Callable[[dict, Board], float],
+    pays_off: Callable[[DeathWait], bool],
+    board: Board,
+    card: dict,
+) -> tuple[str, float]:
+    """A card's kind on an event theme's page, with the number its kind is
+    ordered by: a ``maker`` of the event by how many it is expected to make
+    over a game (the impact number), a ``payoff`` waiting for it (no number:
+    the page's own order stands), ``fodder`` by the creature tokens it is
+    expected to make (``impact.bodies``), or ``other``."""
+    made = makes(card, board)
+    if made > 0:
+        return "maker", made
+    if any(pays_off(wait) for wait in card_death_waits(card)):
+        return "payoff", 0.0
+    made = bodies(card, board)
+    return ("fodder", made) if made > 0 else ("other", 0.0)
+
+
+def _sacrifices_made(card: dict, board: Board) -> float:
+    """The sacrifices of your own creatures a card is expected to make over a
+    game: the impact number over its sacrifice-outlet links."""
+    return impact(card, board, "yours", accepts=makes_you_sacrifice)[0]
+
+
+def _own_deaths_made(card: dict, board: Board) -> float:
+    """The deaths of your own creatures a card is expected to make over a
+    game: what a deck built on "whenever a creature you control dies" turns
+    on itself."""
+    return impact(card, board, "yours", dies=True)[0]
+
+
+#: An event theme's page kinds (``Sourcing.avenue``'s ``_kinds``): how a card
+#: on the sacrifice or the death theme's page is sorted into makers, payoffs
+#: and fodder.
+EVENT_PAGE_KINDS: dict[str, Callable[[Board, dict], tuple[str, float]]] = {
+    "sacrifice": partial(_event_page_kind, _sacrifices_made, pays_off_your_sacrifice),
+    "death": partial(
+        _event_page_kind, _own_deaths_made, lambda wait: wait.event == "dies"
+    ),
+}
+
+
+def _within_kinds(
+    ranked: list[dict], kind_of: Callable[[dict], tuple[str, float]]
+) -> list[dict]:
+    """``ranked`` reordered within each kind (Dan's decision, 2026-11-29): the
+    page keeps the mix its own order gives it, which positions go to makers,
+    payoffs and fodder, and within a kind the card with the higher number comes
+    first. Equal numbers keep the page's order, so play-rate breaks the tie."""
+    read = [kind_of(card) for card in ranked]
+    by_kind: dict[str, list[dict]] = {}
+    for (kind, _number), card in sorted(
+        zip(read, ranked, strict=True), key=lambda pair: -pair[0][1]
+    ):
+        by_kind.setdefault(kind, []).append(card)
+    following = {kind: iter(cards) for kind, cards in by_kind.items()}
+    return [next(following[kind]) for kind, _number in read]
 
 
 def _by_impact(impact: Callable[[dict], float], card: dict) -> tuple[float]:
@@ -1327,6 +1394,10 @@ def propose_swaps(
                     extract_price(c) or 1e9,
                 ),
             )
+        kind_of = EVENT_PAGE_KINDS.get(spec.get("_kinds") or "")
+        board = ctx.deck_mana.board if ctx.deck_mana is not None else None
+        if kind_of is not None and board is not None and job is None:
+            ranked = _within_kinds(ranked, partial(kind_of, board))
         if page_limit != limit:
             # The deep page adds only what the play-rate head LACKS: a card the
             # lead ranks ahead of every addable card in the head (Hazel's

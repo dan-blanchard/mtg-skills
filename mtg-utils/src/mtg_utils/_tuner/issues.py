@@ -121,6 +121,16 @@ def _is_voltron_spec(spec: SignalSpec) -> bool:
     )
 
 
+#: The themes about an event the links count, by signal key: the kinds their
+#: page is reordered within (``swaps.EVENT_PAGE_KINDS``; Dan's decision,
+#: 2026-11-29).
+EVENT_THEME_KEYS: dict[str, str] = {
+    signal_keys.SACRIFICE_OUTLETS: "sacrifice",
+    signal_keys.SACRIFICE_PAYOFFS: "sacrifice",
+    "death_matters": "death",
+}
+
+
 def _fodder_lead(card: Mapping) -> tuple[bool, bool]:
     """The polymorph fodder page's order (``swaps._ranked_pool``'s ``_lead``):
     a maker whose token comes every turn (``card_reads.makes_tokens_repeatedly``)
@@ -576,6 +586,10 @@ class Sourcing:
                     and (sig.key, sig.scope, sig.subject) in self._commander_idents
                 ):
                     out["_lead"] = _fodder_lead
+                if sig.key in EVENT_THEME_KEYS:
+                    # An event theme's page is reordered within its kinds
+                    # (``swaps.EVENT_PAGE_KINDS``).
+                    out["_kinds"] = EVENT_THEME_KEYS[sig.key]
                 if _is_voltron_spec(spec) and self.aura_commander:
                     # A voltron page under a commander whose own suit is Auras
                     # (Ellivere's Virtuous Roles) holds no Equipment: the page
