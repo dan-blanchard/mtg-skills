@@ -121,6 +121,10 @@ def _is_voltron_spec(spec: SignalSpec) -> bool:
     )
 
 
+#: The most a row measured in events weighs as an issue: the interaction
+#: band's old floor, the deepest a card-count row could be short.
+_EVENTS_SEVERITY_CAP = 10
+
 #: The themes about an event the links count, by signal key: the kinds their
 #: page is reordered within (``swaps.EVENT_PAGE_KINDS``; Dan's decision,
 #: 2026-11-29).
@@ -1176,7 +1180,17 @@ def top_issues(
         if by is not None:
             message += f" — covered by {by}'s ability grant"
         issues.append(
-            sourcing.issue("role_short", role=role, severity=deficit, message=message)
+            sourcing.issue(
+                "role_short",
+                role=role,
+                # A row in events can be short by many cards (an empty one by
+                # two dozen); it weighs no more than a card-count row's
+                # deepest shortfall did.
+                severity=min(deficit, _EVENTS_SEVERITY_CAP)
+                if "events" in b
+                else deficit,
+                message=message,
+            )
         )
     for role, b in template_r["over"].items():
         message = (

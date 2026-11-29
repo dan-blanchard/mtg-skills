@@ -1203,3 +1203,21 @@ def test_a_commander_that_changes_no_opposing_toughness_opens_no_such_need():
     for name in ("Meren of Clan Nel Toth", "Mikaeus, the Unhallowed"):
         labels = {need.label for need in commander_needs([test_card(name)])}
         assert "kills the commander's toughness change makes" not in labels
+
+
+def test_a_needs_number_counts_on_the_decks_own_board():
+    """A Brawl commander's death need counts on the two-player board
+    (``Format.board``), where one opponent's creatures can die, not on
+    Commander's three."""
+    from mtg_utils._analysis.links.impact import BRAWL
+
+    card = test_card("Blasphemous Act")
+
+    def death_need(board=None):
+        return next(
+            need
+            for need in commander_needs([test_card("Judith, the Scourge Diva")], board)
+            if need.impact is not None
+        )
+
+    assert death_need(BRAWL).impact(card) < death_need().impact(card)

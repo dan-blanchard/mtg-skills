@@ -68,11 +68,12 @@ parts, re-exported here so every old import path holds: ``need_model`` (the
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links.deaths import unit_death_waits, unit_leave_waits
-from mtg_utils._analysis.links.impact import COMMANDER, board_under
+from mtg_utils._analysis.links.impact import COMMANDER, Board, board_under
 from mtg_utils._analysis.multipliers import Commander, multiplier_reasons
 from mtg_utils._analysis.signal_base import ident_key
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -197,6 +198,7 @@ from mtg_utils._analysis.need_reads import (  # noqa: F401 — re-exported: the 
     _supports_attackers,
     _takes_from_your_graveyard,
     _typal_payoff,
+    death_impact,
     gains_kills,
     grants_all_creature_types,
     kills_gained,
@@ -239,10 +241,15 @@ def _condition_leaves(cond: object, depth: int) -> Iterator[object]:
             yield from _condition_leaves(child, depth + 1)
 
 
-def commander_needs(commanders: Sequence[Mapping]) -> tuple[Need, ...]:
+def commander_needs(
+    commanders: Sequence[Mapping], board: Board | None = None
+) -> tuple[Need, ...]:
     """Every need the commander(s) express, deduplicated, in reading order:
     triggers' events, conditions, then the resource and payoff reads off the
-    commanders' idents."""
+    commanders' idents. ``board`` is the deck's format's measured board
+    (``Format.board``), which a need's impact number is counted on; with
+    none, Commander's."""
+    base = board or COMMANDER
     out: list[Need] = []
     seen: set[tuple] = set()
 
@@ -303,7 +310,7 @@ def commander_needs(commanders: Sequence[Mapping]) -> tuple[Need, ...]:
         for need in _payoff_needs(idents, rec.get("name", ""), floor_read=floor_read):
             add(need)
         add(_multiplier_need(rec))
-        add(_board_need(rec))
+        add(_board_need(rec, base))
     # A trigger's refined read stands in for the payoff read of the same
     # ability: Valgavoth's "life loss on opponents' turns" beside the
     # ``lifeloss_matters`` payoff's generic "lifeloss makers", which would admit
@@ -311,10 +318,18 @@ def commander_needs(commanders: Sequence[Mapping]) -> tuple[Need, ...]:
     labels = {need.label for need in out}
     if "life loss on opponents' turns" in labels:
         out = [need for need in out if need.label != "lifeloss makers"]
+    if base is not COMMANDER:
+        # A death, sacrifice or leaves need counts on the deck's own board.
+        out = [
+            replace(need, impact=partial(need.impact, board=base))
+            if isinstance(need.impact, partial) and need.impact.func is death_impact
+            else need
+            for need in out
+        ]
     return tuple(out)
 
 
-def _board_need(rec: Mapping) -> Need | None:
+def _board_need(rec: Mapping, board: Board) -> Need | None:
     """The need a commander's own toughness change opens: the cards that kill
     more of the opponents' creatures on the board its statics make than on
     the plain one (``links.impact.board_under``), ordered by how many more.
@@ -322,15 +337,15 @@ def _board_need(rec: Mapping) -> Need | None:
     any -1/-1 or 1 damage to each creature is a one-sided sweep (Dan,
     2026-11-28: "Maha plus any permanent toughness reduction on your
     opponents side also just causes all their creatures to die")."""
-    under = board_under(dict(rec), COMMANDER)
+    under = board_under(dict(rec), board)
     if under is None:
         return None
     return Need(
         "static",
         "kills the commander's toughness change makes",
         f"{rec.get('name', '')}'s static changes opposing creatures' toughness",
-        predicate=partial(gains_kills, under),
-        impact=partial(kills_gained, under),
+        predicate=partial(gains_kills, under, board=board),
+        impact=partial(kills_gained, under, board=board),
     )
 
 

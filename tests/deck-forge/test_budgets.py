@@ -612,9 +612,42 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
         row([blade] * n) for n in range(1, 60) if row([blade] * n)["deviation"] == 0
     )
     assert at_floor["plenty"] == at_floor["current"] + 1
+    # ``min`` is the count at which one more cut leaves the deck short: at or
+    # under the floor it is the deck's own count or more, so no trim for
+    # another row takes its removal; past the floor it is under the count.
+    assert at_floor["min"] == at_floor["current"]
+    assert full["min"] < full["current"]
+    # Shown rounded down, so a deck just under the floor never reads as at it.
+    just_under = row([blade] * (at_floor["current"] - 1))
+    assert just_under["deviation"] == -1
+    assert just_under["events"] < just_under["events_floor"]
+    # Removal that can also name a creature counts one, as Disenchant does.
+    assert removals_a_game(test_card("Vindicate"), COMMANDER) == 1
+    assert removals_a_game(test_card("Beast Within"), COMMANDER) == 1
     # A wipe closes the gap faster than a kill spell does.
     assert row([wrath, counter])["remaining"] < thin["remaining"]
     # With no measured board the row is the card-count band, as before.
     plain = slot_budgets([blade, counter], deck_size=100, land_band=(36, 38))
     assert "events" not in plain["interaction"]
     assert plain["interaction"]["max"] == 12
+
+
+def test_off_commander_a_card_added_counts_as_the_decks_own_removal_does():
+    """On the Brawl board a kill spell removes about two thirds of a creature
+    a game, so the cards short are counted at what the deck's removal is
+    worth, never at one whole removal each: adding them reaches the floor."""
+    from mtg_utils._analysis.links.impact import BRAWL
+    from mtg_utils._analysis.roles import DeckMana
+
+    on_board = DeckMana.of([], board=BRAWL)
+    blade = test_card("Doom Blade")
+
+    def row(n):
+        return slot_budgets(
+            [blade] * n, deck_size=60, land_band=(22, 24), deck_mana=on_board
+        )["interaction"]
+
+    thin = row(5)
+    assert thin["remaining"] > 0
+    assert row(5 + thin["remaining"])["deviation"] == 0
+    assert row(5 + thin["remaining"] - 1)["deviation"] < 0

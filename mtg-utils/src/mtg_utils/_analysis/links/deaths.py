@@ -1534,12 +1534,18 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         tree, cnode, role, delivery=delivery, repeatable=repeatable
                     )
                 else:
+                    # A payment to keep the permanent comes due at your
+                    # upkeep, not at the cast: each one for cumulative upkeep
+                    # (Phyrexian Soulgorger's "Cumulative upkeep—Sacrifice a
+                    # creature", CR 702.24a), the next one for echo (CR
+                    # 702.30a).
+                    at_upkeep = cnode.cost_surface in ("upkeep", "echo")
                     link = _link(
                         tree,
                         node,
                         role,
-                        delivery=delivery,
-                        repeatable=repeatable,
+                        delivery="triggered:phase" if at_upkeep else delivery,
+                        repeatable=repeatable or cnode.cost_surface == "upkeep",
                         unit=unit,
                         root=unit.node,
                         cnode=cnode,

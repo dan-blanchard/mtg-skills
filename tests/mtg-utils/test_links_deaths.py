@@ -989,7 +989,8 @@ def _own_sacrifices(name: str) -> list[DeathLink]:
         ("Flare of Denial", ("Creature",), "spell"),
         ("Fireblast", ("Land",), "spell"),
         # a keyword's cost: "Flashback—Sacrifice a creature" (CR 702.34a),
-        # "Morph—Sacrifice another creature" (CR 702.37a)
+        # "Morph—Sacrifice another creature" (CR 702.37e: the morph cost is
+        # paid to turn the face-down permanent face up)
         ("Cabal Therapy", ("Creature",), "spell"),
         ("Gift of Doom", ("Creature",), None),
         # a sacrifice paid to keep the permanent: "Cumulative
@@ -1034,3 +1035,13 @@ def test_a_sacrifice_of_a_token_names_a_permanent():
     link names more than lands."""
     (link,) = _own_sacrifices("West Wind Avatar")
     assert set(link.types) == {"Land", "Permanent"}
+
+
+def test_a_payment_to_keep_a_permanent_comes_due_at_each_upkeep():
+    """ "Cumulative upkeep—Sacrifice a creature" (Phyrexian Soulgorger, CR
+    702.24a) is a sacrifice at each of your upkeeps, not a cost of the cast."""
+    (link,) = [
+        link for link in _own_sacrifices("Phyrexian Soulgorger") if link.role == "cost"
+    ]
+    assert link.repeatable
+    assert link.delivery == "triggered:phase"

@@ -133,13 +133,18 @@ def creature_removals(card: dict, board: Board) -> float:
 _DAMAGE_TO_ANOTHER_PERMANENT: frozenset[str] = frozenset({"loyalty", "defense"})
 
 
+#: The permanent types the impact number counts or the rows leave out.
+_COUNTED_OR_LEFT_OUT: frozenset[str] = frozenset({"Creature", "Land"})
+
+
 def takes_another_permanent(card: dict) -> bool:
-    """Whether a removal link of the card takes a permanent that is no
-    creature and no land outright (damage to a planeswalker or a battle
-    aside): the removal the number does not count yet."""
+    """Whether a removal link of the card takes outright a permanent that is
+    no creature and no land (damage to a planeswalker or a battle aside): the
+    removal the number does not count yet. A link that can also name a
+    creature counts ("Destroy target permanent" — Vindicate; Beast Within),
+    as one that cannot does (Disenchant)."""
     return any(
-        not link.creature
-        and not _lands_only(link)
+        bool(set(link.types) - _COUNTED_OR_LEFT_OUT)
         and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
         for link in removal_links(card)
     )

@@ -296,8 +296,16 @@ def _spell_sacrifices(trees: Sequence[ConceptTree]) -> bool:
         for unit in tree.units
         if unit.origin == "ability" and unit.kind == "Spell"
     ]
+    # Only a cost every cast pays: a sacrifice paid by choice in place of the
+    # mana cost (Fireblast's Mountains, the Flares) or as a keyword's cost
+    # (Lava Dart's flashback) leaves the card castable for mana alone
+    # (``ConceptNode.cost_surface``).
     return bool(spells) and all(
-        any(cn.concept == "sacrifice" for cn in (unit.costs or ())) for unit in spells
+        any(
+            cn.concept == "sacrifice" and not cn.cost_surface
+            for cn in (unit.costs or ())
+        )
+        for unit in spells
     )
 
 

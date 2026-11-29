@@ -27,7 +27,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, Template
+from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, REMOVAL_ROLES, Template
 from mtg_utils._analysis.commander_need import (
     Need,
     is_broad,
@@ -1394,10 +1394,6 @@ def propose_swaps(
                     extract_price(c) or 1e9,
                 ),
             )
-        kind_of = EVENT_PAGE_KINDS.get(spec.get("_kinds") or "")
-        board = ctx.deck_mana.board if ctx.deck_mana is not None else None
-        if kind_of is not None and board is not None and job is None:
-            ranked = _within_kinds(ranked, partial(kind_of, board))
         if page_limit != limit:
             # The deep page adds only what the play-rate head LACKS: a card the
             # lead ranks ahead of every addable card in the head (Hazel's
@@ -1422,6 +1418,12 @@ def propose_swaps(
             ranked = [c for c in ranked if id(c) in keep]
         else:
             ranked = ranked[:limit]
+        # An event theme's page, reordered within its kinds once it is cut:
+        # the mix the page serves is the cut page's.
+        kind_of = EVENT_PAGE_KINDS.get(spec.get("_kinds") or "")
+        board = ctx.deck_mana.board if ctx.deck_mana is not None else None
+        if kind_of is not None and board is not None and job is None:
+            ranked = _within_kinds(ranked, partial(kind_of, board))
         _pool_memo[key] = ranked
         return ranked
 
@@ -2251,9 +2253,20 @@ def propose_swaps(
                     # A full job's slot moves onto the theme (the docstring) when
                     # the theme's add costs no more than the job's would — or,
                     # for a polymorph deck's flip, onto the flips' page.
+                    # A removal card of a deck at or under its removal floor
+                    # keeps its slot whatever job it is upgraded under (a
+                    # Wrath's is the board-wipe row, which can be full while
+                    # the deck's expected removals are short).
+                    at_floor = (
+                        "plenty" in ctx.budgets.get("interaction", {})
+                        and job_room.get("interaction", 0) > 0
+                        and bool(REMOVAL_ROLES & set(cut.roles))
+                    )
                     target = (
                         moved_source(cut)
-                        if source.job in job_room and job_room[source.job] <= 0
+                        if source.job in job_room
+                        and job_room[source.job] <= 0
+                        and not at_floor
                         else None
                     )
                     if target is not None:

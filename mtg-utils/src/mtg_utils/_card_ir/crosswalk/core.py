@@ -38,7 +38,7 @@ lives at Layer 3 in ``_analysis.lanes``.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -424,6 +424,16 @@ class ConceptNode:
     # alike): ``"controller"`` or ``"card"``, written only by the recovery
     # stage (``recovery.mark_sacrificed_its``) and read by the links.
     sacrificed_it: str = ""
+    # Where a cost concept merged onto the spell's unit comes from when it is
+    # no cost every cast pays: ``"alternative"`` (a ``casting_options``
+    # alternative cost, CR 118.9: paid "rather than" the mana cost, by choice),
+    # ``"keyword"`` (a keyword's own cost: flashback, morph, blitz, entwine),
+    # ``"upkeep"`` (cumulative upkeep's payment to keep the permanent, due at
+    # each of your upkeeps, CR 702.24a) or ``"echo"`` (echo's, due once, CR
+    # 702.30a). ``""`` for an activation cost and a spell's additional cost.
+    # A read that prices what casting the card always costs skips the marked
+    # ones (``job_quality.removal._spell_sacrifices``).
+    cost_surface: str = ""
 
     @property
     def reading(self) -> tuple[str, ...]:
@@ -1361,7 +1371,7 @@ def _spell_alt_cost_paylife_concepts(root: TypedMirrorNode) -> tuple[ConceptNode
     :func:`_spell_additional_cost_concepts`'s own carve-out.
     """
     return tuple(
-        cn
+        replace(cn, cost_surface="alternative")
         for n in _casting_option_cost_leaves(root, alternative=True)
         if tag_of(n) in _ALT_COST_PRIMITIVE_TAGS
         and (cn := _decorate_effect(n, "cost")) is not None
@@ -1421,16 +1431,16 @@ def _keyword_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
     for kw in kws:
         if isinstance(kw, MirrorVariant) and kw.key == "Ward":
             continue
-        tags = (
-            _UPKEEP_PAYMENT_TAGS
-            if isinstance(kw, MirrorVariant) and kw.key in _UPKEEP_PAYMENT_KEYWORDS
-            else _KEYWORD_COST_TAGS
-        )
+        upkeep = isinstance(kw, MirrorVariant) and kw.key in _UPKEEP_PAYMENT_KEYWORDS
+        tags = _UPKEEP_PAYMENT_TAGS if upkeep else _KEYWORD_COST_TAGS
         for n in iter_typed_nodes(kw):
             if tag_of(n) in tags:
                 cn = _decorate_effect(n, "cost")
                 if cn is not None:
-                    out.append(cn)
+                    surface = "keyword"
+                    if upkeep:
+                        surface = "echo" if kw.key == "Echo" else "upkeep"
+                    out.append(replace(cn, cost_surface=surface))
     return tuple(out)
 
 

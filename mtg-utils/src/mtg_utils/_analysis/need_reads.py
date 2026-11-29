@@ -18,7 +18,6 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.impact import COMMANDER, Board, impact
 from mtg_utils._analysis.links.impact import bodies as made_bodies
-from mtg_utils._analysis.links.labels import ROW_LINE
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import TOKEN_MAKER
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -187,10 +186,15 @@ def supplies_deaths_surely(waits: Sequence[DeathWait], card: dict) -> bool:
 
 
 def death_impact(
-    waits: Sequence[DeathWait], bodies: Collection[str], card: dict
+    waits: Sequence[DeathWait],
+    bodies: Collection[str],
+    card: dict,
+    *,
+    board: Board = COMMANDER,
 ) -> float:
     """How many of the deaths ``waits`` watch for ``card`` is expected to
-    cause over a Commander game (``links.impact``): the most any one wait
+    cause over a game on ``board`` (``links.impact``; the deck's format's
+    board, Commander's where none is given): the most any one wait
     counts, on the side it watches (both sides for a wait on any creature),
     from the links that feed it. A card that makes creature tokens adds the
     bodies it makes where a token is a body for the need (``bodies``, the
@@ -205,7 +209,7 @@ def death_impact(
             sum(
                 impact(
                     card,
-                    COMMANDER,
+                    board,
                     side,
                     dies=wait.event != "leaves",
                     blinks=wait.event == "leaves",
@@ -214,25 +218,26 @@ def death_impact(
                 for side in sides
             ),
         )
-    return best + (made_bodies(card, COMMANDER) if bodies else 0.0)
+    return best + (made_bodies(card, board) if bodies else 0.0)
 
 
-def kills_gained(under: Board, card: dict) -> float:
+def kills_gained(under: Board, card: dict, *, board: Board = COMMANDER) -> float:
     """How many more opposing creatures ``card`` is expected to kill over a
-    Commander game on the board a commander's statics make (``under``,
-    ``links.impact.board_under``) than on the plain one: a -1/-1 sweep kills a
-    quarter of a board, and every creature once Maha, Its Feathers Night has
-    set their toughness to 1."""
+    game on the board a commander's statics make (``under``,
+    ``links.impact.board_under`` of ``board``) than on the plain one: a -1/-1
+    sweep kills a quarter of a board, and every creature once Maha, Its
+    Feathers Night has set their toughness to 1."""
     return (
         impact(card, under, "theirs", dies=True)[0]
-        - impact(card, COMMANDER, "theirs", dies=True)[0]
+        - impact(card, board, "theirs", dies=True)[0]
     )
 
 
-def gains_kills(under: Board, card: dict) -> bool:
-    """Whether the commander's statics make ``card`` more likely than not to
-    kill one more creature (``links.labels.ROW_LINE``)."""
-    return round(kills_gained(under, card), 2) >= ROW_LINE
+def gains_kills(under: Board, card: dict, *, board: Board = COMMANDER) -> bool:
+    """Whether the commander's statics make ``card`` expected to kill at least
+    the board's removal line more (``Board.removal_line``: half a creature
+    in Commander)."""
+    return round(kills_gained(under, card, board=board), 2) >= board.removal_line
 
 
 #: The mana values a death supplier's cost steps at: cheap, middling, dear.

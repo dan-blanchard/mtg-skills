@@ -236,3 +236,12 @@ def test_an_equipments_granted_removal_costs_its_equip():
     costs "Equip {4}" on top of the Staff (Riders of Rohan, 2026-11-02)."""
     assert removal.deploy_cost(test_card("Thornbite Staff")) == 6.0
     assert removal.deploy_cost(test_card("Lightning Bolt")) == 1.0
+
+
+@pytest.mark.parametrize("name", ["Fireblast", "Flare of Denial", "Lava Dart"])
+def test_a_sacrifice_paid_by_choice_is_no_price_of_the_removal(name):
+    """A sacrifice paid in place of the mana cost (Fireblast's two Mountains,
+    a Flare's creature) or as a flashback cost (Lava Dart) leaves the card
+    castable for mana alone, so it is not "a card and a body for one answer"
+    (``ConceptNode.cost_surface``)."""
+    assert removal.features(test_card(name))["activated_sac"] == 0.0

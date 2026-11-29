@@ -338,7 +338,7 @@ def slot_budgets(
         for row in tmpl.rows:
             if row.counts(record, roles):
                 current[row.key] += 1
-        if board is not None and floor is not None and roles & _REMOVAL_ROLES:
+        if board is not None and floor is not None and roles & REMOVAL_ROLES:
             worth = removals_a_game(record, board)
             removals += worth
             removers += worth > 0
@@ -393,7 +393,7 @@ REMOVAL_FLOORS: dict[str, float] = {"commander": 5.0, "brawl": 2.0, "limited": 2
 
 #: The template roles whose cards count toward a deck's expected removals: a
 #: board wipe is a card that removes several creatures.
-_REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
+REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
 
 #: A row with no ceiling says so with a ``max`` no deck reaches.
 NO_CEILING = 10**3
@@ -405,30 +405,36 @@ def _removal_floor_row(
     """The interaction row in events: what the deck's removal is expected to
     do over a game (its cards' removals times ``seen``, the share of the deck
     a game sees: ``Board.cards_seen`` of the deck's size) against the floor.
-    The card fields keep their meaning so every reader of a row still works:
-    ``min`` is the cards the deck holds plus the single removal spells that
-    would close the gap, and ``max`` is no ceiling, so nothing is trimmed or
-    held back for too much removal.
+    The card fields keep their meaning, so every reader of a row still works:
 
-    ``plenty`` is the card count from which an upgrade of a removal card may
-    spend its slot on the plan instead (``_tuner.swaps``' full job; Dan's
-    decision, 2026-11-29: past the floor, whatever the card count): the cards
-    held, less the ones the deck could lose and still expect the floor (each
-    counted as the deck's average removal card, ``removers`` of them), plus
-    one, so a deck exactly at the floor lends no slot."""
+    * ``min`` is the card count at which cutting one more would leave the deck
+      short of the floor: the cards held, plus the removal cards that would
+      close a gap, less the ones the deck could lose and still expect the
+      floor. A card is counted as the deck's average removal card, and never
+      as more than one removal (a deck of wipes still counts a kill spell as
+      the card it would add). A deck past the floor has ``min`` under its
+      count, so its removal can be cut for another row's sake; a deck at or
+      under it cannot.
+    * ``max`` is no ceiling, so nothing is trimmed or held back for too much
+      removal.
+    * ``plenty`` is ``min + 1``: the count from which an upgrade of a removal
+      card may spend its slot on the plan instead (``_tuner.swaps``' full job;
+      Dan's decision, 2026-11-29: past the floor, whatever the card count)."""
     events = removals * seen
-    short = max(0, math.ceil((floor - events) / seen - 1e-9))
-    one_card = removals / removers * seen if removers else 0.0
-    spare = int((events - floor) // one_card) if one_card and events > floor else 0
+    average = removals / removers if removers else 1.0
+    short = max(0, math.ceil((floor - events) / (min(1.0, average) * seen) - 1e-9))
+    spare = int((events - floor) // (average * seen)) if events > floor else 0
+    least = have + short - spare
     return {
-        "min": have + short,
+        "min": least,
         "max": NO_CEILING,
         "target": have + short,
         "remaining": short,
         "deviation": -short,
-        "events": round(events, 1),
+        # Rounded down, so a deck just under the floor never reads as at it.
+        "events": math.floor(events * 10) / 10,
         "events_floor": floor,
-        "plenty": have + short - spare + 1,
+        "plenty": least + 1,
     }
 
 

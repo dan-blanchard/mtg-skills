@@ -274,6 +274,8 @@ def tune(
         )
         deck_signals, payoff_subjects = read.ranked, read.payoff_subjects
         deck_mana = hd.deck_mana
+        # The board a commander's need pages count events on: the format's.
+        need_board = deck_mana.board
         # ADR-0059: the ladder is a digital deck's population, so only a digital
         # build reads its meta archetype.
         meta = params.meta if medium_is_digital(game.medium) else None
@@ -389,7 +391,7 @@ def tune(
     # its guides add rocks, lands and draw (2026-11-01).
     if any(
         (need.mana_floor or 0) >= TOP_END_FLOOR
-        for need in commander_needs(commander_records)
+        for need in commander_needs(commander_records, need_board)
     ):
         for role in ("ramp", "card_draw"):
             row = budgets.get(role)
@@ -418,7 +420,7 @@ def tune(
     need_avenues: list[tuple[str, int, dict]] = []
     needs: tuple[Need, ...] = ()
     if params.max_swaps > 0 and cal.commander_axes and cal.playrate_meaningful:
-        needs = commander_needs(commander_records)
+        needs = commander_needs(commander_records, need_board)
         need_avenues = swaps_mod.need_pages(
             needs,
             [c.record for c in classes for _ in range(max(1, c.quantity))],
@@ -438,7 +440,7 @@ def tune(
         and cal.commander_axes
         and cal.playrate_meaningful
     ):
-        needs = commander_needs(commander_records)
+        needs = commander_needs(commander_records, need_board)
         fits_need = need_predicate(needs)
         mains = set(foc.get("mains") or ())
         on_plan = {
