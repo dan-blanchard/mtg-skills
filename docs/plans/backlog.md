@@ -39,20 +39,21 @@ phase-rs issue.
   other rows in events. Done since: a board and row lines for each format with one, and
   the removal row as a floor in events.
 - **What the reviews of the impact block left** (2026-11-29; the lists are
-  `~/mtg/tuner-work/cause-graph/drafts/review-resample.md` and `review-verify-stack.md`).
-  The number: conditions phase drops still counted (Keeper of the Dead, Cursed Scroll, Heat
-  Stroke's "blocked" narrowing, Pentarch Paladin's chosen colour); a random target (Goblin Test
-  Pilot); Nefashu's five targets; wrong side or reach (The Eagles Are Coming!, Do or Die,
-  Sothera); a neighbouring clause's condition (Topple the Statue); The Abyss counted once a
-  round. The whitelist leans to "once": add the priceable limits (only before attackers,
-  beginning of combat, if attacking, tap two creatures; King's Assassin, Grim Lavamancer,
-  Goblin Sharpshooter, Mayhem Devil, Judith). Nothing models whether the card survives; fully
-  priced repeatables are unmeasured (Shattergang Brothers 22.5, Grave Pact 11.2). The read: Din
-  of the Fireherd's land edict, March of the Machines' static, Mjölnir (a recovery misread),
-  Moment of Reckoning's four modes, Mageta's dropped "except", Release's list typed as a
-  choice, granted firebending (Tundra Tank), Grilka's stolen creature. Stated numbers awaiting
-  a measurement: a creature with a named counter 0.2, the tapped share 0.3, "keep N"'s spread,
-  Commander's cards seen and its floor.
+  `~/mtg/tuner-work/cause-graph/drafts/review-resample-3.md` and the files beside it).
+  Repeatable removal that still counts once, a sacrifice or tap cost naming a type or an
+  unpriced shape: Tar Pitcher, Catapult Squad, Ghirapur Aether Grid, Sigil of Sleep, Silumgar,
+  Arcbound Condor, Thornbite Staff, Kusari-Gama, Gimli's Reckless Might, Hobgoblin Bandit Lord,
+  Profane Procession, Immard, Dismiss into Dream. Not modelled: summoning sickness (the cast
+  turn counts as a use); a planeswalker's survival (it takes the other-permanent curve);
+  Commander's and Brawl's survival (limited's, stated; measurable from the engine dumps of
+  E16 / E17). Stated numbers awaiting a measurement or Dan's word: the supplies (a graveyard
+  card a turn, half a discard, half a land, half the starting life), the combat shares (attack
+  0.7, blocked or in a state 0.3), an unread condition at 0.5, a creature with a named counter
+  0.2, a victim-picked sacrifice a creature 0.25, "keep N"'s spread, Commander's cards seen and
+  its floor. The read: Din of the Fireherd's land edict, March of the Machines' static,
+  Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",
+  Release's list typed as a choice, granted firebending (Tundra Tank), Grilka's stolen
+  creature, Chandra, Fire of Kaladesh's ping (a card that transforms counts once).
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
   `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
   two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,

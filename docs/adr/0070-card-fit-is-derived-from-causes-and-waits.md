@@ -551,20 +551,43 @@ names the test that failed), after a first build as a list of known gaps let thr
 nobody had listed. An edict where the victim picks among permanents takes a creature a quarter
 of the time (`Board.victim_creature`, stated; his decision).
 
-**How right the number is now**, by an independent reader checking cards against their text
-(`drafts/review-resample.md` under `~/mtg/tuner-work/cause-graph/`): of the forty highest
-numbers on the opponents' side ten are wrong (29 before the whitelist), of the forty highest on
-your side none, of forty drawn at random from above Wrath of God eleven (23), of forty near the
-removal row's line three (9). 166 cards score above Wrath (639 before the reviews). The rule
-leans the other way too: well-known repeatable removal now counts once (King's Assassin, Grim
-Lavamancer, Goblin Sharpshooter), because "only before attackers", "at the beginning of combat"
-and "tap two creatures" are limits it could price and does not yet. No number models whether
-the card survives.
+**The residue, and how long a card stays out.** Dan held the merge until the residue was
+fixed. The whitelist had flattened real repeatable removal, so the limits it could price are
+priced from the card's own text and the board, each number stated: a restriction that only names
+timing is once a turn (King's Assassin); the card's own combat takes the attack and blocked
+shares; a cost that taps other creatures needs that many; a cost paid from a supply the board can
+count is capped by it (`spends`, `Board.supply`: a graveyard card a turn, half a discard, half a
+land, half the starting life); a death or sacrifice trigger with a readable watched filter fires
+at the event's rate times the filter's share (Mayhem Devil). A condition or narrowing the
+ability's own text states and no typed node carries is marked by the recovery stage
+(`clause_grammar.stated_limits`, `recovery.mark_unread`, `ConceptNode.unread`; 155 abilities over
+the Commander pool, with retirement canaries), and such a link counts once. And the last
+unmodelled limit was measured: a creature is still in play one of its controller's turns after
+the cast 71% of the time, three turns after 48%, ten turns after 18%; another permanent 79%, 66%
+and 36% (`Board.survives_creature` / `survives_other`, from 18.2 million creatures and 4.3
+million other permanents; measured for limited, stated for Brawl and Commander). `turns_out`
+counts each later turn by the share of games that reach it and the share of such permanents
+still in play. Viscera Seer went from 9.8 of your creatures a game to 4.1, Shattergang Brothers
+from 22.5 to 11.0, Royal Assassin from 6.6 to 3.1.
+
+**How right the number is now**, by an independent reader checking cards against their text,
+three times over (`drafts/review-resample-3.md` under `~/mtg/tuner-work/cause-graph/`): of the
+forty highest numbers on the opponents' side, 29 wrong, then 10, then 2; of the forty highest on
+your side, 2, 0, 0; cards scoring above Wrath of God, 330, then 166, then 21, of which one
+wrong; of forty near the removal row's line, 9, 3, 3; of sixty repeatable links the rule lets
+through, 15, 5, 1. The reader recomputed survival's arithmetic by hand and it matched. The
+three false wipes and the fallback-clause misfire it named last are fixed. Left: fourteen
+well-known repeatable removal cards still count once (a sacrifice or tap cost that names a
+type), a planeswalker takes the other-permanent survival curve, and summoning sickness is not
+modelled (the cast turn counts as a use).
 
 **The floor's anchor moved.** Commander's floor of 5 was set when the printed precons read a
 median of about five expected removals a game. With the corrected numbers they read 3.8
 (quartiles 3.2 and 4.9), and 42 of 55 sit under the floor. In limited, where the floor of 2 is
-measured, about 72% of games were played by decks under it.
+measured, about 72% of games were played by decks under it. Dan kept 5 (2026-11-29).
+The cost shows in the precon tunes: about twice as many swaps go to filling the floor (17 across
+the twenty held-out decks, from 9), and plan-consistent adds fall by about 4% (N62 against N58:
+504, 409 and 163 to 488, 389 and 154; guide adds 122, 108 and 48 to 111, 104 and 47).
 
 **The practice from here** (proposed to Dan, and followed meanwhile). No change to the links,
 the number or what reads them merges on tests alone: it is reviewed against real cards, a
