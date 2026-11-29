@@ -28,22 +28,54 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane first, its key today mixes
   makers with "whenever you sacrifice" payoffs); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
-- **Open with Dan: where the impact number leads** (ADR-0070's third amendment; files in
-  `~/mtg/tuner-work/cause-graph/impact/`). It orders cards by measured events far better
-  than today's blend (0.82 against 0.05, Foundations, 20 cards) and worse by win rate
-  (+0.11 against +0.23, six sets, 207 removal cards). Recommended: it leads the pages
-  that ask "how many of this event" (a commander's death and sacrifice needs, where it
-  replaces the stated order), today's blend keeps ordering the template jobs, and the
-  removal row takes the strict label with the number as its condition (expected to take
-  at least one opposing permanent a game). A check on a second set's replay data would
-  need a 440 MB download from 17Lands' public datasets.
+- **The impact block's next pieces, in the order Dan set** (third grilling, 2026-11-28;
+  done so far: impact-ordered death, sacrifice and leaves pages, the removal row in
+  Commander, a commander's toughness statics, the Competitive Brawl slot rule, how
+  narrow a filter is, the board-wipe row at a line of two creatures):
+  splitting the `conditional` flag into real conditions and filters (Fatal Push's
+  mana-value clause is typed as a condition); a board for each other format, so the removal row can
+  switch there (limited's is measured, and on it 819 of today's cards fall under the
+  line; Brawl's waits on `impact/e16-commander-boards.md`); the lanes as labels with
+  their hand code deleted (the sacrifice-outlet lane first); mana.
+- **Competitive Brawl: an add that needs a free slot replaces the least-run card, for
+  now** (Dan, 2026-11-28; shipped, the yardstick's fifth run: +0.43 ± 0.43 points with
+  the lists read, from -0.27). Once the lane and signal
+  system is replaced by links and impact, in Dan's words, "just pick the worst card as
+  in the one with the least impact for its role (maybe also taking mana cost into
+  account)".
+- **The sacrifice-outlet lane as a label: sized, not started**
+  (`~/mtg/tuner-work/cause-graph/tools/outlet_label.py`, 2026-11-28). A label "a
+  sacrifice link of another permanent of yours that is no land" and the lane's bare key
+  agree on 1,018 cards. The lane alone holds 108: 83 are payoffs ("whenever you
+  sacrifice", which the lane keeps under the maker key and the links read as a wait), 17
+  pay the sacrifice as an alternative cost the typed tree does not carry ("rather than
+  pay", "Flashback—Sacrifice a creature": phase has the cost as a string in
+  `card_alt_costs`), 7 are another player's sacrifice. The label alone holds 124: 65
+  forced sacrifices the lane calls a drawback (Lord of the Pit), 28 "sacrifice it at
+  the beginning of the next end step" of a creature the card borrowed or made, 21
+  keywords' own sacrifices (emerge, offering), 10 in abilities handed out. So the
+  conversion has to split the key into its maker and its wait, and its consumers (the
+  sacrifice theme's page, the non-creature death needs' feed keys) have to be moved
+  with it.
+- **The mana family's census is ready for Dan** (`~/mtg/tuner-work/cause-graph/families/mana-census.md`,
+  2026-11-28; it recommends nothing). Today's ramp role holds 1,885 nonland cards. The
+  strictest reading (the card's own text can put mana into its controller's pool, or a
+  land onto its battlefield, beyond the land drop) agrees on 1,816; today's alone holds
+  69 (40 filters that add no more mana than they ask: the role never checks net mana),
+  the reading alone 205 (untapping lands 103, lands back from the graveyard 32,
+  firebending 25). Firebending cannot yet be a condition on facts: the parse carries
+  only the keyword's name. A measured "extra mana per card" is feasible from the 17Lands
+  replays (Llanowar Elves +0.94 mana the turn after a turn-2 cast).
 - **The impact number's known limits** (each a fact a link does not carry yet): how
   narrow a filter is ("tapped creature", "nonblack"); a cost that spends your own
   creatures (Goblin Bombardment's damage is bounded by what you sacrifice); a commander's
   own statics changing the board (Maha, Its Feathers Night makes every opposing creature
   toughness 1: the plan is a `Board` adjusted per commander); permanents other than
-  creatures; repeatable links are checked against no measurement yet (limited has few);
-  Commander's boards are scaled from limited, not measured.
+  creatures; a two-faced card's links are counted whichever face is cast (Scavenger
+  Regent); a reflexive "when you do" is counted as any condition; a token maker's bodies
+  are counted, a body-making keyword's are not; repeatable links are checked against no
+  measurement yet (limited has few); Commander's boards are scaled from limited until
+  the engine and Arena measurement lands (`impact/e16-commander-boards.md`).
 - **Gaps in the "leaves the battlefield" read** (ADR-0070's second amendment; each a
   shape, listed with its cards in `~/mtg/tuner-work/cause-graph/families/leaves-differences.md`):
   a clause phase left unparsed is read only where the recovery stage names a creature
@@ -65,17 +97,6 @@ phase-rs issue.
   situations never set up (a cost the board cannot pay, a flyer, a step, an attack).
   Open with Dan: use it as the cross-check for every derived read and as the measuring
   device for the impact number.
-- **Competitive Brawl: an add that needs a free slot has none** (the yardstick's fourth run,
-  `~/mtg/tuner-work/brawl-yardstick/README.md`, 2026-11-28). With role rows gone and
-  nothing counted as filler there (Dan's rulings: `Format.role_rows`, `Template.has_jobs`),
-  nearly every swap is an upgrade inside a job or theme, and seven of twenty ladder lists
-  get no swap. "A card most of the commander's lists run" lost its slot (11 swaps worth
-  +0.7 points with filler cuts, none without), and near-miss combos went from about 12
-  swaps to 3. A candidate for Dan: such an add takes the place of the card the fewest of
-  the commander's lists run. By the yardstick the tuner is level with a random swap there
-  (-0.24 ± 0.46 reading cards alone, -0.27 ± 0.37 reading the lists; random -0.17), where
-  it was a point below; upgrades are the remaining loss (-2.5 to -5.2 points over about
-  60 priced swaps).
 - **A failed `playtest-install-phase` leaves the shared install unusable.** It checks out the
   new tag and copies the new card-data in before the patch and the build, and the old binaries
   cannot read it ("unknown variant"). Copy card-data only after the build succeeds. (The
