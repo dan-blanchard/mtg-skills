@@ -2072,3 +2072,140 @@ def test_a_random_mode_and_divided_damage_are_facts():
     assert _repeating("Arc Mage")[0].divided
     # "any target chosen at random" (Goblin Test Pilot)
     assert _repeating("Goblin Test Pilot")[0].random_target == "any"
+
+
+# ── the third re-sample's list ────────────────────────────────────────────────
+
+
+def _creature_links(name: str) -> list[DeathLink]:
+    return [link for link in card_leave_links(test_card(name)) if link.creature]
+
+
+def test_a_mass_clause_over_an_opponents_own_pick_is_no_sweep():
+    """Oracle en-Vec: "Target opponent chooses any number of creatures they
+    control … destroy each of the chosen creatures that didn't attack" — the
+    opponent picks, so one creature and their choice, no sweep."""
+    (link,) = _creature_links("Oracle en-Vec")
+    assert link.reach == "one"
+    assert not link.certain
+
+
+def test_each_player_keeps_what_they_chose():
+    """Fall of the First Civilization III: "Each player chooses three nonland
+    permanents they control. Destroy all other nonland permanents" (the
+    chapter's own line, CR 714.2b: phase describes it as "Chapter 3")."""
+    (link,) = _creature_links("Fall of the First Civilization")
+    assert link.keeps == 3
+
+
+def test_a_parked_clause_carries_no_combat_limit_of_its_trigger():
+    """Trailblazer's Torch: "it deals 2 damage to each creature blocking it",
+    parked: the creatures in combat with the card."""
+    (link,) = _creature_links("Trailblazer's Torch")
+    assert "CombatRelation" in link.narrowed
+
+
+@pytest.mark.parametrize(
+    ("name", "route"),
+    [
+        # "If that player can't, … then sacrifice Doom Foretold"
+        ("Doom Foretold", "sacrifice"),
+        # "If they do, you create a Walker token"
+        ("Gisa's Favorite Shovel", "sacrifice"),
+    ],
+)
+def test_a_fallbacks_condition_stays_on_its_own_instruction(name, route):
+    """The mandatory instruction before a fallback counts every turn."""
+    assert [
+        link
+        for link in _creature_links(name)
+        if link.route == route and link.whose != "self" and not link.unpriced
+    ]
+
+
+def test_a_transform_condition_stays_on_the_transform():
+    """Chandra, Fire of Kaladesh: "If Chandra has dealt 3 or more damage this
+    turn, exile her, then return her … transformed": the condition is the
+    exile's; her ping carries none (it counts once only because she
+    transforms, ``card_blockers``)."""
+    (ping,) = [
+        link
+        for link in _creature_links(
+            "Chandra, Fire of Kaladesh // Chandra, Roaring Flame"
+        )
+        if link.route == "damage"
+    ]
+    assert not ping.conditional
+    assert ping.unpriced == ("it transforms",)
+
+
+@pytest.mark.parametrize(
+    ("name", "whose"),
+    [
+        # "Return target permanent you both own and control to your hand"
+        ("Obelisk of Undoing", "yours"),
+        # "Whenever equipped creature is dealt damage, destroy it"
+        ("Hot Soup", "yours"),
+        # "choose target creature that player controls. The player sacrifices
+        # that creature": the player Ashling damaged
+        ("Ashling, the Extinguisher", "theirs"),
+        # "for each opponent, exile up to one target permanent that player
+        # controls"
+        ("King Solomon's Frogs", "theirs"),
+    ],
+)
+def test_whose_permanent_it_takes(name, whose):
+    links = _creature_links(name)
+    assert links
+    assert all(link.whose == whose for link in links if link.whose != "self")
+
+
+def test_a_watched_creature_type_the_card_makes_is_read():
+    """Omnath, Locus of Rage makes the Elementals it waits for; a creature
+    type the card makes none of is no board share and counts once."""
+    (omnath,) = [
+        link
+        for link in _creature_links("Omnath, Locus of Rage")
+        if link.delivery == "triggered:dies"
+    ]
+    assert omnath.watched_made
+    assert not omnath.unpriced
+    assert not any(t.startswith("Subtype:") for t in omnath.watched)
+
+
+def test_a_cost_riders_condition_and_a_cast_condition_hold():
+    """Baleful Mastery: "If the {1}{B} cost was paid, an opponent draws a
+    card" is no condition on the exile; King Solomon's Frogs' "if you cast
+    it" holds whenever the card is cast, as the number takes it to be."""
+    assert not any(link.conditional for link in _creature_links("Baleful Mastery"))
+    assert not any(link.conditional for link in _creature_links("King Solomon's Frogs"))
+    assert all(link.per_opponent for link in _creature_links("King Solomon's Frogs"))
+
+
+def test_a_parked_second_object_of_a_sacrifice_is_a_creature():
+    """Perilous Predicament: "an artifact creature and a nonartifact creature
+    of their choice"."""
+    links = [
+        link
+        for link in _creature_links("Perilous Predicament")
+        if link.route == "sacrifice"
+    ]
+    assert any(link.types == ("Creature",) and not link.narrowed for link in links)
+
+
+@pytest.mark.parametrize("name", ["Krav, the Unredeemed", "Champion of Stray Souls"])
+def test_sacrifice_x_creatures_is_read_as_x(name):
+    """phase writes "Sacrifice X creatures" as u32's largest count; read as
+    ``costs.X_COST_VALUE``."""
+    assert any(link.sacrifices == 3 for link in card_leave_links(test_card(name)))
+
+
+def test_one_or_more_colors_is_a_reading():
+    """Ugin, the Spirit Dragon's -X: "each permanent with mana value X or less
+    that's one or more colors" — ``ColorCount:GE:1``, beside ``Cmc:LE:X``."""
+    (sweep,) = [
+        link
+        for link in _creature_links("Ugin, the Spirit Dragon")
+        if link.reach == "all"
+    ]
+    assert set(sweep.narrowed) == {"Cmc:LE:X", "ColorCount:GE:1"}

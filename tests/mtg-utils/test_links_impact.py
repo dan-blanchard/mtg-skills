@@ -641,3 +641,34 @@ def test_a_repeatable_ability_counts_only_the_turns_its_card_stays_out():
     assert _theirs("Royal Assassin", dies=False) < _theirs("Wrath of God", dies=False)
     # a one-shot is not shortened
     assert _theirs("Doom Blade", dies=False) == pytest.approx(0.98, abs=0.02)
+
+
+def test_an_x_the_player_picks_reads_one_way():
+    """Ugin's and Pernicious Deed's "mana value X or less" both read 1.0: the
+    X is picked to take what the player wants; Ugin's "one or more colors" is
+    the coloured share (1 - artifact)."""
+    assert COMMANDER.names(("Cmc:LE:X",)) == 1.0
+    assert COMMANDER.names(("Cmc:LE:X", "ColorCount:GE:1")) == pytest.approx(
+        1 - COMMANDER.artifact
+    )
+
+
+def test_false_wipes_are_no_wipes():
+    """Oracle en-Vec, Fall of the First Civilization and Trailblazer's Torch
+    take nowhere near a sweep's count."""
+    for name in (
+        "Oracle en-Vec",
+        "Fall of the First Civilization",
+        "Trailblazer's Torch",
+    ):
+        assert _theirs(name, dies=False) < 1.5, name
+
+
+def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
+    """Omnath, Locus of Rage's Elementals die no more often than it makes
+    them; not a one-in-twenty share."""
+    from mtg_utils._analysis.links.impact import bodies
+
+    card = test_card("Omnath, Locus of Rage")
+    assert _theirs("Omnath, Locus of Rage", dies=False) > 0.5
+    assert bodies(card, COMMANDER) > 1

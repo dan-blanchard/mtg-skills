@@ -736,3 +736,47 @@ def test_replacement_typed_as_an_exile_canary():
     assert not _raw_effects("Runesword", "AddTargetReplacement"), (
         "replacement mark: RETIRE-READY — phase types Runesword's replacement"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "first"),
+    [
+        # "If that player can't, … then sacrifice Doom Foretold": the player's
+        # sacrifice before the fallback carries no mark
+        ("Doom Foretold", "Sacrifice"),
+        # the transform condition is the exile's, not the ping's
+        ("Chandra, Fire of Kaladesh // Chandra, Roaring Flame", "DealDamage"),
+    ],
+)
+def test_a_fallbacks_mark_lands_on_its_own_sentence(name, first):
+    """``recovery.mark_unread`` lays the instructions over the sentences in
+    order: a condition marks only the instructions of its own sentence."""
+    from mtg_utils._card_ir.crosswalk.reads import tag_of
+    from mtg_utils._card_ir.trees import trees_for
+    from mtg_utils.testkit import test_card
+
+    firsts = [
+        c
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        for c in unit.effects
+        if tag_of(c.node) == first
+        and tag_of(getattr(c.node, "target", None)) != "SelfRef"
+    ]
+    assert firsts
+    assert not any(c.unread for c in firsts)
+
+
+@pytest.mark.retirement_canary
+def test_dropped_controller_canary():
+    """Obelisk of Undoing's "target permanent you both own and control":
+    phase types the target with no controller, so ``recovery.mark_unread``
+    reads it as yours. Fails once phase names the controller."""
+    from mtg_utils.testkit import test_phase_records
+
+    (rec,) = test_phase_records("Obelisk of Undoing")
+    (bounce,) = _raw_effects("Obelisk of Undoing", "Bounce")
+    assert rec
+    assert bounce["target"].get("controller") is None, (
+        "yours mark: RETIRE-READY — phase types Obelisk of Undoing's controller"
+    )

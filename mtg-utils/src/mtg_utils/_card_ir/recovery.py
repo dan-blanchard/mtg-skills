@@ -39,11 +39,14 @@ from mtg_utils._card_ir.clause_grammar import (
     CardAnaphor,
     CardGroup,
     PumpSubject,
+    another_creature,
     binding_sentence,
     class_cost_reduction,
+    each_player_keeps,
     keyword_grants,
     names_one_players,
     names_the_population,
+    names_your_own_target,
     parked_limit,
     parked_move_zone,
     parked_perpetual_change,
@@ -52,8 +55,9 @@ from mtg_utils._card_ir.clause_grammar import (
     replacement_sentences,
     replacement_token,
     sacrificed_it_reading,
+    saga_chapter_text,
     scan_clause,
-    stated_limits,
+    sentence_limits,
     states_exile_instead,
     static_token,
     trigger_condition_end,
@@ -2087,28 +2091,54 @@ def mark_unread(
     if not effects:
         return effects
     effects = _mark_untyped_shapes(effects, description, unit)
-    stated = stated_limits(description)
-    unread = {
-        word: verbs
-        for kind, (carries, word) in _UNREAD_LIMITS.items()
-        if (verbs := stated.get(kind)) and not carries(unit)
-    }
-    if not unread:
+    sentences = sentence_limits(description)
+    if not any(limits for _verbs, limits in sentences):
         return effects
     out: list[ConceptNode] = []
     changed = False
+    at = 0
     for c in effects:
         key = c.concept if tag_of(c.node) == "Unimplemented" else tag_of(c.node)
+        families = {verb for verb, tags in _VERB_FAMILIES.items() if key in tags}
+        # the first sentence from the last one used that holds its verb
+        found = next(
+            (i for i in range(at, len(sentences)) if families & sentences[i][0]),
+            None,
+        )
+        if found is None:
+            out.append(c)
+            continue
+        at = found
+        unparsed = tag_of(c.node) == "Unimplemented"
         words = tuple(
             word
-            for word, verbs in unread.items()
-            if any(key in _VERB_FAMILIES[verb] for verb in verbs)
+            for kind, (carries, word) in _UNREAD_LIMITS.items()
+            if families & sentences[found][1].get(kind, frozenset())
+            and (
+                not carries(unit)
+                # a clause phase left unparsed carries no combat limit of its
+                # own, whatever its trigger ("it deals 2 damage to each
+                # creature blocking it" — Trailblazer's Torch)
+                or (unparsed and kind in ("combat relation", "combat state"))
+            )
         )
         if words:
             c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
             changed = True
         out.append(c)
     return tuple(out) if changed else effects
+
+
+#: The targeted instructions that take a permanent off the battlefield.
+_TARGETED_REMOVALS: frozenset[str] = frozenset(
+    {"Bounce", "Destroy", "ChangeZone", "PutAtLibraryPosition"}
+)
+
+
+def filter_controller_tag(filt: object) -> str | None:
+    """A filter's ``controller`` field as a tag."""
+    value = getattr(filt, "controller", None)
+    return value if isinstance(value, str) else tag_of(value)
 
 
 def _mark_untyped_shapes(
@@ -2131,6 +2161,15 @@ def _mark_untyped_shapes(
       creature): ``"a replacement"``, an instruction that takes nothing
       itself (CR 614.1a)."""
     unparsed: ConceptNode | None = None
+    chooser = next(
+        (
+            c
+            for c in effects
+            if tag_of(c.node) == "TargetOnly"
+            and filter_controller_tag(getattr(c.node, "target", None)) == "ScopedPlayer"
+        ),
+        None,
+    )
     replacement = states_exile_instead(description) and not any(
         tag_of(n) == "AddTargetReplacement" for n in unit.iter_typed()
     )
@@ -2159,6 +2198,37 @@ def _mark_untyped_shapes(
                 if names_one_players(head):
                     words = (*words, "one player")
         if (
+            tag_of(target) == "Typed"
+            and getattr(target, "controller", None) is None
+            and tag in _TARGETED_REMOVALS
+            and names_your_own_target(description)
+            and not list_field(target, "properties")
+        ):
+            # "Return target permanent you both own and control to your hand"
+            # (Obelisk of Undoing), typed with no controller: yours
+            words = (*words, "yours")
+        if (
+            tag.endswith("All")
+            and chooser is not None
+            and "Another" in [tag_of(p) for p in list_field(target, "properties")]
+            and (kept := each_player_keeps(description)) is not None
+        ):
+            # "Each player chooses three nonland permanents they control.
+            # Destroy all other nonland permanents" (Fall of the First
+            # Civilization): each player keeps that many
+            words = (*words, f"keeps {kept}")
+        if (
+            tag == "Unimplemented"
+            and not c.recovered_by
+            and out
+            and tag_of(out[-1].node) == "Sacrifice"
+            and another_creature(str(getattr(c.node, "description", None) or ""))
+        ):
+            # "sacrifices an artifact creature and a nonartifact creature of
+            # their choice" (Perilous Predicament): the parked second object
+            out[-1] = replace(out[-1], unread=(*out[-1].unread, "also a creature"))
+            changed = True
+        if (
             replacement
             and tag == "ChangeZone"
             and getattr(c.node, "destination", None) == "Exile"
@@ -2185,7 +2255,7 @@ def _unit_descriptions(tree: ConceptTree) -> dict[int, str]:
         text = getattr(unit.node, "description", None)
         if not text and by_mode and unit in abilities:
             text = modes[abilities.index(unit)]
-        out[id(unit)] = str(text or "")
+        out[id(unit)] = saga_chapter_text(str(text or ""), tree.oracle or "")
     return out
 
 

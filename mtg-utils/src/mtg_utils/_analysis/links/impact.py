@@ -263,6 +263,11 @@ class Board:
             return 1.0  # no creature card is printed basic
         if kind == "Counters":
             return self._counters(rest)
+        if kind == "ColorCount" and rest in ("GE:1", "GT:0"):
+            # "that's one or more colors" (Ugin, the Spirit Dragon): a coloured
+            # creature, read as one that is no artifact (artifact creatures
+            # the colourless ones; a reading of the measured artifact share)
+            return 1 - self.artifact
         if kind == "Type":
             # a creature that is also an artifact ("target artifact
             # creature"); an enchantment or land creature has no share here
@@ -725,6 +730,12 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         asked = players if link.each_player else 1
         number = (link.amount or 1) * link.mode_times
         count = asked * min(float(number), there / players)
+    elif link.per_opponent and sides == ("theirs",):
+        # one target of each opponent's ("for each opponent, exile up to one
+        # target permanent that player controls" — King Solomon's Frogs)
+        players = board.players("theirs")
+        one = there / players
+        count = players * min(1.0 - math.exp(-one * takes), one * takes)
     elif link.random_target:
         # a target chosen at random (Goblin Test Pilot): one of the creatures
         # on every side, and the players where "any target" lets one be
@@ -807,7 +818,10 @@ Stays = Literal["creature", "other", ""]
 
 def stays_as(card: dict) -> Stays:
     """What ``card`` is on the battlefield, by its front face's type line: a
-    creature dies sooner than an artifact or an enchantment does."""
+    creature dies sooner than an artifact or an enchantment does. Stated
+    simplifications: a planeswalker takes the other permanents' table (no
+    planeswalker curve is measured), and a back face reached by transforming
+    is read as its front."""
     front = str(card.get("type_line") or "").partition("//")[0]
     return "creature" if "Creature" in front.partition("—")[0] else "other"
 
@@ -921,6 +935,7 @@ def uses(
     board: Board,
     side: Side | None = None,
     stays: Stays = "",
+    made: float | None = None,
 ) -> float:
     """How many times ``link`` is expected to go off in a game
     (:func:`times`): a delayed link as often as the ability that makes it
@@ -984,6 +999,10 @@ def uses(
         count = min(count, supply / link.sacrifices)
     for kind, each in link.spends:
         count = min(count, board.supply(kind, left) / each)
+    if made is not None and link.watched_made:
+        # it waits for creatures of a type the card's own tokens have: no
+        # more often than the card makes them
+        count = min(count, made)
     if side is not None:
         count *= _turns(link, board, side)
     return count
@@ -1053,6 +1072,7 @@ def link_impact(
     board: Board,
     side: Side,
     stays: Stays = "",
+    made: float | None = None,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
@@ -1060,7 +1080,7 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`)."""
-    count = uses(link, mana_value, board, side, stays)
+    count = uses(link, mana_value, board, side, stays, made)
     if count <= 0:
         return 0.0
     if link.whose == "self":
@@ -1137,7 +1157,8 @@ def counted_links(
 def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
     paid for (:func:`cast_value`)."""
-    return link_impact(link, cast_value(card, link), board, side, stays_as(card))
+    made = bodies(card, board) if link.watched_made else None
+    return link_impact(link, cast_value(card, link), board, side, stays_as(card), made)
 
 
 def impact(

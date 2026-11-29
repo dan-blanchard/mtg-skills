@@ -3025,16 +3025,39 @@ def stated_limits(description: str) -> dict[str, frozenset[str]]:
     decides whether the typed ability carries each one."""
     if description.startswith("CR "):
         return {}  # phase's own keyword ability, typed from the rules
+    out: dict[str, set[str]] = {}
+    for _verbs, limits in sentence_limits(description):
+        for kind, verbs in limits.items():
+            out.setdefault(kind, set()).update(verbs)
+    return {kind: frozenset(verbs) for kind, verbs in out.items() if verbs}
+
+
+def _verbs_in(text: str) -> frozenset[str]:
+    return frozenset(verb for verb, vrx in _LIMITED_VERBS.items() if vrx.search(text))
+
+
+def sentence_limits(
+    description: str,
+) -> tuple[tuple[frozenset[str], dict[str, frozenset[str]]], ...]:
+    """Each sentence of an ability's text (as :func:`stated_limits` reads it),
+    in order: the instruction verbs it holds, and each kind of limit it states
+    with the verbs that limit governs. The recovery stage lays the ability's
+    instructions over the sentences in order, so a fallback's condition ("If
+    that player can't, … then sacrifice Doom Foretold") lands on the
+    instruction its own sentence holds, not on the one before it."""
+    if description.startswith("CR "):
+        return ()  # phase's own keyword ability, typed from the rules
     text = _REMINDER_RX.sub("", _unquoted(description))
     cost, colon, body = text.partition(": ")
     if colon and "." not in cost:
         text = body
     text = _REPLACEMENT_SENTENCE_RX.sub("", text)
-    out: dict[str, set[str]] = {}
     sentences = re.split(r"(?<=[.;])\s+", text)
     if _CONDITIONED_PLAYER_RX.search(text):
         sentences = [text]
+    out = []
     for sentence in sentences:
+        limits: dict[str, frozenset[str]] = {}
         for kind, rx in _LIMIT_RXS.items():
             if kind == "combat state" and _COMBAT_RELATION_RX.search(sentence):
                 continue
@@ -3047,11 +3070,11 @@ def stated_limits(description: str) -> dict[str, frozenset[str]]:
                 # the verbs the condition governs, not the ones it tests ("If a
                 # player is dealt damage this way, they discard a card" —
                 # Sonic Shrieker: a discard)
-                governed = _CONDITION_CLAUSE_RX.sub(" ", sentence)
-                out.setdefault(kind, set()).update(
-                    verb for verb, vrx in _LIMITED_VERBS.items() if vrx.search(governed)
-                )
-    return {kind: frozenset(verbs) for kind, verbs in out.items() if verbs}
+                governed = _verbs_in(_CONDITION_CLAUSE_RX.sub(" ", sentence))
+                if governed:
+                    limits[kind] = governed
+        out.append((_verbs_in(sentence), limits))
+    return tuple(out)
 
 
 #: A replacement that exiles what would die ("If a creature dealt damage by
@@ -3109,3 +3132,65 @@ def parked_limit(description: str) -> bool:
     words what the typed nodes do ("X can't be 0"; "A creature dealt damage
     this way can't block")."""
     return bool(_PARKED_LIMIT_RX.search(description))
+
+
+#: "target permanent you both own and control" (Obelisk of Undoing).
+_YOUR_OWN_TARGET_RX = re.compile(
+    r"\btarget [^.;]*?\byou (?:both own and )?control\b", re.IGNORECASE
+)
+#: "Each player chooses three nonland permanents they control" (Fall of the
+#: First Civilization).
+_EACH_CHOOSES_RX = re.compile(
+    r"\beach player chooses (a|an|one|two|three|four|five|\d+)\b", re.IGNORECASE
+)
+_NUMBER_WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+#: A bare object phrase phase parks after a typed sacrifice ("Each opponent
+#: sacrifices an artifact creature and a nonartifact creature of their choice"
+#: — Perilous Predicament: "a nonartifact creature of their choice").
+_ANOTHER_CREATURE_RX = re.compile(
+    r"^\s*(?:an?|another)\s+(?:\w+\s+)?creature\b", re.IGNORECASE
+)
+
+
+def names_your_own_target(description: str) -> bool:
+    """Whether an ability's text targets a permanent you control ("Return
+    target permanent you both own and control to your hand")."""
+    return bool(_YOUR_OWN_TARGET_RX.search(_unquoted(description)))
+
+
+def each_player_keeps(description: str) -> int | None:
+    """How many permanents each player chooses to keep where the text has each
+    player choose some ("Each player chooses three nonland permanents they
+    control. Destroy all other nonland permanents": 3), or ``None``."""
+    m = _EACH_CHOOSES_RX.search(_unquoted(description))
+    if m is None:
+        return None
+    word = m.group(1).lower()
+    return int(word) if word.isdigit() else _NUMBER_WORDS[word]
+
+
+def another_creature(description: str) -> bool:
+    """Whether a parked clause is a bare "a … creature" object phrase."""
+    return bool(_ANOTHER_CREATURE_RX.search(description))
+
+
+_ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
+_CHAPTER_LINE_RX = re.compile(r"^((?:[IVX]+)(?:,\s*[IVX]+)*)\s+—\s+(.*)$")
+_CHAPTER_DESCRIPTION_RX = re.compile(r"^Chapter (\d+)$")
+
+
+def saga_chapter_text(description: str, oracle: str) -> str:
+    """The text of a Saga chapter whose trigger phase describes only as
+    "Chapter N": that chapter's line of the face's printed text (CR 714.2b:
+    "{rN}—[Effect]", the chapter's roman numeral before its effect), else
+    ``description``."""
+    m = _CHAPTER_DESCRIPTION_RX.match(description.strip())
+    if m is None or not oracle:
+        return description
+    n = int(m.group(1))
+    numeral = _ROMAN[n - 1] if 0 < n <= len(_ROMAN) else ""
+    for line in oracle.splitlines():
+        found = _CHAPTER_LINE_RX.match(line.strip())
+        if found and numeral in [p.strip() for p in found.group(1).split(",")]:
+            return found.group(2)
+    return description

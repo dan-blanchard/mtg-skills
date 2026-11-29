@@ -45,6 +45,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_decided_by_another,
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
+    effect_owner_targets_per_opponent,
     effect_target_count,
     effect_wrapper_field,
     exiles_until_host_leaves,
@@ -812,6 +813,10 @@ class DeathLink:
     #: nontoken creature you control dies" — Judith, the Scourge Diva:
     #: ``("NonToken",)``): the trigger goes off on that share of the events.
     watched: tuple[str, ...] = ()
+    #: Whether the trigger waits for creatures of a type the card's own tokens
+    #: have (:func:`_watched_tokens`): it goes off no more often than the card
+    #: makes them (``impact.bodies``).
+    watched_made: bool = False
     #: For a trigger the card's own combat sets off, what it waits for
     #: (:data:`COMBAT_EVENTS`): an attack, a block, being blocked, being
     #: exerted, combat damage to a player or to a creature. ``""`` otherwise.
@@ -832,6 +837,10 @@ class DeathLink:
     #: ("choose one at random" — Umaro, Raging Yeti: three modes), how many
     #: modes it is one of: a use comes that share of the time. 0 otherwise.
     random_modes: int = 0
+    #: Whether it takes one target of each opponent ("for each opponent, exile
+    #: up to one target permanent that player controls" — King Solomon's Frogs:
+    #: ``reads.effect_owner_targets_per_opponent``).
+    per_opponent: bool = False
     #: Whether its damage is divided among its targets ("2 damage divided as
     #: you choose among one or two targets" — Arc Mage; CR 601.2d).
     divided: bool = False
@@ -904,6 +913,7 @@ def _death_link(
     active_player: bool = False,
     random_target: str = "",
     divided: bool = False,
+    per_opponent: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -938,6 +948,7 @@ def _death_link(
         active_player=active_player,
         random_target=random_target,
         divided=divided,
+        per_opponent=per_opponent,
     )
 
 
@@ -962,6 +973,11 @@ def _narrowing_token(prop: object) -> str:
     number = getattr(getattr(prop, "value", None), "value", None)
     if number is None:
         number = getattr(getattr(prop, "count", None), "value", None)
+    plain = getattr(prop, "count", None)
+    if number is None and isinstance(plain, int):
+        # a plain count ("that's one or more colors" — Ugin, the Spirit Dragon:
+        # ``ColorCount{GE, count: 1}``)
+        number = plain
     if isinstance(comparator, str) and not isinstance(number, int):
         # a comparison with the X the player picks ("Destroy target creature
         # with mana value X" — Disembowel): ``Cmc:EQ:X``; with a number
@@ -1489,11 +1505,33 @@ def _link(
             or _it_side(unit, node, target)
             or _side(side, "either")
         )
+    per_opponent = (
+        root is not None
+        and reach == "one"
+        and effect_owner_targets_per_opponent(root, node)
+    )
+    if per_opponent and whose == "either":
+        whose = "theirs"  # each target "that player controls", an opponent
     if whose == "either" and _fights_the_card(target):
         # the creatures in combat with the card ("all creatures blocked by
         # this creature" — Wall of Nets) are another player's (CR 509.1a: the
         # defending player's creatures block the creatures attacking them)
         whose = "theirs"
+    if whose == "either" and _the_damaged_players(unit, target):
+        # "Whenever ~ deals combat damage to a player, choose target creature
+        # that player controls. The player sacrifices that creature" (Ashling,
+        # the Extinguisher): the player it damaged is the one it attacked, an
+        # opponent (CR 506.2, 508.1b)
+        whose = "theirs"
+    if (
+        whose == "either"
+        and unit is not None
+        and tag_of(target) in _EVENT_OBJECTS
+        and tag_of(_watched(unit)) == "AttachedTo"
+    ):
+        # "Whenever equipped creature is dealt damage, destroy it" (Hot Soup):
+        # the creature the Equipment or Aura is on (``host_side``)
+        whose = host_side(tree, _watched(unit)) or whose
     decided = (
         (
             role == "effect"
@@ -1605,6 +1643,19 @@ def _link(
         divided=root is not None
         and route == "damage"
         and tag_of(effect_wrapper_field(root, node, "distribute")) == "Damage",
+        per_opponent=per_opponent,
+    )
+
+
+def _the_damaged_players(unit: AbilityUnit | None, target: object) -> bool:
+    """Whether a filter names the permanents of the player a trigger of the
+    card's own combat damage to a player damaged (``TriggeringPlayer``)."""
+    return (
+        unit is not None
+        and unit.origin == "trigger"
+        and filter_controller(target) == "TriggeringPlayer"
+        and combat_damage_to(unit) == "player"
+        and tag_of(_watched(unit)) in (None, "SelfRef", "AttachedTo")
     )
 
 
@@ -1759,16 +1810,55 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
         for holder in (root, head)
         if holder is not None
     )
+    rider = tag_of(getattr(root, "condition", None)) in _COST_RIDERS
+    if (
+        outer
+        and not tag
+        and rider
+        and head is None  # a spell's or an ability's, not a trigger's "if"
+        and getattr(root, "effect", None) is not node
+    ):
+        # "If the {1}{B} cost was paid, an opponent draws a card. Exile target
+        # creature or planeswalker" (Baleful Mastery): how the spell was paid
+        # is a rider of its first instruction (as ``reads.effect_conditional``
+        # reads a kicker's, CR 118.9)
+        return False
+    if (
+        outer
+        and not tag
+        and all(
+            _holds_when_cast(getattr(holder, "condition", None))
+            for holder in (root, head)
+            if holder is not None
+            and isinstance(getattr(holder, "condition", None), TypedMirrorNode)
+        )
+    ):
+        return False
     if outer or not tag:
         return True
     if tag == "TargetMatchesFilter" and _target_check(root, node) is not None:
         return False  # read as a narrowing of the target (``_target_check``)
     if tag == "WhenYouDo":
         before = _wrapper_before(root, node)
-        return before is None or getattr(before, "optional", False) is True
+        # a "when you do" after an instruction under a condition of its own
+        # ("Then if it has three or more doom counters on it, sacrifice it.
+        # When you do, it deals 6 damage to each creature" — Lavabrink
+        # Floodgates) holds only when that one does
+        return (
+            before is None
+            or getattr(before, "optional", False) is True
+            or isinstance(getattr(before, "condition", None), TypedMirrorNode)
+        )
     if tag.endswith("Instead") and unit is not None:
         return sum(tag_of(c.node) == tag_of(node) for c in unit.effects) > 1
     return True
+
+
+#: The conditions on a spell's first wrapper that say how it was paid for: an
+#: alternative cost (CR 118.9) or an additional one (a kicker).
+_COST_RIDERS: frozenset[str] = frozenset(
+    {"AlternativeManaCostPaid", "AdditionalCostPaid"}
+)
 
 
 def _wrapper_before(root: object, node: object) -> object | None:
@@ -2552,17 +2642,23 @@ def _recovered_link(
         if first is not None and _word_type(first) != "Creature":
             return None
     edict = mass and route == "sacrifice"
+    chosen = _an_opponent_chose(unit, cnode.node)
     if route == "sacrifice":
         whose = _side(cnode.scope, "either")
-    elif cnode.scope == "opponents" or _an_opponent_chose(unit, cnode.node):
+    elif cnode.scope == "opponents" or chosen:
         whose = "theirs"
     else:
         whose = "either"
+    # "Target opponent chooses any number of creatures they control … destroy
+    # each of the chosen creatures that didn't attack" (Oracle en-Vec): the
+    # opponent picks which of theirs it reaches, no sweep, and may pick none
+    picked = mass and not edict and chosen
     return _death_link(
         tree,
         route,
         whose=whose,
-        reach="all" if mass and not edict else "one",
+        certain=not picked,
+        reach="all" if mass and not edict and not picked else "one",
         role=role,
         delivery=delivery,
         repeatable=repeatable,
@@ -3344,12 +3440,20 @@ def _restriction_blockers(node: object) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _watched_tokens(watched: object) -> tuple[str, ...] | None:
+def _watched_tokens(
+    watched: object, tree: ConceptTree | None = None
+) -> tuple[str, ...] | None:
     """What a death or sacrifice trigger's watched permanent has to be, as
     narrowing tokens (``DeathLink.watched``: "a nontoken creature you
     control" — Judith, the Scourge Diva: ``("NonToken",)``; "a permanent" —
     Mayhem Devil: ``()``), or ``None`` where the filter names what no token
-    says: a type other than creature or permanent, an attached object."""
+    says: a type other than creature or permanent, an attached object, or a
+    creature type. A creature type is no share of the board: a deck that runs
+    the card runs its tribe. Where the card makes tokens of that type
+    ("Whenever an Elemental you control dies" — Omnath, Locus of Rage, which
+    makes 5/5 Elementals) the type is dropped and the trigger counted at most
+    once for each such token the card makes (``watched_made``); any other
+    creature type it waits for counts once."""
     if tag_of(watched) != "Typed":
         return None
     if set(filter_predicates(watched)) & (_NOT_NARROWING - {"Another", "Owned"}):
@@ -3362,7 +3466,44 @@ def _watched_tokens(watched: object) -> tuple[str, ...] | None:
     ):
         return None
     tokens = _narrowing(watched)
-    return None if any(t.startswith("Type:") for t in tokens) else tokens
+    if any(t.startswith("Type:") for t in tokens):
+        return None
+    kinds = {
+        name
+        for t in tokens
+        if t.startswith(("Subtype:", "IsChosenCreatureType"))
+        for name in t.partition(":")[2].split("|")
+    }
+    if kinds:
+        if tree is None or not kinds <= _made_subtypes(tree):
+            return None
+        tokens = tuple(t for t in tokens if not t.startswith("Subtype:"))
+    return tokens
+
+
+def _made_subtypes(tree: ConceptTree) -> frozenset[str]:
+    """The subtypes of the creature tokens the card's own abilities make."""
+    return memo_on(
+        tree,
+        "_xw_made_subtypes",
+        lambda t: frozenset(
+            word
+            for unit in t.units
+            for c in unit.effects
+            if tag_of(c.node) == "Token" and "Creature" in list_field(c.node, "types")
+            for word in list_field(c.node, "types")
+            if isinstance(word, str) and word != "Creature"
+        ),
+    )
+
+
+def _watches_its_tokens(tree: ConceptTree, watched: object) -> bool:
+    """Whether a watched filter names a creature type the card's own tokens
+    have (:func:`_watched_tokens`)."""
+    return (
+        any(t.startswith("Subtype:") for t in _narrowing(watched))
+        and _watched_tokens(watched, tree) is not None
+    )
 
 
 def combat_damage_to(unit: AbilityUnit) -> str | None:
@@ -3451,7 +3592,7 @@ def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         return (f"the step {step}",)
     if _combat_event(tree, unit):
         other = _combatant(unit)
-        if other is not None and _watched_tokens(other) is None:
+        if other is not None and _watched_tokens(other, tree) is None:
             return ("a combatant the rate does not read",)
         return ()
     if (
@@ -3466,7 +3607,7 @@ def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         return ("an enchanted or equipped object's event",)
     if tag_of(watched) in (None, "SelfRef") or _plain_creatures(watched):
         return ()
-    if event in ("dies", "sacrificed") and _watched_tokens(watched) is not None:
+    if event in ("dies", "sacrificed") and _watched_tokens(watched, tree) is not None:
         return ()
     return ("a watched object the rate does not read",)
 
@@ -3500,25 +3641,27 @@ def _harms_its_card(unit: AbilityUnit) -> bool:
 
 
 def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
-    """A condition anywhere in the ability or on its trigger, and a payment
-    another player decides."""
-    out = []
-    node = unit.node
-    own = getattr(node, "condition", None)
-    checks_its_target = (
+    """A condition on the ability or its trigger itself (an intervening "if",
+    CR 603.4). A condition on one instruction is that instruction's link's
+    (``DeathLink.conditional``), and so is a payment another player decides
+    (``certain``): "If they do, you create a Walker token" (Gisa's Favorite
+    Shovel) holds back the token, not the sacrifice before it."""
+    own = getattr(unit.node, "condition", None)
+    if not isinstance(own, TypedMirrorNode) or _holds_when_cast(own):
+        return ()
+    if (
         tag_of(own) == "TargetMatchesFilter"
-        and _target_check(node, getattr(node, "effect", None)) is not None
-    )
-    if (isinstance(own, TypedMirrorNode) and not checks_its_target) or any(
-        _conditional(node, c.node, unit) for c in unit.effects
+        and _target_check(unit.node, getattr(unit.node, "effect", None)) is not None
     ):
-        out.append("a condition")
-    if any(
-        isinstance(getattr(n, "unless_pay", None), TypedMirrorNode)
-        for n in iter_typed_nodes(node)
-    ):
-        out.append("an opponent's choice")
-    return tuple(out)
+        return ()
+    return ("a condition",)
+
+
+def _holds_when_cast(condition: object) -> bool:
+    """Whether a condition holds whenever the card is cast, as the number
+    takes every card to be ("When ~ enters, if you cast it" — King Solomon's
+    Frogs: phase's ``WasCast``)."""
+    return tag_of(condition) == "WasCast"
 
 
 def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
@@ -3538,12 +3681,9 @@ def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
     words += _condition_blockers(unit)
     if _harms_its_card(unit):
         words.append("it harms its own card")
-    words += [
-        f"the text states {kind}"
-        for c in unit.effects
-        for kind in c.unread
-        if kind not in ("a replacement", "one player")
-    ]
+    # a limit on the whole ability (a parked "Activate no more times each
+    # turn …"); every other mark is its instruction's (``_with_unread``)
+    words += ["the text states a limit" for c in unit.effects if "a limit" in c.unread]
     return tuple(dict.fromkeys(words))
 
 
@@ -3576,12 +3716,14 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         if other is not None:
             # "blocks or becomes blocked by a Vampire" (Wooden Stake): what the
             # other creature has to be
-            out["watched"] = _watched_tokens(other) or ()
+            out["watched"] = _watched_tokens(other, tree) or ()
     watched = _itself_or(_watched(unit))
     if unit.trigger_event in ("dies", "sacrificed") and tag_of(watched) == "Typed":
-        tokens = _watched_tokens(watched)
+        tokens = _watched_tokens(watched, tree)
         if tokens:
             out["watched"] = tokens
+        if _watches_its_tokens(tree, watched):
+            out["watched_made"] = True
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     return out
@@ -3793,8 +3935,19 @@ def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     (:data:`_UNREAD_NARROWINGS`). The ability's words for them are its
     ``unpriced`` (:func:`_ability_blockers`)."""
     tokens = {_UNREAD_NARROWINGS[w] for w in unread if w in _UNREAD_NARROWINGS}
+    keeps = next(
+        (int(w.split()[1]) for w in unread if w.startswith("keeps ")), link.keeps
+    )
+    words = tuple(
+        f"the text states {w}"
+        for w in unread
+        if w in _UNREAD_NARROWINGS or w == "a condition"
+    )
+    if "yours" in unread and link.whose == "either":
+        link = replace(link, whose="yours")
     return replace(
-        link,
+        _with_unpriced(link, words),
+        keeps=keeps,
         conditional=link.conditional or "a condition" in unread,
         narrowed=tuple(sorted({*link.narrowed, *tokens})),
         one_player=link.one_player or ("one player" in unread and link.reach == "all"),
@@ -3819,7 +3972,13 @@ def _creatures_sacrificed(cost: object) -> int:
             and not _noncreature_arms(target)
         ):
             count = getattr(leaf, "count", 1)
-            total += count if isinstance(count, int) else 1
+            if not isinstance(count, int):
+                count = 1
+            elif count >= _UNBOUNDED_COUNT:
+                # "Sacrifice X creatures" (Krav, the Unredeemed): phase's
+                # largest u32 for the X, read as ``costs.X_COST_VALUE``
+                count = int(X_COST_VALUE)
+            total += count
     return total
 
 
@@ -3949,6 +4108,11 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                     link = None
                 if link is not None and cnode.unread:
                     link = _with_unread(link, cnode.unread)
+                if link is not None and "also a creature" in cnode.unread:
+                    # the parked second object of the sacrifice ("and a
+                    # nonartifact creature of their choice" — Perilous
+                    # Predicament), read as any creature
+                    links.append(replace(link, types=("Creature",), narrowed=()))
                 made = _next_made(tree, node, made, unit=unit)
                 node_links: list[DeathLink] = []
                 again = tag_of(getattr(node, "target", None)) in _IT
