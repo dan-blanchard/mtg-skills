@@ -13,6 +13,7 @@ from mtg_utils._analysis.links.deaths import (
     DeathLink,
     DeathWait,
     card_death_links,
+    card_leave_links,
     feeds,
 )
 from mtg_utils._analysis.links.impact import COMMANDER, impact
@@ -132,13 +133,22 @@ def _death_rung(
     return 1 if link.route == "legend" else 0
 
 
+def _links_for(waits: Sequence[DeathWait], card: dict) -> tuple[DeathLink, ...]:
+    """The links a set of waits is read against: every leave link where one
+    watches a permanent leaving (a blink and a bounce feed it), else the death
+    links."""
+    if any(wait.event == "leaves" for wait in waits):
+        return card_leave_links(card)
+    return card_death_links(card)
+
+
 def _death_places(
     waits: Sequence[DeathWait], card: dict
 ) -> list[tuple[int, DeathLink, DeathWait]]:
     own_types = _type_words(card)
     return [
         (rung, link, wait)
-        for link in card_death_links(card)
+        for link in _links_for(waits, card)
         for wait in waits
         if (rung := _death_rung(link, wait, own_types)) is not None
     ]
@@ -196,7 +206,8 @@ def death_impact(
                     card,
                     COMMANDER,
                     side,
-                    dies=True,
+                    dies=wait.event != "leaves",
+                    blinks=wait.event == "leaves",
                     accepts=lambda link, wait=wait: feeds(link, wait),
                 )[0]
                 for side in sides

@@ -622,7 +622,7 @@ class DeathWait:
     """One trigger of a card that waits for a creature dying or being sacrificed."""
 
     card: str
-    event: str  # dies | sacrificed | exploited
+    event: str  # dies | sacrificed | exploited | leaves (unit_leave_waits)
     whose: str  # self | yours | theirs | any
     another: bool
     types: tuple[str, ...]
@@ -1555,6 +1555,29 @@ def unit_death_waits(tree: ConceptTree, unit: AbilityUnit) -> list[DeathWait]:
     return waits
 
 
+def unit_leave_waits(tree: ConceptTree, unit: AbilityUnit) -> list[DeathWait]:
+    """The wait of a trigger on a permanent leaving the battlefield for any
+    zone (CR 603.6c; phase's ``LeavesBattlefield``), as a wait whose event is
+    ``leaves``: every leave link of a matching type feeds it, a blink and a
+    bounce as much as a death. Empty for any other unit; a "dies" trigger is
+    :func:`unit_death_waits`'."""
+    if unit.origin != "trigger" or unit.trigger_event != "leaves":
+        return []
+    valid = getattr(unit.node, "valid_card", None)
+    return [
+        DeathWait(
+            tree.name,
+            "leaves",
+            *_wait_scope(tree, valid, unit),
+            subtypes=filter_subtypes(valid),
+            tokens=_watches_tokens(valid),
+            narrowed=tuple(
+                sorted(set(filter_predicates(valid)) - _READ_WAIT_PREDICATES)
+            ),
+        )
+    ]
+
+
 def death_waits(tree: ConceptTree) -> list[DeathWait]:
     """Every trigger of the card that waits for a creature dying, or for a
     sacrifice (:func:`unit_death_waits`)."""
@@ -1617,6 +1640,15 @@ def _wait_scope(
     return (wide.pop() if wide else "self"), another, tuple(dict.fromkeys(types))
 
 
+def _types_meet(link: DeathLink, wait: DeathWait) -> bool:
+    """Whether the permanent a link moves can be one a "leaves" wait watches:
+    either names any permanent or none, or they share a type."""
+    if not link.types or not wait.types:
+        return True
+    named = {*link.types, *wait.types}
+    return "Permanent" in named or bool(set(link.types) & set(wait.types))
+
+
 def feeds(link: DeathLink, wait: DeathWait) -> bool:
     """Can this link make the creature that wait watches die? ``yours`` /
     ``theirs`` are read from one player's seat: the card with the link and the
@@ -1625,6 +1657,8 @@ def feeds(link: DeathLink, wait: DeathWait) -> bool:
         # A sacrifice is its own act, its controller moving the permanent (CR
         # 701.21a); destruction comes only from a "destroy" effect or the
         # lethal-damage and deathtouch state-based actions (CR 701.8b).
+        return False
+    if wait.event == "leaves" and not _types_meet(link, wait):
         return False
     if link.tokens_only and (wait.tokens is False or wait.whose == "self"):
         # Only a token the card made dies: no nontoken creature, and never the

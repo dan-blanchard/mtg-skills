@@ -788,6 +788,7 @@ _DEATH_NOUNS = {
     "dies": "dying",
     "sacrificed": "being sacrificed",
     "exploited": "being exploited",
+    "leaves": "leaving the battlefield",
 }
 
 
@@ -935,7 +936,9 @@ def _event_need(
         watched = [
             w for w in waits if not w.types or {"Creature", "Permanent"} & set(w.types)
         ]
-        if watched and event != "leaves":
+        if watched:
+            # A "leaves the battlefield" trigger is read off the same links,
+            # the wider slice of them (``unit_leave_waits``).
             return _death_need(event, watched, desc)
         keys = set(_EVENT_MAKER_KEYS[event])
         if "Token" in preds:

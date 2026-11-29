@@ -1153,3 +1153,26 @@ def test_a_death_needs_page_is_one_list_in_impact_order():
     ((_label, depth, _spec),) = need_avenues([need], deck, pool)
     ((_label, empty_depth, _spec),) = need_avenues([need], [test_card("Murder")], pool)
     assert depth == empty_depth - 1
+
+
+def test_a_leaves_trigger_is_fed_by_every_way_a_creature_leaves():
+    """Vela the Night-Clad: "Whenever Vela or another creature you control
+    leaves the battlefield". A blink and a bounce feed it as a sacrifice does
+    (Dan, 2026-11-28: a blink "should count for abilities that are triggered
+    on permanents leaving the battlefield"), and a blink each turn counts for
+    more than a blink once."""
+    need = _need("Vela the Night-Clad", "creatures that leaves")
+    assert need.impact is not None
+    closet = need.impact(test_card("Conjurer's Closet"))
+    once = need.impact(test_card("Cloudshift"))
+    assert closet > once > 0
+    assert need.impact(test_card("Viscera Seer")) > once
+    assert need.impact(test_card("Unsummon")) > 0
+    assert need.impact(test_card("Giant Growth")) == 0
+
+
+def test_a_blink_feeds_no_dies_trigger():
+    need = _need("Meren of Clan Nel Toth", "creatures that dies")
+    assert need.impact is not None
+    assert need.impact(test_card("Cloudshift")) == 0
+    assert need.impact(test_card("Conjurer's Closet")) == 0

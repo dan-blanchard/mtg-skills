@@ -250,11 +250,13 @@ def counted_links(
     card: dict,
     *,
     dies: bool = False,
+    blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
 ) -> list[DeathLink]:
     """The card's links the number counts: those that name a creature and
-    leave it off the battlefield (no blink, no token of the card's own). With
-    ``dies``, only links that put the creature into a graveyard (CR 700.4);
+    leave it off the battlefield (no blink unless ``blinks``: a blink is no
+    removal and is a leave; no token of the card's own). With ``dies``, only
+    links that put the creature into a graveyard (CR 700.4);
     with ``accepts``, only links it admits. A modal spell whose every mode is
     counted does one of them whichever mode is chosen (Fire Magic's three
     sizes of damage), so its links lose their mode share."""
@@ -262,7 +264,7 @@ def counted_links(
         link
         for link in card_leave_links(card)
         if link.creature
-        and link.back != "blink"
+        and (blinks or link.back != "blink")
         and not link.tokens_only
         and not (dies and link.to != "graveyard")
         and (accepts is None or accepts(link))
@@ -279,6 +281,7 @@ def impact(
     side: Side,
     *,
     dies: bool = False,
+    blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and the link that gives it:
@@ -288,7 +291,7 @@ def impact(
     trigger: a sacrifice trigger counts no destroy."""
     mana_value = float(card.get("cmc") or 0)
     best: tuple[float, DeathLink | None] = (0.0, None)
-    for link in counted_links(card, dies=dies, accepts=accepts):
+    for link in counted_links(card, dies=dies, blinks=blinks, accepts=accepts):
         got = link_impact(link, mana_value, board, side)
         if got > best[0]:
             best = (got, link)
