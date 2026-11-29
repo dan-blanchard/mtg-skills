@@ -33,10 +33,19 @@ phase-rs issue.
   Commander, a commander's toughness statics, the Competitive Brawl slot rule, how
   narrow a filter is, the board-wipe row at a line of two creatures):
   splitting the `conditional` flag into real conditions and filters (Fatal Push's
-  mana-value clause is typed as a condition); a board for each other format, so the removal row can
-  switch there (limited's is measured, and on it 819 of today's cards fall under the
-  line; Brawl's waits on `impact/e16-commander-boards.md`); the lanes as labels with
-  their hand code deleted (the sacrifice-outlet lane first); mana.
+  mana-value clause is typed as a condition); the lanes as labels with
+  their hand code deleted (the sacrifice-outlet lane first, then edicts, removal, wipes,
+  blink); the mana number and the ramp row (net mana, not lands, main-phase mana); the
+  other rows in events. Done since: a board and row lines for each format with one, and
+  the removal row as a floor in events.
+- **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
+  `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
+  two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,
+  and a counterspell, an Aura that neutralizes a creature in place and removal of a permanent
+  that is no creature each count one removal until they have numbers. Brawl's board is 216
+  engine games between nine of twenty ladder lists with a weak pilot. Five limited cards with
+  a removal link measure as removing nothing (three conditions, a narrow filter, a two-faced
+  card): faults of the read no line separates. Competitive Brawl has no role rows, so no floor.
 - **Competitive Brawl: an add that needs a free slot replaces the least-run card, for
   now** (Dan, 2026-11-28; shipped, the yardstick's fifth run: +0.43 ± 0.43 points with
   the lists read, from -0.27). Once the lane and signal
