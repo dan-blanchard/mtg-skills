@@ -16,10 +16,19 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import ROUTES, DeathLink, card_leave_links
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_can_name_creature,
+    filter_controller,
+    iter_static_defs,
+    list_field,
+    static_affected,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
 
 #: Whose permanent an event is about, as a wait asks: an opponent's or yours.
 Side = str  # "theirs" | "yours"
@@ -118,6 +127,50 @@ COMMANDER = Board(
 
 #: The measured boards by name (``Format.board``).
 BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, COMMANDER)}
+
+
+def board_under(card: dict, board: Board) -> Board | None:
+    """``board`` as the card's own statics leave opposing creatures, or
+    ``None`` when none changes them: a base toughness set to a number
+    ("Creatures your opponents control have base toughness 1" — Maha, Its
+    Feathers Night) makes every creature that small, and a fixed -N toughness
+    (Elesh Norn, Grand Cenobite's -2/-2) kills the creatures it is big enough
+    for and leaves the rest that much smaller. A static on your own creatures
+    only, or one counted off the board, changes nothing here."""
+    table = board.toughness_at_most
+    creatures = board.creatures
+    changed = False
+    for tree in trees_for(dict(card)):
+        for unit in tree.units:
+            if unit.origin != "static":
+                continue
+            for sdef in iter_static_defs(unit.node):
+                affected = static_affected(sdef, unit)
+                if filter_controller(affected, unit) == "You" or not (
+                    filter_can_name_creature(affected, self_is_creature=False)
+                ):
+                    continue
+                for mod in list_field(sdef, "modifications"):
+                    value = getattr(mod, "value", None)
+                    if not isinstance(value, int):
+                        continue
+                    if tag_of(mod) == "SetToughness":
+                        table = tuple(float(n >= value) for n in range(len(table)))
+                        changed = True
+                    elif tag_of(mod) == "AddToughness" and value < 0:
+                        lost = min(-value, len(table) - 1)
+                        left = 1.0 - table[lost]
+                        if left <= 0:
+                            continue
+                        creatures *= left
+                        table = tuple(
+                            (table[min(n + lost, len(table) - 1)] - table[lost]) / left
+                            for n in range(len(table))
+                        )
+                        changed = True
+    if not changed:
+        return None
+    return replace(board, creatures=creatures, toughness_at_most=table)
 
 
 def _big_enough(link: DeathLink, board: Board) -> float:

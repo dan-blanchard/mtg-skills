@@ -1176,3 +1176,30 @@ def test_a_blink_feeds_no_dies_trigger():
     assert need.impact is not None
     assert need.impact(test_card("Cloudshift")) == 0
     assert need.impact(test_card("Conjurer's Closet")) == 0
+
+
+def test_a_commanders_toughness_change_opens_a_need_for_the_kills_it_makes():
+    """Maha, Its Feathers Night: "Creatures your opponents control have base
+    toughness 1". On that board a -1/-1 to each creature kills every opposing
+    creature, where on the plain one it kills the smallest (Dan, 2026-11-28:
+    "Maha plus any permanent toughness reduction on your opponents side also
+    just causes all their creatures to die"). A kill that never depended on
+    toughness gains nothing."""
+    need = _need(
+        "Maha, Its Feathers Night", "kills the commander's toughness change makes"
+    )
+    assert need.impact is not None
+    night = test_card("Night of Souls' Betrayal")
+    charm = test_card("Golgari Charm")
+    assert satisfies(night, need)
+    assert satisfies(charm, need)
+    # a sweep every turn's worth of arrivals against a sweep once
+    assert need.impact(night) > need.impact(charm) > 1
+    for name in ("Doom Blade", "Wrath of God", "Shock"):
+        assert not satisfies(test_card(name), need), name
+
+
+def test_a_commander_that_changes_no_opposing_toughness_opens_no_such_need():
+    for name in ("Meren of Clan Nel Toth", "Mikaeus, the Unhallowed"):
+        labels = {need.label for need in commander_needs([test_card(name)])}
+        assert "kills the commander's toughness change makes" not in labels

@@ -16,8 +16,9 @@ from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     feeds,
 )
-from mtg_utils._analysis.links.impact import COMMANDER, impact
+from mtg_utils._analysis.links.impact import COMMANDER, Board, impact
 from mtg_utils._analysis.links.impact import bodies as made_bodies
+from mtg_utils._analysis.links.labels import ROW_LINE
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import TOKEN_MAKER
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -214,6 +215,24 @@ def death_impact(
             ),
         )
     return best + (made_bodies(card, COMMANDER) if bodies else 0.0)
+
+
+def kills_gained(under: Board, card: dict) -> float:
+    """How many more opposing creatures ``card`` is expected to kill over a
+    Commander game on the board a commander's statics make (``under``,
+    ``links.impact.board_under``) than on the plain one: a -1/-1 sweep kills a
+    quarter of a board, and every creature once Maha, Its Feathers Night has
+    set their toughness to 1."""
+    return (
+        impact(card, under, "theirs", dies=True)[0]
+        - impact(card, COMMANDER, "theirs", dies=True)[0]
+    )
+
+
+def gains_kills(under: Board, card: dict) -> bool:
+    """Whether the commander's statics make ``card`` more likely than not to
+    kill one more creature (``links.labels.ROW_LINE``)."""
+    return round(kills_gained(under, card), 2) >= ROW_LINE
 
 
 #: The mana values a death supplier's cost steps at: cheap, middling, dear.

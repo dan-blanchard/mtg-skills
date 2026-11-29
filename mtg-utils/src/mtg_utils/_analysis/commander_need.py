@@ -68,9 +68,11 @@ parts, re-exported here so every old import path holds: ``need_model`` (the
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+from functools import partial
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links.deaths import unit_death_waits, unit_leave_waits
+from mtg_utils._analysis.links.impact import COMMANDER, board_under
 from mtg_utils._analysis.multipliers import Commander, multiplier_reasons
 from mtg_utils._analysis.signal_base import ident_key
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -195,7 +197,9 @@ from mtg_utils._analysis.need_reads import (  # noqa: F401 — re-exported: the 
     _supports_attackers,
     _takes_from_your_graveyard,
     _typal_payoff,
+    gains_kills,
     grants_all_creature_types,
+    kills_gained,
     typal_payoff_for,
 )
 
@@ -299,6 +303,7 @@ def commander_needs(commanders: Sequence[Mapping]) -> tuple[Need, ...]:
         for need in _payoff_needs(idents, rec.get("name", ""), floor_read=floor_read):
             add(need)
         add(_multiplier_need(rec))
+        add(_board_need(rec))
     # A trigger's refined read stands in for the payoff read of the same
     # ability: Valgavoth's "life loss on opponents' turns" beside the
     # ``lifeloss_matters`` payoff's generic "lifeloss makers", which would admit
@@ -307,6 +312,26 @@ def commander_needs(commanders: Sequence[Mapping]) -> tuple[Need, ...]:
     if "life loss on opponents' turns" in labels:
         out = [need for need in out if need.label != "lifeloss makers"]
     return tuple(out)
+
+
+def _board_need(rec: Mapping) -> Need | None:
+    """The need a commander's own toughness change opens: the cards that kill
+    more of the opponents' creatures on the board its statics make than on
+    the plain one (``links.impact.board_under``), ordered by how many more.
+    Under Maha, Its Feathers Night every opposing creature has toughness 1, so
+    any -1/-1 or 1 damage to each creature is a one-sided sweep (Dan,
+    2026-11-28: "Maha plus any permanent toughness reduction on your
+    opponents side also just causes all their creatures to die")."""
+    under = board_under(dict(rec), COMMANDER)
+    if under is None:
+        return None
+    return Need(
+        "static",
+        "kills the commander's toughness change makes",
+        f"{rec.get('name', '')}'s static changes opposing creatures' toughness",
+        predicate=partial(gains_kills, under),
+        impact=partial(kills_gained, under),
+    )
 
 
 #: The :data:`multipliers.KIND_FAMILY` families a multiplier need counts: a copy
