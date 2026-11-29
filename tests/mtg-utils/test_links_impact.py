@@ -497,11 +497,12 @@ def test_a_loyalty_zero_that_removes_the_walker_counts_once():
 
 
 def test_a_combat_relation_sweep_takes_one_a_use():
-    """Wall of Nets' "exile all creatures blocked by this creature"."""
+    """Wall of Nets' "exile all creatures blocked by this creature": one
+    creature in the share of rounds the card fights (``in_a_state``)."""
     link = next(link for link in counted_links(test_card("Wall of Nets")))
     from mtg_utils._analysis.links.impact import per_use
 
-    assert per_use(link, COMMANDER, "theirs") <= 1.0
+    assert per_use(link, COMMANDER, "theirs") <= COMMANDER.in_a_state
 
 
 def test_a_link_the_whitelist_fails_counts_once():
@@ -536,3 +537,86 @@ def test_all_attacking_creatures_are_one_players():
     aetherize = _theirs("Aetherize", dies=False)
     assert aetherize == pytest.approx(_theirs("Settle the Wreckage", dies=False))
     assert 0.5 < aetherize < COMMANDER.creatures
+
+
+# ── the residue of the reviews: limits priced, overcounts fixed ──────────────
+
+
+def test_priced_limits_make_repeatable_removal_repeat():
+    """King's Assassin ("only during your turn, before attackers are
+    declared") repeats as Royal Assassin does; Grim Lavamancer's graveyard,
+    Vona's life and Tradewind Rider's other creatures are supplies the number
+    caps, not reasons to count once."""
+    assert _theirs("King's Assassin", dies=False) == pytest.approx(
+        _theirs("Royal Assassin", dies=False)
+    )
+    for name in ("Grim Lavamancer", "Vona, Butcher of Magan", "Tradewind Rider"):
+        assert _theirs(name, dies=False) > 2, name
+
+
+def test_a_supply_caps_the_uses():
+    """Vona, Butcher of Magan's 7 life a use: no more than the life you can
+    spare over a game (``Board.spare_life``)."""
+    (link,) = [
+        link
+        for link in counted_links(test_card("Vona, Butcher of Magan"))
+        if link.spends
+    ]
+    assert uses(link, 4, COMMANDER) <= COMMANDER.spare_life / 7
+
+
+def test_each_players_upkeep_goes_off_each_turn_of_a_round():
+    """The Abyss destroys a creature at each player's upkeep: on the
+    opponents' side three a round, against Royal Assassin's one a turn."""
+    (abyss,) = counted_links(test_card("The Abyss"))
+    assert uses(abyss, 4, COMMANDER, "theirs") == pytest.approx(
+        3 * uses(abyss, 4, COMMANDER)
+    )
+    assert uses(abyss, 4, COMMANDER, "yours") == pytest.approx(
+        uses(abyss, 4, COMMANDER)
+    )
+
+
+def test_targets_take_no_more_creatures_than_a_route_can_kill():
+    """Nefashu's "up to five target creatures each get -1/-1": no more than
+    the creatures of toughness 1 there are."""
+    (link,) = counted_links(test_card("Nefashu"))
+    there = COMMANDER.creatures_on("theirs")
+    assert per_use(link, COMMANDER, "theirs") <= there * COMMANDER.killable(1)
+
+
+def test_divided_damage_is_all_to_one_or_a_share_to_each():
+    """Forked Bolt's 2 damage divided among one or two targets (CR 601.2d)
+    takes no more than two creatures of toughness 1, or one of toughness 2."""
+    (link,) = [link for link in counted_links(test_card("Forked Bolt")) if link.divided]
+    there = COMMANDER.creatures_on("theirs")
+    assert per_use(link, COMMANDER, "theirs") <= max(
+        2 * there * COMMANDER.killable(1), 1.0
+    )
+    assert per_use(link, COMMANDER, "theirs") < per_use(
+        replace(link, divided=False), COMMANDER, "theirs"
+    )
+
+
+def test_a_random_target_takes_a_share():
+    """Goblin Test Pilot: "any target chosen at random" — creatures and
+    players alike."""
+    assert _theirs("Goblin Test Pilot", dies=False) < _theirs(
+        "Prodigal Pyromancer", dies=False
+    )
+
+
+def test_a_mark_of_an_unread_limit_counts_once():
+    """Cursed Scroll's "If that card has the chosen name" and Goblin Snowman's
+    "target creature it's blocking", which phase does not type, count once."""
+    for name in ("Cursed Scroll", "Goblin Snowman", "Pentarch Paladin"):
+        assert _theirs(name, dies=False) < 1, name
+
+
+def test_the_board_reads_its_supplies_and_combat_rates():
+    """Stated, each from the board's own shares: two other untapped creatures
+    on fewer than all of your turns; a blocked attack rarer than an attack."""
+    assert 0 < COMMANDER.untapped_others(2) < COMMANDER.untapped_others(1) < 1
+    assert COMMANDER.combat_rate("becomes_blocked") < COMMANDER.attack_rate
+    assert COMMANDER.combat_rate("exerted") == COMMANDER.attack_rate / 2
+    assert COMMANDER.supply("life", 5) == COMMANDER.spare_life

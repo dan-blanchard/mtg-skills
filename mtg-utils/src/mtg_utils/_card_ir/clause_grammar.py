@@ -2898,3 +2898,214 @@ def population_effects(description: str) -> frozenset[str]:
         }:
             out.add(tag)
     return frozenset(out)
+
+
+# ── Limits an ability's text states (the recovery stage's ``mark_unread``) ────
+# A condition or a restriction on what an instruction takes is a limit the
+# impact number has to read before it counts an ability every turn. phase types
+# most of them; these phrases name the ones the recovery stage checks the
+# typed ability for, and marks where no node of it carries one
+# (``ConceptNode.unread``). Each kind's phrase only finds the words; whether
+# the structure carries the limit is the recovery stage's structural test.
+
+#: A condition on whether the instruction happens: "if", "unless", "as long
+#: as", "only if"; a player the ability may choose only under a condition
+#: ("target opponent who has at least two fewer creature cards in their
+#: graveyard" — Keeper of the Dead). "If you do", "if able" and a replacement's
+#: "would … instead" (CR 614.1a) are no such condition.
+_STATED_CONDITION_RX = re.compile(
+    r"\b(?:if|unless|(?<!for )as long as)\b"
+    r"(?!\s+(?:you do|able|a player does|they do)\b)"
+    r"|\btarget (?:opponent|player) who\b"
+    # a reflexive trigger on a number reached ("When its power becomes 20 this
+    # way, it deals 20 damage to any target" — Inferno of the Star Mounts)
+    r"|\bwhen [^,.;]*\bbecomes \d+\b",
+    re.IGNORECASE,
+)
+#: A player chosen only under a condition, whose permanents a later sentence
+#: names ("Choose target opponent who has at least two fewer creature cards in
+#: their graveyard … Destroy target nonblack creature that player controls" —
+#: Keeper of the Dead): the condition governs the whole ability.
+_CONDITIONED_PLAYER_RX = re.compile(
+    r"\btarget (?:opponent|player) who\b", re.IGNORECASE
+)
+#: A replacement's sentence ("If a nontoken creature would die, exile it
+#: instead"; "exile it instead of putting it into your graveyard"): CR
+#: 614.1a, an effect that uses "instead", modifies an event and is no
+#: condition on an instruction.
+_REPLACEMENT_SENTENCE_RX = re.compile(
+    r"\b(?:if|when)\b[^,.;]*\bwould\b[^.]*\.?|\bwould\b[^.]*\binstead\b[^.]*"
+    r"|\binstead of\b[^.]*"
+    # a casting restriction ("Cast this spell only if you were dealt damage
+    # this turn …" — Suffocation), which phase carries on the card's root
+    r"|\bcast this spell only\b[^.]*\.?",
+    re.IGNORECASE,
+)
+#: The creatures in combat with the card: "target creature it's blocking"
+#: (Goblin Snowman), "blocked by this creature", "blocking or blocked by ~".
+_COMBAT_RELATION_RX = re.compile(
+    r"(?<!\w)(?:it's|it is|~ is) blocking\b"
+    r"|\b(?:blocking|blocked by|blocking or blocked by)\s+(?:~|(?:it|this creature)\b)"
+    r"|\bblocked by target\b"
+    r"|\bthat dealt damage to (?:~|(?:it|this creature)\b)",
+    re.IGNORECASE,
+)
+#: A combat state of what the instruction takes: "each creature that blocked
+#: or was blocked this turn" (Heat Stroke).
+_COMBAT_STATE_RX = re.compile(
+    r"\b(?:that|which) (?:blocked|attacked|is (?:attacking|blocking))\b"
+    r"|\b(?:was|were) blocked\b"
+    r"|\b(?:attacking|blocking|blocked|unblocked) creatures?\b",
+    re.IGNORECASE,
+)
+#: A quality chosen as the card entered or as the ability resolved ("target
+#: permanent of the chosen color" — Pentarch Paladin), or a colour word on
+#: the creatures it takes ("red creatures get -1/-1" — Chaos Moon).
+_CHOSEN_QUALITY_RX = re.compile(
+    r"\bof the chosen (?:color|colors|type|creature type|name)\b"
+    r"|\b(?:white|blue|black|red|green) (?:creatures|permanents)\b",
+    re.IGNORECASE,
+)
+_REMINDER_RX = re.compile(r"\([^)]*\)")
+
+
+#: The instruction verbs a sentence that states a limit can govern, each a
+#: family of phase's effects (``recovery.mark_unread`` marks the effects of
+#: the families its sentence names): damage, destroy, exile, a return, a
+#: sacrifice, a -N/-N, a fight, a put into a library.
+_LIMITED_VERBS: dict[str, re.Pattern[str]] = {
+    "damage": re.compile(r"\bdamage\b", re.IGNORECASE),
+    "destroy": re.compile(r"\bdestroys?\b", re.IGNORECASE),
+    "exile": re.compile(r"\bexiles?\b", re.IGNORECASE),
+    "return": re.compile(r"\breturns?\b", re.IGNORECASE),
+    "sacrifice": re.compile(r"\bsacrifices?\b", re.IGNORECASE),
+    "shrink": re.compile(r"\bgets? -|-\d+/-\d+|-X/-X", re.IGNORECASE),
+    "fight": re.compile(r"\bfights?\b", re.IGNORECASE),
+    "library": re.compile(
+        r"\b(?:on (?:top|the bottom) of|into) (?:its|their) owners?'s? librar",
+        re.IGNORECASE,
+    ),
+}
+#: A condition's own clause, up to the first comma ("If that card has the
+#: chosen name,") or the end of its sentence.
+_CONDITION_CLAUSE_RX = re.compile(
+    r"\b(?:if|unless)\b[^,.;]*(?:,|(?=[.;]|$))", re.IGNORECASE
+)
+#: A use that keeps the card tapped through its next untap step ("~ deals 2
+#: damage to any target and doesn't untap during your next untap step" —
+#: Reveka, Wizard Savant; CR 502.3: an effect can keep a permanent from
+#: untapping).
+_UNTAP_LIMIT_RX = re.compile(
+    r"\bdoesn't untap during (?:your|its controller's) next untap step\b",
+    re.IGNORECASE,
+)
+_INSTEAD_RX = re.compile(r"\binstead\b", re.IGNORECASE)
+_LIMIT_RXS: dict[str, re.Pattern[str]] = {
+    "untap": _UNTAP_LIMIT_RX,
+    "condition": _STATED_CONDITION_RX,
+    "combat relation": _COMBAT_RELATION_RX,
+    "combat state": _COMBAT_STATE_RX,
+    "chosen quality": _CHOSEN_QUALITY_RX,
+}
+
+
+def stated_limits(description: str) -> dict[str, frozenset[str]]:
+    """Each kind of limit an ability's own text states, with the instruction
+    verbs (:data:`_LIMITED_VERBS`) of the sentences that state it: quoted
+    abilities, reminder text and a replacement's sentence left out, and its
+    cost before the colon (and nothing for phase's own text of a keyword
+    ability, "CR 702.35a: …", built from the rules). The kinds: ``"untap"``
+    (the use keeps the card tapped through its next untap step),
+    ``"condition"`` (a duration's "for as long as" is none), ``"combat
+    relation"`` (the creatures fighting the card), ``"combat state"``
+    (creatures that blocked or attacked), ``"chosen quality"`` (a chosen colour
+    or type, or a colour word on what it takes). "Destroy target creature. If
+    another creature died this turn, draw a card" (Chain Assassination) states
+    a condition on no verb of the families. Words only: the recovery stage
+    decides whether the typed ability carries each one."""
+    if description.startswith("CR "):
+        return {}  # phase's own keyword ability, typed from the rules
+    text = _REMINDER_RX.sub("", _unquoted(description))
+    cost, colon, body = text.partition(": ")
+    if colon and "." not in cost:
+        text = body
+    text = _REPLACEMENT_SENTENCE_RX.sub("", text)
+    out: dict[str, set[str]] = {}
+    sentences = re.split(r"(?<=[.;])\s+", text)
+    if _CONDITIONED_PLAYER_RX.search(text):
+        sentences = [text]
+    for sentence in sentences:
+        for kind, rx in _LIMIT_RXS.items():
+            if kind == "combat state" and _COMBAT_RELATION_RX.search(sentence):
+                continue
+            if kind == "condition" and _INSTEAD_RX.search(sentence):
+                # "It deals 5 damage instead if that target is white" (Lithomantic
+                # Barrage): the condition picks the form, the base instruction
+                # happens either way
+                continue
+            if rx.search(sentence):
+                # the verbs the condition governs, not the ones it tests ("If a
+                # player is dealt damage this way, they discard a card" —
+                # Sonic Shrieker: a discard)
+                governed = _CONDITION_CLAUSE_RX.sub(" ", sentence)
+                out.setdefault(kind, set()).update(
+                    verb for verb, vrx in _LIMITED_VERBS.items() if vrx.search(governed)
+                )
+    return {kind: frozenset(verbs) for kind, verbs in out.items() if verbs}
+
+
+#: A replacement that exiles what would die ("If a creature dealt damage by
+#: the targeted creature would die this turn, exile that creature instead" —
+#: Runesword; CR 614.1a).
+_EXILE_INSTEAD_RX = re.compile(
+    r"\bwould die\b[^.]*\bexile\b[^.]*\binstead\b",
+    re.IGNORECASE,
+)
+#: A clause naming one player's permanents ("all creatures target player
+#: controls").
+_ONE_PLAYERS_RX = re.compile(
+    r"\btarget (?:player|opponent) controls\b|\bthat player controls\b",
+    re.IGNORECASE,
+)
+
+
+def states_exile_instead(description: str) -> bool:
+    """Whether an ability's text, quoted abilities left out, sets up a
+    replacement that exiles a creature that would die (CR 614.1a: an effect
+    that uses "instead" is a replacement effect)."""
+    return bool(_EXILE_INSTEAD_RX.search(_unquoted(description)))
+
+
+def names_the_population(description: str, types: list[str]) -> bool:
+    """Whether a clause names the permanents of one of ``types`` ("Separate
+    all creatures target player controls into two piles": creatures)."""
+    return any(
+        re.search(rf"\b{re.escape(word.lower())}s?\b", description, re.IGNORECASE)
+        for word in types
+        if isinstance(word, str)
+    )
+
+
+def names_one_players(description: str) -> bool:
+    """Whether a clause names the permanents of one player ("Separate all
+    creatures target player controls into two piles" — Do or Die)."""
+    return bool(_ONE_PLAYERS_RX.search(description))
+
+
+#: A limit on when or how often an ability can be used, or on what pays for
+#: it, in a clause phase left unparsed ("Activate no more times each turn than
+#: the number of snow Swamps you control" — Withering Wisps; "Spend only red
+#: mana on X" — Crimson Hellkite).
+_PARKED_LIMIT_RX = re.compile(
+    r"^\s*(?:activate|spend|cast) only\b|\bactivate no more\b"
+    r"|\bonly (?:during|if|once|as)\b|\bcan't be activated\b",
+    re.IGNORECASE,
+)
+
+
+def parked_limit(description: str) -> bool:
+    """Whether a clause phase left unparsed limits when, how often or with what
+    its ability is used (:data:`_PARKED_LIMIT_RX`), as against one that only
+    words what the typed nodes do ("X can't be 0"; "A creature dealt damage
+    this way can't block")."""
+    return bool(_PARKED_LIMIT_RX.search(description))

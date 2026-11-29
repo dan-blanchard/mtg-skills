@@ -168,6 +168,17 @@ class Board:
     event_rate: float = 0.5
     #: Stated: the share of your turns a creature attacks.
     attack_rate: float = 0.7
+    #: Stated, not measured: the supplies an activation cost spends
+    #: (``DeathLink.spends``, :meth:`supply`): the cards put into your
+    #: graveyard each of your turns (a spell resolved or a creature died), the
+    #: cards you can spare from your hand each turn, and the lands (half a land
+    #: drop a turn). Each is the owner's to set.
+    graveyard_per_turn: float = 1.0
+    spare_cards: float = 0.5
+    spare_lands: float = 0.5
+    #: Stated, not measured: the life you can spare over a game, half your
+    #: starting life (CR 103.4: 20).
+    spare_life: float = 10.0
 
     @property
     def turns(self) -> float:
@@ -224,6 +235,9 @@ class Board:
             "Untapped": 1 - self.in_a_state,
             "Attacking": self.in_a_state,
             "Blocking": self.in_a_state,
+            # the creatures in combat with the card: how often it fights is
+            # read by ``per_use``, not as a share of the board
+            "CombatRelation": 1.0,
         }
         if kind == "Subtype" and "|" in rest:
             # any of several creature types ("an Assassin, Mercenary, Pirate,
@@ -279,6 +293,59 @@ class Board:
         if (comparator, n) in (("GE", 1), ("GT", 0)):
             return self.with_counter
         return None
+
+    def supply(self, kind: str, turns: float) -> float:
+        """How much of a supply an activation cost spends (``deaths.SUPPLIES``)
+        the game holds over ``turns`` of your turns: the cards put into your
+        graveyard, the cards and lands you can spare, the life you can spare,
+        each stated. Other untapped creatures (``"tapped"``) are no store but a
+        share of turns (:meth:`untapped_others`): unbounded here."""
+        per_turn = {
+            "graveyard": self.graveyard_per_turn,
+            "discard": self.spare_cards,
+            "lands": self.spare_lands,
+        }
+        if kind == "life":
+            return self.spare_life
+        if kind in per_turn:
+            return per_turn[kind] * turns
+        return math.inf
+
+    def untapped_others(self, needed: int) -> float:
+        """The share of your turns you have ``needed`` other untapped creatures
+        to tap ("Tap two untapped creatures you control" — Tradewind Rider):
+        the chance a Poisson count of your other creatures (yours less the card
+        itself) reaches it, the reading :func:`_left_over` makes of a board's
+        mean. Stated, not measured."""
+        mean = max(0.0, self.your_creatures - 1.0)
+        short = sum(
+            math.exp(-mean) * mean**n / math.factorial(n) for n in range(needed)
+        )
+        return max(0.0, 1.0 - short)
+
+    def carried(self) -> float:
+        """The share of your turns you have a creature to carry an Equipment
+        (``DeathLink.hosted``): the chance a Poisson count of your creatures is
+        one or more. Stated, not measured."""
+        return 1.0 - math.exp(-self.your_creatures)
+
+    def combat_rate(self, event: str) -> float:
+        """How often per round the card's own combat sets off a trigger
+        (``deaths.COMBAT_EVENTS``), from the two stated combat shares: it
+        attacks on :attr:`attack_rate` of your turns, and an attacker is blocked
+        (or a creature blocks in a round) :attr:`in_a_state` of the time. Being
+        exerted as it attacks keeps it from untapping in your next untap step
+        (CR 701.43a), so at most every other attack. Stated, not measured."""
+        attack, fought = self.attack_rate, self.in_a_state
+        return {
+            "becomes_blocked": attack * fought,
+            "blocks": fought,
+            "blocksorbecomesblocked": fought + attack * fought,
+            "attacksorblocks": min(1.0, attack + fought),
+            "exerted": attack / 2,
+            "damage_player": attack * (1.0 - fought),
+            "damage_creature": fought + attack * fought,
+        }.get(event, self.event_rate)
 
     def creatures_on(self, side: Side) -> float:
         """The creatures on ``side``: yours (:attr:`your_creatures`), each
@@ -385,6 +452,8 @@ BRAWL = Board(
     ),
     token=0.26,
     cards_seen=16.8,
+    # Stated: half the starting life of a two-player Brawl game (CR 103.4d: 25).
+    spare_life=12.5,
     removal_line=LIMITED.removal_line,
     wipe_line=LIMITED.wipe_line,
     removal_floor=LIMITED.removal_floor,
@@ -427,6 +496,8 @@ COMMANDER = Board(
     # does not).
     removal_line=0.5,
     wipe_line=2.0,
+    # Stated: half a Commander player's starting life (CR 103.4c: 40).
+    spare_life=20.0,
     # Scaled, not measured (Dan's decision): two for each of three
     # opponents is six; the printed precons hold a median of about five.
     removal_floor=5.0,
@@ -496,8 +567,12 @@ def _size(link: DeathLink) -> int | None:
     creature dies this turn" -N that each death sets off again (``refires``
     — Massacre Girl) grows until a round kills nothing, so it is read as a
     kill of no fixed size, in the share of uses whose first round kills a
-    creature (:func:`per_use`; stated, not measured)."""
-    if link.refires:
+    creature (:func:`per_use`; stated, not measured). A static's -N that the
+    card's own step trigger grows by one each step (``grows`` — Toxrill, the
+    Corrosive's slime counters, put on at each player's end step) is read the
+    same way, as a kill of no fixed size each of your turns: by then a round's
+    end steps have lowered each creature there by the players' count."""
+    if link.refires or link.grows:
         return None
     if link.amount is not None:
         return link.amount * link.mode_times
@@ -526,7 +601,11 @@ def _chance(link: DeathLink, board: Board) -> float:
     over six sets, sixteen modal removal spells removed as often as the number
     says with no mode share at all (1.08 of it; ``impact/constants.txt``)."""
     declined = not link.certain and ROUTES[link.route][1]
-    return board.conditional if link.conditional or declined else 1.0
+    chance = board.conditional if link.conditional or declined else 1.0
+    if link.random_modes:
+        # one of its modes at random: this one that share of the time
+        chance /= link.random_modes
+    return chance
 
 
 def _sides(link: DeathLink, side: Side) -> tuple[str, ...]:
@@ -596,7 +675,10 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     # one player controls (Angrath, Minotaur Pirate's -11)
     there = sum(board.creatures_on(one) for one in sides) * board.names(link.narrowed)
     attackers = link.reach == "all" and "Attacking" in link.narrowed
-    if link.one_player or attackers:
+    if link.one_player or attackers or link.active_player:
+        # one player's: a sweep of what one player controls, the attacking
+        # player's attackers, the active player's creature on each player's
+        # turn (The Abyss)
         there /= sum(board.players(one) for one in sides)
     if attackers:
         # "all attacking creatures" (Aetherize, Settle the Wreckage): one
@@ -617,16 +699,44 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         asked = players if link.each_player else 1
         number = (link.amount or 1) * link.mode_times
         count = asked * min(float(number), there / players)
+    elif link.random_target:
+        # a target chosen at random (Goblin Test Pilot): one of the creatures
+        # on every side, and the players where "any target" lets one be
+        # chosen, each as likely; a creature on ``side`` that the route is
+        # big enough for that share of the time
+        pool = board.creatures_on("any") + (
+            board.opponents + 1 if link.random_target == "any" else 0
+        )
+        picks = link.mode_times * link.targets
+        count = min(picks * there * takes / pool, there * takes) if pool else 0.0
     else:
         # one creature for each target and each time the mode is chosen,
-        # never more than are there to take
+        # never more than there are creatures there it is big enough for
+        # (five targets that each get -1/-1 take no more than the creatures
+        # of toughness 1: Nefashu)
         picks = link.mode_times * link.targets
-        count = min(picks * (1.0 - math.exp(-there * takes)), there)
+        count = min(picks * (1.0 - math.exp(-there * takes)), there * takes)
+        if link.divided and link.targets > 1 and link.amount:
+            # damage divided among its targets (CR 601.2d): all of it to one,
+            # or an even share to each, whichever takes more
+            whole = _big_enough(replace(link, targets=1), board)
+            one = min(link.mode_times * (1.0 - math.exp(-there * whole)), there * whole)
+            share = _big_enough(
+                replace(link, amount=max(1, link.amount // link.targets)), board
+            )
+            each = min(picks * (1.0 - math.exp(-there * share)), there * share)
+            count = max(one, each)
+    if link.combat and _COMBAT_STATES & set(link.narrowed):
+        # the attacking or blocking creatures of the card's own combat (a
+        # trigger on it being blocked — Goblin Swine-Rider): one combat's,
+        # a creature blocks or is blocked by one creature in most (stated)
+        count = min(count, 1.0)
     if "CombatRelation" in link.narrowed:
         # the creatures in combat with the card ("exile all creatures blocked
         # by this creature" — Wall of Nets): a creature blocks or is blocked
-        # by one creature in most combats (stated, not measured)
-        count = min(count, 1.0)
+        # by one creature in most combats, and the card fights in the share of
+        # rounds a creature is in a combat state (stated, not measured)
+        count = min(count, 1.0) * board.in_a_state
     if link.refires:
         # it goes off only once a creature dies: the chance its first round,
         # at its own number, kills one of the creatures on every side
@@ -636,6 +746,12 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         # the victim gives up a creature only a share of the time
         count *= board.victim_creature
     return count * _chance(link, board)
+
+
+#: The narrowing tokens of a combat state.
+_COMBAT_STATES: frozenset[str] = frozenset(
+    {"Attacking", "Blocking", "Either:Attacking|Blocking"}
+)
 
 
 def _left_over(mean: float, kept: int) -> float:
@@ -693,6 +809,7 @@ def times(
     loyalty_wait: int | None = 0,
     x: int = 0,
     attacked: bool = False,
+    rate: float | None = None,
 ) -> float:
     """How many times an ability goes off in a game, for a card of
     ``mana_value`` cast on the first turn it can be. One that does not repeat
@@ -704,7 +821,9 @@ def times(
     mana (the card cast on an earlier turn; stated, not measured: Dan's
     decision, 2026-11-29), and each X in its cost asks ``costs.X_COST_VALUE``
     mana (stated, not measured: Dan's decision, 2026-11-29); a loyalty ability
-    is counted by :func:`_loyalty_uses`."""
+    is counted by :func:`_loyalty_uses`. ``rate`` is how often per turn a
+    trigger goes off where its link says more than its delivery does (the
+    card's own combat: :meth:`Board.combat_rate`)."""
     if loyalty is not None:
         if not repeatable and loyalty >= 0:
             # a plus or zero ability that removes the walker (Ajani, Strength
@@ -725,7 +844,7 @@ def times(
     if delivery == "triggered:attacks":
         return left * board.attack_rate
     if kind == "triggered":
-        return left * board.event_rate
+        return left * (board.event_rate if rate is None else rate)
     if asked:
         # mana grows a land a turn; the ability gets its share of it
         middle = max(1.0, start) + left / 2
@@ -733,32 +852,49 @@ def times(
     return left
 
 
-def uses(link: DeathLink, mana_value: float, board: Board) -> float:
+def uses(
+    link: DeathLink, mana_value: float, board: Board, side: Side | None = None
+) -> float:
     """How many times ``link`` is expected to go off in a game
     (:func:`times`): a delayed link as often as the ability that makes it
     (``via``: Slave of Bolas' end-step sacrifice comes once, with the
     spell). A static on one creature (an Aura's -2/-2) takes that creature
     once. A link counts every turn only where it passes the conservative
     rule's whitelist (nothing in ``DeathLink.unpriced``, and a reading for
-    every token of its narrowing: :meth:`Board.reads`); any other counts once
-    (the module's rule). A use that spends counters the card entered with counts
-    no more often than those counters pay for (``DeathLink.counter_uses``:
-    Walking Ballista's X, read as ``costs.X_COST_VALUE``; Gnarlbark Elm's two
-    -1/-1 counters, two a use: once; counters it is given later are not read,
-    and such an ability counts once), and one
-    that sacrifices creatures of yours no more often than you have them: the
-    creatures you hold plus the ones arriving over the turns it is out
-    (Shattergang Brothers, Attrition, Viscera Seer)."""
+    every token of its narrowing and of what its trigger watches:
+    :meth:`Board.reads`); any other counts once (the module's rule). A use
+    that spends counters the card entered with counts no more often than
+    those counters pay for (``DeathLink.counter_uses``: Walking Ballista's X,
+    read as ``costs.X_COST_VALUE``; Gnarlbark Elm's two -1/-1 counters, two a
+    use: once; counters it is given later are not read, and such an ability
+    counts once), one that sacrifices creatures of yours no more often than
+    you have them (the creatures you hold plus the ones arriving over the
+    turns it is out: Shattergang Brothers, Attrition, Viscera Seer), and one
+    that spends another supply no more often than the game holds it
+    (``DeathLink.spends``, :meth:`Board.supply`).
+
+    A repeatable trigger goes off on the share of turns its event comes: the
+    card's own combat (:meth:`Board.combat_rate`), the share of deaths whose
+    creature its watched filter names (``DeathLink.watched``), and an
+    Equipment's creature's event only once it is equipped and while it has a
+    creature (``hosted``, :meth:`Board.carried`); a {T} ability of a card that
+    doesn't untap as often as its own untap trigger's event
+    (``untapped_by``), one that taps other creatures in the turns you have
+    them (:meth:`Board.untapped_others`). With ``side``, a step trigger on
+    every player's turn (``DeathLink.turns``) goes off on each of them
+    (:func:`_turns`)."""
     one_static = link.delivery == "static" and link.reach != "all"
     repeatable = (
         link.repeatable
         and not one_static
         and not link.unpriced
         and board.reads(link.narrowed)
+        and board.reads(link.watched)
     )
+    start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     count = times(
         link.via or link.delivery,
-        mana_value,
+        start,
         board,
         repeatable=repeatable,
         mana=link.mana,
@@ -766,14 +902,55 @@ def uses(link: DeathLink, mana_value: float, board: Board) -> float:
         loyalty_wait=link.loyalty_wait,
         x=link.x,
         attacked=link.attacked,
+        rate=board.combat_rate(link.combat) if link.combat else None,
     )
     if link.counter_uses is not None:
         bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
         count = min(count, bound * cast_by(mana_value, board))
-    if repeatable and link.sacrifices:
-        supply = board.your_creatures + board.arrivals * turns_out(mana_value, board)
+    if not repeatable:
+        return count
+    count *= _share(link, board)
+    left = turns_out(start, board)
+    if link.sacrifices:
+        supply = board.your_creatures + board.arrivals * left
         count = min(count, supply / link.sacrifices)
+    for kind, each in link.spends:
+        count = min(count, board.supply(kind, left) / each)
+    if side is not None:
+        count *= _turns(link, board, side)
     return count
+
+
+def _share(link: DeathLink, board: Board) -> float:
+    """The share of the turns :func:`times` counts on which a repeatable link
+    goes off (:func:`uses`)."""
+    share = board.names(link.watched)
+    if link.hosted is not None:
+        share *= board.carried()
+    if link.untapped_by:
+        share *= (
+            board.attack_rate if link.untapped_by == "attacks" else board.event_rate
+        )
+    for kind, each in link.spends:
+        if kind == "tapped":
+            share *= board.untapped_others(each)
+    return share
+
+
+def _turns(link: DeathLink, board: Board, side: Side) -> float:
+    """How many turns of a round a step trigger goes off on
+    (``DeathLink.turns``): its controller's own once; every player's, or each
+    opponent's, that many, and for a link that takes the active player's
+    creature (``active_player``), only the turns of the players on ``side``.
+    A link that takes only the creatures in combat with the card fights in one
+    combat a round at most (:func:`per_use`)."""
+    if not link.turns or "CombatRelation" in link.narrowed:
+        return 1.0
+    if link.turns == "each":
+        return float(board.players(side) if link.active_player else board.opponents + 1)
+    if link.active_player and side == "yours":
+        return 0.0
+    return float(board.opponents)
 
 
 def bodies(card: dict, board: Board) -> float:
@@ -813,7 +990,7 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`)."""
-    count = uses(link, mana_value, board)
+    count = uses(link, mana_value, board, side)
     if count <= 0:
         return 0.0
     if link.whose == "self":
@@ -828,7 +1005,11 @@ def link_impact(
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
     once = per_use(link, board, side)
-    if link.reach == "all":
+    if (
+        link.reach == "all"
+        and "CombatRelation" not in link.narrowed
+        and not (link.combat and _COMBAT_STATES & set(link.narrowed))
+    ):
         there = board.creatures_on(sides[0])
         share = once / there if there else 0.0
         later = arriving * max(0.0, count - 1) / count * share

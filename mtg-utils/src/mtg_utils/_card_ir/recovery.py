@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir._substrate_purity import assert_substrate_pure, l1_identity
@@ -41,6 +42,9 @@ from mtg_utils._card_ir.clause_grammar import (
     binding_sentence,
     class_cost_reduction,
     keyword_grants,
+    names_one_players,
+    names_the_population,
+    parked_limit,
     parked_move_zone,
     parked_perpetual_change,
     parse_clause,
@@ -49,6 +53,8 @@ from mtg_utils._card_ir.clause_grammar import (
     replacement_token,
     sacrificed_it_reading,
     scan_clause,
+    stated_limits,
+    states_exile_instead,
     static_token,
     trigger_condition_end,
     with_elided_library,
@@ -66,6 +72,7 @@ from mtg_utils._card_ir.crosswalk import (
     iter_mod_sites,
     iter_nested_granted_bodies,
     keyword_subject,
+    list_field,
     mod_keyword_name,
     parked_prevention,
     residue_is,
@@ -75,6 +82,7 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
+from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.perpetual_rules import EARLIER, EVERYWHERE, PERPETUAL_RESIDUES
 from mtg_utils._card_ir.text_idioms import _DICE_TRIG
 
@@ -1123,7 +1131,7 @@ _THEIRS_RX = re.compile(
 )
 _PLAYER_RECIPIENT_RX = re.compile(
     r"\bto (?:you|its controller|that creature's controller|defending player"
-    r"|each (?:opponent|player)|that player|target (?:player|opponent))\b",
+    r"|each (?:opponent|player)|th(?:at|e) player|target (?:player|opponent))\b",
     re.IGNORECASE,
 )
 _COUNTER_KIND_RX = re.compile(r"(\+1/\+1|-1/-1|[a-z]+) counters?\b", re.IGNORECASE)
@@ -1949,6 +1957,222 @@ def mark_sacrificed_its(
     )
 
 
+#: The trigger events of a creature's own combat: an ability on one of them
+#: carries a combat limit by its event.
+_COMBAT_TRIGGER_EVENTS: frozenset[str] = frozenset(
+    {
+        "attacks",
+        "blocks",
+        "becomes_blocked",
+        "blocksorbecomesblocked",
+        "attacksorblocks",
+        "attackerunblocked",
+        "deals_damage",
+    }
+)
+#: The turn constraints of a trigger, which name whose turn and no condition.
+_TURN_CONSTRAINTS: frozenset[str] = frozenset(
+    {"OnlyDuringYourTurn", "OnlyDuringOpponentsTurn"}
+)
+
+
+def _carries_a_condition(unit: AbilityUnit) -> bool:
+    """Whether any node of the typed ability carries a condition: a
+    ``condition`` on any wrapper or the trigger, an activation's
+    ``RequiresCondition``, a trigger constraint other than whose turn, an
+    "unless" payment, a replacement, a coin flip, a die roll or a vote, a
+    comparison on what it takes."""
+    for node in unit.iter_typed():
+        if isinstance(getattr(node, "condition", None), TypedMirrorNode):
+            return True
+        if isinstance(getattr(node, "unless_pay", None), TypedMirrorNode):
+            return True
+        tag = tag_of(node) or ""
+        if tag in ("RequiresCondition", "AddTargetReplacement", "Vote") or (
+            "Flip" in tag or "Roll" in tag or "Clash" in tag
+        ):
+            return True
+        if tag in ("Cmc", "Power", "Toughness", "Counters") or tag.startswith("Has"):
+            return True
+    constraint = getattr(unit.node, "constraint", None)
+    return (
+        isinstance(constraint, TypedMirrorNode)
+        and tag_of(constraint) not in _TURN_CONSTRAINTS
+    )
+
+
+def _carries_an_untap_limit(unit: AbilityUnit) -> bool:
+    """Whether the typed ability keeps something from untapping (a
+    ``CantUntap`` mode or an untap-step effect)."""
+    return any(
+        "Untap" in (tag_of(node) or "")
+        or "CantUntap" in str(getattr(node, "mode", "") or "")
+        for node in unit.iter_typed()
+    )
+
+
+def _carries_combat(unit: AbilityUnit) -> bool:
+    """Whether the typed ability carries a combat limit: a filter's attacking,
+    blocking or combat-relation predicate, or a trigger on its own combat."""
+    event = unit.trigger_event or ""
+    if event in _COMBAT_TRIGGER_EVENTS or "attack" in event or "block" in event:
+        return True
+    return any(
+        any(word in (tag_of(node) or "") for word in ("Attack", "Block", "Combat"))
+        for node in unit.iter_typed()
+    )
+
+
+def _carries_a_quality(unit: AbilityUnit) -> bool:
+    """Whether the typed ability carries a chosen quality or a colour: a
+    ``Chosen`` predicate, a colour predicate or a colour filter."""
+    return any(
+        "Chosen" in (tag_of(node) or "")
+        or tag_of(node) in ("HasColor", "NotColor", "Color", "ColorIs")
+        for node in unit.iter_typed()
+    )
+
+
+#: Each kind of limit :func:`clause_grammar.stated_limits` finds, the test
+#: that the typed ability carries it, and the word the mark writes.
+_UNREAD_LIMITS: dict[str, tuple[Callable[[AbilityUnit], bool], str]] = {
+    "untap": (_carries_an_untap_limit, "a limit"),
+    "condition": (_carries_a_condition, "a condition"),
+    "combat relation": (_carries_combat, "a combat relation"),
+    "combat state": (_carries_combat, "a combat state"),
+    "chosen quality": (_carries_a_quality, "a chosen quality"),
+}
+
+#: The effects of each instruction family a stated limit's sentence names
+#: (``clause_grammar._LIMITED_VERBS``), by phase's tag or, for a clause phase
+#: left unparsed, the recovery's concept.
+_VERB_FAMILIES: dict[str, frozenset[str]] = {
+    "damage": frozenset(
+        {
+            "DealDamage",
+            "DamageAll",
+            "DamageEachPlayer",
+            "EachSourceDealsDamage",
+            "deal_damage",
+        }
+    ),
+    "destroy": frozenset({"Destroy", "DestroyAll", "destroy"}),
+    "exile": frozenset({"ChangeZone", "ChangeZoneAll", "exile"}),
+    "return": frozenset(
+        {"Bounce", "BounceAll", "ChangeZone", "ChangeZoneAll", "bounce"}
+    ),
+    "sacrifice": frozenset(
+        {"Sacrifice", "SacrificeAll", "ChooseAndSacrificeRest", "sacrifice"}
+    ),
+    "shrink": frozenset({"Pump", "PumpAll", "PutCounter", "PutCounterAll"}),
+    "fight": frozenset({"Fight"}),
+    "library": frozenset({"PutAtLibraryPosition", "ChangeZone", "ChangeZoneAll"}),
+}
+
+
+def mark_unread(
+    effects: tuple[ConceptNode, ...], description: str, unit: AbilityUnit
+) -> tuple[ConceptNode, ...]:
+    """``effects`` marked with each limit the ability's own text states that no
+    node of its typed ability carries (``ConceptNode.unread``): the text's
+    words (``clause_grammar.stated_limits``) against the structure
+    (:data:`_UNREAD_LIMITS`), on each effect of an instruction family the
+    sentence stating the limit names (:data:`_VERB_FAMILIES`). Phase types
+    "{3}, {T}: Choose a card name, then reveal a card at random from your
+    hand. If that card has the chosen name, ~ deals 2 damage to any target"
+    (Cursed Scroll) with no condition, and "{T}: ~ deals 1 damage to target
+    creature it's blocking" (Goblin Snowman) as damage to any creature. The
+    node is left as phase wrote it; the links read the mark (an ability that
+    carries one counts once)."""
+    if not effects:
+        return effects
+    effects = _mark_untyped_shapes(effects, description, unit)
+    stated = stated_limits(description)
+    unread = {
+        word: verbs
+        for kind, (carries, word) in _UNREAD_LIMITS.items()
+        if (verbs := stated.get(kind)) and not carries(unit)
+    }
+    if not unread:
+        return effects
+    out: list[ConceptNode] = []
+    changed = False
+    for c in effects:
+        key = c.concept if tag_of(c.node) == "Unimplemented" else tag_of(c.node)
+        words = tuple(
+            word
+            for word, verbs in unread.items()
+            if any(key in _VERB_FAMILIES[verb] for verb in verbs)
+        )
+        if words:
+            c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
+            changed = True
+        out.append(c)
+    return tuple(out) if changed else effects
+
+
+def _mark_untyped_shapes(
+    effects: tuple[ConceptNode, ...], description: str, unit: AbilityUnit
+) -> tuple[ConceptNode, ...]:
+    """Three shapes in which the typed node itself says more than the text:
+
+    * a clause phase left unparsed that limits when, how often or with what
+      the ability is used (``clause_grammar.parked_limit``): ``"a limit"``;
+
+    * a mass instruction over a bare filter after a clause phase left
+      unparsed ("Separate all creatures target player controls into two
+      piles. Destroy all creatures in the pile of that player's choice" — Do
+      or Die: an ``Unimplemented`` head, then ``DestroyAll`` of every
+      creature): the head chose what it takes, ``"a narrowing"``, and of one
+      player's where the head names one (``clause_grammar.names_one_players``);
+    * an exile of an earlier target with no origin, in an ability whose text
+      sets up "would die … exile it instead" and holds no typed replacement
+      (Runesword: phase types the replacement as an exile of the targeted
+      creature): ``"a replacement"``, an instruction that takes nothing
+      itself (CR 614.1a)."""
+    unparsed: ConceptNode | None = None
+    replacement = states_exile_instead(description) and not any(
+        tag_of(n) == "AddTargetReplacement" for n in unit.iter_typed()
+    )
+    out: list[ConceptNode] = []
+    changed = False
+    for c in effects:
+        tag = tag_of(c.node) or ""
+        target = getattr(c.node, "target", None)
+        words: tuple[str, ...] = ()
+        if tag == "Unimplemented" and not c.recovered_by:
+            unparsed = c
+            if parked_limit(str(getattr(c.node, "description", None) or "")):
+                # "Activate no more times each turn than the number of snow
+                # Swamps you control" (Withering Wisps)
+                words = ("a limit",)
+        elif (
+            unparsed is not None
+            and tag.endswith("All")
+            and tag_of(target) == "Typed"
+            and getattr(target, "controller", None) is None
+            and not list_field(target, "properties")
+        ):
+            head = str(getattr(unparsed.node, "description", None) or "")
+            if names_the_population(head, list_field(target, "type_filters")):
+                words = ("a narrowing",)
+                if names_one_players(head):
+                    words = (*words, "one player")
+        if (
+            replacement
+            and tag == "ChangeZone"
+            and getattr(c.node, "destination", None) == "Exile"
+            and getattr(c.node, "origin", None) is None
+            and tag_of(target) == "ParentTarget"
+        ):
+            words = ("a replacement",)
+        if words:
+            c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
+            changed = True
+        out.append(c)
+    return tuple(out) if changed else effects
+
+
 def _unit_descriptions(tree: ConceptTree) -> dict[int, str]:
     """id(unit) → its own text: the unit's ``description``, or — for a modal
     spell whose modes phase writes as description-less abilities — the card's
@@ -2002,19 +2226,23 @@ def apply_unimplemented_recovery(
             )
             if recovered is not granted:
                 object.__setattr__(body, GRANTED_RECOVERY_ATTR, recovered)
-        new_effects = mark_sacrificed_its(
-            mark_populations(
-                mark_perpetual_cards(
-                    _with_body_keywords(
-                        recover_concepts(unit.effects, unit, table, tree.name),
-                        tree.name,
+        new_effects = mark_unread(
+            mark_sacrificed_its(
+                mark_populations(
+                    mark_perpetual_cards(
+                        _with_body_keywords(
+                            recover_concepts(unit.effects, unit, table, tree.name),
+                            tree.name,
+                            unit,
+                        ),
                         unit,
                     ),
-                    unit,
+                    descriptions[id(unit)],
                 ),
                 descriptions[id(unit)],
             ),
             descriptions[id(unit)],
+            unit,
         )
         if new_effects is not unit.effects:
             changed = True
@@ -2059,6 +2287,7 @@ __all__ = [
     "done_by_another",
     "is_theirs",
     "is_yours",
+    "mark_unread",
     "read_clause",
     "recover_concepts",
     "recovered_on",

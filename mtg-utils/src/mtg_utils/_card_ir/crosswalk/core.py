@@ -429,6 +429,14 @@ class ConceptNode:
     # alike): ``"controller"`` or ``"card"``, written only by the recovery
     # stage (``recovery.mark_sacrificed_its``) and read by the links.
     sacrificed_it: str = ""
+    # What the ability's own text states that no node of its typed ability
+    # carries (written only by the recovery stage, ``recovery.mark_unread``,
+    # read by ``clause_grammar.unread_limits``): ``"a condition"`` ("If that
+    # card has the chosen name, ~ deals 2 damage" — Cursed Scroll, typed with
+    # no condition) or ``"a narrowing"`` ("target permanent of the chosen
+    # color" — Pentarch Paladin, typed as any permanent). The links count such
+    # an ability once.
+    unread: tuple[str, ...] = ()
     # Where a cost concept merged onto the spell's unit comes from when it is
     # no cost every cast pays: ``"alternative"`` (a ``casting_options``
     # alternative cost, CR 118.9: paid "rather than" the mana cost, by choice),

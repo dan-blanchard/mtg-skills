@@ -6206,6 +6206,17 @@ def _find_owner_wrapper(root: object, target: object) -> TypedMirrorNode | None:
     return found[0] if found is not None else None
 
 
+def effect_wrapper_field(root: object, effect_node: object, name: str) -> object:
+    """A field of the ability wrapper that directly owns ``effect_node`` (the
+    one whose ``.effect`` IS it: a trigger's ``execute``, a ``sub_ability``, a
+    mode): its ``condition``, its ``target_selection_mode`` ("any target
+    chosen at random" — Goblin Test Pilot: ``Random``). ``None`` where no
+    wrapper owns the node or the field is unset."""
+    owner = _find_owner_wrapper(root, effect_node)
+    value = getattr(owner, name, None) if owner is not None else None
+    return value if _present(value) else None
+
+
 def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
     """The actor tag on the ability wrapper that DIRECTLY owns ``effect_node``
     (the wrapper whose ``.effect`` IS it — :func:`_owner_index`), or ``None``

@@ -33,6 +33,7 @@ from mtg_utils._analysis.lanes._shared import punisher_choice, sacrificing_side
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chain
 from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     amount_factor,
     cast_with_keyword_name,
@@ -43,7 +44,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_conditional,
     effect_decided_by_another,
     effect_owner_player_scope,
+    effect_owner_reads_chosen_group,
     effect_target_count,
+    effect_wrapper_field,
     exiles_until_host_leaves,
     exiles_what_it_hits_instead,
     filter_can_name_creature,
@@ -759,7 +762,8 @@ class DeathLink:
     #: every player's on its side.
     one_player: bool = False
     #: Whether the ability can be activated only in a turn its card attacked
-    #: (boast — Eradicator Valkyrie).
+    #: (boast — Eradicator Valkyrie) or while it is attacking ("Activate only
+    #: if this creature is attacking" — Ancient Hellkite).
     attacked: bool = False
     #: Whether the number the route works with is the X its ability's cost
     #: or the spell picks ("X damage to each creature" — Crypt Rats), the one
@@ -782,6 +786,59 @@ class DeathLink:
     #: ("{2}{B}, Sacrifice a creature: …" — Shattergang Brothers: 1): the
     #: number counts no more uses than you have creatures to give.
     sacrifices: int = 0
+    #: What else its activation cost spends each use, each a supply the
+    #: number caps the uses by (:data:`SUPPLIES`): ``("graveyard", 2)`` for
+    #: "Exile two cards from your graveyard" (Grim Lavamancer), ``("discard",
+    #: 1)``, ``("life", 7)`` for "Pay 7 life" (Vona, Butcher of Magan),
+    #: ``("lands", 1)`` for "Sacrifice a land" (Magma Vein), and ``("tapped",
+    #: 2)`` for "Tap two untapped creatures you control" (Tradewind Rider).
+    spends: tuple[tuple[str, int], ...] = ()
+    #: For a step trigger, whose turns it goes off on: ``""`` its controller's
+    #: own ("At the beginning of your upkeep"), ``"each"`` every player's
+    #: ("At the beginning of each player's upkeep" — The Abyss: phase's
+    #: trigger with no turn constraint), ``"opponents"`` each opponent's.
+    turns: str = ""
+    #: Whether the permanent it takes is the active player's ("destroy target
+    #: nonartifact creature that player controls" on each player's upkeep —
+    #: The Abyss): each player's turn takes one of that player's.
+    active_player: bool = False
+    #: For a trigger on an event of the creature an Equipment is attached to
+    #: ("Whenever equipped creature deals combat damage to a player" — Sword
+    #: of Fire and Ice), the mana its equip ability asks: the card needs that
+    #: creature, and the equip, before it goes off. ``None`` for any other link.
+    hosted: int | None = None
+    #: For a trigger on a permanent dying or being sacrificed, what else the
+    #: watched permanent has to be, as :attr:`narrowed` spells it ("Whenever a
+    #: nontoken creature you control dies" — Judith, the Scourge Diva:
+    #: ``("NonToken",)``): the trigger goes off on that share of the events.
+    watched: tuple[str, ...] = ()
+    #: For a trigger the card's own combat sets off, what it waits for
+    #: (:data:`COMBAT_EVENTS`): an attack, a block, being blocked, being
+    #: exerted, combat damage to a player or to a creature. ``""`` otherwise.
+    combat: str = ""
+    #: For a {T} ability of a card that doesn't untap during its controller's
+    #: untap step (CR 502.3: an effect can keep a permanent from untapping),
+    #: the event of its own trigger that untaps it ("Whenever a creature dies,
+    #: untap this creature" — Goblin Sharpshooter): it goes off as often as
+    #: that event.
+    untapped_by: str = ""
+    #: For a static that lowers toughness by the counters its own step
+    #: trigger keeps putting on each creature (Toxrill, the Corrosive's slime
+    #: counters: :func:`_fed_by_its_own_counters`), ``True``: the -N grows by
+    #: one each time the trigger goes off, so it is read as a kill of no fixed
+    #: size (``impact``).
+    grows: bool = False
+    #: For an instruction of a modal ability whose mode is chosen at random
+    #: ("choose one at random" — Umaro, Raging Yeti: three modes), how many
+    #: modes it is one of: a use comes that share of the time. 0 otherwise.
+    random_modes: int = 0
+    #: Whether its damage is divided among its targets ("2 damage divided as
+    #: you choose among one or two targets" — Arc Mage; CR 601.2d).
+    divided: bool = False
+    #: Whether its target is chosen at random ("any target chosen at random"
+    #: — Goblin Test Pilot): ``"any"`` where a player can be chosen,
+    #: ``"creature"`` where only a creature can, else ``""``.
+    random_target: str = ""
 
     @property
     def past_indestructible(self) -> bool:
@@ -844,6 +901,9 @@ def _death_link(
     targets: int = 1,
     amount_x: bool = False,
     one_player: bool = False,
+    active_player: bool = False,
+    random_target: str = "",
+    divided: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -875,6 +935,9 @@ def _death_link(
         targets=targets,
         amount_x=amount_x,
         one_player=one_player,
+        active_player=active_player,
+        random_target=random_target,
+        divided=divided,
     )
 
 
@@ -1143,11 +1206,19 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
         if short > 0:
             wait = -(-short // plus) if plus > 0 else None
     attacked = any(
-        tag_of(getattr(getattr(r, "data", None), "inner", None))
-        == "SourceAttackedThisTurn"
+        tag_of(getattr(getattr(r, "data", None), "inner", None)) in _ATTACK_CONDITIONS
         for r in list_field(unit.node, "activation_restrictions")
     )
     return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x, attacked=attacked)
+
+
+#: The activation conditions that hold only in a turn the card attacks: boast's
+#: "Activate only if this creature attacked this turn" (CR 702.142a) and
+#: "Activate only if this creature is attacking" (Ancient Hellkite), each
+#: priced at the board's attack rate (``DeathLink.attacked``).
+_ATTACK_CONDITIONS: frozenset[str] = frozenset(
+    {"SourceAttackedThisTurn", "SourceIsAttacking"}
+)
 
 
 def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -1264,6 +1335,19 @@ def _link(
             leaves=leaves,
             mana=mana,
         )
+    group = (
+        _chosen_before(unit, node)
+        if unit is not None
+        and root is not None
+        and effect_owner_reads_chosen_group(root, node)
+        else None
+    )
+    if group is not None:
+        # "Choose target creature you own … Return each chosen creature to
+        # your hand" (The Eagles Are Coming!): phase types the return as a
+        # mass verb over every creature that reads the group the choice made
+        # (``reads_chosen_group``): the chosen targets, no sweep
+        target = group
     an_it = unit is not None and tag_of(target) in _IT
     if an_it:
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
@@ -1339,7 +1423,8 @@ def _link(
     if reach == "one" and (acts_on_a_group(node, unit) or sacrifices_every_match(node)):
         reach = "all"
     if reach == "all" and (
-        tag_of(getattr(node, "target", None)) == "ParentTarget"
+        group is not None
+        or tag_of(getattr(node, "target", None)) == "ParentTarget"
         # "and all Equipment attached to that creature" (Eaten by Spiders):
         # what is attached to the target, no sweep
         or "AttachedToHost" in filter_predicates(target)
@@ -1348,9 +1433,10 @@ def _link(
         # then choose another target for each time this spell was kicked.
         # Comet Storm deals X damage to each of them"): the targets, no sweep
         reach = "one"
+    attached = _ATTACHED_HOST_PREDICATES & set(filter_predicates(target))
     on_host = (
         tag_of(target) == "AttachedTo"
-        or bool(_ATTACHED_HOST_PREDICATES & set(filter_predicates(target)))
+        or (bool(attached) and _attaches(tree))
         # "that player sacrifices that creature" (Lingering Death): the
         # enchanted creature, read through the Aura's enchant ability
         or (event is not None and event is tree.card_enchant_filter)
@@ -1386,6 +1472,11 @@ def _link(
         whose = _side(filter_controller(target, unit), "") or "either"
         if whose == "theirs":
             whose = "either"  # the one it fights may be yours
+    elif (scoped := _chosen_by_a_scoped_player(root, node, target)) is not None:
+        # "each opponent chooses a creature they control and exiles it"
+        # (Sothera, the Supervoid): phase writes the chooser's "they control"
+        # as ``You`` under the wrapper's player scope
+        whose = scoped
     elif _owned_by_you(target):
         # "Destroy target permanent you own" (Despotic Scepter): yours
         whose = "yours"
@@ -1398,6 +1489,11 @@ def _link(
             or _it_side(unit, node, target)
             or _side(side, "either")
         )
+    if whose == "either" and _fights_the_card(target):
+        # the creatures in combat with the card ("all creatures blocked by
+        # this creature" — Wall of Nets) are another player's (CR 509.1a: the
+        # defending player's creatures block the creatures attacking them)
+        whose = "theirs"
     decided = (
         (
             role == "effect"
@@ -1420,6 +1516,21 @@ def _link(
         )
     )
     narrowed = () if whose == "self" else _narrowing(event or target)
+    if attached and not on_host:
+        # "Destroy target enchanted creature" (Ramses Overdark) on a card that
+        # is no Aura or Equipment: a creature some Aura or Equipment is on, a
+        # narrowing the number has no share for
+        narrowed = tuple(sorted({*narrowed, *(f"Attached:{p}" for p in attached)}))
+    check = _target_check(root, node) if role == "effect" else None
+    if check is not None:
+        # "Tap target permanent. If it's an artifact, destroy it" (Topple the
+        # Statue): the instruction takes its target only when it matches the
+        # check, so what it takes is what the check names, with no condition
+        hit = filter_can_name_creature(check, self_is_creature=False) is True
+        types = tuple(filter_core_types(check)) or types
+        narrowed = tuple(sorted({*narrowed, *_narrowing(check)}))
+        if not hit and not leaves:
+            return None
     amount = _card_amount(tree, node)
     # what a player choosing the permanent can give up instead: an edict's,
     # and any move each player makes of a permanent they pick ("each player
@@ -1460,7 +1571,7 @@ def _link(
         amount=amount,
         mana=mana,
         conditional=root is not None
-        and effect_conditional(root, node)
+        and _conditional(root, node, unit)
         and not (hit and _holds_for_a_creature(root, node)),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
@@ -1484,7 +1595,62 @@ def _link(
             tag == "ChooseAndSacrificeRest"
             or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
         ),
+        # "destroy target nonartifact creature that player controls" on each
+        # player's upkeep (The Abyss): the active player's
+        active_player=reach == "one"
+        and unit is not None
+        and unit.trigger_event == "phase"
+        and filter_controller(target) == "ScopedPlayer",
+        random_target=_random_target(root, node, target, hit=bool(hit)),
+        divided=root is not None
+        and route == "damage"
+        and tag_of(effect_wrapper_field(root, node, "distribute")) == "Damage",
     )
+
+
+def _chosen_by_a_scoped_player(
+    root: object, node: object, target: object
+) -> str | None:
+    """Whose permanent an instruction takes where each player of the wrapper's
+    player scope chooses one they control as it resolves ("each opponent
+    chooses a creature they control and exiles it" — Sothera, the Supervoid:
+    ``player_scope: Opponent``, ``target_choice_timing: Resolution``, the
+    filter's ``controller: You`` the chooser): ``"theirs"`` under an opponent
+    scope, ``"either"`` under each player's, else ``None``."""
+    if root is None or filter_controller(target) != "You":
+        return None
+    if effect_wrapper_field(root, node, "target_choice_timing") != "Resolution":
+        return None
+    scope = effect_owner_player_scope(root, node)
+    if scope in OPPONENT_ACTOR_TAGS:
+        return "theirs"
+    if scope in _EACH_PLAYER_SCOPES:
+        return "either"
+    return None
+
+
+def _fights_the_card(target: object) -> bool:
+    """Whether a filter names only creatures in combat with the card itself
+    (phase's ``CombatRelation`` on ``subject: Source``)."""
+    return any(
+        tag_of(prop) == "CombatRelation" and getattr(prop, "subject", None) == "Source"
+        for prop in list_field(target, "properties")
+    )
+
+
+def _random_target(root: object, node: object, target: object, *, hit: bool) -> str:
+    """``DeathLink.random_target``: ``"any"`` for "any target chosen at random"
+    (Goblin Test Pilot: phase's ``Random`` selection on the wrapper), where a
+    player can be chosen too, ``"creature"`` where the target is a creature,
+    else ``""``."""
+    if (
+        root is None
+        or tag_of(effect_wrapper_field(root, node, "target_selection_mode")) != "Random"
+    ):
+        return ""
+    if tag_of(target) == "Any":
+        return "any"
+    return "creature" if hit else ""
 
 
 def _creatures_kept(node: TypedMirrorNode) -> int:
@@ -1546,6 +1712,75 @@ def _noncreature_arms(filt: object) -> tuple[str, ...]:
         if "Creature" not in kinds:
             out.extend(kinds or ["Permanent"])
     return tuple(dict.fromkeys(out))
+
+
+def _attaches(tree: ConceptTree) -> bool:
+    """Whether the card is an Aura, an Equipment or a Fortification, whose
+    "enchanted" or "equipped" object is the one it is attached to (CR 301.5,
+    303.4a)."""
+    return bool({"Aura", "Equipment", "Fortification"} & set(tree.card_subtypes))
+
+
+def _target_check(root: object, node: object) -> object | None:
+    """The filter an instruction's target is checked against before it acts
+    (phase's ``TargetMatchesFilter`` on the instruction's own wrapper): "If
+    it's an artifact, destroy it" (Topple the Statue), "Destroy target
+    creature if it has mana value 2 or less" (Fatal Push); ``None`` for any
+    other instruction."""
+    if root is None:
+        return None
+    condition = effect_wrapper_field(root, node, "condition")
+    if tag_of(condition) != "TargetMatchesFilter":
+        return None
+    check = getattr(condition, "filter", None)
+    return check if tag_of(check) == "Typed" else None
+
+
+def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
+    """Whether an instruction happens only under a condition
+    (``reads.effect_conditional``), less two conditions that hold whenever the
+    ability resolves: a reflexive "When you do" after an instruction that is
+    no choice (CR 603.12: it triggers on whether the action occurred earlier in
+    the resolution — "Return target creature card from your graveyard to the
+    battlefield. When you do, it fights …": Back for More), and an "instead"
+    form phase types with no base form beside it ("Target creature deals
+    damage to itself equal to its power. If that creature has flying, it deals
+    twice that much damage to itself instead" — Cut Propulsion: one
+    ``DealDamage``, under ``TargetHasKeywordInstead``), which stands for the
+    instruction either way."""
+    if not effect_conditional(root, node):
+        return False
+    condition = effect_wrapper_field(root, node, "condition")
+    tag = tag_of(condition) or ""
+    head = getattr(root, "execute", None)
+    outer = any(
+        isinstance(getattr(holder, "condition", None), TypedMirrorNode)
+        and getattr(holder, "condition", None) is not condition
+        for holder in (root, head)
+        if holder is not None
+    )
+    if outer or not tag:
+        return True
+    if tag == "TargetMatchesFilter" and _target_check(root, node) is not None:
+        return False  # read as a narrowing of the target (``_target_check``)
+    if tag == "WhenYouDo":
+        before = _wrapper_before(root, node)
+        return before is None or getattr(before, "optional", False) is True
+    if tag.endswith("Instead") and unit is not None:
+        return sum(tag_of(c.node) == tag_of(node) for c in unit.effects) > 1
+    return True
+
+
+def _wrapper_before(root: object, node: object) -> object | None:
+    """The ability wrapper whose ``sub_ability`` is the one that owns ``node``
+    (the instruction a reflexive "When you do" follows), or ``None``."""
+    wrapper = getattr(root, "execute", None) or root
+    while isinstance(wrapper, TypedMirrorNode):
+        sub = getattr(wrapper, "sub_ability", None)
+        if isinstance(sub, TypedMirrorNode) and getattr(sub, "effect", None) is node:
+            return wrapper
+        wrapper = sub
+    return None
 
 
 def _holds_for_a_creature(root: object, node: object) -> bool:
@@ -2303,6 +2538,15 @@ def _recovered_link(
             conditional=_after_an_open_flip(unit, cnode.node),
         )
     mass = "Mass" in reading
+    if (
+        route == "damage"
+        and "Player" in reading
+        and not ({"Targeted", "AnyTarget", "Mass"} & set(reading))
+    ):
+        # "deal damage to the player equal to the number of creatures tapped
+        # this way" (Angel's Trumpet): a player is dealt the damage, and the
+        # creatures only count it
+        return None
     if "Targeted" in reading and not mass and route == "destroy":
         first = next((w for w in reading if _word_type(w)), None)
         if first is not None and _word_type(first) != "Creature":
@@ -2394,11 +2638,48 @@ def _static_links(
         if pt_mod_signs(sdef)[1] < 0 and filter_can_name_creature(
             affected, self_is_creature=tree.is_type("Creature")
         ):
-            yield _static_shrink(tree, affected, unit, _static_amount(sdef))
+            link = _static_shrink(tree, affected, unit, _static_amount(sdef))
+            if link.reach == "all" and _fed_by_its_own_counters(tree, sdef):
+                link = replace(link, grows=True)
+            yield link
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(
                 tree, definition, kind, affected, leaves=leaves, trigger=trigger
             )
+
+
+def _fed_by_its_own_counters(tree: ConceptTree, sdef: object) -> bool:
+    """Whether a static lowers each creature's toughness by the counters of
+    one kind on it ("Creatures you don't control get -1/-1 for each slime
+    counter on them" — Toxrill, the Corrosive: ``CountersOn{Recipient}``) and
+    the card's own step trigger, with no condition, puts a counter of that
+    kind on each creature ("At the beginning of each end step, put a slime
+    counter on each creature you don't control"): each step the trigger goes
+    off is one more -1/-1 on every creature there."""
+    kinds = set()
+    for mod in list_field(sdef, "modifications"):
+        if tag_of(mod) != "AddDynamicToughness":
+            continue
+        for node in iter_typed_nodes(mod):
+            kind = getattr(node, "counter_type", None)
+            if (
+                tag_of(node) == "CountersOn"
+                and tag_of(getattr(node, "scope", None)) == "Recipient"
+                and isinstance(kind, str)
+            ):
+                kinds.add(kind)
+    if not kinds:
+        return False
+    return any(
+        unit.trigger_event == "phase"
+        and not _condition_blockers(unit)
+        and any(
+            tag_of(c.node) == "PutCounterAll"
+            and getattr(c.node, "counter_type", None) in kinds
+            for c in unit.effects
+        )
+        for unit in tree.iter_units("trigger")
+    )
 
 
 def _static_shrink(
@@ -2819,24 +3100,44 @@ def _removes_self(node: object) -> bool:
 # word in ``DeathLink.unpriced`` saying which test failed, and ``impact.uses``
 # counts such a link once.
 
-#: The steps whose trigger the number counts once on each of your turns: the
-#: ones every turn has, whatever happens in it. A combat step's trigger
-#: reaches the creatures that fought, which the number does not read (Heat
-#: Stroke's end of combat).
+#: The steps whose trigger the number counts once on each turn it goes off
+#: on (``DeathLink.turns``): the ones every turn has, whatever happens in it
+#: (CR 500.1: each phase "takes place every turn, even if nothing happens
+#: during the phase"), the beginning of combat among them (CR 506.1). The end
+#: of combat's trigger reaches the creatures that fought, which the number
+#: reads only where they fought the card itself (:func:`_only_its_combatants`).
 _RATED_STEPS: frozenset[str] = frozenset(
-    {"Upkeep", "Draw", "End", "PreCombatMain", "PostCombatMain", "Main"}
+    {"Upkeep", "Draw", "End", "PreCombatMain", "PostCombatMain", "Main", "BeginCombat"}
 )
 
 #: The trigger events the number has a rate for (``impact.times``): a step
-#: (:data:`_RATED_STEPS`), an attack, a creature dying, being sacrificed or
+#: (:data:`_RATED_STEPS`), an attack, a permanent dying, being sacrificed or
 #: entering.
 _RATED_EVENTS: frozenset[str] = frozenset(
     {"phase", "attacks", "entersorattacks", "dies", "sacrificed", "enters"}
 )
 
+#: The events of the card's own combat the number rates (``DeathLink.combat``,
+#: ``impact.combat_rate``): it blocks, it becomes blocked, either, it attacks
+#: or blocks, it is exerted as it attacks (CR 701.43a: "you choose to have it
+#: not untap during your next untap step"); and, read off a combat-damage
+#: trigger, combat damage to a player or to a creature.
+COMBAT_EVENTS: frozenset[str] = frozenset(
+    {
+        "becomes_blocked",
+        "blocks",
+        "blocksorbecomesblocked",
+        "attacksorblocks",
+        "exerted",
+        "damage_player",
+        "damage_creature",
+    }
+)
+
 #: The activation restrictions the number reads: when in a turn it may be
-#: used (any of which leaves it once a turn), and a boast's attack
-#: (``DeathLink.attacked``).
+#: used, any of which leaves it once a turn ("Activate only during your turn,
+#: before attackers are declared" — King's Assassin; "only during combat"),
+#: and a boast's attack (``DeathLink.attacked``).
 _PRICED_RESTRICTIONS: frozenset[str] = frozenset(
     {
         "AsSorcery",
@@ -2846,8 +3147,17 @@ _PRICED_RESTRICTIONS: frozenset[str] = frozenset(
         "DuringYourTurn",
         "DuringYourUpkeep",
         "MatchesCardCastTiming",
+        "BeforeAttackersDeclared",
+        "BeforeCombatDamage",
+        "DuringCombat",
     }
 )
+
+#: The conditions of an activation restriction that only name when in a turn
+#: it may be used ("Activate only during an opponent's turn"; "only during
+#: the end of combat step"): once a turn, as the number counts it. An attack
+#: condition (:data:`_ATTACK_CONDITIONS`) is priced at the attack rate.
+_TIMING_CONDITIONS: frozenset[str] = frozenset({"IsOpponentsTurn", "CurrentPhaseIs"})
 
 #: A cost leaf the number cannot price, in a plain word.
 _COST_WORDS: dict[str, str] = {
@@ -2863,6 +3173,14 @@ _COST_WORDS: dict[str, str] = {
     "RemoveCounter": "counters it cannot count",
 }
 
+#: The supplies an activation cost spends that the number caps its uses by
+#: (``DeathLink.spends``, ``impact.Board.supply``): cards put into your
+#: graveyard, cards you can spare from your hand, life you can spare, lands
+#: you can spare, and other untapped creatures of yours.
+SUPPLIES: frozenset[str] = frozenset(
+    {"graveyard", "discard", "life", "lands", "tapped"}
+)
+
 
 def _plain_creatures(filt: object) -> bool:
     """Whether a filter names creatures and nothing narrower the number would
@@ -2875,6 +3193,85 @@ def _plain_creatures(filt: object) -> bool:
     if not all(isinstance(w, str) and w == "Creature" for w in words):
         return False
     return set(filter_predicates(filt)) <= {"Another"}
+
+
+#: The basic land types (CR 205.3i).
+_BASIC_LAND_TYPES: frozenset[str] = frozenset(
+    {"Plains", "Island", "Swamp", "Mountain", "Forest"}
+)
+
+
+def _lands_only(filt: object) -> bool:
+    """Whether a filter names lands and nothing narrower than one basic land
+    type ("Sacrifice a land" — Magma Vein; "Sacrifice a Mountain" —
+    Valleymaker, read as any land of a deck that runs the card)."""
+    if tag_of(filt) != "Typed" or set(filter_predicates(filt)) - {"Another"}:
+        return False
+    words = list_field(filt, "type_filters")
+    return bool(words) and all(
+        (isinstance(w, str) and w == "Land")
+        or (
+            isinstance(w, MirrorVariant)
+            and w.key == "Subtype"
+            and w.inner in _BASIC_LAND_TYPES
+        )
+        for w in words
+    )
+
+
+def _fixed_count(value: object) -> int | None:
+    """A cost's count as a number: a plain int or phase's ``Fixed``."""
+    if tag_of(value) == "Fixed":
+        value = getattr(value, "value", None)
+    if isinstance(value, int) and 0 < value < _UNBOUNDED_COUNT:
+        return value
+    return None
+
+
+def _cost_spend(leaf: object) -> tuple[str, int] | None:
+    """What a cost leaf spends of a supply the number counts (:data:`SUPPLIES`),
+    or ``None``: a fixed amount of life (CR 118.3: a player can't pay a cost
+    without the resources to pay it fully), a fixed number of any cards from
+    your hand or your graveyard, lands with nothing narrower named than a basic
+    land type, other untapped creatures you control."""
+    tag = tag_of(leaf)
+    if tag == "PayLife":
+        life = _fixed_count(getattr(leaf, "amount", None))
+        return ("life", life) if life is not None else None
+    if tag == "Discard" and getattr(leaf, "self_ref", None) is not True:
+        count = _fixed_count(getattr(leaf, "count", None))
+        if getattr(leaf, "filter", None) is None and count is not None:
+            return ("discard", count)
+        return None
+    if tag == "Exile" and getattr(leaf, "zone", None) == "Graveyard":
+        count = _fixed_count(getattr(leaf, "count", None))
+        if getattr(leaf, "filter", None) is None and count is not None:
+            return ("graveyard", count)
+        return None
+    if tag == "Sacrifice" and _lands_only(getattr(leaf, "target", None)):
+        return ("lands", _fixed_count(getattr(leaf, "count", 1)) or 1)
+    if tag == "TapCreatures":
+        filt = getattr(leaf, "filter", None)
+        requirement = getattr(leaf, "requirement", None)
+        count = _fixed_count(getattr(requirement, "count", None))
+        if (
+            _plain_creatures(filt)
+            and filter_controller(filt) == "You"
+            and getattr(requirement, "requirement", None) == "count"
+            and count is not None
+        ):
+            return ("tapped", count)
+    return None
+
+
+def cost_spends(cost: object) -> tuple[tuple[str, int], ...]:
+    """The supplies an activation cost spends each use (``DeathLink.spends``)."""
+    out: dict[str, int] = {}
+    for leaf in iter_cost_leaves(cost):
+        spend = _cost_spend(leaf)
+        if spend is not None:
+            out[spend[0]] = out.get(spend[0], 0) + spend[1]
+    return tuple(sorted(out.items()))
 
 
 def _counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
@@ -2901,9 +3298,10 @@ def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
     It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
     loyalty, the card's own sacrifice, exile or discard (it then goes off
     once), a sacrifice of your own creatures with no further type or quality
-    named (capped by the creatures you have: ``DeathLink.sacrifices``), and
+    named (capped by the creatures you have: ``DeathLink.sacrifices``),
     counters removed from the card itself where the counters it enters with
-    bound the uses (:func:`_counted_counter_uses`)."""
+    bound the uses (:func:`_counted_counter_uses`), and a supply it caps the
+    uses by (:func:`_cost_spend`: life, cards, lands, other creatures)."""
     out: list[str] = []
     for leaf in iter_cost_leaves(cost):
         tag = tag_of(leaf) or ""
@@ -2919,6 +3317,8 @@ def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
             continue
         if tag == "Sacrifice" and _plain_creatures(named):
             continue
+        if _cost_spend(leaf) is not None:
+            continue
         if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
             if _loyalty_cost(leaf) is not None:
                 continue
@@ -2930,50 +3330,164 @@ def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
 
 def _restriction_blockers(node: object) -> tuple[str, ...]:
     """The activation restrictions the number does not read ("Activate only
-    once", "only during combat", a class level, a counter threshold)."""
+    once", a class level, a counter threshold, a condition on the game)."""
     out = []
     for restriction in list_field(node, "activation_restrictions"):
         tag = tag_of(restriction) or ""
-        attacked = (
-            tag_of(getattr(getattr(restriction, "data", None), "inner", None))
-            == "SourceAttackedThisTurn"
-        )
-        if tag in _PRICED_RESTRICTIONS or attacked:
+        inner = tag_of(getattr(getattr(restriction, "data", None), "inner", None))
+        if tag in _PRICED_RESTRICTIONS or (
+            tag == "RequiresCondition"
+            and inner in (_ATTACK_CONDITIONS | _TIMING_CONDITIONS)
+        ):
             continue
         out.append(f"the restriction {tag}")
     return tuple(out)
 
 
-def _event_blockers(unit: AbilityUnit) -> tuple[str, ...]:
-    """What of a trigger of the card itself the number has no rate for: an
-    event other than :data:`_RATED_EVENTS`, a step other than
-    :data:`_RATED_STEPS`, an enchanted or equipped object's event, a watched
-    object narrower than "a creature" (:func:`_plain_creatures`)."""
-    event = unit.trigger_event
+def _watched_tokens(watched: object) -> tuple[str, ...] | None:
+    """What a death or sacrifice trigger's watched permanent has to be, as
+    narrowing tokens (``DeathLink.watched``: "a nontoken creature you
+    control" — Judith, the Scourge Diva: ``("NonToken",)``; "a permanent" —
+    Mayhem Devil: ``()``), or ``None`` where the filter names what no token
+    says: a type other than creature or permanent, an attached object."""
+    if tag_of(watched) != "Typed":
+        return None
+    if set(filter_predicates(watched)) & (_NOT_NARROWING - {"Another", "Owned"}):
+        return None
+    words = list_field(watched, "type_filters")
+    if not all(
+        (isinstance(w, str) and w in ("Creature", "Permanent"))
+        or isinstance(w, MirrorVariant)
+        for w in words
+    ):
+        return None
+    tokens = _narrowing(watched)
+    return None if any(t.startswith("Type:") for t in tokens) else tokens
+
+
+def combat_damage_to(unit: AbilityUnit) -> str | None:
+    """What a combat-damage trigger's damage is dealt to: ``"player"`` ("deals
+    combat damage to a player"), ``"creature"``, else ``None`` (damage of any
+    kind, or to anything)."""
+    if unit.trigger_event != "deals_damage" or (
+        getattr(unit.node, "damage_kind", None) != "CombatOnly"
+    ):
+        return None
+    hit = getattr(unit.node, "valid_target", None)
+    if tag_of(hit) == "Player":
+        return "player"
+    if _plain_creatures(hit):
+        return "creature"
+    return None
+
+
+def _combat_event(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The event of the card's own combat (or its Equipment's or Aura's
+    creature's) a trigger waits for (:data:`COMBAT_EVENTS`), or ``""``."""
     watched = _watched(unit)
+    own = tag_of(watched) in (None, "SelfRef") or (
+        tag_of(watched) == "AttachedTo" and _carries_a_creature(tree)
+    )
+    if not own:
+        return ""
+    if unit.trigger_event == "deals_damage":
+        hit = combat_damage_to(unit)
+        return f"damage_{hit}" if hit else ""
+    return unit.trigger_event if unit.trigger_event in COMBAT_EVENTS else ""
+
+
+def _carries_a_creature(tree: ConceptTree) -> bool:
+    """Whether the card is an Equipment, or an Aura that enchants a creature:
+    its "equipped creature" or "enchanted creature" is one creature (CR 301.5,
+    303.4a)."""
+    if "Equipment" in tree.card_subtypes:
+        return True
+    enchant = tree.card_enchant_filter
+    return (
+        "Aura" in tree.card_subtypes
+        and filter_can_name_creature(enchant, self_is_creature=False) is True
+    )
+
+
+def _only_its_combatants(unit: AbilityUnit) -> bool:
+    """Whether every instruction of an end-of-combat trigger takes only the
+    creatures in combat with the card ("At end of combat, exile all creatures
+    blocked by this creature" — Wall of Nets): phase's ``CombatRelation`` on
+    the card itself (``subject: Source``)."""
+    targets = [getattr(c.node, "target", None) for c in unit.effects]
+    return (
+        bool(targets)
+        and all(_fights_the_card(t) for t in targets if tag_of(t) == "Typed")
+        and all(tag_of(t) in ("Typed", "ExiledBySource") for t in targets)
+    )
+
+
+def _itself_or(watched: object) -> object:
+    """A watched filter of the card or other permanents ("Whenever Butcher of
+    Malakir or another creature you control dies": phase's ``Or`` of
+    ``SelfRef`` and the filter) read as the filter's arm, the card one of the
+    creatures it names; any other filter as it is."""
+    if tag_of(watched) != "Or":
+        return watched
+    arms = [arm for arm in list_field(watched, "filters") if tag_of(arm) != "SelfRef"]
+    if len(arms) == 1 and len(list_field(watched, "filters")) == 2:
+        return arms[0]
+    return watched
+
+
+def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
+    """What of a trigger of the card itself the number has no rate for: an
+    event other than :data:`_RATED_EVENTS` and the card's own combat
+    (:func:`_combat_event`), a step other than :data:`_RATED_STEPS`, an
+    enchanted or equipped object's event other than its combat, a watched
+    object narrower than "a creature" that no narrowing token says
+    (:func:`_watched_tokens`)."""
+    event = unit.trigger_event
+    watched = _itself_or(_watched(unit))
+    if event == "phase":
+        step = getattr(unit.node, "phase", None)
+        if step in _RATED_STEPS or (step == "EndCombat" and _only_its_combatants(unit)):
+            return ()
+        return (f"the step {step}",)
+    if _combat_event(tree, unit):
+        other = _combatant(unit)
+        if other is not None and _watched_tokens(other) is None:
+            return ("a combatant the rate does not read",)
+        return ()
+    if (
+        event in ("attacks", "entersorattacks")
+        and tag_of(watched) == "AttachedTo"
+        and _carries_a_creature(tree)
+    ):
+        return ()
     if event not in _RATED_EVENTS:
         return (f"the event {event}",)
     if tag_of(watched) == "AttachedTo":
         return ("an enchanted or equipped object's event",)
-    if event == "phase":
-        step = getattr(unit.node, "phase", None)
-        return () if step in _RATED_STEPS else (f"the step {step}",)
     if tag_of(watched) in (None, "SelfRef") or _plain_creatures(watched):
+        return ()
+    if event in ("dies", "sacrificed") and _watched_tokens(watched) is not None:
         return ()
     return ("a watched object the rate does not read",)
 
 
 def _harms_its_card(unit: AbilityUnit) -> bool:
     """Whether an instruction of the ability deals damage to the card itself
-    (Psionic Entity's "and 3 damage to itself") or has it fight (Polukranos,
+    (Psionic Entity's "and 3 damage to itself"), lowers its toughness (a
+    -1/-1 counter on it — Serrated Biskelion) or has it fight (Polukranos,
     Unchained): the read does not follow the card's damage, so the ability
     may end the card."""
     return any(
         (
-            tag_of(c.node) in ("DealDamage", "Pump")
+            tag_of(c.node) in ("DealDamage", "Pump", "PutCounter")
             and tag_of(getattr(c.node, "target", None)) == "SelfRef"
             and (
-                tag_of(c.node) == "DealDamage" or negative_pt_field(c.node, "toughness")
+                tag_of(c.node) == "DealDamage"
+                or (tag_of(c.node) == "Pump" and negative_pt_field(c.node, "toughness"))
+                or (
+                    tag_of(c.node) == "PutCounter"
+                    and counter_kind_any(c.node) == "M1M1"
+                )
             )
         )
         # it fights: the other creature deals it damage (CR 701.14a)
@@ -2990,8 +3504,13 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     another player decides."""
     out = []
     node = unit.node
-    if isinstance(getattr(node, "condition", None), TypedMirrorNode) or any(
-        effect_conditional(node, c.node) for c in unit.effects
+    own = getattr(node, "condition", None)
+    checks_its_target = (
+        tag_of(own) == "TargetMatchesFilter"
+        and _target_check(node, getattr(node, "effect", None)) is not None
+    )
+    if (isinstance(own, TypedMirrorNode) and not checks_its_target) or any(
+        _conditional(node, c.node, unit) for c in unit.effects
     ):
         out.append("a condition")
     if any(
@@ -3005,55 +3524,181 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
 def _ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
     """What of one ability of the card itself keeps its links from counting
     every turn: its cost (:func:`_cost_blockers`), its activation
-    restrictions, its trigger (:func:`_event_blockers`), a condition, and an
-    instruction that harms the card."""
+    restrictions, its trigger (:func:`_event_blockers`), a condition, an
+    instruction that harms the card, and a limit the ability's text states
+    that no node carries (``ConceptNode.unread``, the recovery stage's mark:
+    a condition, a narrowing, a parked "Activate no more times each turn than
+    the number of snow Swamps you control" — Withering Wisps)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
         words += _cost_blockers(tree, getattr(unit.node, "cost", None))
         words += _restriction_blockers(unit.node)
     elif unit.origin == "trigger":
-        words += _event_blockers(unit)
+        words += _event_blockers(tree, unit)
     words += _condition_blockers(unit)
     if _harms_its_card(unit):
         words.append("it harms its own card")
+    words += [
+        f"the text states {kind}"
+        for c in unit.effects
+        for kind in c.unread
+        if kind not in ("a replacement", "one player")
+    ]
     return tuple(dict.fromkeys(words))
+
+
+def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
+    """The facts of a trigger's event the number rates its links by: whose
+    turns a step trigger goes off on (``turns``: phase's trigger with no turn
+    constraint goes off on every player's), the card's own combat event
+    (``combat``), what a watched dying permanent has to be (``watched``), and
+    an Equipment's equip mana where it waits for its creature's event
+    (``hosted``)."""
+    out: dict[str, object] = {}
+    modes = _random_modes(unit)
+    if modes:
+        out["random_modes"] = modes
+    if unit.origin != "trigger":
+        return out
+    if unit.trigger_event == "phase":
+        constraint = getattr(unit.node, "constraint", None)
+        out["turns"] = (
+            "each"
+            if constraint is None
+            else "opponents"
+            if tag_of(constraint) == "OnlyDuringOpponentsTurn"
+            else ""
+        )
+    combat = _combat_event(tree, unit)
+    if combat:
+        out["combat"] = combat
+        other = _combatant(unit)
+        if other is not None:
+            # "blocks or becomes blocked by a Vampire" (Wooden Stake): what the
+            # other creature has to be
+            out["watched"] = _watched_tokens(other) or ()
+    watched = _itself_or(_watched(unit))
+    if unit.trigger_event in ("dies", "sacrificed") and tag_of(watched) == "Typed":
+        tokens = _watched_tokens(watched)
+        if tokens:
+            out["watched"] = tokens
+    if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
+        out["hosted"] = _equip_mana(tree)
+    return out
+
+
+def _combatant(unit: AbilityUnit) -> object | None:
+    """The filter of the other creature in a combat trigger of the card's own
+    ("Whenever this creature becomes blocked by a creature without flanking":
+    phase's ``valid_target``), or ``None`` where it names none."""
+    other = getattr(unit.node, "valid_target", None)
+    return other if tag_of(other) == "Typed" else None
+
+
+def _random_modes(unit: AbilityUnit) -> int:
+    """How many modes a modal ability chooses one of at random (``modal``
+    with ``selection: Random`` on the ability or its trigger's ``execute`` —
+    Umaro, Raging Yeti's three), 0 for any other ability."""
+    for holder in (unit.node, getattr(unit.node, "execute", None)):
+        modal = getattr(holder, "modal", None)
+        if not isinstance(modal, TypedMirrorNode):
+            continue
+        if tag_of(getattr(modal, "selection", None)) != "Random":
+            continue
+        count = getattr(modal, "mode_count", 0)
+        chosen = getattr(modal, "max_choices", 1)
+        if isinstance(count, int) and isinstance(chosen, int) and count > chosen:
+            return count // max(1, chosen)
+    return 0
+
+
+def _equip_mana(tree: ConceptTree) -> int:
+    """The mana the card's equip ability asks (CR 702.6a: "Attach this
+    permanent to target creature you control"), 0 where it shows none."""
+    for unit in tree.units:
+        if (
+            unit.kind == "Activated"
+            and tag_of(getattr(unit.node, "ability_tag", None)) == "Equip"
+        ):
+            return ability_mana(getattr(unit.node, "cost", None))
+    return 0
+
+
+def _untapping_event(tree: ConceptTree) -> str:
+    """The event of the card's own trigger that untaps it, where that trigger
+    is one the number rates with nothing else to read ("Whenever a creature
+    dies, untap this creature" — Goblin Sharpshooter: ``"dies"``), else
+    ``""``."""
+    for unit in tree.iter_units("trigger"):
+        untaps = any(
+            tag_of(c.node) == "SetTapState"
+            and tag_of(getattr(c.node, "state", None)) == "Untap"
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            for c in unit.effects
+        )
+        if (
+            untaps
+            and not _event_blockers(tree, unit)
+            and not _condition_blockers(unit)
+            and not _event_facts(tree, unit).get("watched")
+            and unit.trigger_event != "phase"
+        ):
+            return unit.trigger_event or ""
+    return ""
+
+
+def _doesnt_untap(tree: ConceptTree) -> bool:
+    """Whether the card doesn't untap during its controller's untap step (a
+    ``CantUntap`` static on itself)."""
+    return any(
+        static_mode_tag(unit.node) == "CantUntap"
+        and tag_of(getattr(unit.node, "affected", None)) in (None, "SelfRef")
+        for unit in tree.iter_units("static")
+    )
+
+
+def _taps_itself(unit: AbilityUnit) -> bool:
+    """Whether an activated ability's cost taps the card ({T})."""
+    return any(
+        tag_of(leaf) == "Tap"
+        and tag_of(getattr(leaf, "target", None)) in (None, "SelfRef")
+        for cnode in unit.costs
+        for leaf in iter_cost_leaves(cnode.node)
+    )
 
 
 def card_blockers(tree: ConceptTree) -> tuple[str, ...]:
     """What of the card itself keeps every ability of it from counting every
     turn: it doesn't untap during your untap step (CR 502.3 lets an effect
-    say so), it needs crew (CR 702.122a) or levels, it transforms (a
-    day/night card, or an instruction that transforms it): the read follows
-    none of these. Read once a tree."""
+    say so) unless its own trigger untaps it (:func:`_untapping_event`), it
+    needs crew (CR 702.122a) or levels, it is sacrificed unless it champions
+    another creature (CR 702.72a), it transforms (a day/night card, or an
+    instruction that transforms it): the read follows none of these. Read
+    once a tree."""
     return memo_on(tree, "_xw_card_blockers", _card_blockers)
 
 
 def _card_blockers(tree: ConceptTree) -> tuple[str, ...]:
     out: list[str] = []
-    for unit in tree.iter_units("static"):
-        if static_mode_tag(unit.node) == "CantUntap" and tag_of(
-            getattr(unit.node, "affected", None)
-        ) in (None, "SelfRef"):
-            out.append("it doesn't untap")
+    if _doesnt_untap(tree) and not _untapping_event(tree):
+        out.append("it doesn't untap")
     keywords = set(tree.card_keywords)
     if "Crew" in keywords:
         out.append("it needs crew")
     if keywords & {"LevelUp", "Level up", "Class"}:
         out.append("it levels")
+    if "Champion" in keywords:
+        # "When this permanent enters, sacrifice it unless you exile another
+        # [object] you control" (CR 702.72a): it stays only with one to exile
+        out.append("it needs a creature to champion")
     if keywords & {"Vanishing", "Fading"}:
         # it leaves after its counters run out (CR 702.63a, 702.32a)
         out.append("its time is limited")
-    if keywords & {"CumulativeUpkeep", "Echo"}:
+    if keywords & {"CumulativeUpkeep", "Echo"} or _kept_by_a_payment(tree):
         out.append("it asks an upkeep cost")
     if (
         keywords & {"Daybound", "Nightbound"}
-        or any(
-            tag_of(c.node) in ("Transform", "Flip", "FlipPermanent")
-            and tag_of(getattr(c.node, "target", None))
-            in (None, "SelfRef", "TriggeringSource")
-            for unit in tree.units
-            for c in unit.effects
-        )
+        or _transforms_itself(tree)
         # a face no mana cost is printed on that is no land: the back of a
         # transforming or flipping card (Kuon's Essence), reached by a
         # condition the read does not follow
@@ -3061,6 +3706,36 @@ def _card_blockers(tree: ConceptTree) -> tuple[str, ...]:
     ):
         out.append("it transforms")
     return tuple(dict.fromkeys(out))
+
+
+def _kept_by_a_payment(tree: ConceptTree) -> bool:
+    """Whether a step trigger of the card sacrifices it unless a payment is
+    made ("At the beginning of your upkeep, sacrifice this creature unless you
+    discard a card" — Masticore): the card stays only while it is paid."""
+    return any(
+        unit.trigger_event == "phase"
+        and any(
+            tag_of(c.node) == "Sacrifice"
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            for c in unit.effects
+        )
+        and any(
+            isinstance(getattr(n, "unless_pay", None), TypedMirrorNode)
+            for n in iter_typed_nodes(unit.node)
+        )
+        for unit in tree.iter_units("trigger")
+    )
+
+
+def _transforms_itself(tree: ConceptTree) -> bool:
+    """Whether an instruction of the card transforms or flips it."""
+    return any(
+        tag_of(c.node) in ("Transform", "Flip", "FlipPermanent")
+        and tag_of(getattr(c.node, "target", None))
+        in (None, "SelfRef", "TriggeringSource")
+        for unit in tree.units
+        for c in unit.effects
+    )
 
 
 def _link_blockers(link: DeathLink) -> tuple[str, ...]:
@@ -3082,6 +3757,7 @@ def _link_blockers(link: DeathLink) -> tuple[str, ...]:
         and link.route in ("damage", "shrink")
         and link.amount is None
         and not (link.x and link.amount_x)
+        and not link.grows
     ):
         out.append("an amount counted off the board")
     if link.repeatable and link.route == "legend":
@@ -3097,6 +3773,32 @@ def _link_blockers(link: DeathLink) -> tuple[str, ...]:
     if link.conditional:
         out.append("a condition")
     return tuple(out)
+
+
+#: The narrowing token each limit the recovery stage marks as stated and
+#: untyped (``ConceptNode.unread``) puts on a link: the creatures in combat
+#: with the card (``impact.per_use`` reads it), a combat state, a quality the
+#: number has no share for (``impact.Board.other_narrowing``).
+_UNREAD_NARROWINGS: dict[str, str] = {
+    "a combat relation": "CombatRelation",
+    "a combat state": "Blocking",
+    "a chosen quality": "Unread",
+    "a narrowing": "Unread",
+}
+
+
+def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
+    """``link`` with the limits its ability's text states and no node carries
+    (``ConceptNode.unread``): a condition (``conditional``), a narrowing
+    (:data:`_UNREAD_NARROWINGS`). The ability's words for them are its
+    ``unpriced`` (:func:`_ability_blockers`)."""
+    tokens = {_UNREAD_NARROWINGS[w] for w in unread if w in _UNREAD_NARROWINGS}
+    return replace(
+        link,
+        conditional=link.conditional or "a condition" in unread,
+        narrowed=tuple(sorted({*link.narrowed, *tokens})),
+        one_player=link.one_player or ("one player" in unread and link.reach == "all"),
+    )
 
 
 def _with_unpriced(link: DeathLink, words: tuple[str, ...]) -> DeathLink:
@@ -3241,6 +3943,12 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         mana=mana,
                         made=made,
                     )
+                if link is not None and "a replacement" in cnode.unread:
+                    # a replacement phase typed as an instruction takes
+                    # nothing itself (CR 614.1a)
+                    link = None
+                if link is not None and cnode.unread:
+                    link = _with_unread(link, cnode.unread)
                 made = _next_made(tree, node, made, unit=unit)
                 node_links: list[DeathLink] = []
                 again = tag_of(getattr(node, "target", None)) in _IT
@@ -3288,11 +3996,18 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             if delivery == "activated"
             else 0
         )
+        activated = delivery == "activated"
+        spends = cost_spends(getattr(unit.node, "cost", None)) if activated else ()
+        facts = _event_facts(tree, unit)
+        if activated and _taps_itself(unit) and _doesnt_untap(tree):
+            facts = {**facts, "untapped_by": _untapping_event(tree)}
         own = (delivery, "delayed")
         unit_links = [
             replace(
                 _with_unpriced(link, words),
-                sacrifices=sacrificed if delivery == "activated" else link.sacrifices,
+                sacrifices=sacrificed if activated else link.sacrifices,
+                spends=spends if activated else link.spends,
+                **(facts if link.delivery == delivery else {}),
             )
             if link.delivery in own
             else link
@@ -3728,5 +4443,21 @@ def leave_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
 
 @card_read("leave_links")
 def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
-    """:func:`leave_links` over every face's tree of ``card``."""
-    return tuple(link for tree in trees_for(dict(card)) for link in leave_links(tree))
+    """:func:`leave_links` over every face's tree of ``card``. A repeatable
+    link of the back face of a transforming card (CR 712.2: such a card turns
+    over to its other face by its own abilities) counts once, as the front's
+    transform does (``card_blockers``): Vance's Blasting Cannons turns into
+    Spitfire Bastion, a land, on a third spell in a turn."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    back_faces = card.get("layout") in _TRANSFORMING_LAYOUTS
+    return tuple(
+        _with_unpriced(link, ("it transforms",))
+        if back_faces and tree.name != front and link.repeatable
+        else link
+        for tree in trees_for(dict(card))
+        for link in leave_links(tree)
+    )
+
+
+#: The layouts whose second face is reached only by turning the card over.
+_TRANSFORMING_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})

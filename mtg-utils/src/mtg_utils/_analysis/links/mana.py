@@ -504,6 +504,13 @@ _WHOSE: dict[str | None, str] = {
 
 #: The wrapper actor phase hangs on "each player <does X>".
 _EACH_PLAYER_ACTORS: frozenset[str] = frozenset({"All", "EachPlayer"})
+#: The wrapper actors that are other players who make the token themselves:
+#: "Each opponent attacking that player does the same" (Curse of Opulence: the
+#: attacking opponents each create a Gold token, CR 111.2: the player who
+#: creates a token is its owner). An "Opponent" actor is no such reading: phase
+#: hangs it on "target opponent may have you create" too
+#: (``reads.token_creator_side``).
+_OPPONENT_MAKERS: frozenset[str] = frozenset({"OpponentAttackingEnchantedPlayer"})
 
 
 @dataclass(frozen=True)
@@ -834,8 +841,11 @@ def _token_links(
                         (node, _Way("granted:token", repeatable=body_way.repeatable))
                     )
     side = token_creator_side(unit, token)
-    if effect_owner_player_scope(root, token) in _EACH_PLAYER_ACTORS:
+    actor = effect_owner_player_scope(root, token)
+    if actor in _EACH_PLAYER_ACTORS:
         side = "each"  # "each player creates a Treasure" (Marching Duodrone)
+    elif actor in _OPPONENT_MAKERS:
+        side = "opponents"
     whose = outer if outer is not None and side == "you" else _WHOSE[side]
     count = getattr(token, "count", None)
     made = getattr(count, "value", None) if tag_of(count) == "Fixed" else None

@@ -1658,7 +1658,7 @@ def _chain_effects(ability: dict):
 @pytest.mark.parametrize(
     ("name", "route", "word"),
     [
-        ("Balefire Dragon", "damage", "the event deals_damage"),
+        ("Balefire Dragon", "damage", "an amount counted off the board"),
         ("Livio, Oathsworn Sentinel", "move", "an opponent's choice"),
         ("Vile Consumption", "sacrifice", "an opponent's choice"),
         ("Izzet Staticaster", "damage", "a recovered reading"),
@@ -1714,13 +1714,12 @@ def test_dromar_choice_off_the_filter_canary():
         ("Karlov of the Ghost Council", "move", "counters it cannot count"),
         # a combat step: what it reaches is combat's
         ("Heat Stroke", "destroy", "the step EndCombat"),
-        # a watched creature narrower than "a creature"
+        # a watched creature narrower than "a creature" that no token says
         (
-            "Rampage of the Valkyries",
-            "sacrifice",
+            "Be'lakor, the Dark Master",
+            "damage",
             "a watched object the rate does not read",
         ),
-        ("The Serpent Society", "sacrifice", "a watched object the rate does not read"),
         # the amount counted off the board
         ("Dragon Tempest", "damage", "an amount counted off the board"),
         # a token's own ability, or one granted to others
@@ -1834,3 +1833,242 @@ def test_a_creature_put_onto_the_battlefield_under_your_control_is_yours():
         link.whose == "yours"
         for link in card_leave_links(test_card("Zara, Renegade Recruiter"))
     )
+
+
+# ── the limits the whitelist now prices (the residue of the reviews) ─────────
+
+
+def _repeating(name: str, route: str | None = None) -> list[DeathLink]:
+    return [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.creature
+        and link.repeatable
+        and not link.unpriced
+        and (route is None or link.route == route)
+    ]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Activate only during your turn, before attackers are declared"
+        "King's Assassin",
+        # "Exile two cards from your graveyard"
+        "Grim Lavamancer",
+        # "Pay 1 life, Sacrifice another creature"
+        "Yawgmoth, Thran Physician",
+        # "Whenever a creature dies, untap this creature"
+        "Goblin Sharpshooter",
+        # "Whenever equipped creature deals combat damage to a player"
+        "Sword of Fire and Ice",
+        # "Whenever a player sacrifices a permanent"
+        "Mayhem Devil",
+        # "Whenever a nontoken creature you control dies"
+        "Judith, the Scourge Diva",
+        # "Tap two untapped creatures you control"
+        "Tradewind Rider",
+        # "You may exert this creature as it attacks"
+        "Glorybringer",
+        # "Pay 7 life … Activate only during your turn"
+        "Vona, Butcher of Magan",
+        # "At the beginning of combat on your turn"
+        "Volrath, the Shapestealer",
+        # "Activate only if this creature is attacking"
+        "Ancient Hellkite",
+        # "Sacrifice a Mountain"
+        "Valleymaker",
+        # "Sacrifice a land"
+        "Magma Vein",
+        # "At end of combat, exile all creatures blocked by this creature"
+        "Wall of Nets",
+        # flanking: "becomes blocked by a creature without flanking"
+        "Suq'Ata Lancer",
+        # "-1/-1 for each slime counter", put on at each end step
+        "Toxrill, the Corrosive",
+        # "Whenever Butcher of Malakir or another creature you control dies"
+        "Butcher of Malakir",
+    ],
+)
+def test_a_priced_limit_lets_the_link_repeat(name):
+    """Each limit here is one the number now prices from the card's text and
+    the board (a timing restriction, a step, an attack, a supply, an event
+    with a narrowing it reads, an untap trigger, an Equipment's creature), so
+    the link counts every turn."""
+    assert _repeating(name), [
+        (link.route, link.unpriced) for link in card_leave_links(test_card(name))
+    ]
+
+
+def test_the_supplies_a_cost_spends_are_facts():
+    """Life (CR 118.3: a player can't pay what they lack), cards from the
+    graveyard or hand, lands, other untapped creatures."""
+    assert _repeating("Grim Lavamancer")[0].spends == (("graveyard", 2),)
+    assert _repeating("Vona, Butcher of Magan")[0].spends == (("life", 7),)
+    assert _repeating("Tradewind Rider")[0].spends == (("tapped", 2),)
+    assert _repeating("Valleymaker")[0].spends == (("lands", 1),)
+    assert _repeating("Arc Mage")[0].spends == (("discard", 1),)
+
+
+def test_the_events_a_trigger_waits_for_are_facts():
+    """The card's own combat, an Equipment's creature and its equip mana, the
+    other combatant's filter, a dying creature's filter, an untap trigger."""
+    assert _repeating("Glorybringer")[0].combat == "exerted"
+    (sword,) = _repeating("Sword of Fire and Ice")
+    assert (sword.combat, sword.hosted) == ("damage_player", 2)
+    (lancer,) = _repeating("Suq'Ata Lancer")
+    assert (lancer.combat, lancer.watched) == (
+        "becomes_blocked",
+        ("WithoutKeyword:Flanking",),
+    )
+    assert _repeating("Judith, the Scourge Diva")[0].watched == ("NonToken",)
+    assert _repeating("Goblin Sharpshooter")[0].untapped_by == "dies"
+    assert _repeating("Ancient Hellkite")[0].attacked
+
+
+def test_a_step_on_each_players_turn_and_its_active_player():
+    """ "At the beginning of each player's upkeep, destroy target nonartifact
+    creature that player controls" (The Abyss): phase's trigger with no turn
+    constraint goes off on every player's turn, on that player's creature."""
+    (link,) = _repeating("The Abyss")
+    assert (link.turns, link.active_player) == ("each", True)
+    assert not _repeating("Royal Assassin")[0].turns
+
+
+def test_a_static_fed_by_its_own_counters_grows():
+    """Toxrill, the Corrosive's -1/-1 per slime counter, the counters put on
+    by its own end-step trigger."""
+    (link,) = _repeating("Toxrill, the Corrosive")
+    assert link.grows
+    assert (link.reach, link.whose) == ("all", "theirs")
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        # CR 702.72a: sacrificed unless it exiles another Goblin or Shaman
+        ("Lightning Crafter", "it needs a creature to champion"),
+        # a -1/-1 counter on itself
+        ("Serrated Biskelion", "it harms its own card"),
+        # the back face of a transforming card
+        ("Vance's Blasting Cannons // Spitfire Bastion", "it transforms"),
+        # "At the beginning of your upkeep, sacrifice this creature unless you
+        # discard a card"
+        ("Masticore", "it asks an upkeep cost"),
+    ],
+)
+def test_the_card_holds_its_ability_to_once(name, word):
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.creature and link.repeatable
+    ]
+    assert any(word in link.unpriced for link in links), [
+        link.unpriced for link in links
+    ]
+
+
+# ── the named wrong cards, fixed at the mechanism ─────────────────────────────
+
+
+def test_a_mass_verb_over_a_chosen_group_is_the_chosen_targets():
+    """The Eagles Are Coming!'s "Return each chosen creature to your hand":
+    phase's ``reads_chosen_group``, the creatures you own it chose."""
+    (link,) = [
+        link
+        for link in card_leave_links(test_card("The Eagles Are Coming!"))
+        if link.creature
+    ]
+    assert (link.reach, link.whose) == ("one", "yours")
+
+
+def test_each_opponent_chooses_one_they_control():
+    """Sothera, the Supervoid: "each opponent chooses a creature they control
+    and exiles it" is the opponents'."""
+    (link,) = [
+        link
+        for link in card_leave_links(test_card("Sothera, the Supervoid"))
+        if link.route == "move"
+    ]
+    assert link.whose == "theirs"
+
+
+def test_a_type_check_on_the_target_is_its_type():
+    """Topple the Statue's "If it's an artifact, destroy it" takes an artifact
+    and no creature; Fatal Push's "if it has mana value 2 or less" is a
+    narrowing of its target, no condition."""
+    assert not [
+        link
+        for link in card_leave_links(test_card("Topple the Statue"))
+        if link.creature
+    ]
+    push = [
+        link
+        for link in card_leave_links(test_card("Fatal Push"))
+        if "Cmc:LE:2" in link.narrowed
+    ]
+    assert push
+    assert not push[0].conditional
+
+
+@pytest.mark.parametrize("name", ["Cut Propulsion", "Back for More"])
+def test_a_condition_that_always_holds_is_none(name):
+    """An "instead" form phase types with no base form beside it (Cut
+    Propulsion), and a reflexive "When you do" after an instruction that is no
+    choice (CR 603.12 — Back for More)."""
+    links = [link for link in card_leave_links(test_card(name)) if link.creature]
+    assert links
+    assert not any(link.conditional for link in links)
+
+
+def test_a_replacement_typed_as_an_exile_takes_nothing():
+    """Runesword's "If a creature dealt damage by the targeted creature would
+    die this turn, exile that creature instead" (CR 614.1a): no link."""
+    assert not [
+        link
+        for link in card_leave_links(test_card("Runesword"))
+        if link.creature and link.whose != "self"
+    ]
+
+
+def test_a_sweep_after_an_unparsed_head_is_one_players_and_narrowed():
+    """Do or Die's "Separate all creatures target player controls into two
+    piles. Destroy all creatures in the pile of that player's choice"."""
+    (link,) = [
+        link for link in card_leave_links(test_card("Do or Die")) if link.creature
+    ]
+    assert link.one_player
+    assert "Unread" in link.narrowed
+
+
+def test_damage_to_a_player_counted_by_creatures_is_no_creature_link():
+    """Angel's Trumpet: "deals damage to the player equal to the number of
+    creatures tapped this way"."""
+    assert not [
+        link for link in card_leave_links(test_card("Angel's Trumpet")) if link.creature
+    ]
+
+
+def test_an_enchanted_target_is_a_narrowing_on_a_card_that_is_no_aura():
+    """Ramses Overdark's "Destroy target enchanted creature"."""
+    (link,) = [
+        link for link in card_leave_links(test_card("Ramses Overdark")) if link.creature
+    ]
+    assert link.reach == "one"
+    assert "Attached:EnchantedBy" in link.narrowed
+
+
+def test_the_creatures_fighting_the_card_are_another_players():
+    """Wall of Nets exiles the creatures it blocks (CR 509.1a)."""
+    (link,) = _repeating("Wall of Nets")
+    assert link.whose == "theirs"
+
+
+def test_a_random_mode_and_divided_damage_are_facts():
+    """Umaro, Raging Yeti's "choose one at random" of three; Arc Mage's "2
+    damage divided as you choose among one or two targets" (CR 601.2d)."""
+    umaro = card_leave_links(test_card("Umaro, Raging Yeti"))
+    assert any(link.random_modes == 3 for link in umaro)
+    assert _repeating("Arc Mage")[0].divided
+    # "any target chosen at random" (Goblin Test Pilot)
+    assert _repeating("Goblin Test Pilot")[0].random_target == "any"

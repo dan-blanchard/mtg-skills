@@ -528,3 +528,211 @@ def test_sacrificed_it_mark_canary(name):
         and set(e) <= {"type", "target", "count"}
         for e in raw
     ), f"sacrificed-it mark: RETIRE-READY — phase types {name}'s sacrifice anew"
+
+
+# ── The recovery stage's mark of a limit the text states and no node carries ──
+
+
+def _unread(name: str) -> set[str]:
+    from mtg_utils._card_ir.trees import trees_for
+    from mtg_utils.testkit import test_card
+
+    return {
+        word
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        for c in unit.effects
+        for word in c.unread
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        # "If that card has the chosen name, ~ deals 2 damage to any target"
+        ("Cursed Scroll", "a condition"),
+        ("Magus of the Scroll", "a condition"),
+        # "Choose target opponent who has at least two fewer creature cards …"
+        ("Keeper of the Dead", "a condition"),
+        # "Destroy target creature if it shares a color with the most common …"
+        ("Tsabo's Assassin", "a condition"),
+        # "… if its power is less than ~'s power"
+        ("Sage-Eye Avengers", "a condition"),
+        # "destroy each creature that blocked or was blocked this turn"
+        ("Heat Stroke", "a combat state"),
+        # "target creature it's blocking"
+        ("Goblin Snowman", "a combat relation"),
+        # "target permanent of the chosen color"
+        ("Pentarch Paladin", "a chosen quality"),
+        # "If the number is odd, … red creatures get +1/+1 …"
+        ("Chaos Moon", "a condition"),
+        # parked: "Activate no more times each turn than the number of snow
+        # Swamps you control"
+        ("Withering Wisps", "a limit"),
+        # an Unimplemented head chose the creatures the mass verb destroys
+        ("Do or Die", "a narrowing"),
+        # "would die this turn, exile that creature instead", typed as an exile
+        ("Runesword", "a replacement"),
+        # "… and doesn't untap during your next untap step"
+        ("Reveka, Wizard Savant", "a limit"),
+        # "When its power becomes 20 this way, it deals 20 damage …"
+        ("Inferno of the Star Mounts", "a condition"),
+        # "for each creature that dealt damage to ~ this turn, destroy …"
+        ("Giant Albatross", "a combat relation"),
+    ],
+)
+def test_a_stated_limit_no_node_carries_is_marked(name, word):
+    """``recovery.mark_unread``: the ability's own text states a limit
+    (``clause_grammar.stated_limits``) that no node of its typed ability
+    carries; the links count such an ability once."""
+    assert word in _unread(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the condition governs the draw, not the destroy
+        "Chain Assassination",
+        # "If you search your library this way, shuffle"
+        "Liliana's Scorn",
+        # a replacement's "If … would die, exile … instead" (CR 614.1a)
+        "Draugr Necromancer",
+        # a duration: "for as long as it has a shield counter on it"
+        "Shield Broker",
+        # typed: "Activate only during your turn, before attackers are declared"
+        "King's Assassin",
+        # typed: "Destroy target creature if it has mana value 2 or less"
+        "Fatal Push",
+        # typed: "target attacking or blocking creature"
+        "Kjeldoran Javelineer",
+        # "It deals 5 damage instead if that target is white and/or blue": the
+        # condition picks the form, the base damage happens either way
+        "Lithomantic Barrage",
+    ],
+)
+def test_a_limit_the_structure_carries_or_no_removal_has_is_not_marked(name):
+    """Where the typed ability carries the limit, or the sentence that states
+    it governs no removal instruction, nothing is marked."""
+    assert not _unread(name)
+
+
+@pytest.mark.parametrize(
+    ("text", "kinds"),
+    [
+        (
+            "Destroy target creature. If another creature died this turn, draw a card.",
+            {},
+        ),
+        (
+            "If that card has the chosen name, ~ deals 2 damage to any target.",
+            {"condition": {"damage"}},
+        ),
+        (
+            (
+                "Whenever ~ attacks, destroy target permanent unless its controller "
+                "has ~ deal damage to them equal to his power."
+            ),
+            {"condition": {"destroy"}},
+        ),
+        (
+            (
+                "If a nontoken creature an opponent controls would die, exile that "
+                "card with an ice counter on it instead."
+            ),
+            {},
+        ),
+        ("CR 702.35a: If you discard this card, exile it instead.", {}),
+        (
+            "{T}: ~ deals 1 damage to target creature it's blocking.",
+            {"combat relation": {"damage"}},
+        ),
+    ],
+)
+def test_stated_limits_grammar(text, kinds):
+    from mtg_utils._card_ir.clause_grammar import stated_limits
+
+    assert {k: set(v) for k, v in stated_limits(text).items()} == kinds
+
+
+def _wrapper_of(rec: dict, tag: str) -> list[dict]:
+    """Every ability wrapper (a dict with an ``effect``) whose effect is ``tag``."""
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if (o.get("effect") or {}).get("type") == tag:
+                out.append(o)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(rec)
+    return out
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [
+        ("Cursed Scroll", "DealDamage"),
+        ("Tsabo's Assassin", "Destroy"),
+        ("Sage-Eye Avengers", "Bounce"),
+    ],
+)
+def test_dropped_condition_canary(name, tag):
+    """phase types these conditional instructions with no condition on their
+    wrapper (and none on the ability), so ``recovery.mark_unread`` marks them
+    from the text. Fails once phase types the condition: then the mark falls
+    away by itself (the structure carries it) — check the card reads and drop
+    the row."""
+    from mtg_utils.testkit import test_phase_records
+
+    wrappers = [w for rec in test_phase_records(name) for w in _wrapper_of(rec, tag)]
+    assert wrappers
+    assert not any(w.get("condition") for w in wrappers), (
+        f"unread condition mark: RETIRE-READY — phase types {name}'s condition"
+    )
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [
+        # "target creature it's blocking"
+        ("Goblin Snowman", "DealDamage"),
+        # "each creature that blocked or was blocked this turn"
+        ("Heat Stroke", "DestroyAll"),
+        # "target permanent of the chosen color"
+        ("Pentarch Paladin", "Destroy"),
+    ],
+)
+def test_dropped_narrowing_canary(name, tag):
+    """phase types these instructions' targets with no property for what the
+    text narrows them to; ``recovery.mark_unread`` marks it. Fails once phase
+    types a property there."""
+    from mtg_utils.testkit import test_phase_records
+
+    effects = [
+        w["effect"] for rec in test_phase_records(name) for w in _wrapper_of(rec, tag)
+    ]
+    assert effects
+    assert not any((e.get("target") or {}).get("properties") for e in effects), (
+        f"unread narrowing mark: RETIRE-READY — phase narrows {name}'s target"
+    )
+
+
+@pytest.mark.retirement_canary
+def test_replacement_typed_as_an_exile_canary():
+    """Runesword's "If a creature dealt damage by the targeted creature would
+    die this turn, exile that creature instead": phase types an exile of the
+    targeted creature with no replacement node; the mark drops it. Fails once
+    phase types the replacement."""
+    raw = _raw_effects("Runesword", "ChangeZone")
+    assert any(e.get("destination") == "Exile" and not e.get("origin") for e in raw), (
+        "replacement mark: RETIRE-READY — phase no longer types Runesword's exile"
+    )
+    assert not _raw_effects("Runesword", "AddTargetReplacement"), (
+        "replacement mark: RETIRE-READY — phase types Runesword's replacement"
+    )
