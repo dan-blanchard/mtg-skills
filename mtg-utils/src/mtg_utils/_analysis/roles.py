@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from mtg_utils._analysis._subtypes import CREATURE_SUBTYPES, LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read, has_trees
 from mtg_utils._analysis.links.impact import Board
-from mtg_utils._analysis.links.labels import removes_for_a_row
+from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
 from mtg_utils._analysis.tree_synthesis.mana_ramp_lands import known_token_mana
 from mtg_utils._analysis.tree_synthesis.mechanics_misc import OUTLAW_SUBTYPES
 from mtg_utils._card_ir.compat_lookup import ir_for
@@ -384,14 +384,14 @@ def role_of(card: dict, *, deck_mana: DeckMana | None = None) -> set[str]:
     )
     if draws:
         roles.add("card_draw")
-    if is_board_wipe(card):
+    if is_board_wipe(card, board=deck_mana.board if deck_mana else None):
         roles.add("board_wipe")
     if is_interaction(card, board=deck_mana.board if deck_mana else None):
         roles.add("interaction")
     return roles
 
 
-def is_board_wipe(card: dict) -> bool:
+def is_board_wipe(card: dict, *, board: Board | None = None) -> bool:
     """THE board-wipe answer (ADR-0051, like :func:`is_ramp`): the ``board-wipe``
     preset, a view over the signal path — the ``mass_removal`` and
     ``mass_bounce`` keys (destroy, exile, tuck, damage, sacrifice, bounce and
@@ -411,7 +411,15 @@ def is_board_wipe(card: dict) -> bool:
     controls them); a continuous one (Elesh Norn) is ``population_shrink``'s
     alone.
 
-    No text degrade: a card the signal path can't see is not a board wipe."""
+    No text degrade: a card the signal path can't see is not a board wipe.
+
+    On a format with a measured board (``board``, ``Format.board``) the row
+    counts by the rules alone instead: a sweep by the strict label
+    (``links.labels.sweeps``) expected to take at least two of the opponents'
+    creatures, or a sweep of permanents that are no creatures (Dan's
+    decisions, 2026-11-28). The lanes' own boundaries no longer decide there."""
+    if board is not None and has_trees(card):
+        return sweeps_for_a_row(card, board)
     return _matches_preset(card, "board-wipe")
 
 
@@ -515,5 +523,10 @@ ROLE_SEARCH: dict[str, dict] = {
             c, board=deck_mana.board if deck_mana else None
         ),
     },
-    "board_wipe": {"preset_names": ("board-wipe",)},
+    "board_wipe": {
+        "any_preset_names": ("board-wipe", "sweep-label"),
+        "_filter": lambda c, deck_mana=None, **_kw: is_board_wipe(
+            c, board=deck_mana.board if deck_mana else None
+        ),
+    },
 }

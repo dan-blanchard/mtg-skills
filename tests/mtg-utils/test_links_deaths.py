@@ -959,3 +959,15 @@ def test_an_activated_link_says_the_mana_each_use_asks():
     assert _one("Pestilence", "damage").mana == 1
     assert _one("Shock", "damage").mana is None
     assert _one("Massacre Wurm", "shrink").mana is None
+
+
+def test_an_overloaded_spell_reaches_all():
+    """CR 702.96a: cast for its overload cost, a spell's text has "each" for
+    every "target". Cyclonic Rift returns one nonland permanent you don't
+    control, or each of them."""
+    reach = {
+        (link.reach, link.verb, link.whose)
+        for link in card_leave_links(test_card("Cyclonic Rift"))
+    }
+    assert reach == {("one", "Bounce", "theirs"), ("all", "Overload", "theirs")}
+    assert {link.reach for link in _links("Damn")} == {"one", "all"}

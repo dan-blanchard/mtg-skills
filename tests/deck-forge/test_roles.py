@@ -293,9 +293,14 @@ def test_the_board_wipe_preset_and_the_role_agree_on_every_covered_card():
     by (the spec ``roles`` exports, which the tuner reads unchanged) and the role
     the budgets row COUNTS by are the same set over the whole snapshot — the
     one-sided shrinks included (they used to split: the role counted Elesh
-    Norn's -2/-2, the preset excluded Massacre Wurm)."""
+    Norn's -2/-2, the preset excluded Massacre Wurm). That is the role where
+    a format has no measured board; on one the row counts by the strict label
+    and the search also sources by the ``sweep-label`` preset, its filter the
+    role's own predicate."""
     assert ROLE_SEARCH["board_wipe"] is roles.ROLE_SEARCH["board_wipe"]
-    preset = get_preset(ROLE_SEARCH["board_wipe"]["preset_names"][0])
+    lane, label = ROLE_SEARCH["board_wipe"]["any_preset_names"]
+    assert label == "sweep-label"
+    preset = get_preset(lane)
     records = snapshot_records()
     matched = {r["name"] for r in records if preset.matches(r)}
     counted = {r["name"] for r in records if "board_wipe" in role_of(r)}

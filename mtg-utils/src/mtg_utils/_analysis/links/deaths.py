@@ -1506,6 +1506,17 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         )
                     )
         links.extend(_static_links(tree, unit, leaves=leaves))
+    if "Overload" in tree.card_keywords:
+        # 702.96a: cast for its overload cost, the spell's text has "each" for
+        # every "target". Each link of the spell that reaches one permanent
+        # has a second form that reaches all.
+        links.extend(
+            replace(link, reach="all", verb="Overload")
+            for link in list(links)
+            if link.delivery == "spell"
+            and link.role == "effect"
+            and link.reach == "one"
+        )
     for keyword in tree.card_keywords:
         if keyword in KEYWORD_SACRIFICES:
             rule, whose, how, again = KEYWORD_SACRIFICES[keyword]

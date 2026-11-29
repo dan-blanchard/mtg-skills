@@ -702,6 +702,15 @@ def _ramp_concept(card: dict) -> bool:
     )
 
 
+def _sweep_label_concept(card: dict) -> bool:
+    """concept arm for the 'sweep-label' preset: a removal link that is a
+    sweep (``links.labels.sweeps``)."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.labels import sweeps
+
+    return any(sweeps(link) for link in card_leave_links(card))
+
+
 def _removal_label_concept(card: dict) -> bool:
     """concept arm for the 'removal-label' preset: the strict removal label
     over the derived links."""
@@ -2325,6 +2334,20 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Sylvan Basilisk",
         ),
         should_not_match=("Counterspell", "Pacifism", "Cloudshift", "Llanowar Elves"),
+    ),
+    # A sweep by the rules alone (``_analysis.links.labels.sweeps``): removal
+    # that reaches every permanent its filter names, or makes each player it
+    # names sacrifice. The board-wipe row sources by it on a format with a
+    # measured board, where the row's line decides what counts.
+    Preset(
+        name="sweep-label",
+        description=(
+            "Removal that reaches every permanent its filter names, or makes "
+            "each opponent sacrifice, by the rules alone."
+        ),
+        concept=_sweep_label_concept,
+        should_match=("Wrath of God", "Evacuation", "Massacre Wurm", "Plaguecrafter"),
+        should_not_match=("Murder", "Cruel Edict", "Counterspell", "Llanowar Elves"),
     ),
     Preset(
         name="pacify-aura",

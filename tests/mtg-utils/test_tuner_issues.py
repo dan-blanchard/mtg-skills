@@ -514,6 +514,34 @@ def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
     assert "interaction" not in role_of(test_card("Sylvan Basilisk"))
 
 
+def test_on_a_measured_board_the_wipe_row_counts_a_sweep_of_two_or_more():
+    """Dan's decision of 2026-11-28: the board-wipe row counts a sweep by the
+    strict label where one use is expected to take at least two of the
+    opponents' creatures. A wipe, a one-sided one, an overloaded spell and
+    "each opponent sacrifices a creature" do; flyers only, one creature type
+    and a single edict do not. A sweep of permanents that are no creatures
+    counts by the label alone."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.roles import is_board_wipe
+    from mtg_utils.testkit import test_card
+
+    for name in (
+        "Wrath of God",
+        "Massacre Wurm",
+        "Evacuation",
+        "Cyclonic Rift",
+        "Plaguecrafter",
+        "Living Death",
+        "Vandalblast",  # artifacts, by the label alone
+    ):
+        assert is_board_wipe(test_card(name), board=COMMANDER), name
+    for name in ("Hurricane", "Tivadar's Crusade", "Cruel Edict", "Doom Blade"):
+        assert not is_board_wipe(test_card(name), board=COMMANDER), name
+    # the lanes' answer where the format has no measured board
+    assert is_board_wipe(test_card("Hurricane"))
+    assert not is_board_wipe(test_card("Plaguecrafter"))
+
+
 def test_the_interaction_search_finds_any_of_its_presets():
     """The role counts a card matching ANY interaction preset, so the search must
     too: passed as ``preset_names`` the five presets combined with AND and the

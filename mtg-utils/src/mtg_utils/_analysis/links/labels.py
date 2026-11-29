@@ -8,12 +8,19 @@ where a count or an offer is made.
 * :func:`removal_links` — the links that take an opponent's permanent off the
   battlefield and leave it off.
 * :func:`sweep_links` — those that reach every permanent their filter names.
+* :func:`removes_for_a_row`, :func:`sweeps_for_a_row` — what a template row
+  counts: the label, where the impact number reaches the row's line.
 """
 
 from __future__ import annotations
 
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
-from mtg_utils._analysis.links.impact import Board, counted_links, link_impact
+from mtg_utils._analysis.links.impact import (
+    Board,
+    counted_links,
+    link_impact,
+    per_use,
+)
 
 #: Whose permanent a removal link can take: an opponent's, or either side's.
 _NOT_ONLY_YOURS: frozenset[str] = frozenset({"theirs", "either"})
@@ -49,6 +56,32 @@ def is_removal(card: dict) -> bool:
 #: remove at least one opposing permanent" read as a line a single-use spell
 #: can meet).
 ROW_LINE = 0.5
+
+
+def sweeps(link: DeathLink) -> bool:
+    """Whether a removal link is a sweep: it reaches every permanent its
+    filter names, or makes every player it names sacrifice ("each opponent
+    sacrifices a creature" takes one from each)."""
+    return removes(link) and (link.reach == "all" or link.each_player)
+
+
+#: A sweep counts toward the board-wipe row when one use is expected to take
+#: at least this many opposing creatures (Dan's decision, 2026-11-28): a wipe
+#: and a one-sided wipe do, "each opponent sacrifices a creature" does across
+#: three opponents, flyers only or one creature type does not.
+WIPE_LINE = 2.0
+
+
+def sweeps_for_a_row(card: dict, board: Board) -> bool:
+    """Whether a card counts toward the board-wipe row on ``board``: a sweep
+    of permanents that are no creatures (all artifacts, all enchantments)
+    counts by the label alone until boards of other permanents are measured;
+    a sweep of creatures counts where one use takes :data:`WIPE_LINE` of the
+    opponents' or more."""
+    links = [link for link in counted_links(card) if sweeps(link)]
+    if any(sweeps(link) and not link.creature for link in card_leave_links(card)):
+        return True
+    return any(round(per_use(link, board, "theirs"), 2) >= WIPE_LINE for link in links)
 
 
 def removes_for_a_row(card: dict, board: Board) -> bool:
