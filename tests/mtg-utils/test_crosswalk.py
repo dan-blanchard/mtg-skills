@@ -17845,11 +17845,11 @@ def test_single_target_neutralize_fires_for_a_type_set_without_creature(name):
     assert ("single_target_neutralize", "you", "") in _idents(name)
 
 
-def test_single_target_neutralize_excludes_kenriths_transformation():
-    """A 3/3 vanilla Elk still attacks and blocks meaningfully — SetPower 3
-    fails the <= 1 neutralize gate (the Eye of Nidhogg 4/2 goad-enabler
-    sheds the same way)."""
-    assert "single_target_neutralize" not in _keys("Kenrith's Transformation")
+def test_single_target_neutralize_takes_kenriths_transformation():
+    """Kenrith's Transformation strips every ability and leaves a vanilla 3/3
+    Elk: a Pacifism-style Aura the interaction row counts (Dan's ruling of
+    2026-11-28 on hand-written Auras, applied 2026-11-29)."""
+    assert "single_target_neutralize" in _keys("Kenrith's Transformation")
 
 
 def test_single_target_neutralize_excludes_compensating_auras():

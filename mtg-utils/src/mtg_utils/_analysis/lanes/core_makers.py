@@ -1628,8 +1628,10 @@ def _single_target_neutralize(tree: ConceptTree) -> list[Signal]:
     :func:`_neutralizing_mod`) or whose ``SetPower``
     value is <= 1 (the neutralize tell — power decides
     whether the threat still attacks; Lignify's 0/4 and Deep Freeze's 0/4
-    keep firing on power, while Kenrith's Transformation's 3/3 Elk and Eye
-    of Nidhogg's 4/2 goad-enabler stay out). Vetoed by
+    keep firing on power), or of any size where the static also strips every
+    ability (Kenrith's Transformation's vanilla 3/3 Elk: a Pacifism-style
+    Aura the interaction row counts, Dan's ruling of 2026-11-28; Eye of
+    Nidhogg's 4/2 goad-enabler keeps its abilities and stays out). Vetoed by
     :func:`_neutralize_aura_compensates` (Burden of Proof, Awakened
     Awareness — the Aura pays the target back, a buff wearing the same
     site shape). The ``synth_single_target_neutralize`` marker read serves
@@ -1667,7 +1669,8 @@ def _single_target_neutralize(tree: ConceptTree) -> list[Signal]:
 
 def _neutralizing_mod(m: object, static_def: object) -> bool:
     """A modification of ``static_def`` on the attached object that neutralizes
-    it: a base power set to 1 or less, or a card-type set without Creature — the
+    it: a base power set to 1 or less, or any base power where the static strips
+    the object's abilities, or a card-type set without Creature — the
     new type replaces the old (CR 205.1a, layer 4: CR 613.1d), so Song of the
     Dryads' and Imprisoned in the Moon's land is no creature at all — when the
     static also strips the object's abilities (:func:`strips_abilities`). A
@@ -1684,8 +1687,10 @@ def _neutralizing_mod(m: object, static_def: object) -> bool:
             bool(retyped) and "Creature" not in retyped and strips_abilities(static_def)
         )
     if tag == "SetPower":
+        # a 0/1 whatever else it keeps; any base size with every ability
+        # stripped (a vanilla 3/3 Elk — Kenrith's Transformation)
         v = mod_value(m)
-        return v is not None and v <= 1
+        return v is not None and (v <= 1 or strips_abilities(static_def))
     return False
 
 

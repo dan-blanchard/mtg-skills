@@ -258,3 +258,28 @@ def test_a_destroy_of_the_creature_a_trigger_names_counts_in_the_row():
     from mtg_utils._analysis.links.labels import removes_for_a_row
 
     assert removes_for_a_row(test_card("Phage the Untouchable"), COMMANDER)
+
+
+def test_the_rulings_on_the_rows():
+    """Kenrith's Transformation neutralizes the creature it enchants (a
+    Pacifism-style Aura the interaction row counts); Eaten by Spiders is no
+    board wipe for the Equipment it takes with its creature; Settle the
+    Wreckage is removal; Zara, Renegade Recruiter removes nothing."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
+    from mtg_utils._analysis.roles import is_interaction
+
+    assert is_interaction(test_card("Kenrith's Transformation"), board=COMMANDER)
+    assert not sweeps_for_a_row(test_card("Eaten by Spiders"), COMMANDER)
+    assert removes_for_a_row(test_card("Settle the Wreckage"), COMMANDER)
+    assert not removes_for_a_row(test_card("Zara, Renegade Recruiter"), COMMANDER)
+
+
+def test_a_mana_link_of_a_card_that_doesnt_untap_does_not_repeat():
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    for name in ("Mana Vault", "Basalt Monolith"):
+        assert not any(link.repeatable for link in card_mana_links(test_card(name)))
+    assert all(link.repeatable for link in card_mana_links(test_card("Sol Ring")))
+    for name in ("Toxicrene", "Gauntlet of Might"):
+        assert {link.whose for link in card_mana_links(test_card(name))} == {"each"}

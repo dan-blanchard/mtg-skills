@@ -6528,6 +6528,13 @@ def effect_chosen_on_resolution(root: object, effect_node: object) -> bool:
     )
 
 
+#: The conditions on a spell's first wrapper that check that instruction alone
+#: (:func:`effect_conditional`): a kicker's rider, a test of its target.
+_OWN_INSTRUCTION_CONDITIONS: frozenset[str] = frozenset(
+    {"AdditionalCostPaid", "TargetMatchesFilter"}
+)
+
+
 def effect_conditional(root: object, effect_node: object) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
@@ -6540,10 +6547,30 @@ def effect_conditional(root: object, effect_node: object) -> bool:
     # every instruction of the ability ("At the beginning of your upkeep, if
     # there are four or more creatures on the battlefield, sacrifice this
     # enchantment and destroy all creatures" — Planar Collapse; CR 603.4).
+    # A spell's or an activated ability's condition on its first wrapper
+    # gates the chain after it too ("If you have at least 15 life more …,
+    # exile Ajani and each artifact and creature your opponents control"),
+    # except where it is a check of that first instruction alone: a kicker's
+    # rider ("If this spell was kicked, put a +1/+1 counter … All creatures
+    # get -2/-2" — Choking Miasma; Fires of Victory), a test of its target
+    # ("Put a +1/+1 counter on target creature you control if its power is 4
+    # or greater. Then …" — Ent's Fury), or a clause phase left unparsed (a
+    # cost reduction: "This spell costs {1} less … Destroy target creature or
+    # planeswalker" — Assassin's Ink; CR 601.2f).
     head = getattr(root, "execute", None)
+    root_condition = getattr(root, "condition", MISSING)
+    own_check = (
+        head is None
+        and owner is not root
+        and (
+            tag_of(root_condition) in _OWN_INSTRUCTION_CONDITIONS
+            or tag_of(getattr(root, "effect", None)) == "Unimplemented"
+        )
+    )
     if any(
         _present(c := getattr(node, "condition", MISSING)) and c is not None
         for node in (owner, root, head)
+        if node is not None and not (node is root and own_check)
     ):
         return True
     return any(
@@ -6637,6 +6664,16 @@ def effect_targets_optional(root: object, effect_node: object) -> bool:
     if getattr(owner, "optional_targeting", None) is True:
         return True
     return getattr(getattr(owner, "multi_target", None), "min", None) == 0
+
+
+def effect_target_count(root: object, effect_node: object) -> int:
+    """How many targets ``effect_node``'s wrapper chooses, as a fixed number
+    its ``multi_target`` states ("Destroy six target creatures" — Hex: 6;
+    "up to two": 2), 1 where it states none or a counted one."""
+    owner = _find_owner_wrapper(root, effect_node)
+    most = getattr(getattr(owner, "multi_target", None), "max", None)
+    value = getattr(most, "value", None) if tag_of(most) == "Fixed" else None
+    return value if isinstance(value, int) and value > 1 else 1
 
 
 def sacrifices_every_match(node: object) -> bool:
@@ -10417,6 +10454,13 @@ def mana_recipient_side(
         return "chosen"
     if tag == "ParentTargetController":
         named = enchant if enchant is not None else root_target_filter(unit)
+        if named is None and unit.origin == "trigger":
+            # "Whenever a Mountain is tapped for mana, its controller adds an
+            # additional {R}" (Gauntlet of Might): the controller of what the
+            # trigger watches, every player's where it names no side
+            watched = getattr(unit.node, "valid_card", None)
+            side = filter_controller_side(watched)
+            return side if side in ("you", "opponents") else "each"
         side = filter_controller_side(named) if named is not None else None
         return side if side in ("you", "opponents") else "any"
     if tag == "Typed":

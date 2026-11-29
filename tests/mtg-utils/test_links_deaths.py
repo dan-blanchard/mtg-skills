@@ -1589,8 +1589,10 @@ def test_an_or_of_narrowings_is_one_token():
 
 def test_a_comparison_with_a_counted_number_keeps_its_comparator():
     """ "Each creature with mana value equal to the number of slime counters"
-    (Necroplasm)."""
-    assert "Cmc:EQ:X" in _link_by("Necroplasm", "destroy").narrowed
+    (Necroplasm) is a number counted off the board; "Destroy target creature
+    with mana value X" (Disembowel) is the X the player picks."""
+    assert "Cmc:EQ:counted" in _link_by("Necroplasm", "destroy").narrowed
+    assert "Cmc:EQ:X" in _link_by("Disembowel", "destroy").narrowed
 
 
 # ── retirement canaries: phase misparses the read works around or trusts ─────
@@ -1660,7 +1662,11 @@ def _chain_effects(ability: dict):
         ("Livio, Oathsworn Sentinel", "move", "an opponent's choice"),
         ("Vile Consumption", "sacrifice", "an opponent's choice"),
         ("Izzet Staticaster", "damage", "a recovered reading"),
-        ("Asmoranomardicadaistinaculdacar", "damage", "a sacrifice of a noncreature"),
+        (
+            "Asmoranomardicadaistinaculdacar",
+            "damage",
+            "a sacrifice that names a type or quality",
+        ),
     ],
 )
 def test_what_the_number_cannot_price_is_on_the_link(name, route, word):
@@ -1676,3 +1682,155 @@ def test_what_the_number_cannot_price_is_on_the_link(name, route, word):
 def test_a_priced_ability_has_nothing_unpriced(name):
     """Mana, a tap, a sacrifice of your creatures, a creature dying: all read."""
     assert not any(link.unpriced for link in _links(name) if link.repeatable)
+
+
+@pytest.mark.retirement_canary
+def test_dromar_choice_off_the_filter_canary():
+    """Dromar, the Banisher's "choose a color, then return all creatures of
+    that color": phase types the bounce over every creature, the chosen
+    colour left off the filter, so ``_link`` keeps the sweep from reading as
+    one that takes the card itself (the ``chosen`` guard). Fails once phase
+    puts the choice on the filter: then delete the guard."""
+    recs = test_phase_records("Dromar, the Banisher")
+    bounces = [
+        node
+        for rec in recs
+        for trig in rec.get("triggers", [])
+        for node in _chain_effects(trig.get("execute") or {})
+        if node.get("type") == "BounceAll"
+    ]
+    assert bounces
+    assert all(not node["target"].get("properties") for node in bounces), (
+        "Dromar: RETIRE-READY — phase names the chosen colour on the filter. "
+        "Delete the `chosen` guard in deaths._link."
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "route", "word"),
+    [
+        # counters it gets later, not the ones it enters with
+        ("Fire Nation Turret", "damage", "counters it cannot count"),
+        ("Karlov of the Ghost Council", "move", "counters it cannot count"),
+        # a combat step: what it reaches is combat's
+        ("Heat Stroke", "destroy", "the step EndCombat"),
+        # a watched creature narrower than "a creature"
+        (
+            "Rampage of the Valkyries",
+            "sacrifice",
+            "a watched object the rate does not read",
+        ),
+        ("The Serpent Society", "sacrifice", "a watched object the rate does not read"),
+        # the amount counted off the board
+        ("Dragon Tempest", "damage", "an amount counted off the board"),
+        # a token's own ability, or one granted to others
+        (
+            "Tibalt, Rakish Instigator",
+            "damage",
+            "an ability on another permanent or a token",
+        ),
+        ("Acidic Sliver", "damage", "an ability on another permanent or a token"),
+        # an enchanted creature's event
+        ("Incendiary", "damage", "an enchanted or equipped object's event"),
+        # its own card takes damage
+        ("Psionic Entity", "damage", "it harms its own card"),
+        # the card itself
+        ("Merieke Ri Berit", "destroy", "it doesn't untap"),
+        ("Rolling Hamsphere", "damage", "it needs crew"),
+        ("Daybreak Ranger // Nightfall Predator", "damage", "it transforms"),
+        # a sacrifice naming a type
+        ("Doom Cannon", "damage", "a sacrifice that names a type or quality"),
+    ],
+)
+def test_the_whitelist_names_the_test_a_repeatable_link_fails(name, route, word):
+    """The conservative rule as a whitelist (Dan's decision, 2026-11-29): a
+    link repeats only where every cost and limit of it is one the number
+    reads; ``unpriced`` names the test that failed."""
+    links = [link for link in card_leave_links(test_card(name)) if link.route == route]
+    assert any(word in link.unpriced for link in links), [one.unpriced for one in links]
+
+
+def test_a_cost_of_two_counters_spends_two():
+    """Gnarlbark Elm enters with two -1/-1 counters and each use removes two:
+    one use (``counter_uses``)."""
+    (link,) = [
+        one
+        for one in card_leave_links(test_card("Gnarlbark Elm"))
+        if one.delivery == "activated"
+    ]
+    assert link.counter_uses == 1
+    assert not link.unpriced
+
+
+def test_damage_equal_to_its_power_is_the_printed_power():
+    (link,) = [
+        one
+        for one in card_leave_links(test_card("Spikeshot Goblin"))
+        if one.route == "damage"
+    ]
+    assert link.amount == 1
+
+
+def test_a_number_of_targets_is_read():
+    assert _link_by("Hex", "destroy").targets == 6
+    assert _link_by("Curtains' Call", "destroy").targets == 2
+
+
+def test_a_mass_verb_over_chosen_targets_is_no_sweep():
+    """Comet Storm's "deals X damage to each of them" and Eaten by Spiders'
+    "all Equipment attached to that creature" reach the objects named, no
+    board."""
+    assert _link_by("Comet Storm", "damage").reach == "one"
+    assert all(
+        link.reach == "one" for link in card_leave_links(test_card("Eaten by Spiders"))
+    )
+
+
+def test_a_condition_of_one_clause_gates_that_clause():
+    """A kicker's rider, a test of the first target, a cost reduction phase
+    leaves on the first wrapper: the destroy or the sweep after them is
+    unconditional; a condition on the whole ability still gates its chain."""
+
+    def conditional(name: str, route: str) -> set[bool]:
+        return {
+            link.conditional
+            for link in card_leave_links(test_card(name))
+            if link.route == route and link.creature
+        }
+
+    assert conditional("Choking Miasma", "shrink") == {False}
+    assert conditional("Assassin's Ink", "destroy") == {False}
+    assert conditional("Fires of Victory", "damage") == {False}
+    assert conditional("Mythos of Nethroi", "destroy") == {False}
+    assert True in conditional("Ajani, Strength of the Pride", "move")
+
+
+def test_a_token_copy_keeps_what_it_copies():
+    """The copies Mirror-Style Master and Mirror Mockery make are creatures,
+    and Satya's end-step sacrifice of its copy is a link."""
+    for name in ("Mirror-Style Master", "Mirror Mockery"):
+        assert all(
+            "Creature" in link.types for link in card_leave_links(test_card(name))
+        ), name
+    assert any(
+        link.route == "sacrifice" and link.tokens_only
+        for link in card_leave_links(test_card("Satya, Aetherflux Genius"))
+    )
+
+
+def test_an_equipments_sacrifice_of_it_is_the_equipped_creature():
+    (link,) = [
+        one
+        for one in card_leave_links(test_card("Thirsting Axe"))
+        if one.route == "sacrifice"
+    ]
+    assert link.whose == "yours"
+
+
+def test_a_creature_put_onto_the_battlefield_under_your_control_is_yours():
+    """Zara, Renegade Recruiter returns the creature it put onto the
+    battlefield under your control: none of an opponent's leaves."""
+    assert all(
+        link.whose == "yours"
+        for link in card_leave_links(test_card("Zara, Renegade Recruiter"))
+    )

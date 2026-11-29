@@ -13,18 +13,19 @@ that could fill one slot; every card is assumed drawn and cast when it can be.
 
 The conservative rule (Dan's decision, 2026-11-29): "an ability counts every
 turn only where every cost and limit of it is read (mana, tap, a sacrifice or
-counters it can count); anything else counts once." What the read cannot price
-is on the link (``DeathLink.unpriced``: a cost of life, a discard, another
-permanent's counters, energy; a trigger event with no rate here; a restriction
-or condition it doesn't model; a reading it can't type; an opponent's choice),
-and :func:`uses` counts such a link once. It is a guard against counting what
-the number cannot price, not a measurement.
+counters it can count); anything else counts once." It is a whitelist: a link
+counts every turn only where every test of ``deaths``' whitelist passes (its
+cost leaves, its delivery and trigger, the card itself, its amount, its
+reading, no condition: ``DeathLink.unpriced`` names each test that failed) and
+the number has a reading for every token of its narrowing
+(:meth:`Board.reads`). Anything else counts once, in the share of games that
+reach its turn. A guard against counting what the number cannot price, not a
+measurement.
 """
 
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -64,7 +65,10 @@ class Board:
     boards take where they have no measure of their own."""
 
     name: str
-    #: Index N: the share of games that last at least N of your own turns.
+    #: Index N: the share of games that last at least N of your own turns
+    #: (limited's and Commander's from ``~/mtg/tuner-work/cause-graph/impact/
+    #: reaches.py``, its output in ``reaches.txt``; Brawl's from E17's
+    #: ``inputs-brawl-engine.json``).
     reaches: tuple[float, ...]
     opponents: int
     #: Creatures one opponent has on the battlefield at the end of your turn,
@@ -183,17 +187,30 @@ class Board:
 
     def names(self, narrowed: tuple[str, ...]) -> float:
         """The share of creatures on the battlefield a link's narrowing names
-        (``DeathLink.narrowed``): each token's share, multiplied."""
+        (``DeathLink.narrowed``): each token's share, multiplied; a token the
+        number has no reading for takes :attr:`other_narrowing`."""
         share = 1.0
         for token in narrowed:
-            share *= self._names_one(token)
+            one = self._names_one(token)
+            share *= self.other_narrowing if one is None else one
         return share
 
-    def _names_one(self, token: str) -> float:
+    def reads(self, narrowed: tuple[str, ...]) -> bool:
+        """Whether the number has a reading for every token of a narrowing
+        (none falls to :attr:`other_narrowing`): the narrowing test of the
+        conservative rule's whitelist."""
+        return all(self._names_one(token) is not None for token in narrowed)
+
+    def _names_one(self, token: str) -> float | None:
+        """One narrowing token's share, or ``None`` where the number has no
+        reading for it."""
         kind, _, rest = token.partition(":")
         if kind == "Either":
             # one of several narrowings (an ``Or`` of them): at most their sum
-            return min(1.0, sum(self._names_one(part) for part in rest.split("|")))
+            parts = [self._names_one(part) for part in rest.split("|")]
+            if any(part is None for part in parts):
+                return None
+            return min(1.0, sum(p for p in parts if p is not None))
         fixed = {
             "Token": self.token,
             "NonToken": 1 - self.token,
@@ -223,8 +240,10 @@ class Board:
             return 1.0  # no creature card is printed basic
         if kind == "Counters":
             return self._counters(rest)
-        if kind == "AnyOf" and rest:
-            return self._any_of(rest)
+        if kind == "Type":
+            # a creature that is also an artifact ("target artifact
+            # creature"); an enchantment or land creature has no share here
+            return self.artifact if rest == "Artifact" else None
         if kind == "Non":
             # "nonartifact" leaves out artifact creatures; a creature is no
             # land, enchantment or planeswalker to begin with; "non-Demon"
@@ -241,38 +260,25 @@ class Board:
         if table is not None and number.lstrip("-").isdigit():
             return _compared(table, comparator, int(number))
         if table is not None and number == "X":
-            # a number counted off the board ("mana value equal to the
-            # number of slime counters" — Necroplasm): "equal to" one value
-            # is, on average over the values, one table step's share; a bound
-            # either way is taken as half (stated, not measured)
-            return 1.0 / len(table) if comparator == "EQ" else 0.5
-        return self.other_narrowing
+            # the X the player picks ("Destroy target creature with mana
+            # value X" — Disembowel): picked to fit the creature
+            return 1.0
+        return None
 
-    def _counters(self, rest: str) -> float:
+    def _counters(self, rest: str) -> float | None:
         """A counter narrowing (``deaths._narrowing``: ``Counters:EQ:0:fate``,
         ``Counters:GE:1:M1M1``, ``Counters:EQ:0`` with no kind): none of them
         is the creatures without such a counter, one or more those with it."""
         comparator, _, tail = rest.partition(":")
         number, _, _kind = tail.partition(":")
         if not number.isdigit():
-            return self.other_narrowing
+            return None
         n = int(number)
         if (comparator, n) in (("EQ", 0), ("LT", 1), ("LE", 0)):
             return 1 - self.with_counter
         if (comparator, n) in (("GE", 1), ("GT", 0)):
             return self.with_counter
-        return self.other_narrowing
-
-    def _any_of(self, rest: str) -> float:
-        """One of several things (``AnyOf:[…]``): any of several creature
-        types is each type's share added (East-Mark Cavalier's "Goblin or
-        Orc"), and "a creature or a planeswalker" names every creature."""
-        if "'Creature'" in rest:
-            return 1.0
-        subtypes = re.findall(r"key='Subtype'[^)]*inner='([^']+)'", rest)
-        if subtypes:
-            return min(1.0, len(subtypes) * self.one_subtype)
-        return self.other_narrowing
+        return None
 
     def creatures_on(self, side: Side) -> float:
         """The creatures on ``side``: yours (:attr:`your_creatures`), each
@@ -589,8 +595,16 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     # the creatures there its filter names; one player's, for a sweep of what
     # one player controls (Angrath, Minotaur Pirate's -11)
     there = sum(board.creatures_on(one) for one in sides) * board.names(link.narrowed)
-    if link.one_player:
+    attackers = link.reach == "all" and "Attacking" in link.narrowed
+    if link.one_player or attackers:
         there /= sum(board.players(one) for one in sides)
+    if attackers:
+        # "all attacking creatures" (Aetherize, Settle the Wreckage): one
+        # player attacks in a turn (CR 506.2: the active player is the
+        # attacking player), cast when they do, so the attacking share is the
+        # share of their creatures that attack (``attack_rate``, stated) in
+        # place of the moment-at-random ``in_a_state``
+        there *= board.attack_rate / board.in_a_state
     takes = _big_enough(link, board)
     if link.reach == "all" and link.keeps:
         # "then sacrifices the rest": each player keeps ``keeps`` of theirs
@@ -604,9 +618,10 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         number = (link.amount or 1) * link.mode_times
         count = asked * min(float(number), there / players)
     else:
-        # one creature for each time the mode is chosen, never more than are
-        # there to take
-        count = min(link.mode_times * (1.0 - math.exp(-there * takes)), there)
+        # one creature for each target and each time the mode is chosen,
+        # never more than are there to take
+        picks = link.mode_times * link.targets
+        count = min(picks * (1.0 - math.exp(-there * takes)), there)
     if "CombatRelation" in link.narrowed:
         # the creatures in combat with the card ("exile all creatures blocked
         # by this creature" — Wall of Nets): a creature blocks or is blocked
@@ -723,16 +738,24 @@ def uses(link: DeathLink, mana_value: float, board: Board) -> float:
     (:func:`times`): a delayed link as often as the ability that makes it
     (``via``: Slave of Bolas' end-step sacrifice comes once, with the
     spell). A static on one creature (an Aura's -2/-2) takes that creature
-    once. A link whose ability has anything the number cannot price
-    (``DeathLink.unpriced``) counts once, however repeatable it is (the
-    module's guard). A use that spends a counter the card entered with counts
-    no more often than those counters (Walking Ballista's X, read as
-    ``costs.X_COST_VALUE``; counters it is given later are not read), and one
+    once. A link counts every turn only where it passes the conservative
+    rule's whitelist (nothing in ``DeathLink.unpriced``, and a reading for
+    every token of its narrowing: :meth:`Board.reads`); any other counts once
+    (the module's rule). A use that spends counters the card entered with counts
+    no more often than those counters pay for (``DeathLink.counter_uses``:
+    Walking Ballista's X, read as ``costs.X_COST_VALUE``; Gnarlbark Elm's two
+    -1/-1 counters, two a use: once; counters it is given later are not read,
+    and such an ability counts once), and one
     that sacrifices creatures of yours no more often than you have them: the
     creatures you hold plus the ones arriving over the turns it is out
     (Shattergang Brothers, Attrition, Viscera Seer)."""
     one_static = link.delivery == "static" and link.reach != "all"
-    repeatable = link.repeatable and not one_static and not link.unpriced
+    repeatable = (
+        link.repeatable
+        and not one_static
+        and not link.unpriced
+        and board.reads(link.narrowed)
+    )
     count = times(
         link.via or link.delivery,
         mana_value,

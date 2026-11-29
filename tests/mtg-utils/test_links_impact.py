@@ -502,3 +502,37 @@ def test_a_combat_relation_sweep_takes_one_a_use():
     from mtg_utils._analysis.links.impact import per_use
 
     assert per_use(link, COMMANDER, "theirs") <= 1.0
+
+
+def test_a_link_the_whitelist_fails_counts_once():
+    """Fire Nation Turret's fifty charge counters and Karlov's six +1/+1
+    counters are not the counters they enter with: once a game, not each
+    turn; Gnarlbark Elm's two counters pay for one use."""
+    for name in ("Fire Nation Turret", "Karlov of the Ghost Council"):
+        assert _theirs(name, dies=False) <= 1, name
+    assert _theirs("Gnarlbark Elm") <= 1
+
+
+def test_an_unread_narrowing_counts_once():
+    """A token the number has no share for keeps a repeatable link from
+    counting every turn (Board.reads)."""
+    assert not COMMANDER.reads(("WasDealtDamageThisTurn",))
+    assert COMMANDER.reads(("Tapped", "NotColor:Black"))
+    (assassin,) = counted_links(test_card("Royal Assassin"))
+    assert uses(assassin, 3, COMMANDER) > 1
+    unread = replace(assassin, narrowed=("WasDealtDamageThisTurn",))
+    assert uses(unread, 3, COMMANDER) == cast_by(3, COMMANDER)
+
+
+def test_the_x_a_player_picks_names_its_creature():
+    """Disembowel's "mana value X": X is picked to fit the creature."""
+    assert COMMANDER.names(("Cmc:EQ:X",)) == 1
+    assert not COMMANDER.reads(("Cmc:EQ:counted",))
+
+
+def test_all_attacking_creatures_are_one_players():
+    """Aetherize and Settle the Wreckage take one player's attackers (CR
+    506.2), the share of their creatures that attack."""
+    aetherize = _theirs("Aetherize", dies=False)
+    assert aetherize == pytest.approx(_theirs("Settle the Wreckage", dies=False))
+    assert 0.5 < aetherize < COMMANDER.creatures

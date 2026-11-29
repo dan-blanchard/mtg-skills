@@ -29,7 +29,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import host_side, unit_delivery
+from mtg_utils._analysis.links.deaths import card_blockers, host_side, unit_delivery
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     SELF_LEAVE_EVENTS,
@@ -557,8 +557,10 @@ class ManaLink:
     #: CR 702.189a), ``turn`` ("Until end of turn, you don't lose this mana").
     #: ``""`` for a land or a land play.
     lasts: str
-    #: How many colours the mana can be (any colour is 5, colorless 0); ``None``
-    #: where it repeats what another source made (Mana Flare) or for a land put.
+    #: How many colours the mana can be (any colour is 5, colorless 0); for a
+    #: land put, how many colours the lands it can find make (a basic land of
+    #: any type: 5); ``None`` where it repeats what another source made (Mana
+    #: Flare) or the lands it finds name no colour.
     colors: int | None
     #: phase's effect tag, the keyword, or the token's name.
     verb: str
@@ -786,7 +788,10 @@ def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
     if host is not None:
         return host
     if tag in ("Typed", "Or", "And"):
-        return _WHOSE.get(filter_controller_side(holder), "either")
+        # a filter naming no controller is every player's ("All lands have
+        # '{T}: Add one mana of any color'" — Toxicrene)
+        side = filter_controller_side(holder)
+        return "each" if side is None else _WHOSE.get(side, "either")
     named = root_target_filter(unit)
     side = filter_controller_side(named) if named is not None else None
     return _WHOSE.get(side, "either") if side in ("you", "opponents") else "either"
@@ -1542,10 +1547,22 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
 def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     """Every way one tree's text makes mana or a land available. Walked once a
     tree (``reads.memo_on``): the card read and the labels share it."""
-    return memo_on(
-        tree,
-        "_xw_mana_links",
-        _tree_links,
+    return memo_on(tree, "_xw_mana_links", _held_links)
+
+
+def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
+    """:func:`_tree_links`, none repeating where the card itself keeps every
+    ability of it from coming every turn (``deaths.card_blockers``: "This
+    artifact doesn't untap during your untap step" — Mana Vault, Basalt
+    Monolith; crew, levels, a transform). The conservative rule's card test
+    (Dan's decision, 2026-11-29)."""
+    links = _tree_links(tree)
+    # an upkeep cost is no limit on mana it pays itself ("Cumulative
+    # upkeep—Add {R}" — Braid of Fire)
+    if not set(card_blockers(tree)) - {"it asks an upkeep cost"}:
+        return links
+    return tuple(
+        replace(link, repeatable=False) if link.repeatable else link for link in links
     )
 
 
