@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from mtg_utils._analysis.budgets import banded_slot_budgets, template_of
+from mtg_utils._analysis.budgets import banded_slot_budgets, events_row, template_of
 from mtg_utils.deck_cli import acquire_for_cli, bulk_data_option
 from mtg_utils.mana_audit import mana_audit
 
@@ -59,6 +59,6 @@ def main(
             flag = f"+{b['deviation']} (over)"
         label = b.get("label") or role.replace("_", " ")
         band = f"{b['min']}-{b['max']}"
-        if "events" in b:
+        if events_row(b):
             band = f"{b['events']:g} removals a game, floor {b['events_floor']:g}"
         click.echo(f"{label:28} {b['current']:>3}   band {band}   {flag}")

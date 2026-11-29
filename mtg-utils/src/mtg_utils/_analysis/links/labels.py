@@ -34,7 +34,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.impact import (
     Board,
     counted_links,
-    link_impact,
+    impact,
     per_use,
 )
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
@@ -72,19 +72,36 @@ def is_removal(card: dict) -> bool:
     return bool(removal_links(card))
 
 
-#: A removal card counts toward a template row when it is more likely than not
-#: to take a permanent in a game (Dan's decision, 2026-11-28: "expected to
-#: remove at least one opposing permanent" read as a line a single-use spell
-#: can meet).
-ROW_LINE = 0.5
-
-
 def _lands_only(link: DeathLink) -> bool:
     """Whether a link takes lands and nothing else. Land destruction is
     removal by the label, and counts toward no template row (Dan's decision,
     2026-11-28): a deck's removal and board-wipe counts are not met by taking
     lands."""
     return bool(link.types) and set(link.types) <= {"Land"}
+
+
+#: Damage to a planeswalker or a battle: a removal route by the rules (CR
+#: 120.3c + 704.5i, 120.3h + 704.5v), and no sure removal of one (a Shock
+#: rarely finishes a planeswalker).
+_DAMAGE_TO_ANOTHER_PERMANENT: frozenset[str] = frozenset({"loyalty", "defense"})
+
+#: The permanent types the impact number counts or the rows leave out.
+_COUNTED_OR_LEFT_OUT: frozenset[str] = frozenset({"Creature", "Land"})
+
+
+def _takes_noncreature(link: DeathLink) -> bool:
+    """Whether a link takes outright a permanent that is no creature and no
+    land: the removal the number does not count yet, counted toward a row by
+    the label alone (Dan's decision, 2026-11-28) until boards of other
+    permanents are measured. A link that can also name a creature counts
+    ("Destroy target permanent" — Vindicate; Beast Within), as one that cannot
+    does (Disenchant). Damage to a planeswalker or a battle is no sure removal
+    of one, and a link the read cannot type (an "it" — Kudzu's land, Animate
+    Dead's sacrifice) is no evidence of a noncreature permanent."""
+    return (
+        bool(set(link.types) - _COUNTED_OR_LEFT_OUT)
+        and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
+    )
 
 
 def sweeps(link: DeathLink) -> bool:
@@ -94,85 +111,51 @@ def sweeps(link: DeathLink) -> bool:
     return removes(link) and (link.reach == "all" or link.each_player)
 
 
-#: A sweep counts toward the board-wipe row when one use is expected to take
-#: at least this many opposing creatures (Dan's decision, 2026-11-28): a wipe
-#: and a one-sided wipe do, "each opponent sacrifices a creature" does across
-#: three opponents, flyers only or one creature type does not.
-WIPE_LINE = 2.0
-
-
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the board-wipe row on ``board``: a sweep
-    of permanents that are no creatures (all artifacts, all enchantments)
-    counts by the label alone until boards of other permanents are measured,
-    lands excepted (:func:`_lands_only`); a sweep of creatures counts where
-    one use takes the board's line (``Board.wipe_line``; :data:`WIPE_LINE` in
-    Commander) of the opponents' or more."""
-    links = [link for link in counted_links(card) if sweeps(link)]
+    that takes outright permanents that are no creatures, and can name no
+    creature (all artifacts, all enchantments), counts by the label alone
+    (:func:`_takes_noncreature`); a sweep that can name a creature counts
+    where one use takes the board's line (``Board.wipe_line``) of the
+    opponents' creatures or more. "Destroy target nonland permanent and all
+    other permanents with the same name" (Maelstrom Pulse) is measured by the
+    number, not counted for the artifact it might take."""
+    leaves = card_leave_links(card)
     if any(
-        sweeps(link) and not link.creature and not _lands_only(link)
-        for link in card_leave_links(card)
+        sweeps(link) and _takes_noncreature(link) and not link.creature
+        for link in leaves
     ):
         return True
     return any(
-        round(per_use(link, board, "theirs"), 2) >= board.wipe_line for link in links
+        round(per_use(link, board, "theirs"), 2) >= board.wipe_line
+        for link in counted_links(card)
+        if sweeps(link)
     )
 
 
 def creature_removals(card: dict, board: Board) -> float:
     """How many opposing creatures a card is expected to remove over a game
-    it is seen in: the best of its removal links (``impact.link_impact``)."""
-    mana_value = float(card.get("cmc") or 0)
-    return max(
-        (
-            link_impact(link, mana_value, board, "theirs")
-            for link in counted_links(card)
-            if removes(link)
-        ),
-        default=0.0,
-    )
-
-
-#: Damage to a planeswalker or a battle: a removal route by the rules, and
-#: no sure removal of one (a Shock rarely finishes a planeswalker).
-_DAMAGE_TO_ANOTHER_PERMANENT: frozenset[str] = frozenset({"loyalty", "defense"})
-
-
-#: The permanent types the impact number counts or the rows leave out.
-_COUNTED_OR_LEFT_OUT: frozenset[str] = frozenset({"Creature", "Land"})
+    it is seen in: the best of its removal links (``impact.impact``)."""
+    return impact(card, board, "theirs", accepts=removes)[0]
 
 
 def takes_another_permanent(card: dict) -> bool:
     """Whether a removal link of the card takes outright a permanent that is
-    no creature and no land (damage to a planeswalker or a battle aside): the
-    removal the number does not count yet. A link that can also name a
-    creature counts ("Destroy target permanent" — Vindicate; Beast Within),
-    as one that cannot does (Disenchant)."""
-    return any(
-        bool(set(link.types) - _COUNTED_OR_LEFT_OUT)
-        and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
-        for link in removal_links(card)
-    )
+    no creature and no land (:func:`_takes_noncreature`)."""
+    return any(_takes_noncreature(link) for link in removal_links(card))
 
 
 def removes_for_a_row(card: dict, board: Board) -> bool:
-    """Whether a card counts toward the removal row on ``board``: one of its
-    removal links takes a permanent that is no creature (counted by the label
-    alone until boards of other permanents are measured; lands excepted,
-    :func:`_lands_only`), or its impact on
-    opposing creatures reaches the board's line (``Board.removal_line``;
-    :data:`ROW_LINE` in Commander). A blink is no removal, and a
-    cost you pay is none."""
-    links = removal_links(card)
-    if any(not link.creature and not _lands_only(link) for link in links):
-        return True
-    mana_value = float(card.get("cmc") or 0)
+    """Whether a card counts toward the removal row on ``board``: it takes a
+    permanent that is no creature (:func:`takes_another_permanent`), or its
+    impact on opposing creatures reaches the board's line
+    (``Board.removal_line``). A blink is no removal, and a cost you pay is
+    none."""
     # To two places: a kill under a stated condition is half of a near-certain
     # one (0.4997 in Commander), and Dan's line counts it.
-    return any(
-        round(link_impact(link, mana_value, board, "theirs"), 2) >= board.removal_line
-        for link in counted_links(card)
-        if removes(link)
+    return (
+        takes_another_permanent(card)
+        or round(creature_removals(card, board), 2) >= board.removal_line
     )
 
 

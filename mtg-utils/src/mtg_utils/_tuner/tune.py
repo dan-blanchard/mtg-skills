@@ -334,6 +334,8 @@ def tune(
     # annotates the short role's row; ``issues.Sourcing`` reads it and downgrades the
     # shortfall to advisory (sourcing nothing for it) without suppressing it.
     commander_records = [c.record for c in classes if c.bucket == "commander"]
+    # What the commanders ask the deck for, read once for every reader below.
+    all_needs = commander_needs(commander_records, need_board)
     if cal.commander_axes:
         for role, name in grant_coverage.covered_roles(commander_records).items():
             band = budgets.get(role)
@@ -389,10 +391,7 @@ def tune(
     # 7+ cascades) is the plan's fuel — reported and never trimmed, as a lane
     # row is. Eldrazi Unbound trimmed four rocks and three draw engines where
     # its guides add rocks, lands and draw (2026-11-01).
-    if any(
-        (need.mana_floor or 0) >= TOP_END_FLOOR
-        for need in commander_needs(commander_records, need_board)
-    ):
+    if any((need.mana_floor or 0) >= TOP_END_FLOOR for need in all_needs):
         for role in ("ramp", "card_draw"):
             row = budgets.get(role)
             if row is not None and row["deviation"] > 0 and not row.get("advisory"):
@@ -420,7 +419,7 @@ def tune(
     need_avenues: list[tuple[str, int, dict]] = []
     needs: tuple[Need, ...] = ()
     if params.max_swaps > 0 and cal.commander_axes and cal.playrate_meaningful:
-        needs = commander_needs(commander_records, need_board)
+        needs = all_needs
         need_avenues = swaps_mod.need_pages(
             needs,
             [c.record for c in classes for _ in range(max(1, c.quantity))],
@@ -440,8 +439,7 @@ def tune(
         and cal.commander_axes
         and cal.playrate_meaningful
     ):
-        needs = commander_needs(commander_records, need_board)
-        fits_need = need_predicate(needs)
+        fits_need = need_predicate(all_needs)
         mains = set(foc.get("mains") or ())
         on_plan = {
             c.name

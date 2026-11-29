@@ -195,28 +195,25 @@ def death_impact(
     """How many of the deaths ``waits`` watch for ``card`` is expected to
     cause over a game on ``board`` (``links.impact``; the deck's format's
     board, Commander's where none is given): the most any one wait
-    counts, on the side it watches (both sides for a wait on any creature),
-    from the links that feed it. A card that makes creature tokens adds the
-    bodies it makes where a token is a body for the need (``bodies``, the
-    need's token keys): each is one more creature of yours that can die."""
+    counts, on the side it watches, from the links that feed it. A wait on
+    any creature reads the ``"any"`` side, where a link that takes one
+    creature counts it once, whichever side it is on, and a sweep counts both.
+    A card that makes creature tokens adds the bodies it makes where a token
+    is a body for the need (``bodies``, the need's token keys): each is one
+    more creature of yours that can die."""
     best = 0.0
     for wait in waits:
-        sides = {"theirs": ("theirs",), "any": ("yours", "theirs")}.get(
-            wait.whose, ("yours",)
-        )
+        side = wait.whose if wait.whose in ("theirs", "any") else "yours"
         best = max(
             best,
-            sum(
-                impact(
-                    card,
-                    board,
-                    side,
-                    dies=wait.event != "leaves",
-                    blinks=wait.event == "leaves",
-                    accepts=lambda link, wait=wait: feeds(link, wait),
-                )[0]
-                for side in sides
-            ),
+            impact(
+                card,
+                board,
+                side,
+                dies=wait.event != "leaves",
+                blinks=wait.event == "leaves",
+                accepts=lambda link, wait=wait: feeds(link, wait),
+            )[0],
         )
     return best + (made_bodies(card, board) if bodies else 0.0)
 

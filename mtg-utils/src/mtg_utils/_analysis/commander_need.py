@@ -68,7 +68,6 @@ parts, re-exported here so every old import path holds: ``need_model`` (the
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -288,7 +287,7 @@ def commander_needs(
                 cast_trigger = False
                 if unit.origin == "trigger" and isinstance(node, TypedMirrorNode):
                     waits = unit_death_waits(tree, unit) or unit_leave_waits(tree, unit)
-                    add(_event_need(node, desc, waits))
+                    add(_event_need(node, desc, waits, board=base))
                     cast_trigger = trigger_def_event(node) == "cast_spell"
                 if unit.origin == "static":
                     for need in _static_needs(node, desc):
@@ -318,14 +317,6 @@ def commander_needs(
     labels = {need.label for need in out}
     if "life loss on opponents' turns" in labels:
         out = [need for need in out if need.label != "lifeloss makers"]
-    if base is not COMMANDER:
-        # A death, sacrifice or leaves need counts on the deck's own board.
-        out = [
-            replace(need, impact=partial(need.impact, board=base))
-            if isinstance(need.impact, partial) and need.impact.func is death_impact
-            else need
-            for need in out
-        ]
     return tuple(out)
 
 

@@ -657,6 +657,35 @@ def test_with_no_jobs_a_slot_comes_from_the_least_run_card():
     assert not [why for why, _c in with_jobs if why == "least_run"]
 
 
+def test_with_no_jobs_the_least_run_card_goes_before_any_other_tier():
+    """Competitive Brawl's slot is the least-run card's (Dan's decision,
+    2026-11-28), ahead of a low-value card the ladder runs more; between
+    equal shares the card EDHREC ranks lower goes first."""
+    from dataclasses import replace
+
+    from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, lands_only
+
+    def run(name: str, share: float, rank: int = 1000):
+        return replace(_cc(name, "engine", cmc=2.0, edhrec_rank=rank), meta_share=share)
+
+    classes = [
+        run("Rare In Lists", 0.01),  # low-value by its meta share
+        run("Played Tie", 0.0, rank=500),
+        run("Unplayed Tie", 0.0, rank=5000),
+    ]
+    queue = cut_candidates(
+        classes,
+        budgets={},
+        focus=CutFocus(),
+        template=lands_only(COMMANDER_TEMPLATE),
+    )
+    assert [(why, c.name) for why, c in queue] == [
+        ("least_run", "Unplayed Tie"),
+        ("least_run", "Played Tie"),
+        ("least_run", "Rare In Lists"),
+    ]
+
+
 def test_dead_weight_replaces_filler_with_synergy_not_engine_cards():
     # Real signal so the main-theme search spec resolves (as it does on a live deck).
     sig = Signal(
@@ -6065,10 +6094,11 @@ def test_a_sacrifice_pages_kinds_are_read_off_the_links():
     """A maker is a card expected to make you sacrifice a creature (the
     impact number over its outlet links), a payoff waits for a sacrifice of
     yours, and fodder makes creature tokens."""
+    from mtg_utils._analysis import signal_keys
     from mtg_utils._analysis.links.impact import COMMANDER
-    from mtg_utils._tuner.swaps import EVENT_PAGE_KINDS
+    from mtg_utils._tuner.issues import EVENT_THEME_KEYS
 
-    kind_of = EVENT_PAGE_KINDS["sacrifice"]
+    kind_of = EVENT_THEME_KEYS[signal_keys.SACRIFICE_OUTLETS]
     seer = kind_of(COMMANDER, test_card("Viscera Seer"))
     splinters = kind_of(COMMANDER, test_card("Bone Splinters"))
     assert seer[0] == splinters[0] == "maker"
@@ -6078,6 +6108,6 @@ def test_a_sacrifice_pages_kinds_are_read_off_the_links():
     assert kind_of(COMMANDER, test_card("Bitterblossom"))[0] == "fodder"
     assert kind_of(COMMANDER, test_card("Sol Ring")) == ("other", 0.0)
     # the death theme's makers are what kills your own creatures
-    death = EVENT_PAGE_KINDS["death"]
+    death = EVENT_THEME_KEYS["death_matters"]
     assert death(COMMANDER, test_card("Viscera Seer"))[0] == "maker"
     assert death(COMMANDER, test_card("Blood Artist"))[0] == "payoff"

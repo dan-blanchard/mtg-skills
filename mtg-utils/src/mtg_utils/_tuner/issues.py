@@ -15,13 +15,22 @@ fill pass.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis import signal_keys
+from mtg_utils._analysis.budgets import events_row
 from mtg_utils._analysis.card_reads import makes_tokens_repeatedly
 from mtg_utils._analysis.commander_need import satisfies
 from mtg_utils._analysis.lanes import TOKEN_SUBTYPE_PAYOFF_KEYS
+from mtg_utils._analysis.links.deaths import DeathWait, card_death_waits
+from mtg_utils._analysis.links.impact import Board, bodies, impact
+from mtg_utils._analysis.links.labels import (
+    makes_you_sacrifice,
+    pays_off_your_sacrifice,
+)
 from mtg_utils._analysis.multipliers import Commander, multiplier_reasons
 from mtg_utils._analysis.roles import ROLE_SEARCH, protects
 from mtg_utils._analysis.signal_specs import (
@@ -46,7 +55,7 @@ from mtg_utils.combo_search import ends_the_game
 from mtg_utils.deck import split_type_line
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from mtg_utils._tuner.classify import CardClass
     from mtg_utils.formats import Game
@@ -121,20 +130,6 @@ def _is_voltron_spec(spec: SignalSpec) -> bool:
     )
 
 
-#: The most a row measured in events weighs as an issue: the interaction
-#: band's old floor, the deepest a card-count row could be short.
-_EVENTS_SEVERITY_CAP = 10
-
-#: The themes about an event the links count, by signal key: the kinds their
-#: page is reordered within (``swaps.EVENT_PAGE_KINDS``; Dan's decision,
-#: 2026-11-29).
-EVENT_THEME_KEYS: dict[str, str] = {
-    signal_keys.SACRIFICE_OUTLETS: "sacrifice",
-    signal_keys.SACRIFICE_PAYOFFS: "sacrifice",
-    "death_matters": "death",
-}
-
-
 def _fodder_lead(card: Mapping) -> tuple[bool, bool]:
     """The polymorph fodder page's order (``swaps._ranked_pool``'s ``_lead``):
     a maker whose token comes every turn (``card_reads.makes_tokens_repeatedly``)
@@ -147,6 +142,58 @@ def _fodder_lead(card: Mapping) -> tuple[bool, bool]:
     scored one guide add more."""
     record = dict(card)
     return (not makes_tokens_repeatedly(record), is_creature_or_planeswalker(record))
+
+
+def _event_page_kind(
+    makes: Callable[[dict, Board], float],
+    pays_off: Callable[[DeathWait], bool],
+    board: Board,
+    card: dict,
+) -> tuple[str, float]:
+    """A card's kind on an event theme's page (``swaps._ranked_pool``'s
+    ``_kinds``), with the number its kind is ordered by: a ``maker`` of the
+    event by how many it is expected to make over a game (the impact number),
+    a ``payoff`` waiting for it (no number: the page's own order stands),
+    ``fodder`` by the creature tokens it is expected to make
+    (``impact.bodies``), or ``other``."""
+    made = makes(card, board)
+    if made > 0:
+        return "maker", made
+    if any(pays_off(wait) for wait in card_death_waits(card)):
+        return "payoff", 0.0
+    made = bodies(card, board)
+    return ("fodder", made) if made > 0 else ("other", 0.0)
+
+
+def _sacrifices_made(card: dict, board: Board) -> float:
+    """The sacrifices of your own creatures a card is expected to make over a
+    game: the impact number over its sacrifice-outlet links."""
+    return impact(card, board, "yours", accepts=makes_you_sacrifice)[0]
+
+
+def _own_deaths_made(card: dict, board: Board) -> float:
+    """The deaths of your own creatures a card is expected to make over a
+    game: what a deck built on "whenever a creature you control dies" turns
+    on itself."""
+    return impact(card, board, "yours", dies=True)[0]
+
+
+def _waits_for_a_death(wait: DeathWait) -> bool:
+    return wait.event == "dies"
+
+
+#: The themes about an event the links count, by signal key: how a card on
+#: the theme's page is sorted into makers, payoffs and fodder, the kinds the
+#: page is reordered within (``_kinds``; Dan's decision, 2026-11-29).
+EVENT_THEME_KEYS: dict[str, Callable[[Board, dict], tuple[str, float]]] = {
+    signal_keys.SACRIFICE_OUTLETS: partial(
+        _event_page_kind, _sacrifices_made, pays_off_your_sacrifice
+    ),
+    signal_keys.SACRIFICE_PAYOFFS: partial(
+        _event_page_kind, _sacrifices_made, pays_off_your_sacrifice
+    ),
+    "death_matters": partial(_event_page_kind, _own_deaths_made, _waits_for_a_death),
+}
 
 
 #: What an upgrade's reason calls a polymorph deck's flip slot
@@ -591,8 +638,7 @@ class Sourcing:
                 ):
                     out["_lead"] = _fodder_lead
                 if sig.key in EVENT_THEME_KEYS:
-                    # An event theme's page is reordered within its kinds
-                    # (``swaps.EVENT_PAGE_KINDS``).
+                    # An event theme's page is reordered within its kinds.
                     out["_kinds"] = EVENT_THEME_KEYS[sig.key]
                 if _is_voltron_spec(spec) and self.aura_commander:
                     # A voltron page under a commander whose own suit is Auras
@@ -1167,7 +1213,7 @@ def top_issues(
             f"{row_name(role, b)} short by {deficit} "
             f"({b['current']}/{b['min']}-{b['max']})"
         )
-        if "events" in b:
+        if events_row(b):
             # A row measured in events: what the deck's removal is expected
             # to do over a game, against the floor.
             message = (
@@ -1184,11 +1230,9 @@ def top_issues(
                 "role_short",
                 role=role,
                 # A row in events can be short by many cards (an empty one by
-                # two dozen); it weighs no more than a card-count row's
-                # deepest shortfall did.
-                severity=min(deficit, _EVENTS_SEVERITY_CAP)
-                if "events" in b
-                else deficit,
+                # two dozen); it weighs no more than the row's own card band
+                # could be short (``band_floor``: the template's floor for it).
+                severity=min(deficit, b["band_floor"]) if events_row(b) else deficit,
                 message=message,
             )
         )

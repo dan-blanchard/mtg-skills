@@ -190,3 +190,62 @@ def test_a_sacrifice_of_the_card_phase_bound_to_the_target_is_the_cards(name):
     assert {link.whose for link in links} == {"self"}
     assert not card_outlet_links(test_card(name))
     assert not removal_links(test_card(name))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Lava Axe",  # a player or planeswalker: damage
+        "Kumano Faces Kakkazan",  # 1 damage to each opponent and planeswalker
+        "Kudzu",  # the land it destroys is an untyped "it"
+        "Animate Dead",  # its sacrifice of the creature it returned: untyped
+    ],
+)
+def test_damage_to_a_planeswalker_and_an_untyped_link_count_toward_no_row(name):
+    """The label alone counts a permanent that is no creature taken outright;
+    damage to a planeswalker or a battle is no sure removal of one, and a
+    link the read cannot type is no evidence of a noncreature permanent."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.links.labels import (
+        removes_for_a_row,
+        sweeps_for_a_row,
+        takes_another_permanent,
+    )
+
+    card = test_card(name)
+    assert not takes_another_permanent(card)
+    assert not removes_for_a_row(card, COMMANDER)
+    assert not sweeps_for_a_row(card, COMMANDER)
+
+
+@pytest.mark.parametrize(
+    ("name", "row"),
+    [
+        ("Naturalize", "removal"),  # an artifact or enchantment, outright
+        ("Vindicate", "removal"),  # any permanent
+        ("Hero's Downfall", "removal"),  # a planeswalker destroyed, not damaged
+        ("Shatterstorm", "wipe"),  # every artifact
+    ],
+)
+def test_a_noncreature_permanent_taken_outright_counts_by_the_label(name, row):
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.links.labels import (
+        removes_for_a_row,
+        sweeps_for_a_row,
+    )
+
+    card = test_card(name)
+    counts = removes_for_a_row if row == "removal" else sweeps_for_a_row
+    assert counts(card, COMMANDER)
+
+
+def test_creature_removals_is_the_impact_number_over_removal_links():
+    from mtg_utils._analysis.links.impact import COMMANDER, impact
+    from mtg_utils._analysis.links.labels import creature_removals, removes
+
+    for name in ("Doom Blade", "Wrath of God", "Cyclonic Rift", "Viscera Seer"):
+        card = test_card(name)
+        assert (
+            creature_removals(card, COMMANDER)
+            == impact(card, COMMANDER, "theirs", accepts=removes)[0]
+        )

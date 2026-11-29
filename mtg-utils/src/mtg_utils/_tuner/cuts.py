@@ -176,7 +176,32 @@ def cut_candidates(
     ):
         push("filler", c)
 
-    # 1b. Low-value Engine cards (``CardClass.low_value``) — upgrade targets, worst
+    # 1b. Where the template names no job there is no filler to give up a
+    #     slot, so an add that needs one takes the place of the card the fewest
+    #     of the commander's ladder lists run (``CardClass.meta_share``,
+    #     ADR-0059), fewest first, ahead of every other tier; between equal
+    #     shares the one EDHREC ranks lowest first. Dan's decision, 2026-11-28, for now:
+    #     once jobs are read off links and impact, the slot goes to the card
+    #     with the least impact for its role. Without a meta archetype nothing
+    #     here gives up a slot.
+    if not template.has_jobs:
+        for c in sorted(
+            (
+                c
+                for c in classes
+                if c.meta_share is not None
+                and c.bucket not in ("commander", "land")
+                and c.name not in focus.commander_cards
+                and not (needs is not None and needs(c.record) > 0)
+            ),
+            key=lambda c: (
+                c.meta_share or 0.0,
+                -(c.edhrec_rank if c.edhrec_rank is not None else 10**9),
+            ),
+        ):
+            push("least_run", c)
+
+    # 1c. Low-value Engine cards (``CardClass.low_value``) — upgrade targets, worst
     #     play-rate (incl. unranked) first.
     #     Never a card on the commander's own lane (the focus read exempts it too).
     for c in sorted(
@@ -194,26 +219,6 @@ def cut_candidates(
         key=least_played,
     ):
         push("low_value", c)
-
-    # 1c. Where the template names no job there is no filler to give up a slot,
-    #     so an add that needs one takes the place of the card the fewest of the
-    #     commander's ladder lists run (``CardClass.meta_share``, ADR-0059),
-    #     fewest first. Dan's decision, 2026-11-28, for now: once jobs are read
-    #     off links and impact, the slot goes to the card with the least impact
-    #     for its role. Without a meta archetype nothing here gives up a slot.
-    if not template.has_jobs:
-        for c in sorted(
-            (
-                c
-                for c in classes
-                if c.meta_share is not None
-                and c.bucket not in ("commander", "land")
-                and c.name not in focus.commander_cards
-                and not (needs is not None and needs(c.record) > 0)
-            ),
-            key=lambda c: c.meta_share or 0.0,
-        ):
-            push("least_run", c)
 
     # 2. Over-band Spine excess, weakest (low synergy, high CMC) first. Never a card
     #    also filling a floor role. Dual-purpose cards are eligible (the role is over),

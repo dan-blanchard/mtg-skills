@@ -27,7 +27,12 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from mtg_utils._analysis.budgets import COMMANDER_TEMPLATE, REMOVAL_ROLES, Template
+from mtg_utils._analysis.budgets import (
+    COMMANDER_TEMPLATE,
+    REMOVAL_ROLES,
+    Template,
+    events_row,
+)
 from mtg_utils._analysis.commander_need import (
     Need,
     is_broad,
@@ -36,12 +41,6 @@ from mtg_utils._analysis.commander_need import (
     typal_payoff_for,
 )
 from mtg_utils._analysis.job_quality import JobRead, read_for
-from mtg_utils._analysis.links.deaths import DeathWait, card_death_waits
-from mtg_utils._analysis.links.impact import Board, bodies, impact
-from mtg_utils._analysis.links.labels import (
-    makes_you_sacrifice,
-    pays_off_your_sacrifice,
-)
 from mtg_utils._analysis.ranking import rank_candidates
 from mtg_utils._analysis.roles import DeckMana, protects, role_of
 from mtg_utils._analysis.signal_specs import (
@@ -375,50 +374,6 @@ _NEED_TARGET = 12
 #: 739 / 331 / 109 and 573 / 253 / 76 — the shared adds displaced the mains'
 #: guide hits.
 _NEED_CAP = 0
-
-
-def _event_page_kind(
-    makes: Callable[[dict, Board], float],
-    pays_off: Callable[[DeathWait], bool],
-    board: Board,
-    card: dict,
-) -> tuple[str, float]:
-    """A card's kind on an event theme's page, with the number its kind is
-    ordered by: a ``maker`` of the event by how many it is expected to make
-    over a game (the impact number), a ``payoff`` waiting for it (no number:
-    the page's own order stands), ``fodder`` by the creature tokens it is
-    expected to make (``impact.bodies``), or ``other``."""
-    made = makes(card, board)
-    if made > 0:
-        return "maker", made
-    if any(pays_off(wait) for wait in card_death_waits(card)):
-        return "payoff", 0.0
-    made = bodies(card, board)
-    return ("fodder", made) if made > 0 else ("other", 0.0)
-
-
-def _sacrifices_made(card: dict, board: Board) -> float:
-    """The sacrifices of your own creatures a card is expected to make over a
-    game: the impact number over its sacrifice-outlet links."""
-    return impact(card, board, "yours", accepts=makes_you_sacrifice)[0]
-
-
-def _own_deaths_made(card: dict, board: Board) -> float:
-    """The deaths of your own creatures a card is expected to make over a
-    game: what a deck built on "whenever a creature you control dies" turns
-    on itself."""
-    return impact(card, board, "yours", dies=True)[0]
-
-
-#: An event theme's page kinds (``Sourcing.avenue``'s ``_kinds``): how a card
-#: on the sacrifice or the death theme's page is sorted into makers, payoffs
-#: and fodder.
-EVENT_PAGE_KINDS: dict[str, Callable[[Board, dict], tuple[str, float]]] = {
-    "sacrifice": partial(_event_page_kind, _sacrifices_made, pays_off_your_sacrifice),
-    "death": partial(
-        _event_page_kind, _own_deaths_made, lambda wait: wait.event == "dies"
-    ),
-}
 
 
 def _within_kinds(
@@ -1157,17 +1112,32 @@ def propose_swaps(
     full_roles = {r for r, b in ctx.budgets.items() if b["current"] >= b["max"]}
     # How far each upgrade job is from the most the deck wants of it, as the
     # swaps land: a template row's max (for a row with a floor in events and
-    # no ceiling, its ``plenty``: the count from which the deck is past the
+    # no ceiling, ``min + 1``: the count from which the deck is past the
     # floor), and the Shape's protection target where it wants protection
     # (ADR-0024). A job with no room left is full, and a full job's upgrade
     # moves onto the theme (the docstring).
     job_room = {
-        job: b.get("plenty", b["max"]) - b["current"]
+        job: (b["min"] + 1 if events_row(b) else b["max"]) - b["current"]
         for job, b in ctx.budgets.items()
         if job in UPGRADE_ROLE_ORDER and not b.get("advisory")
     }
     if ctx.protection_target:
         job_room["protection"] = ctx.protection_target - ctx.protection_count
+    removal_floor = events_row(ctx.budgets.get("interaction", {}))
+
+    def slot_full(job: str | None, cut: CardClass) -> bool:
+        """Whether an upgrade of ``cut`` under ``job`` fills a full job, so its
+        slot may move onto the theme (the docstring). A removal card of a deck
+        at or under its removal floor keeps its slot whatever job it is
+        upgraded under (a Wrath's is the board-wipe row, which can be full
+        while the deck's expected removals are short)."""
+        if job not in job_room or job_room[job] > 0:
+            return False
+        return not (
+            removal_floor
+            and job_room.get("interaction", 0) > 0
+            and REMOVAL_ROLES & set(cut.roles)
+        )
 
     def count_jobs(record: dict, roles: Collection[str], step: int) -> None:
         held = set(roles)
@@ -1267,7 +1237,18 @@ def propose_swaps(
         # Bonehoard Dracosaur and Ghalta and Mavren did not come back, and
         # Dance of the Elements' and Party Time's need-led tribe pages lost
         # seven guide adds between them (held-out 105 → 100, 2026-11-02).
-        by_needs = synergy_first and job is None and avenue is not None and built_needs
+        # A need page in its impact number's order is one list in that exact
+        # order, play-rate only between equals (Dan's decision, 2026-11-28):
+        # no needs term between, and no head cut below.
+        need = spec.get("_need")
+        exact = need is not None and need.impact is not None
+        by_needs = (
+            synergy_first
+            and job is None
+            and avenue is not None
+            and built_needs
+            and not exact
+        )
         # A page with an order of its own is sorted WHOLE and cut to ``limit``
         # after: the lead has to see the suppliers below the play-rate head.
         # Cut first, Hazel's Squirrel makers (two of her needs) sat past the
@@ -1394,7 +1375,7 @@ def propose_swaps(
                     extract_price(c) or 1e9,
                 ),
             )
-        if page_limit != limit:
+        if page_limit != limit and not exact:
             # The deep page adds only what the play-rate head LACKS: a card the
             # lead ranks ahead of every addable card in the head (Hazel's
             # Squirrel makers, two needs to the head's one). Sorted whole and
@@ -1419,8 +1400,8 @@ def propose_swaps(
         else:
             ranked = ranked[:limit]
         # An event theme's page, reordered within its kinds once it is cut:
-        # the mix the page serves is the cut page's.
-        kind_of = EVENT_PAGE_KINDS.get(spec.get("_kinds") or "")
+        # the mix the page serves is the cut page's (``issues.EVENT_THEME_KEYS``).
+        kind_of = spec.get("_kinds")
         board = ctx.deck_mana.board if ctx.deck_mana is not None else None
         if kind_of is not None and board is not None and job is None:
             ranked = _within_kinds(ranked, partial(kind_of, board))
@@ -2253,22 +2234,7 @@ def propose_swaps(
                     # A full job's slot moves onto the theme (the docstring) when
                     # the theme's add costs no more than the job's would — or,
                     # for a polymorph deck's flip, onto the flips' page.
-                    # A removal card of a deck at or under its removal floor
-                    # keeps its slot whatever job it is upgraded under (a
-                    # Wrath's is the board-wipe row, which can be full while
-                    # the deck's expected removals are short).
-                    at_floor = (
-                        "plenty" in ctx.budgets.get("interaction", {})
-                        and job_room.get("interaction", 0) > 0
-                        and bool(REMOVAL_ROLES & set(cut.roles))
-                    )
-                    target = (
-                        moved_source(cut)
-                        if source.job in job_room
-                        and job_room[source.job] <= 0
-                        and not at_floor
-                        else None
-                    )
+                    target = moved_source(cut) if slot_full(source.job, cut) else None
                     if target is not None:
                         # A full job's slot: never settled up, since the move
                         # weighed the theme's add against this cost.

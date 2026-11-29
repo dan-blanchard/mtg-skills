@@ -36,6 +36,11 @@ if TYPE_CHECKING:
     from mtg_utils.hydrated_deck import HydratedDeck
 
 
+#: A row with no ceiling says so with a ``max`` no deck reaches: the one
+#: idiom for it (a band whose top is this, or a row measured in events).
+NO_CEILING = 10**3
+
+
 @dataclass(frozen=True)
 class BudgetRow:
     """One template row: what it counts and the band it wants, at the template's base
@@ -231,8 +236,8 @@ LIMITED_TEMPLATE = Template(
 def _cube_row(row: BudgetRow) -> BudgetRow:
     if row.key == "creatures":
         return replace(row, advisory=True)
-    if row.key == "interaction":  # the deck's own size is no ceiling
-        return replace(row, band=(row.band[0], LIMITED_TEMPLATE.base_size))
+    if row.key == "interaction":
+        return replace(row, band=(row.band[0], NO_CEILING))
     return row
 
 
@@ -329,8 +334,13 @@ def slot_budgets(
     bands = tmpl.bands_for(shape)
     current: dict[str, int] = dict.fromkeys(bands, 0)
     board = deck_mana.board if deck_mana is not None else None
-    floor = REMOVAL_FLOORS.get(board.name) if board is not None else None
-    removals, removers = 0.0, 0
+    floor = board.removal_floor if board is not None else None
+    events_row = tmpl.row("interaction") if floor is not None else None
+    # The deck's expected removals (its interaction and board-wipe cards'),
+    # and, for the card counts the floor is told in, what the row's own
+    # members remove (a wipe adds to the events; in Commander it is no
+    # member of the interaction row, so it is not one of its cards).
+    removals, member_removals, members = 0.0, 0.0, 0
     for record in records:
         if not record:
             continue
@@ -338,10 +348,12 @@ def slot_budgets(
         for row in tmpl.rows:
             if row.counts(record, roles):
                 current[row.key] += 1
-        if board is not None and floor is not None and roles & REMOVAL_ROLES:
+        if board is not None and events_row is not None and roles & REMOVAL_ROLES:
             worth = removals_a_game(record, board)
             removals += worth
-            removers += worth > 0
+            if worth > 0 and events_row.counts(record, roles):
+                member_removals += worth
+                members += 1
     shift = top_end_ramp_shift(records, scale) if "ramp" in bands else 0
     out: dict[str, dict] = {}
     for row in tmpl.rows:
@@ -350,11 +362,18 @@ def slot_budgets(
             rmin, rmax = land_band  # already scaled to deck_size
         else:
             rmin = round(lo * scale)
-            rmax = round(hi * scale)
+            rmax = NO_CEILING if hi >= NO_CEILING else round(hi * scale)
         if row.key == "ramp":
             rmin += shift
             rmax += shift
         have = current[row.key]
+        extra: dict = {}
+        if row is events_row and board is not None and floor is not None:
+            seen = board.cards_seen / max(1, deck_size)
+            average = member_removals / members if members else 1.0
+            extra = _removal_floor_row(have, removals, average, seen, floor)
+            extra["band_floor"] = rmin
+            rmin, rmax = extra.pop("min"), NO_CEILING
         if have < rmin:
             deviation = have - rmin
         elif have > rmax:
@@ -370,71 +389,62 @@ def slot_budgets(
             "deviation": deviation,
             "label": row.label,
             "advisory": row.advisory,
+            **extra,
         }
         if row.key == "ramp":
             out[row.key]["top_end_shift"] = shift
-        if row.key == "interaction" and board is not None and floor is not None:
-            seen = board.cards_seen / max(1, deck_size)
-            out[row.key].update(
-                _removal_floor_row(have, removals, removers, seen, floor)
-            )
     return out
 
 
-#: The removal row's floor in events, by the format's measured board (Dan's
-#: decisions, 2026-11-28): expected opposing permanents a deck removes over a
-#: game. Measured in two-player play: in 4.9 million 17Lands games a deck
-#: expecting under one removal loses 0.6 to 1.5 points of win rate in every
-#: set, the gain is in by two, and more never hurts in any set, so the row is
-#: a floor with no ceiling. Commander's five is scaled, not measured: two for
-#: each of three opponents is six, and the printed precons hold a median of
-#: about five.
-REMOVAL_FLOORS: dict[str, float] = {"commander": 5.0, "brawl": 2.0, "limited": 2.0}
-
 #: The template roles whose cards count toward a deck's expected removals: a
-#: board wipe is a card that removes several creatures.
+#: board wipe is a card that removes several creatures. The floor itself is
+#: the board's (``Board.removal_floor``).
 REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
 
-#: A row with no ceiling says so with a ``max`` no deck reaches.
-NO_CEILING = 10**3
+
+def events_row(b: dict) -> bool:
+    """Whether a budgets row is measured in events (the removal floor's row,
+    :func:`_removal_floor_row`): its ``measure``."""
+    return b.get("measure") == "events"
 
 
 def _removal_floor_row(
-    have: int, removals: float, removers: int, seen: float, floor: float
+    have: int, removals: float, average: float, seen: float, floor: float
 ) -> dict:
-    """The interaction row in events: what the deck's removal is expected to
-    do over a game (its cards' removals times ``seen``, the share of the deck
-    a game sees: ``Board.cards_seen`` of the deck's size) against the floor.
-    The card fields keep their meaning, so every reader of a row still works:
+    """The interaction row in events (``measure``): what the deck's removal is
+    expected to do over a game (its interaction and board-wipe cards'
+    removals times ``seen``, the share of the deck a game sees:
+    ``Board.cards_seen`` of the deck's size) against the board's floor
+    (``Board.removal_floor``; Dan's decisions, 2026-11-28: measured in two-player
+    play, where in 4.9 million 17Lands games a deck expecting under one
+    removal loses 0.6 to 1.5 points of win rate in every set, the gain is in
+    by two, and more never hurts, so the row is a floor with no ceiling;
+    Commander's five is scaled). The card fields keep their meaning, so every
+    reader of a row still works:
 
     * ``min`` is the card count at which cutting one more would leave the deck
       short of the floor: the cards held, plus the removal cards that would
       close a gap, less the ones the deck could lose and still expect the
-      floor. A card is counted as the deck's average removal card, and never
-      as more than one removal (a deck of wipes still counts a kill spell as
-      the card it would add). A deck past the floor has ``min`` under its
-      count, so its removal can be cut for another row's sake; a deck at or
-      under it cannot.
-    * ``max`` is no ceiling, so nothing is trimmed or held back for too much
-      removal.
-    * ``plenty`` is ``min + 1``: the count from which an upgrade of a removal
-      card may spend its slot on the plan instead (``_tuner.swaps``' full job;
-      Dan's decision, 2026-11-29: past the floor, whatever the card count)."""
+      floor. A card is counted as the row's average member (``average``, its
+      members' removals over their count), and never as more than one removal
+      (a deck of wipes still counts a kill spell as the card it would add). A
+      deck past the floor has ``min`` under its count, so its removal can be
+      cut for another row's sake; a deck at or under it cannot. From ``min + 1``
+      an upgrade of a removal card may spend its slot on the plan instead
+      (``_tuner.swaps``' full job; Dan's decision, 2026-11-29: past the floor,
+      whatever the card count).
+    * ``max`` is no ceiling (:data:`NO_CEILING`), so nothing is trimmed or held
+      back for too much removal."""
     events = removals * seen
-    average = removals / removers if removers else 1.0
     short = max(0, math.ceil((floor - events) / (min(1.0, average) * seen) - 1e-9))
     spare = int((events - floor) // (average * seen)) if events > floor else 0
-    least = have + short - spare
     return {
-        "min": least,
-        "max": NO_CEILING,
+        "measure": "events",
+        "min": have + short - spare,
         "target": have + short,
-        "remaining": short,
-        "deviation": -short,
         # Rounded down, so a deck just under the floor never reads as at it.
         "events": math.floor(events * 10) / 10,
         "events_floor": floor,
-        "plenty": least + 1,
     }
 
 

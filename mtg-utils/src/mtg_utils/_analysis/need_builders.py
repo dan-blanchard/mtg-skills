@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import plays_extra_lands
+from mtg_utils._analysis.links.impact import COMMANDER, Board
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import (
     SACRIFICE_OUTLETS,
@@ -799,14 +800,17 @@ _DEATH_NOUNS = {
 }
 
 
-def _death_need(event: str, waits: Sequence[DeathWait], desc: str) -> Need:
+def _death_need(
+    event: str, waits: Sequence[DeathWait], desc: str, board: Board
+) -> Need:
     """A commander's wait for a creature dying or being sacrificed, fed by the
     death links derived from the rules (``_analysis.links.deaths``): the cards
     that can make a watched creature die again and again supply it; a one-shot
     cause is listed after them (``Need.weak``). Bodies to kill — the token
     makers — are still read off their keys, and only where the wait watches
     creatures of yours: a commander that watches itself, an attached creature
-    or an opponent's creatures is fed nothing by a token of yours."""
+    or an opponent's creatures is fed nothing by a token of yours. Its impact
+    number is counted on ``board``, the deck's format's."""
     waits = tuple(waits)
     # A token is a body for a wait that watches creatures of yours, unless it
     # watches nontoken ones ("Whenever you sacrifice a nontoken Elemental" —
@@ -840,15 +844,20 @@ def _death_need(event: str, waits: Sequence[DeathWait], desc: str) -> Need:
         weak=partial(supplies_one_death, waits),
         strength=partial(death_strength, waits, fodder),
         breadth=partial(supplies_deaths_surely, waits),
-        impact=partial(death_impact, waits, fodder),
+        impact=partial(death_impact, waits, fodder, board=board),
     )
 
 
 def _event_need(
-    node: TypedMirrorNode, desc: str, waits: Sequence[DeathWait] = ()
+    node: TypedMirrorNode,
+    desc: str,
+    waits: Sequence[DeathWait] = (),
+    *,
+    board: Board = COMMANDER,
 ) -> Need | None:
     """The need a commander's trigger opens. ``waits`` are the trigger's death
-    waits (``links.deaths.unit_death_waits``), where it has any."""
+    waits (``links.deaths.unit_death_waits``), where it has any; a death need's
+    impact number is counted on ``board``."""
     event = trigger_def_event(node)
     scope = trigger_scope(node)
     valid = getattr(node, "valid_card", None)
@@ -946,7 +955,7 @@ def _event_need(
         if watched:
             # A "leaves the battlefield" trigger is read off the same links,
             # the wider slice of them (``unit_leave_waits``).
-            return _death_need(event, watched, desc)
+            return _death_need(event, watched, desc, board)
         keys = set(_EVENT_MAKER_KEYS[event])
         if "Token" in preds:
             keys = set(_TYPE_TOKEN_KEYS["creature"]) | {"sacrifice_outlets"}

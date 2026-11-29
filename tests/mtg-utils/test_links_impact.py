@@ -13,9 +13,17 @@ from mtg_utils._analysis.links.deaths import (
     feeds,
 )
 from mtg_utils._analysis.links.impact import (
+    BRAWL,
     COMMANDER,
     LIMITED,
+    activations,
+    board_under,
+    card_link_impact,
+    cast_by,
+    cast_value,
+    counted_links,
     impact,
+    link_impact,
     per_use,
     turns_out,
     uses,
@@ -66,8 +74,123 @@ def test_your_own_outlet_kills_yours_and_none_of_theirs():
     """Viscera Seer sacrifices your creatures each turn, and no more of them
     than you ever have."""
     assert _theirs("Viscera Seer") == 0
-    ever = COMMANDER.your_creatures + COMMANDER.arrivals * turns_out(1, COMMANDER)
+    ever = COMMANDER.creatures_on("yours") + COMMANDER.arrivals * turns_out(
+        1, COMMANDER
+    )
     assert COMMANDER.turns / 2 < _yours("Viscera Seer") <= ever
+
+
+def test_both_sides_are_counted_at_one_moment():
+    """Your side holds one player's creatures, as each opponent's side does
+    (E16: your own board right after you cast is a different question)."""
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert board.creatures_on("yours") == board.creatures
+        assert board.creatures_on("theirs") == board.opponents * board.creatures
+
+
+def test_a_one_target_kill_counts_once_for_a_wait_on_any_creature():
+    """Doom Blade kills one creature, whoever's: a trigger on any creature
+    dying (Blood Artist) counts it once, where a sweep counts both sides."""
+    from mtg_utils._analysis.need_reads import death_impact
+
+    (wait,) = card_death_waits(test_card("Blood Artist"))
+    blade, wrath = test_card("Doom Blade"), test_card("Wrath of God")
+    assert death_impact((wait,), (), blade) <= 1
+    assert death_impact((wait,), (), blade) == pytest.approx(
+        impact(blade, COMMANDER, "any", dies=True)[0]
+    )
+    assert impact(wrath, COMMANDER, "any", dies=True)[0] == pytest.approx(
+        _theirs("Wrath of God") + _yours("Wrath of God")
+    )
+
+
+def test_a_minus_loyalty_ability_is_used_once():
+    """One loyalty ability of a permanent a turn (CR 606.3), and a minus one
+    takes loyalty away (606.4): Ob Nixilis Reignited's -3 destroys one
+    creature a game, not one each turn; Elspeth Tirel's -5 waits a turn of
+    +2 before it can be paid (she enters with 4), and takes less than Wrath
+    of God."""
+    ob = test_card("Ob Nixilis Reignited")
+    assert _theirs("Ob Nixilis Reignited") <= 1
+    assert impact(ob, COMMANDER, "theirs")[0] == pytest.approx(
+        _theirs("Doom Blade"), abs=0.05
+    )
+    tirel = test_card("Elspeth Tirel")
+    (sweep,) = [link for link in counted_links(tirel) if link.reach == "all"]
+    activation = activations(tirel)[replace(sweep, back="")]
+    assert (activation.loyalty, activation.starting, activation.plus) == (-5, 4, 2)
+    assert uses(sweep, 5, COMMANDER, activation) == cast_by(6, COMMANDER)
+    assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
+
+
+def test_a_plus_loyalty_ability_is_used_each_turn():
+    """Chandra, Pyromaster's +1 pings a creature on each of your turns."""
+    pyromaster = test_card("Chandra, Pyromaster")
+    (ping,) = counted_links(pyromaster)
+    activation = activations(pyromaster)[replace(ping, back="")]
+    assert activation.loyalty == 1
+    assert uses(ping, 4, COMMANDER, activation) == turns_out(4, COMMANDER)
+
+
+def test_a_minus_x_loyalty_ability_is_a_minus():
+    """phase writes Chandra Nalaar's -X as removing X loyalty counters."""
+    nalaar = test_card("Chandra Nalaar")
+    link = next(link for link in counted_links(nalaar) if link.verb == "DealDamage")
+    assert activations(nalaar)[replace(link, back="")].loyalty == -1
+    assert _theirs("Chandra Nalaar") <= 1
+
+
+def test_an_x_in_an_ability_cost_is_mana_it_asks():
+    """Crypt Rats' {X} counts as ``costs.X_COST_VALUE`` mana a use, where the
+    link's own ``mana`` counts it 0 (CR 107.3k)."""
+    from mtg_utils._analysis.costs import X_COST_VALUE
+
+    rats = test_card("Crypt Rats")
+    (sweep,) = counted_links(rats)
+    activation = activations(rats)[replace(sweep, back="")]
+    assert activation.x == 1
+    assert uses(sweep, 1, COMMANDER, activation) == uses(
+        replace(sweep, mana=int(X_COST_VALUE)), 1, COMMANDER
+    )
+
+
+def test_a_one_shot_ability_waits_for_its_own_mana():
+    """Universal Solvent costs one and asks seven to use: it destroys in the
+    games that reach seven mana."""
+    solvent = test_card("Universal Solvent")
+    (destroy,) = counted_links(solvent)
+    assert destroy.mana == 7
+    assert not destroy.repeatable
+    assert uses(destroy, 1, COMMANDER) == cast_by(7, COMMANDER)
+
+
+def test_an_overload_is_paid_at_its_overload_cost():
+    """Cyclonic Rift's every-target form is cast for {6}{U} (CR 702.96a, an
+    alternative cost), so it sweeps in the games that reach seven mana."""
+    rift = test_card("Cyclonic Rift")
+    (overload,) = [link for link in counted_links(rift) if link.verb == "Overload"]
+    assert cast_value(rift, overload) == 7
+    assert card_link_impact(rift, overload, COMMANDER, "theirs") == pytest.approx(
+        link_impact(overload, 7, COMMANDER, "theirs")
+    )
+    assert _theirs("Cyclonic Rift", dies=False) < _theirs("Wrath of God")
+
+
+def test_a_static_shrink_thins_the_arrivals_too():
+    """Under Elesh Norn, Grand Cenobite's -2/-2 a creature that small dies as
+    it enters, Norn's kill: Pestilence gains nothing on her board."""
+    from mtg_utils._analysis.need_reads import kills_gained
+
+    norn = board_under(test_card("Elesh Norn, Grand Cenobite"), COMMANDER)
+    survive = norn.creatures / COMMANDER.creatures
+    assert norn.arrivals == pytest.approx(COMMANDER.arrivals * survive)
+    assert kills_gained(norn, test_card("Pestilence")) <= 0
+
+
+def test_damage_kills_none_below_one_and_all_past_the_table():
+    assert COMMANDER.killable(-1) == COMMANDER.killable(0) == 0
+    assert COMMANDER.killable(len(COMMANDER.toughness_at_most)) == 1
+    assert COMMANDER.killable(13) > COMMANDER.toughness_at_most[8]
 
 
 def test_a_sweep_takes_the_creatures_that_are_there():
@@ -170,6 +293,25 @@ def test_a_share_comes_from_the_measured_tables():
     )
 
 
+def test_a_share_reads_each_narrowing_by_what_it_names():
+    """ "non-Demon" leaves out one creature type, "of the chosen type" names
+    one, "untapped" is what "tapped" leaves, and no creature is basic."""
+    assert LIMITED.names(("Non:Demon",)) == 1 - LIMITED.one_subtype
+    assert LIMITED.names(("Non:Land",)) == 1
+    assert LIMITED.names(("IsChosenCreatureType",)) == LIMITED.one_subtype
+    assert LIMITED.names(("Untapped",)) == 1 - LIMITED.in_a_state
+    assert LIMITED.names(("NotSupertype:Basic",)) == 1
+
+
+def test_a_sweep_of_the_chosen_type_is_no_board_wipe():
+    """Tsabo's Decree destroys the creatures of one creature type: a narrow
+    sweep, short of the board-wipe row's two creatures."""
+    from mtg_utils._analysis.links.labels import sweeps_for_a_row
+
+    assert not sweeps_for_a_row(test_card("Tsabo's Decree"), COMMANDER)
+    assert sweeps_for_a_row(test_card("Wrath of God"), COMMANDER)
+
+
 def test_a_one_shot_sweep_counts_its_board_in_the_games_it_is_cast():
     """Blasphemous Act costs nine: it takes the board it is big enough for, in
     the share of games that reach its turn, and no less."""
@@ -183,7 +325,7 @@ def test_each_board_carries_its_own_row_lines():
     """Commander's lines are Dan's (0.5 of a removal, a sweep of two); the
     two-player boards carry the lines fitted to limited's measured counts,
     where an opponent has under two creatures and no sweep could reach two."""
-    from mtg_utils._analysis.links.impact import BOARDS, BRAWL
+    from mtg_utils._analysis.links.impact import BOARDS
     from mtg_utils._analysis.links.labels import (
         removes_for_a_row,
         sweeps_for_a_row,

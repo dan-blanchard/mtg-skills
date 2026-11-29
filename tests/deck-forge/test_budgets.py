@@ -570,7 +570,7 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     takes, a counterspell for one, and the card fields keep their meaning:
     ``min`` is the cards held plus the single removal spells that would close
     the gap, ``max`` no ceiling."""
-    from mtg_utils._analysis.budgets import NO_CEILING, REMOVAL_FLOORS
+    from mtg_utils._analysis.budgets import NO_CEILING, events_row
     from mtg_utils._analysis.links.impact import COMMANDER
     from mtg_utils._analysis.roles import DeckMana, removals_a_game
     from mtg_utils.testkit import test_card
@@ -594,7 +594,8 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
         )["interaction"]
 
     thin = row([blade, counter])
-    assert thin["events_floor"] == REMOVAL_FLOORS["commander"] == 5
+    assert events_row(thin)
+    assert thin["events_floor"] == COMMANDER.removal_floor == 5
     assert thin["events"] < 1
     assert thin["current"] == 2
     assert thin["deviation"] == -thin["remaining"] < 0
@@ -605,13 +606,13 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     assert full["events"] >= 5
     assert full["deviation"] == 0
     # Past the floor an upgrade of a removal card may give its slot to the
-    # plan (``plenty`` at or under the cards held); at or under it, none may.
-    assert full["plenty"] <= full["current"]
-    assert thin["plenty"] > thin["current"]
+    # plan (``min + 1`` at or under the cards held); at or under it, none may.
+    assert full["min"] + 1 <= full["current"]
+    assert thin["min"] + 1 > thin["current"]
     at_floor = next(
         row([blade] * n) for n in range(1, 60) if row([blade] * n)["deviation"] == 0
     )
-    assert at_floor["plenty"] == at_floor["current"] + 1
+    assert at_floor["min"] + 1 == at_floor["current"] + 1
     # ``min`` is the count at which one more cut leaves the deck short: at or
     # under the floor it is the deck's own count or more, so no trim for
     # another row takes its removal; past the floor it is under the count.
@@ -628,7 +629,7 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     assert row([wrath, counter])["remaining"] < thin["remaining"]
     # With no measured board the row is the card-count band, as before.
     plain = slot_budgets([blade, counter], deck_size=100, land_band=(36, 38))
-    assert "events" not in plain["interaction"]
+    assert not events_row(plain["interaction"])
     assert plain["interaction"]["max"] == 12
 
 

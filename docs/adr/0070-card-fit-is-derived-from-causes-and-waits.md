@@ -264,8 +264,8 @@ four-player engine games between printed precons (10.5 of your own turns); its b
 limited's later turns, scaled, until measured ones replace them. A one-shot goes off in
 the share of games that reach the turn it can be cast, and a repeatable link counts each
 later turn by the share of games that reach it. Measured per cast on the cards it applies
-to: a kill of no fixed size (X damage, a power's worth, a fight) is big enough 0.95 of
-the time, and a modal spell removes as often as the number says with no share for its
+to: a kill of no fixed size (X damage, a power's worth, a fight) is big enough 0.97 of
+the time (`impact/constants.txt`; 0.95 until 2026-11-29), and a modal spell removes as often as the number says with no share for its
 other modes. Stated and unmeasured: how often a condition holds or a player declines
 (0.5), an ability gets half your mana, an event trigger goes off every other turn.
 
@@ -336,10 +336,11 @@ yardstick the swaps' mean worth with the lists read goes from -0.27 ± 0.37 poin
 **How narrow a filter is.** A link says what else its target has to be
 (`DeathLink.narrowed`: "NotColor:Black", "WithKeyword:Flying", "Cmc:LE:3", "Token",
 "Tapped", "Subtype:Goblin"), and `Board.names` turns that into the share of creatures on
-the battlefield it names, measured on the six sets (a token 0.2, one colour 0.22, a flyer
-0.15, the mana value and power tables) or stated (one creature type 0.05, a combat or
-tapped state 0.3, any other narrowing 0.5). "Destroy all Goblins" counts 0.4 creatures a
-game where "destroy all creatures" counts 7.5. The events check cannot test this, since
+the battlefield it names, measured on the six sets (a token 0.18, one colour 0.22, a flyer
+0.15, the mana value and power tables; `~/mtg/tuner-work/cause-graph/impact/narrowing_shares.py`
+and its `narrowing-shares.txt`, saved 2026-11-29) or stated (one creature type 0.05, a
+combat or tapped state 0.3, any other narrowing 0.5). In Commander "Destroy all Goblins"
+counts 0.25 creatures a game where "destroy all creatures" counts 4.9. The events check cannot test this, since
 it counts removals per cast and a narrow spell is cast when its target is there.
 
 **The board-wipe row** (Dan's line, 2026-11-28). On a measured board it counts a sweep
@@ -400,15 +401,18 @@ no ceiling.
   their own.
 
 **What is built.** On a format with a measured board the interaction row reads
-`budgets.REMOVAL_FLOORS` (Commander 5, Brawl 2, limited 2): the deck's interaction and
+the board's floor (`Board.removal_floor`: Commander 5, Brawl 2, limited 2): the deck's interaction and
 board-wipe cards' removals (`roles.removals_a_game`) times `Board.cards_seen` over the deck's
 size, against the floor. The row keeps its card fields so every reader still works: `current`
 is the card count, `min` the cards held plus the single removal spells that would close the
-gap, `max` no ceiling (`budgets.NO_CEILING`), and `events` / `events_floor` carry the measure.
+gap, `max` no ceiling (`budgets.NO_CEILING`), and `measure: "events"` / `events` /
+`events_floor` carry the measure (`budgets.events_row` is the one test for such a row).
 A wipe or a repeatable kill closes a gap faster than a kill spell. 22 of the 55 printed
-precons sit under Commander's floor. `plenty` is the card count from which the deck is past
+precons sit under Commander's floor. `min + 1` is the card count from which the deck is past
 the floor (the cards held, less the ones it could lose and still expect the floor, each
-counted as the deck's average removal card, plus one); `swaps.job_room` reads it.
+counted as the row's average member, plus one); `swaps.job_room` reads it. (Until
+2026-11-29 it was a separate `plenty` field, and the average card mixed in board wipes,
+which in Commander are no member of the interaction row.)
 
 **A board for each format with one** (`impact.BOARDS`, `Format.board`). Commander's is the
 measured engine board (E16: 199 four-player games for the boards, 1,339 for length). Brawl's
