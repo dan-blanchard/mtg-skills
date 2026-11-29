@@ -108038,6 +108038,166 @@
     "type_line": "Artifact Creature — Gnome"
    }
   },
+  "Attrition": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 0,
+           "shards": [
+            "Black"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "count": 1,
+          "target": {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{B}, Sacrifice a creature: Destroy target nonblack creature.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "color": "Black",
+           "type": "NotColor"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Black",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "4840345d-9fc2-4bcc-ac7f-fc452fc1f334",
+       "948bcca4-6e7a-4884-82f8-21926db8bdd5",
+       "e3eb615b-249d-433f-a521-8310e8784b5d"
+      ]
+     },
+     "name": "Attrition",
+     "non_ability_text": null,
+     "oracle_text": "{B}, Sacrifice a creature: Destroy target nonblack creature.",
+     "power": null,
+     "printings": [
+      "CMD",
+      "MP2",
+      "SLD",
+      "UDS"
+     ],
+     "rarities": [
+      "rare",
+      "special"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "a85ee0cf-39ce-49f2-874a-f6f54ca1775f",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{B}{B}",
+    "name": "Attrition",
+    "oracle_id": "a85ee0cf-39ce-49f2-874a-f6f54ca1775f",
+    "oracle_text": "{B}, Sacrifice a creature: Destroy target nonblack creature.",
+    "type_line": "Enchantment"
+   }
+  },
   "Audacious Swap": {
    "phase_records": [
     {
@@ -645881,6 +646041,194 @@
     "type_line": "Creature — Human Soldier"
    }
   },
+  "Hurricane": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals X damage to each creature with flying and each player.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "qty": {
+          "name": "X",
+          "type": "Variable"
+         },
+         "type": "Ref"
+        },
+        "player_filter": {
+         "type": "All"
+        },
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "type": "WithKeyword",
+           "value": "Flying"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "DamageAll"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "X",
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "141c3b38-ddf2-427f-ab58-1cada1717369",
+       "1aa0de8c-a23f-49d2-ac16-91c0d1eb17a6",
+       "2287bb85-72b1-40ae-9d44-0364a4075e88",
+       "371d83e8-f514-433c-bc6a-e0eeef3fab2a",
+       "4af5a2bf-9e8e-445b-afdc-05e313a78d78",
+       "512ea719-600a-4eb3-8369-e1f51fddab59",
+       "516ea4e2-a64e-4aa7-ade1-bbf6b67ce831",
+       "52f5a19f-16e4-4d35-89e1-969ac8202f88",
+       "74972d96-347a-4074-a447-7619107e2e1e",
+       "7c0dbe49-f3d9-4b13-8207-b84646bb02ce",
+       "8457f271-4075-4694-a1c0-280aff910953",
+       "96005f68-1712-4818-ad31-a0e629c54d36",
+       "a8cc6db7-1f40-40e3-a7ea-92f1d05e2e3d",
+       "b3939f72-1ec6-4b2c-b37e-b1ebb024bb8f",
+       "bfba7442-ffdf-43cf-97b3-c69ff80e6fde",
+       "c12cb460-e14c-4cd1-9085-c3e0a4280c20",
+       "cd63d353-6764-4094-92de-9fca1a3e553f",
+       "f0526077-79b6-40ae-8178-8b97c33a53fb",
+       "f7b17213-54d1-4432-91e9-b3b6e878a798"
+      ]
+     },
+     "name": "Hurricane",
+     "non_ability_text": null,
+     "oracle_text": "Hurricane deals X damage to each creature with flying and each player.",
+     "power": null,
+     "printings": [
+      "10E",
+      "2ED",
+      "30A",
+      "3ED",
+      "4BB",
+      "4ED",
+      "5ED",
+      "6ED",
+      "7ED",
+      "ATH",
+      "BRB",
+      "CED",
+      "CEI",
+      "DKM",
+      "FBB",
+      "ICE",
+      "LEA",
+      "LEB",
+      "OLEP",
+      "P02",
+      "PLST",
+      "POR",
+      "PS11",
+      "PTC",
+      "SUM",
+      "WC99"
+     ],
+     "rarities": [
+      "uncommon",
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2004-10-04",
+       "text": "Whether or not a creature has flying is only checked on resolution."
+      }
+     ],
+     "scryfall_oracle_id": "9c021685-4017-49c7-9f58-2ae0243361a0",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 1.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{X}{G}",
+    "name": "Hurricane",
+    "oracle_id": "9c021685-4017-49c7-9f58-2ae0243361a0",
+    "oracle_text": "Hurricane deals X damage to each creature with flying and each player.",
+    "type_line": "Sorcery"
+   }
+  },
   "Hushbringer": {
    "phase_records": [
     {
@@ -652320,6 +652668,147 @@
     ],
     "toughness": "1",
     "type_line": "Creature — Goblin Shaman"
+   }
+  },
+  "Illness in the Ranks": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "989a68c1-3b76-4c2d-9db3-23c45be3f9ff",
+       "d9671071-d82d-4c1f-b9dc-f65ce786bfdd"
+      ]
+     },
+     "name": "Illness in the Ranks",
+     "non_ability_text": null,
+     "oracle_text": "Creature tokens get -1/-1.",
+     "power": null,
+     "printings": [
+      "GTC",
+      "PIO"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2013-01-24",
+       "text": "If an effect creates a creature token that normally has toughness 1, it will enter with toughness 0, be put into its owner's graveyard as a state-based action, and then cease to exist. Any abilities that trigger when a creature enters or dies will trigger."
+      }
+     ],
+     "scryfall_oracle_id": "51abc95c-bd92-46f7-a0a1-6e9f8e0dda87",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": null,
+        "properties": [
+         {
+          "type": "Token"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Creature tokens get -1/-1.",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "type": "AddPower",
+         "value": -1
+        },
+        {
+         "type": "AddToughness",
+         "value": -1
+        }
+       ]
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{B}",
+    "name": "Illness in the Ranks",
+    "oracle_id": "51abc95c-bd92-46f7-a0a1-6e9f8e0dda87",
+    "oracle_text": "Creature tokens get -1/-1.",
+    "type_line": "Enchantment"
    }
   },
   "Illuna, Apex of Wishes": {
@@ -1025856,6 +1026345,163 @@
     "type_line": "Instant"
    }
   },
+  "Reprisal": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target creature with power 4 or greater. It can't be regenerated.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": true,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "comparator": "GE",
+           "scope": "Current",
+           "stat": "Power",
+           "type": "PtComparison",
+           "value": {
+            "type": "Fixed",
+            "value": 4
+           }
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "premodern": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "179f50be-6658-42f4-b9b9-c97c7d3f239a",
+       "229be020-de00-4985-b6f0-e6276018591e",
+       "343baad1-dd58-4d64-9b0a-258618094ceb",
+       "3868f7ff-8a84-4153-bf5a-ff001d34e0f0",
+       "3f73b0f4-cf49-4ae3-8117-0e2e37c7ab31",
+       "40a529b3-28ea-4d51-a249-901e4b413271",
+       "839df85a-1aca-4d4b-b327-2778caa6d289",
+       "9490b531-95b6-492c-89e8-676fd004c0cb",
+       "b5784680-4647-47f6-8389-52a56806006f",
+       "bb64c4cb-41bd-4b8f-aef4-0ad0a6e283bf"
+      ]
+     },
+     "name": "Reprisal",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target creature with power 4 or greater. It can't be regenerated.",
+     "power": null,
+     "printings": [
+      "6ED",
+      "7ED",
+      "ALL",
+      "DDG",
+      "JOU",
+      "ME2",
+      "PIO",
+      "WC02"
+     ],
+     "rarities": [
+      "common",
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "fae90808-bafa-44d8-972a-17ded87576ee",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Reprisal",
+    "oracle_id": "fae90808-bafa-44d8-972a-17ded87576ee",
+    "oracle_text": "Destroy target creature with power 4 or greater. It can't be regenerated.",
+    "type_line": "Instant"
+   }
+  },
   "Reptil, Dinomorpher": {
    "phase_records": [
     {
@@ -1135613,6 +1136259,162 @@
     "oracle_id": "fda61506-ed79-47fd-badd-639185297913",
     "oracle_text": "At the beginning of your upkeep, you may put a soot counter on this artifact.\nAt the beginning of each player's upkeep, that player sacrifices a permanent of their choice for each soot counter on this artifact.",
     "type_line": "Artifact"
+   }
+  },
+  "Smother": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target creature with mana value 3 or less. It can't be regenerated.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": true,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "comparator": "LE",
+           "type": "Cmc",
+           "value": {
+            "type": "Fixed",
+            "value": 3
+           }
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "09b4deea-c077-46ab-898f-41b3907ecf33",
+       "1d87e268-daab-4bf5-952c-a3baf82beb11",
+       "2eca3272-bee7-4bec-8830-e7f5c5452a8f",
+       "9a8321af-d667-44e7-8c03-3957286604b9",
+       "cf605c8e-e59f-4f49-bb55-1824e7eadec0",
+       "d5d42266-32a4-4829-a5ee-d9269cc605fe"
+      ]
+     },
+     "name": "Smother",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target creature with mana value 3 or less. It can't be regenerated.",
+     "power": null,
+     "printings": [
+      "DDP",
+      "F03",
+      "ONS",
+      "PRM",
+      "WC03",
+      "WWK"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2010-03-01",
+       "text": "A creature's mana value is determined solely by the mana symbols printed in its upper right corner (unless that creature is copying something else; see below). If its mana cost includes {X}, X is considered to be 0. If it has no mana symbols in its upper right corner (because it's an animated land, for example), its mana value is 0. Ignore any alternative costs or additional costs (such as kicker) paid when the creature was cast."
+      },
+      {
+       "date": "2010-03-01",
+       "text": "A token has a mana value of 0, unless it is copying something else."
+      },
+      {
+       "date": "2010-03-01",
+       "text": "If a creature is copying something else, its mana value is the mana value of whatever it's copying."
+      }
+     ],
+     "scryfall_oracle_id": "acdf9fb0-96eb-4520-bd4b-b6480c7c9b29",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{B}",
+    "name": "Smother",
+    "oracle_id": "acdf9fb0-96eb-4520-bd4b-b6480c7c9b29",
+    "oracle_text": "Destroy target creature with mana value 3 or less. It can't be regenerated.",
+    "type_line": "Instant"
    }
   },
   "Smothering Abomination": {
@@ -1281521,6 +1282323,132 @@
     "oracle_id": "e8434c77-10df-4456-af27-acb95d624189",
     "oracle_text": "This spell costs {1} less to cast if it targets a creature you control with a +1/+1 counter on it.\nTarget creature you control fights target creature you don't control. (Each deals damage equal to its power to the other.)",
     "type_line": "Instant"
+   }
+  },
+  "Tivadar's Crusade": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy all Goblins.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Goblin"
+          }
+         ]
+        },
+        "type": "DestroyAll"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White",
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "8b6da540-6803-47e5-9af0-7ae8e2f84b6c",
+       "af57687b-da90-41df-85a3-cb92933f2ca8"
+      ]
+     },
+     "name": "Tivadar's Crusade",
+     "non_ability_text": null,
+     "oracle_text": "Destroy all Goblins.",
+     "power": null,
+     "printings": [
+      "DRK",
+      "ME1"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "5cf4d98e-f2f4-435b-a633-990b2e654f3a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}{W}",
+    "name": "Tivadar's Crusade",
+    "oracle_id": "5cf4d98e-f2f4-435b-a633-990b2e654f3a",
+    "oracle_text": "Destroy all Goblins.",
+    "type_line": "Sorcery"
    }
   },
   "Tizerus Charger": {

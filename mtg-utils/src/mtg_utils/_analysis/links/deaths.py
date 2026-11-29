@@ -57,7 +57,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_zone_changes,
     unit_repeats,
 )
-from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -599,6 +599,11 @@ class DeathLink:
     #: Whether the instruction happens only under a condition the ability
     #: states ("if you attacked this turn", ``reads.effect_conditional``).
     conditional: bool = False
+    #: What else the permanent has to be, as its filter says, one token a
+    #: narrowing (:func:`_narrowing`): ``NotColor:Black``, ``WithKeyword:Flying``,
+    #: ``Cmc:LE:3``, ``Power:GE:4``, ``Token``, ``Tapped``, ``Subtype:Goblin``,
+    #: ``Non:Artifact``. Empty: any permanent of its types.
+    narrowed: tuple[str, ...] = ()
     #: Whether every player a sacrifice names makes it ("each opponent
     #: sacrifices a creature" — Grave Pact), not one chosen or watched player
     #: ("target opponent sacrifices" — Cruel Edict).
@@ -658,6 +663,7 @@ def _death_link(
     mana: int | None = None,
     conditional: bool = False,
     each_player: bool = False,
+    narrowed: tuple[str, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -683,7 +689,60 @@ def _death_link(
         mana=mana,
         conditional=conditional,
         each_player=each_player,
+        narrowed=narrowed,
     )
+
+
+#: Filter predicates that say whose or where a permanent is, or that it is not
+#: the card itself: read as their own facts, no narrowing of what it can be.
+_NOT_NARROWING: frozenset[str] = frozenset(
+    {"Another", "Owned", "InZone", "EnchantedBy", "EquippedBy", "AttachedTo"}
+)
+
+
+def _narrowing_token(prop: object) -> str:
+    """One filter predicate as a token: its tag, with the colour, keyword or
+    supertype it names, or the comparison it makes."""
+    tag = tag_of(prop) or ""
+    for field_name in ("color", "value"):
+        named = getattr(prop, field_name, None)
+        if isinstance(named, str):
+            return f"{tag}:{named}"
+    comparator = getattr(prop, "comparator", None)
+    number = getattr(getattr(prop, "value", None), "value", None)
+    if isinstance(comparator, str) and isinstance(number, int):
+        stat = getattr(prop, "stat", None)
+        return f"{stat if isinstance(stat, str) else tag}:{comparator}:{number}"
+    return tag
+
+
+def _narrowing(filt: object) -> tuple[str, ...]:
+    """What else a filter asks of the permanent it names
+    (:attr:`DeathLink.narrowed`): its predicates and its "non-" and subtype
+    words. An ``Or`` narrows only by what every arm asks."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        arms = [set(_narrowing(arm)) for arm in list_field(filt, "filters")]
+        if not arms:
+            return ()
+        joined = set.intersection(*arms) if tag == "Or" else set.union(*arms)
+        return tuple(sorted(joined))
+    if tag != "Typed":
+        return ()
+    tokens = {
+        _narrowing_token(prop)
+        for prop in list_field(filt, "properties")
+        if tag_of(prop) not in _NOT_NARROWING
+    }
+    for word in getattr(filt, "type_filters", None) or ():
+        if isinstance(word, MirrorVariant):
+            inner = (
+                word.inner.inner
+                if isinstance(word.inner, MirrorVariant)
+                else word.inner
+            )
+            tokens.add(f"{word.key}:{inner}")
+    return tuple(sorted(tokens))
 
 
 #: The wrapper scopes under which every such player sacrifices.
@@ -917,6 +976,7 @@ def _link(
         amount=_amount(node),
         mana=mana,
         conditional=root is not None and effect_conditional(root, node),
+        narrowed=_narrowing(target),
         each_player=route == "sacrifice"
         and role == "effect"
         and (
@@ -1220,6 +1280,7 @@ def _static_shrink(
         repeatable=True,
         verb="AddToughness",
         amount=amount,
+        narrowed=_narrowing(affected),
     )
 
 
@@ -1332,6 +1393,7 @@ def _conferred_links(
                 verb="GenericEffect",
                 types=("Creature",),
                 amount=_static_amount(sdef),
+                narrowed=_narrowing(lowered),
             )
         for definition, kind in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(

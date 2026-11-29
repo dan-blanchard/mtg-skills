@@ -51,6 +51,32 @@ class Board:
     #: Index N: the share of creatures on the battlefield with toughness N or
     #: less.
     toughness_at_most: tuple[float, ...]
+    #: The share of creatures on the battlefield a narrowing names, measured
+    #: on the same six sets: a token, one colour, a flyer, an artifact
+    #: creature, a legendary one; and by index N, those with mana value or
+    #: power N or less.
+    token: float = 0.2
+    one_colour: float = 0.22
+    flying: float = 0.15
+    artifact: float = 0.1
+    legendary: float = 0.1
+    mana_value_at_most: tuple[float, ...] = (
+        0.0,
+        0.13,
+        0.52,
+        0.76,
+        0.89,
+        0.96,
+        0.99,
+        1.0,
+    )
+    power_at_most: tuple[float, ...] = (0.03, 0.29, 0.67, 0.87, 0.95, 0.98, 0.99, 1.0)
+    #: Stated, not measured: the share of creatures that are of one creature
+    #: type, that are in one combat or tapped state at the moment it matters,
+    #: and that meet a narrowing the number has no share for.
+    one_subtype: float = 0.05
+    in_a_state: float = 0.3
+    other_narrowing: float = 0.5
     #: The share of creatures a kill of no fixed size is big enough for: X
     #: damage, damage equal to a creature's power, a fight. Measured per cast
     #: over six sets: 0.97 for sixteen such spells, 1.03 for two fight spells.
@@ -80,10 +106,67 @@ class Board:
         table = self.toughness_at_most
         return table[min(amount, len(table) - 1)]
 
+    def names(self, narrowed: tuple[str, ...]) -> float:
+        """The share of creatures on the battlefield a link's narrowing names
+        (``DeathLink.narrowed``): each token's share, multiplied."""
+        share = 1.0
+        for token in narrowed:
+            share *= self._names_one(token)
+        return share
+
+    def _names_one(self, token: str) -> float:
+        kind, _, rest = token.partition(":")
+        fixed = {
+            "Token": self.token,
+            "NonToken": 1 - self.token,
+            "HasColor": self.one_colour,
+            "NotColor": 1 - self.one_colour,
+            "Subtype": self.one_subtype,
+            "Tapped": self.in_a_state,
+            "Attacking": self.in_a_state,
+            "Blocking": self.in_a_state,
+        }
+        if kind in fixed:
+            return fixed[kind]
+        if kind in ("WithKeyword", "WithoutKeyword"):
+            has = self.flying if rest == "Flying" else self.one_subtype
+            return has if kind == "WithKeyword" else 1 - has
+        if kind in ("HasSupertype", "NotSupertype") and rest == "Legendary":
+            return self.legendary if kind == "HasSupertype" else 1 - self.legendary
+        if kind == "Non":
+            # "nonartifact" leaves out artifact creatures; a creature is no
+            # land, enchantment or planeswalker to begin with.
+            return 1 - self.artifact if rest == "Artifact" else 1.0
+        table = {
+            "Cmc": self.mana_value_at_most,
+            "Power": self.power_at_most,
+            "Toughness": self.toughness_at_most,
+        }.get(kind)
+        comparator, _, number = rest.partition(":")
+        if table is not None and number.lstrip("-").isdigit():
+            return _compared(table, comparator, int(number))
+        return self.other_narrowing
+
     def creatures_on(self, side: Side) -> float:
         if side == "yours":
             return self.your_creatures
         return self.opponents * self.creatures
+
+
+def _compared(table: tuple[float, ...], comparator: str, number: int) -> float:
+    """The share of creatures whose number meets a comparison, from a table
+    whose index N holds the share at N or less."""
+
+    def at_most(n: int) -> float:
+        return 0.0 if n < 0 else table[min(n, len(table) - 1)]
+
+    return {
+        "LE": at_most(number),
+        "LT": at_most(number - 1),
+        "GE": 1 - at_most(number - 1),
+        "GT": 1 - at_most(number),
+        "EQ": at_most(number) - at_most(number - 1),
+    }.get(comparator, 0.5)
 
 
 #: Limited, two players. Measured from 17Lands' public replay data for six
@@ -200,12 +283,15 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
     leave the battlefield. A link that reaches all takes every creature its
     route is big enough for; a sacrifice takes up to its number from each
     player it asks; any other link takes one creature when one it can take is
-    there (creatures there counted as arriving independently)."""
+    there (creatures there counted as arriving independently). Only the
+    creatures its filter names count (``Board.names``: "nonblack", "with
+    flying", one creature type)."""
     if link.whose == "self":
         return 1.0 if side == "yours" else 0.0
     if link.whose not in ("either", side):
         return 0.0
-    there = board.creatures_on(side)
+    # the creatures on that side its filter names
+    there = board.creatures_on(side) * board.names(link.narrowed)
     takes = _big_enough(link, board)
     if link.reach == "all":
         count = there * takes

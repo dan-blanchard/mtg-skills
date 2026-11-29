@@ -123,3 +123,48 @@ def test_a_card_sacrifices_itself_once():
     """Sakura-Tribe Elder's "Sacrifice this creature" is one death however
     long the game runs."""
     assert _yours("Sakura-Tribe Elder") == 1
+
+
+@pytest.mark.parametrize(
+    ("narrow", "wide"),
+    [
+        # all Goblins against all creatures
+        ("Tivadar's Crusade", "Wrath of God"),
+        # each creature with flying against each creature
+        ("Hurricane", "Blasphemous Act"),
+        # creature tokens against all creatures
+        ("Illness in the Ranks", "Night of Souls' Betrayal"),
+        # a tapped creature each turn against any creature each turn
+        ("Royal Assassin", "Attrition"),
+        # power 4 or greater against any nonblack creature
+        ("Reprisal", "Doom Blade"),
+    ],
+)
+def test_a_narrower_filter_takes_fewer_creatures(narrow, wide):
+    assert 0 < _theirs(narrow) < _theirs(wide)
+
+
+def test_a_link_says_what_else_its_target_has_to_be():
+    def narrowed(name: str) -> tuple[str, ...]:
+        (link,) = [link for link in card_leave_links(test_card(name)) if link.creature]
+        return link.narrowed
+
+    assert narrowed("Wrath of God") == ()
+    assert narrowed("Doom Blade") == ("NotColor:Black",)
+    assert narrowed("Smother") == ("Cmc:LE:3",)
+    assert narrowed("Reprisal") == ("Power:GE:4",)
+    assert narrowed("Tivadar's Crusade") == ("Subtype:Goblin",)
+    assert narrowed("Terror") == ("Non:Artifact", "NotColor:Black")
+
+
+def test_a_share_comes_from_the_measured_tables():
+    assert LIMITED.names(()) == 1
+    assert LIMITED.names(("Token",)) == LIMITED.token
+    assert LIMITED.names(("NonToken",)) == 1 - LIMITED.token
+    # mana value 3 or less: three creatures in four
+    assert LIMITED.names(("Cmc:LE:3",)) == LIMITED.mana_value_at_most[3]
+    # power 4 or greater: what is left above power 3
+    assert LIMITED.names(("Power:GE:4",)) == pytest.approx(1 - LIMITED.power_at_most[3])
+    assert LIMITED.names(("Non:Artifact", "NotColor:Black")) == pytest.approx(
+        (1 - LIMITED.artifact) * (1 - LIMITED.one_colour)
+    )
