@@ -32,6 +32,7 @@ from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
     amount_factor,
+    cast_with_keyword_name,
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
@@ -1118,11 +1119,28 @@ def _names_a_permanent(tree: ConceptTree, filt: object) -> bool:
     return bool(_filter_types(filt))
 
 
+def _names_tokens_of_any_type(filt: object) -> bool:
+    """Whether a filter, or an arm of its ``Or``, names tokens and no type
+    ("sacrifice a token or a land" — West Wind Avatar): a token on the
+    battlefield is a permanent of whatever type it is (CR 110.1)."""
+    if tag_of(filt) == "Or":
+        return any(
+            _names_tokens_of_any_type(part) for part in list_field(filt, "filters")
+        )
+    return (
+        tag_of(filt) == "Typed"
+        and not list_field(filt, "type_filters")
+        and any(tag_of(prop) == "Token" for prop in list_field(filt, "properties"))
+    )
+
+
 def _filter_types(filt: object) -> list[str]:
     """The permanent types a filter names: its core types, and the type each
     subtype it names belongs to ("target Equipment" is an artifact, "target
     nontoken Rebel" a creature, "all Islands" lands — CR 205.3g-m)."""
     named = [kind for kind in filter_core_types(filt) if kind in PERMANENT_TYPES]
+    if _names_tokens_of_any_type(filt):
+        named.append("Permanent")
     for subtype in filter_subtypes(filt):
         kind = subtype_card_type(subtype)
         if kind is None and subtype.lower() in LAND_SUBTYPES:
@@ -1373,6 +1391,15 @@ def _conferred_links(
     the same way is a link of its own ("Target creature gets +1/-1 and gains
     haste until end of turn" — Flowstone Strike, CR 704.5f)."""
     token = tag_of(node) == "Token"
+    for word in list_field(node, "keywords") if token else ():
+        # A keyword of the token whose own rule has its controller sacrifice
+        # other creatures ("a 1/1 red and green Dragon creature token with
+        # flying and devour 2" — Dragon Broodmother, CR 702.82a).
+        keyword = word.key if isinstance(word, MirrorVariant) else word
+        if keyword in KEYWORD_SACRIFICES and KEYWORD_SACRIFICES[keyword][1] == "yours":
+            yield _keyword_link(
+                tree, keyword, delivery="granted:token", repeatable=repeatable
+            )
     for sdef in list_field(node, "static_abilities"):
         affected = getattr(sdef, "affected", None)
         group = tag_of(affected) in _FILTERS
@@ -1456,6 +1483,11 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
         )
         for role, nodes in (("effect", unit.effects), ("cost", unit.costs)):
             for cnode, node in _instructions(nodes):
+                if cnode.concept == "devour" and tag_of(node) == "Unimplemented":
+                    # a devour phase could not parse, read by the recovery
+                    # stage ("Devour X, where X is …" — Thromok the Insatiable)
+                    links.append(_keyword_link(tree, "Devour"))
+                    continue
                 recovered = cnode.concept in RECOVERED_ROUTES
                 if recovered and tag_of(node) == "Unimplemented":
                     # phase could not parse it; the recovery stage's reading
@@ -1519,22 +1551,25 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
         )
     for keyword in tree.card_keywords:
         if keyword in KEYWORD_SACRIFICES:
-            rule, whose, how, again = KEYWORD_SACRIFICES[keyword]
-            if whose == "self" and not tree.is_type("Creature"):
+            if KEYWORD_SACRIFICES[keyword][1] == "self" and not tree.is_type(
+                "Creature"
+            ):
                 continue  # the permanent sacrificed is no creature
+            links.append(_keyword_link(tree, keyword))
+    for unit in tree.iter_units("static"):
+        # A keyword the card gives spells you cast ("The first instant or
+        # sorcery spell you cast each turn has casualty 2" — Anhelo, the
+        # Painter; CR 113.1a: abilities "can also be granted to objects by
+        # rules or effects"): its sacrifice is yours to make while the card
+        # stays.
+        keyword = cast_with_keyword_name(unit.node)
+        if (
+            keyword in KEYWORD_SACRIFICES
+            and KEYWORD_SACRIFICES[keyword][1] == "yours"
+            and filter_controller(getattr(unit.node, "affected", None)) != "Opponent"
+        ):
             links.append(
-                _death_link(
-                    tree,
-                    "sacrifice",
-                    rule=f"{rule} + 701.21a + 700.4",
-                    whose=whose,
-                    reach="one",
-                    role="cost" if how == "cost" else "effect",
-                    delivery=how,
-                    repeatable=again,
-                    verb=keyword,
-                    tokens_only=keyword in KEYWORD_TOKEN_SACRIFICES,
-                )
+                _keyword_link(tree, keyword, delivery="granted:cost", repeatable=True)
             )
     if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
         # 704.5s: once a Saga's lore counters reach its final chapter number
@@ -1554,6 +1589,32 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             )
         )
     return links
+
+
+def _keyword_link(
+    tree: ConceptTree,
+    keyword: str,
+    *,
+    delivery: str | None = None,
+    repeatable: bool | None = None,
+) -> DeathLink:
+    """The sacrifice a keyword's own rule makes (:data:`KEYWORD_SACRIFICES`):
+    on the card as printed, or — with ``delivery`` and ``repeatable`` stated
+    — as the card hands the keyword out (to a spell you cast, to a token it
+    makes)."""
+    rule, whose, how, again = KEYWORD_SACRIFICES[keyword]
+    return _death_link(
+        tree,
+        "sacrifice",
+        rule=f"{rule} + 701.21a + 700.4",
+        whose=whose,
+        reach="one",
+        role="cost" if how == "cost" else "effect",
+        delivery=delivery or how,
+        repeatable=again if repeatable is None else repeatable,
+        verb=keyword,
+        tokens_only=keyword in KEYWORD_TOKEN_SACRIFICES,
+    )
 
 
 def unit_death_waits(tree: ConceptTree, unit: AbilityUnit) -> list[DeathWait]:

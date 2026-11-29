@@ -1328,7 +1328,11 @@ def _casting_option_cost_leaves(
 
 
 # The alternative-cost leaves :func:`_spell_alt_cost_paylife_concepts` reads.
-_ALT_COST_PRIMITIVE_TAGS = _PAYLIFE_COST_TAGS | frozenset({"TapCreatures"})
+# A sacrifice among them (CR 118.9: a cost its controller "may pay rather than
+# paying the spell's mana cost" — the Flares' "sacrifice a nontoken green
+# creature", Demon of Death's Gate, Fireblast's two Mountains) is a sacrifice
+# the card's own text lets you make, read like one paid as an additional cost.
+_ALT_COST_PRIMITIVE_TAGS = _PAYLIFE_COST_TAGS | frozenset({"TapCreatures", "Sacrifice"})
 
 
 def _spell_alt_cost_paylife_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
@@ -1361,7 +1365,12 @@ def _spell_alt_cost_paylife_concepts(root: TypedMirrorNode) -> tuple[ConceptNode
 # The keyword-cost leaves :func:`_keyword_cost_concepts` decorates: a life
 # payment and (phase v0.104.0 types Sabin, Master Monk's "Blitz—{2}{R}{R}, Discard a
 # card" as a ``Composite[Mana, Discard]``) a discard.
-_KEYWORD_COST_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Discard"}
+# A sacrifice (Cabal Therapy's "Flashback—Sacrifice a creature", Gift of Doom's
+# "Morph—Sacrifice another creature", Lava Dart's Mountain) is read under every
+# keyword but ward: the links rule on membership by the rules alone (ADR-0070),
+# so a sacrifice paid to keep a permanent (Phyrexian Soulgorger's "Cumulative
+# upkeep—Sacrifice a creature") is one the card lets you make.
+_KEYWORD_COST_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Discard", "Sacrifice"}
 # Keywords whose cost is an upkeep trigger's payment to keep the permanent (CR
 # 702.30a echo, 702.24a cumulative upkeep: "sacrifice it unless you pay"), not a
 # way to cast the card. Their discard (Deepcavern Imp's "Echo—Discard a card",
@@ -1369,6 +1378,7 @@ _KEYWORD_COST_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Discard"}
 # 2026-10-09): a forced payment to keep the permanent, not a discard you make on
 # demand. Only their life payments are read.
 _UPKEEP_PAYMENT_KEYWORDS: frozenset[str] = frozenset({"Echo", "CumulativeUpkeep"})
+_UPKEEP_PAYMENT_TAGS: frozenset[str] = _PAYLIFE_COST_TAGS | {"Sacrifice"}
 
 
 def _keyword_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
@@ -1406,7 +1416,7 @@ def _keyword_cost_concepts(root: TypedMirrorNode) -> tuple[ConceptNode, ...]:
         if isinstance(kw, MirrorVariant) and kw.key == "Ward":
             continue
         tags = (
-            _PAYLIFE_COST_TAGS
+            _UPKEEP_PAYMENT_TAGS
             if isinstance(kw, MirrorVariant) and kw.key in _UPKEEP_PAYMENT_KEYWORDS
             else _KEYWORD_COST_TAGS
         )

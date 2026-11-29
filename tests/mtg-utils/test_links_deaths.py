@@ -971,3 +971,66 @@ def test_an_overloaded_spell_reaches_all():
     }
     assert reach == {("one", "Bounce", "theirs"), ("all", "Overload", "theirs")}
     assert {link.reach for link in _links("Damn")} == {"one", "all"}
+
+
+def _own_sacrifices(name: str) -> list[DeathLink]:
+    return [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == "sacrifice" and link.whose == "yours"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "types", "delivery"),
+    [
+        # an alternative cost (CR 118.9): "You may sacrifice a nontoken blue
+        # creature rather than pay this spell's mana cost"
+        ("Flare of Denial", ("Creature",), "spell"),
+        ("Fireblast", ("Land",), "spell"),
+        # a keyword's cost: "Flashback—Sacrifice a creature" (CR 702.34a),
+        # "Morph—Sacrifice another creature" (CR 702.37a)
+        ("Cabal Therapy", ("Creature",), "spell"),
+        ("Gift of Doom", ("Creature",), None),
+        # a sacrifice paid to keep the permanent: "Cumulative
+        # upkeep—Sacrifice a creature"
+        ("Phyrexian Soulgorger", ("Creature",), None),
+    ],
+)
+def test_a_sacrifice_paid_as_an_alternative_or_keyword_cost_is_a_link(
+    name, types, delivery
+):
+    """A sacrifice the card's own text lets you pay in place of, or on top
+    of, a mana cost is a sacrifice of your own permanent: a cost, whatever
+    cost surface phase files it under."""
+    links = [link for link in _own_sacrifices(name) if link.role == "cost"]
+    assert links, name
+    assert any(link.types == types for link in links), [link.types for link in links]
+    if delivery:
+        assert {link.delivery for link in links} == {delivery}
+
+
+def test_a_keyword_the_card_hands_out_carries_its_sacrifice():
+    """Casualty given to spells you cast (CR 702.153a: "you may sacrifice a
+    creature with power N or greater"), devour on a token the card makes (CR
+    702.82a), and a devour phase left unparsed: each is the keyword's own
+    sacrifice, of a creature of yours."""
+    anhelo = _own_sacrifices("Anhelo, the Painter")
+    assert [(link.verb, link.delivery, link.repeatable) for link in anhelo] == [
+        ("Casualty", "granted:cost", True)
+    ]
+    brood = _own_sacrifices("Dragon Broodmother")
+    assert [(link.verb, link.delivery) for link in brood] == [
+        ("Devour", "granted:token")
+    ]
+    assert brood[0].repeatable  # a token each upkeep
+    thromok = _own_sacrifices("Thromok the Insatiable")
+    assert [link.verb for link in thromok] == ["Devour"]
+
+
+def test_a_sacrifice_of_a_token_names_a_permanent():
+    """ "Sacrifice a token or a land" (West Wind Avatar): a token on the
+    battlefield is a permanent of whatever type it is (CR 110.1), so the
+    link names more than lands."""
+    (link,) = _own_sacrifices("West Wind Avatar")
+    assert set(link.types) == {"Land", "Permanent"}
