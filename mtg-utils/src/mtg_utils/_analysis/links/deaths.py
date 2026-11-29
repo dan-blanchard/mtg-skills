@@ -35,7 +35,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
+    effect_conditional,
     effect_decided_by_another,
+    effect_owner_player_scope,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -590,10 +592,20 @@ class DeathLink:
     #: Whether the instruction can name a creature (``filter_can_name_creature``).
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
-    #: The fixed number a damage or toughness route works with: 3 damage, or 2
-    #: for -2 toughness. ``None`` where the number is X or counted off the
-    #: board, and on a route with no number.
+    #: The fixed number the route works with: 3 damage, 2 for -2 toughness, or
+    #: how many permanents each player sacrifices. ``None`` where the number is
+    #: X or counted off the board, and on a route with no number.
     amount: int | None = None
+    #: Whether the instruction happens only under a condition the ability
+    #: states ("if you attacked this turn", ``reads.effect_conditional``).
+    conditional: bool = False
+    #: How many modes a modal spell offers when the link is one of them (CR
+    #: 700.2), else 0.
+    modes: int = 0
+    #: Whether every player a sacrifice names makes it ("each opponent
+    #: sacrifices a creature" — Grave Pact), not one chosen or watched player
+    #: ("target opponent sacrifices" — Cruel Edict).
+    each_player: bool = False
     #: The mana an activated ability asks each time it is used ({T} alone: 0).
     #: ``None`` for a spell (its cost is the card's), a trigger, a static.
     mana: int | None = None
@@ -647,6 +659,9 @@ def _death_link(
     creature: bool = True,
     amount: int | None = None,
     mana: int | None = None,
+    conditional: bool = False,
+    modes: int = 0,
+    each_player: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -670,8 +685,14 @@ def _death_link(
         creature=creature,
         amount=amount,
         mana=mana,
+        conditional=conditional,
+        modes=modes,
+        each_player=each_player,
     )
 
+
+#: The wrapper scopes under which every such player sacrifices.
+_EACH_PLAYER_SCOPES: frozenset[str] = frozenset({"Opponent", "All"})
 
 #: The field that holds each numbered effect's number.
 _AMOUNT_FIELDS: dict[str, str] = {
@@ -681,6 +702,7 @@ _AMOUNT_FIELDS: dict[str, str] = {
     "PumpAll": "toughness",
     "PutCounter": "count",
     "PutCounterAll": "count",
+    "Sacrifice": "count",
 }
 
 
@@ -899,7 +921,24 @@ def _link(
         creature=bool(hit),
         amount=_amount(node),
         mana=mana,
+        conditional=root is not None and effect_conditional(root, node),
+        modes=_modes(tree, unit, role),
+        each_player=route == "sacrifice"
+        and role == "effect"
+        and (
+            tag == "ChooseAndSacrificeRest"
+            or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
+        ),
     )
+
+
+def _modes(tree: ConceptTree, unit: AbilityUnit | None, role: str) -> int:
+    """How many modes the spell offers, for an effect of one of its mode
+    abilities (``ConceptTree.card_modal_mode_descriptions``, paired with the
+    card's abilities by index)."""
+    offered = len(tree.card_modal_mode_descriptions)
+    is_mode = unit is not None and unit.origin == "ability" and role == "effect"
+    return offered if is_mode and unit.index < offered else 0
 
 
 def _watched(unit: AbilityUnit) -> object:
@@ -985,6 +1024,8 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
+            conditional=unit is not None and effect_conditional(unit.node, node),
+            modes=_modes(tree, unit, role),
         )
 
 
@@ -1340,8 +1381,10 @@ def _comes_back(tree: ConceptTree, unit: AbilityUnit) -> str:
     return ""
 
 
-def _without_amounts(links: list[DeathLink]) -> list[DeathLink]:
-    return [replace(link, amount=None) for link in links]
+def _way(link: DeathLink) -> DeathLink:
+    """A link without its number and its condition: what a restated "it"
+    ("deals 4 damage instead if …") shares with the link it restates."""
+    return replace(link, amount=None, conditional=False)
 
 
 def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
@@ -1389,9 +1432,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         mana=mana,
                     )
                 again = tag_of(getattr(node, "target", None)) in _IT
-                if link and not (
-                    again and replace(link, amount=None) in _without_amounts(links)
-                ):
+                if link and not (again and _way(link) in map(_way, links)):
                     # an "it" that restates the link before it ("deals 4
                     # damage instead" — Galvanic Blast) is the same way
                     links.append(link)

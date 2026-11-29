@@ -1,0 +1,220 @@
+"""The impact number: how many events a card is expected to cause over a game.
+
+A link says what a card's text can make happen. This turns a link's facts into
+a count: how many times it goes off in a game (:func:`uses`), times how many
+permanents one use takes (:func:`per_use`). No card is named and no order is
+stated; a board wipe outranks a single kill, and a repeatable kill outranks a
+one-shot, because the arithmetic says so (Dan's decision, 2026-11-28: "it's
+all about number of things dying due to the same card").
+
+The inputs are a :class:`Board`: what a game looks like, each number measured
+once and said where, or marked as stated. The number is for comparing cards
+that could fill one slot; every card is assumed drawn and cast when it can be.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from mtg_utils._analysis.links.deaths import ROUTES, DeathLink, card_leave_links
+
+#: Whose permanent an event is about, as a wait asks: an opponent's or yours.
+Side = str  # "theirs" | "yours"
+
+
+@dataclass(frozen=True)
+class Board:
+    """What a game looks like to the card's controller."""
+
+    name: str
+    #: Your own turns in a game.
+    turns: float
+    opponents: int
+    #: Creatures one opponent has on the battlefield, averaged over your turns.
+    creatures: float
+    #: Creatures you have on the battlefield, averaged over your turns.
+    your_creatures: float
+    #: Creatures one player puts onto the battlefield in a turn.
+    arrivals: float
+    #: Index N: the share of creatures on the battlefield with toughness N or
+    #: less.
+    toughness_at_most: tuple[float, ...]
+    #: Stated, not measured: the share of creatures a kill of unknown size
+    #: (X, or a number counted off the board) is big enough for.
+    unknown_number: float = 0.75
+    #: Stated: how often a fight kills the other creature.
+    fight: float = 0.6
+    #: Stated: how often a condition the ability states holds, and how often
+    #: another player lets an optional loss happen.
+    conditional: float = 0.5
+    #: How often a modal spell's removal mode is the one chosen. Measured on
+    #: Foundations' four modal removal spells (their removals per cast against
+    #: the number with no modes: 0.55 to 1.1, mean 0.78).
+    modal: float = 0.75
+    #: Stated: the share of your mana an ability may take each turn.
+    spare_mana: float = 0.5
+    #: Stated: how often per turn a trigger on something other than a step or
+    #: an attack goes off.
+    event_rate: float = 0.5
+    #: Stated: the share of your turns a creature attacks.
+    attack_rate: float = 0.7
+
+    def killable(self, amount: int | None) -> float:
+        """The share of creatures a damage or toughness route of ``amount``
+        kills (CR 704.5g, 704.5f)."""
+        if amount is None:
+            return self.unknown_number
+        table = self.toughness_at_most
+        return table[min(amount, len(table) - 1)]
+
+    def creatures_on(self, side: Side) -> float:
+        if side == "yours":
+            return self.your_creatures
+        return self.opponents * self.creatures
+
+
+#: Limited, two players. Measured from 17Lands' public replay data for
+#: Foundations Premier Draft (791,159 games): game length, each side's
+#: creatures at the end of the player's turns, creatures cast per turn, and
+#: the printed toughness of the creatures on the opposing battlefield weighted
+#: by the turns each spent there (tokens left out, counters and Auras unread).
+LIMITED = Board(
+    name="limited",
+    turns=4.7,
+    opponents=1,
+    creatures=1.6,
+    your_creatures=1.6,
+    arrivals=0.6,
+    toughness_at_most=(0.01, 0.41, 0.73, 0.91, 0.98, 0.99, 1.0),
+)
+
+#: Commander, four players. Game length is measured from 1,339 four-player
+#: games of phase's engine between printed precons (10.5 of your own turns).
+#: The rest is limited's, scaled: no measured Commander boards exist, so each
+#: opponent's creatures and arrivals are taken as limited's later turns, and
+#: the toughness table as limited's.
+COMMANDER = Board(
+    name="commander",
+    turns=10.5,
+    opponents=3,
+    creatures=2.5,
+    your_creatures=2.5,
+    arrivals=0.6,
+    toughness_at_most=LIMITED.toughness_at_most,
+)
+
+
+def _big_enough(link: DeathLink, board: Board) -> float:
+    """The share of creatures a link's route is big enough to take: all of
+    them for a destroy, a sacrifice or a move; those small enough for damage
+    or a toughness reduction; a stated share for a fight."""
+    if link.route == "fight":
+        return board.fight
+    if link.route in ("damage", "shrink"):
+        return board.killable(link.amount)
+    return 1.0
+
+
+def _chance(link: DeathLink, board: Board) -> float:
+    """How often a use happens at all: a stated share for a condition the
+    ability states and for a loss another player may decline (a certain route
+    on an uncertain link), and the measured share of casts on which a modal
+    spell's removal mode is the one chosen."""
+    declined = not link.certain and ROUTES[link.route][1]
+    chance = board.conditional if link.conditional or declined else 1.0
+    return chance * (board.modal if link.modes > 1 else 1.0)
+
+
+def per_use(link: DeathLink, board: Board, side: Side) -> float:
+    """How many creatures on ``side`` one use of ``link`` is expected to make
+    leave the battlefield. A link that reaches all takes every creature its
+    route is big enough for; a sacrifice takes up to its number from each
+    player it asks; any other link takes one creature when one it can take is
+    there (creatures there counted as arriving independently)."""
+    if link.whose == "self":
+        return 1.0 if side == "yours" else 0.0
+    if link.whose not in ("either", side):
+        return 0.0
+    there = board.creatures_on(side)
+    takes = _big_enough(link, board)
+    if link.reach == "all":
+        count = there * takes
+    elif link.route == "sacrifice" and link.role == "effect":
+        players = board.opponents if side == "theirs" else 1
+        asked = players if link.each_player else 1
+        count = asked * min(float(link.amount or 1), there / players)
+    else:
+        count = 1.0 - math.exp(-there * takes)
+    return count * _chance(link, board)
+
+
+def turns_out(mana_value: float, board: Board) -> float:
+    """Your turns from the one a card of ``mana_value`` can first be cast."""
+    return max(0.0, board.turns - max(1.0, mana_value) + 1)
+
+
+def uses(link: DeathLink, mana_value: float, board: Board) -> float:
+    """How many times ``link`` is expected to go off in a game, for a card of
+    ``mana_value`` cast on the first turn it can be. A link that does not
+    repeat goes off once. One that repeats goes off on each of your turns the
+    card is out: once for a step trigger, a static or a free ability, less
+    often for an ability that asks mana, an attack, or another event."""
+    left = turns_out(mana_value, board)
+    if left <= 0:
+        return 0.0
+    if not link.repeatable:
+        return 1.0
+    kind = link.delivery.partition(":")[0]
+    if link.delivery == "triggered:phase" or kind == "static":
+        return left
+    if link.delivery == "triggered:attacks":
+        return left * board.attack_rate
+    if kind == "triggered":
+        return left * board.event_rate
+    if link.mana:
+        # mana grows a land a turn; the ability gets its share of it
+        middle = max(1.0, mana_value) + left / 2
+        return left * min(1.0, middle * board.spare_mana / link.mana)
+    return left
+
+
+def link_impact(link: DeathLink, mana_value: float, board: Board, side: Side) -> float:
+    """Expected creatures on ``side`` that ``link`` makes leave the battlefield
+    over a game. A link that reaches all takes what is there the first time
+    and what arrived since each time after; no link takes more creatures than
+    are ever there."""
+    times = uses(link, mana_value, board)
+    if times <= 0:
+        return 0.0
+    left = turns_out(mana_value, board)
+    players = board.opponents if side == "theirs" else 1
+    arriving = players * board.arrivals * left
+    once = per_use(link, board, side)
+    if link.reach == "all" and link.whose != "self":
+        there = board.creatures_on(side)
+        later = arriving * (times - 1) / times * (once / there if there else 0.0)
+        total = once + later
+    else:
+        total = once * times
+    return min(total, board.creatures_on(side) + arriving)
+
+
+def impact(
+    card: dict, board: Board, side: Side, *, dies: bool = False
+) -> tuple[float, DeathLink | None]:
+    """The card's impact on ``side``'s creatures and the link that gives it:
+    the best of its links (two links of one card are most often two modes or
+    two halves of one ability, so they are not added). With ``dies``, only
+    links that put the creature into a graveyard (CR 700.4)."""
+    mana_value = float(card.get("cmc") or 0)
+    best: tuple[float, DeathLink | None] = (0.0, None)
+    for link in card_leave_links(card):
+        if not link.creature or link.back == "blink" or link.tokens_only:
+            continue
+        if dies and link.to != "graveyard":
+            continue
+        got = link_impact(link, mana_value, board, side)
+        if got > best[0]:
+            best = (got, link)
+    return best
