@@ -60,7 +60,16 @@ phase-rs issue.
   Ob Nixilis of the Black Oath's emblem row retired (the label reads it). The census is
   `~/mtg/tuner-work/cause-graph/families/outlet-differences.md`. Open: the edict lane is
   still hand-written, and the readers kept on both keys (named in the census) wait on a
-  ruling.
+  ruling. Left from its reviews: `sacrifice_outlets|you|self` is still a hand walk
+  (`_sacrifice_self_cost`); `links.deaths` imports `lanes._shared.sacrificing_side`, so
+  the two lanes import the labels lazily (move the sacrifice-actor read out of `lanes`);
+  the two halves caring about each other is two hand entries in `_tuner/metrics.py`
+  (`_CARES_ALIASES`, `_HALVES_OF_ONE_THEME`) where keys bound to one spec could be read
+  off `SPECS`; ten cards hold a sacrifice phase types with no subject ("sacrifice one or
+  more creatures": Plumb the Forbidden, Baba Lysaga, Radiant Lotus, Emrakul's Evangel,
+  Sword of the Ages, Tectonic Split, Sandstone Deadfall and three more), a shape for
+  `misparsed_shapes`; Tyrannical Pitlord's "sacrifice the chosen creature" is typed as
+  an "it" with nothing named.
 - **The mana family's census is ready for Dan** (`~/mtg/tuner-work/cause-graph/families/mana-census.md`,
   2026-11-28; it recommends nothing). Today's ramp role holds 1,885 nonland cards. The
   strictest reading (the card's own text can put mana into its controller's pool, or a
