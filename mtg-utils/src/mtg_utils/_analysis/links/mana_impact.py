@@ -86,6 +86,11 @@ LAND_DROP = 1.0
 #: turns, the time until the land would have been played anyway.
 EXTRA_LAND_TURNS = 2
 
+#: Stated (Dan's decision, 2026-11-30: "Half the arriving creatures"): the
+#: share of the creatures that arrive a sacrifice for mana is fed (spare
+#: bodies, not every creature you make).
+SACRIFICE_SHARE = 0.5
+
 #: Stated (Dan's decision, 2026-11-30: "half your creatures for a tribe"): a
 #: count of the creatures of one creature type you control (or on the
 #: battlefield) is this share of your creatures, since a deck that runs the
@@ -125,12 +130,29 @@ def counted_links(
     ]
 
 
-def _stays(card: dict) -> Stays:
-    """What the card is while it is out: a land is taken as staying (stated,
-    as a land put onto the battlefield is), anything else as
-    ``impact.stays_as`` reads it (a creature dies sooner than a rock)."""
-    front = str(card.get("type_line") or "").partition("//")[0]
-    return "" if "Land" in front.partition("—")[0] else stays_as(card)
+def _stays(card: dict, link: ManaLink | None = None) -> Stays:
+    """How long the card stays once it is out, on its kind's own measured
+    curve (Dan's decision, 2026-11-30: "Each kind's own measured curve"): a
+    land on the land curve (``Board.survives_land``); a mana rock (a link that
+    adds mana, on a noncreature permanent that is no land, Aura or
+    planeswalker) on the rock curve and a mana creature on the mana-creature
+    curve (``survives_rock`` / ``survives_mana_creature``); anything else as
+    ``impact.stays_as`` reads it (an Aura that adds mana to a land — Wild
+    Growth — and a Treasure maker on the general noncreature curve)."""
+    front = str(card.get("type_line") or "").partition("//")[0].partition("—")[0]
+    if "Land" in front:
+        return "land"
+    if link is not None and link.kind == "mana":
+        if "Creature" in front:
+            return "mana_creature"
+        aura = "Aura" in str(card.get("type_line") or "").partition("//")[0]
+        if (
+            not aura
+            and "Planeswalker" not in front
+            and ("Artifact" in front or "Enchantment" in front)
+        ):
+            return "rock"
+    return stays_as(card)
 
 
 def _activation_mana(link: ManaLink) -> float:
@@ -156,7 +178,7 @@ def _waits(link: ManaLink, stays: Stays) -> int:
         or link.attacked
         or link.combat in _ATTACKING_EVENTS
     )
-    if stays == "creature" and attacks:
+    if stays in ("creature", "mana_creature") and attacks:
         return 1
     if link.kind != "token" and link.creature and link.tap:
         return 1
@@ -225,10 +247,11 @@ def uses(
         spare=False,
     )
     if repeatable and link.sacrifices and link.kind == "mana":
-        # a sacrifice for mana is used at the rate creatures arrive, not
-        # capped by the creatures standing (Dan's decision, 2026-11-30: "Only
-        # the creatures that arrive, not the standing board"; ``Board.arrivals``)
-        each = board.arrivals / link.sacrifices
+        # a sacrifice for mana is used at half the rate creatures arrive, not
+        # capped by the creatures standing (Dan's decisions, 2026-11-30: "Only
+        # the creatures that arrive, not the standing board"; "Half the
+        # arriving creatures": you feed it spare bodies; ``Board.arrivals``)
+        each = board.arrivals * SACRIFICE_SHARE / link.sacrifices
         profile = tuple((turn, count * each) for turn, count in profile)
         link = replace(link, sacrifices=0)
     total = sum(count for _turn, count in profile)
@@ -262,7 +285,9 @@ def _early_land(turn: int, board: Board) -> float:
     your hand): the share of that turn a spare land is in hand
     (``Board.spare_land``, measured) times one mana for :data:`EXTRA_LAND_TURNS`
     of your turns (stated; Dan's decision, 2026-11-30)."""
-    return board.spare_land_on(turn) * _lasting(turn, board, 0, "", EXTRA_LAND_TURNS)
+    return board.spare_land_on(turn) * _lasting(
+        turn, board, 0, "land", EXTRA_LAND_TURNS
+    )
 
 
 def _amount(link: ManaLink, board: Board) -> float:
@@ -319,14 +344,14 @@ def _each_use(
         if link.land_source and link.spends_itself:
             lands -= 1.0  # a land that fetches another goes itself (Evolving Wilds)
         wait = 1 if link.tapped else 0
-        return lambda turn: lands * _lasting(turn, board, wait, "") - asked
+        return lambda turn: lands * _lasting(turn, board, wait, "land") - asked
     # a token
     own_in = 0.0 if gross else _own_mana_in(link, card)
     made = _amount(link, board)
     if link.net is None and link.basic:
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
         # taken as used the turn it is made
-        return lambda turn: made * _lasting(turn, board, 1, "") - own_in - asked
+        return lambda turn: made * _lasting(turn, board, 1, "land") - own_in - asked
     if link.spends_itself:
         return lambda _turn: made - own_in - asked
     wait = 1 if link.tapped or (link.creature and link.tap) else 0
@@ -391,7 +416,7 @@ def land_losses(
         )
         paired = chance if link is not None and leave.delivery == link.delivery else 1.0
         total += paired * sum(
-            count * lands * _lasting(turn, board, 1, "") for turn, count in profile
+            count * lands * _lasting(turn, board, 1, "land") for turn, count in profile
         )
     return total
 
@@ -414,7 +439,7 @@ def link_mana(
     measurement: casts on later turns, every mana spent counted)."""
     if not counts_as_yours(link):
         return 0.0
-    stays = _stays(card)
+    stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     profile = uses(link, when, board, stays)
     worth = _each_use(link, card, board, gross=gross)

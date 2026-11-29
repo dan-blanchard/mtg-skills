@@ -20,6 +20,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana_impact import (
     EXTRA_LAND_TURNS,
     LAND_DROP,
+    SACRIFICE_SHARE,
     TRIBE_SHARE,
     UNCOUNTED,
     counted_links,
@@ -50,8 +51,10 @@ def _only(name: str):
     return link
 
 
-def _from(turn: int, board, stays="") -> float:
-    """Your turns from ``turn`` on, each by the share of games reaching it."""
+def _from(turn: int, board, stays="land") -> float:
+    """Your turns from ``turn`` on, each by the share of games reaching it
+    and, for a land, the share of lands still in play (``Board.survives_land``,
+    Dan's decision, 2026-11-30: "Each kind's own measured curve")."""
     return sum(weight for _turn, weight in turn_weights(turn, board, stays))
 
 
@@ -62,8 +65,10 @@ def _from(turn: int, board, stays="") -> float:
 def test_a_rock_adds_its_mana_each_turn_it_is_out(board):
     """Sol Ring: {C}{C} each of your turns from the one it is cast on, for as
     long as an artifact stays (``Board.survives_other``)."""
-    assert _made("Sol Ring", board) == pytest.approx(2 * turns_out(1, board, "other"))
-    assert _made("Arcane Signet", board) == pytest.approx(turns_out(2, board, "other"))
+    assert _made("Sol Ring", board) == pytest.approx(2 * turns_out(1, board, "rock"))
+    assert _made("Arcane Signet", board) == pytest.approx(turns_out(2, board, "rock"))
+    # the rocks' own measured curve, longer than every other permanent's
+    assert turns_out(1, board, "rock") > turns_out(1, board, "other")
 
 
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
@@ -72,8 +77,8 @@ def test_a_dork_waits_out_summoning_sickness_and_dies_sooner(board):
     yours since your most recent turn began; a creature also leaves sooner
     than a rock (``Board.survives_creature``)."""
     elves = _made("Llanowar Elves", board)
-    assert elves == pytest.approx(turns_out(1, board, "creature", wait=1))
-    assert elves < turns_out(1, board, "creature") < turns_out(1, board, "other")
+    assert elves == pytest.approx(turns_out(1, board, "mana_creature", wait=1))
+    assert elves < turns_out(1, board, "mana_creature") < turns_out(1, board, "rock")
     # the colours it can make change nothing
     assert _made("Birds of Paradise", board) == pytest.approx(elves)
 
@@ -116,8 +121,12 @@ def test_a_land_put_tapped_gives_a_mana_each_turn_from_the_next(board):
     """Rampant Growth (cast on turn two) and Cultivate (turn three) each put
     one basic land onto the battlefield tapped: one mana each of your turns
     from the turn after the cast, the land taken as staying."""
-    assert _made("Rampant Growth", board) == pytest.approx(_from(3, board))
-    assert _made("Cultivate", board) == pytest.approx(_from(4, board))
+    assert _made("Rampant Growth", board) == pytest.approx(
+        turns_out(2, board, "land", wait=1)
+    )
+    assert _made("Cultivate", board) == pytest.approx(
+        turns_out(3, board, "land", wait=1)
+    )
     assert _made("Rampant Growth", board) > _made("Cultivate", board)
 
 
@@ -126,11 +135,13 @@ def test_a_land_put_by_a_trigger_or_an_activation(board):
     """Solemn Simulacrum puts one land tapped as it enters on turn four;
     Burnished Hart's {3}, sacrifice puts two, used once at the later of its
     mana value and its own mana (turn three), the {3} paid once."""
-    assert _made("Solemn Simulacrum", board) == pytest.approx(_from(5, board))
+    assert _made("Solemn Simulacrum", board) == pytest.approx(
+        turns_out(4, board, "land", wait=1)
+    )
     hart = _link("Burnished Hart")
     assert (hart.repeatable, hart.amount, hart.mana_in) == (False, 2, 3)
     assert _made("Burnished Hart", board) == pytest.approx(
-        2 * _from(4, board) - 3 * cast_by(3, board)
+        2 * turns_out(3, board, "land", wait=1) - 3 * cast_by(3, board)
     )
 
 
@@ -198,7 +209,7 @@ def test_firebending_adds_its_n_on_the_turns_it_attacks(board):
     link = _link("Fire Lord Azula")
     assert (link.amount, link.lasts) == (2, "combat")
     assert _made("Fire Lord Azula", board) == pytest.approx(
-        2 * board.attack_rate * turns_out(4, board, "creature", wait=1)
+        2 * board.attack_rate * turns_out(4, board, "mana_creature", wait=1)
     )
     assert (
         _made("Fire Lord Azula", board, accepts=lambda link: link.lasts != "combat")
@@ -249,7 +260,7 @@ def test_a_land_sacrificed_as_a_cost_is_taken_off(board):
     paid as it is cast, the land tapped for mana first, CR 601.2g): two
     untapped lands from the cast turn, less the one gone from the next."""
     assert _made("Harrow", board) == pytest.approx(
-        2 * _from(3, board) - _from(4, board)
+        2 * turns_out(3, board, "land") - turns_out(3, board, "land", wait=1)
     )
 
 
@@ -272,7 +283,7 @@ def test_a_land_that_sacrifices_two_lands_gives_nothing_past_them():
     assert link.enters_tapped
     assert _made("Lotus Field", COMMANDER) == pytest.approx(0.0, abs=1e-9)
     assert _made("Roiling Regrowth", COMMANDER) == pytest.approx(
-        _made("Rampant Growth", COMMANDER) * _from(4, COMMANDER) / _from(3, COMMANDER),
+        turns_out(3, COMMANDER, "land", wait=1),
         rel=1e-9,
     )
 
@@ -287,7 +298,7 @@ def test_a_paired_land_sacrifice_happens_as_often_as_its_search():
     two basic lands": the sacrifice comes with the search, at its stated
     chance, so the card is one land up when it is used."""
     assert _made("Springbloom Druid", COMMANDER) == pytest.approx(
-        COMMANDER.conditional * _from(4, COMMANDER)
+        COMMANDER.conditional * turns_out(3, COMMANDER, "land", wait=1)
     )
 
 
@@ -298,10 +309,10 @@ def test_a_rock_that_enters_tapped_waits_a_turn(board):
     step."""
     assert _only("Worn Powerstone").enters_tapped
     assert _made("Worn Powerstone", board) == pytest.approx(
-        2 * turns_out(3, board, "other", wait=1)
+        2 * turns_out(3, board, "rock", wait=1)
     )
     assert _made("Charcoal Diamond", board) == pytest.approx(
-        turns_out(2, board, "other", wait=1)
+        turns_out(2, board, "rock", wait=1)
     )
     assert _made("Charcoal Diamond", board) < _made("Arcane Signet", board)
 
@@ -426,7 +437,7 @@ def test_phase_still_types_these_conditions_as_plain_steps(name, tag):
 def _early(turn: int, board) -> float:
     """A land played early on ``turn``: the measured spare-land share times
     one mana for the stated two turns, in the games reaching ``turn``."""
-    two = turn_weights(turn, board, "")[:EXTRA_LAND_TURNS]
+    two = turn_weights(turn, board, "land")[:EXTRA_LAND_TURNS]
     return board.spare_land_on(turn) * sum(w for _, w in two) / board.reaches[turn]
 
 
@@ -507,7 +518,9 @@ def test_a_count_of_one_creature_type_is_half_your_creatures(name, mv):
     assert not link.unpriced
     board = COMMANDER
     assert _made(name, board) == pytest.approx(
-        TRIBE_SHARE * board.your_creatures * turns_out(mv, board, "creature", wait=1)
+        TRIBE_SHARE
+        * board.your_creatures
+        * turns_out(mv, board, "mana_creature", wait=1)
     )
 
 
@@ -542,11 +555,12 @@ def test_an_aura_on_the_land_you_choose_adds_to_you_every_turn_it_stays(
     ("name", "amount"), [("Ashnod's Altar", 2), ("Phyrexian Altar", 1)]
 )
 def test_a_sacrifice_for_mana_is_used_as_creatures_arrive(name, amount):
-    """A mana ability that sacrifices a creature is used at the rate creatures
-    arrive (``Board.arrivals``), not the standing board (Dan's decision,
-    2026-11-30: "Only the creatures that arrive")."""
+    """A mana ability that sacrifices a creature is used at half the rate
+    creatures arrive (``Board.arrivals`` times the stated
+    ``SACRIFICE_SHARE``), not the standing board (Dan's decisions, 2026-11-30:
+    "Only the creatures that arrive"; "Half the arriving creatures")."""
     assert _made(name, COMMANDER) == pytest.approx(
-        amount * COMMANDER.arrivals * turns_out(3, COMMANDER, "other")
+        amount * COMMANDER.arrivals * SACRIFICE_SHARE * turns_out(3, COMMANDER, "rock")
     )
 
 
@@ -556,3 +570,29 @@ def test_a_sacrifice_of_a_type_the_board_counts_no_arrivals_for_counts_once():
     assert _made("Krark-Clan Ironworks", COMMANDER) == pytest.approx(
         2 * cast_by(4, COMMANDER)
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("Sol Ring", "rock"),
+        ("Llanowar Elves", "mana_creature"),
+        ("Gaea's Cradle", "land"),
+        ("Wild Growth", "other"),
+        ("Chandra, Flameshaper", "other"),
+        ("Smothering Tithe", "other"),
+    ],
+)
+def test_each_kind_stays_on_its_own_measured_curve(name, kind):
+    """Dan's decision, 2026-11-30: "Each kind's own measured curve". A mana
+    rock, a mana creature and a land each stay on their own measured curve
+    (``Board.survives_rock`` / ``survives_mana_creature`` / ``survives_land``);
+    an Aura that adds mana to a land, a planeswalker (no rock) and a Treasure
+    maker on the general noncreature curve. The removal number's curves are
+    untouched."""
+    from mtg_utils._analysis.links.mana_impact import _stays
+
+    card = test_card(name)
+    link = _link(name)
+    assert _stays(card, link) == kind
+    assert COMMANDER.survives_rock == LIMITED.survives_rock

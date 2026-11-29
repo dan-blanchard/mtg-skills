@@ -119,6 +119,29 @@ class Board:
     #: is held to (``budgets._removal_floor_row``; Dan's decisions,
     #: 2026-11-28). ``None``: the row keeps its card band.
     removal_floor: float | None
+    #: Index K, for the mana number's links only (Dan's decision, 2026-11-30:
+    #: "Each kind's own measured curve"; the removal number keeps the two
+    #: above): the share of mana rocks (noncreature, nonland permanents with a
+    #: repeatable mana link, no planeswalker), of mana creatures, and of lands
+    #: still in play K of your turns after they arrived. Measured for limited:
+    #: rocks and mana creatures from E19's per-card stays
+    #: (``~/mtg/tuner-work/cause-graph/impact/rock_stay.py``, ``rock-stay.txt``)
+    #: over 11 rocks and 26 mana creatures with 2,000 or more casts each, a
+    #: small base; lands from 3.1 million nonbasic lands played once, followed
+    #: by id (``impact/land_stay.py``, ``land-stay.txt``). Brawl's and
+    #: Commander's are limited's, stated.
+    survives_rock: tuple[float, ...] = (
+        *(1.0, 0.914, 0.866, 0.819, 0.767, 0.712),
+        *(0.659, 0.613, 0.573, 0.54, 0.507),
+    )
+    survives_mana_creature: tuple[float, ...] = (
+        *(1.0, 0.812, 0.727, 0.654, 0.581, 0.512),
+        *(0.451, 0.402, 0.364, 0.335, 0.314),
+    )
+    survives_land: tuple[float, ...] = (
+        *(1.0, 0.948, 0.943, 0.939, 0.936, 0.933),
+        *(0.929, 0.926, 0.922, 0.918, 0.914),
+    )
     #: The share of creatures on the battlefield a narrowing names. Measured
     #: on the opposing battlefields of six limited sets, pooled and weighted by
     #: the turns each creature spent there (``~/mtg/tuner-work/cause-graph/
@@ -926,7 +949,7 @@ def cast_by(mana_value: float, board: Board) -> float:
 
 #: What a card is while it is out, for how long it stays (``stays``):
 #: a creature, another permanent, or ``""`` for one whose stay is not counted.
-Stays = Literal["creature", "other", ""]
+Stays = Literal["creature", "other", "rock", "mana_creature", "land", ""]
 
 
 def stays_as(card: dict) -> Stays:
@@ -941,11 +964,18 @@ def stays_as(card: dict) -> Stays:
 
 def _still_out(board: Board, stays: Stays, later: int) -> float:
     """The share of permanents of that kind still in play ``later`` of your
-    turns after the cast (``Board.survives_creature`` / ``survives_other``);
+    turns after the cast (``Board.survives_creature`` / ``survives_other``,
+    and for the mana number's links ``survives_rock`` /
+    ``survives_mana_creature`` / ``survives_land``);
     past the measured table, falling by the table's last step each turn."""
     if not stays:
         return 1.0
-    table = board.survives_creature if stays == "creature" else board.survives_other
+    table = {
+        "creature": board.survives_creature,
+        "rock": board.survives_rock,
+        "mana_creature": board.survives_mana_creature,
+        "land": board.survives_land,
+    }.get(stays, board.survives_other)
     if later < len(table):
         return table[later]
     step = table[-1] / table[-2]
