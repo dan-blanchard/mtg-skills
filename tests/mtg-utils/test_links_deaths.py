@@ -923,3 +923,39 @@ def test_damage_to_a_creatures_controller_kills_no_creature():
     """Chandra's Outrage "deals 4 damage to target creature and 2 damage to
     that creature's controller": one link, the creature's."""
     assert [link.route for link in _links("Chandra's Outrage")] == ["damage"]
+
+
+# ── the numbers a link works with ──────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "route", "amount"),
+    [
+        ("Shock", "damage", 2),
+        ("Slagstorm", "damage", 3),
+        ("Disfigure", "shrink", 2),
+        ("Massacre Wurm", "shrink", 2),
+        ("Elesh Norn, Grand Cenobite", "shrink", 2),  # a static -2/-2
+        ("Black Sun's Zenith", "shrink", None),  # X counters
+        ("Quag Sickness", "shrink", None),  # counted off the board
+        ("Doom Blade", "destroy", None),  # a route with no number
+    ],
+)
+def test_a_link_says_the_number_it_works_with(name, route, amount):
+    assert _one(name, route).amount == amount
+
+
+def test_a_restated_it_keeps_the_first_number():
+    """Galvanic Blast deals 2 damage, "4 damage instead" with metalcraft: one
+    link, with the number the card always has."""
+    (blast,) = _links("Galvanic Blast")
+    assert blast.amount == 2
+
+
+def test_an_activated_link_says_the_mana_each_use_asks():
+    """Prodigal Sorcerer's {T} asks none; Pestilence's {B} asks one. A spell's
+    cost is the card's, and a trigger asks nothing."""
+    assert _one("Prodigal Sorcerer", "damage").mana == 0
+    assert _one("Pestilence", "damage").mana == 1
+    assert _one("Shock", "damage").mana is None
+    assert _one("Massacre Wurm", "shrink").mana is None

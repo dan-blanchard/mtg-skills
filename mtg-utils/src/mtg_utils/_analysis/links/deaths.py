@@ -22,7 +22,7 @@ partition phase's closed ``Effect`` enum (the roster gate in
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
@@ -31,7 +31,9 @@ from mtg_utils._analysis.lanes._shared import sacrificing_side
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
+    amount_factor,
     corrected_scope,
+    cost_mana_value,
     counter_kind_any,
     effect_decided_by_another,
     filter_can_name_creature,
@@ -39,6 +41,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     filter_subtypes,
+    has_fixed_count,
     has_structural_legend_rule_off,
     iter_cost_leaves,
     iter_static_defs,
@@ -587,6 +590,13 @@ class DeathLink:
     #: Whether the instruction can name a creature (``filter_can_name_creature``).
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
+    #: The fixed number a damage or toughness route works with: 3 damage, or 2
+    #: for -2 toughness. ``None`` where the number is X or counted off the
+    #: board, and on a route with no number.
+    amount: int | None = None
+    #: The mana an activated ability asks each time it is used ({T} alone: 0).
+    #: ``None`` for a spell (its cost is the card's), a trigger, a static.
+    mana: int | None = None
 
     @property
     def past_indestructible(self) -> bool:
@@ -635,6 +645,8 @@ def _death_link(
     to: str = "graveyard",
     back: str = "",
     creature: bool = True,
+    amount: int | None = None,
+    mana: int | None = None,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -656,6 +668,49 @@ def _death_link(
         to=to,
         back=back,
         creature=creature,
+        amount=amount,
+        mana=mana,
+    )
+
+
+#: The field that holds each numbered effect's number.
+_AMOUNT_FIELDS: dict[str, str] = {
+    "DealDamage": "amount",
+    "DamageAll": "amount",
+    "Pump": "toughness",
+    "PumpAll": "toughness",
+    "PutCounter": "count",
+    "PutCounterAll": "count",
+}
+
+
+def _amount(node: object) -> int | None:
+    """The fixed number an instruction works with (:attr:`DeathLink.amount`)."""
+    field = _AMOUNT_FIELDS.get(tag_of(node) or "")
+    if field is None or not isinstance(node, TypedMirrorNode):
+        return None
+    return abs(amount_factor(node, field)) if has_fixed_count(node, field) else None
+
+
+def _static_amount(sdef: object) -> int | None:
+    """The fixed toughness a continuous effect takes away, as a positive
+    number; ``None`` where any part of it is counted."""
+    values = [
+        getattr(mod, "value", None)
+        for mod in list_field(sdef, "modifications")
+        if tag_of(mod) in ("AddToughness", "AddDynamicToughness")
+    ]
+    fixed = [value for value in values if isinstance(value, int)]
+    return abs(sum(fixed)) if values and len(fixed) == len(values) else None
+
+
+def _ability_mana(cost: object) -> int:
+    """The mana an activated ability's cost asks (CR 202.3's count, an X
+    counting 0): its mana leaves' total, 0 for a cost with none ({T})."""
+    return sum(
+        cost_mana_value(getattr(leaf, "cost", None)) or 0
+        for leaf in iter_cost_leaves(cost)
+        if tag_of(leaf) == "Mana"
     )
 
 
@@ -726,6 +781,7 @@ def _link(
     leaves: bool = False,
     back: str = "",
     holder: object = _THE_CARD,
+    mana: int | None = None,
 ) -> DeathLink | None:
     """The death link one instruction makes, if any; with ``leaves``, the link
     of any instruction that moves a permanent off the battlefield, whatever its
@@ -841,6 +897,8 @@ def _link(
         to=to,
         back=back if to == "exile" else "",
         creature=bool(hit),
+        amount=_amount(node),
+        mana=mana,
     )
 
 
@@ -897,6 +955,7 @@ def _counter_damage_links(
     delivery: str,
     repeatable: bool,
     unit: AbilityUnit | None = None,
+    mana: int | None = None,
 ) -> Iterator[DeathLink]:
     """The wider walk's links for damage that can be dealt to a planeswalker
     or a battle (:data:`DAMAGE_ROUTES`), one a type: "any target" (CR 115.4), a
@@ -924,6 +983,8 @@ def _counter_damage_links(
             verb=tag,
             types=(kind,),
             creature=False,
+            amount=_amount(node),
+            mana=mana,
         )
 
 
@@ -1105,12 +1166,14 @@ def _static_links(
         if pt_mod_signs(sdef)[1] < 0 and filter_can_name_creature(
             affected, self_is_creature=tree.is_type("Creature")
         ):
-            yield _static_shrink(tree, affected, unit)
+            yield _static_shrink(tree, affected, unit, _static_amount(sdef))
         for definition, kind in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(tree, definition, kind, affected, leaves=leaves)
 
 
-def _static_shrink(tree: ConceptTree, affected: object, unit: AbilityUnit) -> DeathLink:
+def _static_shrink(
+    tree: ConceptTree, affected: object, unit: AbilityUnit, amount: int | None
+) -> DeathLink:
     """A static toughness reduction's link: on the card itself, on the one
     creature an Aura or Equipment is attached to (:func:`_host_side`), or on
     every creature its filter names."""
@@ -1131,6 +1194,7 @@ def _static_shrink(tree: ConceptTree, affected: object, unit: AbilityUnit) -> De
         delivery="static",
         repeatable=True,
         verb="AddToughness",
+        amount=amount,
     )
 
 
@@ -1163,6 +1227,11 @@ def _granted_links(
     It repeats when it is an activated ability, unless ``repeatable`` says."""
     again = kind == "Activated" if repeatable is None else repeatable
     how = f"granted:{kind.lower()}"
+    mana = (
+        _ability_mana(getattr(definition, "cost", None))
+        if kind == "Activated"
+        else None
+    )
     effect = getattr(definition, "effect", None)
     if isinstance(effect, TypedMirrorNode):
         link = _link(
@@ -1174,12 +1243,13 @@ def _granted_links(
             root=definition,
             leaves=leaves,
             holder=holder,
+            mana=mana,
         )
         if link:
             yield link
         if leaves:
             yield from _counter_damage_links(
-                tree, effect, "effect", delivery=how, repeatable=again
+                tree, effect, "effect", delivery=how, repeatable=again, mana=mana
             )
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
         link = _link(
@@ -1190,6 +1260,7 @@ def _granted_links(
             repeatable=again,
             leaves=leaves,
             holder=holder,
+            mana=mana,
         )
         if link:
             yield link
@@ -1235,6 +1306,7 @@ def _conferred_links(
                 repeatable=repeatable,
                 verb="GenericEffect",
                 types=("Creature",),
+                amount=_static_amount(sdef),
             )
         for definition, kind in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(
@@ -1268,6 +1340,10 @@ def _comes_back(tree: ConceptTree, unit: AbilityUnit) -> str:
     return ""
 
 
+def _without_amounts(links: list[DeathLink]) -> list[DeathLink]:
+    return [replace(link, amount=None) for link in links]
+
+
 def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
     """Every way the card's own text can make a creature die (CR 700.4); with
     ``leaves``, every way it can make a permanent leave the battlefield
@@ -1280,6 +1356,15 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
         delivery = _delivery(unit, tree)
         repeatable = unit_repeats(unit, tree, attacks_again=True)
         back = _comes_back(tree, unit) if leaves else ""
+        mana = (
+            sum(
+                cost_mana_value(getattr(leaf, "cost", None)) or 0
+                for _cost, leaf in _instructions(unit.costs)
+                if tag_of(leaf) == "Mana"
+            )
+            if delivery == "activated"
+            else None
+        )
         for role, nodes in (("effect", unit.effects), ("cost", unit.costs)):
             for cnode, node in _instructions(nodes):
                 recovered = cnode.concept in RECOVERED_ROUTES
@@ -1301,9 +1386,12 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         cnode=cnode,
                         leaves=leaves,
                         back=back,
+                        mana=mana,
                     )
                 again = tag_of(getattr(node, "target", None)) in _IT
-                if link and not (again and link in links):
+                if link and not (
+                    again and replace(link, amount=None) in _without_amounts(links)
+                ):
                     # an "it" that restates the link before it ("deals 4
                     # damage instead" — Galvanic Blast) is the same way
                     links.append(link)
@@ -1316,6 +1404,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                             delivery=delivery,
                             repeatable=repeatable,
                             unit=unit,
+                            mana=mana,
                         )
                     )
                 if role == "effect" and tag_of(node) in _CONFERRING:
