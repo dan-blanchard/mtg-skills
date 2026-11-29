@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 
 from mtg_utils._analysis._subtypes import CREATURE_SUBTYPES, LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read, has_trees
+from mtg_utils._analysis.links.impact import Board
+from mtg_utils._analysis.links.labels import removes_for_a_row
 from mtg_utils._analysis.tree_synthesis.mana_ramp_lands import known_token_mana
 from mtg_utils._analysis.tree_synthesis.mechanics_misc import OUTLAW_SUBTYPES
 from mtg_utils._card_ir.compat_lookup import ir_for
@@ -188,6 +190,10 @@ class DeckMana:
     commanders: tuple[ObjectFacts, ...]
     #: The deck's nonland cards (commanders included) with their copies.
     spells: tuple[tuple[ObjectFacts, int], ...]
+    #: The measured board the deck's format plays on (``Format.board``), where
+    #: it has one: the removal row is counted on it (:func:`is_interaction`).
+    #: Not mana, but the same deck context every role count already carries.
+    board: Board | None = field(default=None, compare=False)
     # oracle_id -> dead-mana reason (or None), and spell type -> whether the deck can
     # spend it, so a card searched, ranked and counted in one pass is read once.
     _dead: dict[str, str | None] = field(
@@ -200,6 +206,8 @@ class DeckMana:
         cls,
         commanders: Sequence[Mapping | None],
         spells: Sequence[tuple[Mapping, int]] = (),
+        *,
+        board: Board | None = None,
     ) -> DeckMana:
         """The context for a deck's commander records and its nonland cards."""
         recs = [c for c in commanders if c]
@@ -216,6 +224,7 @@ class DeckMana:
             spells=tuple(
                 (object_facts(dict(r), zone="elsewhere"), q) for r, q in spells
             ),
+            board=board,
         )
 
     def dead_mana(self, card: Mapping) -> str | None:
@@ -377,7 +386,7 @@ def role_of(card: dict, *, deck_mana: DeckMana | None = None) -> set[str]:
         roles.add("card_draw")
     if is_board_wipe(card):
         roles.add("board_wipe")
-    if is_interaction(card):
+    if is_interaction(card, board=deck_mana.board if deck_mana else None):
         roles.add("interaction")
     return roles
 
@@ -406,7 +415,14 @@ def is_board_wipe(card: dict) -> bool:
     return _matches_preset(card, "board-wipe")
 
 
-def is_interaction(card: dict) -> bool:
+#: The interaction that is no permanent leaving the battlefield, still read
+#: off its hand-written lanes: a counterspell (until there is a read of the
+#: stack) and an Aura that neutralizes a creature in place (Dan's decisions,
+#: 2026-11-28).
+_HAND_WRITTEN_INTERACTION = ("counterspell", "pacify-aura")
+
+
+def is_interaction(card: dict, *, board: Board | None = None) -> bool:
     """THE interaction answer (ADR-0051, like :func:`is_ramp`): a hit on one of
     ``_INTERACTION_PRESETS``, or — for a card phase has no trees for — the text
     degrade's removal reach. The Tuner sources the role through the same presets
@@ -414,6 +430,13 @@ def is_interaction(card: dict) -> bool:
     it is offered cannot drift. A graveyard recall is no hit: the lanes behind
     the presets read it as recursion (``bounce_tempo``'s recall gates, CR 402.1
     vs 404.1), so no consumer-side veto is needed."""
+    if board is not None and has_trees(card):
+        # On a measured board: removal by the rules alone (``links.labels``),
+        # counted where the impact number says it is more likely than not to
+        # take a permanent; the lanes' own boundaries no longer decide.
+        return removes_for_a_row(card, board) or _matches_any(
+            card, _HAND_WRITTEN_INTERACTION
+        )
     return bool(
         _matches_any(card, _INTERACTION_PRESETS)
         or (not has_trees(card) and removal_reach_by_text(card).removes)
@@ -487,8 +510,10 @@ ROLE_SEARCH: dict[str, dict] = {
     # upgrade was sourced from 2026-10-18 to 10-19); the predicate is the
     # role's own answer, so what the search offers and the Slot counts agree.
     "interaction": {
-        "any_preset_names": _INTERACTION_PRESETS,
-        "_filter": lambda c, **_kw: is_interaction(c),
+        "any_preset_names": (*_INTERACTION_PRESETS, "removal-label"),
+        "_filter": lambda c, deck_mana=None, **_kw: is_interaction(
+            c, board=deck_mana.board if deck_mana else None
+        ),
     },
     "board_wipe": {"preset_names": ("board-wipe",)},
 }

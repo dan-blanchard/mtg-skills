@@ -255,6 +255,13 @@ class Format:
     #: (Dan's decision, 2026-11-28). The land count still applies: it is mana
     #: arithmetic (ADR-0041), not a norm.
     role_rows: bool = True
+    #: The measured board the format's games are played on, by name
+    #: (``_analysis.links.impact.BOARDS``), where it has one: the removal row
+    #: counts a card by the strict label where the impact number on this board
+    #: says it is more likely than not to take a permanent (Dan's decisions,
+    #: 2026-11-28). ``""``: no measured board yet, and the row keeps the
+    #: hand-written lanes.
+    board: str = ""
 
     def __post_init__(self) -> None:
         # The medium flags must agree: Arena-only is a kind of Arena, and a primary
@@ -676,6 +683,7 @@ _ALL: tuple[Format, ...] = (
         colorless_any_basic=False,
         is_arena=False,
         size_rule="CR 903.5a",
+        board="commander",
     ),
     _commander_variant(
         "brawl",

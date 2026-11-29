@@ -460,12 +460,14 @@ class HydratedDeck:
         ``deck_mana``)."""
         if self._deck_mana is None:
             # Lazy: the analysis stack sits above this module.
+            from mtg_utils._analysis.links.impact import BOARDS
             from mtg_utils._analysis.roles import DeckMana
             from mtg_utils.card_classify import is_land
 
             self._deck_mana = DeckMana.of(
                 self.expanded(zones=("commanders",)),
                 [(r, q) for r, q in self.deck_quantities() if not is_land(r)],
+                board=BOARDS.get(self.format.board),
             )
         return self._deck_mana
 

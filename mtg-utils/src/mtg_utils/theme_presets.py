@@ -702,6 +702,14 @@ def _ramp_concept(card: dict) -> bool:
     )
 
 
+def _removal_label_concept(card: dict) -> bool:
+    """concept arm for the 'removal-label' preset: the strict removal label
+    over the derived links."""
+    from mtg_utils._analysis.links.labels import is_removal
+
+    return is_removal(card)
+
+
 def _toughness_debuff_concept(card: dict) -> bool:
     """concept arm for the 'removal' preset: a debuff that lowers a creature's
     toughness (``lanes.toughness_debuff`` — a creature at 0 toughness dies, CR
@@ -2295,6 +2303,29 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
     # enchants"). The neutralize Auras join it (``single_target_neutralize``:
     # a base power set to 1 or less, or a type set without Creature), the
     # same answer — the threat stays, and stops being one.
+    # Removal by the rules alone (``_analysis.links.labels``): a card whose own
+    # text can make a permanent an opponent controls leave the battlefield, by
+    # an effect, where it does not come straight back. The removal row sources
+    # by it on a format with a measured board (``roles.ROLE_SEARCH``), where
+    # the row's line decides what counts; no lane's boundary is read.
+    Preset(
+        name="removal-label",
+        description=(
+            "Can make a permanent an opponent controls leave the battlefield "
+            "(destroy, exile, bounce, tuck, damage, toughness loss, a forced "
+            "sacrifice), by the rules alone."
+        ),
+        concept=_removal_label_concept,
+        should_match=(
+            "Murder",
+            "Swords to Plowshares",
+            "Unsummon",
+            "Naturalize",
+            "Cruel Edict",
+            "Sylvan Basilisk",
+        ),
+        should_not_match=("Counterspell", "Pacifism", "Cloudshift", "Llanowar Elves"),
+    ),
     Preset(
         name="pacify-aura",
         description=(

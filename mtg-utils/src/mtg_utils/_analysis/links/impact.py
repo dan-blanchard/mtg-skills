@@ -120,6 +120,10 @@ COMMANDER = Board(
 )
 
 
+#: The measured boards by name (``Format.board``).
+BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, COMMANDER)}
+
+
 def _big_enough(link: DeathLink, board: Board) -> float:
     """The share of creatures a link's route is big enough to take: all of
     them for a destroy, a sacrifice or a move; those small enough for damage

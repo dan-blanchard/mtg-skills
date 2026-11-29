@@ -13,6 +13,7 @@ where a count or an offer is made.
 from __future__ import annotations
 
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from mtg_utils._analysis.links.impact import Board, counted_links, link_impact
 
 #: Whose permanent a removal link can take: an opponent's, or either side's.
 _NOT_ONLY_YOURS: frozenset[str] = frozenset({"theirs", "either"})
@@ -41,6 +42,32 @@ def sweep_links(card: dict) -> tuple[DeathLink, ...]:
 
 def is_removal(card: dict) -> bool:
     return bool(removal_links(card))
+
+
+#: A removal card counts toward a template row when it is more likely than not
+#: to take a permanent in a game (Dan's decision, 2026-11-28: "expected to
+#: remove at least one opposing permanent" read as a line a single-use spell
+#: can meet).
+ROW_LINE = 0.5
+
+
+def removes_for_a_row(card: dict, board: Board) -> bool:
+    """Whether a card counts toward the removal row on ``board``: one of its
+    removal links takes a permanent that is no creature (counted by the label
+    alone until boards of other permanents are measured), or its impact on
+    opposing creatures reaches :data:`ROW_LINE`. A blink is no removal, and a
+    cost you pay is none."""
+    links = removal_links(card)
+    if any(not link.creature for link in links):
+        return True
+    mana_value = float(card.get("cmc") or 0)
+    # To two places: a kill under a stated condition is half of a near-certain
+    # one (0.4997 in Commander), and Dan's line counts it.
+    return any(
+        round(link_impact(link, mana_value, board, "theirs"), 2) >= ROW_LINE
+        for link in counted_links(card)
+        if removes(link)
+    )
 
 
 def is_sweep(card: dict) -> bool:

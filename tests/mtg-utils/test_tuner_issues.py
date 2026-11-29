@@ -471,9 +471,47 @@ def test_interaction_is_sourced_only_where_the_role_counts_it():
     from mtg_utils.testkit import test_card
 
     keep = ROLE_SEARCH["interaction"]["_filter"]
-    assert ROLE_SEARCH["interaction"]["any_preset_names"] == _INTERACTION_PRESETS
+    # The search also sources by the strict removal label; the role's own
+    # predicate decides what it keeps.
+    assert ROLE_SEARCH["interaction"]["any_preset_names"] == (
+        *_INTERACTION_PRESETS,
+        "removal-label",
+    )
     assert keep(test_card("Lightning Bolt"), deck_mana=None)
     assert not keep(test_card("Glistener Elf"), deck_mana=None)
+
+
+def test_on_a_measured_board_the_removal_row_counts_by_the_label_and_its_line():
+    """Commander has a measured board (``Format.board``): the row counts a
+    card that can take an opponent's permanent and is more likely than not to
+    (Dan's decisions, 2026-11-28). A kill the lanes left out counts (Sylvan
+    Basilisk's blocker, land destruction by the label alone); a blink does
+    not; a counterspell and a Pacifism stay on their hand-written lanes."""
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.roles import DeckMana, is_interaction, role_of
+    from mtg_utils.formats import get_format
+    from mtg_utils.testkit import test_card
+
+    assert get_format("commander").board == "commander"
+    assert get_format("historic_brawl").board == ""
+    for name in (
+        "Murder",
+        "Shock",
+        "Fatal Push",  # a kill under a stated condition is on the line
+        "Naturalize",
+        "Sylvan Basilisk",
+        "Armageddon",
+        "Counterspell",
+        "Pacifism",
+    ):
+        assert is_interaction(test_card(name), board=COMMANDER), name
+    for name in ("Cloudshift", "Flickerwisp", "Aquus Steed", "Llanowar Elves"):
+        assert not is_interaction(test_card(name), board=COMMANDER), name
+    # the lanes' answer where the format has no measured board
+    assert not is_interaction(test_card("Sylvan Basilisk"))
+    on_board = DeckMana.of([], board=COMMANDER)
+    assert "interaction" in role_of(test_card("Sylvan Basilisk"), deck_mana=on_board)
+    assert "interaction" not in role_of(test_card("Sylvan Basilisk"))
 
 
 def test_the_interaction_search_finds_any_of_its_presets():
