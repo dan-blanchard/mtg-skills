@@ -44,7 +44,12 @@ phase-rs issue.
   with half the lands, fast lands and Starting Town always); River of Tears read as black;
   a land whose tapping gives an opponent something never added; a Pathway is read as a dual
   (one source of either colour a copy), its colour chosen once when played being sequencing the
-  measure does not model (ordered after a true dual within the price tie); a five-colour deck's
+  measure does not model (ordered after a true dual within the price tie); a card that grants land
+  types or makes every land a type (Dryad of the Ilysian Grove, Urborg, Yavimaya) is read as
+  always in play (`DeckLands.granted_land_types`), so one Dryad in Atraxa makes every Tainted
+  and check land read as always active (Tainted Wood was added on that read); the 25-cent tie
+  is a note for the owner: Mardu at $20 took Caves of Koilos ($0.33, a pain land) over
+  Concealed Courtyard ($1.16, no drawback), as stated; a five-colour deck's
   pass takes about 245 measures and 11 s (cache them per deck if that is too slow); the
   protection reads no lane for some utility lands that
   plainly serve a deck, so the fixing pass may cut them (`~/mtg/tuner-work/cause-graph/impact/

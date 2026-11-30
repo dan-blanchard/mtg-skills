@@ -441,12 +441,17 @@ def fixing_adds(
     exclude: Collection[str],
     basics: Sequence[dict] = (),
     multiplayer: bool = True,
+    basic_colours: Collection[str] | None = None,
 ) -> list[dict]:
     """The lands a fixing swap may add, in order: the untapped lands making a
     short colour that make it on their own (:func:`land_candidates`, fetch lands
-    by what they find), and the basics of each short colour (free; from the pool
-    or ``basics``, the deck's own)."""
+    by what they find), and the basics of each colour of ``basic_colours`` (the
+    deck's colours; the short ones without it: free, from the pool or
+    ``basics``, the deck's own). Which swap is allowed is the pass's
+    (:func:`_admissible`): a basic of a colour that isn't short may still lower
+    the deck's number (a Forest for a Swamp black has to spare)."""
     wanted = frozenset(short)
+    basic_wanted = frozenset(basic_colours) if basic_colours is not None else wanted
     seen: set[str] = set()
     out: list[dict] = []
     for r in land_candidates(
@@ -462,7 +467,7 @@ def fixing_adds(
             name not in seen
             and is_basic_land(r)
             and "Snow" not in str(r.get("type_line", ""))
-            and own_land_colors(r, deck) & wanted
+            and own_land_colors(r, deck) & basic_wanted
         ):
             seen.add(name)
             out.append(r)
@@ -474,6 +479,19 @@ def _colours_of(card: dict, deck: DeckLands) -> frozenset[str]:
     return frozenset(src.colors) if src is not None else frozenset()
 
 
+def _worst(screw: ColourScrew) -> str:
+    """The colour with the highest own number."""
+    return max(screw.colours, key=lambda c: (c.screw, c.colour)).colour
+
+
+def _worst_drop(now: ColourScrew, after: ColourScrew) -> float:
+    """How much a swap lowers the worst colour's own number (before the swap)."""
+    worst = _worst(now)
+    was = next(c.screw for c in now.colours if c.colour == worst)
+    got = next((c.screw for c in after.colours if c.colour == worst), was)
+    return was - got
+
+
 def _admissible(
     now: ColourScrew,
     after: ColourScrew,
@@ -483,25 +501,25 @@ def _admissible(
     deck: DeckLands,
 ) -> str | None:
     """Why a swap's cut is cut, when the swap is progress; ``None`` when it is
-    not. A colour with lands to spare may give some up; a colour that is short
-    may not be made worse to help another. The swap is allowed when, for every
-    colour whose own number rises by more than :data:`FIXING_COLOUR_TOLERANCE`,
-    that number after the swap is at or under the line (the colour had room to
-    spare), or stays below the after-swap number of the colour the swap helps
-    most (it moves the deck toward balance, never past it). A colour already
-    past the line whose number rises is refused unless the second holds.
+    not. A colour with lands to spare may give some up to help any short
+    colour; no colour is pushed past the line, or further past it, except to
+    help the worst. For every colour whose own number rises by more than
+    :data:`FIXING_COLOUR_TOLERANCE`: it may end at or under the line; it may
+    end above the line only if the swap lowers the worst colour's number (the
+    colour with the highest own number before the swap) by more than the same
+    tolerance. So the worst colour is never made worse, and a spare colour is
+    never pushed past the line to help a colour that is not the worst.
 
     The reason is read off what the two lands make, so it is always true:
     :data:`CUT_OFF_COLOUR` for a cut making no short colour,
     :data:`CUT_SHORT_BASIC` for one making short colours the add makes too, with
     another, and :data:`CUT_TO_BALANCE` otherwise."""
     was = {c.colour: c.screw for c in now.colours}
-    got = {c.colour: c.screw for c in after.colours}
-    helped = max(got, key=lambda c: (was.get(c, 0.0) - got[c], c))
-    for colour, number in got.items():
-        if number <= was.get(colour, 1.0) + FIXING_COLOUR_TOLERANCE:
+    helps_worst = _worst_drop(now, after) > FIXING_COLOUR_TOLERANCE
+    for c in after.colours:
+        if c.screw <= was.get(c.colour, 1.0) + FIXING_COLOUR_TOLERANCE:
             continue
-        if number <= after.line or number < got[helped]:
+        if c.screw <= after.line or helps_worst:
             continue
         return None
     cut_makes = _colours_of(cut, deck)
@@ -515,9 +533,10 @@ def _admissible(
 
 
 def _no_swap_helps(fixer: Fixer) -> str:
-    """Why the pass stops though swaps lower the deck's number: every one makes
-    a short colour worse. The shortest colour, and by how many lands, from the
-    measure's own "short by" read."""
+    """Why the pass stops though swaps lower the deck's number: every one
+    would push a colour past the line without helping the worst colour. The
+    worst colour, and by how many lands, from the measure's own "short by"
+    read."""
     full = colour_screw(
         [(r, q) for r, q in fixer.cards.values() if q],
         commanders=fixer.commanders,
@@ -531,9 +550,9 @@ def _no_swap_helps(fixer: Fixer) -> str:
         else "short by more lands than any count fixes"
     )
     return (
-        "every land swap that lowers the colour screw makes a colour that is "
-        f"already short worse: {name} is {by} ({worst.screw:.0%} of its cards "
-        "can't be paid on time)"
+        "every land swap that lowers the colour screw would push a colour past "
+        "the line, or further past it, without helping the worst colour: "
+        f"{name} is {by} ({worst.screw:.0%} of its cards can't be paid on time)"
     )
 
 
@@ -757,6 +776,7 @@ def _greedy(
                 exclude=set(exclude) | added,
                 basics=basics,
                 multiplayer=setup.multiplayer,
+                basic_colours=frozenset(c.colour for c in now.colours) - {"C"},
             )
         ):
             price = cost(card)
@@ -808,8 +828,8 @@ def _greedy(
             stop = (
                 _no_swap_helps(fixer)
                 if raw_top >= FIXING_STEP
-                else f"no affordable land lowers the colour screw by {FIXING_STEP:.1%} "
-                "or more"
+                else "no affordable land that makes a short colour, and no basic, "
+                f"lowers the colour screw by {FIXING_STEP:.1%} or more"
             )
             break
         # The near-best: every swap that brings the deck to the line, or, when
@@ -818,6 +838,11 @@ def _greedy(
         near = [t for t in scored if t[4].deck <= now.line and t[0] >= FIXING_STEP]
         if not near:
             near = [t for t in scored if t[0] >= max(FIXING_STEP, top - FIXING_STEP)]
+        # Among them, the swaps that lower the worst colour most (within the
+        # step of the most), then the cheapest add (stated).
+        helped = [_worst_drop(now, t[4]) for t in near]
+        most = max(helped)
+        near = [t for t, h in zip(near, helped, strict=True) if h >= most - FIXING_STEP]
         pick = _cheapest([t[3] for t in near])
         drop, _ci, record, add, after, why = min(
             (t for t in near if t[3] is pick), key=lambda t: (t[1], -t[0])
@@ -873,13 +898,14 @@ def fixing_pass(
       is to the measure (one land per class: :func:`_cheapest`, the first cut);
     - every add class is re-measured exactly in place of the first cut, and the
       :data:`FIXING_ADDS_RESCORED` best of them in place of every other cut;
-    - a swap counts only if it is progress (:func:`_admissible`: no colour that
-      is short made worse to help another);
+    - a swap counts only if it is progress (:func:`_admissible`: no colour
+      pushed past the line, or further past it, except to help the worst);
     - among the near-best swaps (every one that brings the deck to the line;
       when none does, those within :data:`FIXING_STEP` of the largest drop) the
-      one taken has the cheapest add (:func:`_cheapest`: free first, then by
-      price, no drawback and no condition first within
-      :data:`FIXING_PRICE_TIE`), then the cut's stated order.
+      ones that lower the worst colour most (within the step), then the
+      cheapest add (:func:`_cheapest`: free first, then by price, no drawback
+      and no condition first within :data:`FIXING_PRICE_TIE`), then the cut's
+      stated order.
 
     It is first run dry at each price ceiling of :data:`FIXING_PRICE_LADDER`
     (adds at most that dear, the whole at most ``purse``, the land money left)

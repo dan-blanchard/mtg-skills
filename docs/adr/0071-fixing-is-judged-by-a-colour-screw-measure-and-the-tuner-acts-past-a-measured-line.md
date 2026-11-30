@@ -37,20 +37,22 @@ basics for untapped lands and never offered a fetch land.
    each short colour always among them) and the cuts the same way, re-measures every add class
    in place of the first cut and the four best of them in place of every other cut, and takes
    the largest drop. A swap counts only as progress: a colour with lands to spare may give some
-   up; a colour that is short may not be made worse to help another. For every colour whose own
-   number rises by more than 0.002 (stated), its number after the swap must be at or under the
-   line (it had room to spare) or below the after-swap number of the colour the swap helps most
-   (toward balance, never past it); a colour already past the line whose number rises is refused
-   unless the second holds. The cut's reason is read off what the two lands make. Among the
-   near-best (every swap that brings the deck to the line, or, when none does, those within
-   0.002 of the best) the cheapest add: free first (a basic, a land the collection holds), then
+   up to help any short colour, but no colour is pushed past the line, or further past it,
+   except to help the worst. For every colour whose own number rises by more than 0.002
+   (stated), it may end at or under the line; it may end above the line only if the swap lowers
+   the worst colour's number (the highest before the swap). The cut's reason is read off what
+   the two lands make. Among the near-best (every swap that brings the deck to the line, or,
+   when none does, those within 0.002 of the best) the swaps that lower the worst colour most
+   (within the step), then the cheapest add: free first (a basic, a land the collection holds), then
    by price, with no drawback (no life a use) and then no condition (a Pathway counts as one:
    its face is fixed when played) first only among lands within 25 cents of the cheapest
    (stated); then the cuts' stated order. The pass is first run dry at each price ceiling of
    0, $0.50, $1, $2, $5 and none, and run for real at the cheapest ceiling whose result is
-   within 0.002 of the best, so more budget never spends more for the same result. It stops at
+   within 0.002 of the best, so more budget never spends more for the same result. The basics of
+   every colour of the deck are offered, not only the short ones' (a Forest for a Swamp black
+   has to spare); what is allowed is the rule above's. It stops at
    or under the line, when no allowed swap lowers the number by 0.002 (and, when some swap would
-   only by making a short colour worse, says which colour is short and by how many lands, the
+   only by pushing a colour past the line without helping the worst, says which colour is worst and by how many lands short, the
    measure's own "short by"), or when its share of the
    swaps (a fifth), the tune's swaps or the land purse (the existing `LAND_BUDGET_SHARE` and
    `LAND_PRICE_SHARE`; in a wildcard build there is no land purse, and the wildcards left of each

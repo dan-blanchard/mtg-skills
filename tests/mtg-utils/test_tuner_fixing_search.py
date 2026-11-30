@@ -757,8 +757,9 @@ def test_the_pass_never_gives_up_a_short_colour_to_lower_the_average(budget):
     if budget == 0.0:
         assert not taken
         assert report["stop"].startswith(
-            "every land swap that lowers the colour screw makes a colour that is "
-            "already short worse: black is short by"
+            "every land swap that lowers the colour screw would push a colour past "
+            "the line, or further past it, without helping the worst colour: black "
+            "is short by"
         )
 
 
@@ -920,6 +921,18 @@ def test_a_surplus_plains_goes_for_an_island_at_no_cost():
     assert taken[0][0] == "Plains"
     assert taken[0][1] in {"Island", "Swamp"}
     assert ("Plains", "Island") in {(c, a) for c, a, _w in taken}
+    # black, the worst colour, ends helped; white, which gave its lands, ends
+    # at or under the line, or every swap that pushed it over lowered black
+    fixer = mana_base.Fixer(_W_SURPLUS, commanders=[], multiplayer=False, identity=None)
+    start = {c.colour: c.screw for c in fixer.now.colours}
+    for cut, add, _w in taken:
+        was = {c.colour: c.screw for c in fixer.now.colours}
+        fixer.take(testkit.test_card(cut), testkit.test_card(add))
+        got = {c.colour: c.screw for c in fixer.now.colours}
+        if got["W"] > FIXING_LINE and got["W"] > was["W"]:
+            assert got["B"] < was["B"]
+    end = {c.colour: c.screw for c in fixer.now.colours}
+    assert end["B"] < start["B"]
 
 
 def test_you_control_a_land_of_a_type_is_read_by_share():
@@ -951,3 +964,119 @@ def test_river_of_tears_is_a_black_source():
     source = card_classify.mana_source(river, deck)
     assert source is not None
     assert source.colors == frozenset("B")
+
+
+# MarduSurge_TDC's spells on basics, the review's split: eight Plains, eight Swamps,
+# twenty-one Mountains (white and black short, red with lands to spare).
+_MARDU: list[dict] = []
+for _n in (
+    "Abrade",
+    "Adeline, Resplendent Cathar",
+    "Ainok Strike Leader",
+    "Angel of Invention",
+    "Arcane Signet",
+    "Aron, Benalia's Ruin",
+    "Bastion of Remembrance",
+    "Beetleback Chief",
+    "Bitter Triumph",
+    "Blade of Selves",
+    "Bone Devourer",
+    "Chittering Witch",
+    "Commander's Insignia",
+    "Deadly Dispute",
+    "Divine Visitation",
+    "Eliminate the Competition",
+    "Emeria Angel",
+    "Fellwar Stone",
+    "Gix, Yawgmoth Praetor",
+    "Goldlust Triad",
+    "Goldnight Commander",
+    "Grand Crescendo",
+    "Grenzo, Havoc Raiser",
+    "Hero of Bladehold",
+    "Hour of Reckoning",
+    "Idol of Oblivion",
+    "Infantry Shield",
+    "Ironwill Forger",
+    "Kaya, Geist Hunter",
+    "Legion Loyalty",
+    "Legion Warboss",
+    "Lightning Greaves",
+    "Lingering Souls",
+    "Loyal Apprentice",
+    "Mindblade Render",
+    "Morbid Opportunist",
+    "Myr Battlesphere",
+    "Neriv, Crackling Vanguard",
+    "Ogre Battledriver",
+    "Ophiomancer",
+    "Redoubled Stormsinger",
+    "Release the Dogs",
+    "Selfless Spirit",
+    "Shadow Summoning",
+    "Siege-Gang Commander",
+    "Skullclamp",
+    "Sol Ring",
+    "Solemn Simulacrum",
+    "Stroke of Midnight",
+    "Sun Titan",
+    "Swords to Plowshares",
+    "Talisman of Conviction",
+    "Talisman of Hierarchy",
+    "Tempt with Vengeance",
+    "Thalisse, Reverent Medium",
+    "Tocasia's Welcome",
+    "Twilight Drover",
+    "Viscera Seer",
+    "Wayfarer's Bauble",
+    "Will of the Mardu",
+    "Within Range",
+    "Yahenni, Undying Partisan",
+):
+    _MARDU.append(testkit.test_card(_n))
+_MARDU_COMMANDER = testkit.test_card("Zurgo Stormrender")
+_MARDU_BASICS = {"Plains": 8, "Swamp": 8, "Mountain": 21}
+
+
+@pytest.mark.parametrize("budget", [0.0, 20.0])
+def test_a_spare_colour_is_never_pushed_past_the_line_while_the_worst_waits(budget):
+    # Mardu with twenty-one Mountains: red has lands to spare, white and black
+    # are short. Red may end past the line only if the swaps that took it
+    # there helped the worst colour; black is never left untouched.
+    cards = [(r, 1) for r in _MARDU] + [
+        (testkit.test_card(n), q) for n, q in _MARDU_BASICS.items()
+    ]
+    pool = [
+        _priced("Command Tower", 0.21),
+        _priced("Isolated Chapel", 0.24),
+        _priced("Caves of Koilos", 0.33),
+        *_BASIC.values(),
+    ]
+    _report, taken = _run(
+        cards,
+        commanders=(_MARDU_COMMANDER,),
+        identity=frozenset("WBR"),
+        budget=budget,
+        max_swaps=30,
+        pool=pool,
+    )
+    assert taken
+    fixer = mana_base.Fixer(
+        cards,
+        commanders=[_MARDU_COMMANDER],
+        multiplayer=True,
+        identity=frozenset("WBR"),
+    )
+    start = {c.colour: c.screw for c in fixer.now.colours}
+    by_name = {r["name"]: r for r in pool}
+    for cut, add, _w in taken:
+        was = {c.colour: c.screw for c in fixer.now.colours}
+        worst = max(was, key=lambda c: was[c])
+        fixer.take(testkit.test_card(cut), by_name[add])
+        got = {c.colour: c.screw for c in fixer.now.colours}
+        for colour, number in got.items():
+            if number > FIXING_LINE and number > was[colour] + 0.002:
+                assert got[worst] < was[worst] - 0.002, (cut, add, colour)
+    end = {c.colour: c.screw for c in fixer.now.colours}
+    if end["R"] > FIXING_LINE:
+        assert end["B"] < start["B"]

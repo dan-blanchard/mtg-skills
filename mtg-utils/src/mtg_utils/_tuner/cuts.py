@@ -430,8 +430,8 @@ def _cut_why(reason: str, card: CardClass | None = None) -> str:
         return "a land that makes none of the colours the deck is short of"
     if reason == "fixing_balance":
         return (
-            "a land of a colour the deck can spare here: no colour it makes ends "
-            "short past the line, or worse off than the colour the swap helps"
+            "a land of a colour the deck can spare here: no colour ends past the "
+            "line for this swap unless it helps the deck's worst colour"
         )
     if reason == "fixing_basic":
         return (
