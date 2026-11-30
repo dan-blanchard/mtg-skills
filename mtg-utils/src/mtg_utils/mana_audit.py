@@ -8,9 +8,11 @@ from pathlib import Path
 
 import click
 
+from mtg_utils._analysis.colour_screw import colour_screw
 from mtg_utils._analysis.roles import DeckMana, is_ramp
 from mtg_utils._sidecar import atomic_write_json, sha_keyed_path
 from mtg_utils.card_classify import (
+    DeckLands,
     color_sources,
     count_color_pips,
     is_land,
@@ -364,10 +366,13 @@ def _scan_entries(
     card_lookup: Mapping[str, dict],
     *,
     deck_mana: DeckMana | None = None,
+    deck: DeckLands | None = None,
 ) -> tuple[int, int, list[float], list[dict], dict[str, int], dict[str, int]]:
     """Scan all entries and return (land_count, ramp_count, nonland_cmcs,
     pip_cards, land_color_production, rock_colors). Ramp is judged under
-    ``commander`` (a rock whose mana is dead for it isn't ramp)."""
+    ``commander`` (a rock whose mana is dead for it isn't ramp). With ``deck``
+    a source's colours are read for this deck (``color_sources(card, deck)``: an
+    Evolving Wilds makes only the colours of the deck's basics)."""
     land_count = 0
     ramp_count = 0
     nonland_cmcs: list[float] = []
@@ -383,7 +388,7 @@ def _scan_entries(
 
         if is_land(card):
             land_count += qty
-            _add_color_sources(land_color_production, color_sources(card), qty)
+            _add_color_sources(land_color_production, color_sources(card, deck), qty)
         else:
             nonland_cmcs.extend([card.get("cmc", 0.0)] * qty)
             pip_cards.extend([card] * qty)
@@ -391,7 +396,7 @@ def _scan_entries(
         if is_ramp(card, deck_mana=deck_mana):
             ramp_count += qty
             if not is_land(card):
-                _add_color_sources(rock_colors, color_sources(card), qty)
+                _add_color_sources(rock_colors, color_sources(card, deck), qty)
 
     return (
         land_count,
@@ -444,6 +449,24 @@ def mana_audit(hd: HydratedDeck) -> dict:
         deck_entries,
         library_size=max(1, deck_size - len(commanders)),
     )
+    commander_records = [
+        card_lookup[e["name"]] for e in commanders if e["name"] in card_lookup
+    ]
+    identity = (
+        {c for r in commander_records for c in (r.get("color_identity") or ())}
+        if commander_records
+        else None
+    )
+    copies: dict[str, int] = {}
+    for e in all_entries:
+        if e["name"] in card_lookup:
+            name = str(card_lookup[e["name"]].get("name", ""))
+            copies[name] = copies.get(name, 0) + int(e.get("quantity", 1))
+    deck = DeckLands.of(
+        [card_lookup[e["name"]] for e in all_entries if e["name"] in card_lookup],
+        identity,
+        quantities=copies,
+    )
     (
         land_count,
         ramp_count,
@@ -451,7 +474,7 @@ def mana_audit(hd: HydratedDeck) -> dict:
         pip_cards,
         land_color_production,
         rock_colors,
-    ) = _scan_entries(all_entries, card_lookup, deck_mana=hd.deck_mana)
+    ) = _scan_entries(all_entries, card_lookup, deck_mana=hd.deck_mana, deck=deck)
 
     avg_cmc = round(sum(nonland_cmcs) / len(nonland_cmcs), 2) if nonland_cmcs else 0.0
 
@@ -556,6 +579,13 @@ def mana_audit(hd: HydratedDeck) -> dict:
         land_count=land_count, floor=floor, top=top, warn_below_top=not has_commander
     )
     gate_status = "PASS" if band["status"] == "FLOOD" else band["status"]
+    # The colour-screw measure beside the colour balance (``_analysis.colour_screw``):
+    # a readout, never a gate — ``overall_status`` is unchanged by it.
+    screw = colour_screw(
+        deck_entries,
+        commanders=commander_records,
+        multiplayer=hd.format.game(hd.deck.get("medium")).multiplayer,
+    )
 
     return {
         "land_count": land_count,
@@ -570,6 +600,7 @@ def mana_audit(hd: HydratedDeck) -> dict:
         "rock_color_pct": _pct_dict(rock_colors, sum(rock_colors.values())),
         "color_balance_status": cb["status"],
         "color_balance_flags": cb["flags"],
+        "colour_screw": screw.to_json(),
         "overall_status": _overall_status([gate_status, cb["status"]]),
     }
 
@@ -639,6 +670,54 @@ def _render_single_audit(audit: dict) -> list[str]:
     lines.append(f"Color balance status: {cb_status}")
     if cb_flags:
         lines.extend(f"  ! {flag}" for flag in cb_flags)
+    lines.extend(_render_colour_screw(audit.get("colour_screw")))
+    return lines
+
+
+def _render_colour_screw(screw: Mapping | None) -> list[str]:
+    """The colour-screw readout (``_analysis.colour_screw``): the deck's number,
+    each short colour, the worst spells, and whether more fixing is needed."""
+    if not screw:
+        return []
+    line = float(screw.get("line") or 0)
+    deck = float(screw.get("deck") or 0)
+    head = (
+        f"Colour screw: {deck:.1%} chance a spell can't be cast on its earliest turn "
+        "for lack of colour (copy-weighted over the nonland spells"
+    )
+    if screw.get("commander") is not None:
+        head += f"; commander {float(screw['commander']):.1%}"
+    lines = [head + ")"]
+    verdict = (
+        "past the line, more fixing is indicated"
+        if screw.get("needs_fixing")
+        else "under the line"
+    )
+    candidates = " and ".join(f"{c:.0%}" for c in screw.get("line_candidates") or ())
+    lines.append(
+        f"  Fixing: {verdict} (line {line:.0%}, a placeholder "
+        f"{screw.get('line_status', '')}; candidates {candidates}, from draft games)"
+    )
+    for c in screw.get("colours") or ():
+        if float(c.get("screw") or 0) <= line:
+            continue
+        more = c.get("more_sources")
+        fix = (
+            f"{more} more of the lands would have to make it"
+            if more
+            else "no number of lands making it reaches the line"
+        )
+        lines.append(
+            f"  short: {c['colour']} — its own pips fail in {float(c['screw']):.1%} of "
+            f"its spells ({c['lands']} lands and {c['nonland_sources']} other sources "
+            f"make it; {fix})"
+        )
+    worst = screw.get("worst") or ()
+    if worst:
+        lines.append(
+            "  worst: "
+            + ", ".join(f"{s['name']} {float(s['screw']):.0%}" for s in worst)
+        )
     return lines
 
 

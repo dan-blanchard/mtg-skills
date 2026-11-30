@@ -19,6 +19,7 @@ import time
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from mtg_utils._analysis.colour_screw import match_pips, pips_coverable
 from mtg_utils._playtest_common import envelope
 from mtg_utils.card_classify import (
     color_sources,
@@ -164,37 +165,10 @@ def _is_permanent(card: dict) -> bool:
     )
 
 
-def _match_pips(pips: dict[str, int], sources: list[set[str]]) -> dict[int, int] | None:
-    """Match each colored pip to a distinct mana source that can produce it.
-
-    Bipartite matching (Kuhn's algorithm) between pip-slots and mana sources;
-    each source's set lists the colors it can tap for (empty = generic only). A
-    multicolor source can fill a pip of any color it makes, but only one pip.
-    Returns ``{slot_index: source_index}`` for a full matching, else ``None``.
-    """
-    slots = [color for color, count in pips.items() for _ in range(count)]
-    if len(slots) > len(sources):
-        return None
-    source_to_slot: dict[int, int] = {}
-
-    def _augment(slot_idx: int, visited: set[int]) -> bool:
-        for si, options in enumerate(sources):
-            if slots[slot_idx] in options and si not in visited:
-                visited.add(si)
-                if si not in source_to_slot or _augment(source_to_slot[si], visited):
-                    source_to_slot[si] = slot_idx
-                    return True
-        return False
-
-    for slot_idx in range(len(slots)):
-        if not _augment(slot_idx, set()):
-            return None
-    return {slot: src for src, slot in source_to_slot.items()}
-
-
-def _pips_coverable(pips: dict[str, int], sources: list[set[str]]) -> bool:
-    """Can the colored pips be produced by the given mana sources?"""
-    return _match_pips(pips, sources) is not None
+# The pip matching is the colour-screw measure's (``_analysis.colour_screw``): one
+# implementation for the simulator and the measure.
+_match_pips = match_pips
+_pips_coverable = pips_coverable
 
 
 def _pay(card: dict, sources: list[set[str]]) -> bool:

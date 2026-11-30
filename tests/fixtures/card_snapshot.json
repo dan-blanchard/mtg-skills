@@ -65731,6 +65731,158 @@
     "type_line": "Sorcery"
    }
   },
+  "Ancient Ziggurat": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any color. Spend this mana only to cast a creature spell.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "restrictions": [
+         {
+          "SpellType": "Creature"
+         }
+        ],
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0348247d-0a70-4961-8590-9de41386c69b",
+       "0badcc1e-1129-42b1-9ea6-224b7790cf17",
+       "136f1e4e-ca24-45cb-a39c-4dd159bb1488"
+      ]
+     },
+     "name": "Ancient Ziggurat",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add one mana of any color. Spend this mana only to cast a creature spell.",
+     "power": null,
+     "printings": [
+      "CON",
+      "ECC",
+      "F10",
+      "H09",
+      "HA3",
+      "PLST",
+      "PRM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2009-02-01",
+       "text": "Mana produced by Ancient Ziggurat can be spent on any part of a creature spell's total cost. This includes additional costs (such as kicker) and alternative costs (such as evoke or Worldheart Phoenix's alternative cost)."
+      },
+      {
+       "date": "2009-02-01",
+       "text": "Mana produced by Ancient Ziggurat can't be spent on activated abilities that put a creature card directly onto the battlefield, such as unearth or ninjutsu."
+      }
+     ],
+     "scryfall_oracle_id": "0baabe39-72ae-47bd-a095-cbf7eb8a6361",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Ancient Ziggurat",
+    "oracle_id": "0baabe39-72ae-47bd-a095-cbf7eb8a6361",
+    "oracle_text": "{T}: Add one mana of any color. Spend this mana only to cast a creature spell.",
+    "produced_mana": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
   "And They Shall Know No Fear": {
    "phase_records": [
     {
@@ -92672,6 +92824,221 @@
      "C"
     ],
     "type_line": "Land — Desert"
+   }
+  },
+  "Arid Mesa": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "type": "Tap"
+         },
+         {
+          "amount": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "PayLife"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{T}, Pay 1 life, Sacrifice ~: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "filter": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Mountain"
+            }
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Plains"
+            }
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "reveal": false,
+        "type": "SearchLibrary"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Battlefield",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Library",
+         "owner_library": false,
+         "target": {
+          "type": "Any"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "banned",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "152ddaab-83dd-4f74-bd7f-8a14c1a9d0f2",
+       "16c8d2fa-54a7-46e8-980c-905258497c90",
+       "21a739c8-d7ca-4204-9398-c47fd1d68447",
+       "245e16ae-4514-42fa-b409-2c3ae084436c",
+       "25ac5405-df7b-4097-914a-022cb18e20d4",
+       "2bd93079-b10e-4be3-9545-17fa3bc3bfd2",
+       "54ced5cf-b51a-4dab-97f7-50fb18e5c463",
+       "716c415e-5eb8-4644-ac64-5ba7c3f0ea65",
+       "c9a8cc61-7e36-4df7-9c89-c32fce129c5a"
+      ]
+     },
+     "name": "Arid Mesa",
+     "non_ability_text": null,
+     "oracle_text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.",
+     "power": null,
+     "printings": [
+      "EXP",
+      "MH2",
+      "MM3",
+      "PMH2",
+      "PRM",
+      "SLU",
+      "SPG",
+      "ZEN",
+      "ZNE"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "c5acf2a5-40f4-433d-a74d-1cb56c521464",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "banned",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Arid Mesa",
+    "oracle_id": "c5acf2a5-40f4-433d-a74d-1cb56c521464",
+    "oracle_text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.",
+    "type_line": "Land"
    }
   },
   "Arisen Gorgon": {
@@ -138075,6 +138442,266 @@
     "power": "4",
     "toughness": "4",
     "type_line": "Creature — Spirit"
+   }
+  },
+  "Bant Panorama": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{1}, {T}, Sacrifice ~: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "filter": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [
+            {
+             "type": "HasSupertype",
+             "value": "Basic"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Forest"
+            }
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [
+            {
+             "type": "HasSupertype",
+             "value": "Basic"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Plains"
+            }
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [
+            {
+             "type": "HasSupertype",
+             "value": "Basic"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Island"
+            }
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "reveal": false,
+        "type": "SearchLibrary"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Battlefield",
+         "enter_tapped": true,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Library",
+         "owner_library": false,
+         "target": {
+          "type": "Any"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "a5ded71e-0e8e-49c6-80d8-ce31cb95e0fa",
+       "b22c6b34-0066-47f8-8062-9363c024fa56",
+       "c1b0eb8f-f91e-43d0-9c16-2f330612550a",
+       "dc506497-4ecd-41d3-9042-f92f498251b0"
+      ]
+     },
+     "name": "Bant Panorama",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.",
+     "power": null,
+     "printings": [
+      "AFC",
+      "ALA",
+      "C13",
+      "CMA",
+      "NCC",
+      "TD0"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "0a1d817d-dce8-4e83-a380-909f7c9eee46",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Bant Panorama",
+    "oracle_id": "0a1d817d-dce8-4e83-a380-909f7c9eee46",
+    "oracle_text": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.",
+    "produced_mana": [
+     "C"
+    ],
+    "type_line": "Land"
    }
   },
   "Bar the Gate": {
@@ -212350,6 +212977,254 @@
     "power": "3",
     "toughness": "3",
     "type_line": "Legendary Creature — Goblin Pirate"
+   }
+  },
+  "Breeding Pool": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Blue"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Green"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [
+       "Forest",
+       "Island"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "045d22eb-b291-4bbe-b468-32bdf8b6eba6",
+       "19477aca-b8db-4061-9a78-ebb189a9df22",
+       "1c575871-9b46-4cd4-8596-54dc04f76456",
+       "29ded082-0e6e-4aed-90cc-1bc4aea77dfa",
+       "3c750d5a-f743-41ff-b5ba-02025ca0bec2",
+       "4f36e582-e734-4159-b156-5a99d844f2ff",
+       "5656d6f2-ca19-452d-870c-d5e7a3dc9432",
+       "638731af-512e-42bd-813a-d540a36c8ead",
+       "63e4dc07-c742-41bd-8301-861637908fd1",
+       "830eb270-f7aa-4694-8fe1-7c19e148a39f",
+       "9b35c030-029d-4286-ab79-0165c8688c6c",
+       "b98b2a35-ec2b-47fe-903d-dd292e469a3c",
+       "bb54233c-0844-4965-9cde-e8a4ef3e11b8",
+       "cebd6adc-cfb1-4cbb-abf5-9f2913c81898",
+       "e5f775cc-ab3a-4e5d-887f-ef40c45e3560",
+       "ece3bcdd-cb33-4923-b919-ba57a327d3cd",
+       "f920e32c-8a4b-4152-be3a-02810f3e5f13",
+       "fda15a78-a370-4cc6-a4df-92200d6ca826"
+      ]
+     },
+     "name": "Breeding Pool",
+     "non_ability_text": null,
+     "oracle_text": "({T}: Add {G} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+     "power": null,
+     "printings": [
+      "CLU",
+      "DIS",
+      "EOE",
+      "EXP",
+      "GTC",
+      "PEOE",
+      "PRM",
+      "PRNA",
+      "RNA",
+      "RVR",
+      "SLD",
+      "TRK",
+      "UNF"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "As ~ enters, you may pay 2 life. If you don't, it enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": null,
+       "mode": {
+        "cost": {
+         "amount": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "type": "PayLife"
+        },
+        "decline": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "scope": {
+           "type": "Single"
+          },
+          "state": {
+           "type": "Tap"
+          },
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "SetTapState"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "type": "MayCost"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2018-10-05",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2018-10-05",
+       "text": "Unlike most dual lands, this land has two basic land types. It's not basic, so cards such as District Guide can't find it, but it does have the appropriate land types for effects such as that of Drowned Catacomb (from the Ixalan set)."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "This land has two basic land types. It's not basic, so cards such as Final Frontier can't find it, but it does have the appropriate land types for effects such as that of Kishla Village (from the Tarkir: Dragonstorm release)."
+      }
+     ],
+     "scryfall_oracle_id": "20283c4a-f1f0-42f0-bc08-6da87474426b",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "G",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Breeding Pool",
+    "oracle_id": "20283c4a-f1f0-42f0-bc08-6da87474426b",
+    "oracle_text": "({T}: Add {G} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+    "produced_mana": [
+     "G",
+     "U"
+    ],
+    "type_line": "Land — Forest Island"
    }
   },
   "Breena, the Demagogue": {
@@ -384824,6 +385699,189 @@
     "type_line": "Sorcery"
    }
   },
+  "Dimir Signet": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{1}, {T}: Add {U}{B}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Blue",
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0862060d-3198-4eeb-af8c-efeb27f42a99",
+       "1f03430e-2c3d-4317-b4bd-06c2059b7e34",
+       "32c0ff83-04a7-4d5a-b901-6b8a698c5a4d",
+       "343a0d98-56b3-4113-a287-e36f2a1652f1",
+       "35148573-7788-4023-a63c-4a09f48273c1",
+       "3fe2a140-ce80-4517-9550-49d6a2c3eb04",
+       "47c621c7-6673-4a86-8f09-339d45fd5958",
+       "501d0d13-b6a4-415c-916e-fdb0809a67d8",
+       "6173d331-1dd9-47e0-bb9c-5655b179737f",
+       "7dc9f4a4-fbbf-448b-a2ee-720868968586",
+       "8751f7f1-e007-4272-9095-c893f515dfce",
+       "90934b70-d4af-4a3e-81b4-c3f202b12f31",
+       "95de0112-3560-413c-91a9-a2b29d6488f6",
+       "9a9a1df5-a4e8-49a4-aebe-ca93894ccfcf",
+       "a6bffa5e-5fe2-4682-8de4-435c53bfb20b",
+       "c3af24ce-b1ab-4137-9222-a4080acae928",
+       "cf671e9e-333e-4c9d-b9f3-0e61822634b0",
+       "f56861a7-b664-468f-bad7-838c02530827"
+      ]
+     },
+     "name": "Dimir Signet",
+     "non_ability_text": null,
+     "oracle_text": "{1}, {T}: Add {U}{B}.",
+     "power": null,
+     "printings": [
+      "AA1",
+      "ARC",
+      "BRC",
+      "C18",
+      "CLB",
+      "CLU",
+      "CM2",
+      "CMD",
+      "DRC",
+      "FRC",
+      "GK1",
+      "LCC",
+      "MKC",
+      "MM3",
+      "NCC",
+      "PRM",
+      "RAV",
+      "RVR",
+      "SCD",
+      "SLD",
+      "WOC",
+      "ZNC"
+     ],
+     "rarities": [
+      "common",
+      "uncommon",
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "7d881c57-0bd9-4c57-aa4a-b10808b86143",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}",
+    "name": "Dimir Signet",
+    "oracle_id": "7d881c57-0bd9-4c57-aa4a-b10808b86143",
+    "oracle_text": "{1}, {T}: Add {U}{B}.",
+    "produced_mana": [
+     "B",
+     "U"
+    ],
+    "type_line": "Artifact"
+   }
+  },
   "Din of the Fireherd": {
    "phase_records": [
     {
@@ -505061,6 +506119,276 @@
     "type_line": "World Enchantment"
    }
   },
+  "Field of Ruin": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 2,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{2}, {T}, Sacrifice ~: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "controller": "Opponent",
+         "properties": [
+          {
+           "type": "NotSupertype",
+           "value": "Basic"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Land"
+         ]
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "filter": {
+          "controller": null,
+          "properties": [
+           {
+            "type": "HasSupertype",
+            "value": "Basic"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Land"
+          ]
+         },
+         "reveal": false,
+         "type": "SearchLibrary"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "player_scope": {
+         "type": "All"
+        },
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "destination": "Battlefield",
+          "enter_tapped": false,
+          "enter_transformed": false,
+          "enters_attacking": false,
+          "origin": "Library",
+          "owner_library": false,
+          "target": {
+           "type": "Any"
+          },
+          "type": "ChangeZone"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "target": {
+            "type": "Controller"
+           },
+           "type": "Shuffle"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "player_scope": {
+           "type": "All"
+          },
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "143147d2-2eec-41e7-b78a-592288b38630",
+       "3e84e179-9d59-4d08-8a36-51ad2fc32ae3",
+       "5284d3ba-0542-48d7-8305-bfb2775c3674",
+       "5365243b-5991-4f34-8f0b-69a9a3c52e32",
+       "8d9d6a9d-18a3-4cc8-8276-29fb826ed1fa",
+       "d510eece-4f55-4198-83fe-5291a76ffdcc",
+       "d72afb21-7bb0-4fd8-a529-ada92a654f61",
+       "dec53cb0-ff1b-4fc5-9eed-ad01592060b6"
+      ]
+     },
+     "name": "Field of Ruin",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.",
+     "power": null,
+     "printings": [
+      "DBL",
+      "LTC",
+      "MID",
+      "MOC",
+      "PLST",
+      "THB",
+      "TSR",
+      "XLN"
+     ],
+     "rarities": [
+      "uncommon",
+      "special"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-03-19",
+       "text": "If the target land is an illegal target by the time Field of Ruin's ability tries to resolve, the ability doesn't resolve. No players search for a basic land card or shuffles. If the target is legal but not destroyed (most likely because it has indestructible), each player does search and shuffle."
+      }
+     ],
+     "scryfall_oracle_id": "f825c98f-a327-440b-8c0d-ebe02e23bfb7",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Field of Ruin",
+    "oracle_id": "f825c98f-a327-440b-8c0d-ebe02e23bfb7",
+    "oracle_text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.",
+    "produced_mana": [
+     "C"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Field of Souls": {
    "phase_records": [
     {
@@ -557305,6 +558633,280 @@
     "type_line": "Creature — Beast"
    }
   },
+  "Gemstone Caverns": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": {
+        "condition": {
+         "controller": "You",
+         "type": "WasStartingPlayer"
+        },
+        "type": "Not"
+       },
+       "cost": null,
+       "description": "If this card is in your opening hand and you're not the starting player, you may begin the game with ~ on the battlefield with a luck counter on it. If you do, exile a card from your hand.",
+       "duration": null,
+       "effect": {
+        "destination": "Battlefield",
+        "enter_tapped": false,
+        "enter_transformed": false,
+        "enter_with_counters": [
+         [
+          "luck",
+          {
+           "type": "Fixed",
+           "value": 1
+          }
+         ]
+        ],
+        "enters_attacking": false,
+        "origin": "Hand",
+        "owner_library": false,
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "ChangeZone"
+       },
+       "forward_result": false,
+       "kind": "BeginGame",
+       "optional": true,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "signal": "OptionalEffectPerformed",
+         "type": "EffectOutcome"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Exile",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Hand",
+         "owner_library": false,
+         "target": {
+          "controller": "You",
+          "properties": [
+           {
+            "type": "InZone",
+            "zone": "Hand"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Card"
+          ]
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_choice_timing": "Resolution",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}. If ~ has a luck counter on it, instead add one mana of any color.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "inner": {
+          "comparator": "GE",
+          "lhs": {
+           "qty": {
+            "counter_type": "luck",
+            "scope": {
+             "type": "Source"
+            },
+            "type": "CountersOn"
+           },
+           "type": "Ref"
+          },
+          "rhs": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "QuantityCheck"
+         },
+         "type": "ConditionInstead"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "produced": {
+          "color_options": [
+           "White",
+           "Blue",
+           "Black",
+           "Red",
+           "Green"
+          ],
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "AnyOneColor"
+         },
+         "type": "Mana"
+        },
+        "forward_result": false,
+        "is_mana_ability": true,
+        "kind": "Activated",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "302603c5-ced4-4ad9-801f-be5eb75096cd",
+       "7f273641-c5f3-48bc-b89e-3cff52d26a0b",
+       "80c235ae-8297-4860-babe-de4a9df48c58",
+       "8f8f02f1-ccb6-48b6-ae4e-adc4fe721606",
+       "930ff1c5-7f34-47b8-8e8b-720909cc6a69",
+       "946f355a-f621-4571-8082-cebba73ebd1c",
+       "94d74254-4750-4fb3-9e53-473a5f98b315",
+       "a8eaadbb-2f83-4fc5-8e69-5b31b48eb254",
+       "ad361175-1127-40e5-8990-24e651fc2a4d",
+       "bcfba3c1-b17b-4c09-94af-eb14bf2c1f77"
+      ]
+     },
+     "name": "Gemstone Caverns",
+     "non_ability_text": null,
+     "oracle_text": "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.",
+     "power": null,
+     "printings": [
+      "EOS",
+      "LTC",
+      "PLST",
+      "TSP",
+      "TSR"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-03-19",
+       "text": "A player's \"opening hand\" is the hand of cards the player has after all players have taken mulligans. If players have any cards in hand that allow actions to be taken with them from a player's opening hand, the starting player takes all such actions first in any order, followed by each other player in turn order. Then the first turn begins."
+      },
+      {
+       "date": "2021-03-19",
+       "text": "If multiple Gemstone Caverns are put onto the battlefield under a single player's control before the game begins, the \"legend rule\" won't put the extras into that player's graveyard until just before the starting player gets priority during the game's first upkeep step. There's no opportunity to tap the extras for mana."
+      }
+     ],
+     "scryfall_oracle_id": "c0adbddc-b070-4c5f-afe0-0474c72a9251",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Gemstone Caverns",
+    "oracle_id": "c0adbddc-b070-4c5f-afe0-0474c72a9251",
+    "oracle_text": "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Legendary Land"
+   }
+  },
   "Gemstone Mine": {
    "phase_records": [
     {
@@ -573851,6 +575453,188 @@
     "type_line": "Legendary Creature — Dinosaur Avatar"
    }
   },
+  "Gitaxian Probe": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "declares_chosen_group": 2147483648,
+       "description": "Look at target player's hand.\nDraw a card.",
+       "duration": null,
+       "effect": {
+        "card_filter": {
+         "type": "None"
+        },
+        "count": null,
+        "reveal": false,
+        "target": {
+         "type": "Player"
+        },
+        "type": "RevealHand"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "target": {
+          "type": "Controller"
+         },
+         "type": "Draw"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "banned",
+      "modern": "banned",
+      "oathbreaker": "legal",
+      "pauper": "banned",
+      "paupercommander": "legal",
+      "vintage": "restricted"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "PhyrexianBlue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1fbb4493-23db-4c91-a3e0-17b139f5d00f",
+       "995486ce-58bb-4753-a812-0ca73ef1a235",
+       "b1234467-0f96-4021-ab3c-b4111815168f",
+       "b511dd44-4c2c-45be-a35b-61524d7a5761",
+       "e670a4e5-7992-419b-8af3-7d622fbe39b2"
+      ]
+     },
+     "name": "Gitaxian Probe",
+     "non_ability_text": null,
+     "oracle_text": "({U/P} can be paid with either {U} or 2 life.)\nLook at target player's hand.\nDraw a card.",
+     "power": null,
+     "printings": [
+      "F12",
+      "MB2",
+      "NPH",
+      "PLST",
+      "PRM",
+      "SLD"
+     ],
+     "rarities": [
+      "common",
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2011-06-01",
+       "text": "A card with Phyrexian mana symbols in its mana cost is each color that appears in that mana cost, regardless of how that cost may have been paid."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "As you cast a spell or activate an activated ability with one or more Phyrexian mana symbols in its cost, you choose how to pay for each Phyrexian mana symbol at the same time you would choose modes or choose a value for X."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "If you're at 1 life or less, you can't pay 2 life."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "Phyrexian mana is not a new color. Players can't produce Phyrexian mana."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "The targeted player may have no cards in their hand. You'll still draw a card."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "To calculate the mana value of a card with Phyrexian mana symbols in its cost, count each Phyrexian mana symbol as 1."
+      }
+     ],
+     "scryfall_oracle_id": "1d67f5ff-1fce-45e5-b6a1-416c569351e2",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 1.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "banned",
+     "modern": "banned",
+     "oathbreaker": "legal",
+     "pauper": "banned",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "restricted"
+    },
+    "mana_cost": "{U/P}",
+    "name": "Gitaxian Probe",
+    "oracle_id": "1d67f5ff-1fce-45e5-b6a1-416c569351e2",
+    "oracle_text": "({U/P} can be paid with either {U} or 2 life.)\nLook at target player's hand.\nDraw a card.",
+    "type_line": "Sorcery"
+   }
+  },
   "Giver of Runes": {
    "phase_records": [
     {
@@ -579425,6 +581209,216 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Creature — Zombie Minion"
+   }
+  },
+  "Gloomlake Verge": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {U}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Blue"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "data": {
+          "condition": {
+           "comparator": "GE",
+           "lhs": {
+            "qty": {
+             "filter": {
+              "filters": [
+               {
+                "controller": "You",
+                "properties": [
+                 {
+                  "type": "InZone",
+                  "zone": "Battlefield"
+                 }
+                ],
+                "type": "Typed",
+                "type_filters": [
+                 {
+                  "Subtype": "Island"
+                 }
+                ]
+               },
+               {
+                "controller": "You",
+                "properties": [
+                 {
+                  "type": "InZone",
+                  "zone": "Battlefield"
+                 }
+                ],
+                "type": "Typed",
+                "type_filters": [
+                 {
+                  "Subtype": "Swamp"
+                 }
+                ]
+               }
+              ],
+              "type": "Or"
+             },
+             "type": "ObjectCount"
+            },
+            "type": "Ref"
+           },
+           "rhs": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "type": "QuantityComparison"
+          }
+         },
+         "type": "RequiresCondition"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {B}. Activate only if you control an Island or a Swamp.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "83f510b7-4cbd-4883-9c26-c8824bc668ac",
+       "b414e4bd-a443-4ab3-bee4-1ad1d039aa1a"
+      ]
+     },
+     "name": "Gloomlake Verge",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.",
+     "power": null,
+     "printings": [
+      "DSK",
+      "PDSK"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "d71bda4c-3dee-4398-8fd0-f77d8743b887",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Gloomlake Verge",
+    "oracle_id": "d71bda4c-3dee-4398-8fd0-f77d8743b887",
+    "oracle_text": "{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp.",
+    "produced_mana": [
+     "B",
+     "U"
+    ],
+    "type_line": "Land"
    }
   },
   "Glorfindel, Dauntless Rescuer": {
@@ -632594,6 +634588,204 @@
     "oracle_id": "e9aac98a-6fad-463e-89fa-3ad3a7c7f53a",
     "oracle_text": "{B}: Put target creature card from your graveyard on top of your library.",
     "type_line": "Enchantment"
+   }
+  },
+  "Haunted Mire": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Green"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [
+       "Swamp",
+       "Forest"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "16f5e958-56e6-4666-a534-24deba6f652d",
+       "3e041aef-5771-4a3f-af07-e85a66c48979",
+       "402ff237-6581-47d5-a3f5-a7bdae505b41",
+       "a3ed4f23-b237-425e-9d26-f90d70713f7b"
+      ]
+     },
+     "name": "Haunted Mire",
+     "non_ability_text": null,
+     "oracle_text": "({T}: Add {B} or {G}.)\nThis land enters tapped.",
+     "power": null,
+     "printings": [
+      "BLC",
+      "DMU",
+      "SOC",
+      "TDC"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "~ enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "scope": {
+          "type": "Single"
+         },
+         "state": {
+          "type": "Tap"
+         },
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "SetTapState"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "scryfall_oracle_id": "b0b58a03-462c-4964-97c7-42bc777ec23e",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "G"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Haunted Mire",
+    "oracle_id": "b0b58a03-462c-4964-97c7-42bc777ec23e",
+    "oracle_text": "({T}: Add {B} or {G}.)\nThis land enters tapped.",
+    "produced_mana": [
+     "B",
+     "G"
+    ],
+    "type_line": "Land — Swamp Forest"
    }
   },
   "Haunted One": {
@@ -827483,6 +829675,270 @@
     "type_line": "Legendary Creature — Elemental"
    }
   },
+  "Maelstrom of the Spirit Dragon": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any color. Spend this mana only to cast a Dragon spell or an Omen spell.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "restrictions": [
+         {
+          "Any": [
+           {
+            "SpellType": "Dragon"
+           },
+           {
+            "SpellType": "Omen"
+           }
+          ]
+         }
+        ],
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 4,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{4}, {T}, Sacrifice ~: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "filter": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Dragon"
+          }
+         ]
+        },
+        "reveal": true,
+        "type": "SearchLibrary"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Hand",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Library",
+         "owner_library": false,
+         "target": {
+          "type": "Any"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "48b89e6d-da58-465e-a9b1-69629da159f6",
+       "c4e90bfb-d9a5-48a9-9ff9-b0f50a813eee"
+      ]
+     },
+     "name": "Maelstrom of the Spirit Dragon",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon spell or an Omen spell.\n{4}, {T}, Sacrifice this land: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.",
+     "power": null,
+     "printings": [
+      "PTDM",
+      "TDM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "49e9fba7-8465-4bbb-95db-73a7e149f494",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Maelstrom of the Spirit Dragon",
+    "oracle_id": "49e9fba7-8465-4bbb-95db-73a7e149f494",
+    "oracle_text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon spell or an Omen spell.\n{4}, {T}, Sacrifice this land: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Maestros Ascendancy": {
    "phase_records": [
     {
@@ -879469,6 +881925,221 @@
     "power": "1",
     "toughness": "1",
     "type_line": "Creature — Merfolk Detective"
+   }
+  },
+  "Misty Rainforest": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "type": "Tap"
+         },
+         {
+          "amount": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "PayLife"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{T}, Pay 1 life, Sacrifice ~: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "filter": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Forest"
+            }
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Land",
+            {
+             "Subtype": "Island"
+            }
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "reveal": false,
+        "type": "SearchLibrary"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Battlefield",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Library",
+         "owner_library": false,
+         "target": {
+          "type": "Any"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "banned",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1f47bd65-b37c-4b7e-a271-8d67e0c90deb",
+       "23d8e67a-5150-4782-98d1-da2ca79607ad",
+       "24a5cc2c-0fbf-4a5f-b175-6e0ffd0d0787",
+       "25eb3f16-d2af-4d06-aae4-474a3005e42f",
+       "6d14bd1a-068e-4338-8014-d5271cb2fe4d",
+       "88231c0d-0cc8-44ec-bf95-81d1710ac141",
+       "894105c4-d3ce-4d38-855b-24aa47b112c1",
+       "c5cd0d88-53b5-4560-bce0-910b3b7be946",
+       "c6cad746-a1dc-4739-9707-9c12c42e141a"
+      ]
+     },
+     "name": "Misty Rainforest",
+     "non_ability_text": null,
+     "oracle_text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.",
+     "power": null,
+     "printings": [
+      "EXP",
+      "MH2",
+      "MM3",
+      "PMH2",
+      "PRM",
+      "SLU",
+      "SPG",
+      "ZEN",
+      "ZNE"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "09dd85aa-47bc-4713-a9b9-8b52ff2285ed",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "banned",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Misty Rainforest",
+    "oracle_id": "09dd85aa-47bc-4713-a9b9-8b52ff2285ed",
+    "oracle_text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.",
+    "type_line": "Land"
    }
   },
   "Mite Overseer": {
@@ -1004063,6 +1006734,293 @@
     "type_line": "Artifact Creature — Golem"
    }
   },
+  "Plaza of Heroes": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "restrictions": [
+         {
+          "SpellType": "Legendary"
+         }
+        ],
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any color among legendary permanents you control.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "filter": {
+          "controller": "You",
+          "properties": [
+           {
+            "type": "HasSupertype",
+            "value": "Legendary"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Permanent"
+          ]
+         },
+         "type": "AnyOneColorAmongPermanents"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 3,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "filter": {
+           "type": "SelfRef"
+          },
+          "type": "Exile",
+          "zone": null
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{3}, {T}, Exile ~: Target legendary creature gains hexproof and indestructible until end of turn.",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "duration": "UntilEndOfTurn",
+        "static_abilities": [
+         {
+          "active_zones": [],
+          "affected": {
+           "type": "ParentTarget"
+          },
+          "affected_zone": null,
+          "characteristic_defining": false,
+          "condition": null,
+          "description": "gain hexproof and indestructible",
+          "effect_zone": null,
+          "mode": "Continuous",
+          "modifications": [
+           {
+            "keyword": "Hexproof",
+            "type": "AddKeyword"
+           },
+           {
+            "keyword": "Indestructible",
+            "type": "AddKeyword"
+           }
+          ]
+         }
+        ],
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "type": "HasSupertype",
+           "value": "Legendary"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "GenericEffect"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "2375d88b-b49f-43b2-a4cd-bfa2c9faa879",
+       "5a5e0599-62b0-4063-9872-33d5add06754",
+       "740eae1a-bfe0-4f3c-81e3-3fef962fa02d",
+       "96fe4b9b-d766-463b-a6df-345ebebfc17c",
+       "a2cfcf67-f83c-43af-9e2d-5513fcdde835",
+       "c5653373-d4ed-4211-9393-c7839d2d0a73",
+       "d87b5888-554a-4940-ac3b-a675cfa0bb6f",
+       "ea9fc6ee-2205-4f77-8e14-313bfbe68c1e"
+      ]
+     },
+     "name": "Plaza of Heroes",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn.",
+     "power": null,
+     "printings": [
+      "DMU",
+      "EOS",
+      "MSC",
+      "PDMU",
+      "PRM"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "9c58d241-4d9f-4b46-b8ee-f4587f9acfd6",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Plaza of Heroes",
+    "oracle_id": "9c58d241-4d9f-4b46-b8ee-f4587f9acfd6",
+    "oracle_text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Plow Through Reito": {
    "phase_records": [
     {
@@ -1060800,6 +1063758,191 @@
     "power": "0",
     "toughness": "2",
     "type_line": "Creature — Merfolk Shaman"
+   }
+  },
+  "Reflecting Pool": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any type that a land you control could produce.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "land_filter": {
+          "controller": "You",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Land"
+          ]
+         },
+         "type": "AnyTypeProduceableBy"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0bd6e6aa-c0b2-4ab1-9165-6cba8b93da13",
+       "18a1b3f5-473d-45ca-be0d-e67e77ba30ce",
+       "1d503baa-c041-46b6-8589-5369b49dd3a3",
+       "265d7eed-38ee-42de-904d-56c837186198",
+       "26abf89e-45c9-4c1d-89c5-749eb3c4d301",
+       "2b4e8ad6-7a60-43d6-a402-c91284993c14",
+       "3d03dc37-03fb-47b2-aa25-60a85d0d94dd",
+       "4e849eb2-273e-4de6-bac4-404d4eb91aee",
+       "7b633ac2-bf98-42bd-8c26-8737a7d8edc7",
+       "7e0ca89e-c677-46c1-a505-b50208736988",
+       "90028340-b9e8-476a-9cf0-b1ed06b1489b",
+       "90600867-9b2b-4174-8fb5-3f58469e8733",
+       "919a51f8-e7b5-4544-85a3-2d76f9d2d41d",
+       "afc8d797-624b-48d9-8d67-3bd8e6e7d2ac",
+       "b423480c-2fe5-4b15-a8cb-6c6581bad8cf",
+       "b6509467-3acf-4e53-9087-b6bc18bf0fd1",
+       "cbc4281a-b70d-4f96-b309-38e986484829",
+       "e04ab780-16b5-476a-a920-3c46fbf1c0a3",
+       "f76dc3a2-29b3-4dda-aeac-fe45ab72bbc7"
+      ]
+     },
+     "name": "Reflecting Pool",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add one mana of any type that a land you control could produce.",
+     "power": null,
+     "printings": [
+      "CLB",
+      "CNS",
+      "EOS",
+      "FRC",
+      "J19",
+      "LTC",
+      "MB2",
+      "PCLB",
+      "PLST",
+      "PRM",
+      "SHM",
+      "SLD",
+      "TMP",
+      "WC98"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2025-07-25",
+       "text": "Any change to a land’s type or abilities gained by a land can affect the types of mana a land can produce."
+      },
+      {
+       "date": "2025-07-25",
+       "text": "Multiple Reflecting Pools won’t help each other produce mana. If you control a Reflecting Pool, and all other lands you control either lack mana abilities or are other Reflecting Pools, you may still activate Reflecting Pool’s ability—it just won’t produce any mana."
+      },
+      {
+       "date": "2025-07-25",
+       "text": "Reflecting Pool’s ability checks the effects of all mana-producing abilities of lands you control, but it doesn’t check their costs or legality. For example, Spire of Industry says “{T}, Pay 1 life: Add one mana of any color. Activate only if you control an artifact.” If you control Spire of Industry and Reflecting Pool, you can tap Reflecting Pool for any color of mana. It doesn’t matter whether you control an artifact, whether you can pay 1 life, or whether Spire of Industry is untapped."
+      },
+      {
+       "date": "2025-07-25",
+       "text": "Reflecting Pool’s ability doesn’t care about any restrictions or riders your lands put on the mana they produce, such as those of Plaza of Heroes or Power Depot. It just produces one mana of the appropriate type, with no restrictions or riders."
+      },
+      {
+       "date": "2025-07-25",
+       "text": "The types of mana are white, blue, black, red, green, and colorless."
+      }
+     ],
+     "scryfall_oracle_id": "67f43ac6-2a58-4b53-b5d7-0330e2a252e2",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Reflecting Pool",
+    "oracle_id": "67f43ac6-2a58-4b53-b5d7-0330e2a252e2",
+    "oracle_text": "{T}: Add one mana of any type that a land you control could produce.",
+    "produced_mana": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
    }
   },
   "Reflections of Littjara": {
@@ -1153096,6 +1156239,188 @@
     "type_line": "Enchantment"
    }
   },
+  "Shimmering Grotto": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{1}, {T}: Add one mana of any color.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "604d6756-8839-4753-a178-ef42da96dbb5",
+       "7fd26b14-a920-4b82-91b8-8de0e7d03f6e",
+       "86841a67-0536-47ac-8b69-16e04694ac1f",
+       "89a6aae2-f892-4f62-8333-970257ec301b",
+       "a48e7a7a-574f-4850-9697-8cb276a5812c",
+       "b5e85acc-ed12-4036-8193-739721c3e178",
+       "e03f2594-c6e8-4758-86b4-885d1dba3a91"
+      ]
+     },
+     "name": "Shimmering Grotto",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color.",
+     "power": null,
+     "printings": [
+      "CN2",
+      "IMA",
+      "ISD",
+      "LRW",
+      "M14",
+      "MM3",
+      "PC2",
+      "PCA"
+     ],
+     "rarities": [
+      "common",
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "bae49475-fe01-400b-8959-f0dde959577c",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Shimmering Grotto",
+    "oracle_id": "bae49475-fe01-400b-8959-f0dde959577c",
+    "oracle_text": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Shipwreck Sifters": {
    "phase_records": [
     {
@@ -1200642,6 +1203967,194 @@
     "type_line": "Sorcery"
    }
   },
+  "Spectral Procession": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Create three 1/1 white Spirit creature tokens with flying.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "White"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 3
+        },
+        "enters_attacking": false,
+        "keywords": [
+         "Flying"
+        ],
+        "name": "Spirit",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Spirit"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "TwoWhite",
+       "TwoWhite",
+       "TwoWhite"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "3b3ea474-8c13-5cf0-80de-328b45661723",
+       "4e0e7748-abc8-5a7b-ab2f-483c152fa372",
+       "6c158ebb-95bb-597f-a039-c9534c6e078e",
+       "a701f095-a434-5605-83b7-b5865f074343",
+       "a86a71b8-5cf1-5e5c-bd54-c78752372371",
+       "c94a7b9a-270f-5e20-9830-d60600df3c89"
+      ],
+      "source_printing_ids": [
+       "5e1ae45c-ac55-468d-8e27-e72b5954ce94",
+       "5e26bd0c-5ec7-4653-8e63-747157c20af1",
+       "74e91e61-f1e8-4028-9bcd-c1ea25694d20",
+       "9964629e-d79e-46e4-b3fd-e7d1759cbc60",
+       "9ac8b456-4a5e-4255-ab5b-694e83a2bbaa",
+       "fbafbfe0-50c0-46a3-8a47-188857e3cb42"
+      ]
+     },
+     "name": "Spectral Procession",
+     "non_ability_text": null,
+     "oracle_text": "Create three 1/1 white Spirit creature tokens with flying.",
+     "power": null,
+     "printings": [
+      "C14",
+      "DDK",
+      "MD1",
+      "MM2",
+      "PLST",
+      "SHM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2008-05-01",
+       "text": "A card with a monocolored hybrid mana symbol in its mana cost is each of the colors that appears in its mana cost, regardless of what mana was spent to cast it. Thus, Spectral Procession is white even if you spend six blue mana to cast it."
+      },
+      {
+       "date": "2008-05-01",
+       "text": "A card with monocolored hybrid mana symbols in its mana cost has a mana value equal to the highest possible cost it could be cast for. Its mana value never changes. Thus, Spectral Procession has a mana value of 6, even if you spend {W}{W}{W} to cast it."
+      },
+      {
+       "date": "2008-05-01",
+       "text": "If a cost includes more than one monocolored hybrid mana symbol, you can choose a different way to pay for each symbol. For example, you can pay for Spectral Procession by spending {W}{W}{W}, {2}{W}{W}, {4}{W}, or {6}."
+      },
+      {
+       "date": "2008-05-01",
+       "text": "If an effect reduces the cost to cast a spell by an amount of generic mana, it applies to a monocolored hybrid spell only if you've chosen a method of paying for it that includes generic mana."
+      }
+     ],
+     "scryfall_oracle_id": "376271a6-80f0-47a6-990a-5ec5517aae42",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "7ebb3b03-943e-4b5a-be04-f59316b81333",
+      "name": "Spirit",
+      "oracle_id": "dc4e2134-f0c2-49aa-9ea3-ebf83af1445c",
+      "type_line": "Token Creature — Spirit"
+     }
+    ],
+    "arena_available": false,
+    "cmc": 6.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2/W}{2/W}{2/W}",
+    "name": "Spectral Procession",
+    "oracle_id": "376271a6-80f0-47a6-990a-5ec5517aae42",
+    "oracle_text": "Create three 1/1 white Spirit creature tokens with flying.",
+    "type_line": "Sorcery"
+   }
+  },
   "Spectral Shield": {
    "phase_records": [
     {
@@ -1207186,6 +1210699,233 @@
     "oracle_text": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {R}.\n{R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn.",
     "produced_mana": [
      "R"
+    ],
+    "type_line": "Land"
+   }
+  },
+  "Spire of Industry": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "data": {
+          "condition": {
+           "comparator": "GE",
+           "lhs": {
+            "qty": {
+             "filter": {
+              "controller": "You",
+              "properties": [
+               {
+                "type": "InZone",
+                "zone": "Battlefield"
+               }
+              ],
+              "type": "Typed",
+              "type_filters": [
+               "Artifact"
+              ]
+             },
+             "type": "ObjectCount"
+            },
+            "type": "Ref"
+           },
+           "rhs": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "type": "QuantityComparison"
+          }
+         },
+         "type": "RequiresCondition"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "type": "Tap"
+         },
+         {
+          "amount": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "PayLife"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{T}, Pay 1 life: Add one mana of any color. Activate only if you control an artifact.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0cab6984-8d22-4bed-a42e-0f4604798787",
+       "0e60a0b4-357b-4221-baff-afcda079422c",
+       "10b8e3a0-2a3e-401a-80a1-a3c8744f0c28",
+       "279ab812-7f19-40e5-be14-ef52dea233f3",
+       "35e9ec06-a848-4230-84a2-19cb8034e0f0",
+       "47b550aa-5304-491e-b486-58a6258986b7",
+       "50e62a9d-67db-4ffa-ab08-3305e52f9362",
+       "60057719-f597-4f2e-a75c-663f98a08573",
+       "8331724d-6fab-454a-b06c-b06e499fa552",
+       "90b845fd-5b22-4196-9cba-00c7e1b44509",
+       "9a9c0fdc-bb8d-4f4e-ba21-2af28d08873d",
+       "a24ebddf-2f59-488c-b56b-9486b9e4fe38",
+       "a92516e8-9e52-4fa8-8c22-9191ec5b155e",
+       "cdda2ce8-23d1-4814-8e81-d6cf40f75a13",
+       "db4f8604-4c00-4efa-819f-f643a78e4119"
+      ]
+     },
+     "name": "Spire of Industry",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color. Activate only if you control an artifact.",
+     "power": null,
+     "printings": [
+      "AER",
+      "BRC",
+      "DRC",
+      "EOC",
+      "FIC",
+      "KLR",
+      "MKC",
+      "MOC",
+      "NEC",
+      "PAER",
+      "PIP",
+      "TRC"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "55a519b4-61cb-448a-875b-4d6dbe00580f",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Spire of Industry",
+    "oracle_id": "55a519b4-61cb-448a-875b-4d6dbe00580f",
+    "oracle_text": "{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color. Activate only if you control an artifact.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
     ],
     "type_line": "Land"
    }
@@ -1238948,6 +1242688,293 @@
     "type_line": "Artifact — Equipment"
    }
   },
+  "Sunken Hollow": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Blue"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [
+       "Island",
+       "Swamp"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "05c1fd3e-e899-4d66-8ad1-fdfbcdd70e8b",
+       "0cda97ff-ddf3-4fe4-af23-6b0eb20a153a",
+       "0dd1726f-b899-491a-8b0e-8e3d25f17d3d",
+       "0fb2782e-6fe9-4383-9ba4-02d21b7cb4d7",
+       "0fb7d469-d01a-4633-b06e-70050a5448bc",
+       "133360b4-b408-417f-a16f-966bc328af4b",
+       "213caef8-d475-452a-973a-ce3c93830f7c",
+       "227746a8-8816-4488-ab3e-20566a42970b",
+       "26b8d839-fb07-4221-8b00-8d3775f52f37",
+       "29982d94-9824-4371-95f6-d5050b1895ce",
+       "3a8eef9b-9b03-42cd-a27a-07021bf0b33f",
+       "3eb96a33-46db-4d84-9a7f-9bb6a19a1a93",
+       "4247c058-7f27-4195-b847-db883a430e6a",
+       "44f3e367-0dff-4cdb-b23a-52aa57fee946",
+       "4622cb98-5a82-4fbf-9a81-d18c56dfea50",
+       "4953d020-2173-448c-a8ec-0611e8262d6a",
+       "57e7f2d7-f2aa-45fd-ad6f-c618edb01018",
+       "5cb4d725-cb54-4617-bbfd-45e2f2d3dec8",
+       "5e708530-7108-4e47-844c-896389be6162",
+       "6a82e6dd-f591-4e71-a1ae-ec24e5b97751",
+       "6d93da43-cc05-4542-b4cb-d27ebcb79012",
+       "719122c5-eeca-4424-8be7-c66baf5083ab",
+       "7ab0a5f2-5260-403d-9522-954efc91e96d",
+       "7c64bef5-67c2-4f8c-bc6d-0528650c5b3a",
+       "7fba5c8e-a364-458c-95fb-3a3999704b43",
+       "8303eb24-2099-4e3a-8999-9bfed19c20eb",
+       "8b195fba-e0e0-4f89-b667-8d54286dd6fe",
+       "9576525b-ab90-4e06-8d70-95dd27eb5588",
+       "9764a8bc-94ff-448f-aed6-2eca21fc0418",
+       "a6059203-633c-4a2e-b192-5078c293adc9",
+       "af0eb74d-c203-42ea-a24f-c70429b3e4c3",
+       "bba559bc-dcbf-41a1-b5c0-e1fc850d657b",
+       "cb058da2-150c-435c-ba4b-2c668b588c5a",
+       "d9352f50-1289-4fa9-a595-226dd6ca807c",
+       "dddcc5e9-6f19-4fb5-9d79-a49ad71bf0c4",
+       "ebafcb7f-e66c-4f7d-a7d9-ca4b4c0eee9d",
+       "f9741f03-ef6a-4b95-b83a-5587f9712616"
+      ]
+     },
+     "name": "Sunken Hollow",
+     "non_ability_text": null,
+     "oracle_text": "({T}: Add {U} or {B}.)\nThis land enters tapped unless you control two or more basic lands.",
+     "power": null,
+     "printings": [
+      "40K",
+      "AFC",
+      "BFZ",
+      "BRC",
+      "C19",
+      "C20",
+      "CLB",
+      "CMM",
+      "DMC",
+      "DRC",
+      "EA3",
+      "EXP",
+      "FIC",
+      "LCC",
+      "LTC",
+      "MIC",
+      "MKC",
+      "MOC",
+      "MSC",
+      "NCC",
+      "OTC",
+      "PBFZ",
+      "PIP",
+      "PLST",
+      "PSS1",
+      "SCD",
+      "TDC",
+      "TMC",
+      "TRC",
+      "WHO",
+      "WOC"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [
+      {
+       "condition": {
+        "filter": {
+         "controller": "You",
+         "properties": [
+          {
+           "type": "HasSupertype",
+           "value": "Basic"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Land"
+         ]
+        },
+        "minimum": 2,
+        "type": "UnlessControlsCountMatching"
+       },
+       "description": "~ enters tapped unless you control two or more basic lands.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "scope": {
+          "type": "Single"
+         },
+         "state": {
+          "type": "Tap"
+         },
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "SetTapState"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2015-08-25",
+       "text": "Even though these lands have basic land types, they are not basic lands because \"basic\" doesn't appear on their type line. Notably, controlling two or more of them won't allow others to enter the battlefield untapped."
+      },
+      {
+       "date": "2015-08-25",
+       "text": "However, because these cards have basic land types, effects that specify a basic land type without also specifying that the land be basic can affect them. For example, a spell or ability that reads \"Destroy target Forest\" can target Canopy Vista, while one that reads \"Destroy target basic Forest\" cannot."
+      },
+      {
+       "date": "2015-08-25",
+       "text": "If one of these lands enters the battlefield at the same time as any number of basic lands, those other lands are not counted when determining if this land enters the battlefield tapped or untapped."
+      }
+     ],
+     "scryfall_oracle_id": "cd2c90ac-2b04-461c-92f3-939871b6b6a3",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Sunken Hollow",
+    "oracle_id": "cd2c90ac-2b04-461c-92f3-939871b6b6a3",
+    "oracle_text": "({T}: Add {U} or {B}.)\nThis land enters tapped unless you control two or more basic lands.",
+    "produced_mana": [
+     "B",
+     "U"
+    ],
+    "type_line": "Land — Island Swamp"
+   }
+  },
   "Sunscorched Desert": {
    "phase_records": [
     {
@@ -1254808,6 +1258835,211 @@
     "oracle_id": "6944092f-22c6-4b65-840d-8c1b70883127",
     "oracle_text": "Draw two cards. Then discard a card unless there are five or more mana values among cards in your graveyard.",
     "type_line": "Instant"
+   }
+  },
+  "Tainted Isle": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "data": {
+          "condition": {
+           "comparator": "GE",
+           "lhs": {
+            "qty": {
+             "filter": {
+              "controller": "You",
+              "properties": [
+               {
+                "type": "InZone",
+                "zone": "Battlefield"
+               }
+              ],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Swamp"
+               }
+              ]
+             },
+             "type": "ObjectCount"
+            },
+            "type": "Ref"
+           },
+           "rhs": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "type": "QuantityComparison"
+          }
+         },
+         "type": "RequiresCondition"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {U} or {B}. Activate only if you control a Swamp.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "Blue",
+          "Black"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1f94ddd6-e957-4eb2-96e3-56db87aba066",
+       "4e376192-6dd2-4af0-b129-3751c8e3a8bf",
+       "70e8e7e2-e9ea-4358-805e-c5110c8d8443",
+       "73b1af7c-8d79-4a41-9948-c347f83c49d5",
+       "867c8386-c317-4131-83d1-a8bdfb746380",
+       "96cc20d1-c3be-4630-b860-49b9fdb6f6c4",
+       "ae995c11-d4f1-4d55-b5ef-9bde0a5b247c",
+       "b462e121-015c-49c4-838a-ab788f213322",
+       "c4a3bcf6-4495-4b12-940a-f7703d8646d3"
+      ]
+     },
+     "name": "Tainted Isle",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{T}: Add {U} or {B}. Activate only if you control a Swamp.",
+     "power": null,
+     "printings": [
+      "CLB",
+      "DSC",
+      "MIC",
+      "MKC",
+      "PC2",
+      "PCA",
+      "PIP",
+      "TOR",
+      "WOC"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "0222414f-98b5-458a-a0fd-831a66cd8b07",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Tainted Isle",
+    "oracle_id": "0222414f-98b5-458a-a0fd-831a66cd8b07",
+    "oracle_text": "{T}: Add {C}.\n{T}: Add {U} or {B}. Activate only if you control a Swamp.",
+    "produced_mana": [
+     "B",
+     "C",
+     "U"
+    ],
+    "type_line": "Land"
    }
   },
   "Tainted Pact": {
@@ -1276809,6 +1281041,300 @@
     "oracle_id": "a5ce8125-da02-48b0-83cd-871c934352b0",
     "oracle_text": "All lands have indestructible.",
     "type_line": "Enchantment"
+   }
+  },
+  "Terramorphic Expanse": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{T}, Sacrifice ~: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "filter": {
+         "controller": null,
+         "properties": [
+          {
+           "type": "HasSupertype",
+           "value": "Basic"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Land"
+         ]
+        },
+        "reveal": false,
+        "type": "SearchLibrary"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Battlefield",
+         "enter_tapped": true,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Library",
+         "owner_library": false,
+         "target": {
+          "type": "Any"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "08ac4e43-4e16-46a2-96f5-58d5550984c4",
+       "0bea079a-a972-4988-a561-9783b2515166",
+       "0f8553b9-8919-44f8-9e1e-6a558e41f194",
+       "11e9827d-c548-4c9c-a725-ae7d4b959171",
+       "19b72af8-9bb9-4542-9115-09c27ad6e7ad",
+       "21bb96d8-483c-4fde-97ea-08be9570c289",
+       "28c2c62c-3767-42b1-bdb7-e8769fe6d543",
+       "3b8b3d63-db84-4aa0-a529-f3c128fae964",
+       "537f1fa1-1ae6-4ec1-ba87-4d64f9d3b12b",
+       "548805de-3e2e-4f1f-aafc-d89fddf8288a",
+       "58ebd718-982d-4370-b4af-ef49b978d97d",
+       "5adceb34-78c7-40dd-af31-6fb282d577ca",
+       "61902bad-c322-406d-aa4d-039efd4aa84f",
+       "637ab0de-6691-4a45-95ac-9b75721c6c5a",
+       "660d83ac-e159-4f5e-936c-51ee19fed53c",
+       "66639e5d-8a74-4d58-a77d-0bb9d6d62bb1",
+       "67161521-aae6-4017-abf8-46f3a41b59bc",
+       "6858542c-b8f9-449b-b7da-65c96a67636a",
+       "6b92b751-6162-4293-953b-ec7190309a6a",
+       "6c156c30-d681-4b3b-bcf9-3a1e85a8c7a1",
+       "7102269a-e0d1-42a0-aa9d-fdd53b5aaebe",
+       "719704eb-04b2-4e2f-9954-50f77dd9bf08",
+       "74d8849c-fe0d-4749-9165-a22f8643888a",
+       "79a391dd-8eee-4996-b31e-2bf01ec23f63",
+       "7d2fad3e-dbcd-4aa6-a2f5-8be673fd01ba",
+       "80d3fa52-93ee-40a8-a4ce-41b91ff20eb8",
+       "80e9c309-5903-49ac-869f-9f3c7aa827fd",
+       "84a12498-9c44-4178-a8fc-54d20014ba7a",
+       "85d416ad-5715-4795-9c28-5e385bd70062",
+       "8b98de91-7fa3-4a9c-805b-5f573009c2b0",
+       "8cd4a965-2f3b-46a4-8e7d-5604877c885d",
+       "90b79a1a-b627-42ec-8ddb-c43d9765cf85",
+       "9107cd73-9d0b-44b2-b47e-4f20c6c505bc",
+       "9a4c5629-fadd-42b9-850f-9f8586a2ca50",
+       "9acbdb64-fa26-4c77-b513-33e44ac86e20",
+       "9b8d7221-b8a8-438e-9ba1-5aa94eeefb84",
+       "9c418bac-c1d1-4fbf-aaca-7bc36b3913c4",
+       "9e612d81-f388-42c3-b5d5-7bcaf46ace47",
+       "9f045684-345f-4e76-a19c-4a66e8279844",
+       "9ff6e014-4811-44df-a7f8-a667a4a01f4f",
+       "a04f0013-097c-46ec-9424-d5f417e6a9cf",
+       "a3712152-b6a8-462b-91c3-9d8b9179871f",
+       "a81f924b-0527-4311-8120-9bfff71524f6",
+       "b0af384a-6421-43f6-a6ed-166022912a36",
+       "b379c8f1-817c-4f18-8f58-45c40504433e",
+       "b8a117c0-6c57-41ed-b3a9-ec6724cc336a",
+       "ba2564ec-f092-45d6-a519-6f18dbcdaee6",
+       "c2b7a200-3da0-4714-ae1c-2e4847725416",
+       "c7daa923-6bd9-4315-a483-840021b745dd",
+       "c842d45c-9f15-404f-9cd6-9b68a68fb2e7",
+       "ef995c58-19ea-4f09-b2c3-7bb476058ced",
+       "f8651259-cc23-4089-96f7-d706ab87c8bb",
+       "fa85babf-6764-4cf7-9108-ec15cda6ada5",
+       "fc282cec-c74a-4431-bbbc-e8febe71adf2",
+       "fd097ea2-0a1c-44a0-824b-d5373df513fb"
+      ]
+     },
+     "name": "Terramorphic Expanse",
+     "non_ability_text": null,
+     "oracle_text": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+     "power": null,
+     "printings": [
+      "10E",
+      "40K",
+      "AFC",
+      "ARC",
+      "BLC",
+      "BRC",
+      "C13",
+      "C14",
+      "C15",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "CM2",
+      "CMA",
+      "CMD",
+      "CMM",
+      "CMR",
+      "DDE",
+      "DDH",
+      "DDN",
+      "DMC",
+      "DRC",
+      "DSK",
+      "ECC",
+      "EOC",
+      "H09",
+      "HOP",
+      "J25",
+      "JMP",
+      "LCC",
+      "LTC",
+      "M10",
+      "M11",
+      "M3C",
+      "MMA",
+      "MOC",
+      "MSC",
+      "ONE",
+      "OTC",
+      "PC2",
+      "PCA",
+      "PIP",
+      "PLST",
+      "PRM",
+      "PS11",
+      "PSAL",
+      "SLD",
+      "SOS",
+      "TD0",
+      "TD2",
+      "TDC",
+      "TRC",
+      "TSP",
+      "TSR",
+      "UMA",
+      "WHO",
+      "ZNC"
+     ],
+     "rarities": [
+      "common",
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "1bd3e453-aa21-4ee6-95c2-d6d920ee8e7a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Terramorphic Expanse",
+    "oracle_id": "1bd3e453-aa21-4ee6-95c2-d6d920ee8e7a",
+    "oracle_text": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+    "type_line": "Land"
    }
   },
   "Terrapact Intimidator": {
@@ -1323178,6 +1327704,238 @@
     "name": "Thriving Heath",
     "oracle_id": "d1946630-e224-40db-8f0d-388b09622288",
     "oracle_text": "This land enters tapped. As it enters, choose a color other than white.\n{T}: Add {W} or one mana of the chosen color.",
+    "produced_mana": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
+  "Thriving Isle": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {U} or one mana of the chosen color.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "fixed_alternative": "Blue",
+         "type": "ChosenColor"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "2592bd6b-aea8-4fac-ad52-1801fcc7abe5",
+       "352b106e-46de-4087-9533-a9f4b5536220",
+       "381517fb-1802-4f19-a73e-ce7025b7634d",
+       "3bab3bee-f88f-48e9-91ff-c9e157bbfff3",
+       "3deb238c-cee5-47fb-9e80-4acfcba2537a",
+       "464168e8-e11f-4826-a709-bf1e725ef62b",
+       "47a1ad2a-7e0a-4e1d-9a43-98e76c52cd7a",
+       "48ffa526-85a6-4a1e-a495-b5c5322244d8",
+       "4a67f455-f193-4999-9286-bbccee546fa3",
+       "58a3b5a5-eba0-4b4e-869a-5387ec7dd2b8",
+       "68614de9-2b44-4043-94e9-cbd2249d5f75",
+       "7eb8fd94-2b59-4b05-b4d0-c93497301d19",
+       "90bf15bd-4167-4a66-8729-73af5c65692a",
+       "94f93e5f-dba0-4079-8e6a-dd5d6fe6afa4",
+       "ae11e661-da7e-4df8-9473-f19bbc4ebeae",
+       "af188959-16f3-4482-a110-c22d0863f6c7",
+       "d50646a7-f5a7-4106-b660-98ee4bd4d93b"
+      ]
+     },
+     "name": "Thriving Isle",
+     "non_ability_text": null,
+     "oracle_text": "This land enters tapped. As it enters, choose a color other than blue.\n{T}: Add {U} or one mana of the chosen color.",
+     "power": null,
+     "printings": [
+      "AFC",
+      "BLC",
+      "CLU",
+      "CMM",
+      "DSC",
+      "ECC",
+      "J22",
+      "J25",
+      "JMP",
+      "LCC",
+      "MOC",
+      "MSC",
+      "NCC",
+      "TLE",
+      "TMC",
+      "WHO"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "~ enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "scope": {
+          "type": "Single"
+         },
+         "state": {
+          "type": "Tap"
+         },
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "SetTapState"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      },
+      {
+       "condition": null,
+       "description": "As it enters, choose a color other than blue.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "choice_type": {
+          "Color": {
+           "excluded": [
+            "Blue"
+           ]
+          }
+         },
+         "persist": true,
+         "type": "Choose"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "scryfall_oracle_id": "69fc70b8-b143-4662-ac95-e2743037239d",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Thriving Isle",
+    "oracle_id": "69fc70b8-b143-4662-ac95-e2743037239d",
+    "oracle_text": "This land enters tapped. As it enters, choose a color other than blue.\n{T}: Add {U} or one mana of the chosen color.",
     "produced_mana": [
      "B",
      "G",
@@ -1372145,6 +1376903,224 @@
     "type_line": "Sorcery"
    }
   },
+  "Unclaimed Territory": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "color_options": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "AnyOneColor"
+        },
+        "restrictions": [
+         "ChosenCreatureType"
+        ],
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "053ce80a-1f32-4982-8d23-d1e313e925a4",
+       "0d167949-2fd2-4b85-b2fa-f598b55b4915",
+       "6037414e-8fa6-48df-bcd6-f5be022bf4af",
+       "733581f8-7909-47fb-8bab-cf78b1a660d3",
+       "7f5ad03d-77ae-4e06-96f2-4f03bdfbb226",
+       "951762f1-716c-451c-af0d-c1f6de231a72",
+       "b96a5b3a-ee54-4864-a84c-385a97b8cb7b",
+       "c29e1761-87e6-448d-a901-1a6c5329e195",
+       "d3782952-3839-4a94-95bc-716611d3ece6",
+       "e7bd3aaa-864c-4cbb-bbab-68d87c824e3d",
+       "f983aaba-53c1-4d86-a9c5-30d0856c1e65",
+       "ff765732-6fe3-4594-bff5-6ce47a79f45a"
+      ]
+     },
+     "name": "Unclaimed Territory",
+     "non_ability_text": null,
+     "oracle_text": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type.",
+     "power": null,
+     "printings": [
+      "40K",
+      "C20",
+      "CMM",
+      "ECC",
+      "LCC",
+      "M3C",
+      "MIC",
+      "MSC",
+      "PLST",
+      "PW23",
+      "PXLN",
+      "VOC",
+      "XLN"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "As ~ enters, choose a creature type.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "choice_type": "CreatureType",
+         "persist": true,
+         "type": "Choose"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2018-01-19",
+       "text": "To choose a creature type, you must choose an existing creature type, such as Vampire or Knight. You can't choose multiple creature types, such as \"Vampire Knight.\" Card types such as artifact can't be chosen, nor can subtypes that aren't creature types, such as Jace, Vehicle, or Treasure."
+      }
+     ],
+     "scryfall_oracle_id": "584b15f2-6ae9-413a-8b8d-9244dbea4878",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Unclaimed Territory",
+    "oracle_id": "584b15f2-6ae9-413a-8b8d-9244dbea4878",
+    "oracle_text": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type.",
+    "produced_mana": [
+     "B",
+     "C",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Uncle Iroh": {
    "phase_records": [
     {
@@ -1383853,6 +1388829,162 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Creature — Spirit"
+   }
+  },
+  "Urborg, Tomb of Yawgmoth": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "02e17705-739e-409f-a6fd-7bab22120b22",
+       "19e1224f-82cb-4f41-8739-f880cba61bbb",
+       "4116f1c7-9191-4d92-81ca-54d9ae3c8166",
+       "69c0ade8-3bdc-4cc6-868b-1a5cf9de70ee",
+       "9e1a9e38-6ffc-490f-b0be-23ba4e8204c6",
+       "a9ca5e42-889a-411f-a27c-86eca801eefe",
+       "ab819ad1-36b0-443b-a9fa-2a57665284d2",
+       "cc4be3ef-547e-41bb-855f-9c779f434919",
+       "fa48b15c-7312-4f3f-b7aa-b2ad98234bf1",
+       "ff92804a-0c62-4eb8-bbba-f1ca6f426b6e"
+      ]
+     },
+     "name": "Urborg, Tomb of Yawgmoth",
+     "non_ability_text": null,
+     "oracle_text": "Each land is a Swamp in addition to its other land types.",
+     "power": null,
+     "printings": [
+      "LTC",
+      "M15",
+      "PIO",
+      "PLC",
+      "PLST",
+      "PUMA",
+      "SLZ",
+      "TSR",
+      "UMA",
+      "V12"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-03-19",
+       "text": "If an effect such as that of Magus of the Moon causes Urborg to lose its abilities by setting it to a basic land type not in addition to its other types, it won't turn lands into Swamps, no matter in what order those effects started to apply."
+      },
+      {
+       "date": "2021-03-19",
+       "text": "Land cards not on the battlefield aren't Swamps while Urborg is on the battlefield."
+      },
+      {
+       "date": "2021-03-19",
+       "text": "Urborg's ability causes each land on the battlefield to have the land type Swamp. Any land that's a Swamp has the ability \"{T}: Add {B}.\" Nothing else changes about those lands, including their names, other subtypes, other abilities, and whether they're legendary, basic, or snow."
+      },
+      {
+       "date": "2021-03-19",
+       "text": "Urborg, Tomb of Yawgmoth isn't a Swamp while it's not on the battlefield."
+      }
+     ],
+     "scryfall_oracle_id": "db6174d7-211d-4817-b8e4-8384594c83f9",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": null,
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Land"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Each land is a Swamp in addition to its other land types.",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "subtype": "Swamp",
+         "type": "AddSubtype"
+        }
+       ]
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Urborg, Tomb of Yawgmoth",
+    "oracle_id": "db6174d7-211d-4817-b8e4-8384594c83f9",
+    "oracle_text": "Each land is a Swamp in addition to its other land types.",
+    "produced_mana": [
+     "B"
+    ],
+    "type_line": "Legendary Land"
    }
   },
   "Urdnan, Dromoka Warrior": {
@@ -1435237,6 +1440369,254 @@
     "power": "3",
     "toughness": "2",
     "type_line": "Creature — Frog Soldier"
+   }
+  },
+  "Watery Grave": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Blue"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [
+       "Island",
+       "Swamp"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "057dd01a-65f5-4cb1-995c-27d70b9ec8cf",
+       "139b90cd-8272-457a-be32-1298145345be",
+       "47fde349-010e-4a2e-838e-e924dbeec355",
+       "5525d6a6-e532-4047-9da4-bfae7927fecc",
+       "5b8170dc-6a90-46fc-9989-7575f3d402b5",
+       "67ef01b3-93f7-41e8-834d-9f6768e3b16c",
+       "6ccd8ea5-b8c9-4012-b3a0-dbc2b95538c3",
+       "6e86eb36-f4cc-4a75-b43a-4dee463a3b33",
+       "7d4595f2-9297-40dc-b2dd-7144bbb401f7",
+       "81706879-ec5d-4b17-b4bc-5f7cb37557a5",
+       "8dcc3080-966d-497e-82c9-a7311630abd2",
+       "af6d2e24-9467-4aa6-8841-7716d051edf7",
+       "b248ff3a-e10d-4797-8c04-7f4094608d32",
+       "bef5692f-d3a9-4687-9cd8-1177acfad1f8",
+       "d854480d-a163-422b-a3dc-54dffd7b3eab",
+       "ef7f4762-4283-4368-948b-e60a29e78a0c",
+       "f3721bac-4e1c-438e-b0a2-a557dd530077",
+       "fa84ef4e-44ee-4b34-a454-8a19548ec3cc"
+      ]
+     },
+     "name": "Watery Grave",
+     "non_ability_text": null,
+     "oracle_text": "({T}: Add {U} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+     "power": null,
+     "printings": [
+      "CLU",
+      "EOE",
+      "EXP",
+      "GRN",
+      "GTC",
+      "PEOE",
+      "PGRN",
+      "PRM",
+      "RAV",
+      "RVR",
+      "SLD",
+      "TRK",
+      "UNF"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "As ~ enters, you may pay 2 life. If you don't, it enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": null,
+       "mode": {
+        "cost": {
+         "amount": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "type": "PayLife"
+        },
+        "decline": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "scope": {
+           "type": "Single"
+          },
+          "state": {
+           "type": "Tap"
+          },
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "SetTapState"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "type": "MayCost"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2018-10-05",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2018-10-05",
+       "text": "Unlike most dual lands, this land has two basic land types. It's not basic, so cards such as District Guide can't find it, but it does have the appropriate land types for effects such as that of Drowned Catacomb (from the Ixalan set)."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "This land has two basic land types. It's not basic, so cards such as Final Frontier can't find it, but it does have the appropriate land types for effects such as that of Kishla Village (from the Tarkir: Dragonstorm release)."
+      }
+     ],
+     "scryfall_oracle_id": "fc9ec820-4245-4a96-b009-5308a818ca58",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Watery Grave",
+    "oracle_id": "fc9ec820-4245-4a96-b009-5308a818ca58",
+    "oracle_text": "({T}: Add {U} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+    "produced_mana": [
+     "B",
+     "U"
+    ],
+    "type_line": "Land — Island Swamp"
    }
   },
   "Wave Goodbye": {

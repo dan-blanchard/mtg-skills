@@ -17,12 +17,23 @@ that makes a colour the deck would otherwise lack, or any land when the count is
 at the band floor (every swap here keeps the count: one land out, one in).
 
 Adds: untapped lands in the deck's identity that make a colour the cut made and
-the deck needs, ranked by colour coverage (two needed colours over one), then
-play-rate, then price — at most ``LAND_BUDGET_SHARE`` of the budget in all and
-``LAND_PRICE_SHARE`` times the even share per land, so pain, check, Pathway, bond
-and slow lands qualify everywhere and shocks, fetches and true duals only on a
-large budget. Each swap counts against the tune's max-swaps, as the guides count
-them.
+the deck needs (:func:`land_colours`), ranked by colour coverage (two needed
+colours over one), then the fewest colours beyond the needed ones, then play-rate,
+then price — at most ``LAND_BUDGET_SHARE`` of the budget in all and
+``LAND_PRICE_SHARE`` times the even share per land; a land the purse can't pay
+for is not offered, whatever it is. With no budget there is no cap.
+
+A fetch land is a candidate by what it can FIND in this deck
+(``card_classify.fetch_finds``, the colour-screw measure's read): Polluted Delta
+makes blue and black where the deck runs an Island and a Swamp (or a Watery
+Grave), and whatever else the lands with those types make; a basic search
+(Prismatic Vista) the colours of the deck's basics. Only a colour found in a land
+that can enter untapped by it, for no mana, counts: Evolving Wilds, Terramorphic
+Expanse, the Panoramas and Fabled Passage put the land onto the battlefield tapped,
+so they are tapped lands here and never an add (Fabled Passage untaps it only once
+you control four lands, so on the turns a tapped land costs a play it is one), and
+Field of Ruin's search asks {2}. A fetch that finds no colour the deck needs is not
+offered.
 """
 
 from __future__ import annotations
@@ -30,15 +41,16 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
-from mtg_utils._card_ir.crosswalk.reads import (
-    _present,
-    mana_restrictions,
-    mana_spell_type_restriction,
-    produced_colors,
-    tag_of,
-)
 from mtg_utils._card_ir.trees import trees_for
-from mtg_utils.card_classify import extract_price, is_basic_land, is_land
+from mtg_utils.card_classify import (
+    DeckLands,
+    enters_tapped_unconditionally,
+    extract_price,
+    fetch_finds,
+    is_basic_land,
+    is_land,
+    own_land_colors,
+)
 from mtg_utils.card_search import edhrec_popularity
 
 #: The most of the budget the mana base may take in one tune.
@@ -61,28 +73,6 @@ _COLOR_FOR_BASIC = {
     "Mountain": "R",
     "Forest": "G",
 }
-
-
-def enters_tapped_unconditionally(record: dict) -> bool:
-    """A land whose trees hold a ``tap_untap`` replacement with no condition and
-    no choice ("~ enters tapped." — Guildgates, Thriving lands, the tapped duals;
-    not Glacial Fortress's "unless", not Hallowed Fountain's "you may pay 2
-    life", which parse with a condition or without the tap effect)."""
-    if not is_land(record):
-        return False
-    for tree in trees_for(dict(record)):
-        for unit in tree.units:
-            if unit.origin != "replacement":
-                continue
-            if not any(c.concept == "tap_untap" for c in unit.effects):
-                continue
-            node = unit.node
-            if _present(getattr(node, "condition", None)):
-                continue
-            if getattr(node, "optional", False):
-                continue
-            return True
-    return False
 
 
 def mana_only(record: dict) -> bool:
@@ -131,48 +121,32 @@ def produced(record: Mapping) -> frozenset[str]:
 _ALL_COLOURS = frozenset("WUBRG")
 
 
-def _costs_mana(cost: object) -> bool:
-    """Whether an activation cost includes mana (a ``Mana`` cost, or a
-    ``Composite`` with one: Aysen Abbey's "{1}, {T}: Add {W}")."""
-    tag = tag_of(cost)
-    if tag == "Mana":
-        return True
-    if tag == "Composite":
-        return any(
-            tag_of(part) == "Mana" for part in (getattr(cost, "costs", None) or ())
-        )
-    return False
+#: The deck a candidate is read against when the caller has none: a
+#: commander-identity land then makes every colour, as the pass always read it.
+_NO_DECK = DeckLands((), identity=_ALL_COLOURS)
 
 
-def unrestricted_colours(record: dict) -> frozenset[str]:
-    """The colours the land makes with a plain ``{T}`` and no strings: no spend
-    restriction (Unclaimed Territory's creature type, Plaza of Heroes' legendary
-    spells), no activation condition (Spire of Industry's artifact), no mana in
-    the activation cost (Three Tree City's {2}). A Guildgate, a pain land, City
-    of Brass and Reflecting Pool keep theirs; a land with only strings makes
-    none for the mana base's purpose."""
-    out: set[str] = set()
-    for tree in trees_for(dict(record)):
-        for unit in tree.units:
-            if unit.origin != "ability":
-                continue
-            node = unit.node
-            if _present(getattr(node, "activation_restrictions", None)):
-                continue
-            if _costs_mana(getattr(node, "cost", None)):
-                continue
-            for c in unit.effects:
-                if c.concept != "ramp":
-                    continue
-                if mana_restrictions(c.node) or mana_spell_type_restriction(c.node):
-                    continue
-                got = produced_colors(c.node)
-                out.update(
-                    _ALL_COLOURS
-                    if got == "any"
-                    else (x for x in got if x in _ALL_COLOURS)
-                )
-    return frozenset(out)
+def land_colours(record: dict, deck: DeckLands | None = None) -> frozenset[str]:
+    """The colours a candidate land gives the deck untapped, by the reads the
+    colour-screw measure and the audit use, narrowed to a land that makes the
+    colour on its own (``card_classify.own_land_colors(strict=True)``: basic land
+    types, mana abilities with no mana in their cost and no condition but a land
+    type the deck runs — a Verge, a Tainted land —, a colour it gives every land;
+    not a filter such as Three Tree City or Opal Palace, nor Spire of Industry's
+    artifact condition; spend-restricted mana is not among them — Unclaimed
+    Territory's creature type, Plaza of Heroes' legendary spells, Maelstrom of
+    the Spirit Dragon's Dragons),
+    and the colours its land search finds there in a land that can enter
+    untapped by it, shared with the deck's other fetches (``card_classify
+    .fetch_finds``'s ``untapped_colors``). A colour a fetch finds only in a
+    tapped land (Polluted Delta's green from a Haunted Mire) is not one of them.
+    With no deck, a commander-identity land makes every colour."""
+    deck = deck if deck is not None else _NO_DECK
+    out = own_land_colors(dict(record), deck, strict=True) & _ALL_COLOURS
+    found = fetch_finds(dict(record), deck)
+    if found is not None:
+        out |= found.untapped_colors & _ALL_COLOURS
+    return out
 
 
 @dataclass(frozen=True)
@@ -197,7 +171,10 @@ def land_plan(
     it) and must stay. A land making a colour the deck would otherwise lack
     stays: its replacement must make every colour it made that the deck needs,
     so no cut loses a colour."""
-    demand = {c: float(p) for c, p in (audit.get("pip_demand_pct") or {}).items() if p}
+    # ``pip_demand_pct`` is a percentage (``mana_audit``): the demand is its share.
+    demand = {
+        c: float(p) / 100.0 for c, p in (audit.get("pip_demand_pct") or {}).items() if p
+    }
     needed = frozenset(demand)
     production: dict[str, int] = dict(audit.get("land_color_production") or {})
     land_count = int(audit.get("land_count") or len(land_records))
@@ -252,10 +229,13 @@ def land_candidates(
     *,
     needed: Collection[str],
     exclude: Collection[str],
+    deck: DeckLands | None = None,
 ) -> list[dict]:
     """The untapped nonbasic lands of ``pool`` (the identity's lands, in the
     search's play-rate order) making at least one needed colour, best first:
-    the most needed colours covered, then play-rate, then price."""
+    the most needed colours covered, then the fewest colours beyond them, then
+    play-rate, then price. A land's colours are :func:`land_colours` (with
+    ``deck``, a fetch land's are what it finds there, untapped)."""
     wanted = frozenset(needed)
     out = []
     for card in pool:
@@ -263,7 +243,8 @@ def land_candidates(
             continue
         if enters_tapped_unconditionally(card) or bounces_or_sacrifices(card):
             continue
-        colours = unrestricted_colours(card) & wanted
+        made = land_colours(card, deck)
+        colours = made & wanted
         if not colours:
             continue
         # Coverage counts the colours the deck needs; among lands covering as
@@ -271,7 +252,7 @@ def land_candidates(
         # dual over City of Brass in a Golgari deck: the guides add the pair's
         # dual, not a rainbow land with a drawback), then play-rate, then price.
         coverage = min(len(colours), len(wanted))
-        extra = len(unrestricted_colours(card) - wanted)
+        extra = len(made - wanted)
         out.append(
             (
                 -coverage,
@@ -292,11 +273,12 @@ def pick_add(
     used: Collection[str],
     price_cap: float,
     affordable: Callable[[dict], float | None],
+    deck: DeckLands | None = None,
 ) -> tuple[dict, float] | None:
-    """The first candidate making every colour in ``must``, not yet used, whose
-    cost the purse allows under ``price_cap``."""
+    """The first candidate making every colour in ``must`` (:func:`land_colours`),
+    not yet used, whose cost the purse allows under ``price_cap``."""
     for card in candidates:
-        if card.get("name") in used or not must <= unrestricted_colours(card):
+        if card.get("name") in used or not must <= land_colours(card, deck):
             continue
         cost = affordable(card)
         if cost is None or cost > price_cap:

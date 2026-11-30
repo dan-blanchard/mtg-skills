@@ -7804,6 +7804,29 @@ class LandSearch(NamedTuple):
     #: Realms): ``count`` then holds :func:`search_count`'s reading of 1, which
     #: the land-count callers (the goldfish fetch, the ramp job read) keep.
     counted: bool = False
+    #: Every land it can find must be basic (CR 205.4c: a land with the
+    #: supertype "basic"): Bant Panorama's "basic Forest, Plains, or Island
+    #: card", Evolving Wilds' "basic land card" — never Polluted Delta's
+    #: "Island or Swamp card", which finds a nonbasic land with either type.
+    basic: bool = False
+
+
+def _finds_only_basic(filt: object) -> bool:
+    """Whether every land a ``SearchLibrary`` filter can find has the basic
+    supertype: a ``Typed`` arm with ``HasSupertype Basic``; an ``Or`` when every
+    arm that can find a land does; an ``And`` when one arm does."""
+    t = tag_of(filt)
+    if t in ("Or", "And"):
+        arms = [
+            x
+            for x in (getattr(filt, "filters", None) or ())
+            if land_search_colors(x) is not None
+        ]
+        if not arms:
+            return False
+        test = all if t == "Or" else any
+        return test(_finds_only_basic(x) for x in arms)
+    return _has_basic_supertype(filt)
 
 
 def self_searches(unit: AbilityUnit) -> list[TypedMirrorNode]:
@@ -7969,6 +7992,9 @@ def unit_land_search(unit: AbilityUnit) -> LandSearch | None:
         on_self_etb=is_self_enters_trigger(unit),
         cycling=_is_cycling_search(unit),
         counted=search_count_is_counted(found[0][0]),
+        basic=all(
+            _finds_only_basic(getattr(node, "filter", None)) for node, _c in found
+        ),
     )
 
 

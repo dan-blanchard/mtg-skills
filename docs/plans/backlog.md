@@ -28,6 +28,27 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
   lane next); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
+- **The colour-screw measure and fetch lands in the land pass (E22, 2026-11-30;
+  `~/mtg/tuner-work/cause-graph/e22-colour-screw.md`), built and reviewed, waiting on Dan:**
+  `_analysis.colour_screw.FIXING_LINE` (candidates 0.12 and 0.15 from limited's measured win
+  rates, `FIXING_LINE_CANDIDATES`; the value in code is a placeholder; Commander's own line is
+  not measured); `NONLAND_CAST_SHARE` (0.8, stated); Fabled Passage read as a tapped land in the
+  land pass; whether the pass should rank adds by the drop in the deck's colour screw. Stated
+  readings to rule on: an "Activate only if you control a [type]" holds when the deck runs the
+  type; a chosen colour (a Thriving land, Utopia Sprawl) is the deck's most-demanded other
+  colour; Exotic Orchard any colour; Bloom Tender and Plaza of Heroes the colours of the deck's
+  (legendary) permanents; a filter (Prophetic Prism) a source of its colours; the fetches' shared
+  supply pooled over all of them. Limits kept: snow pips, alternative costs, mulligans, Treasures,
+  tapped lands (tempo, not colour). Delete this entry when Dan rules.
+  - **Reads still approximate (E22's second review, 2026-11-30).** A condition other than a
+    land type is read as holding: Mirrex's any colour only the turn it enters, Spire of
+    Industry's with no artifact. The land pass's own-colour read misses non-mana costs and some
+    restrictions: Lazotep Quarry, Survivors' Encampment and Holdout Settlement need a creature
+    tapped or sacrificed; Corrupted Crossroads' mana is for devoid spells only (phase parks the
+    restriction as an `Unimplemented` residue, so no typed read sees it; Gemstone Caverns' luck
+    counter is fixed, read through `effect_conditional`). Single cards: Deathrite Shaman needs a
+    land card in a graveyard; Lotus Cobra is a source on each land drop, read as none; Calciform
+    Pools needs stored counters.
 - **The impact block's next pieces, in the order Dan set** (third grilling, 2026-11-28;
   done so far: impact-ordered death, sacrifice and leaves pages, the removal row in
   Commander, a commander's toughness statics, the Competitive Brawl slot rule, how

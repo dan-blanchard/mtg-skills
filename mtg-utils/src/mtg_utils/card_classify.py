@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cached_property
 from typing import NamedTuple
 
 from mtg_utils._card_ir.crosswalk import (
@@ -11,6 +13,22 @@ from mtg_utils._card_ir.crosswalk import (
     land_searches,
     mana_colors,
     normalised_keyword_name,
+)
+from mtg_utils._card_ir.crosswalk.reads import (
+    LandSearch,
+    TypedMirrorNode,
+    _present,
+    ability_cost,
+    effect_conditional,
+    filter_subtypes,
+    iter_typed_nodes,
+    list_field,
+    mana_restriction_kinds,
+    mana_spell_types,
+    produced_colors,
+    tag_of,
+    unit_land_search,
+    unit_own_mana,
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._name_index import NameIndex, build_name_index
@@ -532,9 +550,15 @@ def _taps_for_mana(card: dict) -> bool:
     )
 
 
-def color_sources(card: dict) -> set[str]:
+def color_sources(card: dict, deck: DeckLands | None = None) -> set[str]:
     """Which colours of mana a card can produce: ``{"any"}``, a set of colour letters,
     ``{"C"}`` for colorless only, or empty.
+
+    With ``deck`` (a caller that has the deck in hand: the mana audit) the answer is
+    :func:`mana_source`'s for that deck, any-use and restricted mana together: a
+    basic land search makes only the colours of the deck's own basics, a typed one
+    those of the deck's lands with its types, and a commander-identity source the
+    identity. ``{"any"}`` then means all five.
 
     Read off phase's trees: the card's own ``Mana`` effects
     (``crosswalk.mana_colors`` — Arcane Sanctum's {W}, {U}, or {B} is all three;
@@ -547,6 +571,22 @@ def color_sources(card: dict) -> set[str]:
     balance doesn't — and a landcycling card's search puts the land into hand (CR
     702.29e), so it adds no colour. A card phase has no trees for reads its type
     line only."""
+    if deck is not None:
+        source = mana_source(card, deck)
+        if source is None:
+            # No source for the measure (a ritual's one-shot mana: Culling
+            # Ritual; a trigger's: Omnath, Locus of the Void): the card's own
+            # colours, as the balance always read them.
+            return color_sources(card)
+        made = set(source.colors)
+        for restricted in source.restricted:
+            made |= restricted.colors
+        if made >= _WUBRG:
+            return {"any"}
+        if made == {"C"}:
+            return {"C"}
+        made.discard("C")
+        return made
     colors = _face_basic_land_colors(card)
     for tree in trees_for(card):
         produced = mana_colors(tree)
@@ -640,6 +680,695 @@ def land_fetch_profile(
         on_etb=primary.on_self_etb,
         count=primary.count,
     )
+
+
+_WUBRG = frozenset("WUBRG")
+_COLOR_LETTERS = "WUBRG"
+
+
+def _front_permanent(card: Mapping) -> bool:
+    """Whether a card is a permanent card (its front face is no instant or sorcery)."""
+    line = classifying_type_line(dict(card)).split(" // ")[0]
+    return not ("Instant" in line or "Sorcery" in line)
+
+
+def _granted_land_types(card: dict) -> frozenset[str]:
+    """The basic land types a card's own static ability gives every land (or
+    every land you control): Urborg, Tomb of Yawgmoth's Swamp, Yavimaya's
+    Forest, Prismatic Omen's five (CR 305.7: a land that gains a basic land type
+    keeps its own and gains the type's mana ability)."""
+    out: set[str] = set()
+    for sdef in _land_statics(card):
+        for mod in list_field(sdef, "modifications"):
+            tag = tag_of(mod)
+            if tag == "AddSubtype":
+                sub = getattr(mod, "subtype", None)
+                if sub in BASIC_LAND_TYPE_COLORS:
+                    out.add(sub)
+            elif tag == "AddAllBasicLandTypes":
+                out.update(BASIC_LAND_TYPE_COLORS)
+    return frozenset(out)
+
+
+def _land_statics(card: dict) -> Iterable[object]:
+    """The card's static abilities that affect every land, or every land you
+    control (an ``affected`` of plain lands: no other property or type)."""
+    for tree in trees_for(card):
+        for unit in tree.units:
+            if unit.origin != "static":
+                continue
+            for sdef in unit.static_defs():
+                aff = getattr(sdef, "affected", None)
+                if tag_of(aff) != "Typed":
+                    continue
+                if getattr(aff, "controller", None) not in (None, "You"):
+                    continue
+                if list_field(aff, "properties"):
+                    continue
+                if list(getattr(aff, "type_filters", None) or ()) != ["Land"]:
+                    continue
+                yield sdef
+
+
+@dataclass(frozen=True)
+class DeckLands:
+    """What a mana source makes depends on the deck it is in: the lands a land
+    search can find (CR 701.23a: a search finds a card in that zone matching the
+    description), the commander's colour identity a Command Tower or an Arcane
+    Signet adds (CR 903.4f: with no commander that part of the ability does
+    nothing), the permanents whose colours a Bloom Tender counts, and which
+    colour a land that chooses one as it enters is given. ``identity`` is
+    ``None`` for a deck with no commander. ``demand`` is the deck's colours, the
+    most pips first; ``copies`` the copies of each card the deck holds."""
+
+    lands: tuple[dict, ...]
+    identity: frozenset[str] | None = None
+    permanents: tuple[dict, ...] = ()
+    demand: tuple[str, ...] = ()
+    copies: tuple[tuple[str, int], ...] = ()
+    #: A land read as a candidate add (:meth:`with_land`): its search is served
+    #: after the deck's own fetches.
+    candidate: str = ""
+
+    @classmethod
+    def of(
+        cls,
+        records: Iterable[Mapping],
+        identity: Iterable[str] | None = None,
+        *,
+        quantities: Mapping[str, int] | None = None,
+    ) -> DeckLands:
+        """The deck read from its records (any order; a repeated record is a
+        copy, unless ``quantities`` gives each name's copies) and its
+        commander's colour identity (``None`` without a commander)."""
+        lands: dict[str, dict] = {}
+        permanents: dict[str, dict] = {}
+        nonland: dict[str, dict] = {}
+        counts: dict[str, int] = {}
+        for r in records:
+            name = str(r.get("name", ""))
+            counts[name] = counts.get(name, 0) + 1
+            if counts[name] > 1:
+                continue
+            rec = dict(r)
+            if is_land(rec):
+                lands[name] = rec
+            else:
+                nonland[name] = rec
+            if _front_permanent(rec):
+                permanents[name] = rec
+        if quantities is not None:
+            counts = {n: int(quantities.get(n, c)) for n, c in counts.items()}
+        pips: dict[str, int] = dict.fromkeys(_COLOR_LETTERS, 0)
+        for name, rec in nonland.items():
+            for c, n in count_color_pips(get_mana_cost(rec)).items():
+                pips[c] += n * counts.get(name, 1)
+        demand = tuple(
+            sorted(
+                (c for c in _COLOR_LETTERS if pips[c]),
+                key=lambda c: (-pips[c], _COLOR_LETTERS.index(c)),
+            )
+        )
+        return cls(
+            lands=tuple(lands.values()),
+            identity=None if identity is None else frozenset(identity) & _WUBRG,
+            permanents=tuple(permanents.values()),
+            demand=demand,
+            copies=tuple(counts.items()),
+        )
+
+    def copies_of(self, name: str) -> int:
+        """The copies of ``name`` the deck holds (1 for a card it doesn't)."""
+        return dict(self.copies).get(name, 1)
+
+    def with_land(self, card: Mapping) -> DeckLands:
+        """This deck with one copy of ``card`` added as its last land (a
+        candidate add: the deck's own fetches find their lands first)."""
+        name = str(card.get("name", ""))
+        if any(r.get("name") == name for r in self.lands):
+            return self
+        return DeckLands(
+            lands=(*self.lands, dict(card)),
+            identity=self.identity,
+            permanents=(*self.permanents, dict(card)),
+            demand=self.demand,
+            copies=(*self.copies, (name, 1)),
+            candidate=name,
+        )
+
+    @cached_property
+    def land_types(self) -> frozenset[str]:
+        """The basic land types the deck's lands have, printed or given by one
+        of the deck's own permanents (Urborg makes every land a Swamp)."""
+        out: set[str] = set()
+        for land in self.lands:
+            low = classifying_type_line(land).lower()
+            out.update(
+                t for t in BASIC_LAND_TYPE_COLORS if type_line_has(low, t.lower())
+            )
+        for perm in self.permanents:
+            out |= _granted_land_types(perm)
+        return frozenset(out)
+
+    @cached_property
+    def pool_colors(self) -> frozenset[str]:
+        """The colours the deck's lands could produce themselves (CR 106.7), for
+        a land whose mana is "any type a land you control could produce"
+        (Reflecting Pool): each land's own colours, never its searches', and
+        never another such land's."""
+        out: set[str] = set()
+        for land in self.lands:
+            out |= _direct_colors(land, self)
+        return frozenset(out) - {"C"}
+
+    @cached_property
+    def fetch_colors(self) -> dict[str, frozenset[str]]:
+        """``name -> colours`` each of the deck's fetch lands can give untapped,
+        the lands the deck holds shared among them (:func:`_allocate`)."""
+        return _allocate(self)
+
+    @cached_property
+    def fetch_targets(self) -> tuple[tuple[dict, int], ...]:
+        """``(land, copies)`` for every land of the deck one of its fetch lands
+        can find: the supply the fetches share (the colour-screw measure caps
+        what the fetches seen can pay together by it)."""
+        names: dict[str, dict] = {}
+        for land in self.lands:
+            for found, _ok in _found_by(land, self) or ():
+                names.setdefault(str(found.get("name", "")), found)
+        return tuple((r, self.copies_of(n)) for n, r in names.items())
+
+
+def _allocate(deck: DeckLands) -> dict[str, frozenset[str]]:
+    """Which colours each of the deck's fetch lands can give untapped when
+    several share the same targets: for each colour, the fetches are served one
+    at a time, the one with the fewest reachable lands of that colour first (a
+    candidate add, last), each copy taking one copy of a land that makes it;
+    a fetch gets the colour if a copy of it is served. One Sunken Hollow makes
+    one fetch black, not five."""
+    fetchers: list[tuple[str, int, list[tuple[dict, bool]]]] = []
+    for land in deck.lands:
+        found = _found_by(land, deck)
+        if found is not None:
+            name = str(land.get("name", ""))
+            fetchers.append((name, deck.copies_of(name), found))
+    made = {str(r.get("name", "")): _direct_colors(r, deck) for r in deck.lands}
+    out: dict[str, set[str]] = {n: set() for n, _q, _f in fetchers}
+    for colour in (*_COLOR_LETTERS, "C"):
+        left: dict[str, int] = {}
+        wants: list[tuple[bool, int, int, str, int, list[str]]] = []
+        for order, (name, q, found) in enumerate(fetchers):
+            targets = [
+                str(r.get("name", ""))
+                for r, untapped in found
+                if untapped and colour in made.get(str(r.get("name", "")), frozenset())
+            ]
+            if not targets:
+                continue
+            for t in targets:
+                left[t] = deck.copies_of(t)
+            reach = sum(deck.copies_of(t) for t in targets)
+            wants.append((name == deck.candidate, reach, order, name, q, targets))
+        for *_key, name, q, targets in sorted(wants):
+            need = q
+            for t in sorted(targets, key=lambda t: -left[t]):
+                take = min(need, left[t])
+                left[t] -= take
+                need -= take
+                if not need:
+                    break
+            if need < q:
+                out[name].add(colour)
+    return {n: frozenset(c) for n, c in out.items()}
+
+
+class RestrictedMana(NamedTuple):
+    """Mana a source makes that may be spent only on some spells (CR 106.6):
+    ``kinds`` are phase's restriction tags (``reads.mana_restriction_kinds``),
+    ``spell_types`` the spell types it is limited to (``reads.mana_spell_types``)."""
+
+    colors: frozenset[str]
+    kinds: tuple[str, ...]
+    spell_types: tuple[str, ...]
+
+
+class ManaSource(NamedTuple):
+    """What one card gives a deck's mana, read for THAT deck (:func:`mana_source`).
+
+    ``colors`` are the colours (``W``..``G``; ``C`` for colorless) of the mana it
+    can spend on any spell; ``restricted`` the mana it can spend only on some
+    (:func:`restricted_mana_pays`). ``kind`` is ``land`` (a land, whatever it
+    makes), ``permanent`` (a nonland permanent with a mana ability of its own, or
+    one that gives every land a colour) or ``search`` (a nonland card whose spell
+    or enters trigger puts a land onto the battlefield: Rampant Growth, Wood
+    Elves). ``mana_value`` is what it costs to cast (0 for a land). ``grants``
+    are the colours every land of yours also makes while it is on the
+    battlefield (Urborg's black, Chromatic Lantern's five); ``found`` a land's
+    colours that come only from the lands its search finds."""
+
+    kind: str
+    colors: frozenset[str]
+    restricted: tuple[RestrictedMana, ...]
+    mana_value: int
+    grants: frozenset[str] = frozenset()
+    #: For a land, the colours it makes only by the lands its search finds.
+    found: frozenset[str] = frozenset()
+    #: For a land, the colours it makes only while another land of yours makes
+    #: them (Reflecting Pool: :func:`echo_colors`); not in ``colors``.
+    echo: frozenset[str] = frozenset()
+
+
+def _among_permanents(node: object, deck: DeckLands) -> frozenset[str]:
+    """The colours among the deck's permanents a "colors among permanents you
+    control" mana reads (Bloom Tender; Plaza of Heroes' legendary ones): those
+    of the deck's permanent cards the filter names, as if they were on the
+    battlefield (a stated reading)."""
+    filt = getattr(node, "filter", None)
+    legendary = any(
+        tag_of(p) == "HasSupertype" and getattr(p, "value", None) == "Legendary"
+        for p in list_field(filt, "properties")
+    )
+    out: set[str] = set()
+    for perm in deck.permanents:
+        if legendary and "Legendary" not in classifying_type_line(perm):
+            continue
+        out |= get_colors(perm)
+    return frozenset(out) & _WUBRG
+
+
+def _deck_produced(
+    node: TypedMirrorNode,
+    deck: DeckLands,
+    *,
+    other: frozenset[str] = frozenset(),
+    strict: bool = False,
+) -> frozenset[str]:
+    """The colours one ``Mana`` effect adds in ``deck``.
+
+    - ``AnyInCommandersColorIdentity``: the commander's identity; none without a
+      commander (CR 903.4f).
+    - ``AnyTypeProduceableBy`` (Reflecting Pool, Horizon of Progress): none of
+      its own. "One mana of any type that a land you control could produce" is
+      a colour only while another land of yours makes it (CR 106.7 defines
+      "could produce"): it is read apart, as :func:`echo_colors`.
+    - ``ChosenColor`` (a Thriving land, Utopia Sprawl): its fixed colour, and
+      the deck's most-demanded colour it doesn't otherwise make (``other``: an
+      Aura's enchanted land's colour), the colour a player names as it enters (a
+      stated reading).
+    - ``AnyOneColorAmongPermanents`` / ``DistinctColorsAmongPermanents``:
+      :func:`_among_permanents` (none with ``strict``).
+    - Any other any-colour kind is every colour (Exotic Orchard: its opponents'
+      lands are not known, a stated reading)."""
+    produced = getattr(node, "produced", None)
+    tag = tag_of(produced)
+    if tag == "AnyInCommandersColorIdentity":
+        return deck.identity or frozenset()
+    if tag == "AnyTypeProduceableBy":
+        return frozenset()
+    if tag in ("AnyOneColorAmongPermanents", "DistinctColorsAmongPermanents"):
+        # ``strict``: colours that need other permanents on the battlefield are
+        # not the land's own (the land pass).
+        return frozenset() if strict else _among_permanents(produced, deck)
+    if tag == "ChosenColor":
+        fixed = _MANA_LETTER.get(str(getattr(produced, "fixed_alternative", "")))
+        own = {fixed} if fixed else set()
+        chosen = next((c for c in deck.demand if c not in own and c not in other), None)
+        if chosen is None:
+            return _WUBRG if not deck.demand else frozenset(own)
+        return frozenset({*own, chosen})
+    got = produced_colors(node)
+    return _WUBRG if got == "any" else frozenset(got)
+
+
+_MANA_LETTER = {
+    "White": "W",
+    "Blue": "U",
+    "Black": "B",
+    "Red": "R",
+    "Green": "G",
+    "Colorless": "C",
+}
+
+
+def _condition_holds(ability: object, deck: DeckLands, *, unknown: bool = True) -> bool:
+    """Whether an ability's "Activate only if ..." can hold in ``deck``. A
+    condition that you control a land of a basic land type (the Tainted lands'
+    Swamp, a Verge's "an Island or a Swamp") holds when the deck runs a land of
+    one of those types (:attr:`DeckLands.land_types`), whether or not one is in
+    play yet: a stated reading. Any other condition (Spire of Industry's
+    artifact) is read as ``unknown`` says: holding by default, as the colour
+    balance always read it."""
+    for res in list_field(ability, "activation_restrictions"):
+        typed = False
+        for node in iter_typed_nodes(res):
+            if tag_of(node) != "ObjectCount":
+                continue
+            types = {
+                t
+                for t in filter_subtypes(getattr(node, "filter", None))
+                if t in BASIC_LAND_TYPE_COLORS
+            }
+            if types:
+                typed = True
+                if not types & deck.land_types:
+                    return False
+        if not typed and not unknown:
+            return False
+    return True
+
+
+def _own_mana(
+    card: dict, deck: DeckLands, *, strict: bool = False
+) -> tuple[frozenset[str], tuple[RestrictedMana, ...]]:
+    """The colours a permanent's own mana abilities make for ``deck``, any use
+    and restricted apart.
+
+    An ability counts when its activation condition can hold in the deck
+    (:func:`_condition_holds`). Its cost is not weighed: a filter (Cascade
+    Bluffs, Prophetic Prism, Shimmering Grotto) turns another mana into its
+    colours, so it fixes without adding and is read as a source of them (a
+    stated reading: exact unless every other source is needed for a pip of its
+    own), and a one-use source (Lotus Petal) pays the one spell it is used for.
+    An Aura's "whenever enchanted land is tapped for mana, its controller adds
+    an additional" mana (Utopia Sprawl, Wild Growth) is the Aura's own.
+
+    ``strict`` is the land pass's narrower question, a land that makes the
+    colour on its own: no ability whose cost asks mana (a filter, Three Tree
+    City's {2}) and none behind a condition other than a land type's."""
+    colors: set[str] = set()
+    restricted: list[RestrictedMana] = []
+    for tree in trees_for(card):
+        enchanted: frozenset[str] = frozenset()
+        aura = "Aura" in tree.card_subtypes
+        if aura:
+            enchanted = frozenset(
+                BASIC_LAND_TYPE_COLORS[t]
+                for t in filter_subtypes(tree.card_enchant_filter)
+                if t in BASIC_LAND_TYPE_COLORS
+            )
+        for unit in tree.units:
+            if unit.origin == "trigger" and not aura:
+                continue
+            if unit.origin not in ("ability", "static", "trigger"):
+                continue
+            for eff, ability in unit_own_mana(unit):
+                if unit.origin == "trigger" and (
+                    getattr(getattr(eff, "produced", None), "contribution", None)
+                    != "Additional"
+                ):
+                    continue
+                if not _condition_holds(ability, deck, unknown=not strict):
+                    continue
+                if strict and ability_cost(getattr(ability, "cost", None)).mana:
+                    continue
+                if strict and effect_conditional(ability, eff):
+                    # Gemstone Caverns' any colour only with its luck counter
+                    continue
+                made = _deck_produced(eff, deck, other=enchanted, strict=strict)
+                kinds = mana_restriction_kinds(eff)
+                if kinds:
+                    restricted.append(
+                        RestrictedMana(made, kinds, mana_spell_types(eff))
+                    )
+                else:
+                    colors |= made
+    return frozenset(colors), tuple(restricted)
+
+
+def land_grants(card: dict, deck: DeckLands) -> frozenset[str]:
+    """The colours every land you control also makes while ``card`` is on the
+    battlefield: a basic land type its static ability gives every land (CR
+    305.7: Urborg, Tomb of Yawgmoth's Swamp makes each land tap for black;
+    Prismatic Omen's five), or a mana ability it grants lands you control
+    (Chromatic Lantern's "{T}: Add one mana of any color")."""
+    out: set[str] = {BASIC_LAND_TYPE_COLORS[t] for t in _granted_land_types(card)}
+    for sdef in _land_statics(card):
+        for mod in list_field(sdef, "modifications"):
+            if tag_of(mod) != "GrantAbility":
+                continue
+            for node in iter_typed_nodes(getattr(mod, "definition", None)):
+                if tag_of(node) == "Mana":
+                    out |= _deck_produced(node, deck)
+    return frozenset(out) & _WUBRG
+
+
+def echo_colors(card: dict, deck: DeckLands) -> frozenset[str]:
+    """The colours a land makes only as another land of yours does: "one mana
+    of any type that a land you control could produce" (Reflecting Pool,
+    Horizon of Progress; CR 106.7 defines "could produce"). In ``deck``, the
+    colours the deck's other lands make themselves
+    (:attr:`DeckLands.pool_colors`); each one only while a land making it is in
+    play, so it is a second source of a colour the deck has, never the first:
+    the measure reads it so, the colour balance and the land pass not at all."""
+    for tree in trees_for(card):
+        for unit in tree.units:
+            if unit.origin not in ("ability", "static"):
+                continue
+            for eff, ability in unit_own_mana(unit):
+                if tag_of(getattr(eff, "produced", None)) != "AnyTypeProduceableBy":
+                    continue
+                if _condition_holds(ability, deck):
+                    return deck.pool_colors
+    return frozenset()
+
+
+def _lands_found(search: LandSearch, deck: DeckLands) -> tuple[dict, ...]:
+    """The deck's lands ``search`` can find: any land for an any-land search
+    (Sylvan Scrying); a basic for a basic search (Evolving Wilds; CR 205.4c); a
+    land with one of the basic land types the search names (CR 305.6), basic or
+    not, for a typed one (Polluted Delta finds Watery Grave, a land with the
+    Island and Swamp types) — basic only where the search asks for a basic
+    (Bant Panorama). A search naming only nonbasic land types finds nothing
+    here."""
+    if search.colors == "any":
+        return deck.lands
+    if search.colors == "any_basic":
+        return tuple(r for r in deck.lands if is_basic_land(r))
+    wanted = search.colors
+    return tuple(
+        r
+        for r in deck.lands
+        if _face_basic_land_colors(r) & wanted
+        and (not search.basic or is_basic_land(r))
+    )
+
+
+def _direct_colors(card: dict, deck: DeckLands) -> frozenset[str]:
+    """A land's own colours, without its searches: its basic land types (CR
+    305.6), its own any-use mana abilities (:func:`_own_mana`) and the colour it
+    gives every land, itself among them (:func:`land_grants`: Urborg is a
+    Swamp)."""
+    own, _restricted = _own_mana(card, deck)
+    grants = land_grants(card, deck) if is_land(card) else frozenset()
+    return frozenset(_face_basic_land_colors(card)) | own | grants
+
+
+def own_land_colors(
+    card: dict, deck: DeckLands, *, strict: bool = False
+) -> frozenset[str]:
+    """A land's own any-use colours in ``deck`` (:func:`_direct_colors`), not
+    the lands its search finds: what the land pass adds to a fetch's untapped
+    finds. ``strict`` (the land pass): only the colours it makes on its own,
+    with no mana in the ability's cost and no condition but a land type's
+    (:func:`_own_mana`)."""
+    if not strict:
+        return _direct_colors(card, deck)
+    own, _restricted = _own_mana(card, deck, strict=True)
+    return frozenset(_face_basic_land_colors(card)) | own | land_grants(card, deck)
+
+
+class FetchFind(NamedTuple):
+    """What a card's land search finds in one deck (:func:`fetch_finds`):
+    ``colors`` the found lands make, ``untapped`` whether the search can give one
+    of them untapped for no mana: the search does not put it onto the battlefield
+    tapped, the found land has no unconditional "enters tapped" of its own (CR
+    614.12: a permanent's own replacement applies as it enters), and the ability
+    asks no mana (Polluted Delta's {T}, pay 1 life; not Field of Ruin's {2}, nor
+    a Panorama's {1}: CR 602.2b, the cost is paid as a spell's is).
+    ``untapped_colors`` are the colours of the found lands it can give so: a
+    Polluted Delta in a deck whose only Forest-typed land is a tapped Haunted
+    Mire finds green, but not untapped. For a fetch land the untapped colours
+    are the deck's lands shared among its fetches (:func:`_allocate`); its
+    ``colors`` are all it can find (the measure caps the fetches' joint supply
+    itself: :attr:`DeckLands.fetch_targets`)."""
+
+    colors: frozenset[str]
+    untapped: bool
+    untapped_colors: frozenset[str] = frozenset()
+
+
+def _found_by(card: dict, deck: DeckLands) -> list[tuple[dict, bool]] | None:
+    """``(found land, can enter untapped by it for no mana)`` for each land the
+    card's land searches of YOUR library can put onto the battlefield in
+    ``deck``, or ``None`` when it has no such search (a landcycling search puts
+    the land into your hand: CR 702.29e)."""
+    searches = [
+        (s, ability_cost(getattr(unit.node, "cost", None)).mana)
+        for tree in trees_for(card)
+        for unit in tree.units
+        if (s := unit_land_search(unit)) is not None
+        and s.to_battlefield
+        and not s.cycling
+    ]
+    if not searches:
+        return None
+    out: list[tuple[dict, bool]] = []
+    for search, mana in searches:
+        for land in _lands_found(search, deck):
+            out.append(
+                (
+                    land,
+                    not mana
+                    and not search.enters_tapped
+                    and not enters_tapped_unconditionally(land),
+                )
+            )
+    return out
+
+
+def fetch_finds(card: dict, deck: DeckLands) -> FetchFind | None:
+    """The colours a card's land search of YOUR library can put onto the
+    battlefield in ``deck``, or ``None`` when it has no such search. The found
+    lands are :func:`_lands_found`'s, their colours their own
+    (:func:`_direct_colors`), not their searches'. A fetch land's untapped
+    colours are read against the lands the deck holds, shared with its other
+    fetches (:attr:`DeckLands.fetch_colors`); a card not in the deck is read as
+    one more copy, served last (:meth:`DeckLands.with_land`)."""
+    found = _found_by(card, deck)
+    if found is None:
+        return None
+    untapped = any(ok for _land, ok in found)
+    if not is_land(card):
+        colors: set[str] = set()
+        free: set[str] = set()
+        for land, ok in found:
+            made = _direct_colors(land, deck)
+            colors |= made
+            if ok:
+                free |= made
+        return FetchFind(frozenset(colors), untapped, frozenset(free))
+    every: set[str] = set()
+    for land, _ok in found:
+        every |= _direct_colors(land, deck)
+    name = str(card.get("name", ""))
+    shared = deck.with_land(card).fetch_colors.get(name, frozenset())
+    return FetchFind(frozenset(every), untapped, shared)
+
+
+def _is_permanent_card(card: dict) -> bool:
+    return _front_permanent(card)
+
+
+def mana_source(card: dict, deck: DeckLands) -> ManaSource | None:
+    """What ``card`` gives ``deck``'s mana, or ``None`` when it is no source.
+
+    A land always is one (``kind="land"``), with the colours of its basic land
+    types (CR 305.6), its own mana abilities (:func:`_own_mana`), the colour it
+    gives every land (:func:`land_grants`) and the lands its search finds in
+    this deck (:func:`fetch_finds`: a basic search finds the deck's basics, so
+    Evolving Wilds makes no blue in a deck with no Island). A nonland permanent
+    with a mana ability of its own, or one that gives every land a colour, is a
+    ``permanent`` source (a Signet, Birds of Paradise, Chromatic Lantern; a
+    Treasure maker is not: CR 111.10a, the Treasure is the object with the
+    ability); a nonland card whose spell or own enters trigger puts a land onto
+    the battlefield is a ``search`` source (Rampant Growth, Wood Elves), and so is
+    one whose search is an activated ability (Sakura-Tribe Elder's sacrifice,
+    Wayfarer's Bauble's {2}: the activation read as paid on an earlier turn, a
+    stated reading)."""
+    mv = int(card.get("cmc") or 0)
+    if is_land(card):
+        _own, restricted = _own_mana(card, deck)
+        colors = _direct_colors(card, deck)
+        found = fetch_finds(card, deck)
+        searched = found.colors - colors if found is not None else frozenset()
+        return ManaSource(
+            "land",
+            colors | searched,
+            restricted,
+            0,
+            land_grants(card, deck),
+            searched,
+            echo_colors(card, deck),
+        )
+    if _is_permanent_card(card):
+        own, restricted = _own_mana(card, deck)
+        grants = land_grants(card, deck)
+        if own or restricted or grants:
+            return ManaSource("permanent", own, restricted, mv, grants)
+    searches = [
+        s
+        for tree in trees_for(card)
+        for unit in tree.units
+        if (s := unit_land_search(unit)) is not None
+        and s.to_battlefield
+        and not s.cycling
+    ]
+    if searches:
+        found_colors: set[str] = set()
+        for search in searches:
+            for land in _lands_found(search, deck):
+                found_colors |= _direct_colors(land, deck)
+        return ManaSource("search", frozenset(found_colors), (), mv)
+    return None
+
+
+def restricted_mana_pays(mana: RestrictedMana, spell: dict) -> bool:
+    """Whether restricted mana (CR 106.6) can be spent to cast ``spell``.
+    "Spend this mana only to cast a creature spell of the chosen type" (Cavern of
+    Souls) is read as any creature spell (the type is chosen for the deck: a
+    stated reading); a spell-type restriction admits a spell whose front face
+    has every word of one alternative ("Dragon Creature": a Dragon creature
+    spell; "Multicolored": two or more colours; "Colorless": none); "only on
+    costs that contain {X}" a spell with {X} in its cost; anything else (only to
+    activate abilities) pays for no spell."""
+    kinds = set(mana.kinds) - {"SpellType", "SpellTypeOrAbilityActivation"}
+    line = classifying_type_line(spell).split(" // ")[0].lower()
+    colours = set(spell.get("colors") or ())
+    if kinds - {"ChosenCreatureType", "SpellOnly", "XCostOnly"}:
+        return False
+    if "ChosenCreatureType" in kinds and not type_line_has(line, "creature"):
+        return False
+    if "XCostOnly" in kinds and "{X}" not in str(get_mana_cost(spell)):
+        return False
+    if mana.spell_types:
+
+        def admits(alternative: str) -> bool:
+            for word in alternative.split():
+                w = word.lower()
+                if w == "multicolored":
+                    if len(colours) < 2:
+                        return False
+                elif w == "colorless":
+                    if colours:
+                        return False
+                elif not type_line_has(line, w):
+                    return False
+            return True
+
+        return any(admits(alt) for alt in mana.spell_types)
+    return bool(kinds) or not mana.kinds
+
+
+def enters_tapped_unconditionally(record: dict) -> bool:
+    """A land whose trees hold a ``tap_untap`` replacement with no condition and
+    no choice ("~ enters tapped." — Guildgates, Thriving lands, the tapped duals;
+    not Glacial Fortress's "unless", not Hallowed Fountain's "you may pay 2
+    life", which parse with a condition or without the tap effect)."""
+    if not is_land(record):
+        return False
+    for tree in trees_for(dict(record)):
+        for unit in tree.units:
+            if unit.origin != "replacement":
+                continue
+            if not any(c.concept == "tap_untap" for c in unit.effects):
+                continue
+            node = unit.node
+            if _present(getattr(node, "condition", None)):
+                continue
+            if getattr(node, "optional", False):
+                continue
+            return True
+    return False
 
 
 def is_commander(

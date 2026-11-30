@@ -803,3 +803,70 @@ class TestConstructedFloorScalesWithDeckSize:
         result = mana_audit(_limited_deck(land_count=13))
         assert result["land_band"]["floor"] == 14
         assert result["land_band"]["status"] == "FAIL"
+
+
+def _standard_hd(spec: list[tuple[str, int]]) -> HydratedDeck:
+    deck = {
+        "format": "standard",
+        "commanders": [],
+        "cards": [{"name": n, "quantity": q} for n, q in spec],
+        "sideboard": [],
+    }
+    return HydratedDeck.from_parsed(deck, records=[test_card(n) for n, _q in spec])
+
+
+class TestColourScrewReadout:
+    """The colour-screw measure beside the colour balance (``_analysis.colour_screw``)."""
+
+    _SPEC = [
+        ("Island", 11),
+        ("Swamp", 11),
+        ("Mountain", 2),
+        ("Counterspell", 12),
+        ("Doom Blade", 12),
+        ("Lightning Bolt", 12),
+    ]
+
+    def test_the_audit_carries_the_measure_and_keeps_the_balance(self):
+        result = mana_audit(_standard_hd(self._SPEC))
+        screw = result["colour_screw"]
+        assert 0 < screw["deck"] < 1
+        assert screw["line_status"] == "pending Dan's word"
+        red = next(c for c in screw["colours"] if c["colour"] == "R")
+        assert red["lands"] == 2
+        assert screw["needs_fixing"] is True
+        # The colour balance keeps its fields and statuses.
+        assert result["color_balance_status"] in ("PASS", "WARN", "FAIL")
+        assert isinstance(result["color_balance_flags"], list)
+
+    def test_the_text_report_says_whether_more_fixing_is_needed(self):
+        text = render_text_report(mana_audit(_standard_hd(self._SPEC)))
+        assert "Colour screw:" in text
+        assert "past the line, more fixing is indicated" in text
+        assert "pending Dan's word" in text
+        assert "short: R" in text
+        assert "Lightning Bolt" in text
+
+    def test_evolving_wilds_makes_only_the_decks_basic_colours(self):
+        # The over-credit fix: with the deck in hand, Evolving Wilds is a source of
+        # the colours of the basics it can find (here blue and black), not of all five.
+        spec = [
+            ("Island", 10),
+            ("Swamp", 10),
+            ("Evolving Wilds", 4),
+            ("Counterspell", 36),
+        ]
+        production = mana_audit(_standard_hd(spec))["land_color_production"]
+        assert production == {"B": 14, "U": 14}
+
+
+class TestColourBalanceReads:
+    def test_a_tainted_land_counts_its_colours_where_the_deck_runs_a_swamp(self):
+        spec = [
+            ("Island", 10),
+            ("Swamp", 10),
+            ("Tainted Isle", 4),
+            ("Counterspell", 36),
+        ]
+        production = mana_audit(_standard_hd(spec))["land_color_production"]
+        assert production == {"B": 14, "U": 14}

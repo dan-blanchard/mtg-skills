@@ -177,6 +177,7 @@ from mtg_utils._tuner.upgrade_gates import (  # noqa: F401 — re-exported: the 
     over_band,
 )
 from mtg_utils.card_classify import (
+    DeckLands,
     extract_price,
     is_basic_land,
     is_creature,
@@ -2070,8 +2071,25 @@ def propose_swaps(
         )
         land_spent = 0.0
         land_classes = {c.name: c for c in classes if c.bucket == "land"}
+        # What a fetch land finds is read against the deck's own lands (shared
+        # with its other fetches), a commander-identity land makes the identity
+        # and a chosen colour the deck's demand (``card_classify.DeckLands``).
+        land_pass_records = {c.name: c.record for c in classes}
+        land_pass_copies = {c.name: max(1, c.quantity) for c in classes}
+
+        def read_deck() -> DeckLands:
+            return DeckLands.of(
+                list(land_pass_records.values()),
+                ctx.identity,
+                quantities=land_pass_copies,
+            )
+
+        land_deck = read_deck()
         candidates = mana_base.land_candidates(
-            ctx.land_pool, needed=ctx.land_plan.needed, exclude=set(in_deck)
+            ctx.land_pool,
+            needed=ctx.land_plan.needed,
+            exclude=set(in_deck),
+            deck=land_deck,
         )
 
         def land_cost(card: dict) -> float | None:
@@ -2095,11 +2113,21 @@ def propose_swaps(
                 used=set(used_adds) | set(in_deck),
                 price_cap=price_cap,
                 affordable=land_cost,
+                deck=land_deck,
             )
             if pick is None:
                 continue
             add_card, cost = pick
             land_spent += cost
+            # The next add is read against the deck with this swap made: a
+            # second fetch shares the lands the first one finds.
+            land_pass_copies[cut.name] -= 1
+            if land_pass_copies[cut.name] <= 0:
+                land_pass_records.pop(cut.name, None)
+            add_name = str(add_card.get("name", ""))
+            land_pass_records[add_name] = add_card
+            land_pass_copies[add_name] = land_pass_copies.get(add_name, 0) + 1
+            land_deck = read_deck()
             why = (
                 "a basic beyond the colour demand"
                 if is_basic_land(cut.record)
