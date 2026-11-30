@@ -1470,6 +1470,186 @@ def enters_tapped_unconditionally(record: dict) -> bool:
     return False
 
 
+#: When a land that enters tapped "unless ..." counts as entering untapped for
+#: an automatic add (:func:`enters_untapped`). Stated, decisions for the owner:
+#: a check land ("unless you control a Plains or an Island") when a third of the
+#: deck's other lands have a named type (two earlier land drops then find one
+#: more often than not); a reveal land ("you may reveal a Plains or Island card
+#: from your hand") when an eighth of the deck's cards have one (a hand of nine
+#: then holds one seven times in ten).
+CHECK_LAND_SHARE = 1 / 3
+REVEAL_SHARE = 1 / 8
+#: A count of your own lands an "unless you control N or more" asks: at most
+#: this many, and the lands it counts at least half the deck's lands (a slow
+#: land's two other lands, a battle land's two basics: untapped from the third
+#: land drop on). Mystic Sanctuary's three other Islands is a tapped land.
+COUNT_CONDITION_MAX = 2
+
+
+def _typed_share(
+    deck: DeckLands, subtypes: Iterable[str], *, lands_only: bool
+) -> float:
+    """The share of the deck's lands (``lands_only``) or of all its cards that
+    have one of ``subtypes``, copies counted; the candidate itself left out."""
+    wanted = [t.lower() for t in subtypes]
+    pool = deck.lands if lands_only else (*deck.lands, *deck.permanents)
+    seen: set[str] = set()
+    hits = 0
+    for rec in pool:
+        name = str(rec.get("name", ""))
+        if name in seen or name == deck.candidate:
+            continue
+        seen.add(name)
+        low = classifying_type_line(rec).lower()
+        if any(type_line_has(low, t) for t in wanted):
+            hits += deck.copies_of(name)
+    if lands_only:
+        total = sum(
+            deck.copies_of(str(r.get("name", "")))
+            for r in deck.lands
+            if r.get("name") != deck.candidate
+        )
+    else:
+        total = sum(q for n, q in deck.copies if n != deck.candidate)
+    return hits / total if total else 0.0
+
+
+def _count_condition_met(cond: object, deck: DeckLands) -> bool:
+    """An "unless you control N or more [lands]" condition (a slow land, a
+    battle land, Mystic Sanctuary): see :data:`COUNT_CONDITION_MAX`."""
+    minimum = getattr(cond, "minimum", None)
+    if not isinstance(minimum, int) or minimum > COUNT_CONDITION_MAX:
+        return False
+    filt = getattr(cond, "filter", None)
+    if list(getattr(filt, "type_filters", None) or ()) != ["Land"]:
+        types = filter_subtypes(filt)
+        return bool(types) and _typed_share(deck, types, lands_only=True) >= 0.5
+    props = {tag_of(p): p for p in list_field(filt, "properties")}
+    if set(props) - {"Another", "HasSupertype"}:
+        return False
+    if "HasSupertype" in props:
+        if getattr(props["HasSupertype"], "value", None) != "Basic":
+            return False
+        lands = [r for r in deck.lands if r.get("name") != deck.candidate]
+        total = sum(deck.copies_of(str(r.get("name", ""))) for r in lands)
+        basics = sum(
+            deck.copies_of(str(r.get("name", ""))) for r in lands if is_basic_land(r)
+        )
+        return bool(total) and basics / total >= 0.5
+    return True
+
+
+def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool:
+    """Whether a land enters untapped in ``deck``, for an automatic add: with no
+    "enters tapped" of its own, or one the player may pay to skip (a shock
+    land's 2 life), or one whose "unless" this deck and game meet, read off the
+    replacement's condition:
+
+    - "unless you control a [type]" (a check land): :data:`CHECK_LAND_SHARE`;
+    - "you may reveal a [type] card from your hand" (Port Town, a Snarl,
+      Murmuring Bosk's Treefolk): :data:`REVEAL_SHARE`;
+    - "unless you have two or more opponents" (a bond land): a multiplayer game;
+    - "unless you control two or fewer other lands" (a fast land): met, stated —
+      untapped through the third land drop, the early turns the colour screw
+      weighs most;
+    - "unless you control two or more [lands]" (a slow land, a battle land):
+      :data:`COUNT_CONDITION_MAX`.
+
+    Any other condition, read or not (a life total, a planeswalker, Mystic
+    Sanctuary's three Islands), is a land that enters tapped."""
+    if not is_land(record):
+        return False
+    for tree in trees_for(dict(record)):
+        for unit in tree.units:
+            if unit.origin != "replacement":
+                continue
+            node = unit.node
+            if tag_of(getattr(node, "mode", None)) == "MayCost":
+                continue  # the player's choice: pay and it enters untapped
+            reveal = next(
+                (
+                    n
+                    for n in iter_typed_nodes(getattr(node, "execute", None))
+                    if tag_of(n) == "RevealFromHand"
+                ),
+                None,
+            )
+            if reveal is not None:
+                types = filter_subtypes(getattr(reveal, "filter", None))
+                if (
+                    not types
+                    or _typed_share(deck, types, lands_only=False) < REVEAL_SHARE
+                ):
+                    return False
+                continue
+            if not any(c.concept == "tap_untap" for c in unit.effects):
+                continue
+            cond = getattr(node, "condition", None)
+            if not _present(cond):
+                if getattr(node, "optional", False):
+                    continue
+                return False
+            kind = tag_of(cond)
+            if kind == "UnlessControlsSubtype":
+                met = (
+                    _typed_share(
+                        deck, getattr(cond, "subtypes", ()) or (), lands_only=True
+                    )
+                    >= CHECK_LAND_SHARE
+                )
+            elif kind == "UnlessMultipleOpponents":
+                met = multiplayer
+            elif kind == "UnlessControlsOtherLeq":
+                met = True
+            elif kind == "UnlessControlsCountMatching":
+                met = _count_condition_met(cond, deck)
+            else:
+                met = False
+            if not met:
+                return False
+    return True
+
+
+def enters_on_condition(record: dict) -> bool:
+    """Whether a land enters tapped unless a condition holds or a card is
+    revealed (a check land, a Snarl, a fast land, a bond land): the fixing pass
+    takes a land with no such condition first among equals."""
+    for tree in trees_for(dict(record)):
+        for unit in tree.units:
+            if unit.origin != "replacement":
+                continue
+            node = unit.node
+            if any(
+                tag_of(n) == "RevealFromHand"
+                for n in iter_typed_nodes(getattr(node, "execute", None))
+            ):
+                return True
+            if any(c.concept == "tap_untap" for c in unit.effects) and _present(
+                getattr(node, "condition", None)
+            ):
+                return True
+    return False
+
+
+def gives_on_tapping(record: dict) -> bool:
+    """Whether tapping a land sets off a trigger of its own that does anything
+    but hurt you (Forbidden Orchard's Spirit for an opponent): never an
+    automatic add (a stated rule). City of Brass's damage to you is
+    :func:`land_harm`'s."""
+    for tree in trees_for(dict(record)):
+        for unit in tree.units:
+            if not _own_tap_trigger(unit):
+                continue
+            for concept in unit.effects:
+                node = concept.node
+                if not (
+                    tag_of(node) in ("DealDamage", "LoseLife")
+                    and tag_of(getattr(node, "target", None)) == "Controller"
+                ):
+                    return True
+    return False
+
+
 def is_commander(
     card: dict,
     *,

@@ -616,6 +616,10 @@ class SwapContext:
     #: deck whose colour screw is past the line; it runs before the old land
     #: pass, within the same land purse.
     fixing: mana_base.FixingSetup | None = None
+    #: Whether the game has more than two players: a land that enters tapped
+    #: unless you have two or more opponents (a bond land) is untapped then
+    #: (``card_classify.enters_untapped``).
+    multiplayer: bool = True
 
     def copy_ceiling(self, record: dict) -> int | None:
         """How many copies of this card the build may run: the copy limit, bounded
@@ -2166,6 +2170,7 @@ def propose_swaps(
             needed=ctx.land_plan.needed,
             exclude=set(in_deck) | set(ctx.exclude),
             deck=land_deck,
+            multiplayer=ctx.multiplayer,
         )
 
         # Its own share of the swaps, apart from the fixing pass's.

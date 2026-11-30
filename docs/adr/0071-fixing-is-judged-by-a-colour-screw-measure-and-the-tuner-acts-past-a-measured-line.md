@@ -36,12 +36,18 @@ basics for untapped lands and never offered a fetch land.
    what each is to the measure in this deck (one land per class, the cheapest; the basics of
    each short colour always among them) and the cuts the same way, re-measures every add class
    in place of the first cut and the four best of them in place of every other cut, and takes
-   the largest drop; among the near-best (every swap that brings the deck to the line, or, when
+   the largest drop. A swap is progress only if it also makes no colour's own number worse by
+   more than 0.002 (stated; the deck's number is a mean over its spells, so giving up a small
+   colour's lands for the big colours' lowers it while leaving that colour's cards uncastable)
+   and its cut makes no short colour the add doesn't make; the cut's reason is read off what the
+   two lands make. Among the near-best (every swap that brings the deck to the line, or, when
    none does, those within 0.002 of the best), in a stated order: a land with no drawback (no
-   life a use, no trigger on its tapping) before a pain land, City of Brass, a fetch or Forbidden
-   Orchard, then a free basic or a land the collection holds, then the lowest price, then the
-   cuts' stated order. It
-   stops at or under the line, when no swap lowers the number by 0.002, or when its share of the
+   life a use) before a pain land, City of Brass or a fetch, then one that enters untapped with
+   no condition before one whose condition the deck meets, then a free basic or a land the
+   collection holds, then the lowest price, then the cuts' stated order. It stops at or under
+   the line, when no swap lowers the number by 0.002 (and, when some would only by making a
+   colour worse, says the shortest colour's cards ask more than its lands give: the fix is in
+   the spells or the land count), or when its share of the
    swaps (a fifth), the tune's swaps or the land purse (the existing `LAND_BUDGET_SHARE` and
    `LAND_PRICE_SHARE`; in a wildcard build there is no land purse, and the wildcards left of each
    rarity, which every pass shares, are the limit) runs out. Cuts' stated order: a land making
@@ -53,8 +59,14 @@ basics for untapped lands and never offered a fetch land.
    City of Brass, Mana Confluence; not Tarnished Citadel's 3; the 1 is stated, the owner's to
    rule on), doing nothing but its mana and that harm, no condition but
    a land type the deck runs, no spend restriction, no colour an opponent's lands decide, on a
-   land whose text is all read, that untaps, and that enters without giving up a land
-   (`card_classify.own_land_colors(strict=True)`, `mana_base.fully_read`,
+   land whose text is all read, that untaps, that enters without giving up a land, whose
+   tapping gives an opponent nothing (Forbidden Orchard: stated), and that enters untapped in
+   this deck and game (`card_classify.enters_untapped`: no "enters tapped", a shock land's
+   choice, or an "unless" the code reads and the deck meets — a check land when a third of the
+   deck's other lands have a named type, a reveal land when an eighth of its cards do, a bond
+   land in a multiplayer game, a fast land always, a slow or battle land when its lands are
+   half the deck's; every other condition, a life total or a planeswalker, is a tapped land;
+   the shares stated) (`card_classify.own_land_colors(strict=True)`, `mana_base.fully_read`,
    `bounces_or_sacrifices`); the measure still counts the rest. A deck under the line is left
    alone unless `--land-swaps` is passed, which does what it did; past the line with the flag,
    the fixing pass runs first and the old pass after it, each with its own share of the swaps,

@@ -47,9 +47,12 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     MAX_LAND_HARM,
     DeckLands,
+    enters_on_condition,
     enters_tapped_unconditionally,
+    enters_untapped,
     extract_price,
     fetch_finds,
+    gives_on_tapping,
     is_basic_land,
     is_land,
     land_drawback,
@@ -260,12 +263,17 @@ def land_candidates(
     needed: Collection[str],
     exclude: Collection[str],
     deck: DeckLands | None = None,
+    multiplayer: bool | None = None,
 ) -> list[dict]:
     """The untapped nonbasic lands of ``pool`` (the identity's lands, in the
     search's play-rate order) making at least one needed colour, best first:
     the most needed colours covered, then the fewest colours beyond them, then
     play-rate, then price. A land's colours are :func:`land_colours` (with
-    ``deck``, a fetch land's are what it finds there, untapped)."""
+    ``deck``, a fetch land's are what it finds there, untapped). With ``deck``
+    and ``multiplayer`` (the game's), a land that enters tapped "unless" counts
+    only when the deck and game meet the condition
+    (``card_classify.enters_untapped``); without them, as untapped. Never a land
+    whose tapping gives an opponent something (``gives_on_tapping``)."""
     wanted = frozenset(needed)
     out = []
     for card in pool:
@@ -276,6 +284,13 @@ def land_candidates(
             or bounces_or_sacrifices(card)
             or not fully_read(card)
             or land_harm(card, deck if deck is not None else _NO_DECK) > MAX_LAND_HARM
+            or gives_on_tapping(card)
+        ):
+            continue
+        if (
+            deck is not None
+            and multiplayer is not None
+            and not enters_untapped(card, deck, multiplayer=multiplayer)
         ):
             continue
         made = land_colours(card, deck)
@@ -340,6 +355,12 @@ FIXING_SWAP_SHARE = 0.2
 #: against every other cut. Stated: every add class is scored against the
 #: first cut; these few against the rest.
 FIXING_ADDS_RESCORED = 4
+#: How much a fixing swap may raise any one colour's own number
+#: (``ColourShort.screw``) and still be taken: the step itself, the change the
+#: measure can't tell from noise. Stated. The deck's number is a mean over its
+#: spells, so a swap that gives up a small colour for the big ones can lower it
+#: while making that colour's cards uncastable: never progress.
+FIXING_COLOUR_TOLERANCE = FIXING_STEP
 
 _COLOUR_NAMES = {
     "W": "white",
@@ -408,6 +429,7 @@ def fixing_adds(
     *,
     exclude: Collection[str],
     basics: Sequence[dict] = (),
+    multiplayer: bool = True,
 ) -> list[dict]:
     """The lands a fixing swap may add, in order: the untapped lands making a
     short colour that make it on their own (:func:`land_candidates`, fetch lands
@@ -416,7 +438,9 @@ def fixing_adds(
     wanted = frozenset(short)
     seen: set[str] = set()
     out: list[dict] = []
-    for r in land_candidates(pool, needed=wanted, exclude=exclude, deck=deck):
+    for r in land_candidates(
+        pool, needed=wanted, exclude=exclude, deck=deck, multiplayer=multiplayer
+    ):
         name = str(r.get("name", ""))
         if name not in seen:
             seen.add(name)
@@ -432,6 +456,52 @@ def fixing_adds(
             seen.add(name)
             out.append(r)
     return out
+
+
+def _colours_of(card: dict, deck: DeckLands) -> frozenset[str]:
+    src = mana_source(card, deck)
+    return frozenset(src.colors) if src is not None else frozenset()
+
+
+def _admissible(
+    now: ColourScrew,
+    after: ColourScrew,
+    cut: dict,
+    add: dict,
+    short: frozenset[str],
+    deck: DeckLands,
+) -> str | None:
+    """Why a swap's cut is cut, when the swap is progress; ``None`` when it is
+    not: it raises a colour's own number past :data:`FIXING_COLOUR_TOLERANCE`,
+    or the cut makes a short colour the add doesn't make. The reason is read
+    off what the two lands make, so it is always true: a cut making no short
+    colour is :data:`CUT_OFF_COLOUR`; one making a short colour, for an add
+    making it and another colour, :data:`CUT_SHORT_BASIC`."""
+    was = {c.colour: c.screw for c in now.colours}
+    for c in after.colours:
+        if c.screw > was.get(c.colour, 1.0) + FIXING_COLOUR_TOLERANCE:
+            return None
+    cut_makes = _colours_of(cut, deck)
+    add_makes = _colours_of(add, deck)
+    lost = cut_makes & short
+    if not lost:
+        return CUT_OFF_COLOUR
+    if lost - add_makes or not add_makes - cut_makes:
+        return None
+    return CUT_SHORT_BASIC
+
+
+def _no_swap_helps(now: ColourScrew) -> str:
+    """Why no swap is progress though some lower the deck's number: the colour
+    shortest of its sources asks more than they give at this land count."""
+    worst = max(now.colours, key=lambda c: c.screw)
+    name = _COLOUR_NAMES.get(worst.colour, worst.colour)
+    return (
+        f"no land swap lowers the colour screw without making a colour worse: the "
+        f"deck's {name} cards ask more than its {worst.lands} {name} lands give "
+        f"({worst.screw:.0%} of them can't be paid on time); the fix is in the "
+        "spells or the land count"
+    )
 
 
 def _source_class(card: dict, deck: DeckLands) -> tuple:
@@ -607,20 +677,32 @@ def fixing_pass(
             if cut_ok(record):
                 cut_classes.setdefault(_source_class(record, deck_now), (record, why))
         cuts = list(cut_classes.values())
-        # Each add's charge: (hurts you, bought, price): a land with no drawback
-        # before a pain land, then a free add before any other, then the price.
-        add_classes: dict[tuple, tuple[tuple[bool, bool, float], int, dict]] = {}
+        # Each add's charge: (drawback, on a condition, bought, price): a land
+        # with no drawback before a pain land, one that enters untapped with no
+        # condition before one whose condition the deck meets, then a free add
+        # before any other, then the price.
+        add_classes: dict[tuple, tuple[tuple[bool, bool, bool, float], int, dict]] = {}
         basics = [r for r, _q in fixer.lands() if is_basic_land(r)]
         for order, card in enumerate(
             fixing_adds(
-                land_pool, short, deck_now, exclude=set(exclude) | added, basics=basics
+                land_pool,
+                short,
+                deck_now,
+                exclude=set(exclude) | added,
+                basics=basics,
+                multiplayer=setup.multiplayer,
             )
         ):
             price = cost(card)
             if price is None:
                 continue
             key = _source_class(card, deck_now)
-            charge = (land_drawback(card, deck_now), not free(card), price)
+            charge = (
+                land_drawback(card, deck_now),
+                enters_on_condition(card),
+                not free(card),
+                price,
+            )
             if key not in add_classes or charge < add_classes[key][0]:
                 add_classes[key] = (charge, order, card)
         adds = sorted(add_classes.values(), key=lambda t: t[:2])
@@ -632,25 +714,30 @@ def fixing_pass(
         if not adds:
             stop = "no affordable land makes a colour the deck is short of"
             break
-        scored: list[
-            tuple[
-                float, tuple[bool, bool, float], int, int, dict, str, dict, ColourScrew
-            ]
-        ] = []
-        first, first_why = cuts[0]
+        tried: list[tuple] = []
+        first, _first_why = cuts[0]
         for charge, order, card in adds:
             after = fixer.try_swap(first, card)
-            scored.append(
-                (now.deck - after.deck, charge, 0, order, first, first_why, card, after)
-            )
-        best_adds = sorted(scored, key=lambda t: -t[0])[:FIXING_ADDS_RESCORED]
-        for ci, (record, why) in enumerate(cuts[1:], start=1):
-            for _d, charge, _c, order, _r, _w, card, _a in best_adds:
+            tried.append((now.deck - after.deck, charge, 0, order, first, card, after))
+        best_adds = sorted(tried, key=lambda t: -t[0])[:FIXING_ADDS_RESCORED]
+        for ci, (record, _why) in enumerate(cuts[1:], start=1):
+            for _d, charge, _c, order, _r, card, _a in best_adds:
                 after = fixer.try_swap(record, card)
-                scored.append(
-                    (now.deck - after.deck, charge, ci, order, record, why, card, after)
+                tried.append(
+                    (now.deck - after.deck, charge, ci, order, record, card, after)
                 )
-        top = max(t[0] for t in scored)
+        # Progress only: no colour made worse (``_admissible``), its cut's
+        # reason read off the two lands.
+        scored = []
+        for drop, charge, ci, order, record, card, after in tried:
+            why = _admissible(now, after, record, card, frozenset(short), deck_now)
+            if why is not None:
+                scored.append((drop, charge, ci, order, record, why, card, after))
+        raw_top = max(t[0] for t in tried)
+        top = max((t[0] for t in scored), default=0.0)
+        if top < FIXING_STEP and raw_top >= FIXING_STEP:
+            stop = _no_swap_helps(now)
+            break
         if top < FIXING_STEP:
             stop = (
                 f"no affordable land lowers the colour screw by {FIXING_STEP:.1%} "
@@ -662,7 +749,7 @@ def fixing_pass(
         near = [t for t in scored if t[7].deck <= now.line and t[0] >= FIXING_STEP]
         if not near:
             near = [t for t in scored if t[0] >= max(FIXING_STEP, top - FIXING_STEP)]
-        _drop, (_hurts, _bought, price), _ci, _order, record, why, card, after = min(
+        _drop, (*_flags, price), _ci, _order, record, why, card, after = min(
             near, key=lambda t: (t[1], t[2], t[3], -t[0])
         )
         take(

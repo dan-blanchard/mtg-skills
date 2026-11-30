@@ -239,7 +239,7 @@ def test_the_pass_alone_stops_under_the_line_or_says_why(basics):
 
 
 def test_the_tunes_rejected_adds_are_never_added_by_either_land_pass():
-    rejected = frozenset({"Watery Grave", "Hallowed Fountain"})
+    rejected = frozenset({"Watery Grave"})
     out = tune(
         _esper(8),
         search_fn=_search([*_DUALS, *_BASICS]),
@@ -252,4 +252,4 @@ def test_the_tunes_rejected_adds_are_never_added_by_either_land_pass():
     }
     assert _fixing(out)
     assert not land_adds & rejected
-    assert land_adds <= {"Godless Shrine", "Plains", "Island", "Swamp"}
+    assert "Hallowed Fountain" in land_adds

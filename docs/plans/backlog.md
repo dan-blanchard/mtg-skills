@@ -36,10 +36,15 @@ phase-rs issue.
   most life a land's mana may cost a use to be an automatic add: Tarnished Citadel's 3 out, the
   pain lands, City of Brass and Mana Confluence in; a shock land's 2 life on entry is not
   counted) and the near-tie order (every swap reaching the line a tie; no drawback, then a pain
-  land or a fetch, then free, then price); a five-colour deck's
+  land or a fetch, then untapped with no condition, then free, then price); the colour
+  tolerance (a swap may raise no colour's own number by more than 0.002); when a conditional
+  "enters tapped" counts as untapped (`card_classify.CHECK_LAND_SHARE` a third,
+  `REVEAL_SHARE` an eighth, `COUNT_CONDITION_MAX` 2 with half the lands, fast lands always);
+  a land whose tapping gives an opponent something never added; a Pathway is read as a dual
+  (one source of either colour a copy), its colour chosen once when played being sequencing the
+  measure does not model; a five-colour deck's
   pass takes about 245 measures and 11 s (cache them per deck if that is too slow); the
-  Annexes (Fatehold Annex: "enters tapped unless you control a planeswalker") read as untapped
-  in a deck with no planeswalker; the protection reads no lane for some utility lands that
+  protection reads no lane for some utility lands that
   plainly serve a deck, so the fixing pass may cut them (`~/mtg/tuner-work/cause-graph/impact/
   fixing-cut-protection.txt`: Kessig Wolf Run under Kaust, whose main lane is face-down, not
   combat; Command Beacon under Teval; Ash Barrens, whose basic landcycling the colour read does

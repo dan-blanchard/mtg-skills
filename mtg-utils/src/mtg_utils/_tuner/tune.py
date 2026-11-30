@@ -669,6 +669,7 @@ def tune(
             land_plan=land_plan,
             land_pool=land_pool,
             fixing=fixing,
+            multiplayer=game.multiplayer,
         )
         swaps_out = swaps_mod.propose_swaps(classes, issues, swap_ctx)
         # The fill pass deliberately skips lands; flag any mana-base shortfall so the

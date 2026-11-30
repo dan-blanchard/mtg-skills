@@ -465,27 +465,35 @@ def test_the_best_add_is_a_dual_far_down_the_candidates_order():
 
 
 def test_the_cuts_compete_by_the_deck_number():
-    # Eight Plains and eight Swamps: the stated order cuts the Plains first, but
-    # this deck's white is worth more than its black, so the pass cuts a Swamp.
-    cards = _esper(8, 8, 4)
-    deck = DeckLands.of([r for r, _q in cards] + [_RAFFINE], frozenset("WUB"))
+    # The stated order lists the off-colour basics before Reliquary Tower; the
+    # pass measures each in place of a Watery Grave and cuts the Tower, the
+    # largest drop (a Plains would also cost white a source).
+    tower = testkit.test_card("Reliquary Tower")
+    cards = [*_esper(8, 8, 4), (tower, 1)]
+    fixer = mana_base.Fixer(
+        cards, commanders=[_RAFFINE], multiplayer=True, identity=frozenset("WUB")
+    )
     listed = mana_base.fixing_cuts(
-        [(r, q) for r, q in cards if r["name"] in ("Plains", "Swamp", "Island")],
-        frozenset("U"),
-        deck,
+        fixer.lands(),
+        mana_base.short_colours(fixer.now),
+        fixer.deck(),
         keep=lambda _r: False,
     )
-    assert [r["name"] for r, _w in listed][:2] == ["Plains", "Swamp"]
+    assert [r["name"] for r, _w in listed][:3] == [
+        "Plains",
+        "Swamp",
+        "Reliquary Tower",
+    ]
     _report, taken = _run(
         cards,
         commanders=(_RAFFINE,),
         identity=frozenset("WUB"),
-        budget=0.0,
+        budget=100.0,
         max_swaps=30,
-        pool=[_BASIC["U"]],
+        pool=[_priced("Watery Grave", 1.0)],
         cap=1,
     )
-    assert taken == [("Swamp", "Island", mana_base.CUT_OFF_COLOUR)]
+    assert taken == [("Reliquary Tower", "Watery Grave", mana_base.CUT_OFF_COLOUR)]
 
 
 def test_the_cut_order_and_its_reasons():
@@ -570,8 +578,25 @@ def test_a_double_pip_deck_takes_one_dual_not_a_basic_then_a_dual():
 
 
 def test_among_equal_adds_the_cheapest_is_taken():
-    # Watery Grave at $9 and $1 Drowned Catacomb are the same source here: the
-    # pass scores one of them, the cheaper.
+    # City of Brass at $5 and Mana Confluence at $1 are the same source here,
+    # each a life a use: the pass scores one of them, the cheaper.
+    cards = _esper(8, 8, 4)
+    pool = [_priced("City of Brass", 5.0), _priced("Mana Confluence", 1.0)]
+    _report, taken = _run(
+        cards,
+        commanders=(_RAFFINE,),
+        identity=frozenset("WUB"),
+        budget=100.0,
+        max_swaps=10,
+        pool=pool,
+        cap=1,
+    )
+    assert taken[0][1] == "Mana Confluence"
+
+
+def test_an_unconditional_land_comes_before_a_conditional_one_whatever_the_price():
+    # Drowned Catacomb ("unless you control an Island or a Swamp": met here)
+    # and Watery Grave make the same colours; the one with no condition first.
     cards = _esper(8, 8, 4)
     pool = [_priced("Watery Grave", 9.0), _priced("Drowned Catacomb", 1.0)]
     _report, taken = _run(
@@ -583,7 +608,7 @@ def test_among_equal_adds_the_cheapest_is_taken():
         pool=pool,
         cap=1,
     )
-    assert taken[0][1] == "Drowned Catacomb"
+    assert taken[0][1] == "Watery Grave"
 
 
 def test_a_rejected_add_is_never_taken():
@@ -591,6 +616,7 @@ def test_a_rejected_add_is_never_taken():
     pool = [
         _priced("Watery Grave", 1.0),
         _priced("Hallowed Fountain", 1.0),
+        _priced("Drowned Catacomb", 1.0),
         _BASIC["U"],
     ]
     _report, taken = _run(
@@ -603,7 +629,7 @@ def test_a_rejected_add_is_never_taken():
         exclude=frozenset({"Watery Grave", "Hallowed Fountain"}),
     )
     assert taken
-    assert {a for _c, a, _w in taken} == {"Island"}
+    assert {a for _c, a, _w in taken} <= {"Drowned Catacomb", "Island"}
 
 
 def test_tarnished_citadel_is_never_an_automatic_add():
@@ -655,3 +681,92 @@ def test_a_plain_dual_beats_city_of_brass_on_a_near_tie():
         cap=1,
     )
     assert taken == [("Plains", "Glacial Fortress", mana_base.CUT_OFF_COLOUR)]
+
+
+_BB_ESPER: list[tuple[dict, int]] = []
+for _n, _q in (
+    ("Counterspell", 4),
+    ("Wrath of God", 4),
+    ("Swords to Plowshares", 4),
+    ("Brainstorm", 4),
+    ("Baneslayer Angel", 4),
+    ("Opt", 4),
+    ("Mana Leak", 4),
+    ("Supreme Verdict", 2),
+    ("Liliana of the Veil", 3),
+    ("Damnation", 3),
+):
+    _BB_ESPER.append((testkit.test_card(_n), _q))
+_BB_ESPER += [(_BASIC["W"], 10), (_BASIC["U"], 9), (_BASIC["B"], 5)]
+
+
+@pytest.mark.parametrize("budget", [0.0, 20.0])
+def test_the_pass_never_gives_up_a_short_colour_to_lower_the_average(budget):
+    # The review's Esper deck: five Swamps for six double-black cards. Cutting
+    # the Swamps for Plains and Islands lowers the deck's mean and leaves black
+    # uncastable; no swap may raise a colour's own number.
+    pool = [
+        _priced("Hallowed Fountain", 1.0),
+        _priced("Glacial Fortress", 0.24),
+        _priced("Port Town", 0.16),
+        _BASIC["W"],
+        _BASIC["U"],
+        _BASIC["B"],
+    ]
+    report, taken = _run(
+        _BB_ESPER,
+        commanders=(),
+        identity=None,
+        budget=budget,
+        max_swaps=30,
+        multiplayer=False,
+        pool=pool,
+    )
+    assert "Swamp" not in {c for c, _a, _w in taken}
+    fixer = mana_base.Fixer(_BB_ESPER, commanders=[], multiplayer=False, identity=None)
+    before = {c.colour: c.screw for c in fixer.now.colours}
+    for cut, add, _w in taken:
+        fixer.take(testkit.test_card(cut), next(r for r in pool if r["name"] == add))
+    for c in fixer.now.colours:
+        assert c.screw <= before[c.colour] + mana_base.FIXING_COLOUR_TOLERANCE
+    assert report["after"] > FIXING_LINE
+    if budget == 0.0:
+        assert not taken
+        assert "black cards ask more than its 5 black lands give" in report["stop"]
+        assert "the spells or the land count" in report["stop"]
+
+
+def test_a_land_whose_condition_fails_is_not_offered_and_one_whose_condition_holds_is():
+    cards = _esper(8, 8, 4)
+    deck = DeckLands.of([r for r, _q in cards] + [_RAFFINE], frozenset("WUB"))
+
+    def offered(name: str, *, multiplayer: bool = True, on: DeckLands = deck) -> bool:
+        return bool(
+            mana_base.land_candidates(
+                [testkit.test_card(name)],
+                needed=frozenset("WUB"),
+                exclude=set(),
+                deck=on,
+                multiplayer=multiplayer,
+            )
+        )
+
+    # a life total, a planeswalker, a Treefolk the deck doesn't run: tapped
+    for name in (
+        "Lakeside Shack",
+        "Dedicated Commons",
+        "Fatehold Annex",
+        "Murmuring Bosk",
+    ):
+        assert not offered(name), name
+    # a check land and a reveal land where the deck runs the types
+    assert offered("Glacial Fortress")
+    assert offered("Port Town")
+    # a check land where it doesn't
+    swamps = DeckLands.of([_BASIC["B"]] * 20 + [_RAFFINE], frozenset("WUB"))
+    assert not offered("Glacial Fortress", on=swamps)
+    # a bond land: in a multiplayer game, not in a two-player one
+    assert offered("Sea of Clouds", multiplayer=True)
+    assert not offered("Sea of Clouds", multiplayer=False)
+    # a land whose tapping gives an opponent a creature is never offered
+    assert not offered("Forbidden Orchard")
