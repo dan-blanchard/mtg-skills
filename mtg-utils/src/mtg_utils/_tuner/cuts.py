@@ -426,6 +426,8 @@ def _cut_why(reason: str, card: CardClass | None = None) -> str:
         return "off the deck's lanes and few decks play it — a staple does its job"
     if reason == "popular_upgrade":
         return "serves none of the deck's themes — a better-played card does its job"
+    if reason == "fixing":
+        return "a land that makes none of the colours the deck is short of"
     if reason == "mana_base":
         return (
             "a land the mana base does better without — an untapped land in its colours"

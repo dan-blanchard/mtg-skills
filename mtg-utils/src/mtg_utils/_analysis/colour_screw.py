@@ -68,8 +68,8 @@ spells' screw it causes alone (the chance its own pips can't be paid) and how
 many more of the deck's lands would have to make it (as a dual in place of a
 land of another colour) to bring that under the line.
 
-The numbers marked *stated* below are not measured; ``FIXING_LINE`` waits on the
-owner.
+The numbers marked *stated* below are not measured; ``FIXING_LINE`` is measured
+(ADR-0071).
 """
 
 from __future__ import annotations
@@ -95,13 +95,13 @@ TWO_PLAYER_DRAW_SHARE = 0.5
 #: The share of games a nonland mana source seen in time, whose colours the
 #: deck can pay, is cast before the spell. Stated, not measured.
 NONLAND_CAST_SHARE = 0.8
-#: The deck's colour screw past which the audit says more fixing is needed.
-#: PENDING DAN'S WORD: two candidates from the 17Lands measurement (E22,
-#: ``~/mtg/tuner-work/cause-graph/e22-colour-screw.md``), 0.12 and 0.15. Against
-#: games of the same skill and colour count, decks lose past 0.15 in every one
-#: of the six sets; past 0.12 the loss is smaller and holds past two standard
-#: errors in only some. The value here is a placeholder until he picks.
-FIXING_LINE_CANDIDATES = (0.12, 0.15)
+#: The deck's colour screw past which more fixing is needed: the audit says so
+#: and the tuner swaps fixing lands in until the deck is back under it (ADR-0071).
+#: Dan's decision, 2026-11-30: 0.15, "the level where the loss shows in every
+#: set" — against 17Lands games of the same skill, colour count and card
+#: quality, decks past 0.15 lose, past two standard errors in each of six sets
+#: (E22, ``~/mtg/tuner-work/cause-graph/e22-colour-screw.md``). Measured on
+#: draft decks; Commander's own line is not measured.
 FIXING_LINE = 0.15
 #: How many spells the readout lists as worst.
 WORST_SPELLS = 5
@@ -501,8 +501,6 @@ class ColourScrew:
             "coloured_spells": round(self.coloured, 4),
             "commander": None if self.commander is None else round(self.commander, 4),
             "line": self.line,
-            "line_candidates": list(FIXING_LINE_CANDIDATES),
-            "line_status": "pending Dan's word",
             "needs_fixing": self.needs_fixing,
             "colours": [
                 {

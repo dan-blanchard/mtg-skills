@@ -358286,6 +358286,159 @@
     "type_line": "Legendary Creature — Zombie Soldier"
    }
   },
+  "Day of Judgment": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy all creatures.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "DestroyAll"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "White",
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "03f6b25f-d11c-483a-a3e9-6b801d333482",
+       "1ed43ed8-9490-4433-843f-9020cd3470a1",
+       "2aa98fca-972b-46c2-bdec-6ace35c988d5",
+       "3b3307b6-e597-4f2c-8ad8-f8602e0ac461",
+       "5bf85d00-52cc-4594-b4fd-5ec424210524",
+       "66be885f-a319-4c17-b909-0467fe66cf3b",
+       "7ac9e188-ee9c-424b-8216-2f851d8165e5",
+       "96e84bdc-8a9a-4c58-ba8b-9f052fd60069",
+       "da6dbb49-1e70-439e-9866-c755b3236bdd",
+       "e5e6d72d-ef92-46b2-853f-003ae6250d30",
+       "e7b2d913-0b0e-4840-bf88-29dd6f9da631",
+       "ef2e4c6a-fb82-4633-bc59-7c674f85ba34"
+      ]
+     },
+     "name": "Day of Judgment",
+     "non_ability_text": null,
+     "oracle_text": "Destroy all creatures.",
+     "power": null,
+     "printings": [
+      "E02",
+      "FDC",
+      "FDN",
+      "M11",
+      "M12",
+      "MB2",
+      "P11",
+      "PFDN",
+      "PRM",
+      "PZEN",
+      "SLD",
+      "STA",
+      "ZEN"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "d057289d-5e28-43d5-8ff3-4a1bc723477d",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{W}{W}",
+    "name": "Day of Judgment",
+    "oracle_id": "d057289d-5e28-43d5-8ff3-4a1bc723477d",
+    "oracle_text": "Destroy all creatures.",
+    "type_line": "Sorcery"
+   }
+  },
   "Day's Undoing": {
    "phase_records": [
     {
@@ -594643,6 +594796,254 @@
     "power": "3",
     "toughness": "3",
     "type_line": "Legendary Creature — Human Noble"
+   }
+  },
+  "Godless Shrine": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "White"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "Black"
+         ],
+         "type": "Fixed"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [
+       "Plains",
+       "Swamp"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0f1296cc-59aa-412d-9115-99fdc9ada754",
+       "2a540ef6-ba54-4729-9642-fada37843292",
+       "55bcad78-7927-4540-a162-51a549e4aba8",
+       "5c8a28db-be8b-4b6a-a28a-c5dc091030ed",
+       "6fd672bb-18cf-44e3-8dda-5310b1e0fffe",
+       "7bb18340-5507-44da-b008-6b010daad617",
+       "8c542ea4-98c3-4c2d-9066-205ab7aa697a",
+       "8fbd1ae0-3d4c-492a-a1ea-85a95fa3d7b6",
+       "9e26f6ad-c1b8-4ec6-a179-e86ce09824c1",
+       "9e739c7e-cc16-4557-836f-fdec53a7ed8c",
+       "be010c2f-06db-47e3-80bd-df3f2a21ca34",
+       "ced4c824-2dfc-42ae-84e6-09f8e3f51b5b",
+       "da9708aa-c4db-4ed5-bcf2-29ea15af7d8b",
+       "db192c30-d28a-431c-ba46-1e3d9d3da3f4",
+       "e221e498-d9b1-47f0-b4dd-05e1105ce9f1",
+       "e2c39866-98c2-4c60-98e1-eaf8e40b2d29",
+       "efa1a2b8-8ea1-4b1f-8e3b-1371d6968749",
+       "f34831d4-1624-4c95-a08b-baa1e0978742"
+      ]
+     },
+     "name": "Godless Shrine",
+     "non_ability_text": null,
+     "oracle_text": "({T}: Add {W} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+     "power": null,
+     "printings": [
+      "CLU",
+      "EOE",
+      "EXP",
+      "GPT",
+      "GTC",
+      "PEOE",
+      "PRM",
+      "PRNA",
+      "RNA",
+      "RVR",
+      "SLD",
+      "TRK",
+      "UNF"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "As ~ enters, you may pay 2 life. If you don't, it enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": null,
+       "mode": {
+        "cost": {
+         "amount": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "type": "PayLife"
+        },
+        "decline": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "scope": {
+           "type": "Single"
+          },
+          "state": {
+           "type": "Tap"
+          },
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "SetTapState"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "type": "MayCost"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2018-10-05",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2018-10-05",
+       "text": "Unlike most dual lands, this land has two basic land types. It's not basic, so cards such as District Guide can't find it, but it does have the appropriate land types for effects such as that of Drowned Catacomb (from the Ixalan set)."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "If an effect puts this land onto the battlefield tapped, you may pay 2 life, but it still enters tapped."
+      },
+      {
+       "date": "2026-10-07",
+       "text": "This land has two basic land types. It's not basic, so cards such as Final Frontier can't find it, but it does have the appropriate land types for effects such as that of Kishla Village (from the Tarkir: Dragonstorm release)."
+      }
+     ],
+     "scryfall_oracle_id": "73864fcc-1bde-4bc0-831e-2b93e546e417",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [
+     "B",
+     "W"
+    ],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Godless Shrine",
+    "oracle_id": "73864fcc-1bde-4bc0-831e-2b93e546e417",
+    "oracle_text": "({T}: Add {W} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped.",
+    "produced_mana": [
+     "B",
+     "W"
+    ],
+    "type_line": "Land — Plains Swamp"
    }
   },
   "Godo, Bandit Warlord": {
@@ -893295,6 +893696,210 @@
     "power": "1",
     "toughness": "1",
     "type_line": "Creature — Insect"
+   }
+  },
+  "Mortify": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target creature or enchantment.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Enchantment"
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "White"
+     ],
+     "color_override": [
+      "Black",
+      "White"
+     ],
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "000d913b-adc4-4075-83d9-4a510280c91e",
+       "02040930-4446-4c95-947b-9685c068ce4f",
+       "11de7338-243a-40e2-84e3-c31240840768",
+       "38c5e2e8-b781-4265-bce1-98fa25ddd8c3",
+       "3b2c5187-71c7-4801-8a76-339c67322d35",
+       "42024ec4-08c6-4a0d-9ea7-2ddc7626c2d0",
+       "439aea5f-c64c-4460-b473-b4bc2c82c048",
+       "4ae85062-d434-42ae-a34c-209510d35e60",
+       "5f4fa21b-4733-49a6-b751-779b8325c4d2",
+       "64bdc503-2e67-4ae5-9d59-1c5af25eb486",
+       "767a344e-e2ab-462f-9da3-2e1ee8868a26",
+       "7dc4eced-d8b1-4e77-bacd-ba1dae56bfa6",
+       "88e85619-3a7d-48c2-b9b0-20718c913696",
+       "8d29e7a2-bcb3-41d0-b467-2a6263bf5223",
+       "9b84fdbf-12fe-40f9-97d1-1941d8a309b7",
+       "9dbb8991-1b2c-4045-be1f-54286027d4a1",
+       "aa283589-839a-442f-87b0-95f024692929",
+       "ad253c0d-c64a-4748-824b-3a999e6d5ae3",
+       "be590aa9-4ea0-41c3-85b0-59c7b594235e",
+       "c96eb5dd-e846-433d-9cad-15c309c1ab75",
+       "cbe6ef85-b8aa-46aa-8641-2cd502048cd7",
+       "ebf6c0dc-5c7b-4170-99bc-2637ea44e716",
+       "f376fe4f-87a1-4942-a8ef-3553d73a2334",
+       "ff33c675-04cb-429d-8568-57487edee25e"
+      ]
+     },
+     "name": "Mortify",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target creature or enchantment.",
+     "power": null,
+     "printings": [
+      "40K",
+      "ACR",
+      "C16",
+      "C17",
+      "C18",
+      "CM2",
+      "CMA",
+      "CMD",
+      "CNS",
+      "DDK",
+      "DMC",
+      "E02",
+      "FDN",
+      "FIC",
+      "GPT",
+      "LTC",
+      "MOC",
+      "ONC",
+      "P07",
+      "PLST",
+      "PRM",
+      "PRNA",
+      "RNA",
+      "SCH",
+      "SLD",
+      "TSR"
+     ],
+     "rarities": [
+      "uncommon",
+      "rare",
+      "special"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2006-02-01",
+       "text": "This spell isn't modal. When it resolves, it will destroy the target if it's a creature or an enchantment, even if it changed from one to the other between targeting and resolution."
+      }
+     ],
+     "scryfall_oracle_id": "faa01ed1-ccfa-4e58-951f-cd81f9068027",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "B",
+     "W"
+    ],
+    "colors": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}{B}",
+    "name": "Mortify",
+    "oracle_id": "faa01ed1-ccfa-4e58-951f-cd81f9068027",
+    "oracle_text": "Destroy target creature or enchantment.",
+    "type_line": "Instant"
    }
   },
   "Mortivore": {

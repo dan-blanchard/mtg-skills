@@ -41,6 +41,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
+from mtg_utils._analysis.colour_screw import ColourScrew, colour_screw
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     DeckLands,
@@ -285,3 +286,311 @@ def pick_add(
             continue
         return card, cost
     return None
+
+
+# --- the fixing pass (ADR-0071) ------------------------------------------------
+
+#: A fixing swap must lower the deck's colour screw (``colour_screw``'s ``deck``)
+#: by at least this much to be taken: a fifth of a point. Stated: smaller drops
+#: are a land trade the measure can't tell from noise in the deck's play.
+FIXING_STEP = 0.002
+#: The most of a tune's swaps the fixing pass may take. Stated. The old pass's
+#: ``LAND_SWAP_SHARE`` (two of thirty) is too tight for a deck far past the
+#: line: a three-colour deck on basics needed four to seven duals to come back
+#: under it in E22's precon study.
+FIXING_SWAP_SHARE = 0.2
+#: How many candidate adds each fixing step scores (the candidates' own order:
+#: the short colours covered, the fewest extras, play-rate, price). Stated: each
+#: score is one exact re-measure of the deck.
+FIXING_ADDS_SCORED = 12
+#: How many cuts a step tries, in order, before giving up.
+FIXING_CUTS_TRIED = 2
+
+_COLOUR_NAMES = {
+    "W": "white",
+    "U": "blue",
+    "B": "black",
+    "R": "red",
+    "G": "green",
+    "C": "colorless",
+}
+
+
+def short_colours(screw: ColourScrew) -> frozenset[str]:
+    """The colours the deck is short of: those whose own pips fail past the line
+    (``ColourShort.screw``); with none past it (the deck's number is over the
+    line from many colours at once), every colour above the deck's own number."""
+    over = frozenset(c.colour for c in screw.colours if c.screw > screw.line)
+    if over:
+        return over
+    return frozenset(c.colour for c in screw.colours if c.screw >= screw.deck)
+
+
+def fixing_cuts(
+    lands: Sequence[tuple[dict, int]],
+    short: Collection[str],
+    deck: DeckLands,
+    *,
+    keep: Callable[[dict], bool],
+) -> list[dict]:
+    """The lands a fixing swap may cut, in order. First the lands that make none
+    of the short colours: a basic of the colour the deck holds most of, then a
+    land making no colour at all (a colourless utility land); then a basic of a
+    short colour (a dual of two short colours can do its job and more). Never a
+    land ``keep`` holds (a main lane or a commander need counts it), never a
+    nonbasic land that makes a short colour."""
+    short_set = frozenset(short)
+    first: list[tuple[int, str, dict]] = []
+    later: list[tuple[int, str, dict]] = []
+    for record, copies in lands:
+        if copies <= 0 or keep(record):
+            continue
+        made = own_land_colors(record, deck) | (
+            found.colors
+            if (found := fetch_finds(dict(record), deck)) is not None
+            else frozenset()
+        )
+        name = str(record.get("name", ""))
+        if not made & short_set:
+            # basics of the most-held colour first, then colourless lands
+            first.append(
+                (0 if is_basic_land(record) else 1, f"{-copies:04d}{name}", record)
+            )
+        elif is_basic_land(record):
+            later.append((0, f"{-copies:04d}{name}", record))
+    return [r for *_k, r in sorted(first)] + [r for *_k, r in sorted(later)]
+
+
+def fixing_adds(
+    pool: Sequence[dict],
+    short: Collection[str],
+    deck: DeckLands,
+    *,
+    exclude: Collection[str],
+) -> list[dict]:
+    """The lands a fixing swap may add, in order: the untapped lands making a
+    short colour (:func:`land_candidates`, fetch lands by what they find), and
+    the basics of a short colour (free)."""
+    wanted = frozenset(short)
+    basics = [
+        r
+        for r in pool
+        if is_basic_land(r)
+        and own_land_colors(r, deck) & wanted
+        and "Snow" not in str(r.get("type_line", ""))
+    ]
+    seen: set[str] = set()
+    out: list[dict] = []
+    for r in [
+        *land_candidates(pool, needed=wanted, exclude=exclude, deck=deck),
+        *basics,
+    ]:
+        name = str(r.get("name", ""))
+        if name not in seen:
+            seen.add(name)
+            out.append(r)
+    return out
+
+
+class Fixer:
+    """The deck as the fixing pass changes it, re-measured exactly
+    (``colour_screw``) after each swap it tries; a swap's measure is cached."""
+
+    def __init__(
+        self,
+        cards: Sequence[tuple[dict, int]],
+        *,
+        commanders: Sequence[dict],
+        multiplayer: bool,
+        identity: Collection[str] | None,
+    ) -> None:
+        self.cards: dict[str, tuple[dict, int]] = {
+            str(r.get("name", "")): (r, q) for r, q in cards
+        }
+        self.commanders = list(commanders)
+        self.multiplayer = multiplayer
+        self.identity = identity
+        self._cache: dict[tuple, ColourScrew] = {}
+        self.now = self.measure(self.cards)
+
+    def deck(self) -> DeckLands:
+        return DeckLands.of(
+            [r for r, _q in self.cards.values()] + self.commanders,
+            self.identity,
+            quantities={n: q for n, (_r, q) in self.cards.items()},
+        )
+
+    def measure(self, cards: Mapping[str, tuple[dict, int]]) -> ColourScrew:
+        key = tuple(sorted((n, q) for n, (_r, q) in cards.items() if q))
+        got = self._cache.get(key)
+        if got is None:
+            got = colour_screw(
+                [(r, q) for r, q in cards.values() if q],
+                commanders=self.commanders,
+                multiplayer=self.multiplayer,
+            )
+            self._cache[key] = got
+        return got
+
+    def swapped(self, cut: dict, add: dict) -> dict[str, tuple[dict, int]]:
+        out = dict(self.cards)
+        cut_name = str(cut.get("name", ""))
+        rec, q = out[cut_name]
+        out[cut_name] = (rec, q - 1)
+        add_name = str(add.get("name", ""))
+        have = out.get(add_name, (add, 0))[1]
+        out[add_name] = (add, have + 1)
+        return out
+
+    def try_swap(self, cut: dict, add: dict) -> ColourScrew:
+        return self.measure(self.swapped(cut, add))
+
+    def take(self, cut: dict, add: dict) -> None:
+        self.cards = self.swapped(cut, add)
+        self.now = self.measure(self.cards)
+
+    def lands(self) -> list[tuple[dict, int]]:
+        return [(r, q) for r, q in self.cards.values() if q and is_land(r)]
+
+
+def fixing_reason(before: ColourScrew, after: ColourScrew, add_name: str) -> str:
+    """The swap's reason in the measure's own figures: the short colour it helps
+    most, before and after, and the deck's number."""
+    was = {c.colour: c.screw for c in before.colours}
+    now = {c.colour: c.screw for c in after.colours}
+    colour = max(was, key=lambda c: (was[c] - now.get(c, was[c]), was[c]))
+    name = _COLOUR_NAMES.get(colour, colour)
+    return (
+        f"fixing: the deck could not pay its {name} spells' {name} mana on time "
+        f"{was[colour]:.0%} of the time; {add_name} brings that to "
+        f"{now.get(colour, 0.0):.0%} (colour screw {before.deck:.1%} → "
+        f"{after.deck:.1%}, line {before.line:.0%})"
+    )
+
+
+@dataclass(frozen=True)
+class FixingSetup:
+    """What the fixing pass reads (``tune`` builds it only for a deck past the
+    line): the library as ``(record, copies)``, the commanders, whether the game
+    is multiplayer (the measure's draw), the commander identity (``None``
+    without a commander) and the lands the plan keeps."""
+
+    cards: tuple[tuple[dict, int], ...]
+    commanders: tuple[dict, ...]
+    multiplayer: bool
+    identity: frozenset[str] | None
+    keep: Callable[[dict], bool]
+
+
+def fixing_pass(
+    setup: FixingSetup,
+    *,
+    land_pool: Sequence[dict],
+    exclude: Collection[str],
+    cap: int,
+    room: Callable[[], int],
+    cut_ok: Callable[[dict], bool],
+    cost: Callable[[dict], float | None],
+    take: Callable[[dict, dict, float, str], None],
+) -> dict:
+    """The fixing pass (ADR-0071), greedy: while the deck's colour screw is past
+    the line, try each affordable candidate add (:func:`fixing_adds`, the first
+    :data:`FIXING_ADDS_SCORED`) in place of the first cut (:func:`fixing_cuts`;
+    the next, up to :data:`FIXING_CUTS_TRIED`, if none helps), re-measure the
+    deck exactly with the swap made, and take the swap that lowers it most. It
+    stops when the deck is at or under the line, when no swap lowers it by
+    :data:`FIXING_STEP`, or when its share of the swaps (``cap``) or the tune's
+    (``room``) or the land purse (``cost`` returns ``None``) runs out. Each swap
+    keeps the land count. ``take(cut, add, cost, reason)`` books a swap.
+
+    Returns the account: the measure before and after, the short colours, the
+    swaps taken and why it stopped."""
+    fixer = Fixer(
+        setup.cards,
+        commanders=setup.commanders,
+        multiplayer=setup.multiplayer,
+        identity=setup.identity,
+    )
+    before = fixer.now
+    taken = 0
+    stop = ""
+    steps: list[dict] = []
+    # A nonbasic land is added once (the Commander family's singleton; a
+    # 60-card deck's second copy of one land is no fixing the first wasn't).
+    added: set[str] = set()
+    while True:
+        now = fixer.now
+        if now.deck <= now.line:
+            stop = "under the line"
+            break
+        if taken >= cap or room() <= 0:
+            stop = f"the fixing pass's share of the swaps ({cap}) is spent"
+            break
+        deck_now = fixer.deck()
+        short = short_colours(now)
+        cuts = [
+            r
+            for r in fixing_cuts(fixer.lands(), short, deck_now, keep=setup.keep)
+            if cut_ok(r)
+        ]
+        adds: list[tuple[dict, float]] = []
+        for card in fixing_adds(
+            land_pool, short, deck_now, exclude=set(exclude) | added
+        ):
+            price = cost(card)
+            if price is not None:
+                adds.append((card, price))
+            if len(adds) >= FIXING_ADDS_SCORED:
+                break
+        if not cuts:
+            stop = (
+                "no land to cut: every land makes a short colour or the plan counts it"
+            )
+            break
+        if not adds:
+            stop = "no affordable land makes a colour the deck is short of"
+            break
+        best = None
+        for record in cuts[:FIXING_CUTS_TRIED]:
+            for card, price in adds:
+                after = fixer.try_swap(record, card)
+                drop = now.deck - after.deck
+                if drop >= FIXING_STEP and (best is None or drop > best[0]):
+                    best = (drop, record, card, price, after)
+            if best is not None:
+                break
+        if best is None:
+            stop = (
+                f"no affordable land lowers the colour screw by {FIXING_STEP:.1%} "
+                "or more"
+            )
+            break
+        _drop, record, card, price, after = best
+        take(record, card, price, fixing_reason(now, after, str(card.get("name", ""))))
+        steps.append(
+            {
+                "cut": record.get("name"),
+                "add": card.get("name"),
+                "cost": price,
+                "before": round(now.deck, 4),
+                "after": round(after.deck, 4),
+            }
+        )
+        fixer.take(record, card)
+        if not is_basic_land(card):
+            added.add(str(card.get("name", "")))
+        taken += 1
+    return {
+        "before": round(before.deck, 4),
+        "after": round(fixer.now.deck, 4),
+        "line": before.line,
+        "short_before": sorted(short_colours(before))
+        if before.deck > before.line
+        else [],
+        "short_after": (
+            sorted(short_colours(fixer.now)) if fixer.now.deck > fixer.now.line else []
+        ),
+        "swaps": taken,
+        "steps": steps,
+        "stop": stop,
+    }

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils import _gc
 from mtg_utils._analysis.budgets import banded_slot_budgets, template_of
+from mtg_utils._analysis.colour_screw import FIXING_LINE
 from mtg_utils._analysis.commander_need import Need, commander_needs, need_predicate
 from mtg_utils._analysis.multipliers import commander_multipliers
 from mtg_utils._analysis.signals import read_deck_signals
@@ -433,26 +434,47 @@ def tune(
     # lane serves or a commander need counts — stays.
     land_plan = None
     land_pool: list[dict] = []
+    fits_need = need_predicate(all_needs)
+    mains = set(foc.get("mains") or ())
+    on_plan = {
+        c.name
+        for c in classes
+        if c.bucket == "land" and (mains.intersection(c.served) or fits_need(c.record))
+    }
+    # The fixing pass (ADR-0071): a deck whose colour screw is past the line
+    # gets fixing land swaps on its own, with no flag, in every family (lands,
+    # not roles: Competitive Brawl's too); a deck under the line is left alone.
+    screw_block = mana.get("colour_screw") or {}
+    fixing = None
+    if params.max_swaps > 0 and float(screw_block.get("deck") or 0.0) > FIXING_LINE:
+        fixing = mana_base.FixingSetup(
+            cards=tuple((dict(r), q) for r, q in hd.deck_quantities(zones=("cards",))),
+            commanders=tuple(dict(r) for r in commander_records),
+            multiplayer=game.multiplayer,
+            identity=(
+                frozenset(
+                    c for r in commander_records for c in r.get("color_identity") or ()
+                )
+                if commander_records
+                else None
+            ),
+            keep=lambda r: r.get("name", "") in on_plan,
+        )
+        land_pool = swaps_mod.land_pool(
+            search_fn=search_fn, identity=identity, fmt=fmt, paper_only=paper_only
+        )
     if (
         params.land_swaps
         and params.max_swaps > 0
         and cal.commander_axes
         and cal.playrate_meaningful
     ):
-        fits_need = need_predicate(all_needs)
-        mains = set(foc.get("mains") or ())
-        on_plan = {
-            c.name
-            for c in classes
-            if c.bucket == "land"
-            and (mains.intersection(c.served) or fits_need(c.record))
-        }
         land_plan = mana_base.land_plan(
             [c.record for c in classes if c.bucket == "land"],
             mana,
             keep=lambda r: r.get("name", "") in on_plan,
         )
-        if land_plan.cuts:
+        if land_plan.cuts and not land_pool:
             land_pool = swaps_mod.land_pool(
                 search_fn=search_fn, identity=identity, fmt=fmt, paper_only=paper_only
             )
@@ -478,6 +500,11 @@ def tune(
         near_misses=suggestable_near_misses(combos, params.target_bracket),
         meta_missing=[c for c in meta_missing if not c["land"]][:META_CORE_ISSUES],
         land_cuts=len(land_plan.cuts) if land_plan is not None and land_pool else 0,
+        colour_screw=(
+            (float(screw_block.get("deck") or 0.0), FIXING_LINE)
+            if fixing is not None
+            else None
+        ),
         role_rows=hd.format.role_rows,
     )
 
@@ -593,7 +620,13 @@ def tune(
         # the regular paired-swap machinery below.
         protected = protected | {c["name"] for c in size_cut_list}
 
-    swaps_out: dict = {"swaps": [], "spent": 0.0, "wildcards_spent": None, "note": None}
+    swaps_out: dict = {
+        "swaps": [],
+        "spent": 0.0,
+        "wildcards_spent": None,
+        "note": None,
+        "fixing": None,
+    }
     if params.max_swaps > 0 and hd.has_records:
         # ADR-0041: the floor (not the band's comfortable-max top), so a deck
         # already inside its band never reports a phantom land shortfall.
@@ -635,6 +668,7 @@ def tune(
             needs=needs,
             land_plan=land_plan,
             land_pool=land_pool,
+            fixing=fixing,
         )
         swaps_out = swaps_mod.propose_swaps(classes, issues, swap_ctx)
         # The fill pass deliberately skips lands; flag any mana-base shortfall so the
@@ -671,6 +705,17 @@ def tune(
         "spent": swaps_out["spent"],
         "wildcards_spent": swaps_out["wildcards_spent"],
         "swaps_note": swaps_out["note"],
+        # ADR-0071: the deck's colour screw as the audit reads it, and the fixing
+        # pass's account (before / after its swaps, the short colours, how many
+        # swaps, why it stopped; None when the deck was under the line or no
+        # swaps were asked for).
+        "colour_screw": {
+            "deck": screw_block.get("deck"),
+            "line": FIXING_LINE,
+            "past_line": float(screw_block.get("deck") or 0.0) > FIXING_LINE,
+            "colours": screw_block.get("colours") or [],
+            "fixing": swaps_out.get("fixing"),
+        },
         "commander_suggestions": suggestions,
         # The adds this run was told never to propose (the builder's rejections).
         "excluded": sorted(params.exclude),

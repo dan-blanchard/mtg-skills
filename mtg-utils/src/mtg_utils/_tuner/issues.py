@@ -1176,6 +1176,7 @@ def top_issues(
     meta_missing: Sequence[Mapping] = (),
     land_cuts: int = 0,
     role_rows: bool = True,
+    colour_screw: tuple[float, float] | None = None,
 ) -> list[Issue]:
     """Rank the scorecard's findings by severity, each with its remedy decided.
     ``commander_r`` is None outside the Commander family (no commander to misfit).
@@ -1187,6 +1188,21 @@ def top_issues(
     ``meta_missing`` are core cards of the deck's meta archetype it lacks
     (``{name, share}``, ADR-0059)."""
     issues: list[Issue] = []
+
+    if colour_screw is not None:
+        # ADR-0071: past the colour-screw line the deck's lands come first; the
+        # swap engine's fixing pass reads the measure directly (no remedy).
+        deck_screw, line = colour_screw
+        issues.append(
+            sourcing.issue(
+                "fixing",
+                severity=13,
+                count=1,
+                message=f"colour screw {deck_screw:.1%} is past the line {line:.0%}: "
+                "spells can't be cast on time for lack of colour — swap in lands "
+                "that make the short colours",
+            )
+        )
 
     if land_cuts:
         # The mana base first (Phase C of the 2026-10-30 plan): tapped mana-only

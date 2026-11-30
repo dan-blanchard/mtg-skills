@@ -612,6 +612,10 @@ class SwapContext:
     #: first, within their own purse. ``None``: no land swaps.
     land_plan: LandPlan | None = None
     land_pool: Sequence[dict] = ()
+    #: The fixing pass (``mana_base.FixingSetup``, ADR-0071): set only for a
+    #: deck whose colour screw is past the line; it runs before the old land
+    #: pass, within the same land purse.
+    fixing: mana_base.FixingSetup | None = None
 
     def copy_ceiling(self, record: dict) -> int | None:
         """How many copies of this card the build may run: the copy limit, bounded
@@ -2060,17 +2064,70 @@ def propose_swaps(
     # (``mana_base.LAND_BUDGET_SHARE`` of the budget in all, ``LAND_PRICE_SHARE``
     # of the even share per land). Fixing the mana is usually the biggest buff a
     # precon gets, so these take their swaps before the plan's issues do.
+    land_budget = (
+        ctx.budget * mana_base.LAND_BUDGET_SHARE if ctx.budget is not None else None
+    )
+    price_cap = (
+        mana_base.LAND_PRICE_SHARE * ctx.budget / max(1, ctx.max_swaps)
+        if ctx.budget is not None
+        else math.inf
+    )
+    # The land purse both land passes share.
+    land_spent = 0.0
+    land_classes = {c.name: c for c in classes if c.bucket == "land"}
+
+    def land_cost(card: dict) -> float | None:
+        cost = acquire_cost(card)
+        if cost is None:
+            return None
+        if land_budget is not None and land_spent + cost > land_budget:
+            return None
+        return cost
+
+    # The fixing pass (ADR-0071): a deck past the colour-screw line swaps lands
+    # that make none of its short colours for lands that make them, the swap
+    # that lowers the measure most first, until it is back under the line.
+    fixing_report: dict | None = None
+    if ctx.fixing is not None:
+
+        def fixing_cut(record: dict) -> CardClass | None:
+            cut_class = land_classes.get(str(record.get("name", "")))
+            if (
+                cut_class is None
+                or cut_class.name in ctx.protected
+                or used_cuts[cut_class.name] >= max(1, cut_class.quantity)
+            ):
+                return None
+            return cut_class
+
+        def fixing_cost(card: dict) -> float | None:
+            name = str(card.get("name", ""))
+            if name in used_adds and not is_basic_land(card):
+                return None
+            if not ctx.under_ceiling(card, in_deck.get(name, 0) + used_adds[name]):
+                return None
+            cost = land_cost(card)
+            return None if cost is None or cost > price_cap else cost
+
+        def fixing_take(record: dict, card: dict, cost: float, reason: str) -> None:
+            nonlocal land_spent
+            cut_class = fixing_cut(record)
+            assert cut_class is not None
+            land_spent += cost
+            commit("fixing", reason, "fixing", cut_class, card, cost)
+
+        fixing_report = mana_base.fixing_pass(
+            ctx.fixing,
+            land_pool=ctx.land_pool,
+            exclude=set(in_deck),
+            cap=max(1, int(mana_base.FIXING_SWAP_SHARE * ctx.max_swaps)),
+            room=lambda: ctx.max_swaps - len(swaps),
+            cut_ok=lambda r: fixing_cut(r) is not None,
+            cost=fixing_cost,
+            take=fixing_take,
+        )
+
     if ctx.land_plan is not None and ctx.land_plan.cuts and ctx.land_pool:
-        land_budget = (
-            ctx.budget * mana_base.LAND_BUDGET_SHARE if ctx.budget is not None else None
-        )
-        price_cap = (
-            mana_base.LAND_PRICE_SHARE * ctx.budget / max(1, ctx.max_swaps)
-            if ctx.budget is not None
-            else math.inf
-        )
-        land_spent = 0.0
-        land_classes = {c.name: c for c in classes if c.bucket == "land"}
         # What a fetch land finds is read against the deck's own lands (shared
         # with its other fetches), a commander-identity land makes the identity
         # and a chosen colour the deck's demand (``card_classify.DeckLands``).
@@ -2091,14 +2148,6 @@ def propose_swaps(
             exclude=set(in_deck),
             deck=land_deck,
         )
-
-        def land_cost(card: dict) -> float | None:
-            cost = acquire_cost(card)
-            if cost is None:
-                return None
-            if land_budget is not None and land_spent + cost > land_budget:
-                return None
-            return cost
 
         land_swaps_cap = max(1, int(mana_base.LAND_SWAP_SHARE * ctx.max_swaps))
         for record, must in ctx.land_plan.cuts:
@@ -2678,4 +2727,8 @@ def propose_swaps(
         "spent": ledger.usd_spent,
         "wildcards_spent": ledger.wildcards_spent,
         "note": note,
+        # The fixing pass's account (ADR-0071): the colour screw before and after
+        # its swaps, the short colours, how many swaps, why it stopped; None when
+        # the deck was not past the line.
+        "fixing": fixing_report,
     }

@@ -289,9 +289,9 @@ def test_the_exact_engine_agrees_with_a_seeded_simulation():
         assert spell.screw == pytest.approx(fails / hits, abs=0.03)
 
 
-def test_the_json_block_marks_the_line_pending_and_the_stated_numbers():
+def test_the_json_block_carries_the_line_and_the_stated_numbers():
     block = colour_screw(_deck(("Island", 8), ("Swamp", 9), *_UB_SPELLS)).to_json()
-    assert block["line_status"] == "pending Dan's word"
+    assert block["line"] == 0.15
     assert set(block["stated"]) == {"two_player_draw_share", "nonland_cast_share"}
     assert block["worst"][0]["name"] == "Counterspell"
 

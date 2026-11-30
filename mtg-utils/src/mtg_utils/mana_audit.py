@@ -693,10 +693,9 @@ def _render_colour_screw(screw: Mapping | None) -> list[str]:
         if screw.get("needs_fixing")
         else "under the line"
     )
-    candidates = " and ".join(f"{c:.0%}" for c in screw.get("line_candidates") or ())
     lines.append(
-        f"  Fixing: {verdict} (line {line:.0%}, a placeholder "
-        f"{screw.get('line_status', '')}; candidates {candidates}, from draft games)"
+        f"  Fixing: {verdict} (line {line:.0%}: past it, draft decks lose games at "
+        "equal skill and colour count)"
     )
     for c in screw.get("colours") or ():
         if float(c.get("screw") or 0) <= line:

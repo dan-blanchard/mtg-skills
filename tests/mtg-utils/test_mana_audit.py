@@ -831,7 +831,7 @@ class TestColourScrewReadout:
         result = mana_audit(_standard_hd(self._SPEC))
         screw = result["colour_screw"]
         assert 0 < screw["deck"] < 1
-        assert screw["line_status"] == "pending Dan's word"
+        assert screw["line"] == 0.15
         red = next(c for c in screw["colours"] if c["colour"] == "R")
         assert red["lands"] == 2
         assert screw["needs_fixing"] is True
@@ -843,7 +843,7 @@ class TestColourScrewReadout:
         text = render_text_report(mana_audit(_standard_hd(self._SPEC)))
         assert "Colour screw:" in text
         assert "past the line, more fixing is indicated" in text
-        assert "pending Dan's word" in text
+        assert "line 15%" in text
         assert "short: R" in text
         assert "Lightning Bolt" in text
 

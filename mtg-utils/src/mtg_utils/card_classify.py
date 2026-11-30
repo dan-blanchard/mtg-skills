@@ -1054,7 +1054,9 @@ def _own_mana(
 
     ``strict`` is the land pass's narrower question, a land that makes the
     colour on its own: no ability whose cost asks mana (a filter, Three Tree
-    City's {2}) and none behind a condition other than a land type's."""
+    City's {2}) or another permanent (Holdout Settlement's untapped creature,
+    Lazotep Quarry's sacrifice), and none behind a condition other than a land
+    type's."""
     colors: set[str] = set()
     restricted: list[RestrictedMana] = []
     for tree in trees_for(card):
@@ -1079,8 +1081,12 @@ def _own_mana(
                     continue
                 if not _condition_holds(ability, deck, unknown=not strict):
                     continue
-                if strict and ability_cost(getattr(ability, "cost", None)).mana:
-                    continue
+                if strict:
+                    paid = ability_cost(getattr(ability, "cost", None))
+                    # a filter's mana, or another permanent tapped or sacrificed
+                    # (Holdout Settlement, Lazotep Quarry): not the land's own
+                    if paid.mana or paid.needs_other:
+                        continue
                 if strict and effect_conditional(ability, eff):
                     # Gemstone Caverns' any colour only with its luck counter
                     continue
