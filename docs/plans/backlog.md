@@ -28,11 +28,19 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
   lane next); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
+- **What the review of the read fixes left** (2026-11-30, `scratchpad rev29`): the "at most 3
+  permanents kept" test for a Razia's Purification-style effect counts kept permanents and
+  kept lands alike (Disciple of Caelus Nin keeps five permanents and still costs most players
+  four or more lands); Hall of Gemstone changes what lands make every upkeep, the same shape
+  that let Vorinclex, Voice of Hunger in, and is parked; neither `mana_only` nor
+  `taps_itself_entering` checks a `Moved` replacement's destination, and
+  `_watched_land_denial` ignores its trigger's event and zone (no card affected today); no
+  Zirda companion test holds a Station card.
 - **Mass land denial vs Moxfield's list, the single cards left** (2026-11-30, after the
   ultimate rule and four shapes landed; ADR-0030's amendment). The key over every
   Commander-legal card against the 74 names read off
-  <https://moxfield.com/commanderbrackets/masslanddenial> (the page says 87: 13 names were
-  not captured, re-read it before trusting the "list misses" side). On the list, not keyed,
+  <https://moxfield.com/commanderbrackets/masslanddenial> (74 cards, the complete list,
+  re-read on 2026-11-30). On the list, not keyed,
   each one card: Cleansing ("for each land, destroy that land unless any player pays 1
   life": typed as a repeated `Destroy` with an `unless_pay` any player can pay — arguably
   not "regularly", every land saved for 1 life); Disciple of Caelus Nin (an untyped
