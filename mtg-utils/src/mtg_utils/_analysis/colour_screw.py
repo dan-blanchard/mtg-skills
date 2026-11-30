@@ -736,13 +736,17 @@ def colour_screw(
     commanders: Sequence[Mapping] = (),
     multiplayer: bool = False,
     line: float = FIXING_LINE,
+    short_by: bool = True,
 ) -> ColourScrew:
     """The colour screw of a deck: ``cards`` the library as ``(record, copies)``
     (commanders not among them), ``commanders`` the command zone (their colour
     identity is what a commander-identity source makes; with none, nothing — CR
     903.4f), ``multiplayer`` whether the game has more than two players (CR
-    103.8c: then every player draws on their first turn). Pure and
-    deterministic; see the module docstring for the definition."""
+    103.8c: then every player draws on their first turn). ``short_by=False``
+    skips each colour's "how many more lands" search (``more_sources`` is then
+    ``None`` for a short colour): the tuner's fixing pass, which re-measures a
+    deck many times, needs only the numbers. Pure and deterministic; see the
+    module docstring for the definition."""
     identity: frozenset[str] | None = None
     if commanders:
         identity = frozenset(
@@ -808,7 +812,9 @@ def colour_screw(
         weight = sum(r.copies for _s, r in needing)
         screw = sum(r.by_colour[colour] * r.copies for _s, r in needing) / weight
         more: int | None = 0
-        if screw > line:
+        if screw > line and not short_by:
+            more = None
+        elif screw > line:
             more = None
             for k in range(1, _MOST_MORE + 1):
                 values = [

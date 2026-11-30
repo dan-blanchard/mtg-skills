@@ -31,26 +31,40 @@ phase-rs issue.
 - **The colour-screw measure and the fixing pass (E22, ADR-0071, 2026-11-30;
   `~/mtg/tuner-work/cause-graph/e22-colour-screw.md`): the line is 0.15 (Dan) and the tuner
   swaps fixing lands past it; open calls for Dan:** `NONLAND_CAST_SHARE` (0.8, stated); the
-  pass's stated step (0.002), share (a fifth of the swaps) and adds scored per step (12);
+  pass's stated step (0.002, also its tie: the cheapest within a step of the best drop), share
+  (a fifth of the swaps) and adds re-scored against the other cuts (4); `MAX_LAND_HARM` 1 (the
+  most life a land's mana may cost a use to be an automatic add: Tarnished Citadel's 3 out, the
+  pain lands, City of Brass and Mana Confluence in; a shock land's 2 life on entry is not
+  counted) and the near-tie order (every swap reaching the line a tie; no drawback, then a pain
+  land or a fetch, then free, then price); a five-colour deck's
+  pass takes about 245 measures and 11 s (cache them per deck if that is too slow); the
+  Annexes (Fatehold Annex: "enters tapped unless you control a planeswalker") read as untapped
+  in a deck with no planeswalker; the protection reads no lane for some utility lands that
+  plainly serve a deck, so the fixing pass may cut them (`~/mtg/tuner-work/cause-graph/impact/
+  fixing-cut-protection.txt`: Kessig Wolf Run under Kaust, whose main lane is face-down, not
+  combat; Command Beacon under Teval; Ash Barrens, whose basic landcycling the colour read does
+  not count as fixing);
   Fabled Passage read as a tapped land; whether the passes should rank adds by the drop in the
   deck's colour screw; whether the fixing pass should run in Competitive Brawl (it does: it is
   about lands, not roles). Stated readings to rule on: an "Activate only if you control a
   [type]" holds when the deck runs the type; a chosen colour (a Thriving land, Utopia Sprawl) is
-  the deck's most-demanded other colour; Exotic Orchard any colour; Bloom Tender and Plaza of
+  the deck's most-demanded other colour; Exotic Orchard any colour in the measure (never an
+  automatic add: its colours are its opponents' lands'); Bloom Tender and Plaza of
   Heroes the colours of the deck's (legendary) permanents; a filter (Prophetic Prism) a source of
   its colours; the fetches' shared supply pooled over all of them. Limits kept: snow pips,
   alternative costs, mulligans, Treasures, tapped lands (tempo, not colour); Commander's own line
   is not measured. Delete this entry when Dan rules.
   - **Reads still approximate (E22's second review, 2026-11-30).** A condition other than a
-    land type is read as holding: Mirrex's any colour only the turn it enters, Spire of
-    Industry's with no artifact. The land pass's own-colour read misses non-mana costs and some
-    restrictions: Lazotep Quarry, Survivors' Encampment and Holdout Settlement need a creature
-    tapped or sacrificed (the land pass now skips a cost that needs another permanent:
-    `ability_cost.needs_other`); Aether Hub's any colour costs energy; Corrupted Crossroads' mana is for devoid spells only (phase parks the
-    restriction as an `Unimplemented` residue, so no typed read sees it; Gemstone Caverns' luck
-    counter is fixed, read through `effect_conditional`). Single cards: Deathrite Shaman needs a
-    land card in a graveyard; Lotus Cobra is a source on each land drop, read as none; Calciform
-    Pools needs stored counters.
+    land type is read as holding in the measure: Mirrex's any colour only the turn it enters,
+    Spire of Industry's with no artifact. The passes never add such a land: an automatic add's
+    colour must come from a mana ability costing only {T} (and at most 1 life a use) with no
+    other condition, on a land whose text is all read (fixed 2026-11-30: Aether Hub's energy,
+    Tarnished Citadel's 3 damage,
+    Archaeological Dig's sacrifice, Corrupted Crossroads' parked devoid restriction, Rainbow
+    Vale, Paliano, the High City's parked draft colours, Lotus Vale's two lands, Forsaken
+    City's untap; Riftstone Portal's graveyard-only grant fixed at the read for the measure too).
+    Single cards: Deathrite Shaman needs a land card in a graveyard; Lotus Cobra is a source on
+    each land drop, read as none; Calciform Pools needs stored counters.
 - **The impact block's next pieces, in the order Dan set** (third grilling, 2026-11-28;
   done so far: impact-ordered death, sacrifice and leaves pages, the removal row in
   Commander, a commander's toughness statics, the Competitive Brawl slot rule, how

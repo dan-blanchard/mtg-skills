@@ -136,17 +136,19 @@ def test_a_deck_under_the_line_gets_none_without_the_flag():
     assert not _fixing(out)
 
 
-def test_past_the_line_with_no_affordable_land_that_helps_says_why():
-    # $1 over 30 swaps: at most $0.07 a land, and no basic is offered.
+def test_past_the_line_with_no_affordable_dual_adds_only_basics():
+    # $1 over 30 swaps: at most $0.07 a land, so no dual; a basic of a short
+    # colour is free and always scored.
     out = tune(
         _esper(8),
         search_fn=_search(_DUALS),
         params=TuneParams(max_swaps=30, budget=1.0),
     )
     report = out["colour_screw"]["fixing"]
-    assert not _fixing(out)
-    assert report["swaps"] == 0
-    assert report["stop"] == "no affordable land makes a colour the deck is short of"
+    assert {s["add"]["name"] for s in _fixing(out)} <= {"Plains", "Island", "Swamp"}
+    assert report["swaps"] == len(_fixing(out))
+    assert report["after"] > FIXING_LINE
+    assert report["stop"] != "under the line"
 
 
 def test_the_fixing_share_of_the_swaps_is_respected():
@@ -225,10 +227,29 @@ def test_the_pass_alone_stops_under_the_line_or_says_why(basics):
         room=lambda: 30,
         cut_ok=lambda _r: True,
         cost=lambda _c: 1.0,
-        take=lambda cut, add, _cost, _reason: taken.append((cut["name"], add["name"])),
+        take=lambda cut, add, _cost, _reason, _why: taken.append(
+            (cut["name"], add["name"])
+        ),
     )
     assert report["swaps"] == len(taken)
     assert report["after"] <= FIXING_LINE or report["stop"] != "under the line"
     # a nonbasic land is added once
     added = [a for _c, a in taken if a not in ("Plains", "Island", "Swamp")]
     assert len(added) == len(set(added))
+
+
+def test_the_tunes_rejected_adds_are_never_added_by_either_land_pass():
+    rejected = frozenset({"Watery Grave", "Hallowed Fountain"})
+    out = tune(
+        _esper(8),
+        search_fn=_search([*_DUALS, *_BASICS]),
+        params=TuneParams(
+            max_swaps=30, budget=100.0, exclude=rejected, land_swaps=True
+        ),
+    )
+    land_adds = {
+        s["add"]["name"] for s in out["swaps"] if s["issue"] in ("fixing", "mana_base")
+    }
+    assert _fixing(out)
+    assert not land_adds & rejected
+    assert land_adds <= {"Godless Shrine", "Plains", "Island", "Swamp"}

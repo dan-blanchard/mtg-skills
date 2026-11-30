@@ -428,6 +428,11 @@ def _cut_why(reason: str, card: CardClass | None = None) -> str:
         return "serves none of the deck's themes — a better-played card does its job"
     if reason == "fixing":
         return "a land that makes none of the colours the deck is short of"
+    if reason == "fixing_basic":
+        return (
+            "a basic of a colour the deck is short of — the land in its place makes "
+            "that colour and more"
+        )
     if reason == "mana_base":
         return (
             "a land the mana base does better without — an untapped land in its colours"

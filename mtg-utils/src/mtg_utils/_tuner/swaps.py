@@ -2088,6 +2088,19 @@ def propose_swaps(
     # that make none of its short colours for lands that make them, the swap
     # that lowers the measure most first, until it is back under the line.
     fixing_report: dict | None = None
+    # The deck as the land passes leave it: the old pass reads the deck after
+    # the fixing pass's swaps (a fetch shares the lands the first finds).
+    land_pass_records = {c.name: c.record for c in classes}
+    land_pass_copies = {c.name: max(1, c.quantity) for c in classes}
+
+    def land_swap_made(cut_name: str, add_card: dict) -> None:
+        land_pass_copies[cut_name] -= 1
+        if land_pass_copies[cut_name] <= 0:
+            land_pass_records.pop(cut_name, None)
+        add_name = str(add_card.get("name", ""))
+        land_pass_records[add_name] = add_card
+        land_pass_copies[add_name] = land_pass_copies.get(add_name, 0) + 1
+
     if ctx.fixing is not None:
 
         def fixing_cut(record: dict) -> CardClass | None:
@@ -2104,35 +2117,41 @@ def propose_swaps(
             name = str(card.get("name", ""))
             if name in used_adds and not is_basic_land(card):
                 return None
+            if name in ctx.exclude:
+                # rejected by the builder (deck-forge's Reject): never again
+                rejected_hits.append(name)
+                return None
             if not ctx.under_ceiling(card, in_deck.get(name, 0) + used_adds[name]):
                 return None
             cost = land_cost(card)
             return None if cost is None or cost > price_cap else cost
 
-        def fixing_take(record: dict, card: dict, cost: float, reason: str) -> None:
+        def fixing_take(
+            record: dict, card: dict, cost: float, reason: str, cut_why: str
+        ) -> None:
             nonlocal land_spent
             cut_class = fixing_cut(record)
             assert cut_class is not None
             land_spent += cost
-            commit("fixing", reason, "fixing", cut_class, card, cost)
+            commit("fixing", reason, cut_why, cut_class, card, cost)
+            land_swap_made(cut_class.name, card)
 
         fixing_report = mana_base.fixing_pass(
             ctx.fixing,
             land_pool=ctx.land_pool,
-            exclude=set(in_deck),
+            exclude=set(in_deck) | set(ctx.exclude),
             cap=max(1, int(mana_base.FIXING_SWAP_SHARE * ctx.max_swaps)),
             room=lambda: ctx.max_swaps - len(swaps),
             cut_ok=lambda r: fixing_cut(r) is not None,
             cost=fixing_cost,
             take=fixing_take,
+            free=lambda c: is_basic_land(c) or coverage(c).short == 0,
         )
 
     if ctx.land_plan is not None and ctx.land_plan.cuts and ctx.land_pool:
         # What a fetch land finds is read against the deck's own lands (shared
         # with its other fetches), a commander-identity land makes the identity
         # and a chosen colour the deck's demand (``card_classify.DeckLands``).
-        land_pass_records = {c.name: c.record for c in classes}
-        land_pass_copies = {c.name: max(1, c.quantity) for c in classes}
 
         def read_deck() -> DeckLands:
             return DeckLands.of(
@@ -2145,13 +2164,15 @@ def propose_swaps(
         candidates = mana_base.land_candidates(
             ctx.land_pool,
             needed=ctx.land_plan.needed,
-            exclude=set(in_deck),
+            exclude=set(in_deck) | set(ctx.exclude),
             deck=land_deck,
         )
 
+        # Its own share of the swaps, apart from the fixing pass's.
         land_swaps_cap = max(1, int(mana_base.LAND_SWAP_SHARE * ctx.max_swaps))
+        old_pass_swaps = 0
         for record, must in ctx.land_plan.cuts:
-            if len(swaps) >= min(ctx.max_swaps, land_swaps_cap):
+            if old_pass_swaps >= land_swaps_cap or len(swaps) >= ctx.max_swaps:
                 break
             cut = land_classes.get(record.get("name", ""))
             if cut is None or cut.name in ctx.protected or used_cuts[cut.name]:
@@ -2159,7 +2180,7 @@ def propose_swaps(
             pick = mana_base.pick_add(
                 candidates,
                 must=must,
-                used=set(used_adds) | set(in_deck),
+                used=set(used_adds) | set(in_deck) | set(ctx.exclude),
                 price_cap=price_cap,
                 affordable=land_cost,
                 deck=land_deck,
@@ -2168,14 +2189,10 @@ def propose_swaps(
                 continue
             add_card, cost = pick
             land_spent += cost
+            old_pass_swaps += 1
             # The next add is read against the deck with this swap made: a
             # second fetch shares the lands the first one finds.
-            land_pass_copies[cut.name] -= 1
-            if land_pass_copies[cut.name] <= 0:
-                land_pass_records.pop(cut.name, None)
-            add_name = str(add_card.get("name", ""))
-            land_pass_records[add_name] = add_card
-            land_pass_copies[add_name] = land_pass_copies.get(add_name, 0) + 1
+            land_swap_made(cut.name, add_card)
             land_deck = read_deck()
             why = (
                 "a basic beyond the colour demand"

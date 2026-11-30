@@ -13,7 +13,10 @@ basics for untapped lands and never offered a fetch land.
    the sources seen (a hybrid pip is paid by either colour, CR 107.4e; `{2/W}` and Phyrexian
    pips by none, CR 107.4e / 107.4f). Sources are read for the deck they are in
    (`card_classify.mana_source`, `DeckLands`): a fetch makes what it can find there, fetches
-   share the lands they find, a commander-identity land makes the identity (CR 903.4f), a land
+   share the lands they find, a commander-identity land makes the identity (its own text: "one
+   mana of any color in your commander's color identity"; with no commander it makes nothing,
+   CR 903.4f: "that quality is undefined if that player doesn't have a commander. That part of
+   the ability won't do anything"), a land
    that copies another's mana (Reflecting Pool) is a second source never the first, a colour
    every land gains (Urborg, Chromatic Lantern) is read exactly, a nonland source counts only as
    often as the deck can cast it. Exact (hypergeometric over classes of sources, Hall's
@@ -29,13 +32,33 @@ basics for untapped lands and never offered a fetch land.
    sets of six.
 3. **The tuner acts only past the line.** A deck whose number is over 0.15 gets fixing land
    swaps on its own, with no flag, and only as many as bring it back under: `_tuner/mana_base
-   .fixing_pass`, greedy, each candidate swap re-measured exactly and the best drop taken, until
-   the deck is at or under the line, no swap lowers it by 0.002, or its share of the swaps (a
-   fifth) or the land purse (the existing `LAND_BUDGET_SHARE` and `LAND_PRICE_SHARE`) runs out.
-   Cuts: a land making none of the short colours first, never one the plan counts, never below
-   the land band (each swap keeps the count). A deck under the line is left alone unless
-   `--land-swaps` is passed, which does what it did; past the line with the flag, the fixing pass
-   runs first and the old pass takes what is left of the land budget.
+   .fixing_pass`, greedy on the deck's own number. Each step it groups the affordable adds by
+   what each is to the measure in this deck (one land per class, the cheapest; the basics of
+   each short colour always among them) and the cuts the same way, re-measures every add class
+   in place of the first cut and the four best of them in place of every other cut, and takes
+   the largest drop; among the near-best (every swap that brings the deck to the line, or, when
+   none does, those within 0.002 of the best), in a stated order: a land with no drawback (no
+   life a use, no trigger on its tapping) before a pain land, City of Brass, a fetch or Forbidden
+   Orchard, then a free basic or a land the collection holds, then the lowest price, then the
+   cuts' stated order. It
+   stops at or under the line, when no swap lowers the number by 0.002, or when its share of the
+   swaps (a fifth), the tune's swaps or the land purse (the existing `LAND_BUDGET_SHARE` and
+   `LAND_PRICE_SHARE`; in a wildcard build there is no land purse, and the wildcards left of each
+   rarity, which every pass shares, are the limit) runs out. Cuts' stated order: a land making
+   none of the short colours (the basic held most, then a land making no colour), then a basic
+   of a short colour; never one the plan counts, never a nonbasic making a short colour; each
+   swap keeps the land count. The tune's rejected adds (deck-forge's Reject) are never added;
+   there is no rejected cut in any pass. An add's colour must be the land's own: a mana ability
+   costing only {T} and at most 1 life a use in all (paid, damage or life loss: a pain land,
+   City of Brass, Mana Confluence; not Tarnished Citadel's 3; the 1 is stated, the owner's to
+   rule on), doing nothing but its mana and that harm, no condition but
+   a land type the deck runs, no spend restriction, no colour an opponent's lands decide, on a
+   land whose text is all read, that untaps, and that enters without giving up a land
+   (`card_classify.own_land_colors(strict=True)`, `mana_base.fully_read`,
+   `bounces_or_sacrifices`); the measure still counts the rest. A deck under the line is left
+   alone unless `--land-swaps` is passed, which does what it did; past the line with the flag,
+   the fixing pass runs first and the old pass after it, each with its own share of the swaps,
+   the old pass reading the lands as the fixing swaps left them.
 4. **Lands only.** The pass swaps lands. Nonland fixers (a Signet, Cultivate) come through the
    ramp row, not here.
 5. **Every format family.** The pass is about lands, not roles, so it runs in Competitive Brawl
@@ -47,4 +70,6 @@ no scoring run. The measure asks each spell on its earliest turn (the harshest c
 model mulligans, alternative costs, Treasures or tapped lands (tempo, not colour), and states its
 reading of a few cards (a chosen colour, "colours among your permanents", a filter, a land-type
 condition). The fixing-to-win-rate results behind it are associations in draft, not causes. The
-pass's step (0.002), share (0.2 of the swaps) and adds scored per step (12) are stated.
+pass's step (0.002), share (0.2 of the swaps), its tie rule and the four adds re-scored against
+the other cuts are stated. On the 13 decks of `~/mtg/tuner-work/cause-graph/impact/fixing-pass
+-grid.txt` a five-colour deck takes about 40 measures a step, some 245 and 11 seconds a tune.

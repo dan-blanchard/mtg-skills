@@ -3230,6 +3230,39 @@ def mod_value(node: TypedMirrorNode) -> int | None:
 _PAYLIFE_COST_TAGS: frozenset[str] = frozenset({"PayLife"})
 
 
+#: The effects by which an ability of yours costs you life: damage dealt to
+#: you, life you lose.
+_HARM_EFFECTS = frozenset({"DealDamage", "LoseLife"})
+
+
+def harm_to_you(unit: AbilityUnit) -> int | None:
+    """The life one use of an ability of yours costs you: the life paid in its
+    cost (Mana Confluence's 1) plus the fixed damage it deals to you and the
+    life it makes you lose (a pain land's 1, Tarnished Citadel's 3); a trigger
+    unit counts its effects only (City of Brass's "whenever this land becomes
+    tapped, it deals 1 damage to you"). ``None`` when one of those amounts is not
+    a fixed number."""
+    total = 0
+    cost = getattr(unit.node, "cost", None)
+    for leaf in iter_cost_leaves(cost) if unit.origin == "ability" else ():
+        if tag_of(leaf) == "PayLife":
+            value = _fixed_count(getattr(leaf, "amount", None))
+            if value is None:
+                return None
+            total += value
+    for concept in unit.effects:
+        node = concept.node
+        if tag_of(node) not in _HARM_EFFECTS:
+            continue
+        if tag_of(getattr(node, "target", None)) != "Controller":
+            continue
+        value = _fixed_count(getattr(node, "amount", None))
+        if value is None:
+            return None
+        total += value
+    return total
+
+
 def cost_has_paylife(node: object, *, depth: int = 0) -> bool:
     """Whether an activation-cost node pays life (CR 118.8), recursing ``Composite``.
 

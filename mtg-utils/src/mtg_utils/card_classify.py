@@ -14,6 +14,7 @@ from mtg_utils._card_ir.crosswalk import (
     mana_colors,
     normalised_keyword_name,
 )
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 from mtg_utils._card_ir.crosswalk.reads import (
     LandSearch,
     TypedMirrorNode,
@@ -21,6 +22,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     effect_conditional,
     filter_subtypes,
+    harm_to_you,
+    iter_cost_leaves,
     iter_typed_nodes,
     list_field,
     mana_restriction_kinds,
@@ -712,12 +715,19 @@ def _granted_land_types(card: dict) -> frozenset[str]:
 
 def _land_statics(card: dict) -> Iterable[object]:
     """The card's static abilities that affect every land, or every land you
-    control (an ``affected`` of plain lands: no other property or type)."""
+    control (an ``affected`` of plain lands: no other property or type), while
+    the card is on the battlefield: not one that works only from another zone
+    (Riftstone Portal's grant "as long as this card is in your graveyard", whose
+    ``active_zones`` name only the graveyard; the measure counts the cards seen,
+    not a graveyard)."""
     for tree in trees_for(card):
         for unit in tree.units:
             if unit.origin != "static":
                 continue
             for sdef in unit.static_defs():
+                zones = list_field(sdef, "active_zones")
+                if zones and "Battlefield" not in zones:
+                    continue
                 aff = getattr(sdef, "affected", None)
                 if tag_of(aff) != "Typed":
                     continue
@@ -977,10 +987,14 @@ def _deck_produced(
       stated reading).
     - ``AnyOneColorAmongPermanents`` / ``DistinctColorsAmongPermanents``:
       :func:`_among_permanents` (none with ``strict``).
-    - Any other any-colour kind is every colour (Exotic Orchard: its opponents'
-      lands are not known, a stated reading)."""
+    - ``OpponentLandColors`` (Exotic Orchard): every colour, its opponents'
+      lands not being known (a stated reading); none with ``strict``, whose
+      colours are the land's own.
+    - Any other any-colour kind is every colour."""
     produced = getattr(node, "produced", None)
     tag = tag_of(produced)
+    if strict and tag == "OpponentLandColors":
+        return frozenset()
     if tag == "AnyInCommandersColorIdentity":
         return deck.identity or frozenset()
     if tag == "AnyTypeProduceableBy":
@@ -1052,11 +1066,19 @@ def _own_mana(
     An Aura's "whenever enchanted land is tapped for mana, its controller adds
     an additional" mana (Utopia Sprawl, Wild Growth) is the Aura's own.
 
-    ``strict`` is the land pass's narrower question, a land that makes the
-    colour on its own: no ability whose cost asks mana (a filter, Three Tree
-    City's {2}) or another permanent (Holdout Settlement's untapped creature,
-    Lazotep Quarry's sacrifice), and none behind a condition other than a land
-    type's."""
+    ``strict`` is the land pass's narrower question, a colour the land makes on
+    its own, every turn (:data:`_REAL_MANA_EFFECTS`): an activated mana ability
+    whose only cost is {T}, with life at most (no mana — a filter, Three Tree
+    City's {2} —, no energy — Aether Hub —, no sacrifice — Archaeological Dig —,
+    no other permanent — Holdout Settlement, Lazotep Quarry), costing you at
+    most :data:`MAX_LAND_HARM` life a use in all (``harm_to_you``: Mana
+    Confluence's 1 paid, a pain land's 1 damage; not Tarnished Citadel's 3),
+    whose ability does nothing else but deal its damage to you or make you lose
+    life (an unparsed rider — Corrupted Crossroads' devoid restriction —, or an
+    opponent taking the land — Rainbow Vale — is something else), whose mana is
+    not conditional (Gemstone Caverns' luck counter) and not spend-restricted,
+    and with no activation condition but a land type the deck runs (a Verge, a
+    Tainted land; a stated reading)."""
     colors: set[str] = set()
     restricted: list[RestrictedMana] = []
     for tree in trees_for(card):
@@ -1073,6 +1095,13 @@ def _own_mana(
                 continue
             if unit.origin not in ("ability", "static", "trigger"):
                 continue
+            if strict and (
+                unit.origin != "ability"
+                or any(tag_of(c.node) not in _REAL_MANA_EFFECTS for c in unit.effects)
+                or (harm := harm_to_you(unit)) is None
+                or harm > MAX_LAND_HARM
+            ):
+                continue
             for eff, ability in unit_own_mana(unit):
                 if unit.origin == "trigger" and (
                     getattr(getattr(eff, "produced", None), "contribution", None)
@@ -1081,12 +1110,11 @@ def _own_mana(
                     continue
                 if not _condition_holds(ability, deck, unknown=not strict):
                     continue
-                if strict:
-                    paid = ability_cost(getattr(ability, "cost", None))
-                    # a filter's mana, or another permanent tapped or sacrificed
-                    # (Holdout Settlement, Lazotep Quarry): not the land's own
-                    if paid.mana or paid.needs_other:
-                        continue
+                if strict and any(
+                    tag_of(leaf) not in ("Tap", "PayLife")
+                    for leaf in iter_cost_leaves(getattr(ability, "cost", None))
+                ):
+                    continue
                 if strict and effect_conditional(ability, eff):
                     # Gemstone Caverns' any colour only with its luck counter
                     continue
@@ -1099,6 +1127,71 @@ def _own_mana(
                 else:
                     colors |= made
     return frozenset(colors), tuple(restricted)
+
+
+#: What else a mana ability a land's own colour comes from may do (``strict``):
+#: deal its damage to you (a pain land) or make you lose life.
+_REAL_MANA_EFFECTS = frozenset({"Mana", "DealDamage", "LoseLife"})
+#: The most life one use of a land's mana may cost you for the colour to count
+#: as the land's own (``strict``): a pain land's, a horizon land's, City of
+#: Brass's and Mana Confluence's 1; not Tarnished Citadel's 3. Stated: a
+#: decision for the owner.
+MAX_LAND_HARM = 1
+
+
+#: The events of a land's trigger on its own tapping (City of Brass's "becomes
+#: tapped", Forbidden Orchard's "tap this land for mana").
+_TAP_EVENTS = frozenset({"taps", "tapsformana"})
+
+
+def _own_tap_trigger(unit: AbilityUnit) -> bool:
+    return (
+        unit.origin == "trigger"
+        and unit.trigger_event in _TAP_EVENTS
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    )
+
+
+def land_drawback(card: dict, deck: DeckLands) -> bool:
+    """Whether using a land's mana costs you something beyond the tap: life
+    (:func:`land_harm`) or a trigger on its own tapping (Forbidden Orchard's
+    Spirit for an opponent). The fixing pass takes a land with none first on a
+    near tie (a stated order)."""
+    if land_harm(card, deck):
+        return True
+    return any(
+        _own_tap_trigger(unit) for tree in trees_for(card) for unit in tree.units
+    )
+
+
+def land_harm(card: dict, deck: DeckLands) -> int:
+    """The life one use of a land's coloured mana costs you, at most, among the
+    abilities that give it its own colours (``own_land_colors(strict=True)``),
+    plus what a trigger on its becoming tapped deals you (City of Brass), and a
+    fetch land's life payment (Polluted Delta): 0 for a plain dual or a basic, 1
+    for a pain land or a fetch. The fixing pass prefers a land
+    with none on a near tie."""
+    harm = 0
+    for tree in trees_for(card):
+        for unit in tree.units:
+            if _own_tap_trigger(unit):
+                harm += harm_to_you(unit) or 0
+                continue
+            if unit.origin != "ability" or not any(
+                _deck_produced(eff, deck, strict=True) - {"C"}
+                for eff, _ab in unit_own_mana(unit)
+            ):
+                continue
+            own = harm_to_you(unit)
+            if own is not None and own <= MAX_LAND_HARM:
+                harm = max(harm, own)
+    if fetch_finds(card, deck) is not None:
+        # a fetch land's own life payment (Polluted Delta's 1)
+        for tree in trees_for(card):
+            for unit in tree.units:
+                if unit.origin == "ability":
+                    harm = max(harm, harm_to_you(unit) or 0)
+    return harm
 
 
 def land_grants(card: dict, deck: DeckLands) -> frozenset[str]:
