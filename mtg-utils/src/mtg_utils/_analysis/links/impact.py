@@ -211,10 +211,12 @@ class Board:
     one_subtype: float = 0.05
     other_narrowing: float = 0.5
     #: Measured on limited, six sets pooled (E20:
-    #: ``~/mtg/tuner-work/cause-graph/impact/combat_shares.py``, output
-    #: ``combat-shares.txt``; 29.1 million attackers, 64.5 million
-    #: creature-turns, creatures matched by card id, the phantom last turn
-    #: dropped, which leaves these four as they were): the share of attackers
+    #: ``~/mtg/tuner-work/cause-graph/impact/combat_shares.py``, pooled by
+    #: ``combat_pool.py`` into ``combat-shares.txt``; 29.1 million attackers,
+    #: 64.5 million creature-turns, creatures matched by card id; each
+    #: player's empty last turn dropped, ``replay_turns.py``: the user's on
+    #: the draw, the opponent's on the play, so blocks went from 0.09 to 0.10
+    #: and the other three held): the share of attackers
     #: that are blocked; the share of a player's creatures that block on an
     #: opponent's turn; and the two shares a card held until combat finds,
     #: the share of a player's creatures able to attack that do on a turn
@@ -223,7 +225,7 @@ class Board:
     #: with three opponents a creature has more players to attack and more
     #: who can attack it.
     blocked: float = 0.25
-    blocks: float = 0.09
+    blocks: float = 0.1
     attacking_in_an_attack: float = 0.69
     blocking_in_an_attack: float = 0.21
     #: Stated, not measured: the share of creatures with a counter of a kind
@@ -1142,6 +1144,27 @@ def turns_out(
 PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
 
 
+class _Stepped(Protocol):
+    """A link's step facts (``deaths.event_facts``): a death link or a body
+    link."""
+
+    @property
+    def step(self) -> str: ...
+    @property
+    def turns(self) -> str: ...
+
+
+def own_turn_step(link: _Stepped) -> str:
+    """The step a trigger waits for where it is on its controller's own turns
+    only (``turns`` ``""``: "At the beginning of your upkeep"), else ``""``:
+    a step on an opponent's turn, or on each player's ("At the beginning of
+    each upkeep" — Verdant Force), comes round after the cast and does not
+    wait (:func:`use_turns`). The one test for the removal number and
+    ``bodies``; the mana number passes its step whoever's turn it is, since
+    the mana it counts is made on your own."""
+    return link.step if link.turns == "" else ""
+
+
 def use_turns(
     delivery: str,
     mana_value: float,
@@ -1190,7 +1213,10 @@ def use_turns(
     the end step can go off that turn. A ``landfall`` trigger (a land of
     yours entering, ``deaths.watches_your_land_entering``) goes off on each
     turn at the measured share of turns you play a land
-    (:meth:`Board.land_drop_on`; Dan's decision, 2026-11-30)."""
+    (:meth:`Board.land_drop_on`; Dan's decision, 2026-11-30), from the turn
+    after the cast: the card is cast on curve, so the cast turn's land was
+    played first, to pay for it, and that landfall has passed, as a passed
+    step has. ``bodies`` and the mana number take the same path."""
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
         share = cast_by(value, board)
@@ -1208,7 +1234,9 @@ def use_turns(
         return once(mana_value + loyalty_wait)
     asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
-    passed = int(delivery == "triggered:phase" and step in PASSED_STEPS)
+    # a land of yours entering: under the on-curve cast the cast turn's land
+    # was played first, to pay for the card, so that landfall has passed
+    passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
     if not repeatable:
         return once(start + passed)
     weights = turn_weights(start, board, stays, wait + passed)
@@ -1406,9 +1434,7 @@ def uses(
         attacked=link.attacked,
         rate=board.combat_rate(link.combat) if link.combat else None,
         stays=stays,
-        # a step of your own turns the cast has passed waits a turn; an
-        # opponent's, or each player's, comes round after the cast
-        step=link.step if not link.via and link.turns == "" else "",
+        step="" if link.via else own_turn_step(link),
         landfall=link.landfall,
     )
     count = paced(
@@ -1476,7 +1502,7 @@ def bodies(card: dict, board: Board) -> float:
                 x=body.x,
                 stays=stays_as(card),
                 attacked=body.attacked,
-                step=body.step,
+                step=own_turn_step(body),
                 landfall=body.landfall,
             )
             for body in card_body_links(card)

@@ -1069,11 +1069,12 @@ def test_a_land_named_with_a_type_or_beside_another_kind_is_one_land(name, when)
 def test_landfall_mana_comes_at_the_land_drop_rate():
     """Lotus Cobra's "Whenever a land you control enters, add one mana of any
     color": each of your turns it is out, at the share of turns you play a
-    land (Dan's decision, 2026-11-30; ``impact/land_drop.py``)."""
+    land (Dan's decision, 2026-11-30; ``impact/land_drop.py``), from the turn
+    after the cast: cast on curve, the cast turn's land paid for it."""
     link = _only("Lotus Cobra")
     assert (link.landfall, link.repeatable, link.unpriced) == (True, True, ())
     expected = sum(
         weight * COMMANDER.land_drop_on(turn)
-        for turn, weight in turn_weights(2, COMMANDER, "mana_creature")
+        for turn, weight in turn_weights(2, COMMANDER, "mana_creature", wait=1)
     )
     assert _made("Lotus Cobra", COMMANDER) == pytest.approx(expected)

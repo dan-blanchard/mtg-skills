@@ -1328508,6 +1328508,223 @@
     "type_line": "Creature — Human Barbarian"
    }
   },
+  "Tiller Engine": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Artifact",
+       "Creature"
+      ],
+      "subtypes": [
+       "Construct"
+      ],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "423084cf-5740-4b24-8abd-a097b5793548",
+       "fa793e56-827c-4ba0-b330-4010a84e75f3"
+      ]
+     },
+     "name": "Tiller Engine",
+     "non_ability_text": null,
+     "oracle_text": "Whenever a land you control enters tapped, choose one —\n• Untap that land.\n• Tap target nonland permanent an opponent controls.",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "DMC"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "62f6baba-da3b-45b8-a3c1-efb75763cca8",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": {
+        "type": "ZoneChangeObjectIsTapped"
+       },
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever a land you control enters tapped",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "duration": null,
+         "static_abilities": [],
+         "target": null,
+         "type": "GenericEffect"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "modal": {
+         "allow_repeat_modes": false,
+         "chooser": {
+          "type": "Controller"
+         },
+         "max_choices": 1,
+         "min_choices": 1,
+         "mode_count": 2,
+         "mode_descriptions": [
+          "Untap that land.",
+          "Tap target nonland permanent an opponent controls."
+         ]
+        },
+        "mode_abilities": [
+         {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "scope": {
+            "type": "Single"
+           },
+           "state": {
+            "type": "Untap"
+           },
+           "target": {
+            "type": "ParentTarget"
+           },
+           "type": "SetTapState"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "scope": {
+            "type": "Single"
+           },
+           "state": {
+            "type": "Tap"
+           },
+           "target": {
+            "controller": "Opponent",
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Permanent",
+             {
+              "Non": "Land"
+             }
+            ]
+           },
+           "type": "SetTapState"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         }
+        ],
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "controller": "You",
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Land"
+        ]
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}",
+    "name": "Tiller Engine",
+    "oracle_id": "62f6baba-da3b-45b8-a3c1-efb75763cca8",
+    "oracle_text": "Whenever a land you control enters tapped, choose one —\n• Untap that land.\n• Tap target nonland permanent an opponent controls.",
+    "power": "1",
+    "toughness": "3",
+    "type_line": "Artifact Creature — Construct"
+   }
+  },
   "Timber Wolves": {
    "phase_records": [
     {
@@ -1402314,6 +1402531,232 @@
     "oracle_id": "b184d12d-41d8-4a74-99b1-8c7fced212f8",
     "oracle_text": "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa, Nature's Artisan, reveal it, put it into your hand, then shuffle.",
     "type_line": "Sorcery"
+   }
+  },
+  "Verdant Force": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Elemental"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "premodern": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 5,
+      "shards": [
+       "Green",
+       "Green",
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "0628f530-1f4d-5171-b7d0-da2a155273e6",
+       "99471feb-8fda-52ea-bfa7-db760334bc81",
+       "b4472ae3-d346-5d13-8183-1aeeba37741d",
+       "b97a960d-5d34-5fd0-a94c-af7bb41c3edb",
+       "dc6b409b-79e0-5103-9e78-2bf1c9a3deac",
+       "e5f8bf25-2f3e-59c6-a59e-313184ee43db"
+      ],
+      "source_printing_ids": [
+       "0a72a7ae-8c40-4c8e-8fb5-f5f2e1a71792",
+       "0b4e67cf-3c49-480c-b960-128b1ab2a716",
+       "1d972f97-1945-440b-8bd3-63038db22257",
+       "29bd094c-fcc1-4abf-ba3e-03a5b9b6d1c2",
+       "74344897-1763-4d56-9c7c-98b945cfb2cf",
+       "baa4749b-1c1b-4e07-8926-c5f12681140b",
+       "bbd3ac60-aae0-45e6-8592-32be316d2f14",
+       "c75ebe25-f0cd-4e44-b488-06edb0cacb5a",
+       "c9c5e3b2-fbb6-45af-8977-833922302eb3",
+       "d5a5533f-d24d-4cca-a47e-0676c6061a35",
+       "f9323856-8a5d-494a-9f0f-0727826a8b08"
+      ]
+     },
+     "name": "Verdant Force",
+     "non_ability_text": null,
+     "oracle_text": "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+     "power": {
+      "type": "Fixed",
+      "value": 7
+     },
+     "printings": [
+      "10E",
+      "9ED",
+      "C15",
+      "CMA",
+      "DOM",
+      "DPA",
+      "HOP",
+      "PD3",
+      "PDOM",
+      "PLST",
+      "PS11",
+      "SCD",
+      "TMP",
+      "TPR",
+      "WC98"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2006-05-01",
+       "text": "In Two-Headed Giant, triggers only once per upkeep, not once for each player."
+      },
+      {
+       "date": "2018-04-27",
+       "text": "Verdant Force’s ability triggers at the beginning of each upkeep, not just each of your upkeeps."
+      }
+     ],
+     "scryfall_oracle_id": "7a21ea22-3cd7-4c11-8895-5943c0d93a0d",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 7
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "keywords": [],
+         "name": "Saproling",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Token",
+         "types": [
+          "Creature",
+          "Saproling"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "698d48fa-d6c1-44b9-8aa2-bb03e0e53788",
+      "name": "Saproling",
+      "oracle_id": "2b7dba01-b08c-4218-9fc1-da55559d9155",
+      "type_line": "Token Creature — Saproling"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 8.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{5}{G}{G}{G}",
+    "name": "Verdant Force",
+    "oracle_id": "7a21ea22-3cd7-4c11-8895-5943c0d93a0d",
+    "oracle_text": "At the beginning of each upkeep, create a 1/1 green Saproling creature token.",
+    "power": "7",
+    "toughness": "7",
+    "type_line": "Creature — Elemental"
    }
   },
   "Verdant Kraken": {

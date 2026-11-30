@@ -69,6 +69,20 @@ phase-rs issue.
   of the Bold's mode chosen five times counted once; Bucknard's Everfull Purse's d4 taken as 1,
   then wiped out by its {1}; Ventifact Bottle's first-main-phase mana halved as a condition ("if this has a charge counter on it") its own ability meets. The rock curve rests on 14 cards (survival at five turns runs 0.58
   to 0.91 by set; Chromatic Lantern dominates).
+- **The bodies count does not follow the conservative rule** (2026-11-30, the coordinator's
+  check of the removal fixes): `impact.bodies` repeats any "triggered:enters" token maker at
+  the creature arrival rate without the whitelist the removal and mana numbers use, so Field of
+  the Dead (a land entering, and only with seven lands of different names) counts 3.3 bodies.
+  It only orders fodder within a theme page. Give `BodyLink` the same `unpriced` read.
+- **A late landfall card counts less than one use** (same check): repeating at the land-drop
+  rate from the turn after the cast, Admonition Angel is 0.88 where counting once gave 0.97,
+  and Omnath, Locus of Rage 0.66 against 1.19. That is the arithmetic of a six- or seven-drop
+  with few turns left and a hand low on lands, not a fault; lands other cards put in are not
+  counted, which understates landfall in a ramp deck.
+- **Tetravus's removal link is its own tokens** (2026-11-30, the review of the removal fixes):
+  its "theirs" number comes from "exile any number of tokens created with this creature",
+  which takes only its own Tetravites; read as removal of an opponent's permanent it is
+  wrong at every number it has had (2.17 on main, 1.42 now in Commander).
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
   `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
   two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,

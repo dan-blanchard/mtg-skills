@@ -2234,9 +2234,14 @@ def watches_your_land_entering(unit: AbilityUnit) -> bool:
     and nothing more ("Whenever a land you control enters" — Lotus Cobra;
     landfall, an ability word with no rules of its own, CR 207.2c): phase's
     ``ChangesZone`` to the battlefield of a ``Land`` its controller controls,
-    with no narrowing past "another" and no constraint on the event. A land
-    an opponent controls, a land of a type, or a second land in a turn (a
-    constraint) is not it. The number rates it at the share of your turns on
+    with no narrowing past "another", no constraint on the event, from no
+    named zone, under no "if" and working from the battlefield. A land an
+    opponent controls, a land of a type, a second land in a turn (a
+    constraint), a land entering "from exile" (phase's ``origin``: Faldorn,
+    Dread Wolf Herald), a trigger with an "if" (``condition``: "enters
+    tapped" — Tiller Engine; "seven or more lands" — Nissa, Vastwood Seer)
+    and one that works from another zone (``trigger_zones``: Skyclave Shade's
+    graveyard) are not it. The number rates it at the share of your turns on
     which you play a land (``impact.Board.land_drop``; Dan's decision,
     2026-11-30)."""
     if unit.origin != "trigger" or unit.trigger_event != "enters":
@@ -2245,6 +2250,12 @@ def watches_your_land_entering(unit: AbilityUnit) -> bool:
     if getattr(node, "destination", None) not in (None, "Battlefield"):
         return False
     if getattr(node, "constraint", None) is not None:
+        return False
+    if getattr(node, "origin", None) is not None:
+        return False
+    if getattr(node, "condition", None) is not None:
+        return False
+    if list_field(node, "trigger_zones") not in ([], ["Battlefield"]):
         return False
     watched = getattr(node, "valid_card", None)
     return (

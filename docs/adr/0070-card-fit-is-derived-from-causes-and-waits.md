@@ -704,9 +704,11 @@ other permanent: 0.824 and 0.601 (were 0.794 and 0.555). Limited games last 8.9 
 turns, not 9.2. An opponent has 1.61 creatures at the end of your turn (was 1.56), you have
 2.10 (was 2.04), and 0.56 creatures arrive a turn (was 0.55). A creature able to attack does
 so on 0.42 of its controller's turns (was 0.40: the creatures able to attack on that empty
-turn counted as staying home). Brawl and Commander keep their engine-measured creature
+turn counted as staying home). The opponent has the same empty last turn when the user is on
+the play and the game ends on the user's turn (52% of those games); dropped too, a creature
+blocks on 0.10 of an opponent's turns (was 0.09), and the other combat shares hold. Brawl and Commander keep their engine-measured creature
 curves and game lengths, and take limited's other-permanent curve and attack rate, as before.
-The toughness, narrowing and blocking shares, the land, rock and mana-creature curves and
+The toughness and narrowing shares, the land, rock and mana-creature curves and
 the spare-land shares do not move: the first three never read that turn, and the scripts
 behind the last four already dropped it. Limited's removal line (0.2) and wipe line (0.75)
 still fit the measured counts, and the two-player floor of 2 still sits where the win rate
@@ -721,23 +723,29 @@ move, by a median of 10% (Anowon, the Ruin Sage 9.41 to 6.41; Tetravus 2.17 to 1
 Sheoldred, Whispering One does not: her edict is on each opponent's upkeep.
 
 **Landfall.** A trigger on a land of yours entering, with nothing more asked of the land
-(`deaths.watches_your_land_entering`), goes off at the measured share of your turns on which
-you play a land: 1.0 on turns one and two, 0.87 on turn four, 0.54 on turn seven, 0.41 by
-turn ten (`Board.land_drop`, `impact/land_drop.py`; Brawl and Commander take limited's).
-Lands your other cards put onto the battlefield are not added, which is a limit. Both
-numbers, and `bodies`, now repeat such a trigger. Lotus Cobra's mana goes from 1.0 to 4.2.
-The three landfall kills rise by about half (Caustic Crawler 0.68 to 1.28 in Commander). A
-trigger that asks for a land of a type or a second land in a turn still counts once
-(Valakut, the Molten Pinnacle).
+(`deaths.watches_your_land_entering`: no land of a type, no second land in a turn, no land
+from a named zone, no "if", working from the battlefield), goes off at the measured share of
+your turns on which you play a land: 1.0 on turns one and two, 0.87 on turn four, 0.54 on
+turn seven, 0.41 by turn ten (`Board.land_drop`, `impact/land_drop.py`; Brawl and Commander
+take limited's), from the turn after the cast: the card is cast on curve, so that turn's
+land paid for it. Lands your other cards put onto the battlefield are not added, which is a
+limit. Both numbers, and `bodies`, now repeat such a trigger. Lotus Cobra's mana goes from
+1.0 to 3.2, and Caustic Crawler's kills from 0.68 to 0.77 in Commander. For a dear card the
+rate counts less than the one use it was given before: Admonition Angel 0.97 to 0.88, Omnath,
+Locus of Rage 1.19 to 0.66 (its Elementals are fewer). A trigger that asks more of the land
+still counts once (Valakut, the Molten Pinnacle; Faldorn, Dread Wolf Herald's land "from
+exile").
 
 **A face reached by transforming counts once.** Dan confirmed the reading. Nothing changes.
 
-Of 6,161 cards with a removal link, 275 move by more than 2% in Commander, 343 in Brawl and
-2,064 in limited. One Commander card crosses the removal line (Swathcutter Giant, 0.47 to
-0.50) and nine cross the wipe line upward, the sweeps of tapped or attacking creatures (the
-attack rate). In Brawl five reach the removal line. In limited thirteen reach it, one drops
-under it, and one reaches the wipe line. None fall under either Commander line. The full
-diff is `impact/removal-fixes-diff.txt`.
+Of 6,161 cards with a removal link, 276 move by more than 2% in Commander, 344 in Brawl and
+2,067 in limited. Six Commander cards reach the removal line, each at 0.47 before (Swathcutter
+Giant by the attack rate; Ashmouth Hound and four more whose trigger is a block or combat
+damage to a creature, by the block share), and
+nine cross the wipe line upward, the sweeps of tapped or attacking creatures (the attack
+rate). In Brawl ten reach the removal line. In limited nineteen reach it, one drops under
+it, and one reaches the wipe line. None fall under either Commander line. The full diff is
+`impact/removal-fixes-diff.txt`.
 
 ## Consequences
 

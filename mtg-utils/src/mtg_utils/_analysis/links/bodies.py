@@ -48,10 +48,12 @@ class BodyLink:
     loyalty_wait: int | None = 0
     x: int = 0
     attacked: bool = False
-    #: For a trigger, the step of your own turns it waits for and whether it
-    #: waits for a land of yours entering, as a death link says them
-    #: (``deaths.event_facts``): read by ``impact.use_turns``.
+    #: For a trigger, the step it waits for, whose turns that step is on, and
+    #: whether it waits for a land of yours entering, as a death link says
+    #: them (``deaths.event_facts``): read by ``impact.use_turns`` through
+    #: ``impact.own_turn_step``.
     step: str = ""
+    turns: str = ""
     landfall: bool = False
 
 
@@ -91,6 +93,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         ),
                         **paid._asdict(),
                         step=str(event.get("step", "")),
+                        turns=str(event.get("turns", "")),
                         landfall=bool(event.get("landfall", False)),
                     )
                 )

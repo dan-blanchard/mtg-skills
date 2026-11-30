@@ -677,19 +677,23 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
     from mtg_utils._analysis.links.impact import bodies
 
     card = test_card("Omnath, Locus of Rage")
-    assert _theirs("Omnath, Locus of Rage", dies=False) > 0.5
-    assert bodies(card, COMMANDER) > 1
+    # its landfall Elementals come at the land-drop rate from the turn after
+    # its seven-mana cast (Dan's decision, 2026-11-30): fewer than one a game
+    made = bodies(card, COMMANDER)
+    assert 0.5 < made < 1
+    assert _theirs("Omnath, Locus of Rage", dies=False) <= made
 
 
 def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():
     """E20: a creature able to attack does so on 0.42 of its controller's
     turns (0.40 before the phantom last turn was dropped, Dan's decision,
     2026-11-30), an attacker is blocked a quarter of the time, and a creature blocks
-    on 0.09 of an opponent's turns (limited, six sets). A card held until an
+    on 0.10 of an opponent's turns (limited, six sets; 0.09 before each
+    player's empty last turn was dropped). A card held until an
     attack finds 0.69 of that player's creatures attacking and 0.21 of the
     attacked player's blocking. In the engine's games 0.25 of a player's
     creatures are gone by their next turn in Commander and 0.17 in Brawl."""
-    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.42, 0.25, 0.09)
+    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.42, 0.25, 0.1)
     assert LIMITED.names(("Attacking",)) == 0.69
     assert LIMITED.names(("Blocking",)) == 0.21
     assert LIMITED.names(("Tapped",)) == 0.42
@@ -760,9 +764,10 @@ def test_an_upkeep_trigger_of_your_own_first_kills_the_turn_after_the_cast():
 
 def test_a_landfall_kill_repeats_at_the_measured_land_drop_rate():
     """Caustic Crawler's "Landfall — Whenever a land you control enters, you
-    may pay {1}{B}. If you do, target creature gets -1/-1": a land of yours
+    may have target creature get -1/-1 until end of turn": a land of yours
     entering is rated at the share of your turns you play a land
-    (``Board.land_drop``, ``impact/land_drop.py``), so it repeats."""
+    (``Board.land_drop``, ``impact/land_drop.py``), so it repeats, from the
+    turn after the cast (the cast turn's land paid for the card)."""
     from mtg_utils._analysis.links.impact import impact
 
     _value, link = impact(test_card("Caustic Crawler"), COMMANDER, "theirs")
@@ -770,7 +775,9 @@ def test_a_landfall_kill_repeats_at_the_measured_land_drop_rate():
     assert (link.landfall, link.repeatable, link.unpriced) == (True, True, ())
     assert LIMITED.land_drop_on(3) == 0.958
     assert COMMANDER.land_drop == LIMITED.land_drop
-    assert _theirs("Caustic Crawler", dies=False) > 1.0
+    # more than the one use it counted when the trigger had no rate
+    once = per_use(link, COMMANDER, "theirs") * cast_by(5, COMMANDER)
+    assert _theirs("Caustic Crawler", dies=False) > once
 
 
 def test_a_land_trigger_that_asks_more_than_a_land_still_counts_once():
@@ -796,3 +803,36 @@ def test_landfall_tokens_come_at_the_land_drop_rate():
     (body,) = card_body_links(test_card("Rampaging Baloths"))
     assert body.landfall
     assert body.repeatable
+
+
+@pytest.mark.parametrize(
+    "name", ["Faldorn, Dread Wolf Herald", "Tiller Engine", "Skyclave Shade"]
+)
+def test_a_land_trigger_that_asks_more_is_no_land_drop(name):
+    """Faldorn's land enters "from exile" (phase's ``origin``), Tiller
+    Engine's "if" it enters tapped (``condition``), Skyclave Shade's trigger
+    works from the graveyard (``trigger_zones``): none is a land drop's rate."""
+    from mtg_utils._analysis.links.deaths import watches_your_land_entering
+    from mtg_utils._card_ir.trees import trees_for
+
+    card = test_card(name)
+    assert not any(
+        watches_your_land_entering(u) for t in trees_for(card) for u in t.units
+    )
+
+
+def test_each_upkeeps_tokens_do_not_wait_for_the_next_turn():
+    """Verdant Force's "At the beginning of each upkeep, create a 1/1 green
+    Saproling creature token": an opponent's upkeep comes round after the
+    cast, so ``bodies`` takes no step wait (``impact.own_turn_step``, the test
+    the removal number uses)."""
+    from mtg_utils._analysis.links.bodies import card_body_links
+    from mtg_utils._analysis.links.impact import bodies, own_turn_step, times
+
+    card = test_card("Verdant Force")
+    (body,) = card_body_links(card)
+    assert (body.step, body.turns) == ("Upkeep", "each")
+    assert own_turn_step(body) == ""
+    assert bodies(card, COMMANDER) == pytest.approx(
+        times("triggered:phase", 8, COMMANDER, repeatable=True, stays="creature")
+    )
