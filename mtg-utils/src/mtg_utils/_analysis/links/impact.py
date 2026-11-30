@@ -64,6 +64,17 @@ _SPARE_LAND: tuple[float, ...] = (
     *(0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.20, 0.21, 0.21, 0.21),
 )
 
+#: The second and third spare land by own turn (``Board.spare_land_two`` /
+#: ``spare_land_three``; index 0 is no turn).
+_SPARE_LAND_TWO: tuple[float, ...] = (
+    *(0.0, 0.807, 0.521, 0.319, 0.186, 0.109, 0.067, 0.045, 0.035, 0.032, 0.032),
+    *(0.034, 0.037, 0.04, 0.043, 0.047, 0.05, 0.051, 0.056, 0.058, 0.063),
+)
+_SPARE_LAND_THREE: tuple[float, ...] = (
+    *(0.0, 0.289, 0.144, 0.076, 0.04, 0.023, 0.014, 0.01, 0.008, 0.007, 0.007),
+    *(0.007, 0.008, 0.008, 0.008, 0.009, 0.01, 0.01, 0.011, 0.012, 0.011),
+)
+
 
 @dataclass(frozen=True)
 class Board:
@@ -122,25 +133,29 @@ class Board:
     #: Index K, for the mana number's links only (Dan's decision, 2026-11-30:
     #: "Each kind's own measured curve"; the removal number keeps the two
     #: above): the share of mana rocks (noncreature, nonland permanents with a
-    #: repeatable mana link, no planeswalker), of mana creatures, and of lands
-    #: still in play K of your turns after they arrived. Measured for limited:
-    #: rocks and mana creatures from E19's per-card stays
-    #: (``~/mtg/tuner-work/cause-graph/impact/rock_stay.py``, ``rock-stay.txt``)
-    #: over 11 rocks and 26 mana creatures with 2,000 or more casts each, a
-    #: small base; lands from 3.1 million nonbasic lands played once, followed
-    #: by id (``impact/land_stay.py``, ``land-stay.txt``). Brawl's and
-    #: Commander's are limited's, stated.
+    #: repeatable mana link on the face that is cast, no planeswalker), of
+    #: mana creatures, and of lands still in play K of your turns after they
+    #: arrived. Measured for limited, the empty last turn of a game that ends
+    #: on the opponent's turn with the user on the draw dropped: rocks and mana
+    #: creatures from their own pass over six sets
+    #: (``~/mtg/tuner-work/cause-graph/impact/rock_stay.py``,
+    #: ``rock-stay.txt``: 14 rocks and 27 mana creatures with any casts, 291,088
+    #: and 761,695 casts — a small base of cards); lands from 2.76 million
+    #: nonbasic lands played once with no ability that makes them leave
+    #: (``impact/land_stay.py``, ``land-stay.txt``: a fetch land replaced by
+    #: the land it fetches is no land lost). Brawl's and Commander's are
+    #: limited's, stated.
     survives_rock: tuple[float, ...] = (
-        *(1.0, 0.914, 0.866, 0.819, 0.767, 0.712),
-        *(0.659, 0.613, 0.573, 0.54, 0.507),
+        *(1.0, 0.948, 0.913, 0.877, 0.834, 0.786),
+        *(0.736, 0.69, 0.648, 0.614, 0.576),
     )
     survives_mana_creature: tuple[float, ...] = (
-        *(1.0, 0.812, 0.727, 0.654, 0.581, 0.512),
-        *(0.451, 0.402, 0.364, 0.335, 0.314),
+        *(1.0, 0.833, 0.749, 0.677, 0.609, 0.543),
+        *(0.486, 0.439, 0.401, 0.372, 0.349),
     )
     survives_land: tuple[float, ...] = (
-        *(1.0, 0.948, 0.943, 0.939, 0.936, 0.933),
-        *(0.929, 0.926, 0.922, 0.918, 0.914),
+        *(1.0, 0.998, 0.997, 0.996, 0.995, 0.994),
+        *(0.993, 0.993, 0.992, 0.991, 0.99),
     )
     #: The share of creatures on the battlefield a narrowing names. Measured
     #: on the opposing battlefields of six limited sets, pooled and weighted by
@@ -248,48 +263,89 @@ class Board:
     #: impact/mana_measured.py``, ``mana-measured.txt``); past the table, its
     #: last value. Brawl's and Commander's are limited's, stated.
     spare_land: tuple[float, ...] = _SPARE_LAND
-    #: One opponent's permanents at the end of your own turn, averaged over
-    #: your turns (empty boards counted): artifacts (artifact creatures and
-    #: lands among them), enchantments, either, lands (Dan's decision,
-    #: 2026-11-30: "Measure what can be"). Limited's measured from the
-    #: 17Lands ids typed through the card pool (a token id the pool lacks, 0.38
-    #: a turn, left out: a floor); Commander's and Brawl's from the engine's
-    #: dumps (``~/mtg/tuner-work/cause-graph/impact/opponent_permanents.py``,
-    #: ``opponent-permanents.txt``).
-    their_artifacts: float = 0.373
-    their_enchantments: float = 0.281
-    their_artifacts_or_enchantments: float = 0.654
-    their_lands: float = 4.099
+    #: Index N: the second and third spare land in hand on your own turn N,
+    #: for a card that allows two or three extra land plays (Azusa, Lost but
+    #: Seeking; Summer Bloom): the share of own turns with a land played and
+    #: two, three or more land cards still in hand at the end (Dan's decision,
+    #: 2026-11-30, second review). Measured on limited
+    #: (``~/mtg/tuner-work/cause-graph/impact/land_stay.py``, ``land-stay.txt``);
+    #: Brawl's and Commander's are limited's, stated.
+    spare_land_two: tuple[float, ...] = _SPARE_LAND_TWO
+    spare_land_three: tuple[float, ...] = _SPARE_LAND_THREE
+    #: Index N: the artifacts, enchantments, either, and lands all of your
+    #: opponents together control at the end of your own turn N (Dan's
+    #: decision, 2026-11-30: "Measure what can be"; the second review: by turn,
+    #: and the measured sum over the opponents still in the game, not one
+    #: opponent's count times the seats). Commander's and Brawl's measured from
+    #: the engine's dumps, limited's from the 17Lands ids typed through the card
+    #: pool (a token id the pool lacks, 0.38 a turn, left out: a floor)
+    #: (``~/mtg/tuner-work/cause-graph/impact/opponent_permanents.py``,
+    #: ``opponent-permanents.txt``); to turn twelve, the last value after.
+    their_artifacts: tuple[float, ...] = (
+        *(0.0, 0.02, 0.1, 0.21, 0.31, 0.4, 0.47),
+        *(0.53, 0.58, 0.62, 0.66, 0.69, 0.72),
+    )
+    their_enchantments: tuple[float, ...] = (
+        *(0.0, 0.01, 0.04, 0.1, 0.18, 0.27, 0.36),
+        *(0.44, 0.5, 0.55, 0.58, 0.61, 0.62),
+    )
+    their_artifacts_or_enchantments: tuple[float, ...] = (
+        *(0.0, 0.03, 0.14, 0.31, 0.49, 0.67, 0.83),
+        *(0.97, 1.08, 1.17, 1.25, 1.3, 1.34),
+    )
+    their_lands: tuple[float, ...] = (
+        *(0.0, 0.5, 1.5, 2.48, 3.41, 4.25, 4.97),
+        *(5.6, 6.14, 6.61, 7.05, 7.45, 7.84),
+    )
+    #: Whether a deck holds one copy of each card but basic lands (CR 903.5b
+    #: for Commander; Brawl decks are singleton too): a cost that discards
+    #: another card of the same name cannot be paid.
+    singleton: bool = False
 
     @property
     def turns(self) -> float:
         """Your own turns in a game, on average."""
         return sum(self.reaches[1:])
 
-    def spare_land_on(self, turn: int) -> float:
-        """The share of your turn ``turn`` a spare land is in hand
-        (:attr:`spare_land`; past the table, its last value)."""
-        table = self.spare_land
+    def spare_land_on(self, turn: int, nth: int = 1) -> float:
+        """The share of your turn ``turn`` an ``nth`` spare land is in hand
+        (:attr:`spare_land`, :attr:`spare_land_two`, :attr:`spare_land_three`;
+        past a table, its last value; past the third, none is counted)."""
+        table = {
+            1: self.spare_land,
+            2: self.spare_land_two,
+            3: self.spare_land_three,
+        }.get(nth)
+        if table is None:
+            return 0.0
         return table[min(max(turn, 0), len(table) - 1)]
 
-    def their_permanents(self, types: frozenset[str]) -> float:
-        """The permanents of ``types`` (a set of card types) all opponents
-        control at the end of your turn: :attr:`their_artifacts_or_enchantments`
-        for artifacts and enchantments together, each other type's count
-        added (creatures: :attr:`creatures`)."""
-        each = {
-            "Artifact": self.their_artifacts,
-            "Enchantment": self.their_enchantments,
-            "Land": self.their_lands,
-            "Creature": self.creatures,
-        }
+    def their_permanents(self, types: frozenset[str], turn: int) -> float:
+        """The permanents of ``types`` (a set of card types) your opponents
+        together control at the end of your own turn ``turn``:
+        :attr:`their_artifacts_or_enchantments` for artifacts and enchantments
+        together, each other type's count added (creatures: each opponent's
+        :attr:`creatures`, times the opponents)."""
+
+        def on(table: tuple[float, ...]) -> float:
+            return table[min(max(turn, 0), len(table) - 1)]
+
         rest = set(types)
         total = 0.0
         if {"Artifact", "Enchantment"} <= rest:
-            total += self.their_artifacts_or_enchantments
+            total += on(self.their_artifacts_or_enchantments)
             rest -= {"Artifact", "Enchantment"}
-        total += sum(each.get(kind, 0.0) for kind in rest)
-        return self.opponents * total
+        tables = {
+            "Artifact": self.their_artifacts,
+            "Enchantment": self.their_enchantments,
+            "Land": self.their_lands,
+        }
+        for kind in rest:
+            if kind == "Creature":
+                total += self.opponents * self.creatures
+            elif kind in tables:
+                total += on(tables[kind])
+        return total
 
     def killable(self, amount: int | None) -> float:
         """The share of creatures a damage or toughness route of ``amount``
@@ -610,10 +666,23 @@ BRAWL = Board(
         0.99,
     ),
     token=0.26,
-    their_artifacts=0.31,
-    their_enchantments=0.178,
-    their_artifacts_or_enchantments=0.489,
-    their_lands=4.958,
+    their_artifacts=(
+        *(0.0, 0.04, 0.14, 0.24, 0.27, 0.32, 0.34),
+        *(0.35, 0.39, 0.44, 0.48, 0.43, 0.51),
+    ),
+    their_enchantments=(
+        *(0.0, 0.01, 0.02, 0.04, 0.11, 0.17, 0.22),
+        *(0.24, 0.28, 0.31, 0.33, 0.29, 0.36),
+    ),
+    their_artifacts_or_enchantments=(
+        *(0.0, 0.05, 0.15, 0.28, 0.38, 0.49, 0.57),
+        *(0.6, 0.66, 0.74, 0.81, 0.72, 0.86),
+    ),
+    their_lands=(
+        *(0.0, 0.51, 1.51, 2.5, 3.44, 4.33, 4.88),
+        *(5.45, 6.2, 7.04, 7.73, 8.14, 9.12),
+    ),
+    singleton=True,
     cards_seen=16.8,
     # Stated: half the starting life of a two-player Brawl game (CR 103.4d: 25).
     spare_life=12.5,
@@ -650,10 +719,23 @@ COMMANDER = Board(
         1.0,
     ),
     token=0.29,
-    their_artifacts=0.864,
-    their_enchantments=0.191,
-    their_artifacts_or_enchantments=1.05,
-    their_lands=4.83,
+    their_artifacts=(
+        *(0.0, 0.18, 0.69, 1.29, 1.71, 2.13, 2.65),
+        *(3.07, 3.3, 3.43, 3.42, 3.51, 3.73),
+    ),
+    their_enchantments=(
+        *(0.0, 0.01, 0.03, 0.1, 0.19, 0.34, 0.54),
+        *(0.68, 0.79, 0.92, 0.93, 0.98, 1.0),
+    ),
+    their_artifacts_or_enchantments=(
+        *(0.0, 0.19, 0.71, 1.38, 1.9, 2.47, 3.17),
+        *(3.73, 4.08, 4.32, 4.3, 4.44, 4.7),
+    ),
+    their_lands=(
+        *(0.0, 1.5, 4.54, 7.53, 10.4, 13.12, 15.59),
+        *(17.24, 17.94, 17.67, 17.5, 16.96, 17.8),
+    ),
+    singleton=True,
     # Scaled, not measured: seven cards and one a turn over 10.5 turns, plus
     # the extra draws limited's games show.
     cards_seen=18.8,

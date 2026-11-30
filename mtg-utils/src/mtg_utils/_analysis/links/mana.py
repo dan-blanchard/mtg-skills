@@ -46,6 +46,7 @@ from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
+    SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
     YOUR_ACTORS,
     AbilityCost,
@@ -59,7 +60,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller_side,
     filter_core_types,
     filter_predicates,
+    is_self_enters_trigger,
     is_self_leaves_trigger,
+    iter_cost_leaves,
     iter_nested_granted_bodies,
     iter_search_landings,
     iter_static_defs,
@@ -72,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     produced_amount,
     produced_colors,
+    replacement_event_tag,
     root_target_filter,
     search_count,
     search_count_is_counted,
@@ -662,10 +666,11 @@ class ManaLink:
     #: artifact enters tapped" — Worn Powerstone; ``reads.enters_tapped_itself``),
     #: so its own activated abilities wait a turn.
     enters_tapped: bool = False
-    #: Whether the link is on a face the card reaches only by transforming (CR
-    #: 712.8: each face of a double-faced card has its own characteristics; a
-    #: transforming card enters with its front face up): Itlimoc, Cradle of the
-    #: Sun, the back of Growing Rites of Itlimoc.
+    #: Whether the link is on a face the card reaches only by transforming: a
+    #: nonmodal double-faced card is cast with its front face up (CR 712.11)
+    #: and enters with it up when put onto the battlefield otherwise (CR
+    #: 712.14), and it transforms to its back (CR 712.2): Itlimoc, Cradle of
+    #: the Sun, the back of Growing Rites of Itlimoc.
     back_face: bool = False
     #: Whether it is a trigger on the card itself leaving the battlefield
     #: (``reads.is_self_leaves_trigger``: "When this creature dies, create ten
@@ -693,6 +698,35 @@ class ManaLink:
     #: Smothering Tithe): an opponent's choice, which the number prices at the
     #: board's stated share (``Board.conditional``) rather than counting once.
     opponent_pays: bool = False
+    #: The lands of yours the same use takes: its own ability's costs and its
+    #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
+    #: land", Springbloom Druid's "you may sacrifice a land. If you do, …": a
+    #: choice taken with the search it buys). "Any number" is one. A loss on
+    #: the card's entering, leaving or each turn is the card's
+    #: (:func:`card_land_costs`), not a use's.
+    lands_lost: float = 0.0
+    #: Whether phase writes the amount as an open count ("any number" —
+    #: Fastbond; "search for any number of basic land cards" — Nissa,
+    #: Worldwaker): an amount at or past ``reads.SEARCH_COUNT_CAP``, a bound
+    #: no card prints. Such a link names no amount.
+    open_count: bool = False
+    #: Whether it is a {T} mana ability handed to a land (an Aura's "Enchanted
+    #: land has '{T}: Add …'" — Abundant Growth; "Target land gains …" —
+    #: Spara's Adjudicators): the land already taps for one mana of its own.
+    on_land: bool = False
+    #: The turns after the cast before the use can first come where the card's
+    #: own step trigger counts counters up to a number it waits for ("put a
+    #: night counter on this artifact. Then if it has eight or more …" —
+    #: Replicating Ring: 8).
+    delay: int = 0
+    #: Whether the same ability sacrifices what it put onto the battlefield at
+    #: the next end step (Will Riker, First in the Field): the lands are there
+    #: for that turn only.
+    temporary: bool = False
+    #: Whether its cost discards another card with the card's own name
+    #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
+    #: hold (CR 903.5b).
+    needs_copy: bool = False
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -741,6 +775,9 @@ class _Way:
     ability: object = None
     #: The trigger whose event a "that player" names, when it is not the unit's.
     watch: object = None
+    #: Whether the ability is a trigger on its holder's own leaving (a made
+    #: token's "When Smaug dies, create … Treasure tokens").
+    own_death: bool = False
 
     @property
     def cost(self) -> AbilityCost:
@@ -947,7 +984,11 @@ def _granted(
                 trigger_def_event(body) in SELF_LEAVE_EVENTS
             )
             again = way.repeatable if not lasting else not own_leaving
-            yield execute, _Way("granted:triggered", repeatable=again), body
+            yield (
+                execute,
+                _Way("granted:triggered", repeatable=again, own_death=own_leaving),
+                body,
+            )
             continue
         if getattr(body, "mode", MISSING) not in (MISSING, None):
             continue  # a static def (``GrantStaticAbility``): its grants follow
@@ -976,6 +1017,11 @@ def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
     host = host_side(tree, holder)
     if host is not None:
         return host
+    if _enchanted(tree, holder):
+        # the permanent an Aura with no side in its enchant restriction
+        # enchants: its controller can be anyone (``ManaLink.chosen`` says the
+        # card's controller picks it)
+        return "either"
     if tag in ("Typed", "Or", "And"):
         # a filter naming no controller is every player's ("All lands have
         # '{T}: Add one mana of any color'" — Toxicrene)
@@ -1020,7 +1066,14 @@ def _token_links(
                     own_mana = (node, body_way)
                 elif tag_of(node) == "Token":
                     nested.append(
-                        (node, _Way("granted:token", repeatable=body_way.repeatable))
+                        (
+                            node,
+                            _Way(
+                                "granted:token",
+                                repeatable=body_way.repeatable,
+                                own_death=body_way.own_death,
+                            ),
+                        )
                     )
     side = token_creator_side(unit, token)
     actor = effect_owner_player_scope(root, token)
@@ -1088,6 +1141,7 @@ def _token_links(
             creature="Creature" in types,
             counts="" if made is not None else _counts(count),
             chosen=chosen,
+            own_death=way.own_death,
         )
     for inner_token, inner_way in nested:
         yield from _token_links(
@@ -1292,12 +1346,25 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | 
     node = next(
         (c.node for c in unit.effects if tag_of(c.node) == "SearchLibrary"), None
     )
+    amount = None if search.counted else search.count
+    chosen_away = sum(
+        count
+        for c in unit.effects
+        if tag_of(c.node) == "ChooseFromZone"
+        and getattr(c.node, "chooser", None) == "Opponent"
+        and isinstance(count := getattr(c.node, "count", None), int)
+    )
+    if amount is not None and chosen_away:
+        # "An opponent chooses two of those cards. Put the chosen cards into
+        # your graveyard and the rest onto the battlefield" (Elemental
+        # Teachings): what the opponent chooses away does not arrive
+        amount = max(0, amount - chosen_away)
     return _land_link(
         tree,
         way,
         rule="CR 701.23a + 305.4",
         whose="yours",
-        amount=None if search.counted else search.count,
+        amount=amount,
         counted=search.counted,
         verb="SearchLibrary",
         conditional=node is not None and effect_conditional(unit.node, node),
@@ -1651,14 +1718,18 @@ def _grant_links(
             if id(token) in below or id(token) in claimed:
                 continue
             claimed.update({id(token), *(id(n) for n in iter_typed_nodes(token))})
-            yield from _token_links(
+            for made_link in _token_links(
                 tree,
                 unit,
                 token,
                 _Way(body_way.delivery, repeatable=body_way.repeatable),
                 root=body,
                 outer=holder_whose,
-            )
+            ):
+                if made_link.whose == "either" and _enchanted(tree, holder):
+                    # the creature an Aura's controller enchants makes it
+                    made_link = replace(made_link, chosen=True)  # noqa: PLW2901
+                yield made_link
         for node in iter_typed_nodes(body):
             if not _produces(node) or id(node) in claimed:
                 continue
@@ -1672,8 +1743,12 @@ def _grant_links(
                 root=body,
             )
             enchanted = _enchanted(tree, holder)
+            land = set(
+                filter_core_types(tree.card_enchant_filter if enchanted else holder)
+            ) == {"Land"}
             link = replace(
                 link,
+                on_land=land and link.tap,
                 chosen=(enchanted and holder_whose == "either")
                 if recipient == "yours"
                 else _recipient_chosen(tree, unit, node, watch=trigger),
@@ -1764,9 +1839,50 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "own_death": is_self_leaves_trigger(unit),
         "rated_by": rated,
         "opponent_pays": _opponent_pays(unit),
+        "sacrifices": _creatures_given(unit),
     }
     if _stated_condition(unit):
         facts["conditional"] = True
+    gate = _chain_gate(unit)
+    if gate == "other":
+        facts["conditional"] = True
+    elif gate == "opponent":
+        # another player's choice, priced at the board's share for it
+        facts.update(conditional=True, opponent_pays=True)
+    elif gate == "choice" and not _gated(unit.node):
+        # "you may sacrifice a land. If you do, search …" (Springbloom Druid):
+        # the condition is a choice the controller takes, not a chance
+        facts["conditional"] = False
+    elif gate.startswith("delay:"):
+        facts.update(delay=int(gate.partition(":")[2]), repeatable=False)
+    facts["lands_lost"] = unit_lands_lost(unit, _other_costs(tree, unit))
+    if tree.is_type("Land") and any(
+        (
+            tag_of(n) == "Bounce"
+            or (tag_of(n) == "ChangeZone" and getattr(n, "destination", None) == "Hand")
+        )
+        and tag_of(getattr(n, "target", None)) == "SelfRef"
+        for n in iter_typed_nodes(unit.node)
+    ):
+        # a land whose use returns it to your hand ("Return Thawing Glaciers to
+        # its owner's hand at the beginning of the next cleanup step"): it is
+        # replayed as a land drop, so the land it fetched stands in for it
+        facts["lands_lost"] = float(facts["lands_lost"]) + 1.0  # type: ignore[arg-type]
+    words: list[str] = []
+    if any(
+        tag_of(c.node) == "GiveControl"
+        and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+        for c in unit.effects
+    ):
+        words.append("control passes on")
+    if words:
+        facts["unpriced"] = (*facts["unpriced"], *words)  # type: ignore[misc]
+    if any(
+        tag_of(n) == "CreateDelayedTrigger"
+        and any(tag_of(m) == "Sacrifice" for m in iter_typed_nodes(n))
+        for n in iter_typed_nodes(unit.node)
+    ):
+        facts["temporary"] = True
     if unit.origin == "ability" and unit.kind == "Activated":
         cost = getattr(unit.node, "cost", None)
         paid = ability_payment(tree, unit)
@@ -1775,11 +1891,12 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             loyalty_wait=paid.loyalty_wait,
             x=paid.x,
             attacked=paid.attacked,
-            sacrifices=creatures_sacrificed(cost),
+            sacrifices=creatures_sacrificed(cost) + _creatures_given(unit),
             spends=cost_spends(cost),
             counter_uses=counter_uses(tree, unit),
             untapped_by=untapped_by(tree, unit),
             enters_tapped=enters_tapped_itself(tree),
+            needs_copy=_discards_its_namesake(tree, cost),
         )
     event = event_facts(tree, unit)
     for key in ("combat", "hosted", "watched"):
@@ -1805,6 +1922,342 @@ def _stated_condition(unit: AbilityUnit) -> bool:
         "a condition" in c.unread and tag_of(c.node) in _MANA_INSTRUCTIONS
         for c in unit.effects
     )
+
+
+def _chain(unit: AbilityUnit) -> list[TypedMirrorNode]:
+    """The wrappers of a unit's instructions in order: the ability (or a
+    trigger's ``execute``) and each ``sub_ability`` below it."""
+    head = (
+        getattr(unit.node, "execute", None) if unit.origin == "trigger" else unit.node
+    )
+    out: list[TypedMirrorNode] = []
+    while isinstance(head, TypedMirrorNode) and len(out) < 32:
+        out.append(head)
+        head = getattr(head, "sub_ability", None)
+    return out
+
+
+def _condition_kind(wrapper: object, previous: object) -> str:
+    """What a wrapper's condition is: ``""`` none; ``choice`` "if you do" after
+    an instruction the controller may choose to take ("you may sacrifice a
+    land. If you do, …" — Springbloom Druid), or a reflexive "when you do";
+    ``opponent`` "if the player doesn't" after a payment another player
+    makes (Smothering Tithe); ``counters:<kind>:<n>`` the card's own counters
+    reaching a number ("Then if it has eight or more night counters on it" —
+    Replicating Ring); ``other`` any other."""
+    cond = getattr(wrapper, "condition", None)
+    if not isinstance(cond, TypedMirrorNode):
+        return ""
+    tag = tag_of(cond)
+    effect = getattr(previous, "effect", None)
+    payer = tag_of(getattr(effect, "payer", None))
+    if tag == "WhenYouDo":
+        return "choice"
+    if tag == "EffectOutcome" and getattr(previous, "optional", False) is True:
+        return "opponent" if payer not in (None, "Controller") else "choice"
+    if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "EffectOutcome":
+        return "opponent" if payer not in (None, "Controller") else "other"
+    if tag == "QuantityCheck" and getattr(cond, "comparator", None) == "GE":
+        qty = getattr(getattr(cond, "lhs", None), "qty", None)
+        rhs = getattr(getattr(cond, "rhs", None), "value", None)
+        scope = tag_of(getattr(qty, "scope", None))
+        if tag_of(qty) == "CountersOn" and scope == "Source" and isinstance(rhs, int):
+            return f"counters:{getattr(qty, 'counter_type', '')}:{rhs}"
+    return "other"
+
+
+def _chain_gate(unit: AbilityUnit) -> str:
+    """How the unit's mana instructions are gated by a condition on a wrapper
+    at or above them (a condition gates the instructions nested under it, as
+    phase chains them): ``""`` none; ``choice`` only choices the controller
+    takes; ``delay:<n>`` the card's own step trigger putting counters on it
+    until the number its condition waits for (``ManaLink.delay``); ``other``
+    any other condition, or a target only some games hold ("target player who
+    controls more lands than they do" — Oath of Lieges)."""
+    kinds: set[str] = set()
+    previous: object = None
+    for wrapper in _chain(unit):
+        kind = _condition_kind(wrapper, previous)
+        if kind:
+            kinds.add(kind)
+        effect = getattr(wrapper, "effect", None)
+        if tag_of(effect) == "TargetOnly" and any(
+            tag_of(n) == "ControlsCount" for n in iter_typed_nodes(effect)
+        ):
+            kinds.add("other")
+        if tag_of(effect) in _MANA_INSTRUCTIONS:
+            if getattr(wrapper, "optional", False) is True and tag_of(
+                getattr(wrapper, "player_scope", None)
+            ) in ("Opponent", *OPPONENT_WRAPPER_ACTORS):
+                # "target opponent may have you create two Lander tokens"
+                # (Terrapact Intimidator): another player's choice
+                kinds.add("opponent")
+            break
+        previous = wrapper
+    counted = [k for k in kinds if k.startswith("counters:")]
+    if "opponent" in kinds and not kinds - {"choice", "opponent"}:
+        return "opponent"
+    if kinds - {"choice", *counted}:
+        return "other"
+    if counted:
+        _c, kind, need = counted[0].split(":")
+        each = next(
+            (
+                getattr(getattr(c.node, "count", None), "value", None)
+                for c in unit.effects
+                if tag_of(c.node) == "PutCounter"
+                and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+                and str(getattr(c.node, "counter_type", "")) == kind
+            ),
+            None,
+        )
+        if unit.trigger_event == "phase" and isinstance(each, int) and each > 0:
+            return f"delay:{-(-int(need) // each)}"
+        return "other"
+    return "choice" if "choice" in kinds else ""
+
+
+def _fixed(value: object) -> int | None:
+    """A count as a number: an int, ``Fixed`` or ``UpTo``'s fixed max."""
+    if tag_of(value) == "UpTo":
+        value = getattr(value, "max", None)
+    if tag_of(value) == "Fixed":
+        value = getattr(value, "value", None)
+    if isinstance(value, int) and 0 < value < SEARCH_COUNT_CAP:
+        return value
+    return None
+
+
+def _lands_taken(node: object) -> float:
+    """The lands of yours one cost leaf or instruction takes off the
+    battlefield for good: sacrificed ("Sacrifice a land"; "sacrifice two
+    untapped lands" — Lotus Vale; Gaea's Balance's five) or returned to hand
+    ("return a land you control to its owner's hand"). Any number is one;
+    0 for anything else."""
+    tag = tag_of(node)
+    target = getattr(node, "target", None)
+    if target is None:
+        target = getattr(node, "filter", None)
+    if tag_of(target) == "Or":
+        # "sacrifice a land or Lander" (Larval Scoutlander): a land, taken as
+        # the one given (stated)
+        target = next(
+            (
+                arm
+                for arm in list_field(target, "filters")
+                if "Land" in list_field(arm, "type_filters")
+            ),
+            target,
+        )
+    if tag not in ("Sacrifice", "Bounce", "ReturnToHand") and not (
+        tag == "ChangeZone" and getattr(node, "destination", None) == "Hand"
+    ):
+        return 0.0
+    words = list_field(target, "type_filters")
+    land = bool(words) and all(
+        w == "Land"
+        or (
+            isinstance(w, MirrorVariant)
+            and w.key == "Subtype"
+            and w.inner in _LAND_TYPES
+        )
+        for w in words
+    )
+    if tag_of(target) != "Typed" or not land:
+        return 0.0
+    if getattr(target, "controller", None) not in (None, "You"):
+        return 0.0
+    return float(_fixed(getattr(node, "count", None)) or 1)
+
+
+#: The basic land types (CR 205.3i), which name lands ("sacrifice a Mountain").
+_LAND_TYPES: frozenset[str] = frozenset(
+    {"Plains", "Island", "Swamp", "Mountain", "Forest"}
+)
+
+
+def unit_lands_lost(unit: AbilityUnit, others: frozenset[str] = frozenset()) -> float:
+    """The lands of yours one use of a unit takes: its cost leaves (a spell's
+    additional cost among them) and its instructions, an optional one only
+    where a later instruction waits on it ("you may sacrifice a land. If you
+    do, …"): a choice taken with what it buys."""
+    total = sum(
+        _lands_taken(leaf)
+        for c in unit.costs
+        for leaf in iter_cost_leaves(c.node)
+        # a keyword's cost phase also hangs on the spell (cycling's
+        # "Sacrifice a land" — Edge of Autumn) is another way to use the card
+        if _leaf_key(leaf) not in others
+    )
+    chain = _chain(unit)
+    for i, wrapper in enumerate(chain):
+        lost = _lands_taken(getattr(wrapper, "effect", None))
+        if not lost:
+            continue
+        paired = (
+            i + 1 < len(chain) and _condition_kind(chain[i + 1], wrapper) == "choice"
+        )
+        if getattr(wrapper, "optional", False) is not True or paired:
+            total += lost
+    return total
+
+
+def _leaf_key(leaf: object) -> str:
+    """A cost leaf's tag and fields, whatever wrapper class phase gave it (the
+    spell's copy of a keyword cost is typed under another class name)."""
+    return f"{tag_of(leaf)}{repr(leaf).partition('(')[2]}"
+
+
+def _other_costs(tree: ConceptTree, unit: AbilityUnit) -> frozenset[str]:
+    """The cost leaves of the tree's other activated abilities
+    (:func:`_leaf_key`): a keyword's (cycling) phase hangs on the spell unit
+    too."""
+    return frozenset(
+        _leaf_key(leaf)
+        for other in tree.units
+        if other is not unit and other.origin == "ability" and other.kind == "Activated"
+        for c in other.costs
+        for leaf in iter_cost_leaves(c.node)
+    )
+
+
+def _creatures_given(unit: AbilityUnit) -> int:
+    """The creatures of yours an ability's instructions sacrifice for what
+    follows ("[0]: You may sacrifice a creature. If you do, add {B}{B}{B}" —
+    Thomil, the Destroyer): a creature given as a cost is, as an activation
+    cost's (``deaths.creatures_sacrificed``)."""
+    chain = _chain(unit)
+    total = 0
+    for i, wrapper in enumerate(chain):
+        effect = getattr(wrapper, "effect", None)
+        target = getattr(effect, "target", None)
+        if not (
+            tag_of(effect) == "Sacrifice"
+            and plain_creatures(target)
+            and filter_controller(target) == "You"
+        ):
+            continue
+        later = chain[i + 1] if i + 1 < len(chain) else None
+        if later is not None and _condition_kind(later, wrapper) == "choice":
+            total += _fixed(getattr(effect, "count", None)) or 1
+    return total
+
+
+def _discards_its_namesake(tree: ConceptTree, cost: object) -> bool:
+    """Whether a cost discards another card with the card's own name
+    ("Grandeur — Discard another card named Korlash, Heir to Blackblade";
+    grandeur is an ability word, which has no rules meaning, CR 207.2c)."""
+    own = tree.name.lower()
+    return any(
+        tag_of(leaf) == "Discard"
+        and any(
+            tag_of(prop) == "Named" and str(getattr(prop, "name", "")).lower() in own
+            for prop in list_field(getattr(leaf, "filter", None), "properties")
+        )
+        for leaf in iter_cost_leaves(cost)
+    )
+
+
+@dataclass(frozen=True)
+class LandCost:
+    """Lands of yours the card's own text takes apart from any one use: as it
+    enters (an entering cost: "sacrifice two untapped lands instead" — Lotus
+    Vale; "sacrifice it unless you return an untapped Island" — Coral Atoll;
+    "When this land enters, sacrifice two lands" — Lotus Field), as it leaves
+    ("When Molten Man leaves the battlefield, sacrifice a land"), or at a step
+    of each of your turns ("sacrifice The Gitrog Monster unless you sacrifice
+    a land"). ``when`` is ``enters``, ``leaves`` or ``turn``."""
+
+    when: str
+    lands: float
+
+
+def tree_land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
+    """The tree's :class:`LandCost` rows: each trigger or replacement of the
+    card's own that makes no mana of its own (a unit that does carries its loss
+    as ``ManaLink.lands_lost``), on the card's entering, its leaving, or a step
+    of your turns, mandatory or paid to keep the card (an ``unless`` cost, an
+    entering ``MayCost``). An optional trigger (Sutina's "you may return a
+    land") and an ability you choose to activate are no cost of the card."""
+    return memo_on(tree, "_xw_land_costs", _land_costs)
+
+
+def _land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
+    out: list[LandCost] = []
+    for unit in tree.units:
+        if any(_produces(n) for n in iter_typed_nodes(unit.node)):
+            continue
+        if unit.origin == "replacement" and replacement_event_tag(unit.node) == "Moved":
+            mode = getattr(unit.node, "mode", None)
+            lands = _lands_taken(getattr(mode, "cost", None))
+            if tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef" and lands:
+                out.append(LandCost("enters", lands))
+            continue
+        if unit.origin != "trigger" or getattr(unit.node, "optional", False) is True:
+            continue
+        lands = unit_lands_lost(unit) + _lands_taken(
+            getattr(getattr(unit.node, "unless_pay", None), "cost", None)
+        )
+        if not lands:
+            continue
+        if is_self_enters_trigger(unit):
+            out.append(LandCost("enters", lands))
+        elif is_self_leaves_trigger(unit):
+            out.append(LandCost("leaves", lands))
+        elif unit.trigger_event == "phase" and tag_of(
+            getattr(unit.node, "constraint", None)
+        ) in ("OnlyDuringYourTurn", None):
+            out.append(LandCost("turn", lands))
+    return tuple(out)
+
+
+@card_read("mana_land_costs")
+def card_land_costs(card: dict) -> tuple[LandCost, ...]:
+    """:func:`tree_land_costs` over the faces of ``card`` that are cast or
+    played (not a face reached only by transforming)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        cost
+        for tree in trees_for(dict(card))
+        if not (turned and tree.name != front)
+        for cost in tree_land_costs(tree)
+    )
+
+
+def _answers_enchanted(tree: ConceptTree) -> bool:
+    """Whether the card, an Aura, answers the permanent it enchants: a static
+    on the enchanted object that takes its abilities or its types away
+    ("loses all other card types and abilities" — Imprisoned in the Moon;
+    Lithoform Blight; Minimus Containment) or keeps it from attacking or
+    blocking (Utopia Vow). A benefit such an Aura hands the permanent is the
+    controller's own choice only for their own permanents, and such an Aura is
+    put on an opponent's: so its mana is not counted as the controller's own
+    (the lane's own reading of Dan's decision, 2026-11-30)."""
+    if "Aura" not in tree.card_subtypes:
+        return False
+    for unit in tree.iter_units("static"):
+        for sdef in iter_static_defs(unit.node):
+            if not _enchanted(tree, getattr(sdef, "affected", None)):
+                continue
+            if static_mode_tag(sdef) in _ANSWER_MODES:
+                return True
+            if any(
+                tag_of(mod) in _ANSWER_MODIFICATIONS
+                for mod in list_field(sdef, "modifications")
+            ):
+                return True
+    return False
+
+
+#: The static modes and modifications on an enchanted permanent that answer it
+#: (:func:`_answers_enchanted`).
+_ANSWER_MODES: frozenset[str] = frozenset(
+    {"CantAttack", "CantBlock", "CantAttackOrBlock"}
+)
+_ANSWER_MODIFICATIONS: frozenset[str] = frozenset(
+    {"RemoveAllAbilities", "SetCardTypes", "RemoveAllSubtypes"}
+)
 
 
 def _rated_by(tree: ConceptTree, unit: AbilityUnit) -> str:
@@ -1840,7 +2293,7 @@ def _opponent_pays(unit: AbilityUnit) -> bool:
 def _link_words(link: ManaLink) -> tuple[str, ...]:
     """What of one link's own delivery and reading keeps it from counting
     every turn: the death family's delivery test (``deaths.delivery_blockers``;
-    a loyalty ability is priced as the activated ability it is, CR 606.3), an
+    a loyalty ability, CR 606.2, is priced as the activated ability it is), an
     amount counted off what a board carries (:attr:`ManaLink.counts`), a
     condition."""
     delivery = "activated" if link.delivery == "loyalty" else link.delivery
@@ -1850,8 +2303,12 @@ def _link_words(link: ManaLink) -> tuple[str, ...]:
         # the land an Aura enchants is one the number prices (``rated_by``)
         if not (link.rated_by == "enchanted" and word.startswith("an ability on"))
     ]
-    if link.repeatable and link.counted and not link.counts:
+    if link.repeatable and link.counted and not link.counts and not link.open_count:
         words.append("an amount counted off the board")
+    if link.repeatable and link.kind == "land" and link.from_zone == "Graveyard":
+        # a land card in your graveyard to return, which no board counts
+        # (Undergrowth Recon)
+        words.append("a land card in your graveyard")
     if link.conditional and not link.opponent_pays:
         words.append("a condition")
     return tuple(words)
@@ -1879,12 +2336,24 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             else link
             for link in _unit_links(tree, unit, claimed)
         )
-    return tuple(
-        replace(
-            link, unpriced=tuple(dict.fromkeys((*link.unpriced, *_link_words(link))))
+    answers = _answers_enchanted(tree)
+    out: list[ManaLink] = []
+    for link in (*links, *_keyword_links(tree)):
+        if link.amount is not None and link.amount >= SEARCH_COUNT_CAP:
+            # phase's "any number" (Fastbond's 255, a search's open count):
+            # no card prints a count this large, so it names no amount
+            link = replace(  # noqa: PLW2901
+                link, amount=None, counted=True, net=None, open_count=True
+            )
+        if answers and link.chosen:
+            link = replace(link, chosen=False)  # noqa: PLW2901
+        out.append(
+            replace(
+                link,
+                unpriced=tuple(dict.fromkeys((*link.unpriced, *_link_words(link)))),
+            )
         )
-        for link in (*links, *_keyword_links(tree))
-    )
+    return tuple(out)
 
 
 def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
@@ -1902,16 +2371,27 @@ def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     links = _tree_links(tree)
     # an upkeep cost is no limit on mana it pays itself ("Cumulative
     # upkeep—Add {R}" — Braid of Fire)
-    if not set(card_blockers(tree)) - {"it asks an upkeep cost"}:
+    held = set(card_blockers(tree)) - {"it asks an upkeep cost"}
+    if not held:
         return links
+
+    def holds(link: ManaLink) -> bool:
+        # crew makes the card a creature to attack; a mana ability works
+        # without it (Cultivator's Caravan), an attack trigger does not
+        # (Lumbering Worldwagon)
+        attacks = "attacks" in link.delivery or bool(link.combat)
+        return bool(held - {"it needs crew"}) or attacks
+
     return tuple(
-        replace(link, repeatable=False) if link.repeatable else link for link in links
+        replace(link, repeatable=False) if link.repeatable and holds(link) else link
+        for link in links
     )
 
 
 #: The layouts whose second face the card reaches only by transforming or
-#: flipping it (CR 712.8; a modal double-faced card's either face can be
-#: played, so its back is no such face).
+#: flipping it (CR 712.2, 712.11). A modal double-faced card is no such card:
+#: it can be played as a land with a land face up (CR 712.12), and either face
+#: cast (the lane's reading of CR 712.3).
 _TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 
 

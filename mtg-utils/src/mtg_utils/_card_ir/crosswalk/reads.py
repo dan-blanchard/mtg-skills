@@ -7640,6 +7640,10 @@ def drawing_players(unit: AbilityUnit) -> str:
     card", so each such player draws at least once on each of their turns."""
     if unit.origin != "trigger" or unit.trigger_event != "drawn":
         return ""
+    if getattr(unit.node, "constraint", None) is not None:
+        # "draws their second card each turn" (Gleaming Splendor): a draw the
+        # rules give no rate for
+        return ""
     player = getattr(unit.node, "valid_target", None)
     if player is None:
         return "each"

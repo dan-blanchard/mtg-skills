@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.impact import (
     COMMANDER,
     LIMITED,
@@ -17,6 +16,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     turns_out,
 )
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import (
     EXTRA_LAND_TURNS,
     LAND_DROP,
@@ -218,7 +218,8 @@ def test_firebending_adds_its_n_on_the_turns_it_attacks(board):
 
 
 def test_mana_for_another_player_counts_nothing():
-    """A gift's Treasure goes to an opponent (CR 702.174h): not the
+    """A gift's Treasure goes to an opponent (CR 702.174a: "you may choose an
+    opponent"; 702.174h: the chosen player creates it): not the
     controller's own. A target player's is the player the controller chooses,
     so it counts as theirs (Dan's decision, 2026-11-30)."""
     assert _made("Blooming Blast") == 0.0
@@ -293,12 +294,15 @@ def _link_or_zero(name: str):
     return link
 
 
-def test_a_paired_land_sacrifice_happens_as_often_as_its_search():
+def test_a_paired_land_sacrifice_is_a_choice_taken_with_its_search():
     """Springbloom Druid: "you may sacrifice a land. If you do, search …
-    two basic lands": the sacrifice comes with the search, at its stated
-    chance, so the card is one land up when it is used."""
+    two basic lands": a choice the controller takes when they want the
+    search, not a chance, so the card is one land up, in full (the second
+    review, 2026-11-30)."""
+    link = _only("Springbloom Druid")
+    assert (link.conditional, link.lands_lost) == (False, 1.0)
     assert _made("Springbloom Druid", COMMANDER) == pytest.approx(
-        COMMANDER.conditional * turns_out(3, COMMANDER, "land", wait=1)
+        turns_out(3, COMMANDER, "land", wait=1)
     )
 
 
@@ -325,8 +329,8 @@ def test_a_rock_that_enters_tapped_waits_a_turn(board):
     ],
 )
 def test_a_back_face_reached_by_transforming_counts_nothing(name):
-    """CR 712.8: a transforming card's faces each have their own
-    characteristics, and it enters front face up. When it turns is a
+    """A nonmodal double-faced card is cast with its front face up (CR
+    712.11) and transforms to its back (CR 712.2). When it turns is a
     condition the read does not follow, so the conservative rule counts its
     back face's mana not at all."""
     card = test_card(name)
@@ -336,7 +340,8 @@ def test_a_back_face_reached_by_transforming_counts_nothing(name):
 
 def test_a_modal_double_faced_lands_face_is_a_land_drop():
     """A modal double-faced card's land face is played as the land drop (CR
-    712.8; either face can be played), so its own mana is the drop's."""
+    712.12: it is played as a land with a land face up), so its own mana is the
+    drop's."""
     card = test_card("Strength of the Harvest // Haven of the Harvest")
     assert not any(link.back_face for link in counted_links(card))
     assert mana_made(card, COMMANDER) == 0.0
@@ -359,13 +364,15 @@ def test_a_cost_paid_in_counters_is_bounded_by_the_counters(name, counters):
     )
 
 
-def test_a_cost_paid_in_counters_it_enters_with_x_of_is_bounded_by_x():
-    """Crystalline Crawler enters with a +1/+1 counter for each colour spent
-    to cast it: a count read as ``costs.X_COST_VALUE`` uses."""
-    assert _only("Crystalline Crawler").counter_uses == -1
-    assert _made("Crystalline Crawler", COMMANDER) == pytest.approx(
-        X_COST_VALUE * cast_by(4, COMMANDER)
-    )
+@pytest.mark.parametrize(
+    ("name", "mv"), [("Crystalline Crawler", 4), ("Pentad Prism", 2)]
+)
+def test_counters_by_the_colours_spent_are_at_most_the_mana_value(name, mv):
+    """Crystalline Crawler (converge) and Pentad Prism (sunburst) enter with a
+    counter for each colour of mana spent to cast them: with no X in the cost,
+    no more than the mana value (Pentad Prism: 2)."""
+    assert _only(name).counter_uses == -1
+    assert _made(name, COMMANDER) == pytest.approx(mv * cast_by(mv, COMMANDER))
 
 
 def test_a_creatures_combat_treasure_waits_out_summoning_sickness():
@@ -434,11 +441,13 @@ def test_phase_still_types_these_conditions_as_plain_steps(name, tag):
 # ── Dan's decisions of 2026-11-30 on the six open readings ─────────────────────
 
 
-def _early(turn: int, board) -> float:
-    """A land played early on ``turn``: the measured spare-land share times
-    one mana for the stated two turns, in the games reaching ``turn``."""
+def _early(turn: int, board, plays: int = 1) -> float:
+    """``plays`` lands played early on ``turn``: for the n-th, the measured
+    share of turns an n-th spare land is in hand, times one mana for the
+    stated two turns, in the games reaching ``turn``."""
     two = turn_weights(turn, board, "land")[:EXTRA_LAND_TURNS]
-    return board.spare_land_on(turn) * sum(w for _, w in two) / board.reaches[turn]
+    share = sum(board.spare_land_on(turn, nth) for nth in range(1, plays + 1))
+    return share * sum(w for _, w in two) / board.reaches[turn]
 
 
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
@@ -455,12 +464,14 @@ def test_an_extra_land_play_is_a_land_early_for_two_turns(board, name, plays):
     card = test_card(name)
     stays = "creature" if "Creature" in card["type_line"] else "other"
     expected = sum(
-        weight * plays * _early(turn, board)
+        weight * _early(turn, board, plays)
         for turn, weight in turn_weights(card["cmc"], board, stays)
     )
     assert _made(name, board) == pytest.approx(expected)
     assert board.spare_land_on(1) == 1.0
     assert board.spare_land_on(4) < board.spare_land_on(2)
+    # a second play needs a second spare land, which a hand holds less often
+    assert board.spare_land_on(4, 2) < board.spare_land_on(4)
 
 
 def test_a_land_put_from_hand_by_an_effect_is_a_land_played_early():
@@ -497,12 +508,15 @@ def test_a_trigger_on_an_opponents_draw_goes_off_once_a_round_for_each(board):
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
 def test_a_count_of_opponents_permanents_reads_the_board(board):
     """Dockside Extortionist's "the number of artifacts and enchantments your
-    opponents control" reads each board's measured count (one opponent's
-    artifacts or enchantments, times the opponents)."""
+    opponents control" reads each board's measured sum over the opponents at
+    the turn it is cast (the second review, 2026-11-30: by turn, the measured
+    sum, not one opponent's mean times the seats)."""
     link = _link("Dockside Extortionist")
     assert link.counts == "theirs:Artifact+Enchantment"
+    on_two = board.their_permanents(frozenset({"Artifact", "Enchantment"}), 2)
+    assert on_two == board.their_artifacts_or_enchantments[2]
     assert _made("Dockside Extortionist", board) == pytest.approx(
-        board.opponents * board.their_artifacts_or_enchantments * cast_by(2, board)
+        on_two * cast_by(2, board)
     )
 
 
@@ -596,3 +610,248 @@ def test_each_kind_stays_on_its_own_measured_curve(name, kind):
     link = _link(name)
     assert _stays(card, link) == kind
     assert COMMANDER.survives_rock == LIMITED.survives_rock
+
+
+# ── the second review's faults (2026-11-30), each at its mechanism ─────────────
+
+
+@pytest.mark.parametrize("name", ["Fastbond", "Nissa, Worldwaker"])
+def test_an_open_count_names_no_amount(name):
+    """Phase writes "any number" as a count no card prints (Fastbond's 255
+    extra land plays, Nissa, Worldwaker's search of up to u32's largest value):
+    it names no amount. An open number of extra land plays is one spare land
+    a turn at the measured share, as Exploration's one play is."""
+    link = next(
+        link
+        for link in counted_links(test_card(name))
+        if link.kind in ("land", "land_play")
+    )
+    assert link.open_count
+    assert link.amount is None
+    assert _made(name, COMMANDER) < 20
+    if name == "Fastbond":
+        assert _made(name, COMMANDER) == pytest.approx(_made("Exploration", COMMANDER))
+
+
+def test_three_extra_land_plays_need_three_spare_lands():
+    """Summer Bloom's three extra plays this turn: the first, second and
+    third spare land each at its own measured share, less each time."""
+    expected = cast_by(2, COMMANDER) * _early(2, COMMANDER, 3)
+    assert _made("Summer Bloom", COMMANDER) == pytest.approx(expected)
+    assert _made("Summer Bloom", COMMANDER) < 3 * cast_by(2, COMMANDER) * _early(
+        2, COMMANDER
+    )
+
+
+@pytest.mark.parametrize("name", ["Alpine Guide", "Molten Man, Inferno Incarnate"])
+def test_a_land_lost_when_the_card_leaves_is_lost_then(name):
+    """ "When this creature leaves the battlefield, sacrifice a Mountain"
+    (Alpine Guide; Molten Man's "a land"): what it fetched counts over the
+    turns it stays, the land lost in the share of games it leaves each turn."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    costs = card_land_costs(test_card(name))
+    assert [(c.when, c.lands) for c in costs] == [("leaves", 1.0)]
+    gain = turns_out(3, COMMANDER, "land", wait=1)
+    assert 0 < _made(name, COMMANDER) < gain
+
+
+@pytest.mark.parametrize(
+    "name", ["Sutina, Speaker of the Tajuru", "Murasa Rootgrazer", "Edge of Autumn"]
+)
+def test_a_land_lost_by_another_way_to_use_the_card_is_not_this_uses(name):
+    """Sutina's optional attack trigger, Murasa Rootgrazer's separate "{T}:
+    Return a basic land", Edge of Autumn's cycling cost: none is paid by the
+    use that gives the land."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    card = test_card(name)
+    assert not card_land_costs(card)
+    assert all(link.lands_lost == 0 for link in counted_links(card))
+    assert _made(name, COMMANDER) > 0
+
+
+@pytest.mark.parametrize(
+    ("name", "lost"), [("Dreamscape Artist", 1.0), ("Gaea's Balance", 5.0)]
+)
+def test_a_land_cost_of_the_same_use_is_taken_in_full(name, lost):
+    """Dreamscape Artist's "Sacrifice a land" and Gaea's Balance's additional
+    cost, "sacrifice five lands", are paid by the use that gives the lands."""
+    assert _link(name).lands_lost == lost
+
+
+@pytest.mark.parametrize(
+    ("name", "lands"),
+    [("Lotus Vale", 2.0), ("Scorched Ruins", 2.0), ("Coral Atoll", 1.0)],
+)
+def test_a_lands_own_entering_cost_is_read(name, lands):
+    """ "Sacrifice two untapped lands instead" (Lotus Vale, Scorched Ruins: a
+    replacement with a cost) and "sacrifice it unless you return an untapped
+    Island" (Coral Atoll: an unless cost, paid to keep it) take lands as the
+    card enters, as Simic Growth Chamber's "return a land" does."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    costs = card_land_costs(test_card(name))
+    assert [(c.when, c.lands) for c in costs] == [("enters", lands)]
+    assert card_land_costs(test_card("Simic Growth Chamber"))[0].when == "enters"
+    assert _made("Coral Atoll", COMMANDER) == pytest.approx(
+        _made("Simic Growth Chamber", COMMANDER), abs=1.0
+    )
+
+
+def test_an_upkeep_land_cost_is_paid_each_turn():
+    """The Gitrog Monster: "sacrifice The Gitrog Monster unless you sacrifice
+    a land" at your upkeep: a land each of your turns it is out."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    costs = card_land_costs(test_card("The Gitrog Monster"))
+    assert [(c.when, c.lands) for c in costs] == [("turn", 1.0)]
+
+
+def test_lands_sacrificed_at_the_next_end_step_are_there_one_turn():
+    """Will Riker, First in the Field puts two lands onto the battlefield and
+    sacrifices them at the next end step: two mana that turn, each turn."""
+    link = _link("Will Riker, First in the Field")
+    assert link.temporary
+    assert _made("Will Riker, First in the Field", COMMANDER) < 10
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Gleaming Splendor",
+        "Rom and Leeta, Unlikely Pair",
+        "On the Trail",
+        "Emrakul's Messenger",
+    ],
+)
+def test_a_trigger_on_the_second_card_drawn_has_no_rules_rate(name):
+    """ "Whenever an opponent draws their second card each turn" has no rate
+    the draw step gives (CR 504.1 gives one card a turn): it counts once."""
+    link = _link(name)
+    assert link.rated_by == ""
+    assert "the event drawn" in link.unpriced
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("Abundant Growth", 0.0),
+        ("Gift of Paradise", 1.0),
+        ("Spara's Adjudicators", 0.0),
+    ],
+)
+def test_a_mana_ability_handed_to_a_land_counts_what_it_adds_past_the_lands_own(
+    name, extra
+):
+    """A land taps for one mana of its own: an Aura's "Enchanted land has '{T}:
+    Add one mana of any color'" (Abundant Growth) or Spara's Adjudicators'
+    "Target land gains '{T}: Add {G}, {W}, or {U}'" changes its colour, no
+    extra mana; Gift of Paradise's two mana are one extra."""
+    card = test_card(name)
+    if extra:
+        link = _only(name)
+        assert (link.on_land, link.chosen) == (True, True)
+        assert _made(name, COMMANDER) == pytest.approx(
+            extra * turns_out(card["cmc"], COMMANDER, "other")
+        )
+    else:
+        assert _made(name, COMMANDER) == 0.0
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Imprisoned in the Moon", "Utopia Vow", "Lithoform Blight", "Minimus Containment"],
+)
+def test_an_aura_that_answers_what_it_enchants_gives_you_no_mana(name):
+    """An Aura that takes the enchanted permanent's abilities or types away, or
+    keeps it from attacking or blocking, goes on an opponent's permanent: the
+    mana it hands that permanent is not its controller's (the lane's own
+    reading of Dan's chosen-benefit ruling: a benefit is yours only on an
+    object you would choose among your own)."""
+    card = test_card(name)
+    assert all(not link.chosen for link in card_mana_links(card))
+    assert _made(name, COMMANDER) == 0.0
+
+
+def test_a_tokens_own_death_trigger_waits_for_it_to_die():
+    """There and Back Again's Smaug token: "When Smaug dies, create fourteen
+    Treasure tokens" goes off only in the share of games it dies."""
+    link = _link("There and Back Again")
+    assert link.own_death
+    assert _made("There and Back Again", COMMANDER) < 14 * cast_by(3, COMMANDER)
+
+
+def test_crew_does_not_hold_back_a_vehicles_own_mana_ability():
+    """Cultivator's Caravan's "{T}: Add one mana of any color" works without
+    crewing it (crew makes it a creature to attack, CR 702.122a)."""
+    assert _link("Cultivator's Caravan").repeatable
+    mv = test_card("Cultivator's Caravan")["cmc"]
+    assert _made("Cultivator's Caravan", COMMANDER) == pytest.approx(
+        turns_out(mv, COMMANDER, "rock")
+    )
+
+
+def test_a_counter_threshold_waits_the_turns_the_counters_take():
+    """Replicating Ring puts a night counter on itself each upkeep and makes
+    its eight rings once it has eight: once, eight turns after the cast."""
+    link = next(
+        link
+        for link in counted_links(test_card("Replicating Ring"))
+        if link.kind == "token"
+    )
+    assert (link.delay, link.repeatable, link.conditional) == (8, False, False)
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("Oath of Lieges", "a condition"),
+        ("Undergrowth Recon", "a land card in your graveyard"),
+        ("Hithlain Rope", "control passes on"),
+    ],
+)
+def test_a_limit_the_number_cannot_price_counts_once(name, reason):
+    """Oath of Lieges' target "who controls more lands than they do", the
+    land card Undergrowth Recon needs in your graveyard, Hithlain Rope passing
+    to the player on your right: each counts once."""
+    assert reason in _link(name).unpriced
+
+
+def test_an_opponents_choice_of_cards_to_discard_is_taken_off_the_search():
+    """Elemental Teachings searches for four lands and an opponent chooses two
+    to go to the graveyard: two lands arrive."""
+    assert _link("Elemental Teachings").amount == 2
+
+
+def test_a_cost_needing_a_second_copy_cannot_be_paid_in_a_singleton_deck():
+    """Korlash's grandeur discards another card named Korlash, which a
+    Commander deck cannot hold (CR 903.5b)."""
+    link = next(
+        link for link in counted_links(test_card("Korlash, Heir to Blackblade"))
+    )
+    assert link.needs_copy
+    assert _made("Korlash, Heir to Blackblade", COMMANDER) == 0.0
+    assert _made("Korlash, Heir to Blackblade", LIMITED) > 0
+
+
+def test_a_land_that_returns_itself_to_hand_stands_in_for_its_land_drop():
+    """Thawing Glaciers fetches a basic land each turn and returns itself to
+    your hand: replayed as the land drop, the land it fetched stands in for
+    it, so it gives no land past the drop."""
+    link = _only("Thawing Glaciers")
+    assert link.lands_lost == 1.0
+    assert _made("Thawing Glaciers", COMMANDER) == 0.0
+
+
+def test_an_opponents_choice_to_give_you_tokens_is_their_choice():
+    """Terrapact Intimidator: "target opponent may have you create two Lander
+    tokens": another player's choice, at the board's stated share."""
+    link = _link("Terrapact Intimidator")
+    assert (link.conditional, link.opponent_pays) == (True, True)
+
+
+def test_a_creature_given_for_mana_by_an_instruction_is_a_sacrifice_for_mana():
+    """Thomil, the Destroyer's [0]: "You may sacrifice a creature. If you do,
+    add {B}{B}{B}": fed at half the creatures that arrive, as an altar is."""
+    assert _link("Thomil, the Destroyer").sacrifices == 1

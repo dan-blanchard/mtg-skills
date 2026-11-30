@@ -47,14 +47,15 @@ template rows or the tuner.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import replace
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
+    cast_by,
     leave_turns,
     paced,
     printed_value,
@@ -63,7 +64,7 @@ from mtg_utils._analysis.links.impact import (
     use_turns,
 )
 from mtg_utils._analysis.links.labels import makes_mana
-from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
+from mtg_utils._analysis.links.mana import ManaLink, card_land_costs, card_mana_links
 
 #: Who gets the mana for it to count toward the card's controller's own:
 #: you, or every player, you among them (Mana Flare). A player the card picks
@@ -225,11 +226,16 @@ def uses(
     if link.back_face:
         return ()
     if link.own_death:
-        return leave_turns(mana_value, board, stays)
+        # a made token's own death waits on the token (a creature token: the
+        # creature curve), counted from the turn the card is cast (stated)
+        token = link.delivery.startswith("granted:")
+        return leave_turns(mana_value, board, "creature" if token else stays)
     repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")
     rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
+    if link.delay:
+        start = max(start, math.ceil(start) + link.delay)
     profile = use_turns(
         link.delivery,
         start,
@@ -280,19 +286,24 @@ def _lasting(
     return sum(weight for _, weight in weights) / board.reaches[turn]
 
 
-def _early_land(turn: int, board: Board) -> float:
-    """A land played early on ``turn`` (an extra land play, a land put from
-    your hand): the share of that turn a spare land is in hand
-    (``Board.spare_land``, measured) times one mana for :data:`EXTRA_LAND_TURNS`
-    of your turns (stated; Dan's decision, 2026-11-30)."""
-    return board.spare_land_on(turn) * _lasting(
-        turn, board, 0, "land", EXTRA_LAND_TURNS
-    )
+def _early_land(turn: int, board: Board, plays: int | None = 1) -> float:
+    """``plays`` lands played early on ``turn`` (an extra land play, a land put
+    from your hand): for the n-th, the share of that turn an n-th spare land
+    is in hand (``Board.spare_land_on``, measured: a second play needs a
+    second spare land), times one mana for :data:`EXTRA_LAND_TURNS` of your
+    turns (stated; Dan's decision, 2026-11-30). An open number of plays
+    (``None``: Fastbond's "any number") is one spare land a turn, the second
+    review's ruling of the same day."""
+    count = 1 if plays is None else min(plays, 3)
+    share = sum(board.spare_land_on(turn, nth) for nth in range(1, count + 1))
+    return share * _lasting(turn, board, 0, "land", EXTRA_LAND_TURNS)
 
 
-def _amount(link: ManaLink, board: Board) -> float:
-    """What one use gives as the link says it, a count of the creatures you
-    control from the board, any other count :data:`UNCOUNTED`."""
+def _amount(link: ManaLink, board: Board, turn: int = 0) -> float:
+    """What one use on your turn ``turn`` gives as the link says it: a count
+    of the creatures you control from the board, half of them for one type,
+    your opponents' permanents of a type at that turn (measured by turn), any
+    other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
     if link.counts == "creatures":
@@ -301,7 +312,7 @@ def _amount(link: ManaLink, board: Board) -> float:
         return TRIBE_SHARE * board.your_creatures
     if link.counts.startswith("theirs:"):
         # the opponents' permanents of those types, measured on each board
-        return board.their_permanents(frozenset(link.counts[7:].split("+")))
+        return board.their_permanents(frozenset(link.counts[7:].split("+")), turn)
     return UNCOUNTED
 
 
@@ -325,98 +336,85 @@ def _each_use(
     mana, a token's own activation) is not taken off: the footing of a
     measure that counts every mana spent."""
     asked = 0.0 if gross else _activation_mana(link)
+    lost = link.lands_lost
+
+    def taken(turn: int) -> float:
+        # the lands the same use takes, gone from the next turn (each can be
+        # tapped for mana before it is paid, CR 601.2g: mana abilities are
+        # activated before costs are paid)
+        return lost * _lasting(turn, board, 1, "land") if lost else 0.0
+
     if link.kind == "mana":
-        per = _amount(link, board) - (0.0 if gross else float(link.mana_in or 0))
-        if link.land_source and link.repeatable:
-            # the land is the land drop: only what it adds past one a turn
-            per -= LAND_DROP
-        return lambda _turn: per
+        cost = 0.0 if gross else float(link.mana_in or 0)
+        drop = LAND_DROP if (link.land_source and link.repeatable) else 0.0
+        if link.on_land and link.tap:
+            # the land it is handed to taps for one mana of its own already
+            drop += 1.0
+        return lambda turn: _amount(link, board, turn) - cost - drop - taken(turn)
     if link.kind == "land_play":
-        lands = _amount(link, board)
-        return lambda turn: lands * _early_land(turn, board)
+        plays = None if link.open_count else int(_amount(link, board))
+        return lambda turn: _early_land(turn, board, plays) - taken(turn)
     if link.kind == "land" and link.from_zone == "Hand":
         # a land card from your hand (PuPu UFO, Burgeoning) is a land played
         # early, as an extra land play is (Dan's decision, 2026-11-30)
-        lands = _amount(link, board)
-        return lambda turn: lands * _early_land(turn, board) - asked
+        plays = None if link.open_count else int(_amount(link, board))
+        return lambda turn: _early_land(turn, board, plays) - asked - taken(turn)
     if link.kind == "land":
         lands = _amount(link, board)
         if link.land_source and link.spends_itself:
             lands -= 1.0  # a land that fetches another goes itself (Evolving Wilds)
         wait = 1 if link.tapped else 0
-        return lambda turn: lands * _lasting(turn, board, wait, "land") - asked
+        last = 1 if link.temporary else None
+        return lambda turn: (
+            lands * _lasting(turn, board, wait, "land", last) - asked - taken(turn)
+        )
     # a token
     own_in = 0.0 if gross else _own_mana_in(link, card)
-    made = _amount(link, board)
     if link.net is None and link.basic:
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
         # taken as used the turn it is made
-        return lambda turn: made * _lasting(turn, board, 1, "land") - own_in - asked
+        return lambda turn: (
+            _amount(link, board, turn) * _lasting(turn, board, 1, "land")
+            - own_in
+            - asked
+            - taken(turn)
+        )
     if link.spends_itself:
-        return lambda _turn: made - own_in - asked
+        return lambda turn: _amount(link, board, turn) - own_in - asked - taken(turn)
     wait = 1 if link.tapped or (link.creature and link.tap) else 0
-    return lambda turn: (made - own_in) * _lasting(turn, board, wait, "other") - asked
-
-
-def _loses_lands(link: DeathLink) -> bool:
-    """Whether a leave link of the card takes lands of its controller's and
-    nothing else off the battlefield for good: sacrificed (Harrow's cost,
-    Lotus Field's "When this land enters, sacrifice two lands"), returned to
-    hand (a bounce land's "return a land you control to its owner's hand"),
-    put into a library or exiled; never the card itself (a land that fetches
-    another is read by its own link) and never a blink."""
-    return (
-        link.types == ("Land",)
-        and link.whose == "yours"
-        and link.back != "blink"
-        and link.to in ("graveyard", "hand", "library", "exile")
+    return lambda turn: (
+        (_amount(link, board, turn) - own_in)
+        * _lasting(turn, board, wait, "mana_creature" if link.creature else "other")
+        - asked
+        - taken(turn)
     )
 
 
-def land_losses(
-    card: dict,
-    board: Board,
-    *,
-    link: ManaLink | None = None,
-    cast_on: float | None = None,
-    chance: float = 1.0,
-) -> float:
-    """The mana a card's own text costs its controller over a game by taking
-    their lands: each land a leave link takes (:func:`_loses_lands`; "any
-    number" is one, :data:`UNCOUNTED`) would have given a mana each of your
-    turns from the next (the land can be tapped before it goes, CR 601.2g:
-    mana abilities are activated while costs are paid), from each use of it
-    (``impact.use_turns``). An instruction counts for every link of the card;
-    a cost only for a link delivered the same way (a spell's additional cost
-    for the spell's own link, an activation's for an activated link). A loss
-    delivered as the link is happens as often as the link does (``chance``:
-    "you may sacrifice a land. If you do, search …" — Springbloom Druid)."""
+def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> float:
+    """The mana the card's own text costs its controller over a game by taking
+    their lands apart from any one use (``links.mana.card_land_costs``): on
+    entering, once, in the games that reach the cast turn (Lotus Field's two
+    lands, Lotus Vale's entering cost, a bounce land's returned land, Coral
+    Atoll's "unless you return an untapped Island"); on leaving, in the share
+    of games the card leaves play each turn (Molten Man's "When Molten Man
+    leaves the battlefield, sacrifice a land": what it fetched is counted over
+    the turns it stays); and at a step of each of your turns while it is out
+    (The Gitrog Monster's upkeep land). Each land would have given a mana each
+    of your turns from the next."""
     when = printed_value(card) if cast_on is None else cast_on
+    stays = stays_as(card) if "Land" not in str(card.get("type_line") or "") else "land"
     total = 0.0
-    for leave in card_leave_links(card):
-        if not _loses_lands(leave):
-            continue
-        if (
-            leave.role == "cost"
-            and link is not None
-            and leave.delivery != link.delivery
-        ):
-            continue
-        lands = float(leave.amount or UNCOUNTED) * leave.mode_times
-        profile = use_turns(
-            leave.via or leave.delivery,
-            when,
-            board,
-            repeatable=leave.repeatable and not leave.unpriced,
-            mana=leave.mana,
-            loyalty=leave.loyalty,
-            loyalty_wait=leave.loyalty_wait,
-            x=leave.x,
-            stays=_stays(card),
-        )
-        paired = chance if link is not None and leave.delivery == link.delivery else 1.0
-        total += paired * sum(
-            count * lands * _lasting(turn, board, 1, "land") for turn, count in profile
+    for cost in card_land_costs(card):
+        if cost.when == "enters":
+            profile: tuple[tuple[int, float], ...] = (
+                (max(1, math.ceil(when)), cast_by(when, board)),
+            )
+        elif cost.when == "leaves":
+            profile = leave_turns(when, board, stays)
+        else:
+            profile = turn_weights(when, board, stays)
+        total += cost.lands * sum(
+            count * _lasting(turn, board, 1, "land") for turn, count in profile
         )
     return total
 
@@ -439,13 +437,20 @@ def link_mana(
     measurement: casts on later turns, every mana spent counted)."""
     if not counts_as_yours(link):
         return 0.0
+    if link.needs_copy and board.singleton:
+        # a second copy of the card to discard, which a singleton deck lacks
+        return 0.0
+    sunburst = link.counter_uses is not None and link.counter_uses < 0
+    if sunburst and "{X}" not in (card.get("mana_cost") or ""):
+        # counters it enters with by the colours spent to cast it (sunburst —
+        # Pentad Prism): no more than its mana value
+        link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     profile = uses(link, when, board, stays)
     worth = _each_use(link, card, board, gross=gross)
     chance = board.conditional if link.conditional else 1.0
-    made = chance * sum(count * worth(turn) for turn, count in profile)
-    return made - land_losses(card, board, link=link, cast_on=when, chance=chance)
+    return chance * sum(count * worth(turn) for turn, count in profile)
 
 
 def mana_impact(
@@ -459,8 +464,12 @@ def mana_impact(
     most often two choices of one ability, so they are not added, as the
     removal number takes them)."""
     best: tuple[float, ManaLink | None] = (0.0, None)
-    for link in counted_links(card, accepts=accepts):
-        got = link_mana(link, card, board)
+    links = counted_links(card, accepts=accepts)
+    if not links:
+        return best
+    lost = land_losses(card, board)
+    for link in links:
+        got = link_mana(link, card, board) - lost
         if got > best[0]:
             best = (got, link)
     return best
