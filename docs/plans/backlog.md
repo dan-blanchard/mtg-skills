@@ -28,6 +28,40 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
   lane next); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
+- **Mass land denial vs Moxfield's list, the single cards left** (2026-11-30, after the
+  ultimate rule and four shapes landed; ADR-0030's amendment). The key over every
+  Commander-legal card against the 74 names read off
+  <https://moxfield.com/commanderbrackets/masslanddenial> (the page says 87: 13 names were
+  not captured, re-read it before trusting the "list misses" side). On the list, not keyed,
+  each one card: Cleansing ("for each land, destroy that land unless any player pays 1
+  life": typed as a repeated `Destroy` with an `unless_pay` any player can pay — arguably
+  not "regularly", every land saved for 1 life); Disciple of Caelus Nin (an untyped
+  `PhaseOut` of all other permanents, and "Permanents can't phase in" parked); Hall of
+  Gemstone (its mana change parked, `unrecognized_clause_head`); Sway of the Stars (the
+  shuffle of all permanents parked); Gilt-Leaf Archdruid (gains control of all lands
+  target player controls: no verb of the definition, behind tapping seven Druids); Land
+  Equilibrium (stops a land drop, destroys none); Wake of Destruction ("all other lands
+  with the same name": excluded by design as narrower than lands as a class, though a
+  basic's name is in effect a basic-type hoser, like Boil which counts); Break the Ice
+  (overloaded, only snow lands and lands that could make {C}: the key is right to leave it).
+  Keyed, not on the list: Stench of Evil ("destroy all Plains": the key is right by the
+  definition and consistent with Boil, which the list holds); Mist of Stagnation (a
+  Stasis-like lock that untaps one permanent per graveyard card: defensible); Din of the
+  Fireherd (lands sacrificed per red creature you control, a growing count: borderline);
+  Sands of Time (the key is WRONG: its upkeep trigger untaps every tapped land, parked as
+  `unbound_subject`, so lands are not kept tapped — a veto row once the untap is read);
+  Balance and Upheaval (banned in Commander, right by the definition). Kept out by a stated
+  call: Limited Resources, Natural Balance (five lands kept), Planetary Annihilation
+  (six): `reads._KEEPS_A_FEW` is three.
+- **Tapped-land reads, the single cards left** (2026-11-30, the pool scan after the
+  Station / modal DFC / starting-player / bond-land / mana-rider fixes; 167 lands read as
+  tapped mana-only). Fetching Garden (Alchemy): "enters tapped if it was played from your
+  hand", the condition dropped and the land read as always tapped (a land is played from
+  the hand nearly always). Captivating Crossroads and the starting-player lands read as
+  tapped for an automatic add (`enters_untapped` takes a `WasStartingPlayer` condition as
+  unmet); whether to admit them (tapped in a few early turns of the games you start) is a
+  call for Dan. Snow duals and Gates stay tapped mana-only: their types are plan reasons
+  only through a main lane or a need (`keep`).
 - **The fixing pass stops short of a second-worst colour** (2026-11-30, the fourth verification,
   `scratchpad rev26`): once no swap lowers the WORST colour, a colour with lands to spare may not
   be pushed past the line for the second-worst one. A 60-card deck with 14 Plains at $0 ends white

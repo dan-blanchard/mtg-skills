@@ -2613,6 +2613,37 @@ def drawn_card_subtype(text: str) -> str | None:
     return read[0][1]
 
 
+# ── An enters-tapped clause on the starting player ─────────────────────────────
+
+_STARTING_PLAYER = comb.phrase({"you"}, {"were"}, {"the"}, {"starting"}, {"player"})
+_SELF_ENTERS_TAPPED = comb.seq(
+    comb.preceded(comb.ws(), comb.tag("~")), comb.phrase({"enters"}, {"tapped"})
+)
+_STARTING_PLAYER_TAPPED = comb.seq(
+    comb.opt(
+        comb.seq(
+            comb.phrase({"during"}, {"your"}, {"first"}),
+            comb.take_until(",", within="."),
+            comb.tag(","),
+        )
+    ),
+    comb.alt(
+        comb.seq(comb.keyword({"if"}), _STARTING_PLAYER, _SELF_ENTERS_TAPPED),
+        comb.seq(_SELF_ENTERS_TAPPED, comb.keyword({"if"}), _STARTING_PLAYER),
+    ),
+)
+
+
+def starting_player_tapped(text: str) -> bool:
+    """Whether a replacement's description has the card enter tapped only if
+    its controller was the starting player (CR 103.1), and says nothing more:
+    "If you were the starting player, ~ enters tapped." (Desert Cenote);
+    "During your first three turns of the game, ~ enters tapped if you were the
+    starting player." (Captivating Crossroads)."""
+    read = _STARTING_PLAYER_TAPPED.run(text)
+    return read is not None and not read[1].strip(" .")
+
+
 def trigger_condition_end(sentence: str) -> int:
     """Where a sentence's leading trigger condition ("When ~ is turned face up,",
     "Whenever ~ deals combat damage to a player,") ends, so what follows is the

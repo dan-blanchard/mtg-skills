@@ -10,7 +10,12 @@ from mtg_utils._tuner.mana_base import (
     pick_add,
     produced,
 )
-from mtg_utils.card_classify import DeckLands, mana_source
+from mtg_utils.card_classify import (
+    DeckLands,
+    enters_untapped,
+    mana_source,
+    nonland_face,
+)
 from mtg_utils.testkit import test_card
 
 
@@ -42,6 +47,68 @@ def test_a_conditional_or_optional_tap_is_not_unconditional():
     assert not enters_tapped_unconditionally(test_card("Glacial Fortress"))
     assert not enters_tapped_unconditionally(test_card("Hallowed Fountain"))
     assert not enters_tapped_unconditionally(test_card("Command Tower"))
+
+
+def test_a_station_planet_is_not_mana_only():
+    # Station is an activated ability (CR 702.184a) phase keeps on the card's
+    # keywords, not as a unit: a reason to keep the land beyond its mana.
+    for name in ("Evendo, Waking Haven", "Uthros, Titanic Godcore"):
+        planet = test_card(name)
+        assert enters_tapped_unconditionally(planet)
+        assert not mana_only(planet)
+
+
+def test_a_modal_spell_land_is_a_spell_not_a_tapped_land():
+    # A creature // land modal double-faced card is cast as its creature or
+    # played as its land (CR 712.11, 712.12): never a tapped land to cut.
+    for name in (
+        "Tangled Florahedron // Tangled Vale",
+        "Glasspool Mimic // Glasspool Shore",
+    ):
+        card = test_card(name)
+        assert nonland_face(card)
+        assert not mana_only(card)
+    assert not nonland_face(test_card("Azorius Guildgate"))
+
+
+def test_an_optional_or_starting_player_tap_is_not_unconditional():
+    # Echoing Deeps: "You may have this land enter tapped as a copy …" — the
+    # player's choice, so it may enter untapped. Captivating Crossroads: tapped
+    # only for the starting player (phase drops the condition; misparsed_shapes
+    # writes it back).
+    deeps = test_card("Echoing Deeps")
+    assert not enters_tapped_unconditionally(deeps)
+    assert enters_untapped(deeps, _ub_deck(), multiplayer=True)
+    assert not enters_tapped_unconditionally(test_card("Captivating Crossroads"))
+    # "Gates you control enter untapped" taps nothing of its own.
+    assert not enters_tapped_unconditionally(test_card("Gond Gate"))
+
+
+def test_a_bond_land_is_tapped_only_with_one_opponent():
+    # "Unless you have two or more opponents": a player's opponent in a
+    # two-player game is the other player (CR 102.2).
+    bond = test_card("Bountiful Promenade")
+    assert not enters_tapped_unconditionally(bond)
+    assert enters_tapped_unconditionally(bond, multiplayer=False)
+    audit = _audit({"G": 18, "W": 18}, 36, {"G": 50.0, "W": 50.0})
+    two = land_plan([bond], audit, keep=lambda _r: False, multiplayer=False)
+    many = land_plan([bond], audit, keep=lambda _r: False, multiplayer=True)
+    assert [r["name"] for r, _m in two.cuts] == ["Bountiful Promenade"]
+    assert many.cuts == ()
+
+
+def test_mana_with_a_rider_or_a_dredge_is_more_than_mana():
+    # CR 106.6: mana with an additional effect on the spell it pays for;
+    # CR 702.52a: dredge, a draw replacement, not an as-enters one.
+    for name in (
+        "Boseiju, Who Shelters All",
+        "Hall of the Bandit Lord",
+        "Path of Ancestry",
+        "Dakmor Salvage",
+    ):
+        card = test_card(name)
+        assert enters_tapped_unconditionally(card), name
+        assert not mana_only(card), name
 
 
 def _audit(production: dict[str, int], land_count: int, pips: dict[str, float]) -> dict:

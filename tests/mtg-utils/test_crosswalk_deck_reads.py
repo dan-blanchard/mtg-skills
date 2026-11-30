@@ -58,18 +58,22 @@ def _denial(name: str) -> str | None:
         ("Omen of Fire", "bounce"),  # all Islands
         ("Apocalypse", "exile"),  # all permanents
         ("Boil", "destroy"),  # a basic land type
-        ("Ajani Vengeant", "destroy"),  # -7: all lands target player controls
+        ("Worldslayer", "destroy"),  # all permanents other than itself
+        ("Storm Cauldron", "bounce"),  # each land as it is tapped for mana
         ("Desolation Angel", "destroy"),  # kicked: all lands, not only yours
         ("Wildfire", "sacrifice"),  # four each
         ("Death Cloud", "sacrifice"),  # X each
         ("Keldon Firebombers", "sacrifice"),  # all but three
         ("Restore Balance", "sacrifice"),  # down to the fewest
         ("Cataclysm", "sacrifice"),  # keep one land, sacrifice the rest
+        ("Razia's Purification", "sacrifice"),  # keep three permanents
         ("Winter Orb", "untap_lock"),
         ("Static Orb", "untap_lock"),  # two permanents, lands among them
         ("Back to Basics", "untap_lock"),
         ("Choke", "untap_lock"),
         ("Stasis", "untap_lock"),  # players skip their untap steps
+        # Each land an opponent taps skips its next untap: a trigger every tap.
+        ("Vorinclex, Voice of Hunger", "untap_lock"),
         ("Blood Moon", "mana_change"),  # CR 305.7
         ("Magus of the Moon", "mana_change"),
         ("Contamination", "mana_change"),  # lands produce {B} instead
@@ -105,6 +109,16 @@ def test_mass_land_denial(name, kind):
         # Phase drops the narrowing clause (vetoed; see the canary below).
         "Eye of Singularity",
         "Herald of Vengeance",
+        # A planeswalker's ultimate (Dan's decision, 2026-11-30; ADR-0030).
+        "Ajani Vengeant",
+        "Liliana, Dreadhorde General",
+        # "All other permanents" after a choice spares the chosen lands.
+        "Urza's Sylex",
+        # Five or six lands kept: more than "every land but a few".
+        "Limited Resources",
+        "Planetary Annihilation",
+        # A trigger on lands narrower than every land.
+        "Mine Layer",
     ],
 )
 def test_not_mass_land_denial(name):
@@ -491,6 +505,8 @@ def test_parked_search_put_canary():
         # Ledger bridges over phase's parse failures (ADR-0048).
         ("Burning of Xinye", "destroy"),  # four lands per player
         ("Global Ruin", "sacrifice"),  # keep one of each basic type
+        ("Naked Singularity", "mana_change"),  # basics swap their colours
+        ("Reality Twist", "mana_change"),
     ],
 )
 def test_mass_land_denial_key_carries_its_shape(name, kind):
@@ -545,3 +561,19 @@ def test_is_self_leaves_trigger():
     assert any(is_self_leaves_trigger(u) for u in skulker)
     # Another permanent's death is no leaves trigger of the card's own.
     assert not any(is_self_leaves_trigger(u) for u, _t in _token_units("Bitterblossom"))
+
+
+def test_an_ultimate_is_no_mass_land_denial_but_an_early_ability_would_be():
+    """The rule reads a loyalty ability's cost against the walker's starting
+    loyalty (``is_ultimate``): Liliana, Dreadhorde General's [-9] (she enters
+    with 6) and Ajani Vengeant's [-7] (3) are ultimates; both still carry the
+    land sweep phase types, which the read now passes over."""
+    from mtg_utils._card_ir.crosswalk import is_ultimate
+
+    for name in ("Liliana, Dreadhorde General", "Ajani Vengeant"):
+        (tree,) = _trees(name)
+        ultimates = [u for u in tree.units if is_ultimate(u, tree)]
+        assert ultimates, name
+    assert "mass_land_denial" not in {
+        s.key for s in test_signals("Liliana, Dreadhorde General")
+    }

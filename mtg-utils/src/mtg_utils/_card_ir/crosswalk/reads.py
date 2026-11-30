@@ -7702,31 +7702,56 @@ def drawing_players(unit: AbilityUnit) -> str:
     return {"Opponent": "opponents", "You": "you", None: "each"}.get(side, "")
 
 
+#: The replacement modes that leave it to the player: "you may have this land
+#: enter tapped as a copy of …" (``Optional`` — Echoing Deeps, Vesuva) and "you
+#: may pay 2 life. If you don't, it enters tapped" (``MayCost`` — a shock land).
+_DECLINABLE_MODES = frozenset({"Optional", "MayCost"})
+
+
+def taps_itself_entering(unit: AbilityUnit) -> bool:
+    """Whether ``unit`` is a replacement of the card's own that has it enter the
+    battlefield tapped ("This artifact enters tapped" — Worn Powerstone; CR
+    614.1d: a replacement effect): a ``Moved`` replacement whose instruction
+    taps the card itself (``SetTapState`` ``Tap`` of ``SelfRef``), and that the
+    player may not decline (:data:`_DECLINABLE_MODES`). Never one that taps or
+    untaps other permanents ("Gates you control enter untapped" — Gond
+    Gate)."""
+    if unit.origin != "replacement" or replacement_event_tag(unit.node) != "Moved":
+        return False
+    if tag_of(getattr(unit.node, "mode", None)) in _DECLINABLE_MODES:
+        return False
+    return any(
+        tag_of(c.node) == "SetTapState"
+        and tag_of(getattr(c.node, "state", None)) == "Tap"
+        and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+        for c in unit.effects
+    )
+
+
+def entry_condition(unit: AbilityUnit) -> object | None:
+    """The condition a replacement states, its own or else its instruction's
+    ("enters tapped unless you control two or more basic lands" — Vernal Fen),
+    ``None`` for none."""
+    condition = getattr(unit.node, "condition", None)
+    if _present(condition):
+        return condition
+    inner = getattr(getattr(unit.node, "execute", None), "condition", None)
+    return inner if _present(inner) else None
+
+
+def self_tap_conditions(tree: ConceptTree) -> Iterator[object | None]:
+    """The condition (:func:`entry_condition`) of each replacement of the card's
+    own that has it enter tapped (:func:`taps_itself_entering`), ``None`` for
+    one that states none."""
+    for unit in tree.units:
+        if taps_itself_entering(unit):
+            yield entry_condition(unit)
+
+
 def enters_tapped_itself(tree: ConceptTree) -> bool:
     """Whether the card itself enters the battlefield tapped whatever else
-    holds ("This artifact enters tapped" — Worn Powerstone; CR 614.1d: a
-    replacement effect): a ``Moved`` replacement of the card's own whose
-    instruction taps the card itself (``SetTapState`` ``Tap`` of ``SelfRef``)
-    and that states no condition ("enters tapped unless you control two or
-    more basic lands" — Vernal Fen is read as untapped)."""
-    for unit in tree.units:
-        if unit.origin != "replacement" or replacement_event_tag(unit.node) != "Moved":
-            continue
-        if getattr(unit.node, "condition", None) is not None:
-            continue
-        execute = getattr(unit.node, "execute", None)
-        if _present(getattr(execute, "condition", MISSING)) and (
-            getattr(execute, "condition", None) is not None
-        ):
-            continue
-        if any(
-            tag_of(c.node) == "SetTapState"
-            and tag_of(getattr(c.node, "state", None)) == "Tap"
-            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
-            for c in unit.effects
-        ):
-            return True
-    return False
+    holds: one of :func:`self_tap_conditions` states no condition."""
+    return any(cond is None for cond in self_tap_conditions(tree))
 
 
 def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
@@ -8282,14 +8307,21 @@ NARROWED_PERMANENT_SWEEPS = ("same name as",)
 
 
 def _land_class_arm(
-    filt: object, *, battlefield_default: bool, own_ok: bool, permanents: bool
+    filt: object,
+    *,
+    battlefield_default: bool,
+    own_ok: bool,
+    permanents: bool,
+    another_ok: bool = False,
 ) -> bool:
     """Whether one ``Typed`` filter arm names lands as a class: a ``Land`` core
     type, a basic land type (Choke's Islands), or, with ``permanents``, every
     permanent (Apocalypse, Upheaval) unless it excludes lands (a "nonland
     permanent" sweep). ``battlefield_default``: whether an arm without an
     ``InZone`` reads the battlefield (the effect's own origin is the battlefield
-    or unset)."""
+    or unset). ``another_ok``: an ``Another`` property leaves out only the
+    object with the ability ("destroy all permanents other than this
+    Equipment" — Worldslayer), not a group chosen before it."""
     if tag_of(filt) != "Typed":
         return False
     if not own_ok and getattr(filt, "controller", None) == "You":
@@ -8299,6 +8331,8 @@ def _land_class_arm(
         ptag = tag_of(prop)
         if ptag == "InZone":
             zone = getattr(prop, "zone", None)
+        elif ptag == "Another" and another_ok:
+            continue
         elif not (
             ptag in _MASS_LAND_SUPERTYPE_PROPS
             and getattr(prop, "value", None) == "Basic"
@@ -8320,6 +8354,7 @@ def _names_land_class(
     battlefield_default: bool = True,
     own_ok: bool = False,
     permanents: bool = True,
+    another_ok: bool = False,
 ) -> bool:
     """Whether ``filt`` (or any arm of an ``Or``) names lands as a class on the
     battlefield, not limited to your own (``own_ok`` lifts that last check for a
@@ -8333,6 +8368,7 @@ def _names_land_class(
             battlefield_default=battlefield_default,
             own_ok=own_ok,
             permanents=permanents,
+            another_ok=another_ok,
         )
         for f in or_arms(filt)
     )
@@ -8351,6 +8387,63 @@ def _sacrifices_four_or_more(count: object) -> bool:
         value = getattr(count, "value", 0)
         return isinstance(value, int) and value >= 4
     return tag_of(count) not in (None, "DivideRounded")
+
+
+#: The most permanents a "choose N permanents, then sacrifice the rest" may
+#: leave each player for it to sacrifice "every land but a few" (Razia's
+#: Purification's three: a player keeping three permanents loses every land
+#: past them, four or more once they hold seven). Stated, the lane's own reading
+#: of "four or more lands per player": Limited Resources's and Natural
+#: Balance's five lands, Planetary Annihilation's six, leave a mid-game mana
+#: base standing.
+_KEEPS_A_FEW = 3
+
+
+def _keeps_a_few(node: object) -> bool:
+    """Whether a ``ChooseAndSacrificeRest`` keeps each player a fixed number of
+    permanents, at most :data:`_KEEPS_A_FEW`, and sacrifices the rest."""
+    count = getattr(getattr(node, "keeper_constraint", None), "count", None)
+    value = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
+    return isinstance(value, int) and value <= _KEEPS_A_FEW
+
+
+#: What removing the land that set a trigger off is, by the effect's tag.
+_TRIGGERING_LAND_REMOVAL: dict[str, LandDenialKind] = {
+    "Destroy": "destroy",
+    "Bounce": "bounce",
+}
+
+
+def _watched_land_denial(unit: AbilityUnit) -> LandDenialKind | None:
+    """The denial a permanent's trigger deals the land that set it off, where
+    the trigger watches lands as a class, not only yours: "Whenever a land is
+    tapped for mana, return it to its owner's hand" (Storm Cauldron);
+    "Whenever an opponent taps a land for mana, that land doesn't untap during
+    its controller's next untap step" (Vorinclex, Voice of Hunger). Each lock
+    lasts one untap step, and the trigger sets it again every time a land is
+    tapped: that is "regularly" keeping lands tapped. A filter narrower than
+    lands as a class stays out (Mine Layer's lands with a mine counter, Winter's
+    Night's snow lands)."""
+    if unit.origin != "trigger" or not _names_land_class(
+        getattr(unit.node, "valid_card", None), permanents=False
+    ):
+        return None
+    for c in unit.effects:
+        n = c.node
+        if tag_of(getattr(n, "target", None)) != "TriggeringSource":
+            continue
+        tag = tag_of(n)
+        if tag in _TRIGGERING_LAND_REMOVAL:
+            return _TRIGGERING_LAND_REMOVAL[tag]
+        destination = getattr(n, "destination", None)
+        if tag == "ChangeZone" and destination in ("Exile", "Hand"):
+            return "exile" if destination == "Exile" else "bounce"
+        if tag == "GenericEffect" and any(
+            static_mode_tag(sdef) == "CantUntap"
+            for sdef in getattr(n, "static_abilities", None) or ()
+        ):
+            return "untap_lock"
+    return None
 
 
 def _gives_lands_back(unit: AbilityUnit) -> bool:
@@ -8424,9 +8517,15 @@ def _unit_land_denial(
         and _names_land_class(getattr(unit.node, "valid_card", None), permanents=False)
     ):
         return "mana_change"  # Contamination, Ritual of Subdual
+    if permanent_card and (watched := _watched_land_denial(unit)) is not None:
+        return watched
     if _gives_lands_back(unit):
         return None
     narrowed = any(phrase in oracle for phrase in NARROWED_PERMANENT_SWEEPS)
+    # "All other permanents" leaves out only the card itself unless the ability
+    # chose a group first (Urza's Sylex's six lands, Disciple of Caelus Nin's
+    # five permanents: the chosen ones are the "other" it spares).
+    chooses = any(tag_of(n) == "TargetOnly" for n in unit.iter_typed())
     found: list[LandDenialKind] = []
     for n in unit.iter_typed():
         tag = tag_of(n)
@@ -8437,7 +8536,10 @@ def _unit_land_denial(
             target = getattr(n, "target", None)
             origin_ok = getattr(n, "origin", None) in (None, "Battlefield")
             if _names_land_class(
-                target, battlefield_default=origin_ok, permanents=not narrowed
+                target,
+                battlefield_default=origin_ok,
+                permanents=not narrowed,
+                another_ok=not chooses,
             ):
                 if tag == "ChangeZoneAll" and destination == "Hand":
                     found.append("bounce")
@@ -8455,6 +8557,10 @@ def _unit_land_denial(
         elif tag == "ChooseAndSacrificeRest":
             if "Land" in (getattr(n, "categories", None) or ()):
                 found.append("sacrifice")  # Cataclysm: one land kept, the rest go
+            elif _keeps_a_few(n) and _names_land_class(
+                getattr(n, "sacrifice_filter", None), own_ok=True
+            ):
+                found.append("sacrifice")  # Razia's Purification: three kept
     # A destroy over lands as a class that phase parks (Raiding Party's "destroy
     # all Plains that weren't chosen this way by any player").
     if any(recovered_land_sweep(c) for c in unit.effects):
@@ -8496,22 +8602,29 @@ def mass_land_denial(tree: ConceptTree) -> LandDenialKind | None:
     of mass land denial (see the section comment), or ``None``:
 
     * ``"destroy"`` / ``"exile"`` / ``"bounce"`` — removes lands as a class, not
-      only your own (Armageddon, Ruination, Boil, Ajani Vengeant's "all lands
-      target player controls"; Apocalypse's and Worldfire's exile; Sunder's,
-      Upheaval's and Omen of Fire's bounce);
+      only your own (Armageddon, Ruination, Boil; Apocalypse's and Worldfire's
+      exile; Sunder's, Upheaval's and Omen of Fire's bounce; Worldslayer's
+      "all permanents other than" itself), or each land as a trigger watching
+      lands sees it (Storm Cauldron's bounce);
     * ``"sacrifice"`` — makes players sacrifice four or more lands each, or every
-      land but a few (Wildfire, Death Cloud's X, Cataclysm, Restore Balance);
+      land but a few (Wildfire, Death Cloud's X, Cataclysm, Restore Balance,
+      Razia's Purification's three permanents kept: :data:`_KEEPS_A_FEW`);
     * ``"untap_lock"`` — keeps lands tapped, lastingly (Winter Orb, Static Orb,
-      Back to Basics, Choke, Stasis) — not for one untap step (Exhaustion);
+      Back to Basics, Choke, Stasis; Vorinclex, Voice of Hunger's trigger on
+      every land an opponent taps) — not for one untap step (Exhaustion);
     * ``"mana_change"`` — changes the mana lands produce, lastingly (Blood Moon,
       Contamination) — not for one turn (Nightcreep).
 
     The lane's own readings of the definition: a one-land edict is not mass
     denial (Yawning Fissure, Tremble), nor a destruction its own ability gives
     back (From the Ashes), nor a lock on your own lands only (Mungha Wurm,
-    Celestial Dawn)."""
+    Celestial Dawn), nor a planeswalker's ultimate (:func:`is_ultimate`: Ajani
+    Vengeant's [-7], Liliana, Dreadhorde General's [-9]; Dan's decision,
+    2026-11-30, ADR-0030)."""
     permanent_card = not is_spell_card(tree)
     for unit in tree.units:
+        if is_ultimate(unit, tree):
+            continue
         kind = _unit_land_denial(
             unit, permanent_card=permanent_card, oracle=tree.oracle or ""
         )

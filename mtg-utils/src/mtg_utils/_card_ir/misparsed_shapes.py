@@ -318,6 +318,21 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (``clause_grammar.drawn_card_subtype``). ``test_parked_choice_canary``,
   ``test_beheld_it_canary``, ``test_hand_or_battlefield_choice_canary`` and
   ``test_parked_draw_trigger_canary`` fail once phase types them.
+* **A starting-player "enters tapped" with its condition dropped.** "If you were
+  the starting player, ~ enters tapped" (Desert Cenote, Potential Horizon,
+  Rising Chicane) and "During your first three turns of the game, ~ enters
+  tapped if you were the starting player" (Captivating Crossroads) are typed as
+  a plain "~ enters tapped": a ``Moved`` replacement tapping ``SelfRef`` with no
+  ``condition``, the same node as a Guildgate's, so every read takes them as
+  lands that always enter tapped. The starting player is the player chosen to
+  take the first turn (CR 103.1); phase types that as ``WasStartingPlayer``
+  (Lonely End's "If you weren't the starting player"), and it is written on as
+  the replacement's ``condition`` where the shared clause grammar reads the
+  description as such a clause and nothing more
+  (``clause_grammar.starting_player_tapped``). Captivating Crossroads's "during
+  your first three turns" is not written: phase's ``And`` takes no
+  ``WasStartingPlayer``, and every read takes a stated condition the same way.
+  ``test_starting_player_tapped_canary`` fails once phase types the condition.
 
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
@@ -349,6 +364,7 @@ from mtg_utils._card_ir.clause_grammar import (
     per_opponent_head,
     power_damage_target,
     split_pump,
+    starting_player_tapped,
     subtype_keyword_grant,
     untargeted_object_effects,
     verb_list_pump,
@@ -1834,6 +1850,31 @@ def _parked_draw_triggers(rec: dict) -> list[tuple[dict, str]]:
     return out
 
 
+def _starting_player_taps(rec: dict) -> list[dict]:
+    """Each replacement typed as a plain "~ enters tapped" (a ``Moved``
+    replacement whose instruction is a ``SetTapState`` ``Tap`` of ``SelfRef``,
+    with no condition of its own or on its instruction) whose description the
+    clause grammar reads as tapped only for the starting player
+    (:func:`~mtg_utils._card_ir.clause_grammar.starting_player_tapped`): 4 cards
+    at v0.133.0."""
+    out: list[dict] = []
+    for repl in rec.get("replacements") or ():
+        if not isinstance(repl, dict) or repl.get("event") != "Moved":
+            continue
+        execute = repl.get("execute") or {}
+        effect = execute.get("effect") or {}
+        if (
+            repl.get("condition") is None
+            and execute.get("condition") is None
+            and effect.get("type") == "SetTapState"
+            and (effect.get("state") or {}).get("type") == "Tap"
+            and (effect.get("target") or {}).get("type") == "SelfRef"
+            and starting_player_tapped(str(repl.get("description") or ""))
+        ):
+            out.append(repl)
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -1903,6 +1944,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     draw_triggers = _parked_draw_triggers(rec)
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     per_opponent = _parked_per_opponent_heads(rec)
+    starting_taps = _starting_player_taps(rec)
     found = (
         sweeps,
         split_flips,
@@ -1928,6 +1970,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         draw_triggers,
         untargeted,
         per_opponent,
+        starting_taps,
     )
     if not any(found):
         return rec
@@ -2058,6 +2101,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
             "controller": None,
             "properties": [],
         }
+    for repl in starting_taps:
+        target = memo[id(repl)]
+        assert isinstance(target, dict)
+        target["condition"] = {"type": "WasStartingPlayer", "controller": "You"}
     if static_lines:
         out["static_abilities"] = [
             *(out.get("static_abilities") or ()),

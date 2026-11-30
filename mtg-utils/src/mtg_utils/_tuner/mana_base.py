@@ -42,7 +42,13 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from mtg_utils._analysis.colour_screw import ColourScrew, colour_screw
-from mtg_utils._card_ir.crosswalk.reads import iter_typed_nodes, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    MISSING,
+    iter_typed_nodes,
+    normalised_keyword_name,
+    replacement_event_tag,
+    tag_of,
+)
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     MAX_LAND_HARM,
@@ -58,9 +64,11 @@ from mtg_utils.card_classify import (
     land_drawback,
     land_harm,
     mana_source,
+    nonland_face,
     own_land_colors,
 )
 from mtg_utils.card_search import edhrec_popularity
+from mtg_utils.companion import ACTIVATED_KEYWORDS
 
 #: The most of the budget the mana base may take in one tune.
 LAND_BUDGET_SHARE = 0.25
@@ -84,18 +92,53 @@ _COLOR_FOR_BASIC = {
 }
 
 
+#: The keywords the CR defines as activated abilities (``companion
+#: .ACTIVATED_KEYWORDS``), as ``reads.normalised_keyword_name`` spells them.
+_ACTIVATED_KEYWORDS = frozenset(normalised_keyword_name(k) for k in ACTIVATED_KEYWORDS)
+
+
+def _spend_effects(node: object) -> bool:
+    """Whether a ``Mana`` effect's mana does something to the spell it is spent
+    on (phase's ``grants``, CR 106.6)."""
+    grants = getattr(node, "grants", None)
+    return grants is not MISSING and bool(grants)
+
+
 def mana_only(record: dict) -> bool:
     """A land whose every unit is a mana ability or an as-enters replacement
     (the tapped clause, a Thriving land's colour choice): nothing the deck would
-    keep it for beyond its mana."""
-    if not is_land(record):
+    keep it for beyond its mana. Not a card with a face that is no land (a
+    modal double-faced spell // land — Tangled Florahedron, Glasspool Mimic —
+    is a spell the deck can play as a land, CR 712.12: it keeps the card for
+    the spell), nor one with a printed keyword that is an activated ability
+    (Station, CR 702.184a: "Tap another untapped creature you control: Put a
+    number of charge counters on this permanent …" — Evendo, Waking Haven;
+    phase keeps such keywords on the card, not as ability units). A
+    replacement is an as-enters one only on the card itself entering (CR
+    614.1c-d): Dakmor Salvage's dredge, a draw replacement (CR 702.52a), and
+    Gond Gate's "Gates you control enter untapped" are more. A mana ability
+    whose mana has an additional effect on the spell it is spent on (CR 106.6:
+    Boseiju, Who Shelters All's "can't be countered", Hall of the Bandit Lord's
+    haste, Path of Ancestry's scry — phase's ``Mana.grants``) is more too."""
+    if not is_land(record) or nonland_face(record):
         return False
-    for tree in trees_for(dict(record)):
+    trees = trees_for(dict(record))
+    if any(
+        normalised_keyword_name(k) in _ACTIVATED_KEYWORDS
+        for tree in trees
+        for k in tree.card_keywords
+    ):
+        return False
+    for tree in trees:
         for unit in tree.units:
             if unit.origin == "replacement":
-                continue
+                if replacement_event_tag(unit.node) == "Moved" and (
+                    tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+                ):
+                    continue
+                return False
             if unit.origin == "ability" and all(
-                c.concept == "ramp" for c in unit.effects
+                c.concept == "ramp" and not _spend_effects(c.node) for c in unit.effects
             ):
                 continue
             # A gain-land's "you gain 1 life" is no reason to keep it (the
@@ -196,6 +239,7 @@ def land_plan(
     audit: Mapping,
     *,
     keep: Callable[[dict], bool],
+    multiplayer: bool = True,
 ) -> LandPlan:
     """The lands a tune may swap, in order: tapped mana-only lands, then basics
     of an over-supplied colour. ``audit`` is ``mana_audit``'s result (its
@@ -203,7 +247,8 @@ def land_plan(
     ``keep(record)`` says a land is on the plan (a need or a main lane counts
     it) and must stay. A land making a colour the deck would otherwise lack
     stays: its replacement must make every colour it made that the deck needs,
-    so no cut loses a colour."""
+    so no cut loses a colour. ``multiplayer`` is the game's: in a two-player
+    game a bond land is a tapped land (``enters_tapped_unconditionally``)."""
     # ``pip_demand_pct`` is a percentage (``mana_audit``): the demand is its share.
     demand = {
         c: float(p) / 100.0 for c, p in (audit.get("pip_demand_pct") or {}).items() if p
@@ -232,7 +277,7 @@ def land_plan(
     for record in land_records:
         if (
             not is_basic_land(record)
-            and enters_tapped_unconditionally(record)
+            and enters_tapped_unconditionally(record, multiplayer=multiplayer)
             and mana_only(record)
         ):
             consider(record)
@@ -280,7 +325,7 @@ def land_candidates(
         if not is_land(card) or is_basic_land(card) or card.get("name") in exclude:
             continue
         if (
-            enters_tapped_unconditionally(card)
+            enters_tapped_unconditionally(card, multiplayer=multiplayer is not False)
             or bounces_or_sacrifices(card)
             or not fully_read(card)
             or land_harm(card, deck if deck is not None else _NO_DECK) > MAX_LAND_HARM

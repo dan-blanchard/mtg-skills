@@ -271,6 +271,10 @@ def _fixed_view(tree, carriers: list[str]) -> ConceptTree:
 # names the wrong node; the check below fails if a listed row ever does carry
 # its clause in a residue (the entry is then stale).
 _MISPARSE_ROWS = {
+    "basic_types_mana_change_dropped": (
+        "the basic-type mana swap parsed as a ProduceMana replacement with no "
+        "lands and no mana"
+    ),
     "orphan_double_strike_grant": (
         "the delirium grant parsed onto a back-reference with no target"
     ),

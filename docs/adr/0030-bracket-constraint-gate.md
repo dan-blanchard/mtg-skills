@@ -37,7 +37,8 @@ against the WotC "Commander Brackets Beta Update" (most recent official version
   the `mass-land-denial` preset) reads it off phase's trees in
   four shapes (the subject, `crosswalk.LAND_DENIAL_KINDS`): a destroy / exile /
   bounce over lands as a class, not only your own (Armageddon, Ruination, Sunder,
-  Boil, Ajani Vengeant's −7, Apocalypse's and Upheaval's every permanent); a
+  Boil, Apocalypse's and Upheaval's every permanent; Ajani Vengeant's −7 until the
+  2026-11-30 amendment below); a
   sacrifice of four or more lands each, or of a growing number (Wildfire, Death
   Cloud, Cataclysm, Restore Balance); an untap lock (Winter Orb, Static Orb, Back to
   Basics, Choke, Stasis); a mana change (Blood Moon, Contamination). Project calls
@@ -47,9 +48,35 @@ against the WotC "Commander Brackets Beta Update" (most recent official version
   Vitriol), but Fall of the Thran's two-per-chapter return on later turns is not;
   "regularly" means lasting, so one untap step (Exhaustion, Mana Vapors) or one
   turn (Nightcreep) is out; four lands of one target opponent counts (Burning of
-  Xinye, Ajani Vengeant); a basic-land-type hoser counts (Boil, Choke). Phase
+  Xinye); a basic-land-type hoser counts (Boil, Choke). Phase
   misparses are bridged or vetoed with a canary (Burning of Xinye, Global Ruin; End
   Hostilities, Eye of Singularity, Herald of Vengeance).
+- **Amendment (2026-11-30): a planeswalker's ultimate is not mass land denial.**
+  Dan's decision, in his words: "https://moxfield.com/commanderbrackets/masslanddenial
+  is a list of cards considered MLD. It looks like there are no planeswalkers on
+  the list, so I would say an ultimate doesn't count, especially those that hit
+  many kinds of permanent and not just lands." The read skips a loyalty ability
+  whose cost takes more loyalty than the walker enters with (`crosswalk.is_ultimate`,
+  the reading the tuner's job reads already use: it cannot be activated the turn
+  the walker arrives, CR 606.4 and 118.3, so it needs turns of plussing first and
+  is no "regular" denial). Not every loyalty ability: a land sweep a walker could
+  pay for on arrival would be as regular as a spell's. The key held two walkers,
+  both ultimates, so the two readings agree today: Ajani Vengeant's −7 (enters
+  with 3) and Liliana, Dreadhorde General's −9 (6, "each player chooses … then
+  sacrifices the rest", lands among them) are out. Moxfield's list is the
+  reference, not the definition: it is curated and says it may hold mistakes. The
+  same day the key was compared with it both ways over every Commander-legal card,
+  and the shapes where the key was wrong were fixed: a trigger watching lands as a
+  class that removes or locks the land that set it off (Storm Cauldron's bounce,
+  Vorinclex, Voice of Hunger's untap lock: a lock of one untap step set on every
+  tap is "regularly"); "choose N permanents, then sacrifice the rest" keeping at
+  most three (Razia's Purification; stated, Limited Resources' and Natural
+  Balance's five lands are out); "all permanents other than" the card itself
+  (Worldslayer; not Urza's Sylex, whose "other" is the six lands chosen first);
+  and a ledger row for Naked Singularity and Reality Twist, whose basic-type mana
+  swap phase parses with no lands and no mana. On the ladder lists this moves 241
+  of 3,352 brackets (Liliana out of 216 lists, Vorinclex, Voice of Hunger into 87)
+  and no precon's.
 - **Extra-turn cards** read the `extra_turns` signal key (any extra turn, whoever
   takes it — CR 500.7: Time Stretch, Expropriate's vote, Emrakul, the Promised End's
   controlled player). Extra turns and the **B3 "cheap-&-early" combo** test are

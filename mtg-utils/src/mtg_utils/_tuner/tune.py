@@ -473,6 +473,7 @@ def tune(
             [c.record for c in classes if c.bucket == "land"],
             mana,
             keep=lambda r: r.get("name", "") in on_plan,
+            multiplayer=game.multiplayer,
         )
         if land_plan.cuts and not land_pool:
             land_pool = swaps_mod.land_pool(

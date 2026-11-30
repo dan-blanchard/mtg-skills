@@ -93,6 +93,7 @@ from mtg_utils._card_ir.crosswalk import (
     pt_mod_signs,
     pump_is_negative,
     references_modified,
+    replacement_event_tag,
     residue_is,
     root_target_filter,
     sacrifice_names_no_player,
@@ -1689,6 +1690,33 @@ def _global_ruin_match(tree: ConceptTree) -> bool:
     return bool(_GLOBAL_RUIN_RX.search(tree.oracle or ""))
 
 
+# ── Naked Singularity, Reality Twist → mass_land_denial ──────────────────────
+# "If tapped for mana, Plains produce {R}, Islands produce {G}, Swamps produce
+# {W}, Mountains produce {U}, and Forests produce {B} instead of any other type."
+# Phase v0.133.0 types a ``ProduceMana`` replacement scoped ``TappedForMana`` with
+# no ``valid_card`` and no ``mana_modification``: the lands and the mana are both
+# dropped, so the mana-change read (Contamination's ``ReplaceWith`` over lands)
+# never sees one. Every basic land type made to produce another colour is the
+# Commander Brackets' "change what mana is produced by four or more lands per
+# player". Dan's 2026-11-30 comparison with Moxfield's list.
+_BASIC_TYPES_PRODUCE_RX = re.compile(
+    r"\bif tapped for mana, plains produce \{[WUBRG]\}", re.IGNORECASE
+)
+
+
+def _dropped_mana_change_gap(tree: ConceptTree) -> bool:
+    return any(
+        replacement_event_tag(unit.node) == "ProduceMana"
+        and getattr(unit.node, "valid_card", None) is None
+        and tag_of(getattr(unit.node, "mana_modification", None)) is None
+        for unit in tree.iter_units("replacement")
+    )
+
+
+def _basic_types_produce_match(tree: ConceptTree) -> bool:
+    return bool(_BASIC_TYPES_PRODUCE_RX.search(tree.oracle or ""))
+
+
 # An opponent sacrifice whose player phase drops → edict_makers/opponents (and,
 # through the served ident ``removal_tutors.removal_edict_answers`` reads, the
 # type-scoped edict presets).
@@ -2684,6 +2712,28 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Global Ruin",),
             gap=_tracked_set_sacrifice_gap,
             match=_global_ruin_match,
+        ),
+        Bridge(
+            bridge_id="basic_types_mana_change_dropped",
+            key="mass_land_denial",
+            scope="each",
+            subject="mana_change",
+            kind="upstream_parse_failure",
+            todo=(
+                "upstream phase-rs report candidate (Dan posts): 'If tapped for "
+                "mana, Plains produce {R}, …' parses as a ProduceMana replacement "
+                "with no valid_card and no mana_modification — retires on the "
+                "phase bump that types the lands and the mana"
+            ),
+            census=(
+                "2 hits / the legal corpus's ProduceMana replacements with no "
+                "valid_card (Naked Singularity, Reality Twist; the third, Pulse "
+                "of Llanowar, changes your own basics: no match), MTGJSON "
+                "2026-11-17 @ phase v0.133.0, 2026-11-30"
+            ),
+            pins=("Naked Singularity", "Reality Twist"),
+            gap=_dropped_mana_change_gap,
+            match=_basic_types_produce_match,
         ),
         Bridge(
             bridge_id="opponent_sacrifice_actor_dropped",

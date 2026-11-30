@@ -98,7 +98,8 @@ PERMANENT_TYPES: frozenset[str] = frozenset(
 #   Ninjutsu 702.49a, Transmute 702.53a, Forecast 702.57a, Aura Swap 702.65a,
 #   Fortify 702.67a, Transfigure 702.71a, Reinforce 702.77a, Unearth 702.84a,
 #   Level Up 702.87a, Scavenge 702.97a, Outlast 702.107a, Crew 702.122a,
-#   Embalm 702.128a, Eternalize 702.129a, Reconfigure 702.151a, Craft 702.167a.
+#   Embalm 702.128a, Eternalize 702.129a, Reconfigure 702.151a, Craft 702.167a,
+#   Station 702.184a.
 # (Boast, CR 702.142a, "adds additional rules to the activated ability that
 # follows it" — the following ability is written with a colon in oracle text, so
 # the colon heuristic already catches Boast cards.)
@@ -122,6 +123,7 @@ ACTIVATED_KEYWORDS: frozenset[str] = frozenset(
         "eternalize",
         "reconfigure",
         "craft",
+        "station",
     }
 )
 

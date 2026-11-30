@@ -21,6 +21,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     _present,
     ability_cost,
     effect_conditional,
+    entry_condition,
     filter_subtypes,
     harm_to_you,
     iter_cost_leaves,
@@ -30,7 +31,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_spell_types,
     produced_colors,
     replaces_mana_on_land_drop,
+    self_tap_conditions,
     tag_of,
+    taps_itself_entering,
     unit_land_search,
     unit_own_mana,
 )
@@ -283,6 +286,16 @@ def type_line_has(type_line_lower: str, token_lower: str) -> bool:
 def is_land(card: dict) -> bool:
     """Check if the card's (front-face) type line contains 'Land'."""
     return "Land" in classifying_type_line(card)
+
+
+def nonland_face(card: dict) -> bool:
+    """Whether a land card has a face that is no land: a modal double-faced
+    spell // land (Tangled Florahedron // Tangled Vale), which is cast as its
+    spell face (CR 712.11) or played as a land with its land face up (CR
+    712.12). A Pathway's two faces are both lands; a transform card is its
+    front face (:func:`classifying_type_line`)."""
+    faces = classifying_type_line(card).split("//")
+    return len(faces) > 1 and any("Land" not in face for face in faces)
 
 
 def is_creature(card: dict) -> bool:
@@ -1472,26 +1485,23 @@ def restricted_mana_pays(mana: RestrictedMana, spell: dict) -> bool:
     return bool(kinds) or not mana.kinds
 
 
-def enters_tapped_unconditionally(record: dict) -> bool:
-    """A land whose trees hold a ``tap_untap`` replacement with no condition and
-    no choice ("~ enters tapped." — Guildgates, Thriving lands, the tapped duals;
-    not Glacial Fortress's "unless", not Hallowed Fountain's "you may pay 2
-    life", which parse with a condition or without the tap effect)."""
+def enters_tapped_unconditionally(record: dict, *, multiplayer: bool = True) -> bool:
+    """A land that enters tapped whatever else holds: a replacement of its own
+    that taps it as it enters with no condition and no choice
+    (``crosswalk.reads.self_tap_conditions`` — Guildgates, Thriving lands, the
+    tapped duals; not Glacial Fortress's "unless", Hallowed Fountain's "you may
+    pay 2 life", Echoing Deeps's "you may have this land enter tapped as a
+    copy", Captivating Crossroads's "if you were the starting player"). In a
+    two-player game (``multiplayer`` False) a bond land's "unless you have two
+    or more opponents" never holds — a player's opponent is the other player
+    (CR 102.2) —, so a bond land enters tapped there too."""
     if not is_land(record):
         return False
-    for tree in trees_for(dict(record)):
-        for unit in tree.units:
-            if unit.origin != "replacement":
-                continue
-            if not any(c.concept == "tap_untap" for c in unit.effects):
-                continue
-            node = unit.node
-            if _present(getattr(node, "condition", None)):
-                continue
-            if getattr(node, "optional", False):
-                continue
-            return True
-    return False
+    return any(
+        cond is None or (not multiplayer and tag_of(cond) == "UnlessMultipleOpponents")
+        for tree in trees_for(dict(record))
+        for cond in self_tap_conditions(tree)
+    )
 
 
 #: "You control a land of type X" (a Plains, a Swamp, a basic land), wherever it
@@ -1611,7 +1621,8 @@ def _early_turns_condition(cond: object) -> bool:
 def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool:
     """Whether a land enters untapped in ``deck``, for an automatic add: with no
     "enters tapped" of its own, or one the player may pay to skip (a shock
-    land's 2 life), or one whose "unless" this deck and game meet, read off the
+    land's 2 life) or decline (Echoing Deeps's "you may have this land enter
+    tapped as a copy"), or one whose "unless" this deck and game meet, read off the
     replacement's condition:
 
     - "unless you control a [type]" (a check land) or "a basic land" (Realm of
@@ -1653,12 +1664,10 @@ def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool
                 ):
                     return False
                 continue
-            if not any(c.concept == "tap_untap" for c in unit.effects):
-                continue
-            cond = getattr(node, "condition", None)
-            if not _present(cond):
-                if getattr(node, "optional", False):
-                    continue
+            if not taps_itself_entering(unit):
+                continue  # declinable (Echoing Deeps), or not its own tapping
+            cond = entry_condition(unit)
+            if cond is None:
                 return False
             kind = tag_of(cond)
             if kind == "UnlessControlsSubtype":

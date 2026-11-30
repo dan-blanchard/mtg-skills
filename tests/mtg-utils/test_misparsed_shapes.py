@@ -1999,3 +1999,35 @@ def test_parked_per_opponent_head_canary():
     assert fixed["effect"]["type"] == "Destroy"
     assert fixed["effect"]["target"]["controller"] == "TargetPlayer"
     assert fixed["multi_target"]["max"]["qty"]["filter"] == {"type": "Opponent"}
+
+
+@pytest.mark.retirement_canary
+def test_starting_player_tapped_canary():
+    """Captivating Crossroads's "During your first three turns of the game, ~
+    enters tapped if you were the starting player" and Desert Cenote's "If you
+    were the starting player, ~ enters tapped": phase types a plain "~ enters
+    tapped" with no condition. The stage writes phase's ``WasStartingPlayer``
+    on, so no read takes them as lands that always enter tapped; a Guildgate's
+    plain clause is left alone."""
+    for name in ("Captivating Crossroads", "Desert Cenote"):
+        rec = test_phase_records(name)[0]
+        taps = [
+            r
+            for r in rec.get("replacements") or ()
+            if (r["execute"] or {}).get("effect", {}).get("type") == "SetTapState"
+        ]
+        assert taps
+        assert all(r["condition"] is None for r in taps), (
+            "misparsed_shapes starting-player tap: RETIRE-READY — phase types "
+            f"{name}'s condition. Delete the row and this canary."
+        )
+        fixed = [
+            r
+            for r in correct_misparsed_shapes(rec)["replacements"]
+            if (r["execute"] or {}).get("effect", {}).get("type") == "SetTapState"
+        ]
+        assert [r["condition"] for r in fixed] == [
+            {"type": "WasStartingPlayer", "controller": "You"}
+        ]
+    gate = test_phase_records("Azorius Guildgate")[0]
+    assert correct_misparsed_shapes(gate) is gate
