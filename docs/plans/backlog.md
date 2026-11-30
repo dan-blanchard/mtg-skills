@@ -20,6 +20,24 @@ phase-rs issue.
 
 **From the cause-graph exploration (2026-11-27, grilled 2026-11-28; `docs/plans/cause-graph-exploration-2026-11-27.md`, results in `~/mtg/tuner-work/cause-graph/`)**
 
+- **One queryable store for the analysis-side data** (2026-12-01; Dan's request after the
+  17Lands replay files went from about five minutes a pass to under a second as tidy Parquet
+  tables read through DuckDB). The data that is analysed after the fact, and that no shipped CLI
+  reads on a hot path, sits in many shapes: the Untapped snapshots and per-card results
+  (`<cache>/untapped/meta/*.json`, `card-stats/`), the scoring runs' outputs
+  (`~/mtg/tuner-work/w-*/misses-*.json`, scoreboards, tune JSONs), the measurement outputs
+  under `~/mtg/tuner-work/cause-graph/impact/`, and now the tidy 17Lands tables
+  (`cause-graph/17lands-tidy/`, loader `impact/replay_tidy.py`). Give them one DuckDB view
+  layer (Parquet files written once per snapshot or run; views across runs and sets), so a
+  question across runs is a query and not a new script. It stays outside the shipped package:
+  no skill gains a DuckDB or Arrow dependency. Judged and NOT proposed for the rest (measured
+  2026-12-01: `CardPool` loads warm in 0.4 s at 0.67 GB a process): the per-card concept trees
+  are key-to-nested-blob lookups, which SQLite serves; the write-back memo sidecars are written
+  by parallel tunes, and DuckDB allows one writing process a file; deck-forge's session state
+  and the deck files are small documents; the committed test snapshot has to stay a diffable
+  text file. Two things worth revisiting only if they start to hurt: card search as a query
+  over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
+  speed), and the signals index as a table.
 - **The impact block, in flight** (the findings' "The second round of decisions",
   2026-11-28). Done: 1 the rules-side check for death links, 2 the interim death pages,
   3 Competitive Brawl without role rows, and of 4 the "leaves the battlefield" read with
