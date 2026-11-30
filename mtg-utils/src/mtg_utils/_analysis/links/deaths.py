@@ -3297,10 +3297,19 @@ _BASIC_LAND_TYPES: frozenset[str] = frozenset(
 )
 
 
-def _lands_only(filt: object) -> bool:
+def _lands_only(filt: object, *, any_land_type: bool = False) -> bool:
     """Whether a filter names lands and nothing narrower than one basic land
     type ("Sacrifice a land" — Magma Vein; "Sacrifice a Mountain" —
-    Valleymaker, read as any land of a deck that runs the card)."""
+    Valleymaker, read as any land of a deck that runs the card). With
+    ``any_land_type`` (the mana number's read of a land given up), any land
+    type names a land (CR 205.3i: "Lands have their own unique set of
+    subtypes; these subtypes are called land types"; ``_subtypes.
+    LAND_SUBTYPES``) and so does a choice of them ("Sacrifice a Forest or
+    Plains" — Knight of the Reliquary); the death whitelist keeps the
+    narrower read."""
+    if any_land_type and tag_of(filt) == "Or":
+        arms = list_field(filt, "filters")
+        return bool(arms) and all(_lands_only(arm, any_land_type=True) for arm in arms)
     if tag_of(filt) != "Typed" or set(filter_predicates(filt)) - {"Another"}:
         return False
     words = list_field(filt, "type_filters")
@@ -3309,7 +3318,11 @@ def _lands_only(filt: object) -> bool:
         or (
             isinstance(w, MirrorVariant)
             and w.key == "Subtype"
-            and w.inner in _BASIC_LAND_TYPES
+            and isinstance(w.inner, str)
+            and (
+                w.inner in _BASIC_LAND_TYPES
+                or (any_land_type and w.inner.lower() in LAND_SUBTYPES)
+            )
         )
         for w in words
     )
@@ -3324,12 +3337,14 @@ def _fixed_count(value: object) -> int | None:
     return None
 
 
-def _cost_spend(leaf: object) -> tuple[str, int] | None:
+def _cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] | None:
     """What a cost leaf spends of a supply the number counts (:data:`SUPPLIES`),
     or ``None``: a fixed amount of life (CR 118.3: a player can't pay a cost
     without the resources to pay it fully), a fixed number of any cards from
     your hand or your graveyard, lands with nothing narrower named than a basic
-    land type, other untapped creatures you control."""
+    land type, other untapped creatures you control. With ``any_land_type``
+    (the mana number's read), lands of any land type, and lands returned to
+    your hand as well as sacrificed (:func:`_lands_only`)."""
     tag = tag_of(leaf)
     if tag == "PayLife":
         life = _fixed_count(getattr(leaf, "amount", None))
@@ -3344,7 +3359,10 @@ def _cost_spend(leaf: object) -> tuple[str, int] | None:
         if getattr(leaf, "filter", None) is None and count is not None:
             return ("graveyard", count)
         return None
-    if tag == "Sacrifice" and _lands_only(getattr(leaf, "target", None)):
+    gives_up = ("Sacrifice", "ReturnToHand") if any_land_type else ("Sacrifice",)
+    if tag in gives_up and _lands_only(
+        getattr(leaf, "target", None), any_land_type=any_land_type
+    ):
         return ("lands", _fixed_count(getattr(leaf, "count", 1)) or 1)
     if tag == "TapCreatures":
         filt = getattr(leaf, "filter", None)
@@ -3360,11 +3378,14 @@ def _cost_spend(leaf: object) -> tuple[str, int] | None:
     return None
 
 
-def cost_spends(cost: object) -> tuple[tuple[str, int], ...]:
-    """The supplies an activation cost spends each use (``DeathLink.spends``)."""
+def cost_spends(
+    cost: object, *, any_land_type: bool = False
+) -> tuple[tuple[str, int], ...]:
+    """The supplies an activation cost spends each use (``DeathLink.spends``;
+    ``any_land_type``: :func:`_cost_spend`)."""
     out: dict[str, int] = {}
     for leaf in iter_cost_leaves(cost):
-        spend = _cost_spend(leaf)
+        spend = _cost_spend(leaf, any_land_type=any_land_type)
         if spend is not None:
             out[spend[0]] = out.get(spend[0], 0) + spend[1]
     return tuple(sorted(out.items()))
@@ -3389,7 +3410,9 @@ def _counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
     return entering // each
 
 
-def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
+def _cost_blockers(
+    tree: ConceptTree, cost: object, *, any_land_type: bool = False
+) -> tuple[str, ...]:
     """The cost leaves of an activated ability the number does not price.
     It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
     loyalty, the card's own sacrifice, exile or discard (it then goes off
@@ -3413,7 +3436,7 @@ def _cost_blockers(tree: ConceptTree, cost: object) -> tuple[str, ...]:
             continue
         if tag == "Sacrifice" and plain_creatures(named):
             continue
-        if _cost_spend(leaf) is not None:
+        if _cost_spend(leaf, any_land_type=any_land_type) is not None:
             continue
         if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
             if _loyalty_cost(leaf) is not None:
@@ -3664,17 +3687,21 @@ def _holds_when_cast(condition: object) -> bool:
     return tag_of(condition) == "WasCast"
 
 
-def ability_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
+def ability_blockers(
+    tree: ConceptTree, unit: AbilityUnit, *, any_land_type: bool = False
+) -> tuple[str, ...]:
     """What of one ability of the card itself keeps its links from counting
     every turn: its cost (:func:`_cost_blockers`), its activation
     restrictions, its trigger (:func:`_event_blockers`), a condition, an
     instruction that harms the card, and a limit the ability's text states
     that no node carries (``ConceptNode.unread``, the recovery stage's mark:
     a condition, a narrowing, a parked "Activate no more times each turn than
-    the number of snow Swamps you control" — Withering Wisps)."""
+    the number of snow Swamps you control" — Withering Wisps).
+    ``any_land_type``: the mana number's read of a land given up
+    (:func:`_lands_only`)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
-        words += activation_blockers(tree, unit.node)
+        words += activation_blockers(tree, unit.node, any_land_type=any_land_type)
     elif unit.origin == "trigger":
         words += _event_blockers(tree, unit)
     words += _condition_blockers(unit)
@@ -3914,12 +3941,16 @@ def delivery_blockers(delivery: str, *, repeatable: bool) -> tuple[str, ...]:
     return ()
 
 
-def activation_blockers(tree: ConceptTree, ability: object) -> tuple[str, ...]:
+def activation_blockers(
+    tree: ConceptTree, ability: object, *, any_land_type: bool = False
+) -> tuple[str, ...]:
     """The cost leaves (:func:`_cost_blockers`) and activation restrictions
     (:func:`_restriction_blockers`) of one activated ability the number does
     not price."""
     return (
-        *_cost_blockers(tree, getattr(ability, "cost", None)),
+        *_cost_blockers(
+            tree, getattr(ability, "cost", None), any_land_type=any_land_type
+        ),
         *_restriction_blockers(ability),
     )
 

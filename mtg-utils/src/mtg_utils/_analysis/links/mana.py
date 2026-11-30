@@ -28,6 +28,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
+from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
@@ -708,6 +709,9 @@ class ManaLink:
     #: the card's entering, leaving or each turn is the card's
     #: (:func:`card_land_costs`), not a use's.
     lands_lost: float = 0.0
+    #: Of ``lands_lost``, the lands the use asks to be untapped ("Sacrifice
+    #: two untapped lands"): they give no mana the turn they go.
+    lands_untapped: float = 0.0
     #: Whether phase writes the amount as an open count ("any number" —
     #: Fastbond; "search for any number of basic land cards" — Nissa,
     #: Worldwaker): an amount at or past ``reads.SEARCH_COUNT_CAP``, a bound
@@ -731,6 +735,10 @@ class ManaLink:
     #: one that has passed by the time the card is cast waits for the next
     #: turn (``links.mana_impact``).
     step: str = ""
+    #: Whether the trigger waits for the card itself to attack ("Whenever
+    #: this creature attacks"), not for any attack ("Whenever a player
+    #: attacks" — Avatar Roku, Firebender).
+    own_attack: bool = False
     #: Whether its cost discards another card with the card's own name
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
@@ -1835,6 +1843,8 @@ def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
             colors=colors,
             verb=keyword,
             creature=True,
+            # "Whenever this creature attacks"
+            own_attack=delivery == "triggered:attacks",
         )
 
 
@@ -1849,9 +1859,11 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     step = getattr(unit.node, "phase", None) if unit.trigger_event == "phase" else None
     facts: dict[str, object] = {
         "step": step if isinstance(step, str) else "",
+        "own_attack": unit.trigger_event == "attacks"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef",
         "unpriced": tuple(
             word
-            for word in ability_blockers(tree, unit)
+            for word in ability_blockers(tree, unit, any_land_type=True)
             # an event the rules give a rate for (``rated_by``)
             if not (rated and word.startswith("the event "))
         ),
@@ -1874,9 +1886,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         facts["conditional"] = False
     elif gate.startswith("delay:"):
         facts.update(delay=int(gate.partition(":")[2]), repeatable=False)
-    facts["lands_lost"] = unit_lands_lost(
-        unit, _other_costs(tree, unit), itself=tree.is_type("Land")
-    )
+    others = _other_costs(tree, unit)
+    facts["lands_lost"] = unit_lands_lost(unit, others, itself=tree.is_type("Land"))
+    facts["lands_untapped"] = unit_lands_lost(unit, others, untapped=True)
     if tree.is_type("Land") and any(
         (
             tag_of(n) == "Bounce"
@@ -1919,7 +1931,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             x=paid.x,
             attacked=paid.attacked,
             sacrifices=creatures_sacrificed(cost) + _creatures_given(unit),
-            spends=cost_spends(cost),
+            spends=cost_spends(cost, any_land_type=True),
             counter_uses=counter_uses(tree, unit),
             untapped_by=untapped_by(tree, unit),
             enters_tapped=enters_tapped_itself(tree),
@@ -2055,24 +2067,37 @@ def _fixed(value: object) -> int | None:
     return None
 
 
-def _lands_taken(node: object, *, itself: bool = False) -> float:
+def _lands_taken(
+    node: object, *, itself: bool = False, untapped: bool = False
+) -> float:
     """The lands of yours one cost leaf or instruction takes off the
     battlefield for good: sacrificed ("Sacrifice a land"; "sacrifice two
     untapped lands" — Lotus Vale; Gaea's Balance's five) or returned to hand
     ("return a land you control to its owner's hand"). Any number is one;
     0 for anything else. With ``itself`` (the card is a land) a land that
     spends itself is one ("{T}, Sacrifice this land: Add {C}{C}" — Crystal
-    Vein; "When this land enters, sacrifice it" — Obscura Storefront)."""
+    Vein; "When this land enters, sacrifice it" — Obscura Storefront). With
+    ``untapped``, only lands the instruction asks to be untapped ("sacrifice
+    two untapped lands" — Lotus Vale), which give no mana the turn they go."""
     tag = tag_of(node)
     target = getattr(node, "target", None)
     if target is None:
         target = getattr(node, "filter", None)
+    if untapped and not any(
+        tag_of(prop) == "Untapped" for prop in list_field(target, "properties")
+    ):
+        return 0.0
     gone = tag in ("Sacrifice", "Bounce", "ReturnToHand") or (
         tag == "ChangeZone" and getattr(node, "destination", None) == "Hand"
     )
     if itself and gone and tag_of(target) == "SelfRef":
         return 1.0
-    if tag_of(target) == "Or":
+    if tag_of(target) == "Or" and all(
+        _names_lands(arm) for arm in list_field(target, "filters")
+    ):
+        # "Sacrifice a Forest or Plains" (Knight of the Reliquary): a land
+        target = next(iter(list_field(target, "filters")))
+    elif tag_of(target) == "Or":
         # "sacrifice a land or Lander" (Larval Scoutlander): a land, taken as
         # the one given (stated)
         target = next(
@@ -2087,31 +2112,41 @@ def _lands_taken(node: object, *, itself: bool = False) -> float:
         tag == "ChangeZone" and getattr(node, "destination", None) == "Hand"
     ):
         return 0.0
-    words = list_field(target, "type_filters")
-    land = bool(words) and all(
-        w == "Land"
-        or (
-            isinstance(w, MirrorVariant)
-            and w.key == "Subtype"
-            and w.inner in _LAND_TYPES
-        )
-        for w in words
-    )
-    if tag_of(target) != "Typed" or not land:
+    if not _names_lands(target):
         return 0.0
     if getattr(target, "controller", None) not in (None, "You"):
         return 0.0
     return float(_fixed(getattr(node, "count", None)) or 1)
 
 
-#: The basic land types (CR 205.3i), which name lands ("sacrifice a Mountain").
-_LAND_TYPES: frozenset[str] = frozenset(
-    {"Plains", "Island", "Swamp", "Mountain", "Forest"}
-)
+def _names_lands(target: object) -> bool:
+    """Whether a typed filter names lands only: ``Land`` or a land type (CR
+    205.3i: "Lands have their own unique set of subtypes; these subtypes are
+    called land types"; ``_subtypes.LAND_SUBTYPES``): "sacrifice a Mountain",
+    "return a Gate you control"."""
+    words = list_field(target, "type_filters")
+    return (
+        tag_of(target) == "Typed"
+        and bool(words)
+        and all(
+            w == "Land"
+            or (
+                isinstance(w, MirrorVariant)
+                and w.key == "Subtype"
+                and isinstance(w.inner, str)
+                and w.inner.lower() in LAND_SUBTYPES
+            )
+            for w in words
+        )
+    )
 
 
 def unit_lands_lost(
-    unit: AbilityUnit, others: frozenset[str] = frozenset(), *, itself: bool = False
+    unit: AbilityUnit,
+    others: frozenset[str] = frozenset(),
+    *,
+    itself: bool = False,
+    untapped: bool = False,
 ) -> float:
     """The lands of yours one use of a unit takes: its cost leaves (a spell's
     additional cost among them) and its instructions, an optional one only
@@ -2120,9 +2155,10 @@ def unit_lands_lost(
     a land) the card spending itself counts as one (:func:`_lands_taken`). An
     instruction a payment stands in for ("sacrifice it unless you return an
     untapped Island" — Coral Atoll) is not taken: the payment is
-    (:func:`_land_costs`)."""
+    (:func:`_land_costs`). With ``untapped``, only the lands asked to be
+    untapped (:func:`_lands_taken`)."""
     total = sum(
-        _lands_taken(leaf, itself=itself)
+        _lands_taken(leaf, itself=itself, untapped=untapped)
         for c in unit.costs
         for leaf in iter_cost_leaves(c.node)
         # a keyword's cost phase also hangs on the spell (cycling's
@@ -2134,7 +2170,9 @@ def unit_lands_lost(
     for i, wrapper in enumerate(chain):
         if unless or isinstance(getattr(wrapper, "unless_pay", None), TypedMirrorNode):
             continue
-        lost = _lands_taken(getattr(wrapper, "effect", None), itself=itself)
+        lost = _lands_taken(
+            getattr(wrapper, "effect", None), itself=itself, untapped=untapped
+        )
         if not lost:
             continue
         paired = (
@@ -2152,9 +2190,12 @@ def _leaf_key(leaf: object) -> str:
 
 
 def _other_costs(tree: ConceptTree, unit: AbilityUnit) -> frozenset[str]:
-    """The cost leaves of the tree's other activated abilities
+    """For a spell, the cost leaves of the tree's activated abilities
     (:func:`_leaf_key`): a keyword's (cycling) phase hangs on the spell unit
-    too."""
+    too. An activated ability's own costs are its own, whatever another
+    ability shares ("{T}, Sacrifice this land" twice — Escape Tunnel): none."""
+    if unit.origin == "ability" and unit.kind == "Activated":
+        return frozenset()
     return frozenset(
         _leaf_key(leaf)
         for other in tree.units
@@ -2213,6 +2254,9 @@ class LandCost:
 
     when: str
     lands: float
+    #: Whether the lands must be untapped ("sacrifice two untapped lands
+    #: instead" — Lotus Vale): they give no mana the turn they go.
+    untapped: bool = False
 
 
 def tree_land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
@@ -2232,9 +2276,11 @@ def _land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
             continue
         if unit.origin == "replacement" and replacement_event_tag(unit.node) == "Moved":
             mode = getattr(unit.node, "mode", None)
-            lands = _lands_taken(getattr(mode, "cost", None))
+            cost = getattr(mode, "cost", None)
+            lands = _lands_taken(cost)
             if tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef" and lands:
-                out.append(LandCost("enters", lands))
+                untapped = bool(_lands_taken(cost, untapped=True))
+                out.append(LandCost("enters", lands, untapped))
             continue
         if unit.origin != "trigger" or getattr(unit.node, "optional", False) is True:
             continue

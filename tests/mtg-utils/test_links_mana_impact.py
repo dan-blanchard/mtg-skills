@@ -16,7 +16,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     turns_out,
 )
-from mtg_utils._analysis.links.mana import card_mana_links
+from mtg_utils._analysis.links.mana import card_land_costs, card_mana_links
 from mtg_utils._analysis.links.mana_impact import (
     EXTRA_LAND_TURNS,
     LAND_DROP,
@@ -935,3 +935,132 @@ def test_mana_on_an_opponents_turn_is_a_timing_not_a_chance():
     assert _made("Lavinia, Foil to Conspiracy", COMMANDER) == pytest.approx(
         2 * cast_by(test_card("Lavinia, Foil to Conspiracy")["cmc"] + 1, COMMANDER)
     )
+
+
+# ── the verification of the third pass (2026-11-30) ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Windswept Heath", "Prismatic Vista", "Flood Plain", "Evolving Wilds"],
+)
+def test_a_fetch_land_spent_by_its_own_tap_is_gone_that_turn(name):
+    """A fetch land's own {T} pays for the search, so it gives no mana the turn
+    it is used: the land it fetches stands in for it from that turn, no extra
+    mana (an untapped fetch) or less (Evolving Wilds' tapped basic)."""
+    link = _only(name)
+    assert (link.kind, link.tap, link.spends_itself, link.lands_lost) == (
+        "land",
+        True,
+        True,
+        1.0,
+    )
+    assert _made(name, COMMANDER) == 0.0
+
+
+def test_a_cost_two_abilities_share_is_still_each_ones_own():
+    """Escape Tunnel's two abilities both cost "{T}, Sacrifice this land": the
+    search still takes the land itself."""
+    link = next(
+        ln for ln in counted_links(test_card("Escape Tunnel")) if ln.kind == "land"
+    )
+    assert link.lands_lost == 1.0
+    assert _made("Escape Tunnel", COMMANDER) == 0.0
+
+
+@pytest.mark.parametrize(
+    "name", ["Lotus Vale", "Balduvian Trading Post", "Soldevi Excavations"]
+)
+def test_untapped_lands_given_to_enter_are_gone_that_turn(name):
+    """ "If this land would enter, sacrifice two untapped lands instead": the
+    lands given up must be untapped, so they give no mana that turn; the land's
+    extra mana never pays them back."""
+    assert all(cost.untapped for cost in card_land_costs(test_card(name)))
+    assert _made(name, COMMANDER) == 0.0
+
+
+def test_scorched_ruins_keeps_one_extra_mana_a_turn():
+    """Scorched Ruins ({T}: Add {C}{C}{C}{C}, past its land drop three, less
+    the two untapped lands it took): one extra mana each turn it stays."""
+    card = test_card("Scorched Ruins")
+    link = _link("Scorched Ruins")
+    assert link.amount == 4
+    # three past the land drop a turn, two of them the lands it took
+    assert mana_made(card, COMMANDER) == pytest.approx(
+        link_mana(link, card, COMMANDER) / 3, rel=0.02
+    )
+
+
+def test_a_back_face_of_a_land_is_the_same_land():
+    """Havengul Laboratory's back face's mana is the same land's, past the
+    same land drop: no extra mana."""
+    links = [
+        ln
+        for ln in card_mana_links(test_card("Havengul Laboratory // Havengul Mystery"))
+        if ln.back_face
+    ]
+    assert links
+    assert _made("Havengul Laboratory // Havengul Mystery", COMMANDER) == 0.0
+
+
+def test_an_upkeep_count_waits_once():
+    """Replicating Ring's eighth night counter comes on the eighth upkeep after
+    the cast: the delay already starts the turn after, so the step adds no
+    wait."""
+    link = next(
+        ln for ln in counted_links(test_card("Replicating Ring")) if ln.kind == "token"
+    )
+    assert (link.step, link.delay) == ("Upkeep", 8)
+    profile = uses(link, 3, COMMANDER)
+    assert [turn for turn, _count in profile] == [11]
+
+
+def test_any_players_attack_needs_no_summoning_sickness_wait():
+    """Avatar Roku, Firebender's "Whenever a player attacks" needs no attack
+    of its own (CR 302.6 binds only the creature's own {T} abilities and its
+    own attacks); Captain Lannery Storm's own attack waits a turn."""
+    roku = _link("Avatar Roku, Firebender")
+    assert not roku.own_attack
+    assert _link("Captain Lannery Storm").own_attack
+
+
+# ── a land given up named by its land type (2026-11-30) ────────────────────────
+
+
+def test_a_land_type_given_up_is_a_land_spent():
+    """Knight of the Reliquary's "{T}, Sacrifice a Forest or Plains: Search
+    your library for a land card, put it onto the battlefield": a land type
+    names a land (CR 205.3i: "Lands have their own unique set of subtypes;
+    these subtypes are called land types"), so the cost spends a land and the
+    use takes one; the death whitelist keeps its narrower read. The Forest
+    can be tapped for mana before the ability is activated (CR 605.3a: a mana
+    ability "whenever they have priority"), so each use still nets the one
+    mana of the untapped land it fetches that turn."""
+    from mtg_utils._analysis.links.deaths import ability_blockers
+    from mtg_utils._card_ir.trees import trees_for
+
+    card = test_card("Knight of the Reliquary")
+    link = _only("Knight of the Reliquary")
+    assert (link.kind, link.spends, link.lands_lost) == ("land", (("lands", 1),), 1.0)
+    assert "a sacrifice that names a type or quality" not in link.unpriced
+    assert link.repeatable
+    (tree,) = trees_for(card)
+    unit = next(u for u in tree.units if u.kind == "Activated")
+    assert "a sacrifice that names a type or quality" in ability_blockers(tree, unit)
+    # one mana on each turn of use, never more: well under the 7.45 it scored
+    # when the Forest was not read as a land
+    assert 0 < mana_made(card, COMMANDER) < 2.5
+
+
+@pytest.mark.parametrize(
+    ("name", "when"), [("Alpine Guide", "leaves"), ("Larval Scoutlander", None)]
+)
+def test_a_land_named_with_a_type_or_beside_another_kind_is_one_land(name, when):
+    """Alpine Guide's "When this creature leaves the battlefield, sacrifice a
+    Mountain" takes a land as it leaves; Larval Scoutlander's "sacrifice a
+    land or a Lander" is still the one land given (stated)."""
+    card = test_card(name)
+    if when:
+        assert [(c.when, c.lands) for c in card_land_costs(card)] == [(when, 1.0)]
+    else:
+        assert _only(name).lands_lost == 1.0

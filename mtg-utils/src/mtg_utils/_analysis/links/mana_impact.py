@@ -168,17 +168,15 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     """The turns after the cast before a repeatable link can first be used: a
     creature's own {T} ability, and any trigger of a creature that needs it to
     attack (its own combat, whatever it makes: Ragavan, Nimble Pilferer's
-    Treasure), wait out summoning sickness (CR 302.6: "can't be activated
+    Treasure; not another creature's attack — Avatar Roku, Firebender's
+    "Whenever a player attacks"), wait out summoning sickness (CR 302.6: a
+    creature's activated ability with the tap symbol "can't be activated
     unless the creature has been under its controller's control continuously
     since their most recent turn began"; "A creature can't attack unless …");
     an activated ability of a card that enters tapped (CR 614.1d: Worn
     Powerstone) waits for its next untap step, and one that asks mana for a
     turn whose mana the cast did not spend (stated)."""
-    attacks = (
-        link.delivery == "triggered:attacks"
-        or link.attacked
-        or link.combat in _ATTACKING_EVENTS
-    )
+    attacks = link.own_attack or link.attacked or link.combat in _ATTACKING_EVENTS
     if stays in ("creature", "mana_creature") and attacks:
         return 1
     if link.kind != "token" and link.creature and link.tap:
@@ -257,7 +255,9 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
-    wait = _waits(link, stays) + _step_wait(link)
+    # an upkeep count's delay already starts the turn after the cast
+    # (Replicating Ring): the step's wait is in it
+    wait = _waits(link, stays) + (0 if link.delay else _step_wait(link))
     if not repeatable:
         start += wait
     profile = use_turns(
@@ -361,20 +361,36 @@ def _each_use(
     mana, a token's own activation) is not taken off: the footing of a
     measure that counts every mana spent."""
     asked = 0.0 if gross else _activation_mana(link)
-    lost = link.lands_lost
+    # the lands the same use takes: gone from the next turn where each can be
+    # tapped for mana before it is paid (CR 601.2g: mana abilities are
+    # activated before costs are paid), from the turn of use where it gives
+    # none that turn: a land asked to be untapped, and a land whose own {T}
+    # pays for a use that is no mana of its own (a fetch land: Windswept
+    # Heath; a land's own mana is netted against its land drop below)
+    now = link.lands_untapped + (
+        1.0
+        if link.kind != "mana" and link.land_source and link.tap and link.spends_itself
+        else 0.0
+    )
+    later = link.lands_lost - now
 
     def taken(turn: int) -> float:
-        # the lands the same use takes, gone from the next turn (each can be
-        # tapped for mana before it is paid, CR 601.2g: mana abilities are
-        # activated before costs are paid)
-        return lost * _lasting(turn, board, 1, "land") if lost else 0.0
+        if not link.lands_lost:
+            return 0.0
+        return later * _lasting(turn, board, 1, "land") + now * _lasting(
+            turn, board, 0, "land"
+        )
 
     if link.kind == "mana":
         cost = 0.0 if gross else float(link.mana_in or 0)
         # a land's own mana is what it adds past the one mana its land drop
         # gives that turn; a land reached only by transforming was never a
         # land drop
-        drop = LAND_DROP if (link.land_source and not link.back_face) else 0.0
+        drop = (
+            LAND_DROP
+            if link.land_source and (not link.back_face or _front_is_land(card))
+            else 0.0
+        )
         if link.on_land and link.tap:
             # the land it is handed to taps for one mana of its own already
             drop += 1.0
@@ -418,6 +434,13 @@ def _each_use(
     )
 
 
+def _front_is_land(card: dict) -> bool:
+    """Whether the card's front face is a land (Havengul Laboratory): a back
+    face's mana is then the same land's, past the same land drop."""
+    faces = card.get("card_faces") or [card]
+    return "Land" in str(faces[0].get("type_line") or "").partition("//")[0]
+
+
 def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> float:
     """The mana the card's own text costs its controller over a game by taking
     their lands apart from any one use (``links.mana.card_land_costs``): on
@@ -428,7 +451,8 @@ def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> fl
     leaves the battlefield, sacrifice a land": what it fetched is counted over
     the turns it stays); and at a step of each of your turns while it is out
     (The Gitrog Monster's upkeep land). Each land would have given a mana each
-    of your turns from the next."""
+    of your turns from the next, or from that turn where it has to be
+    untapped (Lotus Vale's "sacrifice two untapped lands instead")."""
     when = printed_value(card) if cast_on is None else cast_on
     stays = stays_as(card) if "Land" not in str(card.get("type_line") or "") else "land"
     total = 0.0
@@ -441,8 +465,10 @@ def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> fl
             profile = leave_turns(when, board, stays)
         else:
             profile = turn_weights(when, board, stays)
+        # lands that must be untapped give no mana the turn they go
+        wait = 0 if cost.untapped else 1
         total += cost.lands * sum(
-            count * _lasting(turn, board, 1, "land") for turn, count in profile
+            count * _lasting(turn, board, wait, "land") for turn, count in profile
         )
     return total
 
