@@ -20,10 +20,12 @@ Every card is taken as drawn and cast on the first turn it can be. By kind:
   can be used — a creature's {T} ability waits a turn (CR 302.6), and so does an
   ability that asks mana the cast turn already spent;
 * a land put onto the battlefield: one mana for each of your turns from then
-  on, a turn later if it enters tapped (lands are taken as staying: stated);
+  on, a turn later if it enters tapped, over the measured stay of a land
+  (``Board.survives_land``), less any land the same use gives up;
 * an extra land play, or a land put from your hand: a land put onto the
   battlefield, on the share of your turns a spare land is in hand
-  (``Board.spare_land``, stated);
+  (``Board.spare_land``, measured for limited), each for
+  :data:`EXTRA_LAND_TURNS` turns: it is the next land drop played early;
 * a mana token: its mana once a token where it spends itself (a Treasure, CR
   111.10a), else its mana each of your turns from the next (a Powerstone, CR
   111.10h; it is made tapped); a token maker that repeats makes them each time;
