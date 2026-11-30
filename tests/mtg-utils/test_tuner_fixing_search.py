@@ -594,21 +594,29 @@ def test_among_equal_adds_the_cheapest_is_taken():
     assert taken[0][1] == "Mana Confluence"
 
 
-def test_an_unconditional_land_comes_before_a_conditional_one_whatever_the_price():
+def test_price_comes_before_no_condition_beyond_the_stated_difference():
     # Drowned Catacomb ("unless you control an Island or a Swamp": met here)
-    # and Watery Grave make the same colours; the one with no condition first.
+    # and Watery Grave make the same colours. Within 25 cents the land with no
+    # condition first; beyond it, the cheaper.
     cards = _esper(8, 8, 4)
-    pool = [_priced("Watery Grave", 9.0), _priced("Drowned Catacomb", 1.0)]
-    _report, taken = _run(
-        cards,
-        commanders=(_RAFFINE,),
-        identity=frozenset("WUB"),
-        budget=100.0,
-        max_swaps=10,
-        pool=pool,
-        cap=1,
-    )
-    assert taken[0][1] == "Watery Grave"
+
+    def first_add(grave: float, catacomb: float) -> str:
+        _report, taken = _run(
+            cards,
+            commanders=(_RAFFINE,),
+            identity=frozenset("WUB"),
+            budget=1000.0,
+            max_swaps=10,
+            pool=[
+                _priced("Watery Grave", grave),
+                _priced("Drowned Catacomb", catacomb),
+            ],
+            cap=1,
+        )
+        return taken[0][1]
+
+    assert first_add(9.0, 1.0) == "Drowned Catacomb"
+    assert first_add(1.10, 1.0) == "Watery Grave"
 
 
 def test_a_rejected_add_is_never_taken():
@@ -668,19 +676,30 @@ def test_tarnished_citadel_is_never_an_automatic_add():
 
 def test_a_plain_dual_beats_city_of_brass_on_a_near_tie():
     # In a white-blue deck City of Brass and Glacial Fortress are the same
-    # source to the measure; City of Brass is cheaper but costs a life a use.
-    pool = [_priced("City of Brass", 0.2), _priced("Glacial Fortress", 0.5)]
-    _report, taken = _run(
-        _DOUBLE_PIPS,
-        commanders=(),
-        identity=None,
-        budget=100.0,
-        max_swaps=30,
-        multiplayer=False,
-        pool=pool,
-        cap=1,
+    # source to the measure; within 25 cents the one with no drawback, beyond
+    # it the cheaper.
+    def first_add(city: float, fortress: float) -> tuple:
+        _report, taken = _run(
+            _DOUBLE_PIPS,
+            commanders=(),
+            identity=None,
+            budget=100.0,
+            max_swaps=30,
+            multiplayer=False,
+            pool=[
+                _priced("City of Brass", city),
+                _priced("Glacial Fortress", fortress),
+            ],
+            cap=1,
+        )
+        return taken[0]
+
+    assert first_add(0.30, 0.50) == (
+        "Plains",
+        "Glacial Fortress",
+        mana_base.CUT_OFF_COLOUR,
     )
-    assert taken == [("Plains", "Glacial Fortress", mana_base.CUT_OFF_COLOUR)]
+    assert first_add(0.20, 0.50)[1] == "City of Brass"
 
 
 _BB_ESPER: list[tuple[dict, int]] = []
@@ -722,7 +741,12 @@ def test_the_pass_never_gives_up_a_short_colour_to_lower_the_average(budget):
         multiplayer=False,
         pool=pool,
     )
-    assert "Swamp" not in {c for c, _a, _w in taken}
+    # no Swamp goes for a land that makes no black
+    black = {
+        "Swamp",
+        *(r["name"] for r in pool if "B" in (r.get("produced_mana") or ())),
+    }
+    assert all(a in black for c, a, _w in taken if c == "Swamp")
     fixer = mana_base.Fixer(_BB_ESPER, commanders=[], multiplayer=False, identity=None)
     before = {c.colour: c.screw for c in fixer.now.colours}
     for cut, add, _w in taken:
@@ -732,8 +756,10 @@ def test_the_pass_never_gives_up_a_short_colour_to_lower_the_average(budget):
     assert report["after"] > FIXING_LINE
     if budget == 0.0:
         assert not taken
-        assert "black cards ask more than its 5 black lands give" in report["stop"]
-        assert "the spells or the land count" in report["stop"]
+        assert report["stop"].startswith(
+            "every land swap that lowers the colour screw makes a colour that is "
+            "already short worse: black is short by"
+        )
 
 
 def test_a_land_whose_condition_fails_is_not_offered_and_one_whose_condition_holds_is():
@@ -770,3 +796,158 @@ def test_a_land_whose_condition_fails_is_not_offered_and_one_whose_condition_hol
     assert not offered("Sea of Clouds", multiplayer=False)
     # a land whose tapping gives an opponent a creature is never offered
     assert not offered("Forbidden Orchard")
+
+
+# AhoyMateys_LCC: every land replaced by basics by pips, its lightest colour cut to one basic.
+_AHOY: list[dict] = []
+for _n in (
+    "Admiral Beckett Brass",
+    "Amphin Mutineer",
+    "Angrath's Marauders",
+    "Arcane Signet",
+    "Arm-Mounted Anchor",
+    "Azure Fleet Admiral",
+    "Bident of Thassa",
+    "Black Market Connections",
+    "Blasphemous Act",
+    "Blood Money",
+    "Breeches, Brazen Plunderer",
+    "Broadside Bombardiers",
+    "Captain Lannery Storm",
+    "Captivating Crew",
+    "Chaos Warp",
+    "Coercive Recruiter",
+    "Commander's Sphere",
+    "Corsair Captain",
+    "Daring Saboteur",
+    "Departed Deckhand",
+    "Dimir Signet",
+    "Dire Fleet Daredevil",
+    "Dire Fleet Ravager",
+    "Distant Melody",
+    "Don Andres, the Renegade",
+    "Enterprising Scallywag",
+    "Evacuation",
+    "Faithless Looting",
+    "Fathom Fleet Captain",
+    "Feed the Swarm",
+    "Francisco, Fowl Marauder",
+    "Gemcutter Buccaneer",
+    "Ghost of Ramirez DePietro",
+    "Herald's Horn",
+    "Hostage Taker",
+    "Icon of Ancestry",
+    "Izzet Signet",
+    "Kari Zev, Skyship Raider",
+    "King Narfi's Betrayal",
+    "Lethal Scheme",
+    "Malcolm, Keen-Eyed Navigator",
+    "Merchant Raiders",
+    "Pitiless Plunderer",
+    "Port Razer",
+    "Prismari Command",
+    "Rakdos Charm",
+    "Rakdos Signet",
+    "Ramirez DePietro, Pillager",
+    "Shared Animosity",
+    "Siren Stormtamer",
+    "Skeleton Crew",
+    "Sol Ring",
+    "Spectral Sailor",
+    "Storm Fleet Negotiator",
+    "The Grim Captain's Locker",
+    "The Indomitable",
+    "Timestream Navigator",
+    "Vanquisher's Banner",
+    "Warkite Marauder",
+    "Wayfarer's Bauble",
+    "Windfall",
+    "Zara, Renegade Recruiter",
+):
+    _AHOY.append(testkit.test_card(_n))
+_AHOY_COMMANDER = testkit.test_card("Admiral Brass, Unsinkable")
+_AHOY_BASICS = {"Swamp": 1, "Island": 20, "Mountain": 16}
+
+
+def test_a_colour_with_lands_to_spare_gives_one_to_a_short_colour():
+    # Ahoy Mateys on basics, black cut to one Swamp: an Island for a Swamp, at
+    # no cost; blue, with twenty Islands, stays under the line.
+    cards = [(r, 1) for r in _AHOY] + [
+        (testkit.test_card(n), q) for n, q in _AHOY_BASICS.items()
+    ]
+    _report, taken = _run(
+        cards,
+        commanders=(_AHOY_COMMANDER,),
+        identity=frozenset("UBR"),
+        budget=0.0,
+        max_swaps=30,
+        pool=list(_BASIC.values()),
+    )
+    assert taken[0][:2] == ("Island", "Swamp")
+
+
+_W_SURPLUS: list[tuple[dict, int]] = []
+for _n, _q in (
+    ("Swords to Plowshares", 4),
+    ("Thraben Inspector", 4),
+    ("Wrath of God", 2),
+    ("Counterspell", 4),
+    ("Brainstorm", 4),
+    ("Liliana of the Veil", 4),
+    ("Thoughtseize", 4),
+    ("Opt", 4),
+    ("Mana Leak", 4),
+    ("Baneslayer Angel", 2),
+):
+    _W_SURPLUS.append((testkit.test_card(_n), _q))
+_W_SURPLUS += [(_BASIC["W"], 14), (_BASIC["U"], 6), (_BASIC["B"], 4)]
+
+
+def test_a_surplus_plains_goes_for_an_island_at_no_cost():
+    # The review's 60-card deck: fourteen Plains with white at 0.095, blue and
+    # black far short. A Plains for an Island lowers the deck's number and
+    # leaves white under the line.
+    _report, taken = _run(
+        _W_SURPLUS,
+        commanders=(),
+        identity=None,
+        budget=0.0,
+        max_swaps=30,
+        multiplayer=False,
+        pool=list(_BASIC.values()),
+    )
+    assert taken
+    assert taken[0][0] == "Plains"
+    assert taken[0][1] in {"Island", "Swamp"}
+    assert ("Plains", "Island") in {(c, a) for c, a, _w in taken}
+
+
+def test_you_control_a_land_of_a_type_is_read_by_share():
+    isle = testkit.test_card("Tainted Isle")
+    one_swamp = DeckLands.of(
+        [_BASIC["U"]] * 20 + [_BASIC["B"]] + [_BASIC["R"]] * 16, frozenset("UBR")
+    )
+    many = DeckLands.of(
+        [_BASIC["U"]] * 12 + [_BASIC["B"]] * 13 + [_BASIC["R"]] * 12, frozenset("UBR")
+    )
+    # "activate only if you control a Swamp": one Swamp in 37 lands is not met
+    assert not {"U", "B"} & card_classify.own_land_colors(isle, one_swamp, strict=True)
+    assert {"U", "B"} <= card_classify.own_land_colors(isle, many, strict=True)
+    assert not mana_base.land_candidates(
+        [isle], needed=frozenset("B"), exclude=set(), deck=one_swamp, multiplayer=True
+    )
+    # "enters tapped unless you control a basic land", by the same share
+    koh = testkit.test_card("Realm of Koh")
+    assert card_classify.enters_untapped(koh, many, multiplayer=True)
+    duals = DeckLands.of([_priced("Watery Grave", 1.0)] * 10 + [_BASIC["B"]], None)
+    assert not card_classify.enters_untapped(koh, duals, multiplayer=True)
+
+
+def test_river_of_tears_is_a_black_source():
+    # "If you played a land this turn, add {B} instead": on the turns the
+    # measure asks about, black.
+    river = testkit.test_card("River of Tears")
+    deck = DeckLands.of([_BASIC["U"], _BASIC["B"]], frozenset("UB"))
+    source = card_classify.mana_source(river, deck)
+    assert source is not None
+    assert source.colors == frozenset("B")

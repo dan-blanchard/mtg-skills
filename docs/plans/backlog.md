@@ -36,13 +36,15 @@ phase-rs issue.
   most life a land's mana may cost a use to be an automatic add: Tarnished Citadel's 3 out, the
   pain lands, City of Brass and Mana Confluence in; a shock land's 2 life on entry is not
   counted) and the near-tie order (every swap reaching the line a tie; no drawback, then a pain
-  land or a fetch, then untapped with no condition, then free, then price); the colour
-  tolerance (a swap may raise no colour's own number by more than 0.002); when a conditional
-  "enters tapped" counts as untapped (`card_classify.CHECK_LAND_SHARE` a third,
-  `REVEAL_SHARE` an eighth, `COUNT_CONDITION_MAX` 2 with half the lands, fast lands always);
+  land or a fetch, then untapped with no condition, then free, then price — the last three
+  orders only within `FIXING_PRICE_TIE` 25 cents, and the price ladder of dry runs); the colour
+  rule (a colour may rise past 0.002 only if it ends at or under the line or below the colour
+  the swap helps); when a conditional "enters tapped" or "activate only if" counts as met
+  (`card_classify.LAND_TYPE_SHARE` a third, `REVEAL_SHARE` an eighth, `COUNT_CONDITION_MAX` 2
+  with half the lands, fast lands and Starting Town always); River of Tears read as black;
   a land whose tapping gives an opponent something never added; a Pathway is read as a dual
   (one source of either colour a copy), its colour chosen once when played being sequencing the
-  measure does not model; a five-colour deck's
+  measure does not model (ordered after a true dual within the price tie); a five-colour deck's
   pass takes about 245 measures and 11 s (cache them per deck if that is too slow); the
   protection reads no lane for some utility lands that
   plainly serve a deck, so the fixing pass may cut them (`~/mtg/tuner-work/cause-graph/impact/

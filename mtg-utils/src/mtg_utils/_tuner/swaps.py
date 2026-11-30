@@ -2150,6 +2150,7 @@ def propose_swaps(
             cost=fixing_cost,
             take=fixing_take,
             free=lambda c: is_basic_land(c) or coverage(c).short == 0,
+            purse=(land_budget - land_spent if land_budget is not None else math.inf),
         )
 
     if ctx.land_plan is not None and ctx.land_plan.cuts and ctx.land_pool:

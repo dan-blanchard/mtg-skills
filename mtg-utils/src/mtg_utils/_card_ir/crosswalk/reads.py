@@ -6579,6 +6579,18 @@ _OWN_INSTRUCTION_CONDITIONS: frozenset[str] = frozenset(
 )
 
 
+def replaces_mana_on_land_drop(root: object, effect_node: object) -> bool:
+    """Whether a ``Mana`` effect replaces its ability's mana "if you played a
+    land this turn" (River of Tears: "Add {U}. If you played a land this turn,
+    add {B} instead"): its wrapper's condition is a ``ConditionInstead`` on
+    the lands you played this turn."""
+    owner = _find_owner_wrapper(root, effect_node)
+    cond = getattr(owner, "condition", None)
+    if tag_of(cond) != "ConditionInstead":
+        return False
+    return any(tag_of(n) == "LandsPlayedThisTurn" for n in iter_typed_nodes(cond))
+
+
 def effect_conditional(root: object, effect_node: object) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole

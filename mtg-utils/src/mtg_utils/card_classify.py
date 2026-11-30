@@ -29,6 +29,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_restriction_kinds,
     mana_spell_types,
     produced_colors,
+    replaces_mana_on_land_drop,
     tag_of,
     unit_land_search,
     unit_own_mana,
@@ -841,6 +842,15 @@ class DeckLands:
         return frozenset(out)
 
     @cached_property
+    def granted_land_types(self) -> frozenset[str]:
+        """The basic land types one of the deck's permanents gives every land
+        (Urborg, Tomb of Yawgmoth's Swamp)."""
+        out: set[str] = set()
+        for perm in self.permanents:
+            out |= _granted_land_types(perm)
+        return frozenset(out)
+
+    @cached_property
     def pool_colors(self) -> frozenset[str]:
         """The colours the deck's lands could produce themselves (CR 106.7), for
         a land whose mana is "any type a land you control could produce"
@@ -1027,8 +1037,8 @@ _MANA_LETTER = {
 def _condition_holds(ability: object, deck: DeckLands, *, unknown: bool = True) -> bool:
     """Whether an ability's "Activate only if ..." can hold in ``deck``. A
     condition that you control a land of a basic land type (the Tainted lands'
-    Swamp, a Verge's "an Island or a Swamp") holds when the deck runs a land of
-    one of those types (:attr:`DeckLands.land_types`), whether or not one is in
+    Swamp, a Verge's "an Island or a Swamp") holds by the one share rule for "you
+    control a land of type X" (:data:`LAND_TYPE_SHARE`), whether or not one is in
     play yet: a stated reading. Any other condition (Spire of Industry's
     artifact) is read as ``unknown`` says: holding by default, as the colour
     balance always read it."""
@@ -1044,7 +1054,7 @@ def _condition_holds(ability: object, deck: DeckLands, *, unknown: bool = True) 
             }
             if types:
                 typed = True
-                if not types & deck.land_types:
+                if not land_type_held(deck, types):
                     return False
         if not typed and not unknown:
             return False
@@ -1102,7 +1112,17 @@ def _own_mana(
                 or harm > MAX_LAND_HARM
             ):
                 continue
-            for eff, ability in unit_own_mana(unit):
+            pairs = list(unit_own_mana(unit))
+            # River of Tears: "add {U}. If you played a land this turn, add {B}
+            # instead" — on the turns the measure asks about (a land drop made),
+            # the instead colour, the other never (stated)
+            if any(replaces_mana_on_land_drop(ab, eff) for eff, ab in pairs):
+                pairs = [
+                    (eff, ab)
+                    for eff, ab in pairs
+                    if replaces_mana_on_land_drop(ab, eff)
+                ]
+            for eff, ability in pairs:
                 if unit.origin == "trigger" and (
                     getattr(getattr(eff, "produced", None), "contribution", None)
                     != "Additional"
@@ -1115,7 +1135,11 @@ def _own_mana(
                     for leaf in iter_cost_leaves(getattr(ability, "cost", None))
                 ):
                     continue
-                if strict and effect_conditional(ability, eff):
+                if (
+                    strict
+                    and effect_conditional(ability, eff)
+                    and not replaces_mana_on_land_drop(ability, eff)
+                ):
                     # Gemstone Caverns' any colour only with its luck counter
                     continue
                 made = _deck_produced(eff, deck, other=enchanted, strict=strict)
@@ -1470,14 +1494,18 @@ def enters_tapped_unconditionally(record: dict) -> bool:
     return False
 
 
-#: When a land that enters tapped "unless ..." counts as entering untapped for
-#: an automatic add (:func:`enters_untapped`). Stated, decisions for the owner:
-#: a check land ("unless you control a Plains or an Island") when a third of the
-#: deck's other lands have a named type (two earlier land drops then find one
-#: more often than not); a reveal land ("you may reveal a Plains or Island card
-#: from your hand") when an eighth of the deck's cards have one (a hand of nine
-#: then holds one seven times in ten).
-CHECK_LAND_SHARE = 1 / 3
+#: "You control a land of type X" (a Plains, a Swamp, a basic land), wherever it
+#: gates a land's colour, is read as holding when at least this share of the
+#: deck's other lands are of the type, or one of the deck's permanents makes
+#: every land one (Urborg): a check land's "enters tapped unless", a Tainted
+#: land's or a Verge's "activate only if", Realm of Koh's "unless you control a
+#: basic land". Stated, a decision for the owner: a third (two earlier land
+#: drops then find one more often than not).
+LAND_TYPE_SHARE = 1 / 3
+#: When a reveal land ("you may reveal a Plains or Island card from your hand")
+#: counts as entering untapped (:func:`enters_untapped`): an eighth of the deck's
+#: cards of a named type (a hand of nine then holds one seven times in ten).
+#: Stated.
 REVEAL_SHARE = 1 / 8
 #: A count of your own lands an "unless you control N or more" asks: at most
 #: this many, and the lands it counts at least half the deck's lands (a slow
@@ -1514,6 +1542,29 @@ def _typed_share(
     return hits / total if total else 0.0
 
 
+def land_type_share(deck: DeckLands, types: Iterable[str]) -> float:
+    """The share of the deck's other lands that have one of ``types`` (basic
+    land types, or ``"Basic"`` for the supertype); 1.0 when one of the deck's
+    permanents makes every land of one (Urborg's Swamp, Yavimaya's Forest)."""
+    wanted = set(types)
+    if wanted & deck.granted_land_types:
+        return 1.0
+    if wanted == {"Basic"}:
+        lands = [r for r in deck.lands if r.get("name") != deck.candidate]
+        total = sum(deck.copies_of(str(r.get("name", ""))) for r in lands)
+        basics = sum(
+            deck.copies_of(str(r.get("name", ""))) for r in lands if is_basic_land(r)
+        )
+        return basics / total if total else 0.0
+    return _typed_share(deck, wanted, lands_only=True)
+
+
+def land_type_held(deck: DeckLands, types: Iterable[str]) -> bool:
+    """Whether "you control a land of type X" is read as holding in ``deck``:
+    :data:`LAND_TYPE_SHARE`."""
+    return land_type_share(deck, types) >= LAND_TYPE_SHARE
+
+
 def _count_condition_met(cond: object, deck: DeckLands) -> bool:
     """An "unless you control N or more [lands]" condition (a slow land, a
     battle land, Mystic Sanctuary): see :data:`COUNT_CONDITION_MAX`."""
@@ -1539,17 +1590,37 @@ def _count_condition_met(cond: object, deck: DeckLands) -> bool:
     return True
 
 
+def _basic_land_condition(cond: object) -> bool:
+    """ "Unless you control a basic land" (Realm of Koh, Abandoned Air Temple)."""
+    filt = getattr(cond, "filter", None)
+    if list(getattr(filt, "type_filters", None) or ()) != ["Land"]:
+        return False
+    props = list_field(filt, "properties")
+    return len(props) == 1 and getattr(props[0], "value", None) == "Basic"
+
+
+def _early_turns_condition(cond: object) -> bool:
+    """ "Unless it's your first, second, or third turn of the game" (Starting
+    Town): untapped on the early turns, like a fast land (stated)."""
+    lhs = getattr(cond, "lhs", None)
+    return getattr(cond, "comparator", None) == "LE" and any(
+        tag_of(n) == "TurnsTaken" for n in iter_typed_nodes(lhs)
+    )
+
+
 def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool:
     """Whether a land enters untapped in ``deck``, for an automatic add: with no
     "enters tapped" of its own, or one the player may pay to skip (a shock
     land's 2 life), or one whose "unless" this deck and game meet, read off the
     replacement's condition:
 
-    - "unless you control a [type]" (a check land): :data:`CHECK_LAND_SHARE`;
+    - "unless you control a [type]" (a check land) or "a basic land" (Realm of
+      Koh): :data:`LAND_TYPE_SHARE`;
     - "you may reveal a [type] card from your hand" (Port Town, a Snarl,
       Murmuring Bosk's Treefolk): :data:`REVEAL_SHARE`;
     - "unless you have two or more opponents" (a bond land): a multiplayer game;
-    - "unless you control two or fewer other lands" (a fast land): met, stated —
+    - "unless you control two or fewer other lands" (a fast land) or "unless
+      it's your first, second, or third turn" (Starting Town): met, stated —
       untapped through the third land drop, the early turns the colour screw
       weighs most;
     - "unless you control two or more [lands]" (a slow land, a battle land):
@@ -1591,12 +1662,12 @@ def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool
                 return False
             kind = tag_of(cond)
             if kind == "UnlessControlsSubtype":
-                met = (
-                    _typed_share(
-                        deck, getattr(cond, "subtypes", ()) or (), lands_only=True
-                    )
-                    >= CHECK_LAND_SHARE
-                )
+                met = land_type_held(deck, getattr(cond, "subtypes", ()) or ())
+            elif kind == "UnlessControlsMatching":
+                met = _basic_land_condition(cond) and land_type_held(deck, {"Basic"})
+            elif kind == "UnlessQuantity":
+                # Starting Town: "unless it's your first, second, or third turn"
+                met = _early_turns_condition(cond)
             elif kind == "UnlessMultipleOpponents":
                 met = multiplayer
             elif kind == "UnlessControlsOtherLeq":
