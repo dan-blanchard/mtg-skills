@@ -730,11 +730,16 @@ class ManaLink:
     #: the next end step (Will Riker, First in the Field): the lands are there
     #: for that turn only.
     temporary: bool = False
-    #: For a step trigger, the step it waits for (phase's ``phase``:
-    #: ``Upkeep``, ``Draw``, ``PreCombatMain``, ``BeginCombat``, ``End``):
-    #: one that has passed by the time the card is cast waits for the next
-    #: turn (``links.mana_impact``).
+    #: For a step trigger, the step (phase's ``phase``: ``Upkeep``, ``Draw``,
+    #: ``PreCombatMain``, ``BeginCombat``, ``End``), as a death link says it
+    #: (``deaths.event_facts``): one that has passed by the time the card is
+    #: cast waits for the next turn (``impact.use_turns``), on each player's
+    #: step too, since the mana counted is the mana made on your own turn.
     step: str = ""
+    #: Whether the trigger waits for a land of yours entering and nothing
+    #: more (``deaths.watches_your_land_entering``: Lotus Cobra): it goes off
+    #: at the measured land-drop rate (``impact.Board.land_drop``).
+    landfall: bool = False
     #: Whether the trigger waits for the card itself to attack ("Whenever
     #: this creature attacks"), not for any attack ("Whenever a player
     #: attacks" — Avatar Roku, Firebender).
@@ -1856,9 +1861,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     (``deaths.ability_cost``, ``creatures_sacrificed``, ``cost_spends``) and
     what its trigger waits for (``deaths.event_facts``)."""
     rated = _rated_by(tree, unit)
-    step = getattr(unit.node, "phase", None) if unit.trigger_event == "phase" else None
     facts: dict[str, object] = {
-        "step": step if isinstance(step, str) else "",
         "own_attack": unit.trigger_event == "attacks"
         and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef",
         "unpriced": tuple(
@@ -1938,7 +1941,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             needs_copy=_discards_its_namesake(tree, cost),
         )
     event = event_facts(tree, unit)
-    for key in ("combat", "hosted", "watched"):
+    for key in ("combat", "hosted", "watched", "step", "landfall"):
         if key in event:
             facts[key] = event[key]
     return facts

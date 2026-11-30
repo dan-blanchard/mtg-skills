@@ -334,7 +334,7 @@ def test_a_back_face_reached_by_transforming_counts_once(name):
     712.11) and transforms to its back (CR 712.2). When it turns is a
     condition the read does not follow, so the back face's mana counts once,
     the turn after the front face's mana value at the earliest, and a land
-    back face was never a land drop (stated; pending Dan's word)."""
+    back face was never a land drop (stated: Dan's decision, 2026-11-30)."""
     card = test_card(name)
     link = _link(name)
     assert link.back_face
@@ -1064,3 +1064,16 @@ def test_a_land_named_with_a_type_or_beside_another_kind_is_one_land(name, when)
         assert [(c.when, c.lands) for c in card_land_costs(card)] == [(when, 1.0)]
     else:
         assert _only(name).lands_lost == 1.0
+
+
+def test_landfall_mana_comes_at_the_land_drop_rate():
+    """Lotus Cobra's "Whenever a land you control enters, add one mana of any
+    color": each of your turns it is out, at the share of turns you play a
+    land (Dan's decision, 2026-11-30; ``impact/land_drop.py``)."""
+    link = _only("Lotus Cobra")
+    assert (link.landfall, link.repeatable, link.unpriced) == (True, True, ())
+    expected = sum(
+        weight * COMMANDER.land_drop_on(turn)
+        for turn, weight in turn_weights(2, COMMANDER, "mana_creature")
+    )
+    assert _made("Lotus Cobra", COMMANDER) == pytest.approx(expected)

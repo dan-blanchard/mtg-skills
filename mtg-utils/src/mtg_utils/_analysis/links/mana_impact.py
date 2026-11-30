@@ -190,20 +190,6 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     return 0
 
 
-#: The steps a permanent cast in a main phase has already passed that turn:
-#: your upkeep, your draw step and your first main phase (taken as the main
-#: phase a permanent is cast in, since most are cast before combat).
-_PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
-
-
-def _step_wait(link: ManaLink) -> int:
-    """One turn for a step trigger whose step the cast turn has passed
-    (:data:`_PASSED_STEPS`: Thran Turbine's upkeep, Karolina Dean's first
-    main phase); a trigger at beginning of combat or the end step can still
-    go off the turn the card is cast."""
-    return int(link.delivery == "triggered:phase" and link.step in _PASSED_STEPS)
-
-
 def _rules_rate(link: ManaLink, board: Board) -> float | None:
     """A trigger's uses on each of your turns where the rules give its rate
     (``ManaLink.rated_by``): a player drawing a card goes off once on each of
@@ -235,11 +221,12 @@ def uses(
     trigger on the card's own death goes off once, in the share of games the
     card leaves play on each turn (``impact.leave_turns``). A link on a face
     the card reaches only by transforming counts once, on the turn after the
-    front face's mana value at the earliest (stated; pending Dan's word: the
-    coordinator's reading of the conservative rule, 2026-11-30, that what the
+    front face's mana value at the earliest (stated: Dan's decision,
+    2026-11-30, confirming the conservative rule's reading that what the
     number cannot price counts once). A step trigger whose step has passed
     by the time the card is cast in a main phase — your upkeep, draw step or
-    first main phase — first goes off the turn after (:func:`_step_wait`); a
+    first main phase — first goes off the turn after (``impact.use_turns``,
+    the removal number's own path); a
     one-shot {T} ability of a creature waits out summoning sickness as a
     repeatable one does (CR 302.6)."""
     if link.back_face:
@@ -257,9 +244,7 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
-    # an upkeep count's delay already starts the turn after the cast
-    # (Replicating Ring): the step's wait is in it
-    wait = _waits(link, stays) + (0 if link.delay else _step_wait(link))
+    wait = _waits(link, stays)
     if not repeatable:
         start += wait
     profile = use_turns(
@@ -277,6 +262,10 @@ def uses(
         stays=stays,
         wait=wait if repeatable else 0,
         spare=False,
+        # an upkeep count's delay already starts the turn after the cast
+        # (Replicating Ring): the step's wait is in it
+        step="" if link.delay else link.step,
+        landfall=link.landfall,
     )
     if repeatable and link.sacrifices and link.kind in ("mana", "land"):
         # a sacrifice for mana, or for a land put onto the battlefield (Wight

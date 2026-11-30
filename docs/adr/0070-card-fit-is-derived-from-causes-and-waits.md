@@ -636,7 +636,7 @@ land put onto the battlefield is one mana each later turn, less any land the sam
 gives up (Harrow; Lotus Field; a fetch land is worth nothing, it replaces itself). A
 Treasure is its mana once. A cost paid in counters lasts as long as the counters. A
 trigger on the card's own death waits for it to die. A face reached only by transforming
-counts once (the coordinator's reading of the conservative rule; pending Dan's word).
+counts once (the conservative rule's reading; confirmed by Dan's decision, 2026-11-30).
 
 Dan's decisions of 2026-11-30, each asked with its costed alternatives:
 
@@ -689,6 +689,55 @@ survival tables keep that empty last turn (a creature still out after five turns
 card is cast (28 cards, a quarter high). This change moves three removal numbers, each an
 "otherwise" branch hanging on a flip, a vote or an opponent's choice and now read as
 conditional (Plasma Caster, Jalum Grifter, Vault 11: Voter's Dilemma).
+
+## Amendment, 2026-11-30: two faults of the removal number, and landfall
+
+Dan ruled on four things on 2026-11-30, built as one change.
+
+**The empty last turn.** A quarter of the 17Lands games end on the opponent's turn with the
+user on the draw. The replay files then show the user one more turn: no hand, no lands,
+nothing spent. It is no turn of the user's. The survival tables counted it as a turn on which
+everything had left, and five other measured inputs read it as a turn too. All of them are
+measured again without it, through one shared test (`impact/replay_turns.py`). A creature
+still out one turn later is now 0.741 (was 0.711); five turns later, 0.356 (was 0.330). Any
+other permanent: 0.824 and 0.601 (were 0.794 and 0.555). Limited games last 8.9 of your own
+turns, not 9.2. An opponent has 1.61 creatures at the end of your turn (was 1.56), you have
+2.10 (was 2.04), and 0.56 creatures arrive a turn (was 0.55). A creature able to attack does
+so on 0.42 of its controller's turns (was 0.40: the creatures able to attack on that empty
+turn counted as staying home). Brawl and Commander keep their engine-measured creature
+curves and game lengths, and take limited's other-permanent curve and attack rate, as before.
+The toughness, narrowing and blocking shares, the land, rock and mana-creature curves and
+the spare-land shares do not move: the first three never read that turn, and the scripts
+behind the last four already dropped it. Limited's removal line (0.2) and wipe line (0.75)
+still fit the measured counts, and the two-player floor of 2 still sits where the win rate
+turns (`e18`'s curve, re-run).
+
+**A step that has passed.** A permanent is cast in a main phase, so the cast turn's upkeep,
+draw step and first main phase are over. A trigger at one of those steps of your own turns
+now first goes off on the next turn, for the removal number and the mana number alike: one
+code path (`impact.use_turns`). A step on an opponent's turn, or on each player's turn, comes
+round after the cast and does not wait in the removal number. Twenty-five Commander cards
+move, by a median of 10% (Anowon, the Ruin Sage 9.41 to 6.41; Tetravus 2.17 to 1.42).
+Sheoldred, Whispering One does not: her edict is on each opponent's upkeep.
+
+**Landfall.** A trigger on a land of yours entering, with nothing more asked of the land
+(`deaths.watches_your_land_entering`), goes off at the measured share of your turns on which
+you play a land: 1.0 on turns one and two, 0.87 on turn four, 0.54 on turn seven, 0.41 by
+turn ten (`Board.land_drop`, `impact/land_drop.py`; Brawl and Commander take limited's).
+Lands your other cards put onto the battlefield are not added, which is a limit. Both
+numbers, and `bodies`, now repeat such a trigger. Lotus Cobra's mana goes from 1.0 to 4.2.
+The three landfall kills rise by about half (Caustic Crawler 0.68 to 1.28 in Commander). A
+trigger that asks for a land of a type or a second land in a turn still counts once
+(Valakut, the Molten Pinnacle).
+
+**A face reached by transforming counts once.** Dan confirmed the reading. Nothing changes.
+
+Of 6,161 cards with a removal link, 275 move by more than 2% in Commander, 343 in Brawl and
+2,064 in limited. One Commander card crosses the removal line (Swathcutter Giant, 0.47 to
+0.50) and nine cross the wipe line upward, the sweeps of tapped or attacking creatures (the
+attack rate). In Brawl five reach the removal line. In limited thirteen reach it, one drops
+under it, and one reaches the wipe line. None fall under either Commander line. The full
+diff is `impact/removal-fixes-diff.txt`.
 
 ## Consequences
 

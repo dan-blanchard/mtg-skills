@@ -799,6 +799,16 @@ class DeathLink:
     #: ("At the beginning of each player's upkeep" — The Abyss: phase's
     #: trigger with no turn constraint), ``"opponents"`` each opponent's.
     turns: str = ""
+    #: For a step trigger, the step (phase's ``phase``: ``Upkeep``, ``Draw``,
+    #: ``PreCombatMain``, ``BeginCombat``, ``End``): on its controller's own
+    #: turns (:attr:`turns` ``""``), one the cast turn has passed waits for
+    #: the next turn (``impact.use_turns``); on other players' turns it comes
+    #: after the cast and does not wait.
+    step: str = ""
+    #: Whether the trigger waits for a land of yours entering the battlefield
+    #: and nothing more (:func:`watches_your_land_entering`): it goes off at
+    #: the measured land-drop rate (``impact.Board.land_drop``).
+    landfall: bool = False
     #: Whether the permanent it takes is the active player's ("destroy target
     #: nonartifact creature that player controls" on each player's upkeep —
     #: The Abyss): each player's turn takes one of that player's.
@@ -2219,6 +2229,32 @@ def _made_link(
     )
 
 
+def watches_your_land_entering(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for a land of yours entering the battlefield
+    and nothing more ("Whenever a land you control enters" — Lotus Cobra;
+    landfall, an ability word with no rules of its own, CR 207.2c): phase's
+    ``ChangesZone`` to the battlefield of a ``Land`` its controller controls,
+    with no narrowing past "another" and no constraint on the event. A land
+    an opponent controls, a land of a type, or a second land in a turn (a
+    constraint) is not it. The number rates it at the share of your turns on
+    which you play a land (``impact.Board.land_drop``; Dan's decision,
+    2026-11-30)."""
+    if unit.origin != "trigger" or unit.trigger_event != "enters":
+        return False
+    node = unit.node
+    if getattr(node, "destination", None) not in (None, "Battlefield"):
+        return False
+    if getattr(node, "constraint", None) is not None:
+        return False
+    watched = getattr(node, "valid_card", None)
+    return (
+        tag_of(watched) == "Typed"
+        and list_field(watched, "type_filters") == ["Land"]
+        and getattr(watched, "controller", None) == "You"
+        and set(filter_predicates(watched)) <= {"Another"}
+    )
+
+
 def _watched(unit: AbilityUnit) -> object:
     """The object a trigger watches: its ``valid_card``, or a damage trigger's
     ``valid_source``."""
@@ -3624,6 +3660,8 @@ def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         and _carries_a_creature(tree)
     ):
         return ()
+    if watches_your_land_entering(unit):
+        return ()
     if event not in _RATED_EVENTS:
         return (f"the event {event}",)
     if tag_of(watched) == "AttachedTo":
@@ -3735,6 +3773,11 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             if tag_of(constraint) == "OnlyDuringOpponentsTurn"
             else ""
         )
+        step = getattr(unit.node, "phase", None)
+        if isinstance(step, str):
+            out["step"] = step
+    if watches_your_land_entering(unit):
+        out["landfall"] = True
     combat = _combat_event(tree, unit)
     if combat:
         out["combat"] = combat

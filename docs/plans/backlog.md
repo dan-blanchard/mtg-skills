@@ -68,12 +68,7 @@ phase-rs issue.
   ending its time with you (City of Traitors, Coveted Jewel, Teferi's Isle's phasing); Season
   of the Bold's mode chosen five times counted once; Bucknard's Everfull Purse's d4 taken as 1,
   then wiped out by its {1}; Ventifact Bottle's first-main-phase mana halved as a condition ("if this has a charge counter on it") its own ability meets. The rock curve rests on 14 cards (survival at five turns runs 0.58
-  to 0.91 by set; Chromatic Lantern dominates). `survives_other` (walkers, Auras, tokens,
-  Sagas) still keeps the phantom last turn (0.555 against 0.601 at five turns): part of the
-  removal-side fix. The removal number also counts a repeatable trigger at your upkeep or first
-  main phase on the turn its card is cast, when the step has passed (28 cards, 16% to 37% high,
-  median 28%: Anowon, the Ruin Sage, Sheoldred, Whispering One, Court of Ire;
-  `~/mtg/tuner-work/cause-graph/impact/removal-step-turn.txt`); the mana number waits a turn.
+  to 0.91 by set; Chromatic Lantern dominates).
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
   `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
   two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,

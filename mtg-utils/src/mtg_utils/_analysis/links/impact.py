@@ -76,6 +76,14 @@ _SPARE_LAND_THREE: tuple[float, ...] = (
     *(0.007, 0.008, 0.008, 0.008, 0.009, 0.01, 0.01, 0.011, 0.012, 0.011),
 )
 
+#: The share of your own turn N on which you play a land (``Board.land_drop``;
+#: index 0 is no turn), measured on limited from ``~/mtg/tuner-work/
+#: cause-graph/impact/land_drop.py``, output ``land-drop.txt``.
+_LAND_DROP: tuple[float, ...] = (
+    *(0.0, 1.0, 1.0, 0.958, 0.869, 0.756, 0.637, 0.538, 0.474, 0.435, 0.413),
+    *(0.398, 0.389, 0.382, 0.375, 0.369, 0.366, 0.359, 0.356, 0.354, 0.346),
+)
+
 
 @dataclass(frozen=True)
 class Board:
@@ -86,8 +94,9 @@ class Board:
 
     name: str
     #: Index N: the share of games that last at least N of your own turns
-    #: (limited's and Commander's from ``~/mtg/tuner-work/cause-graph/impact/
-    #: reaches.py``, its output in ``reaches.txt``; Brawl's from E17's
+    #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
+    #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
+    #: ``impact/reaches.py``, its output in ``reaches.txt``; Brawl's from E17's
     #: ``inputs-brawl-engine.json``).
     reaches: tuple[float, ...]
     #: Index K: the share of creatures (and of other permanents) still in
@@ -95,8 +104,12 @@ class Board:
     #: games that reach that turn. Measured for limited: 18.2 million creatures
     #: and 4.3 million other permanents over six sets
     #: (``~/mtg/tuner-work/cause-graph/impact/survival.py``, pooled in
-    #: ``survival.txt``; E19). Brawl's and Commander's creature curves come
-    #: from the engine games' flows at one steady leave rate
+    #: ``survival.txt``; E19), the empty last turn of a game that ends on the
+    #: opponent's turn with the user on the draw dropped (Dan's decision,
+    #: 2026-11-30; the first version, which counted it as a turn on which
+    #: everything had left, is ``survival_v1.py``, ``survival-v1.txt``).
+    #: Brawl's and Commander's creature curves come from the engine games'
+    #: flows at one steady leave rate
     #: (:func:`_at_a_steady_rate`, E20); their other-permanent curves are
     #: limited's, stated.
     survives_creature: tuple[float, ...]
@@ -199,8 +212,9 @@ class Board:
     other_narrowing: float = 0.5
     #: Measured on limited, six sets pooled (E20:
     #: ``~/mtg/tuner-work/cause-graph/impact/combat_shares.py``, output
-    #: ``combat-shares.txt``; 29.1 million attackers, 68.1 million
-    #: creature-turns, creatures matched by card id): the share of attackers
+    #: ``combat-shares.txt``; 29.1 million attackers, 64.5 million
+    #: creature-turns, creatures matched by card id, the phantom last turn
+    #: dropped, which leaves these four as they were): the share of attackers
     #: that are blocked; the share of a player's creatures that block on an
     #: opponent's turn; and the two shares a card held until combat finds,
     #: the share of a player's creatures able to attack that do on a turn
@@ -239,12 +253,15 @@ class Board:
     event_rate: float = 0.5
     #: The share of its controller's turns a creature able to attack does
     #: (in play since their last turn). Measured on limited (E20, the same
-    #: script: 0.40 pooled, 0.33 to 0.44 by set, falling as boards stall);
+    #: script: 0.42 pooled, 0.35 to 0.47 by set, falling as boards stall; the
+    #: phantom last turn dropped, Dan's decision, 2026-11-30: 0.40 with it,
+    #: which counted the creatures able to attack on that turn as staying
+    #: home);
     #: Brawl's and Commander's are
     #: limited's, stated. It also stands for the share of a player's creatures
     #: that are tapped on the next player's turn, which the data does not
     #: carry: the ones that attacked.
-    attack_rate: float = 0.40
+    attack_rate: float = 0.42
     #: Stated, not measured: the supplies an activation cost spends
     #: (``DeathLink.spends``, :meth:`supply`): the cards put into your
     #: graveyard each of your turns (a spell resolved or a creature died), the
@@ -276,6 +293,19 @@ class Board:
     #: Brawl's and Commander's are limited's, stated.
     spare_land_two: tuple[float, ...] = _SPARE_LAND_TWO
     spare_land_three: tuple[float, ...] = _SPARE_LAND_THREE
+    #: Index N: the share of your own turns N on which you play a land: the
+    #: rate a trigger on a land of yours entering goes off at
+    #: (``deaths.watches_your_land_entering``; Dan's decision, 2026-11-30:
+    #: "Yes, the measured land-drop rate"). Measured on limited: of the games
+    #: with an own turn N (the empty last turn of a game that ends on the
+    #: opponent's turn with the user on the draw dropped), the share with a
+    #: land played that turn, six sets, 43.8 million own turns
+    #: (``~/mtg/tuner-work/cause-graph/impact/land_drop.py``,
+    #: ``land-drop.txt``); past the table, its last value. Only land drops:
+    #: lands your other cards put onto the battlefield (a fetch, a ramp
+    #: spell) are not added (a limit). Brawl's and Commander's are limited's,
+    #: stated.
+    land_drop: tuple[float, ...] = _LAND_DROP
     #: Index N: the artifacts, enchantments, either, and lands all of your
     #: opponents together control at the end of your own turn N (Dan's
     #: decision, 2026-11-30: "Measure what can be"; the second review: by turn,
@@ -310,6 +340,11 @@ class Board:
     def turns(self) -> float:
         """Your own turns in a game, on average."""
         return sum(self.reaches[1:])
+
+    def land_drop_on(self, turn: int) -> float:
+        """The share of your turn ``turn`` on which you play a land
+        (:attr:`land_drop`; past the table, its last value)."""
+        return self.land_drop[min(max(turn, 0), len(self.land_drop) - 1)]
 
     def spare_land_on(self, turn: int, nth: int = 1) -> float:
         """The share of your turn ``turn`` an ``nth`` spare land is in hand
@@ -573,7 +608,9 @@ def _compared(table: tuple[float, ...], comparator: str, number: int) -> float:
 
 #: Limited, two players. Measured from 17Lands' public replay data for six
 #: Premier Draft sets (FDN, BLB, DFT, DSK, FIN, TDM; 4,914,092 games): how
-#: long games last (9.2 of your own turns on average), each side's
+#: long games last (8.9 of your own turns on average, the empty last turn
+#: of a game that ends on the opponent's turn with you on the draw no turn
+#: of yours), each side's
 #: creatures at the end of the player's turns over all turns (empty boards
 #: counted), creatures cast per turn, and the printed toughness of the
 #: creatures on the opposing battlefield weighted by the turns each spent
@@ -583,12 +620,12 @@ def _compared(table: tuple[float, ...], comparator: str, number: int) -> float:
 #: How long a permanent stays in play, measured on limited (E19; see
 #: ``Board.survives_creature``).
 _SURVIVES_CREATURE: tuple[float, ...] = (
-    *(1.0, 0.711, 0.578, 0.475, 0.395, 0.33),
-    *(0.28, 0.242, 0.214, 0.194, 0.179),
+    *(1.0, 0.741, 0.605, 0.502, 0.421, 0.356),
+    *(0.305, 0.266, 0.237, 0.216, 0.2),
 )
 _SURVIVES_OTHER: tuple[float, ...] = (
-    *(1.0, 0.794, 0.713, 0.655, 0.604, 0.555),
-    *(0.51, 0.467, 0.428, 0.394, 0.364),
+    *(1.0, 0.824, 0.746, 0.693, 0.646, 0.601),
+    *(0.558, 0.516, 0.476, 0.441, 0.409),
 )
 
 
@@ -619,16 +656,20 @@ _COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.25)
 
 LIMITED = Board(
     name="limited",
+    # The phantom last turn dropped (Dan's decision, 2026-11-30;
+    # ``impact/board_counts.py``, ``board-counts.txt``: reaches and both
+    # creature counts; ``arrivals.py``, ``arrivals.txt``). Before: reaches
+    # 0.853 at 7 and 0.546 at 9, 1.56 and 2.04 creatures, 0.55 arrivals.
     reaches=(
-        *(1.0, 1.0, 1.0, 1.0, 0.996, 0.983, 0.944, 0.853, 0.71, 0.546, 0.392),
-        *(0.267, 0.175, 0.111, 0.07, 0.044, 0.027, 0.017, 0.011, 0.007, 0.004),
+        *(1.0, 1.0, 1.0, 0.999, 0.994, 0.976, 0.924, 0.819, 0.669, 0.506, 0.359),
+        *(0.242, 0.158, 0.1, 0.063, 0.039, 0.024, 0.015, 0.009, 0.006, 0.004),
     ),
     survives_creature=_SURVIVES_CREATURE,
     survives_other=_SURVIVES_OTHER,
     opponents=1,
-    creatures=1.56,
-    your_creatures=2.04,
-    arrivals=0.55,
+    creatures=1.61,
+    your_creatures=2.1,
+    arrivals=0.56,
     toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
     # Measured: 0.42 of a 40-card deck.
     cards_seen=16.8,
@@ -1095,6 +1136,12 @@ def turns_out(
     return sum(weight for _turn, weight in turn_weights(mana_value, board, stays, wait))
 
 
+#: The steps a permanent cast in a main phase has already passed that turn:
+#: your upkeep, your draw step and your first main phase (taken as the main
+#: phase a permanent is cast in, since most are cast before combat).
+PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
+
+
 def use_turns(
     delivery: str,
     mana_value: float,
@@ -1110,6 +1157,8 @@ def use_turns(
     stays: Stays = "",
     wait: int = 0,
     spare: bool = True,
+    step: str = "",
+    landfall: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -1133,7 +1182,15 @@ def use_turns(
     ability back that many turns after the cast (summoning sickness, CR
     302.6), and ``spare=False`` gives an ability that asks mana every turn it
     can be used, not a share of your mana (one that adds more mana than it
-    asks pays for itself: ``links.mana_impact``)."""
+    asks pays for itself: ``links.mana_impact``). A trigger at a step of your
+    own turns that the cast turn has passed (``step`` in
+    :data:`PASSED_STEPS`: your upkeep, draw step or first main phase) first
+    goes off the turn after the cast, once or repeatable (Dan's decision,
+    2026-11-30: one code path for both numbers); one at beginning of combat or
+    the end step can go off that turn. A ``landfall`` trigger (a land of
+    yours entering, ``deaths.watches_your_land_entering``) goes off on each
+    turn at the measured share of turns you play a land
+    (:meth:`Board.land_drop_on`; Dan's decision, 2026-11-30)."""
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
         share = cast_by(value, board)
@@ -1151,9 +1208,10 @@ def use_turns(
         return once(mana_value + loyalty_wait)
     asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
+    passed = int(delivery == "triggered:phase" and step in PASSED_STEPS)
     if not repeatable:
-        return once(start)
-    weights = turn_weights(start, board, stays, wait)
+        return once(start + passed)
+    weights = turn_weights(start, board, stays, wait + passed)
     left = sum(weight for _turn, weight in weights)
     factor = 1.0
     if attacked:
@@ -1161,6 +1219,11 @@ def use_turns(
         factor = board.attack_rate
         left *= board.attack_rate
     kind = delivery.partition(":")[0]
+    if landfall:
+        return tuple(
+            (turn, weight * factor * board.land_drop_on(turn))
+            for turn, weight in weights
+        )
     if delivery == "triggered:phase" or kind == "static":
         pass
     elif delivery == "triggered:attacks":
@@ -1187,6 +1250,8 @@ def times(
     attacked: bool = False,
     rate: float | None = None,
     stays: Stays = "",
+    step: str = "",
+    landfall: bool = False,
 ) -> float:
     """How many times an ability goes off in a game (:func:`use_turns`,
     summed)."""
@@ -1204,6 +1269,8 @@ def times(
             attacked=attacked,
             rate=rate,
             stays=stays,
+            step=step,
+            landfall=landfall,
         )
     )
 
@@ -1339,6 +1406,10 @@ def uses(
         attacked=link.attacked,
         rate=board.combat_rate(link.combat) if link.combat else None,
         stays=stays,
+        # a step of your own turns the cast has passed waits a turn; an
+        # opponent's, or each player's, comes round after the cast
+        step=link.step if not link.via and link.turns == "" else "",
+        landfall=link.landfall,
     )
     count = paced(
         count, link, mana_value, board, repeatable=repeatable, start=start, stays=stays
@@ -1405,6 +1476,8 @@ def bodies(card: dict, board: Board) -> float:
                 x=body.x,
                 stays=stays_as(card),
                 attacked=body.attacked,
+                step=body.step,
+                landfall=body.landfall,
             )
             for body in card_body_links(card)
         ),

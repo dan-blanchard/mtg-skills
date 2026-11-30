@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from mtg_utils._analysis.links.deaths import (
+    card_death_links,
     card_death_waits,
     card_leave_links,
     feeds,
@@ -86,7 +87,8 @@ def test_each_side_is_the_count_measured_at_the_end_of_its_own_turn():
     opponent's side what one opponent has then (Dan's decision, 2026-11-29:
     "Keep 2.7 yours, 1.6 theirs"): your own wrath finds more of yours than of
     any one opponent's."""
-    assert (LIMITED.your_creatures, BRAWL.your_creatures) == (2.04, 1.92)
+    # limited's measured with the phantom last turn dropped (2.04 with it)
+    assert (LIMITED.your_creatures, BRAWL.your_creatures) == (2.1, 1.92)
     assert COMMANDER.your_creatures == 2.73
     for board in (LIMITED, BRAWL, COMMANDER):
         assert board.creatures_on("yours") == board.your_creatures
@@ -628,16 +630,19 @@ def test_the_board_reads_its_supplies_and_combat_rates():
 
 
 def test_a_repeatable_ability_counts_only_the_turns_its_card_stays_out():
-    """E19, measured on limited: a creature is still in play one of its
-    controller's turns later 71% of the time and three turns later 48%;
-    another permanent 79% and 66%. A repeatable ability counts over those
-    turns, not over every turn the game has left."""
+    """E19, measured on limited (``~/mtg/tuner-work/cause-graph/impact/
+    survival.py``, ``survival.txt``; the phantom last turn dropped, Dan's
+    decision, 2026-11-30): a creature is still in play one of its
+    controller's turns later 74% of the time and three turns later 50%;
+    another permanent 82% and 69% (71%, 48%, 79% and 66% with the phantom
+    turn, ``survival-v1.txt``). A repeatable ability counts over those turns,
+    not over every turn the game has left."""
     whole = turns_out(2, COMMANDER)
     creature = turns_out(2, COMMANDER, "creature")
     other = turns_out(2, COMMANDER, "other")
     assert creature < other < whole
-    assert LIMITED.survives_creature[1] == 0.711
-    assert LIMITED.survives_other[3] == 0.655
+    assert LIMITED.survives_creature[1] == 0.741
+    assert LIMITED.survives_other[3] == 0.693
     # Royal Assassin kills each turn it is out: fewer creatures than a Wrath
     # takes at once, now that it has to live to do it.
     assert _theirs("Royal Assassin", dies=False) < _theirs("Wrath of God", dies=False)
@@ -677,19 +682,117 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
 
 
 def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():
-    """E20: a creature able to attack does so on 0.40 of its controller's
-    turns, an attacker is blocked a quarter of the time, and a creature blocks
+    """E20: a creature able to attack does so on 0.42 of its controller's
+    turns (0.40 before the phantom last turn was dropped, Dan's decision,
+    2026-11-30), an attacker is blocked a quarter of the time, and a creature blocks
     on 0.09 of an opponent's turns (limited, six sets). A card held until an
     attack finds 0.69 of that player's creatures attacking and 0.21 of the
     attacked player's blocking. In the engine's games 0.25 of a player's
     creatures are gone by their next turn in Commander and 0.17 in Brawl."""
-    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.40, 0.25, 0.09)
+    assert (LIMITED.attack_rate, LIMITED.blocked, LIMITED.blocks) == (0.42, 0.25, 0.09)
     assert LIMITED.names(("Attacking",)) == 0.69
     assert LIMITED.names(("Blocking",)) == 0.21
-    assert LIMITED.names(("Tapped",)) == 0.40
-    assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.10)
+    assert LIMITED.names(("Tapped",)) == 0.42
+    assert LIMITED.combat_rate("becomes_blocked") == pytest.approx(0.42 * 0.25)
     assert COMMANDER.survives_creature[1] == 0.75
     assert BRAWL.survives_creature[1] == 0.83
-    assert LIMITED.survives_creature[1] == 0.711
+    assert LIMITED.survives_creature[1] == 0.741
     # "destroy all attacking creatures" is cast when a player attacks
     assert _theirs("Settle the Wreckage", dies=False) > 1
+
+
+# ── the removal number's two faults, and landfall (Dan's decisions, 2026-11-30) ──
+
+
+def test_the_survival_tables_are_the_ones_measured_without_the_phantom_turn():
+    """``~/mtg/tuner-work/cause-graph/impact/survival.py`` (``survival.txt``):
+    the empty last turn of a game that ends on the opponent's turn with the
+    user on the draw is no turn, so it no longer counts as one on which
+    everything had left (``survival_v1.py``: 0.711 and 0.555)."""
+    assert LIMITED.survives_creature[:4] == (1.0, 0.741, 0.605, 0.502)
+    assert LIMITED.survives_other[5] == 0.601
+    # Commander and Brawl keep their engine-measured creature curves and take
+    # limited's other-permanent curve
+    assert COMMANDER.survives_creature[1] == 0.75
+    assert COMMANDER.survives_other == LIMITED.survives_other
+
+
+def test_an_upkeep_trigger_of_your_own_first_kills_the_turn_after_the_cast():
+    """Anowon, the Ruin Sage's "At the beginning of your upkeep, each player
+    sacrifices a non-Vampire creature": the cast turn's upkeep has passed, so
+    its first use is the next turn's. Sheoldred, Whispering One's edict is
+    on each opponent's upkeep, which comes after the cast: no wait."""
+    from mtg_utils._analysis.links.impact import use_turns
+
+    anowon = next(
+        link
+        for link in card_death_links(test_card("Anowon, the Ruin Sage"))
+        if link.delivery == "triggered:phase"
+    )
+    assert (anowon.step, anowon.turns) == ("Upkeep", "")
+    now = use_turns("triggered:phase", 5, COMMANDER, repeatable=True, stays="creature")
+    later = use_turns(
+        "triggered:phase",
+        5,
+        COMMANDER,
+        repeatable=True,
+        stays="creature",
+        step="Upkeep",
+    )
+    assert later[0][0] == now[0][0] + 1
+    sheoldred = next(
+        link
+        for link in card_death_links(test_card("Sheoldred, Whispering One"))
+        if link.delivery == "triggered:phase" and link.turns == "opponents"
+    )
+    # its step is read, but on another player's turn it comes round after
+    # the cast: ``impact.uses`` passes no step for it
+    assert (sheoldred.step, sheoldred.turns) == ("Upkeep", "opponents")
+    from mtg_utils._analysis.links.impact import uses
+
+    assert uses(sheoldred, 7, COMMANDER, "theirs", "creature") == pytest.approx(
+        uses(replace(sheoldred, step=""), 7, COMMANDER, "theirs", "creature")
+    )
+    assert uses(anowon, 5, COMMANDER, "theirs", "creature") < uses(
+        replace(anowon, step=""), 5, COMMANDER, "theirs", "creature"
+    )
+
+
+def test_a_landfall_kill_repeats_at_the_measured_land_drop_rate():
+    """Caustic Crawler's "Landfall — Whenever a land you control enters, you
+    may pay {1}{B}. If you do, target creature gets -1/-1": a land of yours
+    entering is rated at the share of your turns you play a land
+    (``Board.land_drop``, ``impact/land_drop.py``), so it repeats."""
+    from mtg_utils._analysis.links.impact import impact
+
+    _value, link = impact(test_card("Caustic Crawler"), COMMANDER, "theirs")
+    assert link is not None
+    assert (link.landfall, link.repeatable, link.unpriced) == (True, True, ())
+    assert LIMITED.land_drop_on(3) == 0.958
+    assert COMMANDER.land_drop == LIMITED.land_drop
+    assert _theirs("Caustic Crawler", dies=False) > 1.0
+
+
+def test_a_land_trigger_that_asks_more_than_a_land_still_counts_once():
+    """Valakut, the Molten Pinnacle waits for a Mountain, and five others: a
+    land of a type, under a condition, is no land drop's rate."""
+    from mtg_utils._analysis.links.deaths import watches_your_land_entering
+    from mtg_utils._card_ir.trees import trees_for
+
+    card = test_card("Valakut, the Molten Pinnacle")
+    assert not any(
+        watches_your_land_entering(u) for t in trees_for(card) for u in t.units
+    )
+    (link,) = [ln for ln in card_death_links(card) if ln.delivery.startswith("trig")]
+    assert link.unpriced
+    assert not link.landfall
+
+
+def test_landfall_tokens_come_at_the_land_drop_rate():
+    """Rampaging Baloths' "Landfall — … you may create a 4/4 green Beast
+    creature token": ``bodies`` reads the same rate."""
+    from mtg_utils._analysis.links.bodies import card_body_links
+
+    (body,) = card_body_links(test_card("Rampaging Baloths"))
+    assert body.landfall
+    assert body.repeatable

@@ -14,6 +14,7 @@ from mtg_utils._analysis.links.deaths import (
     AbilityCost,
     ability_cost,
     ability_mana,
+    event_facts,
     instructions,
     unit_delivery,
 )
@@ -47,6 +48,11 @@ class BodyLink:
     loyalty_wait: int | None = 0
     x: int = 0
     attacked: bool = False
+    #: For a trigger, the step of your own turns it waits for and whether it
+    #: waits for a land of yours entering, as a death link says them
+    #: (``deaths.event_facts``): read by ``impact.use_turns``.
+    step: str = ""
+    landfall: bool = False
 
 
 @card_read("body_links")
@@ -60,6 +66,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
             paid = (
                 ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
             )
+            event = event_facts(tree, unit)
             for _cnode, node in instructions(unit.effects):
                 if tag_of(node) != "Token" or "Creature" not in list_field(
                     node, "types"
@@ -83,6 +90,8 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                             else None
                         ),
                         **paid._asdict(),
+                        step=str(event.get("step", "")),
+                        landfall=bool(event.get("landfall", False)),
                     )
                 )
     return tuple(out)
