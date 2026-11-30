@@ -588,8 +588,11 @@ class ManaLink:
     #: mana that can be spent on anything.
     restricted: str
     #: How long the mana stays: ``step`` (CR 106.4), ``combat`` (firebending,
-    #: CR 702.189a), ``turn`` ("Until end of turn, you don't lose this mana").
-    #: ``""`` for a land or a land play.
+    #: CR 702.189a), ``turn`` ("Until end of turn, you don't lose this mana"),
+    #: ``opponent_turn`` (made only on an opponent's turn — "Activate only
+    #: during an opponent's turn": no main-phase mana of yours, which the ramp
+    #: row can leave out as it leaves out ``combat``). ``""`` for a land or a
+    #: land play.
     lasts: str
     #: How many colours the mana can be (any colour is 5, colorless 0); for a
     #: land put, how many colours the lands it can find make (a basic land of
@@ -723,6 +726,11 @@ class ManaLink:
     #: the next end step (Will Riker, First in the Field): the lands are there
     #: for that turn only.
     temporary: bool = False
+    #: For a step trigger, the step it waits for (phase's ``phase``:
+    #: ``Upkeep``, ``Draw``, ``PreCombatMain``, ``BeginCombat``, ``End``):
+    #: one that has passed by the time the card is cast waits for the next
+    #: turn (``links.mana_impact``).
+    step: str = ""
     #: Whether its cost discards another card with the card's own name
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
@@ -751,6 +759,15 @@ def _colors(node: object) -> int | None:
         return None
     got = produced_colors(node)
     return 5 if got == "any" else len(got - {"C"})
+
+
+def _on_opponents_turns(ability: object) -> bool:
+    """Whether an ability may be activated only during an opponent's turn
+    (an activation restriction ``RequiresCondition`` of ``IsOpponentsTurn``)."""
+    return any(
+        tag_of(cond) == "IsOpponentsTurn"
+        for cond in activation_restriction_conditions(ability)
+    )
 
 
 def _gated(ability: object) -> bool:
@@ -1829,7 +1846,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     (``deaths.ability_cost``, ``creatures_sacrificed``, ``cost_spends``) and
     what its trigger waits for (``deaths.event_facts``)."""
     rated = _rated_by(tree, unit)
+    step = getattr(unit.node, "phase", None) if unit.trigger_event == "phase" else None
     facts: dict[str, object] = {
+        "step": step if isinstance(step, str) else "",
         "unpriced": tuple(
             word
             for word in ability_blockers(tree, unit)
@@ -1855,7 +1874,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         facts["conditional"] = False
     elif gate.startswith("delay:"):
         facts.update(delay=int(gate.partition(":")[2]), repeatable=False)
-    facts["lands_lost"] = unit_lands_lost(unit, _other_costs(tree, unit))
+    facts["lands_lost"] = unit_lands_lost(
+        unit, _other_costs(tree, unit), itself=tree.is_type("Land")
+    )
     if tree.is_type("Land") and any(
         (
             tag_of(n) == "Bounce"
@@ -1883,6 +1904,12 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         for n in iter_typed_nodes(unit.node)
     ):
         facts["temporary"] = True
+    if _on_opponents_turns(unit.node):
+        # "Activate only during an opponent's turn" (Lavinia, Foil to
+        # Conspiracy): no chance, a timing; mana made then is no main-phase
+        # mana of yours (``lasts``), and the rule has no rate for it: once
+        facts.update(conditional=False, lasts="opponent_turn")
+        facts["unpriced"] = (*facts["unpriced"], "mana on an opponent's turn")  # type: ignore[misc]
     if unit.origin == "ability" and unit.kind == "Activated":
         cost = getattr(unit.node, "cost", None)
         paid = ability_payment(tree, unit)
@@ -2028,16 +2055,23 @@ def _fixed(value: object) -> int | None:
     return None
 
 
-def _lands_taken(node: object) -> float:
+def _lands_taken(node: object, *, itself: bool = False) -> float:
     """The lands of yours one cost leaf or instruction takes off the
     battlefield for good: sacrificed ("Sacrifice a land"; "sacrifice two
     untapped lands" — Lotus Vale; Gaea's Balance's five) or returned to hand
     ("return a land you control to its owner's hand"). Any number is one;
-    0 for anything else."""
+    0 for anything else. With ``itself`` (the card is a land) a land that
+    spends itself is one ("{T}, Sacrifice this land: Add {C}{C}" — Crystal
+    Vein; "When this land enters, sacrifice it" — Obscura Storefront)."""
     tag = tag_of(node)
     target = getattr(node, "target", None)
     if target is None:
         target = getattr(node, "filter", None)
+    gone = tag in ("Sacrifice", "Bounce", "ReturnToHand") or (
+        tag == "ChangeZone" and getattr(node, "destination", None) == "Hand"
+    )
+    if itself and gone and tag_of(target) == "SelfRef":
+        return 1.0
     if tag_of(target) == "Or":
         # "sacrifice a land or Lander" (Larval Scoutlander): a land, taken as
         # the one given (stated)
@@ -2076,13 +2110,19 @@ _LAND_TYPES: frozenset[str] = frozenset(
 )
 
 
-def unit_lands_lost(unit: AbilityUnit, others: frozenset[str] = frozenset()) -> float:
+def unit_lands_lost(
+    unit: AbilityUnit, others: frozenset[str] = frozenset(), *, itself: bool = False
+) -> float:
     """The lands of yours one use of a unit takes: its cost leaves (a spell's
     additional cost among them) and its instructions, an optional one only
     where a later instruction waits on it ("you may sacrifice a land. If you
-    do, …"): a choice taken with what it buys."""
+    do, …"): a choice taken with what it buys. With ``itself`` (the card is
+    a land) the card spending itself counts as one (:func:`_lands_taken`). An
+    instruction a payment stands in for ("sacrifice it unless you return an
+    untapped Island" — Coral Atoll) is not taken: the payment is
+    (:func:`_land_costs`)."""
     total = sum(
-        _lands_taken(leaf)
+        _lands_taken(leaf, itself=itself)
         for c in unit.costs
         for leaf in iter_cost_leaves(c.node)
         # a keyword's cost phase also hangs on the spell (cycling's
@@ -2090,8 +2130,11 @@ def unit_lands_lost(unit: AbilityUnit, others: frozenset[str] = frozenset()) -> 
         if _leaf_key(leaf) not in others
     )
     chain = _chain(unit)
+    unless = isinstance(getattr(unit.node, "unless_pay", None), TypedMirrorNode)
     for i, wrapper in enumerate(chain):
-        lost = _lands_taken(getattr(wrapper, "effect", None))
+        if unless or isinstance(getattr(wrapper, "unless_pay", None), TypedMirrorNode):
+            continue
+        lost = _lands_taken(getattr(wrapper, "effect", None), itself=itself)
         if not lost:
             continue
         paired = (
@@ -2195,7 +2238,7 @@ def _land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
             continue
         if unit.origin != "trigger" or getattr(unit.node, "optional", False) is True:
             continue
-        lands = unit_lands_lost(unit) + _lands_taken(
+        lands = unit_lands_lost(unit, itself=tree.is_type("Land")) + _lands_taken(
             getattr(getattr(unit.node, "unless_pay", None), "cost", None)
         )
         if not lands:
@@ -2402,7 +2445,13 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
     return tuple(
-        replace(link, back_face=True) if turned and tree.name != front else link
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
         for tree in trees_for(dict(card))
         for link in mana_links(tree)
     )

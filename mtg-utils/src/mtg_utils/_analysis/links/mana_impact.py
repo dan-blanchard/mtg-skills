@@ -190,6 +190,20 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     return 0
 
 
+#: The steps a permanent cast in a main phase has already passed that turn:
+#: your upkeep, your draw step and your first main phase (taken as the main
+#: phase a permanent is cast in, since most are cast before combat).
+_PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
+
+
+def _step_wait(link: ManaLink) -> int:
+    """One turn for a step trigger whose step the cast turn has passed
+    (:data:`_PASSED_STEPS`: Thran Turbine's upkeep, Karolina Dean's first
+    main phase); a trigger at beginning of combat or the end step can still
+    go off the turn the card is cast."""
+    return int(link.delivery == "triggered:phase" and link.step in _PASSED_STEPS)
+
+
 def _rules_rate(link: ManaLink, board: Board) -> float | None:
     """A trigger's uses on each of your turns where the rules give its rate
     (``ManaLink.rated_by``): a player drawing a card goes off once on each of
@@ -219,12 +233,19 @@ def uses(
     creatures and supplies its cost spends allow. An ability that adds mana
     pays for itself, so it gets no share of your mana (``spare=False``). A
     trigger on the card's own death goes off once, in the share of games the
-    card leaves play on each turn (``impact.leave_turns``); a link on a face
-    the card reaches only by transforming is never used (stated: the
-    structure does not say when the card turns, so the conservative rule
-    counts it not at all)."""
+    card leaves play on each turn (``impact.leave_turns``). A link on a face
+    the card reaches only by transforming counts once, on the turn after the
+    front face's mana value at the earliest (stated; pending Dan's word: the
+    coordinator's reading of the conservative rule, 2026-11-30, that what the
+    number cannot price counts once). A step trigger whose step has passed
+    by the time the card is cast in a main phase — your upkeep, draw step or
+    first main phase — first goes off the turn after (:func:`_step_wait`); a
+    one-shot {T} ability of a creature waits out summoning sickness as a
+    repeatable one does (CR 302.6)."""
     if link.back_face:
-        return ()
+        turn = max(1, math.ceil(mana_value)) + 1
+        share = cast_by(turn, board)
+        return ((turn, share),) if share else ()
     if link.own_death:
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated)
@@ -236,6 +257,9 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
+    wait = _waits(link, stays) + _step_wait(link)
+    if not repeatable:
+        start += wait
     profile = use_turns(
         link.delivery,
         start,
@@ -249,11 +273,12 @@ def uses(
         attacked=link.attacked,
         rate=rate,
         stays=stays,
-        wait=_waits(link, stays) if repeatable else 0,
+        wait=wait if repeatable else 0,
         spare=False,
     )
-    if repeatable and link.sacrifices and link.kind == "mana":
-        # a sacrifice for mana is used at half the rate creatures arrive, not
+    if repeatable and link.sacrifices and link.kind in ("mana", "land"):
+        # a sacrifice for mana, or for a land put onto the battlefield (Wight
+        # of the Reliquary), is used at half the rate creatures arrive, not
         # capped by the creatures standing (Dan's decisions, 2026-11-30: "Only
         # the creatures that arrive, not the standing board"; "Half the
         # arriving creatures": you feed it spare bodies; ``Board.arrivals``)
@@ -346,7 +371,10 @@ def _each_use(
 
     if link.kind == "mana":
         cost = 0.0 if gross else float(link.mana_in or 0)
-        drop = LAND_DROP if (link.land_source and link.repeatable) else 0.0
+        # a land's own mana is what it adds past the one mana its land drop
+        # gives that turn; a land reached only by transforming was never a
+        # land drop
+        drop = LAND_DROP if (link.land_source and not link.back_face) else 0.0
         if link.on_land and link.tap:
             # the land it is handed to taps for one mana of its own already
             drop += 1.0
@@ -360,9 +388,9 @@ def _each_use(
         plays = None if link.open_count else int(_amount(link, board))
         return lambda turn: _early_land(turn, board, plays) - asked - taken(turn)
     if link.kind == "land":
+        # a land that fetches another and goes itself (Evolving Wilds) takes
+        # itself with it: ``lands_lost``
         lands = _amount(link, board)
-        if link.land_source and link.spends_itself:
-            lands -= 1.0  # a land that fetches another goes itself (Evolving Wilds)
         wait = 1 if link.tapped else 0
         last = 1 if link.temporary else None
         return lambda turn: (

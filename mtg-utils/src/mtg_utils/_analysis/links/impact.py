@@ -58,10 +58,11 @@ Side = str  # "theirs" | "yours" | "any"
 
 
 #: The spare-land share by own turn, measured on limited (``Board.spare_land``;
-#: index 0 is no turn).
+#: index 0 is no turn), from ``land_stay.py``, the one source of all three
+#: spare-land curves.
 _SPARE_LAND: tuple[float, ...] = (
-    *(1.0, 1.0, 0.90, 0.71, 0.51, 0.35, 0.23, 0.17, 0.14, 0.14, 0.14),
-    *(0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.20, 0.21, 0.21, 0.21),
+    *(1.0, 0.999, 0.901, 0.712, 0.508, 0.345, 0.234, 0.171, 0.145, 0.139, 0.143),
+    *(0.152, 0.162, 0.173, 0.181, 0.188, 0.197, 0.199, 0.205, 0.207, 0.208),
 )
 
 #: The second and third spare land by own turn (``Board.spare_land_two`` /
@@ -259,9 +260,12 @@ class Board:
     #: for an extra land play (CR 305.2) to put onto the battlefield (Dan's
     #: decision, 2026-11-30: "Measured spare-land share"). Measured on
     #: limited: a land played that turn and another still in hand at its end,
-    #: over 43.8 million own turns of six sets (``~/mtg/tuner-work/cause-graph/
-    #: impact/mana_measured.py``, ``mana-measured.txt``); past the table, its
-    #: last value. Brawl's and Commander's are limited's, stated.
+    #: over six sets, the empty last turn of a game that ends on the
+    #: opponent's turn with the user on the draw dropped (``~/mtg/tuner-work/
+    #: cause-graph/impact/land_stay.py``, ``land-stay.txt``: the one source of
+    #: the three spare-land curves; ``mana_measured.py`` prints the same share
+    #: to within 0.01 as a check); past the table, its last value. Brawl's and
+    #: Commander's are limited's, stated.
     spare_land: tuple[float, ...] = _SPARE_LAND
     #: Index N: the second and third spare land in hand on your own turn N,
     #: for a card that allows two or three extra land plays (Azusa, Lost but

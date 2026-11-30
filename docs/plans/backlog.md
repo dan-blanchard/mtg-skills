@@ -58,6 +58,22 @@ phase-rs issue.
   Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",
   Release's list typed as a choice, granted firebending (Tundra Tank), Grilka's stolen
   creature, Chandra, Fire of Kaladesh's ping (a card that transforms counts once).
+- **The mana number** (2026-11-30; the third review is
+  `~/mtg/tuner-work/cause-graph/drafts/review-mana-number-3.md`, the scan beside it).
+  Single-card or single-shape oddities: "put one onto the battlefield and the other into your
+  hand" read as both onto the battlefield (Viewpoint Synchronization 16.39, about 10.9: a
+  phase misparse; Flourishing Bloom-Kin 16.87, about 5, its turn-face-up trigger also dated at
+  the cast); a one-shot that has to wait dated at the cast (Khalni Heart Expedition's three
+  quest counters, There and Back Again's Smaug counted from the Saga's cast); a card's own text
+  ending its time with you (City of Traitors, Coveted Jewel, Teferi's Isle's phasing); Season
+  of the Bold's mode chosen five times counted once; Bucknard's Everfull Purse's d4 taken as 1,
+  then wiped out by its {1}; Ventifact Bottle's first-main-phase mana halved as a condition ("if this has a charge counter on it") its own ability meets. The rock curve rests on 14 cards (survival at five turns runs 0.58
+  to 0.91 by set; Chromatic Lantern dominates). `survives_other` (walkers, Auras, tokens,
+  Sagas) still keeps the phantom last turn (0.555 against 0.601 at five turns): part of the
+  removal-side fix. The removal number also counts a repeatable trigger at your upkeep or first
+  main phase on the turn its card is cast, when the step has passed (28 cards, 16% to 37% high,
+  median 28%: Anowon, the Ruin Sage, Sheoldred, Whispering One, Court of Ire;
+  `~/mtg/tuner-work/cause-graph/impact/removal-step-turn.txt`); the mana number waits a turn.
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
   `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
   two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,

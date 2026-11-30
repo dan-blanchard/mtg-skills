@@ -326,16 +326,24 @@ def test_a_rock_that_enters_tapped_waits_a_turn(board):
     [
         "Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun",
         "Dowsing Dagger // Lost Vale",
+        "Tarrian's Journal // The Tomb of Aclazotz",
     ],
 )
-def test_a_back_face_reached_by_transforming_counts_nothing(name):
+def test_a_back_face_reached_by_transforming_counts_once(name):
     """A nonmodal double-faced card is cast with its front face up (CR
     712.11) and transforms to its back (CR 712.2). When it turns is a
-    condition the read does not follow, so the conservative rule counts its
-    back face's mana not at all."""
+    condition the read does not follow, so the back face's mana counts once,
+    the turn after the front face's mana value at the earliest, and a land
+    back face was never a land drop (stated; pending Dan's word)."""
     card = test_card(name)
-    assert any(link.back_face for link in counted_links(card))
-    assert mana_made(card, COMMANDER) == 0.0
+    link = _link(name)
+    assert link.back_face
+    assert "it transforms first" in link.unpriced
+    turn = int(card["cmc"]) + 1
+    amount = link.amount if link.amount is not None else COMMANDER.your_creatures
+    assert mana_made(card, COMMANDER) == pytest.approx(
+        amount * cast_by(turn, COMMANDER)
+    )
 
 
 def test_a_modal_double_faced_lands_face_is_a_land_drop():
@@ -468,7 +476,7 @@ def test_an_extra_land_play_is_a_land_early_for_two_turns(board, name, plays):
         for turn, weight in turn_weights(card["cmc"], board, stays)
     )
     assert _made(name, board) == pytest.approx(expected)
-    assert board.spare_land_on(1) == 1.0
+    assert board.spare_land_on(1) > 0.99
     assert board.spare_land_on(4) < board.spare_land_on(2)
     # a second play needs a second spare land, which a hand holds less often
     assert board.spare_land_on(4, 2) < board.spare_land_on(4)
@@ -543,8 +551,9 @@ def test_any_other_count_stays_one_once():
     once."""
     link = _only("Rofellos, Llanowar Emissary")
     assert not link.counts
+    # once, its {T} waiting out summoning sickness (CR 302.6)
     assert _made("Rofellos, Llanowar Emissary", COMMANDER) == pytest.approx(
-        UNCOUNTED * cast_by(2, COMMANDER)
+        UNCOUNTED * cast_by(3, COMMANDER)
     )
 
 
@@ -855,3 +864,74 @@ def test_a_creature_given_for_mana_by_an_instruction_is_a_sacrifice_for_mana():
     """Thomil, the Destroyer's [0]: "You may sacrifice a creature. If you do,
     add {B}{B}{B}": fed at half the creatures that arrive, as an altar is."""
     assert _link("Thomil, the Destroyer").sacrifices == 1
+
+
+# ── the third pass (2026-11-30) ────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Crystal Vein",
+        "Dwarven Ruins",
+        "Sulfur Vent",
+        "Obscura Storefront",
+        "Riveteers Overlook",
+    ],
+)
+def test_a_land_that_spends_itself_takes_its_own_mana_with_it(name):
+    """A land's own mana counts past the one mana its land drop gives, and a
+    land that leaves by its own use ("{T}, Sacrifice this land: Add {C}{C}";
+    "When this land enters, sacrifice it. When you do, search … a basic") takes
+    its later turns with it: no extra mana, as Evolving Wilds."""
+    card = test_card(name)
+    sacrificing = [link for link in counted_links(card) if link.lands_lost]
+    assert sacrificing
+    assert all(link.lands_lost == 1.0 for link in sacrificing)
+    assert _made(name, COMMANDER) == 0.0
+    assert _made("Evolving Wilds", COMMANDER) == 0.0
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
+def test_an_upkeep_trigger_first_goes_off_the_turn_after_the_cast(board):
+    """Thran Turbine ("At the beginning of your upkeep, you may add {C}{C}"):
+    the cast turn's upkeep has passed, so its first mana is the next turn's;
+    Karolina Dean's first main phase likewise (a permanent is taken as cast
+    in the first main phase)."""
+    assert _link("Thran Turbine").step == "Upkeep"
+    assert _made("Thran Turbine", board) == pytest.approx(
+        2 * turns_out(1, board, "rock", wait=1)
+    )
+    assert _link("Karolina Dean, Runaway").step == "PreCombatMain"
+
+
+def test_a_one_shot_tap_ability_of_a_creature_waits_a_turn():
+    """Troop of Ponies' "{2}, {T}, Sacrifice this creature: …" can't be
+    activated the turn it arrives (CR 302.6)."""
+    link = _link("Troop of Ponies")
+    profile = uses(link, 1, COMMANDER, "creature")
+    assert [turn for turn, _count in profile] == [2]
+
+
+def test_a_sacrifice_to_fetch_a_land_is_fed_by_half_the_arriving_creatures():
+    """Wight of the Reliquary's "{T}, Sacrifice another creature: Search your
+    library for a land card": used at half the creatures that arrive, as a
+    sacrifice for mana is (Dan's decision, 2026-11-30)."""
+    link = _link("Wight of the Reliquary")
+    assert link.sacrifices == 1
+    rate = COMMANDER.arrivals * SACRIFICE_SHARE
+    profile = uses(link, 4, COMMANDER, "creature")
+    whole = sum(w for _, w in turn_weights(4, COMMANDER, "creature", wait=1))
+    assert sum(c for _, c in profile) == pytest.approx(rate * whole)
+
+
+def test_mana_on_an_opponents_turn_is_a_timing_not_a_chance():
+    """Lavinia, Foil to Conspiracy's "{T}: Add {C}{C}. Activate only during an
+    opponent's turn": no main-phase mana of yours (``lasts``), counted once,
+    not halved as a condition."""
+    link = _link("Lavinia, Foil to Conspiracy")
+    assert (link.lasts, link.conditional) == ("opponent_turn", False)
+    assert "mana on an opponent's turn" in link.unpriced
+    assert _made("Lavinia, Foil to Conspiracy", COMMANDER) == pytest.approx(
+        2 * cast_by(test_card("Lavinia, Foil to Conspiracy")["cmc"] + 1, COMMANDER)
+    )
