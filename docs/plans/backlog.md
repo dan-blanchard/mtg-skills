@@ -28,6 +28,12 @@ phase-rs issue.
   of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
   lane next); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
+- **The fixing pass stops short of a second-worst colour** (2026-11-30, the fourth verification,
+  `scratchpad rev26`): once no swap lowers the WORST colour, a colour with lands to spare may not
+  be pushed past the line for the second-worst one. A 60-card deck with 14 Plains at $0 ends white
+  0.19 / blue 0.44 / black 0.57 and refuses one more Plains for an Island (deck number down 0.010)
+  that a careful player would take. Left as the cautious reading after four rounds in which each
+  looser rule let the search game the average; revisit with a rule that orders colours, not a cap.
 - **The colour-screw measure and the fixing pass (E22, ADR-0071, 2026-11-30;
   `~/mtg/tuner-work/cause-graph/e22-colour-screw.md`): the line is 0.15 (Dan) and the tuner
   swaps fixing lands past it; open calls for Dan:** `NONLAND_CAST_SHARE` (0.8, stated); the
