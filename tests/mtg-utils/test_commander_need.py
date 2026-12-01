@@ -1125,9 +1125,11 @@ _NO_DEATHS = (
 
 def test_a_death_needs_page_is_one_list_in_impact_order():
     """Dan's decisions of 2026-11-28: the page is ordered by the exact impact
-    number, with no weak list apart. Viscera Seer can sacrifice a creature
-    every turn; Wrath of God kills the creatures you have once (2.73 in
-    Commander); Raise the Alarm makes two bodies; Murder kills one."""
+    number, with no weak list apart. Wrath of God kills the creatures you
+    have once; Raise the Alarm makes two bodies; Viscera Seer can sacrifice a
+    creature on the measured share of the turns it is out (E28: an ability
+    with another cost, 0.30 of them, round 16) and from when it arrives
+    (E29); Murder kills one."""
     from mtg_utils._tuner.swaps import need_avenues
 
     need = _need("Meren of Clan Nel Toth", "creatures that dies")
@@ -1139,9 +1141,9 @@ def test_a_death_needs_page_is_one_list_in_impact_order():
     ((label, _depth, spec),) = need_avenues([need], [], pool)
     assert label == "creatures that dies (commander need)"
     assert [c["name"] for c in sorted(spec["_page"], key=spec["_lead"])] == [
-        "Viscera Seer",
         "Wrath of God",
         "Raise the Alarm",
+        "Viscera Seer",
         "Murder",
     ]
     # What a cut that supplies the need is upgraded from stays the suppliers.

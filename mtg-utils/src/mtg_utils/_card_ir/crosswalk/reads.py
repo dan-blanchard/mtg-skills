@@ -6598,7 +6598,6 @@ def effect_conditional(root: object, effect_node: object) -> bool:
     coin flip's result it is
     an outcome of ("flip a coin. If you win the flip, destroy that creature" —
     Creepy Doll; CR 705.2: the call matches the result or it doesn't)."""
-    owner = _find_owner_wrapper(root, effect_node)
     # A trigger's own intervening "if" sits on its ``execute`` and holds for
     # every instruction of the ability ("At the beginning of your upkeep, if
     # there are four or more creatures on the battlefield, sacrifice this
@@ -6613,6 +6612,16 @@ def effect_conditional(root: object, effect_node: object) -> bool:
     # or greater. Then …" — Ent's Fury), or a clause phase left unparsed (a
     # cost reduction: "This spell costs {1} less … Destroy target creature or
     # planeswalker" — Assassin's Ink; CR 601.2f).
+    return bool(_gating_conditions(root, effect_node)) or _a_flip_outcome(
+        root, effect_node
+    )
+
+
+def _gating_conditions(root: object, effect_node: object) -> list[object]:
+    """The condition nodes :func:`effect_conditional` reads for
+    ``effect_node``: its owner wrapper's, its ability's and the trigger's
+    ``execute``'s, less a first wrapper's check of its own instruction."""
+    owner = _find_owner_wrapper(root, effect_node)
     head = getattr(root, "execute", None)
     root_condition = getattr(root, "condition", MISSING)
     own_check = (
@@ -6623,17 +6632,180 @@ def effect_conditional(root: object, effect_node: object) -> bool:
             or tag_of(getattr(root, "effect", None)) == "Unimplemented"
         )
     )
-    if any(
-        _present(c := getattr(node, "condition", MISSING)) and c is not None
+    return [
+        c
         for node in (owner, root, head)
         if node is not None and not (node is root and own_check)
-    ):
-        return True
+        if _present(c := getattr(node, "condition", MISSING)) and c is not None
+    ]
+
+
+def _a_flip_outcome(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node`` is an outcome of a coin flip (CR 705.2)."""
     return any(
         node is effect_node
         for outcome in iter_flip_outcomes(root)
         for node in _iter_typed_nodes(outcome)
     )
+
+
+#: The conditions on how the card was cast or paid for, each a choice of the
+#: card's controller: an additional or alternative cost paid (CR 118.8, 118.9:
+#: kicker, evoke, escape, bargain), a cast variant, the mana spent to cast it
+#: ("if {R} was spent to cast this spell" — Firespout), a face-up cost paid,
+#: and "if you cast it" / "if you cast it from your hand".
+_PAID_CONDITIONS: frozenset[str] = frozenset(
+    {
+        "AdditionalCostPaid",
+        "AdditionalCostPaidInstead",
+        "AlternativeManaCostPaid",
+        "CastVariantPaid",
+        "CastVariantPaidInstead",
+        "CastVariantPaidPersistent",
+        "CastViaEscape",
+        "CastViaKicker",
+        "CastingAsVariant",
+        "ManaColorSpent",
+        "ManaSpentCondition",
+        "TurnUpCostSourcePaid",
+        "WasCast",
+        "WasPlayed",
+        "CastFromZone",
+        # "If you cast this spell during your main phase" (Sulfurous Blast):
+        # when the card is cast is its caster's choice
+        "CastDuringPhase",
+        # a mode the controller chose as the card entered ("As this Siege
+        # enters, choose Khans or Dragons" — Frontier Siege)
+        "ChosenLabelIs",
+    }
+)
+
+#: The conditions on an earlier instruction of the same ability having
+#: happened ("If you do, …"; a reflexive "When you do, …", CR 603.12).
+_DONE_CONDITIONS: frozenset[str] = frozenset({"EffectOutcome", "WhenYouDo"})
+
+
+def condition_owned(root: object, effect_node: object, cond: object) -> bool:
+    """Whether a condition gating ``effect_node`` is the card's controller's
+    own to meet, the kinds phase's tree tells apart (Dan's decision,
+    2026-11-30: "an optional cost or action of their own"): how the card was
+    cast or paid for, when it was cast, a mode chosen as it entered
+    (:data:`_PAID_CONDITIONS`); "attacks alone"; "if you attacked this turn"
+    (raid: ``YouAttackedThisTurn``, or a count of your attacks this turn at
+    one or more); "if you do" / "when you do" after a "you may" of its
+    controller's that is under no condition of its own
+    (:func:`_after_your_choice`); and "when you discard a nonland card this
+    way" after such a "you may discard". An ``And`` is its own when every
+    part is, a ``ConditionInstead`` when its inner condition is. Every other
+    kind (the state of the game, a count, a flip, a property of the target,
+    a "not", an "or", another player's choice, whether an instruction no one
+    chose could be carried out) is not: a kind the tree does not tell apart
+    is not either."""
+    tag = tag_of(cond) or ""
+    if tag == "And":
+        parts = [p for p in getattr(cond, "conditions", None) or [] if p is not None]
+        return bool(parts) and all(condition_owned(root, effect_node, p) for p in parts)
+    if tag == "ConditionInstead":
+        inner = getattr(cond, "inner", None)
+        return inner is not None and condition_owned(root, effect_node, inner)
+    if tag in _PAID_CONDITIONS or tag == "YouAttackedThisTurn":
+        return True
+    if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "MinCoAttackers":
+        # "Whenever ~ attacks alone" (Nefarox, Overlord of Grixis): its
+        # controller declares the attackers
+        return getattr(getattr(cond, "condition", None), "minimum", None) == 1
+    if tag in ("QuantityComparison", "QuantityCheck"):
+        return _counts_your_attacks(cond)
+    if tag in _DONE_CONDITIONS:
+        return _after_your_choice(root, effect_node) is not None
+    if tag == "ZoneChangedThisWay":
+        before = _after_your_choice(root, effect_node)
+        return (
+            tag_of(before) == "Discard"
+            and getattr(before, "random", False) is not True
+            and tag_of(getattr(before, "target", None)) in (None, "Controller")
+        )
+    return False
+
+
+def _counts_your_attacks(cond: object) -> bool:
+    """Whether a quantity condition is raid's "if you attacked this turn": a
+    count of your attacks this turn at one or more."""
+    lhs = getattr(cond, "lhs", None)
+    qty = getattr(lhs, "qty", None)
+    rhs = getattr(cond, "rhs", None)
+    return (
+        tag_of(lhs) == "Ref"
+        and tag_of(qty) == "AttackedThisTurn"
+        and getattr(qty, "scope", None) in ("Controller", "You")
+        and (
+            (getattr(cond, "comparator", None), getattr(rhs, "value", None))
+            in (("GE", 1), ("GT", 0))
+        )
+    )
+
+
+def _after_your_choice(root: object, effect_node: object) -> object | None:
+    """The instruction an "if you do" / "when you do" on ``effect_node``'s
+    wrapper refers to (the wrapper before it in the chain), where it is a
+    "you may" of the card's controller ("you may sacrifice another creature.
+    When you do, …" — Cavalier of Night; "you may pay {2}{U}. If you do, …"
+    — Dromar, the Banisher) under no condition of its own; else ``None``: a
+    mandatory instruction ("Sacrifice a Mountain. If you do" — The First
+    Eruption: whether it could be carried out), a choice another player is
+    offered ("Its owner may put it on top of their library. If they do" —
+    Clash of Elements), or a choice that waits on a condition of its own
+    ("if it shares a creature type with this creature, you may reveal it. If
+    you do" — Pyroclast Consul)."""
+    return _choice_before(root, _find_owner_wrapper(root, effect_node))
+
+
+def _choice_before(root: object, owner: object) -> object | None:
+    """:func:`_after_your_choice` for the wrapper ``owner``: phase's "if you
+    do" (``EffectOutcome``'s ``OptionalEffectPerformed``) and "when you do"
+    refer to the last optional instruction before them in the chain, past
+    any mandatory one between ("you may pay {1}{R} and discard a card. If you
+    do" — Wolf of Devil's Breach) and past one under an "if you do" of its
+    own ("When you do, put a +1/+1 counter on ~, then it fights" — Ace,
+    Fearless Rebel). That instruction, where it is the controller's and under
+    no condition; else ``None``."""
+    chain: list[TypedMirrorNode] = []
+    wrapper = getattr(root, "execute", None) or root
+    while isinstance(wrapper, TypedMirrorNode) and wrapper is not owner:
+        chain.append(wrapper)
+        wrapper = getattr(wrapper, "sub_ability", None)
+    if wrapper is not owner or owner is None:
+        return None
+    for before in reversed(chain):
+        condition = getattr(before, "condition", MISSING)
+        if getattr(before, "optional", None) is not True:
+            if _present(condition) and tag_of(condition) not in _DONE_CONDITIONS:
+                return None  # a condition of another kind on the way
+            continue
+        effect = getattr(before, "effect", None)
+        optional_for = getattr(before, "optional_for", None)
+        mine = (
+            effect is not None
+            and (
+                not isinstance(optional_for, str)
+                or optional_for in ("You", "Controller")
+            )
+            and not _present(condition)
+            and effect_owner_player_scope(root, effect) in YOUR_ACTORS
+            and not effect_decided_by_another(root, effect)
+        )
+        return effect if mine else None
+    return None
+
+
+def effect_condition_owned(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
+    every condition gating it is its controller's own to meet
+    (:func:`condition_owned`); a coin flip's outcome is not (CR 705.2)."""
+    conds = _gating_conditions(root, effect_node)
+    if not conds or _a_flip_outcome(root, effect_node):
+        return False
+    return all(condition_owned(root, effect_node, c) for c in conds)
 
 
 def effect_offered_to(root: object, effect_node: object) -> str | None:

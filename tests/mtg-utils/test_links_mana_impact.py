@@ -6,6 +6,8 @@ constant a board sets."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links.impact import (
@@ -16,13 +18,13 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     turns_out,
 )
+from mtg_utils._analysis.links.impact import on_curve as _on_curve
 from mtg_utils._analysis.links.mana import card_land_costs, card_mana_links
 from mtg_utils._analysis.links.mana_impact import (
     EXTRA_LAND_TURNS,
     LAND_DROP,
     SACRIFICE_SHARE,
     TRIBE_SHARE,
-    UNCOUNTED,
     counted_links,
     link_mana,
     mana_impact,
@@ -30,6 +32,13 @@ from mtg_utils._analysis.links.mana_impact import (
     uses,
 )
 from mtg_utils.testkit import test_card
+
+# The mechanics below are read on curve (``impact.ON_CURVE``): when a card comes
+# out is the arrival tables' own concern, checked in ``test_links_arrival.py``
+# against E29 and E28 (round 16).
+LIMITED = _on_curve(LIMITED)
+COMMANDER = _on_curve(COMMANDER)
+
 
 BOARDS = [LIMITED, COMMANDER]
 
@@ -160,9 +169,10 @@ def test_a_treasure_spells_own_cost_is_the_curves():
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
 def test_a_powerstone_maker_adds_a_lasting_source_each_turn(board):
     """Karn, Living Legacy's +1 makes a tapped Powerstone each of your turns
-    it is out (CR 606.3: one loyalty ability a turn); each Powerstone taps for
-    {C} from the next turn on (CR 111.10h), its mana restricted, which the
-    number counts and the link carries for the row."""
+    it is out (CR 606.3: one loyalty ability a turn), on a planeswalker's own
+    stay (Dan's decision, 2026-11-30); each Powerstone taps for {C} from the
+    next turn on (CR 111.10h), its mana restricted, which the number counts
+    and the link carries for the row."""
     link = _link("Karn, Living Legacy")
     assert (link.verb, link.loyalty, link.tapped) == ("Powerstone", 1, True)
     assert link.restricted
@@ -173,7 +183,7 @@ def test_a_powerstone_maker_adds_a_lasting_source_each_turn(board):
             * sum(w for _, w in turn_weights(turn, board, "other", wait=1))
             / board.reaches[turn],
         )
-        for turn, weight in turn_weights(4, board, "other")
+        for turn, weight in turn_weights(4, board, "planeswalker")
     ]
     assert _made("Karn, Living Legacy", board) == pytest.approx(sum(v for _, v in each))
     assert _made("Karn, Living Legacy", board) > turns_out(5, board, "other")
@@ -547,14 +557,17 @@ def test_a_count_of_one_creature_type_is_half_your_creatures(name, mv):
 
 
 def test_any_other_count_stays_one_once():
-    """Rofellos counts the Forests you control, which no board carries: one,
-    once."""
-    link = _only("Rofellos, Llanowar Emissary")
+    """Crypt of Agadeem counts the black creature cards in your graveyard,
+    which no board carries: one, once. (Rofellos, Llanowar Emissary's Forests
+    are now your lands times the colour's share: Dan's decision,
+    2026-11-30.)"""
+    card = test_card("Crypt of Agadeem")
+    (link,) = [
+        link for link in counted_links(card) if link.counted and link.amount is None
+    ]
     assert not link.counts
-    # once, its {T} waiting out summoning sickness (CR 302.6)
-    assert _made("Rofellos, Llanowar Emissary", COMMANDER) == pytest.approx(
-        UNCOUNTED * cast_by(3, COMMANDER)
-    )
+    assert "an amount counted off the board" in link.unpriced
+    assert _only("Rofellos, Llanowar Emissary").counts == "basic:Forest"
 
 
 @pytest.mark.parametrize(
@@ -602,7 +615,7 @@ def test_a_sacrifice_of_a_type_the_board_counts_no_arrivals_for_counts_once():
         ("Llanowar Elves", "mana_creature"),
         ("Gaea's Cradle", "land"),
         ("Wild Growth", "other"),
-        ("Chandra, Flameshaper", "other"),
+        ("Chandra, Flameshaper", "planeswalker"),
         ("Smothering Tithe", "other"),
     ],
 )
@@ -610,9 +623,9 @@ def test_each_kind_stays_on_its_own_measured_curve(name, kind):
     """Dan's decision, 2026-11-30: "Each kind's own measured curve". A mana
     rock, a mana creature and a land each stay on their own measured curve
     (``Board.survives_rock`` / ``survives_mana_creature`` / ``survives_land``);
-    an Aura that adds mana to a land, a planeswalker (no rock) and a Treasure
-    maker on the general noncreature curve. The removal number's curves are
-    untouched."""
+    an Aura that adds mana to a land and a Treasure maker on the general
+    noncreature curve; a planeswalker (no rock) on its own (Dan's decision of
+    the same day, ``Board.survives_planeswalker``)."""
     from mtg_utils._analysis.links.mana_impact import _stays
 
     card = test_card(name)
@@ -786,9 +799,11 @@ def test_an_aura_that_answers_what_it_enchants_gives_you_no_mana(name):
 def test_a_tokens_own_death_trigger_waits_for_it_to_die():
     """There and Back Again's Smaug token: "When Smaug dies, create fourteen
     Treasure tokens" goes off only in the share of games it dies."""
-    link = _link("There and Back Again")
-    assert link.own_death
-    assert _made("There and Back Again", COMMANDER) < 14 * cast_by(3, COMMANDER)
+    card = test_card("There and Back Again")
+    (link,) = [link for link in counted_links(card) if link.own_death]
+    # the Treasures alone (the card's number adds its chapter II land, a
+    # separate ability: Dan's decision, 2026-11-30)
+    assert link_mana(link, card, COMMANDER) < 14 * cast_by(3, COMMANDER)
 
 
 def test_crew_does_not_hold_back_a_vehicles_own_mana_ability():
@@ -833,15 +848,19 @@ def test_an_opponents_choice_of_cards_to_discard_is_taken_off_the_search():
     assert _link("Elemental Teachings").amount == 2
 
 
-def test_a_cost_needing_a_second_copy_cannot_be_paid_in_a_singleton_deck():
+def test_a_cost_needing_a_second_copy_is_paid_as_often_as_one_is_seen():
     """Korlash's grandeur discards another card named Korlash, which a
-    Commander deck cannot hold (CR 903.5b)."""
+    Commander deck cannot hold (CR 903.5b), and which a limited game sees
+    in the board's share of games."""
     link = next(
         link for link in counted_links(test_card("Korlash, Heir to Blackblade"))
     )
     assert link.needs_copy
     assert _made("Korlash, Heir to Blackblade", COMMANDER) == 0.0
-    assert _made("Korlash, Heir to Blackblade", LIMITED) > 0
+    always = replace(LIMITED, second_copy_seen=1.0)
+    assert _made("Korlash, Heir to Blackblade", LIMITED) == pytest.approx(
+        LIMITED.second_copy_seen * _made("Korlash, Heir to Blackblade", always)
+    )
 
 
 def test_a_land_that_returns_itself_to_hand_stands_in_for_its_land_drop():
@@ -1078,3 +1097,88 @@ def test_landfall_mana_comes_at_the_land_drop_rate():
         for turn, weight in turn_weights(2, COMMANDER, "mana_creature", wait=1)
     )
     assert _made("Lotus Cobra", COMMANDER) == pytest.approx(expected)
+
+
+def test_raid_mana_is_its_controllers_own_condition():
+    """Mardu Warshrieker's "Raid — When this creature enters, if you attacked
+    this turn, add {R}{W}{B}": a condition its controller meets, priced at
+    ``Board.own_conditional`` (Dan's decision, 2026-11-30)."""
+    from dataclasses import replace
+
+    link = _link("Mardu Warshrieker")
+    assert link.conditional
+    assert link.own_condition
+    flat = replace(LIMITED, own_conditional=LIMITED.conditional)
+    card = test_card("Mardu Warshrieker")
+    assert mana_made(card, LIMITED) == pytest.approx(
+        mana_made(card, flat) * LIMITED.own_conditional / LIMITED.conditional
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "counts"),
+    [
+        ("Jeska's Will", "their_hand"),
+        ("Selvala, Heart of the Wilds", "power:yours"),
+        ("Cabal Coffers", "basic:Swamp"),
+        ("Nykthos, Shrine to Nyx", "devotion"),
+        ("Bloom Tender", "colours"),
+    ],
+)
+def test_a_count_the_board_carries_by_turn_is_read(name, counts):
+    """Dan's decision, 2026-11-30: counts the board did not carry (an
+    opponent's hand, your lands, the greatest power) are read by turn; a
+    count of one basic land type is your lands times the colour's share (one
+    over the card's colours, with no deck in hand); devotion and the colours
+    among your permanents by a stated proxy. None reads "one, once" now."""
+    from mtg_utils._analysis.links.mana_impact import (
+        BASIC_LAND_SHARE,
+        _amount,
+        colour_share,
+    )
+
+    card = test_card(name)
+    (link,) = [link for link in counted_links(card) if link.counts == counts]
+    assert not any("counted off the board" in word for word in link.unpriced)
+    turn = 6
+    expected = {
+        "their_hand": COMMANDER.on_turn(COMMANDER.their_hand, turn),
+        # Selvala is a creature: there is always one of yours while she is out
+        "power:yours": COMMANDER.on_turn(COMMANDER.your_greatest_power, turn),
+        "basic:Swamp": COMMANDER.on_turn(COMMANDER.your_lands, turn)
+        * BASIC_LAND_SHARE
+        * colour_share(card),
+        "devotion": COMMANDER.devotion_per_land
+        * COMMANDER.on_turn(COMMANDER.your_lands, turn)
+        * colour_share(card),
+        "colours": float(max(1, len(card.get("color_identity") or ()))),
+    }[counts]
+    assert _amount(link, COMMANDER, turn, card) == pytest.approx(expected)
+    assert _made(name, COMMANDER) > 0
+
+
+def test_a_raid_treasure_is_its_controllers_own_condition():
+    """Heartless Pillage's raid Treasure: the mana link reads whose the
+    condition is as the removal link does."""
+    link = _only("Heartless Pillage")
+    assert link.conditional
+    assert link.own_condition
+
+
+def test_a_basic_land_count_reads_the_deck_where_one_is_known():
+    """Cabal Coffers' Swamps: the deck's share of lands that are Swamps where
+    the deck is known (``ManaDeck``), else the stated 0.6 of a deck's lands
+    times the card's colour share."""
+    from mtg_utils._analysis.links.mana_impact import (
+        BASIC_LAND_SHARE,
+        ManaDeck,
+        _amount,
+    )
+
+    card = test_card("Cabal Coffers")
+    (link,) = [link for link in counted_links(card) if link.counts == "basic:Swamp"]
+    lands = COMMANDER.on_turn(COMMANDER.your_lands, 6)
+    assert _amount(link, COMMANDER, 6, card) == pytest.approx(lands * BASIC_LAND_SHARE)
+    deck = ManaDeck(basic_shares={"Swamp": 0.9}, colours=1)
+    assert _amount(link, COMMANDER, 6, card, deck) == pytest.approx(lands * 0.9)
+    assert mana_made(card, COMMANDER, deck=deck) > mana_made(card, COMMANDER)

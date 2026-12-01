@@ -1,0 +1,213 @@
+"""When a timed sweep is cast (rule C, Dan's decision of 2026-11-30, and the
+fourth review of 2026-12-01): the measured delay (``Board.timed_sweep_delay``)
+after the turn the sweep can first be cast, that turn read off the card's
+costs, not its printed mana value, where a cost feature changes it. Every read
+is by structure, never by rules text:
+
+- a cost reduction "for each creature on the battlefield"
+  (``commander_cost.read_self_discount``, a count of creatures any player
+  controls: Blasphemous Act, Vanquish the Horde): the first turn your lands
+  reach the cost the board's creatures leave (your creatures and each
+  opponent's, the board's means by turn), never under its coloured symbols (a
+  generic reduction, CR 118.7a);
+- suspend (``ConceptTree.card_alt_costs``, "N—[cost]", CR 702.62a): the turn
+  it is cast from exile, its suspend cost's turn plus N, with no delay (the
+  turn is not its player's to pick);
+- the cost of the mode that sweeps: a tiered spell's tier
+  (``card_modal_mode_costs``: Fire Magic), a kicked sweep's kicker (the phase
+  record's ``additional_cost``, CR 702.33a: Breath of Darigaaz), the X a sweep
+  needs ("If X is 5 or more": ``DeathLink.x_needed``, Martial Coup), an
+  overload or an X (``impact.cast_value``);
+- a cheaper curve cost (``costs.effective_mana_value``: evoke, dash, blitz,
+  prototype);
+- with no read (convoke, improvise, emerge — CR 702.51a, 702.126a, 702.119a —;
+  a trigger on being cycled; an ability activated from the hand; no mana
+  cost): the board's measured mean sweep cast turn (``Board.mean_sweep_turn``),
+  stated on Brawl and Commander. A miracle (CR 702.94a) and a morph turned
+  face up are read apart, untimed (``impact._readings``).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import TYPE_CHECKING
+
+from mtg_utils._analysis.costs import effective_mana_value
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
+    from mtg_utils._analysis.links.impact import Board
+
+#: Keywords whose cost the board has no read for: such a card takes the
+#: board's mean sweep cast turn.
+_UNREAD_COSTS: frozenset[str] = frozenset({"Convoke", "Improvise", "Emerge"})
+
+_SYMBOL = re.compile(r"\{([^}]+)\}")
+
+
+def _cost_value(cost: str) -> float:
+    """A mana cost's mana value: each number its value, each other symbol one,
+    X nothing."""
+    total = 0.0
+    for symbol in _SYMBOL.findall(cost):
+        if symbol.isdigit():
+            total += int(symbol)
+        elif symbol.upper() not in ("X", "Y", "Z"):
+            total += 1
+    return total
+
+
+def _kicker_value(card: dict) -> float | None:
+    """The first kicker cost's mana value off the phase record (``additional_cost``)."""
+    for rec in phase_records_for(str(card.get("oracle_id") or "")):
+        cost = rec.get("additional_cost") or {}
+        if cost.get("type") != "Kicker":
+            continue
+        for item in (cost.get("data") or {}).get("costs") or ():
+            mana = item.get("cost") or {}
+            if item.get("type") == "Mana" and isinstance(mana.get("generic"), int):
+                return float(mana["generic"] + len(mana.get("shards") or ()))
+    return None
+
+
+def _discount_turn(card: dict, board: Board) -> float | None:
+    """The first turn a "costs {1} less for each creature on the battlefield" card is
+    castable on the board: your lands at least the cost less the board's creatures."""
+    from mtg_utils import commander_cost
+
+    read = commander_cost.read_self_discount(card)
+    if not isinstance(read, commander_cost.SelfDiscount):
+        return None
+    if (
+        read.kind != "count"
+        or read.core_types != ("Creature",)
+        or read.subtypes
+        or read.keywords
+    ):
+        return None
+    if getattr(read, "controller", "any") == "You":
+        return None
+    printed = float(card.get("cmc") or 0)
+    pips = commander_cost.colored_pips(card.get("mana_cost"))
+    lands = board.your_lands
+    for turn in range(1, len(lands)):
+        creatures = board.mean_on("yours", turn) + board.players(
+            "theirs"
+        ) * board.mean_on("theirs", turn)
+        need = max(pips, printed - read.per_unit * math.floor(creatures))
+        if lands[turn] >= need:
+            return float(turn)
+    return None
+
+
+def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, str]:
+    """The turn a timed sweep of ``card`` (its ``link``) is cast on
+    ``board``, and which read gave it."""
+    from mtg_utils._analysis.links.impact import cast_value
+
+    delay = board.timed_sweep_delay
+    ability = (link.ability or "|").partition("|")[2]
+    from_hand = ability.startswith("hand:") and link.delivery.startswith("activated")
+    if from_hand or link.delivery in ("triggered:cycled", "triggered:turnfaceup"):
+        return _the_mean(card, link, board, "from the hand or face down: the mean")
+    trees = trees_for(dict(card))
+    keywords = {k for tree in trees for k in tree.card_keywords}
+    if keywords & _UNREAD_COSTS:
+        return _the_mean(card, link, board, "an unread cost: the mean")
+    for tree in trees:
+        for alt in tree.card_alt_costs:
+            if alt.kind == "suspend":
+                count, _, cost = str(alt.cost).partition("—")
+                if count.strip().isdigit():
+                    # the hold belongs to the card's own cost and class: the
+                    # suspend cost's row, the cast N turns after it (the
+                    # seventh review; ``suspend_turns``)
+                    return _cost_value(cost), "suspend: its suspend cost's turn"
+    printed = float(card.get("cmc") or 0)
+    if printed <= 0 and not card.get("mana_cost"):
+        return _the_mean(card, link, board, "no mana cost: the mean")
+    turn = _discount_turn(card, board)
+    if turn is not None:
+        return board.arrival.sweep_turn(
+            turn, delay
+        ), "a discount by the board's creatures"
+    first = cast_value(card, link)
+    why = "printed"
+    if link.x_needed:
+        first = printed + link.x_needed
+        why = "the X the sweep needs"
+    elif link.modal and trees and trees[0].card_modal_mode_costs:
+        # a tiered spell: the tier of the mode this link is read from, its
+        # unit among the spell's units (Cloud's Limit Break's third tier,
+        # Omnislash, {3}{W}: the fifth review)
+        tree = next((t for t in trees if t.name == link.card), trees[0])
+        costs = tree.card_modal_mode_costs
+        spells = [
+            i
+            for i, unit in enumerate(tree.units)
+            if unit.origin == "ability" and unit.kind == "Spell"
+        ]
+        if link.unit_index in spells and spells.index(link.unit_index) < len(costs):
+            first = printed + costs[spells.index(link.unit_index)]
+            why = "its tier's cost"
+    elif link.own_condition and "Kicker" in keywords:
+        kicker = _kicker_value(card)
+        if kicker is not None:
+            first = printed + kicker
+            why = "kicked"
+    elif link.verb != "Overload":
+        # a cheaper curve cost (evoke, dash, blitz …) in place of the printed
+        # one; an X paid on top kept (``impact.cast_value``)
+        curve = effective_mana_value(card)
+        if curve < printed:
+            first, why = first - printed + curve, "a cheaper curve cost"
+    return board.arrival.sweep_turn(first, delay), why
+
+
+def miracle_cost(card: dict) -> float | None:
+    """The miracle cost's mana value (``ConceptTree.card_alt_costs``), or
+    ``None`` for a card with no miracle."""
+    for tree in trees_for(dict(card)):
+        for alt in tree.card_alt_costs:
+            if alt.kind == "miracle":
+                return _cost_value(str(alt.cost))
+    return None
+
+
+def face_up_cost(card: dict) -> float:
+    """A morph's face-up cost's mana value, X as 0 (``card_alt_costs``'
+    ``morph (face up)``); the card's mana value where none is read."""
+    for tree in trees_for(dict(card)):
+        for alt in tree.card_alt_costs:
+            if alt.kind == "morph (face up)":
+                return _cost_value(str(alt.cost))
+    return float(card.get("cmc") or 0)
+
+
+def _the_mean(card: dict, link: DeathLink, board: Board, why: str) -> tuple[float, str]:
+    """A sweep whose cost is unread: on curve, the measured mean sweep cast
+    turn (``Board.mean_sweep_turn``); with an arrival table, its printed
+    cast value, the table's distribution of when such cards are cast taking
+    the place of the mean (E29 measured every card, convoke and the like
+    included)."""
+    from mtg_utils._analysis.links.impact import cast_value
+
+    if board.arrival.rows:
+        return max(1.0, cast_value(card, link)), why.replace(
+            ": the mean", ": its printed cost, by the arrival table"
+        )
+    return board.mean_sweep_turn, why
+
+
+def suspend_turns(card: dict) -> int:
+    """The N of a suspend card ("Suspend N—[cost]", CR 702.62a): the own turns
+    from paying its suspend cost to casting it; 0 for no suspend."""
+    for tree in trees_for(dict(card)):
+        for alt in tree.card_alt_costs:
+            if alt.kind == "suspend":
+                count = str(alt.cost).partition("\u2014")[0].strip()
+                if count.isdigit():
+                    return int(count)
+    return 0

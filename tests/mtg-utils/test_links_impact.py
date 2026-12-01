@@ -26,10 +26,20 @@ from mtg_utils._analysis.links.impact import (
     impact,
     link_impact,
     per_use,
+    timed,
+    turn_weights,
     turns_out,
     uses,
 )
+from mtg_utils._analysis.links.impact import on_curve as _on_curve
 from mtg_utils.testkit import test_card
+
+# The mechanics below are read on curve (``impact.ON_CURVE``): when a card comes
+# out is the arrival tables' own concern, checked in ``test_links_arrival.py``
+# against E29 and E28 (round 16).
+LIMITED = _on_curve(LIMITED)
+BRAWL = _on_curve(BRAWL)
+COMMANDER = _on_curve(COMMANDER)
 
 
 def _theirs(name: str, *, dies: bool = True) -> float:
@@ -47,12 +57,8 @@ def _yours(name: str) -> float:
         ("Wrath of God", "Doom Blade"),
         # one side's creatures small enough against one creature
         ("Massacre Wurm", "Doom Blade"),
-        # each of your turns against once
-        ("Royal Assassin", "Doom Blade"),
         # each opponent against one opponent
         ("Fleshbag Marauder", "Cruel Edict"),
-        # a sweep each turn against a sweep once
-        ("Pestilence", "Massacre Girl"),
         # 13 damage against 2 to each creature
         ("Blasphemous Act", "Pyroclasm"),
     ],
@@ -77,8 +83,11 @@ def test_your_own_outlet_kills_yours_and_none_of_theirs():
     assert _theirs("Viscera Seer") == 0
     out = turns_out(1, COMMANDER, "creature")
     ever = COMMANDER.your_creatures + COMMANDER.arrivals * out
-    # once a turn it is out, and a creature is out fewer turns than the game has
-    assert out / 2 < _yours("Viscera Seer") <= min(out, ever)
+    # on its measured share of the turns it is out (E28: an ability with
+    # another cost, ``Board.use_rate``), and a creature is out fewer turns
+    # than the game has
+    rate = COMMANDER.use_rate("other_cost")
+    assert out * rate / 2 < _yours("Viscera Seer") <= min(out, ever)
     assert out < turns_out(1, COMMANDER)
 
 
@@ -105,8 +114,8 @@ def test_a_one_target_kill_counts_once_for_a_wait_on_any_creature():
 
     (wait,) = card_death_waits(test_card("Blood Artist"))
     blade, wrath = test_card("Doom Blade"), test_card("Wrath of God")
-    assert death_impact((wait,), (), blade) <= 1
-    assert death_impact((wait,), (), blade) == pytest.approx(
+    assert death_impact((wait,), (), blade, board=COMMANDER) <= 1
+    assert death_impact((wait,), (), blade, board=COMMANDER) == pytest.approx(
         impact(blade, COMMANDER, "any", dies=True)[0]
     )
     assert impact(wrath, COMMANDER, "any", dies=True)[0] == pytest.approx(
@@ -168,7 +177,8 @@ def test_a_sweep_that_kills_the_card_itself_goes_off_once():
     creatures" leaves her out."""
     (rats,) = counted_links(test_card("Crypt Rats"))
     assert not rats.repeatable
-    assert _theirs("Crypt Rats") < _theirs("Wrath of God")
+    # once, as a Wrath: its X is big enough every time (E15 corrected, 1.00)
+    assert _theirs("Crypt Rats") <= _theirs("Wrath of God")
     (pestilence,) = [
         link for link in counted_links(test_card("Pestilence")) if link.reach == "all"
     ]
@@ -194,7 +204,7 @@ def test_an_overload_is_paid_at_its_overload_cost():
     assert card_link_impact(rift, overload, COMMANDER, "theirs") == pytest.approx(
         link_impact(overload, 7, COMMANDER, "theirs")
     )
-    assert _theirs("Cyclonic Rift", dies=False) < _theirs("Wrath of God")
+    assert uses(overload, 7, COMMANDER) == cast_by(7, COMMANDER)
 
 
 def test_a_static_shrink_thins_the_arrivals_too():
@@ -205,7 +215,7 @@ def test_a_static_shrink_thins_the_arrivals_too():
     norn = board_under(test_card("Elesh Norn, Grand Cenobite"), COMMANDER)
     survive = norn.creatures / COMMANDER.creatures
     assert norn.arrivals == pytest.approx(COMMANDER.arrivals * survive)
-    assert kills_gained(norn, test_card("Pestilence")) <= 0
+    assert kills_gained(norn, test_card("Pestilence"), board=COMMANDER) <= 0
 
 
 def test_damage_kills_none_below_one_and_all_past_the_table():
@@ -215,11 +225,14 @@ def test_damage_kills_none_below_one_and_all_past_the_table():
 
 
 def test_a_sweep_takes_the_creatures_that_are_there():
+    """With no turn known, a sweep takes the mean board; timed, its player
+    waits for a fuller one (``Board.timed_sweep``), each opponent's alike."""
     (wrath,) = card_leave_links(test_card("Wrath of God"))
-    assert per_use(wrath, LIMITED, "theirs") == pytest.approx(LIMITED.creatures)
-    assert per_use(wrath, COMMANDER, "theirs") == pytest.approx(
-        COMMANDER.opponents * COMMANDER.creatures
-    )
+    assert timed(wrath, LIMITED)
+    for board in (LIMITED, COMMANDER):
+        assert per_use(wrath, board, "theirs") == pytest.approx(
+            board.players("theirs") * board.pooled_mean("theirs") * board.timed_sweep
+        )
 
 
 def test_bigger_damage_kills_more_of_a_board():
@@ -234,8 +247,15 @@ def test_an_ability_that_asks_more_mana_goes_off_less_often():
         for link in card_leave_links(test_card("Prodigal Sorcerer"))
         if link.route == "damage"
     )
-    dear = replace(sorcerer, mana=8)
-    assert uses(sorcerer, 3, COMMANDER) == turns_out(3, COMMANDER)
+    dear = replace(sorcerer, mana=8, use_kind="mana")
+    # its {T} waits out summoning sickness (CR 302.6); a creature's {T}
+    # ability is used on E28's measured share of the turns it is out, times
+    # the uses on a turn with one (Dan's ruling of 2026-11-30)
+    assert sorcerer.use_kind == "tap_creature"
+    assert uses(sorcerer, 3, COMMANDER) == pytest.approx(
+        turns_out(3, COMMANDER, wait=1) * COMMANDER.use_rate("tap_creature")
+    )
+    # a mana cost reads the grid by cost and the mana left
     assert 0 < uses(dear, 3, COMMANDER) < uses(sorcerer, 3, COMMANDER)
 
 
@@ -334,12 +354,18 @@ def test_a_sweep_of_the_chosen_type_is_no_board_wipe():
 
 
 def test_a_one_shot_sweep_counts_its_board_in_the_games_it_is_cast():
-    """Blasphemous Act costs nine: it takes the board it is big enough for, in
-    the share of games that reach its turn, and no less."""
-    (act,) = card_leave_links(test_card("Blasphemous Act"))
-    expected = per_use(act, COMMANDER, "theirs") * uses(act, 9, COMMANDER)
+    """Blasphemous Act takes the board it is big enough for, in the share of
+    games that reach the turn it is cast (its discount read off the board,
+    ``cast_turn.sweep_cast_turn``), and no less."""
+    from mtg_utils._analysis.links.cast_turn import sweep_cast_turn
+    from mtg_utils._analysis.links.impact import card_per_use, reach_at
+
+    card = test_card("Blasphemous Act")
+    (act,) = card_leave_links(card)
+    turn = sweep_cast_turn(card, act, COMMANDER)[0]
+    expected = card_per_use(card, act, COMMANDER, "theirs") * reach_at(turn, COMMANDER)
     assert _theirs("Blasphemous Act") == pytest.approx(expected)
-    assert 0 < uses(act, 9, COMMANDER) < 1
+    assert 0 < reach_at(turn, COMMANDER) < 1
 
 
 def test_each_board_carries_its_own_row_lines():
@@ -353,9 +379,19 @@ def test_each_board_carries_its_own_row_lines():
     )
 
     assert set(BOARDS) == {"limited", "brawl", "commander"}
-    assert (COMMANDER.removal_line, COMMANDER.wipe_line) == (0.5, 2.0)
-    assert (LIMITED.removal_line, LIMITED.wipe_line) == (0.2, 0.75)
-    assert (BRAWL.removal_line, BRAWL.wipe_line) == (0.2, 0.75)
+    from mtg_utils._analysis.links.impact import plain_kill
+
+    # the removal line is a share of a plain kill spell on the board (Dan's
+    # decision, 2026-12-01: half in Commander; on the two-player boards the
+    # fitted line of 0.2, a plain kill timed at 1.00); the wipe line is a
+    # number of creatures
+    assert (COMMANDER.removal_fraction, COMMANDER.wipe_line) == (0.5, 2.0)
+    assert (LIMITED.removal_fraction, LIMITED.wipe_line) == (0.2, 0.75)
+    assert (BRAWL.removal_fraction, BRAWL.wipe_line) == (0.2, 0.75)
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert board.removal_line == round(
+            board.removal_fraction * plain_kill(board), 2
+        )
     wrath = test_card("Wrath of God")
     for board in (LIMITED, BRAWL, COMMANDER):
         assert sweeps_for_a_row(wrath, board), board.name
@@ -384,8 +420,11 @@ def test_a_refiring_shrink_reads_as_a_kill_of_no_fixed_size():
     (first,) = [link for link in links if not link.refires]
     (again,) = [link for link in links if link.refires]
     assert per_use(again, COMMANDER, "theirs") > per_use(first, COMMANDER, "theirs")
-    started = 1 - math.exp(
-        -COMMANDER.creatures_on("any") * COMMANDER.killable(again.amount)
+    first = COMMANDER.killable(again.amount)
+    # the chance one creature on either side is small enough for its first
+    # round, from the measured spread of counts (Dan's decision, 2026-11-30)
+    started = 1 - COMMANDER.none_named("yours", first) * COMMANDER.none_named(
+        "theirs", first, COMMANDER.opponents
     )
     assert per_use(again, COMMANDER, "theirs") == pytest.approx(
         COMMANDER.creatures_on("theirs") * COMMANDER.unsized * started
@@ -444,16 +483,26 @@ def test_a_walkers_minus_that_makes_tokens_is_counted_once():
 
 
 def test_keep_one_sacrifice_the_rest_counts_what_is_left():
-    """Cataclysm: each opponent keeps a creature of about 1.64 (a Poisson
-    count): about 2.5 of theirs a use, not 4.92."""
-    assert 2.3 < _theirs("Cataclysm") < 2.7
+    """Cataclysm: each opponent keeps a creature of the ones they have, by
+    the measured spread of counts (Dan's decision, 2026-11-30; a Poisson of
+    the mean gave about 2.5): what is past one, not all 4.92."""
+    assert _theirs("Cataclysm") == pytest.approx(
+        COMMANDER.opponents * COMMANDER.past_kept("theirs", 1) * cast_by(4, COMMANDER)
+    )
+    assert _theirs("Cataclysm") < COMMANDER.creatures_on("theirs")
 
 
 @pytest.mark.parametrize(
     "name", ["Nevinyrral's Disk", "Planar Collapse", "Perilous Vault", "Urza's Sylex"]
 )
 def test_a_sweep_that_removes_its_card_counts_once(name):
-    assert _theirs(name, dies=False) <= _theirs("Wrath of God") + 0.01
+    """At most one use: no more than one use takes."""
+    from mtg_utils._analysis.links.impact import card_per_use
+
+    card = test_card(name)
+    value, link = impact(card, COMMANDER, "theirs", dies=False)
+    assert link is not None
+    assert value <= card_per_use(card, link, COMMANDER, "theirs") + 0.01
 
 
 def test_an_x_spell_with_counters_counts_its_counters():
@@ -478,7 +527,7 @@ def test_an_unpriced_ability_counts_once():
     assert uses(talent, 2, COMMANDER) <= 1
     seer = next(link for link in counted_links(test_card("Viscera Seer")))
     assert not seer.unpriced
-    assert uses(seer, 1, COMMANDER) > 5
+    assert uses(seer, 1, COMMANDER) > 2 * COMMANDER.use_rate("other_cost")
 
 
 def test_a_sacrifice_cost_is_priced_up_to_your_creatures():
@@ -497,8 +546,14 @@ def test_a_sacrifice_cost_is_priced_up_to_your_creatures():
 
 
 def test_a_loyalty_zero_that_removes_the_walker_counts_once():
-    """Ajani, Strength of the Pride's 0 exiles Ajani with what it takes."""
-    assert _theirs("Ajani, Strength of the Pride", dies=False) < 5
+    """Ajani, Strength of the Pride's 0 exiles Ajani with what it takes: at
+    most one use."""
+    from mtg_utils._analysis.links.impact import card_per_use
+
+    card = test_card("Ajani, Strength of the Pride")
+    value, link = impact(card, COMMANDER, "theirs", dies=False)
+    assert link is not None
+    assert value <= card_per_use(card, link, COMMANDER, "theirs") + 0.01
 
 
 def test_a_combat_relation_sweep_takes_one_a_use():
@@ -543,7 +598,7 @@ def test_all_attacking_creatures_are_one_players():
     506.2), the share of their creatures that attack."""
     aetherize = _theirs("Aetherize", dies=False)
     assert aetherize == pytest.approx(_theirs("Settle the Wreckage", dies=False))
-    assert 0.5 < aetherize < COMMANDER.creatures
+    assert 0.5 < aetherize < COMMANDER.creatures_on("theirs")
 
 
 # ── the residue of the reviews: limits priced, overcounts fixed ──────────────
@@ -558,18 +613,38 @@ def test_priced_limits_make_repeatable_removal_repeat():
         _theirs("Royal Assassin", dies=False)
     )
     for name in ("Grim Lavamancer", "Vona, Butcher of Magan", "Tradewind Rider"):
-        assert _theirs(name, dies=False) > 1.5, name
+        # repeating, not counted once
+        value, link = impact(test_card(name), COMMANDER, "theirs")
+        assert link is not None, name
+        assert link.repeatable, name
+        assert not link.unpriced, name
+        # each turn out at E28's measured use rate, each on that turn's board
+        # (Dan's rule, 2026-12-01: a repeatable use finds a target only when
+        # one is there that turn)
+        assert value > 0.3, name
 
 
 def test_a_supply_caps_the_uses():
     """Vona, Butcher of Magan's 7 life a use: no more than the life you can
-    spare over a game (``Board.spare_life``)."""
+    spare over the turns it is out (``Board.supply``: your measured life
+    above the reserve kept, Dan's decision, 2026-11-30)."""
     (link,) = [
         link
         for link in counted_links(test_card("Vona, Butcher of Magan"))
         if link.spends
     ]
-    assert uses(link, 4, COMMANDER) <= COMMANDER.spare_life / 7
+    weights = turn_weights(5, COMMANDER, "creature")
+    cap = COMMANDER.supply("life", weights) / 7
+    # its {T} waits out summoning sickness (CR 302.6): fewer turns, under
+    # the cap; with no wait, the cap
+    # and its {T} is used on E28's measured share of the turns it is out:
+    # under the cap either way
+    assert link.sick
+    assert uses(link, 5, COMMANDER, stays="creature") <= cap
+    assert uses(replace(link, sick=False), 5, COMMANDER, stays="creature") <= cap
+    assert uses(link, 5, COMMANDER, stays="creature") < uses(
+        replace(link, sick=False), 5, COMMANDER, stays="creature"
+    )
 
 
 def test_each_players_upkeep_goes_off_each_turn_of_a_round():
@@ -616,8 +691,12 @@ def test_a_random_target_takes_a_share():
 def test_a_mark_of_an_unread_limit_counts_once():
     """Cursed Scroll's "If that card has the chosen name" and Goblin Snowman's
     "target creature it's blocking", which phase does not type, count once."""
-    for name in ("Cursed Scroll", "Goblin Snowman", "Pentarch Paladin"):
+    for name in ("Cursed Scroll", "Goblin Snowman"):
         assert _theirs(name, dies=False) < 1, name
+    paladin = test_card("Pentarch Paladin")
+    (chosen,) = [lk for lk in counted_links(paladin) if lk.narrowed == ("Unread",)]
+    assert chosen.unpriced
+    assert uses(chosen, 3, COMMANDER, stays="creature") <= 1
 
 
 def test_the_board_reads_its_supplies_and_combat_rates():
@@ -626,7 +705,27 @@ def test_the_board_reads_its_supplies_and_combat_rates():
     assert 0 < COMMANDER.untapped_others(2) < COMMANDER.untapped_others(1) < 1
     assert COMMANDER.combat_rate("becomes_blocked") < COMMANDER.attack_rate
     assert COMMANDER.combat_rate("exerted") == COMMANDER.attack_rate / 2
-    assert COMMANDER.supply("life", 5) == COMMANDER.spare_life
+
+
+def test_a_stock_is_what_is_past_its_reserve_when_the_card_arrives():
+    """Lands and life are stocks (Dan's decisions, 2026-11-30): the lands
+    past five and the life above the winners' lower quartile the turn the
+    card arrives, plus the lands that come past five later; life only
+    falls. Graveyard cards and spare cards are each turn's measured flow."""
+    one = ((5, 1.0),)
+    assert LIMITED.supply("life", one) == pytest.approx(
+        LIMITED.your_life[5] - LIMITED.life_kept
+    )
+    assert LIMITED.supply("lands", one) == 0.0  # 4.66 lands on turn 5
+    later = ((5, 1.0), (9, 0.5))
+    assert LIMITED.supply("lands", later) == pytest.approx(
+        0.5 * (LIMITED.your_lands[9] - LIMITED.lands_kept)
+    )
+    assert LIMITED.supply("life", later) == LIMITED.supply("life", one)
+    assert LIMITED.supply("graveyard", later) == pytest.approx(
+        LIMITED.graveyard_per_turn[5] + 0.5 * LIMITED.graveyard_per_turn[9]
+    )
+    assert COMMANDER.supply("graveyard", one) == COMMANDER.graveyard_per_turn[0]
 
 
 def test_a_repeatable_ability_counts_only_the_turns_its_card_stays_out():
@@ -647,16 +746,20 @@ def test_a_repeatable_ability_counts_only_the_turns_its_card_stays_out():
     # takes at once, now that it has to live to do it.
     assert _theirs("Royal Assassin", dies=False) < _theirs("Wrath of God", dies=False)
     # a one-shot is not shortened
-    assert _theirs("Doom Blade", dies=False) == pytest.approx(0.98, abs=0.02)
+    _value, blade = impact(test_card("Doom Blade"), COMMANDER, "theirs")
+    assert blade is not None
+    assert _theirs("Doom Blade", dies=False) == pytest.approx(
+        per_use(blade, COMMANDER, "theirs") * cast_by(2, COMMANDER)
+    )
 
 
 def test_an_x_the_player_picks_reads_one_way():
     """Ugin's and Pernicious Deed's "mana value X or less" both read 1.0: the
     X is picked to take what the player wants; Ugin's "one or more colors" is
-    the coloured share (1 - artifact)."""
+    the measured coloured share (1 - colourless, E25 item 2)."""
     assert COMMANDER.names(("Cmc:LE:X",)) == 1.0
     assert COMMANDER.names(("Cmc:LE:X", "ColorCount:GE:1")) == pytest.approx(
-        1 - COMMANDER.artifact
+        1 - COMMANDER.colourless
     )
 
 
@@ -836,3 +939,1102 @@ def test_each_upkeeps_tokens_do_not_wait_for_the_next_turn():
     assert bodies(card, COMMANDER) == pytest.approx(
         times("triggered:phase", 8, COMMANDER, repeatable=True, stays="creature")
     )
+
+
+# ── The stated values, measured (Dan's decisions, 2026-11-30) ─────────────────
+
+
+def _conditional_links(name: str):
+    return [link for link in counted_links(test_card(name)) if link.conditional]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # raid: "if you attacked this turn"
+        "Gorehorn Raider",
+        # "you may discard any number of cards. When you do"
+        "Miasma Demon",
+        # "if it was kicked"
+        "Shivan Emissary",
+        # "you may pay {1}{R} and discard a card. If you do": the "if you do"
+        # reaches back past the mandatory discard to the optional payment
+        "Wolf of Devil's Breach",
+        # "you may sacrifice an artifact. When you do, put a +1/+1 counter on
+        # Ace, then it fights": a "when you do" on each instruction of the chain
+        "Ace, Fearless Rebel",
+    ],
+)
+def test_a_condition_its_controller_meets_is_their_own(name):
+    links = _conditional_links(name)
+    assert links
+    assert all(link.own_condition for link in links)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # a threshold on a count
+        "Tidecaller Mentor",
+        # a coin flip (CR 705.2)
+        "Creepy Doll",
+        # "If it shares a creature type with this creature, you may reveal
+        # it. If you do": the choice waits on a condition of its own
+        "Pyroclast Consul",
+    ],
+)
+def test_any_other_condition_is_not_their_own(name):
+    links = _conditional_links(name)
+    assert links
+    assert not any(link.own_condition for link in links)
+
+
+def test_a_condition_of_ones_own_is_priced_at_its_own_share():
+    """The share is the only difference: the same board with the two shares
+    alike gives the card the other share's number."""
+    flat = replace(COMMANDER, own_conditional=COMMANDER.conditional)
+    raid = test_card("Gorehorn Raider")
+    threshold = test_card("Tidecaller Mentor")
+    assert impact(raid, COMMANDER, "theirs")[0] == pytest.approx(
+        impact(raid, flat, "theirs")[0] * COMMANDER.own_conditional / flat.conditional
+    )
+    assert impact(threshold, COMMANDER, "theirs")[0] == pytest.approx(
+        impact(threshold, flat, "theirs")[0]
+    )
+
+
+def test_the_catch_all_narrowing_is_broken_down_into_measured_shares():
+    """E25 item 2 (Dan's decision, 2026-11-30): each narrowing the replays
+    measured takes its share; the true remainder stays the stated catch-all."""
+    board = LIMITED
+    assert board.names(("ColorCount:EQ:0",)) == board.colourless
+    assert board.names(("ColorCount:GE:2",)) == board.multicoloured
+    assert board.names(("ColorCount:EQ:1",)) == pytest.approx(
+        1 - board.colourless - board.multicoloured
+    )
+    assert board.names(("ColorCount:GE:1",)) == pytest.approx(1 - board.colourless)
+    assert board.names(("ManaValueParity:Even",)) == board.even_mana_value
+    assert board.names(("ManaValueParity:Odd",)) == pytest.approx(
+        1 - board.even_mana_value
+    )
+    assert board.names(("Historic",)) == board.historic
+    assert board.names(("Type:Enchantment",)) == board.enchantment
+    assert board.names(("EnteredThisTurn",)) == board.entered_this_turn
+    # "exactly two colors" is no share the three counts settle
+    assert board.names(("ColorCount:EQ:2",)) == board.other_narrowing
+
+
+@pytest.mark.parametrize(
+    ("name", "token"),
+    [
+        ("Ravnica at War", "ColorCount:GE:2"),
+        ("Desecrate Reality", "ManaValueParity:Even"),
+        ("Leonin Iconoclast", "Type:Enchantment"),
+        ("Force of Despair", "EnteredThisTurn"),
+    ],
+)
+def test_a_measured_narrowing_is_read_off_the_link(name, token):
+    links = counted_links(test_card(name))
+    assert any(token in link.narrowed for link in links)
+
+
+def test_a_narrowing_with_a_share_lets_a_priced_link_repeat():
+    """Defiler of Souls' "each player sacrifices a monocolored creature" at
+    each upkeep: the narrowing now has a reading, so the whitelist's
+    narrowing test passes and the edict repeats."""
+    card = test_card("Defiler of Souls")
+    (link,) = [link for link in counted_links(card) if link.repeatable]
+    assert "ColorCount:EQ:1" in link.narrowed
+    assert COMMANDER.reads(link.narrowed)
+    assert (
+        impact(card, COMMANDER, "theirs")[0]
+        > impact(test_card("Doom Blade"), COMMANDER, "theirs")[0]
+    )
+
+
+def test_the_measured_activation_rate_is_recorded_and_read_by_neither_number():
+    """Decision 3 (2026-11-30) is on hold (Dan, 2026-12-01): an ability that
+    asks mana is used on its share of your mana, as before; the measured rates
+    are on the board, unread."""
+    from mtg_utils._analysis.links.impact import times
+
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert len(board.activations) == 6
+        weights = turn_weights(3, board)
+        left = sum(w for _t, w in weights)
+        middle = 3 + left / 2
+        assert times("activated", 3, board, repeatable=True, mana=3) == pytest.approx(
+            left * min(1.0, middle * board.spare_mana / 3)
+        )
+
+
+def test_a_trigger_on_your_creature_dying_goes_off_at_the_measured_rate():
+    """Grave Pact's "Whenever a creature you control dies": the measured rate
+    of your creatures dying a round (E25 item 4 by turn for limited; E24 for
+    Brawl and Commander), not the stated event rate (Dan's decision,
+    2026-11-30). Mayhem Devil's sacrifice of any player's permanent keeps
+    the stated rate."""
+    card = test_card("Grave Pact")
+    (link,) = [link for link in counted_links(card) if link.repeatable]
+    assert link.rate_event == "dies"
+    once = replace(BRAWL, your_deaths=(1.0,))
+    assert uses(link, 4, BRAWL) == pytest.approx(
+        uses(link, 4, once) * BRAWL.your_deaths[0]
+    )
+    judith = [
+        link
+        for link in counted_links(test_card("Judith, the Scourge Diva"))
+        if link.repeatable
+    ]
+    assert judith
+    assert all(link.rate_event == "dies" for link in judith)
+    devil = [
+        link for link in counted_links(test_card("Mayhem Devil")) if link.repeatable
+    ]
+    assert devil
+    assert not any(link.rate_event for link in devil)
+
+
+def test_limiteds_rate_of_your_creatures_dying_is_read_by_turn():
+    assert LIMITED.your_creatures_leaving("dies", 3) < LIMITED.your_creatures_leaving(
+        "dies", 8
+    )
+    assert LIMITED.your_creatures_leaving("leaves", 30) == LIMITED.your_leaves[-1]
+    assert COMMANDER.your_creatures_leaving("dies", 2) == COMMANDER.your_deaths[0]
+
+
+def test_the_spread_of_creature_counts_is_the_measured_one():
+    """Dan's decision, 2026-11-30: the measured spread of a player's creature
+    counts in place of a Poisson around the board's mean (E25 item 8 for
+    limited; E24 for Brawl and Commander). A single kill its player does not
+    time (Royal Assassin's {T}, each turn it is out) finds an opposing
+    creature as often as the spread says one is there; a spell is held until
+    one is (Dan's rule, 2026-12-01), so only its narrowing thins it, read
+    among boards with a creature."""
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert board.at_least("theirs", 0) == pytest.approx(1.0, abs=0.001)
+        assert board.at_least("yours", 0) == pytest.approx(1.0, abs=0.001)
+        assert board.carried() == pytest.approx(board.at_least("yours", 1))
+    # a Poisson of limited's mean has no creature of the opponent's 0.20 of the
+    # time; measured, 0.30
+    assert LIMITED.none_named("theirs", 1.0) == pytest.approx(0.299)
+    _value, assassin = impact(test_card("Royal Assassin"), LIMITED, "theirs")
+    assert assassin is not None
+    assert not timed(assassin, LIMITED)
+    named = LIMITED.names(assassin.narrowed)
+    assert per_use(assassin, LIMITED, "theirs", turn=5) == pytest.approx(
+        1 - LIMITED.none_named("theirs", named, turn=5)
+    )
+    _value, swords = impact(test_card("Swords to Plowshares"), LIMITED, "theirs")
+    assert swords is not None
+    assert timed(swords, LIMITED)
+    assert per_use(swords, LIMITED, "theirs", turn=2) == pytest.approx(1.0)
+
+
+def test_a_creature_in_combat_with_the_card_is_there_when_it_fights():
+    """Engulfing Slagwurm's "Whenever this creature blocks or becomes blocked
+    by a creature, destroy that creature": the creature is there whenever
+    the trigger goes off, so no spread of counts thins it."""
+    card = test_card("Engulfing Slagwurm")
+    (link,) = [link for link in counted_links(card) if link.repeatable]
+    assert per_use(link, COMMANDER, "theirs") == pytest.approx(1.0)
+
+
+def test_a_planeswalker_has_its_own_stay():
+    """Dan's decision, 2026-11-30: a planeswalker stays on its own measured
+    curve (limited's Kaplan-Meier estimate to five turns, then its last
+    measured hazard; Brawl's own; Commander takes limited's), for both
+    numbers."""
+    from mtg_utils._analysis.links.impact import _still_out, stays_as
+
+    assert stays_as(test_card("Liliana of the Veil")) == "planeswalker"
+    assert stays_as(test_card("Sol Ring")) == "other"
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert turns_out(3, board, "planeswalker") < turns_out(3, board, "other")
+    table = LIMITED.survives_planeswalker
+    assert _still_out(LIMITED, "planeswalker", 7) == pytest.approx(
+        table[-1] * (table[-1] / table[-2]) ** 2
+    )
+    assert COMMANDER.survives_planeswalker == LIMITED.survives_planeswalker
+    assert BRAWL.survives_planeswalker != LIMITED.survives_planeswalker
+
+
+def test_a_counter_the_card_places_itself_sets_what_it_can_take():
+    """Dan's decision, 2026-11-30: "with a counter on it" stays the board's
+    stated share, except where the card places that counter itself: Bounty
+    Hunter's kill takes the creatures its own {T} marks, no more."""
+    from mtg_utils._analysis.links.impact import own_counters
+
+    hunter = test_card("Bounty Hunter")
+    value, link = impact(hunter, COMMANDER, "theirs")
+    assert link is not None
+    assert "Counters:GE:1:bounty" in link.narrowed
+    # its mark and its kill are both {T} abilities, one a turn between them
+    # (CR 107.5): they alternate, so half the marks' uses are kills
+    assert link.chained
+    placed = own_counters(hunter, {"bounty"}, COMMANDER, "theirs", link.chained)
+    alone = own_counters(hunter, {"bounty"}, COMMANDER, "theirs")
+    assert placed is not None
+    assert alone is not None
+    assert placed == pytest.approx(alone / 2)
+    unmarked = replace(link, narrowed=())
+    assert value == pytest.approx(
+        min(
+            link_impact(
+                unmarked, cast_value(hunter, link), COMMANDER, "theirs", "creature"
+            ),
+            placed,
+        )
+    )
+    # a card that puts no such counter keeps the stated share
+    assert (
+        own_counters(test_card("Crumbling Ashes"), {"M1M1"}, COMMANDER, "theirs")
+        is None
+    )
+    # "put a -1/-1 counter on each creature with a -1/-1 counter on it" marks
+    # no creature that was not marked
+    assert (
+        own_counters(test_card("Lockjaw Snapper"), {"M1M1"}, COMMANDER, "theirs")
+        is None
+    )
+
+
+def _by_link(name: str):
+    card = test_card(name)
+    return [
+        (card_link_impact(card, link, COMMANDER, "theirs"), link)
+        for link in counted_links(card)
+    ]
+
+
+def test_links_of_separate_abilities_are_added():
+    """Dan's decision, 2026-11-30: a card's number is the best link among the
+    modes of one ability and the sum over separate abilities that can both
+    happen in a game: Ashen Rider exiles a permanent as it enters and again
+    as it dies."""
+    scored = _by_link("Ashen Rider")
+    assert len({link.ability for _got, link in scored}) == 2
+    best = {}
+    for got, link in scored:
+        best[link.ability] = max(best.get(link.ability, 0.0), got)
+    assert _theirs("Ashen Rider", dies=False) == pytest.approx(sum(best.values()))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the modes of a spell ("Choose one —"; tiered)
+        "Prismari Charm",
+        "Fire Magic",
+        # two abilities that sacrifice the card as they are paid
+        "Scrap Compactor",
+        # two {T} abilities: one use a turn between them (CR 107.5)
+        "Nightscape Master",
+        # an Aura's two triggers that take the one creature it enchants
+        "Fatal Attraction",
+        # "enters or the creature it haunts dies", read twice by phase
+        "Orzhov Pontiff",
+    ],
+)
+def test_one_ability_or_one_choice_takes_its_best_link(name):
+    scored = _by_link(name)
+    assert len({link.ability for _got, link in scored}) == 1
+    assert _theirs(name, dies=False) == pytest.approx(max(got for got, _link in scored))
+
+
+def test_a_use_from_the_hand_is_the_alternative_to_casting():
+    """Decree of Pain is cast or cycled, not both: the better of the two."""
+    scored = _by_link("Decree of Pain")
+    hand = [got for got, link in scored if "|hand:" in link.ability]
+    cast = [got for got, link in scored if "|hand:" not in link.ability]
+    assert hand
+    assert cast
+    assert _theirs("Decree of Pain", dies=False) == pytest.approx(max(*hand, sum(cast)))
+
+
+def test_a_fight_takes_its_own_measured_share():
+    """E15 corrected (Dan's decision, 2026-11-30): a kill of no fixed size
+    is big enough 1.00 of the time (23 spells), a fight 0.83 (six)."""
+    from mtg_utils._analysis.links.impact import _big_enough
+
+    assert COMMANDER.unsized == 1.0
+    assert COMMANDER.fight == 0.83
+    links = [
+        link for link in counted_links(test_card("Prey Upon")) if link.route == "fight"
+    ]
+    assert links
+    assert _big_enough(links[0], COMMANDER) == COMMANDER.fight
+
+
+# ── the review of the measured values (2026-12-01) ───────────────────────────
+
+
+def _keys(name: str) -> set[str]:
+    """The ability keys of a card's links on other creatures than itself."""
+    return {
+        link.ability for link in counted_links(test_card(name)) if link.whose != "self"
+    }
+
+
+def test_a_walkers_loyalty_abilities_are_alternatives():
+    """CR 606.3: one loyalty ability a turn, each paid from the one loyalty:
+    Liliana of the Veil's -2 and -6 are never added, and her number is the
+    better of them."""
+    card = test_card("Liliana of the Veil")
+    assert _keys("Liliana of the Veil") == {"Liliana of the Veil|loyalty"}
+    best = max(
+        card_link_impact(card, link, COMMANDER, "theirs")
+        for link in counted_links(card)
+    )
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(best)
+
+
+def test_an_ultimate_waits_on_the_walkers_stay():
+    """A minus that costs more loyalty than the walker starts with comes after
+    the turns of plus that pay for it, and only while the walker is out
+    (``Board.survives_planeswalker``)."""
+    from mtg_utils._analysis.links.impact import _still_out, use_turns
+
+    ((turn, share),) = use_turns(
+        "activated",
+        3,
+        COMMANDER,
+        repeatable=False,
+        loyalty=-6,
+        loyalty_wait=3,
+        stays="planeswalker",
+    )
+    assert turn == 6
+    assert share == pytest.approx(
+        cast_by(6, COMMANDER) * _still_out(COMMANDER, "planeswalker", 3)
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "dies or is put into exile": one trigger phase types per destination
+        "Syr Vondam, Sunstar Exemplar",
+        # the mark and the kill of one chain (decision 8)
+        "Banewhip Punisher",
+    ],
+)
+def test_one_ability_read_twice_is_one_key(name):
+    assert len(_keys(name)) == 1
+
+
+def test_an_attack_trigger_shares_the_tap_of_its_creature():
+    """CR 508.1f: attacking taps the creature, so Radha's attack trigger and
+    her {T} mana ability are one use a turn between them."""
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    keys = {link.ability for link in card_mana_links(test_card("Radha, Heir to Keld"))}
+    assert keys == {"Radha, Heir to Keld|tap"}
+
+
+def test_a_second_copy_to_discard_counts_as_often_as_a_game_sees_one():
+    """Grandeur discards another card with the card's name (CR 903.5b: a
+    Commander or Brawl deck holds one): Skoa's grandeur link counts nothing
+    there, and in limited only in the share of games that see a second copy
+    (0.029, measured), not on every turn Skoa is out (0.42 a turn misread)."""
+    card = test_card("Skoa, Embermage")
+    (grand,) = [link for link in counted_links(card) if link.needs_copy]
+    assert card_link_impact(card, grand, COMMANDER, "theirs") == 0
+    limited = card_link_impact(card, grand, LIMITED, "theirs")
+    always = card_link_impact(
+        card, grand, replace(LIMITED, second_copy_seen=1.0), "theirs"
+    )
+    assert limited == pytest.approx(LIMITED.second_copy_seen * always)
+    assert 0 < limited < 0.05
+
+
+def test_edicts_take_a_creature_from_each_player_who_has_one():
+    """Decision 6 applied to edicts, under Dan's rule of 2026-12-01: an edict
+    its player times is cast when an opponent has a creature. "Each opponent
+    sacrifices a creature" on Fleshbag Marauder's own enters trigger takes
+    one from the opponent it is timed for and one from each other opponent
+    who has one at the pooled spread's share (1 + 2 x 0.59 in Commander); a
+    one-player edict the caster aims takes 1 (Diabolic Edict). Grave Pact's,
+    on a creature of yours dying, comes when it comes: each opponent at that
+    turn's share."""
+    fleshbag = test_card("Fleshbag Marauder")
+    link = next(link for link in counted_links(fleshbag) if link.whose != "self")
+    assert link.own_moment
+    assert timed(link, COMMANDER)
+    expected = 1 + (COMMANDER.opponents - 1) * COMMANDER.at_least("theirs", 1)
+    assert per_use(link, COMMANDER, "theirs", "creature", 3) == pytest.approx(expected)
+    assert expected == pytest.approx(2.18, abs=0.01)
+    edict = test_card("Diabolic Edict")
+    (one,) = counted_links(edict)
+    assert per_use(one, COMMANDER, "theirs") == pytest.approx(1.0)
+    assert _theirs("Diabolic Edict", dies=False) == pytest.approx(cast_by(2, COMMANDER))
+    pact = test_card("Grave Pact")
+    (each,) = counted_links(pact)
+    assert not timed(each, COMMANDER)
+    assert per_use(each, COMMANDER, "theirs", "other", 6) == pytest.approx(
+        COMMANDER.opponents * COMMANDER.at_least("theirs", 1, 6)
+    )
+
+
+def test_the_spread_is_read_by_turn_and_its_engine_tail_at_limiteds_mean():
+    """E25 item 8 by turn for limited, E24 by turn for Commander and Brawl
+    (rough), with the engine's six or more at limited's measured 7.0."""
+    assert LIMITED.at_least("theirs", 1, 2) < LIMITED.at_least("theirs", 1, 8)
+    for board in (BRAWL, COMMANDER):
+        for row in (*board.your_spread, *board.their_spread):
+            assert len(row) <= 8
+            assert len(row) < 7 or row[6] == 0.0
+
+
+def test_a_creature_that_entered_this_turn_is_read_by_the_turn_of_use():
+    """E25 item 2: at the end of the opponent's turn 0.348 of their creatures
+    entered that turn, at the end of yours 0.024. Force of Despair is an
+    instant."""
+    from mtg_utils._analysis.links.impact import _at_instant_speed
+
+    assert COMMANDER.names(("EnteredThisTurn",)) == 0.348
+    assert COMMANDER.names(("EnteredThisTurn:Yours",)) == 0.024
+    card = test_card("Force of Despair")
+    (link,) = [
+        link for link in counted_links(card) if "EnteredThisTurn" in link.narrowed
+    ]
+    assert _at_instant_speed(card, link)
+
+
+@pytest.mark.parametrize(
+    "name", ["Sulfurous Blast", "Nefarox, Overlord of Grixis", "Frontier Siege"]
+)
+def test_a_cast_timing_an_attack_alone_and_a_chosen_mode_are_ones_own(name):
+    links = [link for link in counted_links(test_card(name)) if link.conditional]
+    assert links
+    assert all(link.own_condition for link in links)
+
+
+def test_a_one_shot_its_player_times_finds_its_target():
+    """Dan's rule of 2026-12-01: a spell, the card's own enters trigger, or an
+    ability counted once is held until there is a creature to aim it at (E15
+    corrected, per cast: plain kill spells 1.04 and enters-trigger removal
+    1.07 of the number read so), on every board and any turn. Its narrowing
+    still thins it, read among boards with a creature (Plummet needs a
+    flyer)."""
+    swords = test_card("Swords to Plowshares")
+    (exile,) = counted_links(swords)
+    engineers = test_card("Arbalest Engineers")
+    (enters,) = counted_links(engineers)
+    assert enters.own_moment
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert timed(exile, board)
+        assert per_use(exile, board, "theirs") == pytest.approx(1.0)
+        assert per_use(exile, board, "theirs", turn=1) == pytest.approx(1.0)
+        assert timed(enters, board)
+        assert per_use(enters, board, "theirs", "creature", 1) == pytest.approx(
+            per_use(enters, board, "theirs", "creature")
+        )
+    # a narrowed timed kill of what a creature IS takes the measured presence
+    # (Dan's ruling of 2026-12-01): Plummet's flyer-only
+    (plummet,) = counted_links(test_card("Plummet"))
+    assert per_use(plummet, LIMITED, "theirs") == pytest.approx(
+        dict(LIMITED.presence)["WithKeyword:Flying"]
+    )
+
+
+def test_a_loyalty_minus_is_timed():
+    """A minus is used once (CR 606.3, counted once a game), so Liliana of
+    the Veil's -2 ("target player sacrifices a creature") is aimed at an
+    opponent with a creature."""
+    lili = test_card("Liliana of the Veil")
+    minus = next(link for link in counted_links(lili) if link.loyalty == -2)
+    assert timed(minus, COMMANDER)
+    assert per_use(minus, COMMANDER, "theirs") == pytest.approx(1.0)
+
+
+def test_the_wipe_row_reads_a_trigger_on_the_turns_it_goes_off():
+    """Grave Pact's "each other player sacrifices a creature" goes off from
+    its cast turn on, on boards fuller than every turn pooled: the wipe row
+    reads it there (``card_per_use``)."""
+    from mtg_utils._analysis.links.impact import card_per_use
+
+    pact = test_card("Grave Pact")
+    (each,) = counted_links(pact)
+    assert per_use(each, COMMANDER, "theirs") < COMMANDER.wipe_line
+    assert card_per_use(pact, each, COMMANDER, "theirs") >= COMMANDER.wipe_line
+
+
+def test_a_timed_sweep_is_cast_into_the_board_its_player_waits_for():
+    """Rule C (Dan's decision of 2026-11-30): a sweep is cast the measured
+    delay after the turn it can first be (``cast_board.py``: 2.79 turns in
+    limited, carried unscaled to Brawl and Commander), takes that turn's
+    mean times the same-turn timing (1.233), each opponent's board alike,
+    and counts in the games that reach that turn; the turn is read as it
+    falls, board and reach alike, never rounded (the fourth review)."""
+    from mtg_utils._analysis.links.impact import card_per_use, reach_at
+
+    card = test_card("Pyroclasm")
+    (sweep,) = counted_links(card)
+    assert timed(sweep, LIMITED)
+    for board in (LIMITED, BRAWL, COMMANDER):
+        turn = 2 + board.timed_sweep_delay
+        expected = (
+            board.players("theirs")
+            * board.timed_sweep
+            * board.mean_on("theirs", turn)
+            * board.killable(2)
+        )
+        assert card_per_use(card, sweep, board, "theirs") == pytest.approx(expected)
+        assert uses(sweep, 2, board) == pytest.approx(reach_at(turn, board))
+        assert reach_at(turn, board) < cast_by(2, board)
+
+
+def test_a_sweep_cast_turn_reads_the_cost_that_sweeps():
+    """The fourth review: rule C's first turn is the card's cost feature read
+    by structure. Blasphemous Act costs {1} less per creature on the
+    battlefield (``read_self_discount``): castable once the board's creatures
+    bring it within your lands, never under its one {R} (CR 601.2f); Martial
+    Coup sweeps only with X 5 or more (``x_needed``), its caster's choice and
+    no condition; Fire Magic's tiers each cost their own (every mode sweeps,
+    so no mode share); a convoke or miracle card takes the measured mean."""
+    from mtg_utils._analysis.links.cast_turn import sweep_cast_turn
+
+    def sweep_of(name: str):
+        return max(
+            (lk for lk in counted_links(test_card(name)) if lk.reach == "all"),
+            key=lambda lk: lk.amount or 0,
+        )
+
+    act = test_card("Blasphemous Act")
+    turn, why = sweep_cast_turn(act, sweep_of("Blasphemous Act"), COMMANDER)
+    assert why.startswith("a discount")
+    assert turn - COMMANDER.timed_sweep_delay < 9
+    assert COMMANDER.your_lands[int(turn - COMMANDER.timed_sweep_delay)] >= 1
+
+    coup = sweep_of("Martial Coup")
+    assert coup.x_needed == 5
+    assert not coup.conditional
+    turn, _ = sweep_cast_turn(test_card("Martial Coup"), coup, COMMANDER)
+    assert turn == pytest.approx(2 + 5 + COMMANDER.timed_sweep_delay)
+
+    fire = sweep_of("Fire Magic")
+    assert fire.modal
+    assert fire.every_mode_sweeps
+    turn, why = sweep_cast_turn(test_card("Fire Magic"), fire, LIMITED)
+    assert why == "its tier's cost"
+    assert turn == pytest.approx(1 + 5 + LIMITED.timed_sweep_delay)
+
+    # a tiered spell's sweeping tier at its own cost (Cloud's Limit Break's
+    # third tier, {3}{W}: the fifth review)
+    limit = sweep_of("Cloud's Limit Break")
+    turn, why = sweep_cast_turn(test_card("Cloud's Limit Break"), limit, COMMANDER)
+    assert why == "its tier's cost"
+    assert turn == pytest.approx(2 + 4 + COMMANDER.timed_sweep_delay)
+
+
+def test_a_miracle_sweep_is_cast_as_drawn_never_above_its_hard_cast():
+    """Terminus by miracle (CR 702.94a) is cast as it is drawn, not held:
+    an untimed sweep at its miracle cost, never above its hard cast (the
+    fifth review)."""
+    from mtg_utils._analysis.links.impact import card_link_impact, link_impact, stays_as
+
+    card = test_card("Terminus")
+    (sweep,) = [lk for lk in counted_links(card) if lk.reach == "all"]
+    hard = link_impact(
+        sweep,
+        6,
+        COMMANDER,
+        "theirs",
+        stays_as(card),
+        cast_turn=6 + COMMANDER.timed_sweep_delay,
+    )
+    untimed = link_impact(
+        replace(sweep, delivery="triggered:drawn", own_moment=False),
+        1,
+        COMMANDER,
+        "theirs",
+        stays_as(card),
+    )
+    assert card_link_impact(card, sweep, COMMANDER, "theirs") == pytest.approx(
+        min(hard, untimed)
+    )
+
+
+def test_a_sweep_bound_its_player_picks_is_read():
+    """The fourth review: "Destroy the rest" after choosing up to one
+    creature (Duneblast: ``Not:chosen``) and a power bound its player picks
+    (Expel the Interlopers' chosen number: ``Power:GE:chosen``) are timed
+    sweeps; a lower bound picked at its least names every creature with power
+    above 0 (stated: the player's own are not weighed)."""
+    from mtg_utils._analysis.links.impact import _timed_sweep
+
+    (dune,) = [lk for lk in counted_links(test_card("Duneblast")) if lk.reach == "all"]
+    assert dune.narrowed == ("Not:chosen",)
+    assert _timed_sweep(dune, COMMANDER)
+    (expel,) = [
+        lk
+        for lk in counted_links(test_card("Expel the Interlopers"))
+        if lk.reach == "all"
+    ]
+    assert expel.narrowed == ("Power:GE:chosen",)
+    assert _timed_sweep(expel, COMMANDER)
+    assert LIMITED.names(expel.narrowed) == pytest.approx(1 - LIMITED.power_at_most[0])
+    # "greater than that creature's power" (Fell the Mighty): above the least
+    # power among the creatures in play, n of them the board's mean
+    (fell,) = [
+        lk for lk in counted_links(test_card("Fell the Mighty")) if lk.reach == "all"
+    ]
+    assert fell.narrowed == ("Power:GT:target",)
+    n = max(1, round(LIMITED.creatures_on("any")))
+    table = LIMITED.power_at_most
+    least0 = 1 - (1 - table[0]) ** n
+    assert LIMITED.names(fell.narrowed) < 1 - table[0]
+    assert LIMITED.names(fell.narrowed) > least0 * (1 - table[0])
+
+
+def test_an_x_paid_in_mana_is_the_mana_of_the_cast_turn_less_the_rest():
+    """The fifth review: Wrath of the Skies' "mana value less than or equal
+    to the amount paid", its energy bought with X, is the mana you have on
+    the cast turn less the rest of its cost."""
+    import math
+
+    from mtg_utils._analysis.links.cast_turn import sweep_cast_turn
+    from mtg_utils._analysis.links.impact import with_x
+
+    card = test_card("Wrath of the Skies")
+    (sweep,) = [lk for lk in counted_links(card) if lk.reach == "all"]
+    assert all(t.endswith(":X") for t in sweep.narrowed)
+    turn = sweep_cast_turn(card, sweep, COMMANDER)[0]
+    low = math.floor(turn)
+    have = COMMANDER.your_mana[low] * (1 - (turn - low)) + COMMANDER.your_mana[
+        low + 1
+    ] * (turn - low)
+    read = with_x(card, sweep, COMMANDER, turn)
+    assert read.narrowed[0].endswith(f":{math.floor(have - card['cmc'])}")
+
+
+def test_an_untap_cost_and_a_crewed_vehicles_attack_wait_out_sickness():
+    """CR 107.6: a creature's ability with {Q} in its cost waits as {T} does
+    (Order of Whiteclay); a Vehicle crewed is an artifact creature (CR
+    301.7, 702.122a), so its trigger on its own attack waits (Goliath
+    Truck)."""
+    from mtg_utils._analysis.links.deaths import summoning_sick
+    from mtg_utils._card_ir.trees import trees_for
+
+    for name in ("Order of Whiteclay", "Goliath Truck"):
+        trees = trees_for(test_card(name))
+        assert any(summoning_sick(t, u) for t in trees for u in t.units), name
+
+
+def test_a_sweep_sized_by_an_unread_count_is_a_measured_share_of_a_full_sweep():
+    """The fifth review: -X/-X to each other creature, X the cards exiled
+    (Specter of Mortality), or damage counted off energy paid (Territorial
+    Aetherkite) is a sweep at the measured share of a plain full sweep
+    (``counted_sweeps_measure.py``: 0.817), and a wipe where it reaches the
+    line; a count the text gives a floor (Essence Pulse's "You gain 2 life",
+    -X/-X at least -2/-2) or the board carries (Nibelheim Aflame's creature's
+    power: your greatest) is read at it."""
+    from mtg_utils._analysis.links.impact import _timed_sweep
+    from mtg_utils._analysis.links.labels import sweeps_for_a_row
+
+    for name in ("Specter of Mortality", "Territorial Aetherkite"):
+        card = test_card(name)
+        (sweep,) = [lk for lk in counted_links(card) if lk.reach == "all"]
+        assert sweep.counted_amount, name
+        assert _timed_sweep(sweep, COMMANDER), name
+        full = replace(sweep, counted_amount=False, chosen_amount=True)
+        assert per_use(sweep, COMMANDER, "theirs") == pytest.approx(
+            COMMANDER.counted_sweep_share * per_use(full, COMMANDER, "theirs")
+        ), name
+        assert sweeps_for_a_row(card, COMMANDER), name
+    (pulse,) = [
+        lk for lk in counted_links(test_card("Essence Pulse")) if lk.reach == "all"
+    ]
+    assert pulse.counts == "floor:2"
+    (aflame,) = [
+        lk for lk in counted_links(test_card("Nibelheim Aflame")) if lk.reach == "all"
+    ]
+    assert aflame.counts == "power:yours"
+
+
+def test_a_modal_sweep_takes_its_mode_share():
+    """A modal spell with a sweep mode is a timed sweep on the measured share
+    of casts that take that mode (``modal_sweeps.py``: 0.747), and the card
+    takes the best of its modes (Seeker's Folly)."""
+    from mtg_utils._analysis.links.impact import _timed_sweep
+
+    sweep = next(
+        lk for lk in counted_links(test_card("Seeker's Folly")) if lk.reach == "all"
+    )
+    assert sweep.modal
+    assert _timed_sweep(sweep, LIMITED)
+    from dataclasses import replace
+
+    plain = replace(sweep, modal=False)
+    assert per_use(sweep, LIMITED, "theirs") == pytest.approx(
+        per_use(plain, LIMITED, "theirs") * LIMITED.modal_sweep_share
+    )
+
+
+def test_a_narrowed_timed_kill_takes_its_kinds_measured_figure():
+    """Dan's rulings of 2026-11-30 ("Measured by kind", M7) and 2026-12-01
+    ("Measured presence for identity kinds"): a narrowed timed kill takes
+    its kind's own per-game figure (at most 1: Smother's mana value 3 or
+    less); a narrowing about what a creature IS the measured presence p of a
+    matching opposing creature over any creature (flyer-only, a Wall,
+    legendary, Deathmark's "green or white" as the or); a size bound the
+    curve ``1 - (1 - s)^k`` (k fitted); with several opponents each
+    ``1 - (1 - x)^opponents``; several narrowings the smaller; a kill only
+    of a creature in combat keeps main's reading (Divine Verdict)."""
+    import math
+
+    (plummet,) = counted_links(test_card("Plummet"))
+    (strike,) = counted_links(test_card("Gallant Strike"))
+    (smother,) = counted_links(test_card("Smother"))
+    figures = dict(LIMITED.timed_named)
+    presence = dict(LIMITED.presence)
+    assert "WithKeyword:Flying" not in figures
+    assert per_use(smother, LIMITED, "theirs") == pytest.approx(1.0)
+    assert per_use(strike, LIMITED, "theirs") == pytest.approx(figures["Toughness:GE"])
+    for token in (
+        "WithKeyword:Flying",
+        "Subtype:Wall",
+        "HasSupertype:Legendary",
+        "Either:HasColor:Green|HasColor:White",
+    ):
+        assert LIMITED.narrowing_basis((token,)) == (
+            pytest.approx(presence[token]),
+            "presence",
+        ), token
+        assert COMMANDER.timed_names((token,))[0] == pytest.approx(
+            1 - (1 - presence[token]) ** COMMANDER.opponents
+        ), token
+    assert LIMITED.narrowing_basis(("Toughness:LE:2",))[1] == "curve"
+    assert LIMITED.timed_names(("WithKeyword:Flying", "Toughness:GE:4"))[0] == (
+        pytest.approx(min(presence["WithKeyword:Flying"], figures["Toughness:GE"]))
+    )
+    assert LIMITED.timed_names(("BlockingSource",)) == (None, 1.0)
+    (verdict,) = counted_links(test_card("Divine Verdict"))
+    there = COMMANDER.creatures_on("theirs") * COMMANDER.names(verdict.narrowed)
+    assert per_use(verdict, COMMANDER, "theirs") == pytest.approx(
+        min(1 - math.exp(-there), there)
+    )
+    _ = plummet
+
+
+def test_a_bite_is_a_plain_kill_and_a_fight_its_measured_share():
+    """Per game in which it could be cast (Dan's decision of 2026-11-30,
+    ``per_game_casts.py``): a bite removes as a plain kill (0.993 of one), a
+    fight 0.867 of one, once whatever the opponents."""
+    (bite,) = counted_links(test_card("Bite Down"))
+    assert bite.bite
+    (fight,) = counted_links(test_card("Prey Upon"))
+    assert fight.route == "fight"
+    (swords,) = counted_links(test_card("Swords to Plowshares"))
+    for board in (LIMITED, COMMANDER):
+        plain = per_use(swords, board, "theirs")
+        assert per_use(bite, board, "theirs") == pytest.approx(plain)
+        assert per_use(fight, board, "theirs") == pytest.approx(
+            board.timed_fight * plain
+        )
+
+
+def test_a_supply_capped_use_comes_once_the_supply_has_built_up():
+    """Grim Lavamancer's two cards from your graveyard a use cap its uses:
+    they fall where the graveyard has filled (limited's measured flow by
+    turn), not from turn 1 pro rata."""
+    card = test_card("Grim Lavamancer")
+    _value, link = impact(card, LIMITED, "theirs")
+    assert link is not None
+    from mtg_utils._analysis.links.impact import stays_as, uses_by_turn
+
+    count, by_turn = uses_by_turn(link, 1, LIMITED, "theirs", stays_as(card))
+    first = dict(by_turn).get(1, 0.0)
+    assert first < 0.1 * count
+    assert sum(used for _turn, used in by_turn) == pytest.approx(count)
+
+
+def test_the_two_player_line_is_a_fifth_of_a_plain_kill():
+    """With a plain kill timed at 1.00 on every board, the two-player boards'
+    line is 0.20 of one (the line fitted to limited's measured counts);
+    Commander's half (Dan's decision, 2026-12-01)."""
+    from mtg_utils._analysis.links.impact import plain_kill
+
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert plain_kill(board) == pytest.approx(1.0, abs=0.01)
+    assert LIMITED.removal_line == pytest.approx(0.2)
+    assert BRAWL.removal_line == pytest.approx(0.2)
+    assert COMMANDER.removal_line == pytest.approx(0.5)
+
+
+def test_a_use_counted_once_on_no_known_turn_reads_every_turn_pooled():
+    """Satyr Firedancer's trigger on your spell's damage is counted once (the
+    conservative rule: an event it has no rate for); it could come on any
+    turn the card is out, so its one use reads every turn pooled, not the
+    card's first turn out. A Saga's chapter III reads the board two of your
+    turns after the Saga enters (CR 714.3c), a turn its facts fix."""
+    from mtg_utils._analysis.links.impact import (
+        card_per_use,
+        stays_as,
+        uses_by_turn,
+    )
+
+    satyr = test_card("Satyr Firedancer")
+    _value, link = impact(satyr, COMMANDER, "theirs")
+    assert link is not None
+    assert not timed(link, COMMANDER)
+    assert card_per_use(satyr, link, COMMANDER, "theirs") == pytest.approx(
+        per_use(link, COMMANDER, "theirs", stays_as(satyr))
+    )
+    saga = test_card("Fall of Gil-galad")
+    (chapter,) = [lk for lk in counted_links(saga) if lk.chapter == 3]
+    _count, by_turn = uses_by_turn(chapter, 3, COMMANDER, "theirs")
+    assert [turn for turn, _used in by_turn] == [5]
+
+
+def test_an_end_step_sacrifice_of_that_player_takes_one_player_each_turn():
+    """Archfiend of Depravity: "At the beginning of each opponent's end step,
+    that player chooses up to two creatures they control, then sacrifices
+    the rest": one use on each opponent's end step takes that opponent's
+    creatures past two, not every opponent's at once (phase's
+    ``TriggeringPlayer``, ``DeathLink.active_player``)."""
+    (link,) = counted_links(test_card("Archfiend of Depravity"))
+    assert link.active_player
+    assert not link.each_player
+    assert per_use(link, COMMANDER, "theirs") == pytest.approx(
+        COMMANDER.past_kept("theirs", 2)
+    )
+
+
+def test_an_edict_of_the_greatest_names_one_of_each_players():
+    """ "Each opponent sacrifices a creature with the greatest power among
+    creatures that player controls" (Crackling Doom): each player's greatest
+    is one of theirs whenever they have a creature, so it takes as
+    "each opponent sacrifices a creature" does (Fleshbag Marauder)."""
+    doom = test_card("Crackling Doom")
+    (edict,) = [lk for lk in counted_links(doom) if lk.route == "sacrifice"]
+    fleshbag = test_card("Fleshbag Marauder")
+    each = next(lk for lk in counted_links(fleshbag) if lk.whose != "self")
+    assert per_use(edict, COMMANDER, "theirs") == pytest.approx(
+        per_use(each, COMMANDER, "theirs")
+    )
+
+
+def test_a_trigger_with_no_rate_counts_under_its_cards_main_effect():
+    """Kozilek's Return's graveyard trigger (an Eldrazi cast the board has no
+    rate for) is an alternative to its main effect, counted once at the
+    stated ``event_rate`` and never above that main effect."""
+    card = test_card("Kozilek's Return")
+    links = counted_links(card)
+    spell = next(lk for lk in links if lk.delivery == "spell")
+    value, _best = impact(card, COMMANDER, "theirs")
+    assert value == pytest.approx(card_link_impact(card, spell, COMMANDER, "theirs"))
+
+
+def test_a_sweep_of_every_permanent_is_no_measured_creature_sweep():
+    """Eye of Singularity's enters trigger reads as "destroy all permanents"
+    (phase drops "with the same name as another permanent"): no sweep of
+    creatures the cast board was measured for, so no timed board."""
+    from mtg_utils._analysis.links.impact import _timed_sweep
+
+    eye = test_card("Eye of Singularity")
+    enters = next(lk for lk in counted_links(eye) if lk.own_moment)
+    assert "Permanent" in enters.types
+    assert not _timed_sweep(enters, COMMANDER)
+
+
+def test_the_legend_rule_takes_only_a_legendary_copy():
+    """CR 704.5j: City of Death's copies of a token you control die to the
+    legend rule only where that token is legendary."""
+    city = test_card("City of Death")
+    legend = [lk for lk in counted_links(city) if lk.route == "legend"]
+    assert legend
+    assert all("HasSupertype:Legendary" in lk.narrowed for lk in legend)
+
+
+def test_uses_that_share_a_tap_or_your_mana_are_alternatives():
+    """Lavamancer's Skill's two granted {T} abilities share the creature's
+    tap (CR 107.5); Scourge of Kher Ridges' two mana abilities share your
+    mana; Festering Evil's sacrifice ends the stay its upkeep trigger repeats
+    over: the best of each, not the sum."""
+    for name in ("Lavamancer's Skill", "Scourge of Kher Ridges", "Festering Evil"):
+        card = test_card(name)
+        best = max(
+            card_link_impact(card, lk, COMMANDER, "theirs")
+            for lk in counted_links(card)
+        )
+        assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(best), name
+
+
+def test_the_players_own_moments_are_timed():
+    """Exploit's "when ~ exploits" (CR 702.110b), a "when you cycle this
+    card" trigger (CR 702.29c) and a permanent spell's own resolution (an
+    escape's "when it enters this way") each come when the player picks."""
+    for name in ("Sidisi's Faithful", "Gempalm Incinerator", "Pharika's Spawn"):
+        card = test_card(name)
+        assert any(
+            timed(lk, COMMANDER) for lk in counted_links(card) if lk.whose != "self"
+        ), name
+
+
+def test_the_timed_sweep_is_read_only_inside_its_measured_population():
+    """The cast board was measured on creature sweeps of the whole board,
+    every narrowing read, a fixed or chosen amount, one face (a modal spell's
+    sweep mode at its measured share): "with the same name" (Bile Blight) and
+    an omen's face (Exude Toxin) are outside it; "all creatures and Spacecraft" (Beyond the Quiet)
+    and a chosen X (Toxic Deluge) inside."""
+    from mtg_utils._analysis.links.impact import _timed_sweep
+
+    def sweep(name):
+        return next(lk for lk in counted_links(test_card(name)) if lk.reach == "all")
+
+    for name in (
+        "Bile Blight",
+        "Scavenger Regent // Exude Toxin",
+    ):
+        assert not _timed_sweep(sweep(name), COMMANDER), name
+    for name in ("Beyond the Quiet", "Toxic Deluge", "Wrath of God"):
+        assert _timed_sweep(sweep(name), COMMANDER), name
+
+
+def test_the_players_own_cast_triggers_are_timed_and_a_back_face_is_not():
+    """Heroic's "whenever you cast a spell that targets ~" (Agent of the
+    Fates) and mutate's "whenever this creature mutates" (CR 702.140d:
+    Chittering Harvester) are the controller's own moments; a chapter on the
+    back face of a card that transforms (CR 712.2: Sheoldred // The True
+    Scriptures) is reached only when it transforms, at the stated rate."""
+    for name in ("Agent of the Fates", "Chittering Harvester"):
+        assert any(timed(lk, COMMANDER) for lk in counted_links(test_card(name))), name
+    back = [
+        lk
+        for lk in counted_links(test_card("Sheoldred // The True Scriptures"))
+        if lk.back_face
+    ]
+    assert back
+    assert not any(lk.own_moment for lk in back)
+    for lk in back:
+        assert uses(lk, 5, COMMANDER) <= COMMANDER.event_rate + 1e-9
+
+
+def test_a_then_sentence_is_not_under_the_first_sentences_condition():
+    """Wolf Strike: "gets +2/+0 until end of turn if it's night. Then it
+    deals damage equal to its power": the bite happens either way."""
+    for name in ("Wolf Strike", "Burrog Barrage"):
+        (bite,) = counted_links(test_card(name))
+        assert not bite.conditional, name
+
+
+def test_a_counter_and_the_kill_that_needs_it_count_once():
+    """Banewhip Punisher's enters -1/-1 counter and its sacrifice that
+    destroys a creature with a -1/-1 counter are one creature at most: the
+    counter that kills an X/1 is the one the sacrifice needs."""
+    card = test_card("Banewhip Punisher")
+    best = max(
+        card_link_impact(card, lk, COMMANDER, "theirs") for lk in counted_links(card)
+    )
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(best)
+
+
+def test_a_graveyard_trigger_is_no_wipe_of_its_own():
+    """Ugin's Binding's graveyard trigger has no rate and its total is capped
+    at the main effect: it puts the card in no wipe row."""
+    from mtg_utils._analysis.links.labels import sweeps_for_a_row
+
+    assert not sweeps_for_a_row(test_card("Ugin's Binding"), COMMANDER)
+
+
+def test_conditions_hold_on_their_measured_shares():
+    """Measured (``cond_kinds.py``, Dan's decision of 2026-11-30): a condition
+    its controller meets holds on 0.86 of casts (Gorehorn Raider's raid),
+    another's on 0.67 (Agrus Kos, Spirit of Justice's "if it's suspected"),
+    thinly measured; the stated 0.9 and 0.5 are gone."""
+    from dataclasses import replace
+
+    assert (LIMITED.own_conditional, LIMITED.conditional) == (0.86, 0.67)
+    neutral = replace(LIMITED, own_conditional=1.0, conditional=1.0)
+    for name, share in (
+        ("Gorehorn Raider", 0.86),
+        ("Agrus Kos, Spirit of Justice", 0.67),
+    ):
+        link = next(lk for lk in counted_links(test_card(name)) if lk.conditional)
+        assert per_use(link, LIMITED, "theirs") == pytest.approx(
+            share * per_use(link, neutral, "theirs")
+        ), name
+
+
+def test_an_each_opponent_edict_is_a_wipe_only_with_more_than_one_opponent():
+    """Dan's decision of 2026-11-30: with one opponent "each opponent
+    sacrifices a creature" is removal and no board wipe; with three it is a
+    wipe where it reaches the line (Fleshbag Marauder's 2.18)."""
+    from mtg_utils._analysis.links.labels import sweeps_for_a_row
+
+    card = test_card("Fleshbag Marauder")
+    assert sweeps_for_a_row(card, COMMANDER)
+    assert not sweeps_for_a_row(card, BRAWL)
+    assert not sweeps_for_a_row(card, LIMITED)
+    # only a fixed, read count: "sacrifices X creatures" (Death Cloud) and
+    # "a third of the creatures they control" (Pox) stay wipes (the fourth
+    # review)
+    for name in ("Death Cloud", "Pox"):
+        assert sweeps_for_a_row(test_card(name), BRAWL), name
+
+
+def test_a_creature_tap_ability_waits_out_summoning_sickness():
+    """CR 302.6: a creature's activated ability with {T} in its cost can't be
+    activated until the creature has been yours since your turn began, so
+    Royal Assassin's first use is the turn after its cast; haste lifts it
+    (CR 702.10c: Cunning Sparkmage); a noncreature permanent's {T} ability
+    does not wait (Rod of Ruin). The one read is ``deaths.summoning_sick``,
+    the wait ``impact.use_turns``' own, for both numbers."""
+    from mtg_utils._analysis.links.impact import cast_value, stays_as, uses_by_turn
+
+    def first_turn(name: str) -> tuple[bool, float]:
+        card = test_card(name)
+        (link,) = counted_links(card)
+        _count, by_turn = uses_by_turn(
+            link, cast_value(card, link), LIMITED, "theirs", stays_as(card)
+        )
+        unsick = replace(link, sick=False)
+        _count, plain = uses_by_turn(
+            unsick, cast_value(card, link), LIMITED, "theirs", stays_as(card)
+        )
+        return link.sick, by_turn[0][0] - plain[0][0]
+
+    assert first_turn("Royal Assassin") == (True, 1)
+    assert first_turn("Cunning Sparkmage") == (False, 0)
+    assert first_turn("Rod of Ruin") == (False, 0)
+
+
+def test_the_sixth_reviews_reads_of_counts_and_conditions():
+    """The sixth review: a count its player picks is the greatest unless the
+    pick gives the creature up (Corpse Explosion's exiled creature card: your
+    greatest power; Fling's sacrifice: a creature's mean); "X target
+    Mountains ... damage equal to the number put into a graveyard this way"
+    is the X paid in mana, on another's condition (Volcanic Eruption); a
+    delayed sweep sized by a later event is no sweep on cast (Arcbond); an
+    own condition that gives up a creature takes its measured share
+    (Heart-Piercer Manticore: ``sacrifice_conditional``); "dealt damage to
+    you this turn" is a combat narrowing (Reciprocate: main's reading)."""
+    from mtg_utils._analysis.links.impact import _chance, _timed_sweep, with_x
+
+    def link_of(name, reach):
+        return next(lk for lk in counted_links(test_card(name)) if lk.reach == reach)
+
+    assert link_of("Corpse Explosion", "all").counts == "power:yours"
+    assert link_of("Fling", "one").counts == "power:mean"
+    eruption = link_of("Volcanic Eruption", "all")
+    assert eruption.counts == "x-targets"
+    read = with_x(test_card("Volcanic Eruption"), eruption, COMMANDER, 7.0)
+    assert read.conditional
+    assert not read.own_condition
+    assert read.count_size > 0
+    assert not _timed_sweep(link_of("Arcbond", "all"), COMMANDER)
+    manticore = next(
+        lk
+        for lk in counted_links(test_card("Heart-Piercer Manticore"))
+        if lk.route == "damage"
+    )
+    assert manticore.gives_up
+    assert _chance(manticore, COMMANDER) == pytest.approx(
+        COMMANDER.sacrifice_conditional
+    )
+    (recip,) = [
+        lk for lk in counted_links(test_card("Reciprocate")) if lk.reach == "one"
+    ]
+    assert COMMANDER.timed_names(recip.narrowed) == (None, 1.0)

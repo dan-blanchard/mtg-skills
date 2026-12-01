@@ -534,7 +534,9 @@ def test_on_a_measured_board_the_wipe_row_counts_a_sweep_of_two_or_more():
     opponents' creatures. A wipe, a one-sided one, an overloaded spell and
     "each opponent sacrifices a creature" do; flyers only, one creature type
     and a single edict do not. A sweep of permanents that are no creatures
-    counts by the label alone."""
+    counts by the label alone. (Plaguecrafter's enters trigger is timed for
+    an opponent with a creature, and each other opponent has one at the
+    measured share: 2.18 in Commander, Dan's rule of 2026-12-01.)"""
     from mtg_utils._analysis.links.impact import COMMANDER
     from mtg_utils._analysis.roles import is_board_wipe
     from mtg_utils.testkit import test_card

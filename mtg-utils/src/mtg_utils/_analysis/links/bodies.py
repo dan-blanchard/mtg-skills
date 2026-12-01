@@ -55,6 +55,14 @@ class BodyLink:
     step: str = ""
     turns: str = ""
     landfall: bool = False
+    #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
+    #: dying or leaving, at the measured rate.
+    rate_event: str = ""
+    #: Whether a use waits out summoning sickness (``deaths.summoning_sick``).
+    sick: bool = False
+    #: Which measured use rate an activated ability takes
+    #: (``deaths.ability_use_kind``).
+    use_kind: str = ""
 
 
 @card_read("body_links")
@@ -95,6 +103,9 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         step=str(event.get("step", "")),
                         turns=str(event.get("turns", "")),
                         landfall=bool(event.get("landfall", False)),
+                        rate_event=str(event.get("rate_event", "")),
+                        sick=bool(event.get("sick", False)),
+                        use_kind=str(event.get("use_kind", "")),
                     )
                 )
     return tuple(out)

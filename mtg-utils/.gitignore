@@ -7,3 +7,5 @@ build/
 .ruff_cache/
 *.json
 .cache/
+!src/mtg_utils/data/narrowing_presence.json
+!src/mtg_utils/data/arrival.json

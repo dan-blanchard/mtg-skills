@@ -32,11 +32,13 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
+    ability_key,
     card_blockers,
     cost_spends,
     counter_uses,
     creatures_sacrificed,
     delivery_blockers,
+    discards_its_namesake,
     event_facts,
     host_side,
     plain_creatures,
@@ -54,6 +56,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     activation_restriction_conditions,
     drawing_players,
+    effect_condition_owned,
     effect_conditional,
     effect_owner_player_scope,
     enters_tapped_itself,
@@ -606,6 +609,10 @@ class ManaLink:
     #: ability, or an "Activate only if" (CR 602.1b: text that "may restrict
     #: when a player can activate the ability").
     conditional: bool = False
+    #: Whether every condition gating it is its controller's own to meet
+    #: (``reads.effect_condition_owned``; ``deaths.DeathLink.own_condition``):
+    #: priced at ``Board.own_conditional``, any other at ``Board.conditional``.
+    own_condition: bool = False
     #: For a ``land`` (and a Lander): the zone the land comes from (``Library``,
     #: ``Hand``, ``Graveyard``, ``Exile``; ``""`` unknown).
     from_zone: str = ""
@@ -623,6 +630,9 @@ class ManaLink:
     #: "can't be activated unless the creature has been under its controller's
     #: control continuously since their most recent turn began".
     creature: bool = False
+    #: Whether the card has haste (``deaths.has_haste``, CR 702.10c): its {T}
+    #: abilities and attacks do not wait out summoning sickness.
+    haste: bool = False
     #: For a counted amount, what it counts where a board carries it:
     #: ``creatures`` for the creatures you control with nothing narrower named
     #: ("Add {G} for each creature you control" — Gaea's Cradle), else ``""``
@@ -744,6 +754,11 @@ class ManaLink:
     #: this creature attacks"), not for any attack ("Whenever a player
     #: attacks" — Avatar Roku, Firebender).
     own_attack: bool = False
+    #: ``deaths.DeathLink.ability``: which ability of the card it comes from.
+    ability: str = ""
+    #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
+    #: dying or leaving, at the measured rate.
+    rate_event: str = ""
     #: Whether its cost discards another card with the card's own name
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
@@ -888,10 +903,21 @@ def _mana_link(
         verb="Mana",
         conditional=effect_conditional(root, node)
         or (way.ability is not None and _gated(way.ability)),
+        own_condition=effect_condition_owned(root, node)
+        and not (way.ability is not None and _gated(way.ability)),
         land_source=tree.is_type("Land"),
         creature=tree.is_type("Creature"),
-        counts=_counts(getattr(getattr(node, "produced", None), "count", None)),
+        counts=_produced_counts(getattr(node, "produced", None)),
     )
+
+
+def _produced_counts(produced: object) -> str:
+    """:func:`_counts` of a ``Mana`` effect's produced amount, and the colours
+    among your permanents ("For each color among permanents you control, add
+    one mana of that color" — Bloom Tender: ``colours``)."""
+    if tag_of(produced) == "DistinctColorsAmongPermanents":
+        return "colours"
+    return _counts(getattr(produced, "count", None))
 
 
 #: The card types a count of opponents' permanents reads off the board
@@ -913,11 +939,17 @@ def _counts(count: object) -> str:
     on the battlefield" — Priest of Titania). Dan's decisions, 2026-11-30:
     "Measure what can be; half your creatures for a tribe"."""
     qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
+    other = _board_count(qty)
+    if other:
+        return other
     if tag_of(qty) != "ObjectCount":
         return ""
     filt = getattr(qty, "filter", None)
     if filter_controller(filt) == "You" and plain_creatures(filt):
         return "creatures"
+    lands = _your_lands(filt)
+    if lands:
+        return lands
     arms = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
     types: set[str] = set()
     for arm in arms:
@@ -945,6 +977,79 @@ def _counts(count: object) -> str:
         and all(w in subtypes or w == "Creature" for w in words)
     ):
         return "tribe"
+    return ""
+
+
+def _board_count(qty: object) -> str:
+    """A count the board carries by turn other than an object count (Dan's
+    decision, 2026-11-30: "counts the board did not carry"): the cards in an
+    opponent's hand (``their_hand``: "Add {R} for each card in target
+    opponent's hand" — Jeska's Will), the greatest power among your
+    creatures or among all creatures (``power:yours`` / ``power:all``:
+    Selvala, Heart of the Wilds), your devotion to a colour (``devotion``:
+    Nykthos, Shrine to Nyx; a stated proxy, ``impact.Board.devotion``); the
+    basic land types among your lands (domain) and the colours of mana spent
+    to cast the card (converge) as ``colours``, the colours among your
+    permanents (stated: the deck's colours, else the card's)."""
+    tag = tag_of(qty)
+    if tag == "TargetZoneCardCount" and getattr(qty, "zone", None) == "Hand":
+        return "their_hand"
+    if tag == "Devotion":
+        return "devotion"
+    if tag == "BasicLandTypeCount" and getattr(qty, "controller", None) in (
+        None,
+        "You",
+    ):
+        # domain: the basic land types among your lands (Planar Despair),
+        # read as the colours among your permanents (stated)
+        return "colours"
+    if (
+        tag == "ManaSpentToCast"
+        and tag_of(getattr(qty, "metric", None)) == "DistinctColors"
+    ):
+        # converge: the colours of mana spent to cast it (Radiant Flames),
+        # read as the colours among your permanents (stated)
+        return "colours"
+    if (
+        tag == "PropertyAggregate"
+        and getattr(qty, "function", None) == "Max"
+        and getattr(qty, "property", None) == "Power"
+    ):
+        filt = getattr(getattr(qty, "source", None), "filter", None)
+        if tag_of(filt) == "Typed" and not list_field(filt, "properties"):
+            words = list_field(filt, "type_filters")
+            if all(w == "Creature" for w in words):
+                whose = filter_controller(filt)
+                return {"You": "power:yours", None: "power:all"}.get(whose, "")
+    return ""
+
+
+#: The basic land types (CR 205.3i), the lands a count of one of them reads
+#: off the board by the colour's share of the deck.
+_BASIC_TYPES: frozenset[str] = frozenset(
+    {"plains", "island", "swamp", "mountain", "forest"}
+)
+
+
+def _your_lands(filt: object) -> str:
+    """A count of your lands (``lands``) or of your lands of one basic land
+    type ("for each Swamp you control" — Cabal Coffers: ``basic:Swamp``)."""
+    if tag_of(filt) != "Typed" or filter_controller(filt) != "You":
+        return ""
+    if list_field(filt, "properties"):
+        return ""
+    words = list_field(filt, "type_filters")
+    if words == ["Land"]:
+        return "lands"
+    basics = [
+        w
+        for w in words
+        if isinstance(w, MirrorVariant)
+        and w.key == "Subtype"
+        and str(w.inner).lower() in _BASIC_TYPES
+    ]
+    if len(basics) == 1 and all(w in basics or w == "Land" for w in words):
+        return f"basic:{str(basics[0].inner).capitalize()}"
     return ""
 
 
@@ -1164,6 +1269,7 @@ def _token_links(
             colors=colors,
             verb=name or "Token",
             conditional=effect_conditional(root, token),
+            own_condition=effect_condition_owned(root, token),
             from_zone="Library" if lander else "",
             tapped=getattr(token, "tapped", False) is True,
             basic=lander,
@@ -1243,6 +1349,7 @@ def _land_link(
     counted: bool,
     verb: str,
     conditional: bool,
+    own_condition: bool = False,
     from_zone: str,
     tapped: bool,
     basic: bool,
@@ -1272,6 +1379,7 @@ def _land_link(
         colors=colors,
         verb=verb,
         conditional=conditional,
+        own_condition=conditional and own_condition,
         from_zone=from_zone,
         tapped=tapped,
         basic=basic,
@@ -1321,6 +1429,7 @@ def _land_put(
         counted=amount is None,
         verb=tag or "",
         conditional=effect_conditional(root, node),
+        own_condition=effect_condition_owned(root, node),
         from_zone=origin if isinstance(origin, str) else "",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1350,6 +1459,7 @@ def _revealed_land(
         counted=not isinstance(amount, int),
         verb="RevealUntil",
         conditional=effect_conditional(root, node),
+        own_condition=effect_condition_owned(root, node),
         from_zone="Library",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1398,6 +1508,7 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | 
         counted=search.counted,
         verb="SearchLibrary",
         conditional=node is not None and effect_conditional(unit.node, node),
+        own_condition=node is not None and effect_condition_owned(unit.node, node),
         from_zone="Library",
         tapped=search.enters_tapped,
         basic=search.colors != "any",
@@ -1440,6 +1551,7 @@ def _others_search_link(
             counted=counted,
             verb="SearchLibrary",
             conditional=effect_conditional(unit.node, node),
+            own_condition=effect_condition_owned(unit.node, node),
             from_zone="Library",
             tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
             basic=colors != "any",
@@ -1786,7 +1898,11 @@ def _grant_links(
             )
             if last:
                 link = _as_token(tree, link, made, way)
-            yield replace(link, conditional=True) if condition else link
+            yield (
+                replace(link, conditional=True, own_condition=False)
+                if condition
+                else link
+            )
 
 
 def _as_token(
@@ -1876,13 +1992,17 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "sacrifices": _creatures_given(unit),
     }
     if _stated_condition(unit):
-        facts["conditional"] = True
+        # a condition the text states and no node carries: of no kind read
+        facts.update(conditional=True, own_condition=False)
     gate = _chain_gate(unit)
     if gate == "other":
+        # a condition on a wrapper above the instruction: whose to meet is the
+        # link's own read (``reads.effect_condition_owned``, as the removal
+        # link reads it: Heartless Pillage's raid Treasure)
         facts["conditional"] = True
     elif gate == "opponent":
         # another player's choice, priced at the board's share for it
-        facts.update(conditional=True, opponent_pays=True)
+        facts.update(conditional=True, opponent_pays=True, own_condition=False)
     elif gate == "choice" and not _gated(unit.node):
         # "you may sacrifice a land. If you do, search …" (Springbloom Druid):
         # the condition is a choice the controller takes, not a chance
@@ -1938,10 +2058,18 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             counter_uses=counter_uses(tree, unit),
             untapped_by=untapped_by(tree, unit),
             enters_tapped=enters_tapped_itself(tree),
-            needs_copy=_discards_its_namesake(tree, cost),
+            needs_copy=discards_its_namesake(tree, cost),
         )
     event = event_facts(tree, unit)
-    for key in ("combat", "hosted", "watched", "step", "landfall"):
+    for key in (
+        "combat",
+        "hosted",
+        "watched",
+        "step",
+        "landfall",
+        "rate_event",
+        "haste",
+    ):
         if key in event:
             facts[key] = event[key]
     return facts
@@ -2230,21 +2358,6 @@ def _creatures_given(unit: AbilityUnit) -> int:
     return total
 
 
-def _discards_its_namesake(tree: ConceptTree, cost: object) -> bool:
-    """Whether a cost discards another card with the card's own name
-    ("Grandeur — Discard another card named Korlash, Heir to Blackblade";
-    grandeur is an ability word, which has no rules meaning, CR 207.2c)."""
-    own = tree.name.lower()
-    return any(
-        tag_of(leaf) == "Discard"
-        and any(
-            tag_of(prop) == "Named" and str(getattr(prop, "name", "")).lower() in own
-            for prop in list_field(getattr(leaf, "filter", None), "properties")
-        )
-        for leaf in iter_cost_leaves(cost)
-    )
-
-
 @dataclass(frozen=True)
 class LandCost:
     """Lands of yours the card's own text takes apart from any one use: as it
@@ -2415,6 +2528,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     units = sorted(tree.units, key=lambda unit: unit.origin == "keyword")
     read: set[str] = set()
     links: list[ManaLink] = []
+    place = {id(unit): index for index, unit in enumerate(tree.units)}
     for unit in units:
         produced = [n for n in iter_typed_nodes(unit.node) if _produces(n)]
         if unit.origin == "keyword":
@@ -2423,14 +2537,21 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         own = _unit_way(tree, unit).delivery
         facts = _unit_facts(tree, unit)
         links.extend(
-            replace(link, **facts)  # type: ignore[arg-type]
-            if link.delivery == own and not link.unpriced
-            else link
+            replace(
+                replace(link, **facts)  # type: ignore[arg-type]
+                if link.delivery == own and not link.unpriced
+                else link,
+                ability=ability_key(tree, place[id(unit)], unit),
+            )
             for link in _unit_links(tree, unit, claimed)
         )
     answers = _answers_enchanted(tree)
     out: list[ManaLink] = []
-    for link in (*links, *_keyword_links(tree)):
+    keyworded = tuple(
+        replace(link, ability=f"{tree.name}|kw:{link.verb}")
+        for link in _keyword_links(tree)
+    )
+    for link in (*links, *keyworded):
         if link.amount is not None and link.amount >= SEARCH_COUNT_CAP:
             # phase's "any number" (Fastbond's 255, a search's open count):
             # no card prints a count this large, so it names no amount

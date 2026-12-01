@@ -25,16 +25,20 @@ measurement.
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import spreads
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import (
     ROUTES,
+    CounterPlacement,
     DeathLink,
+    card_counter_placements,
     card_leave_links,
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
@@ -84,6 +88,408 @@ _LAND_DROP: tuple[float, ...] = (
     *(0.398, 0.389, 0.382, 0.375, 0.369, 0.366, 0.359, 0.356, 0.354, 0.346),
 )
 
+#: Limited's activation rates by mana asked (``Board.activations``; index 0
+#: no mana), and limited's rate over every cost, weighted by copy-turns
+#: (0.138), which Brawl's and Commander's are scaled by
+#: (:func:`_scaled_activations`).
+_ACTIVATIONS: tuple[float, ...] = (0.0, 0.193, 0.134, 0.162, 0.139, 0.088)
+_ACTIVATIONS_MEAN = 0.138
+
+
+#: Limited's own creatures dying and leaving by any route, per round, by own
+#: turn (``Board.your_deaths`` / ``your_leaves``; index 0 and 1: no round
+#: measured, nothing yet to lose), from ``e25-04-own-creatures-leaving.txt``
+#: (dying: the combat and noncombat columns added; leaving: the lists).
+_YOUR_DEATHS: tuple[float, ...] = (
+    *(0.0, 0.0, 0.022, 0.124, 0.217, 0.316, 0.398, 0.452),
+    *(0.482, 0.49, 0.492, 0.491, 0.489, 0.488, 0.48),
+)
+_YOUR_LEAVES: tuple[float, ...] = (
+    *(0.0, 0.0, 0.012, 0.126, 0.248, 0.385, 0.506, 0.585),
+    *(0.632, 0.654, 0.664, 0.667, 0.67, 0.669, 0.661),
+)
+
+
+#: Limited's supplies by own turn (``Board.graveyard_per_turn``,
+#: ``spare_cards``, ``your_lands``, ``your_life``; index 0 no turn).
+_GRAVEYARD: tuple[float, ...] = (
+    *(0.0, 0.01, 0.11, 0.33, 0.54, 0.75, 0.89, 0.98),
+    *(1.02, 1.03, 1.02, 1.0, 0.99, 0.97, 0.95),
+)
+_SPARE_CARDS: tuple[float, ...] = (
+    *(0.0, 0.0, 0.016, 0.092, 0.253, 0.477, 0.356, 0.319),
+    *(0.335, 0.377, 0.431, 0.488, 0.548, 0.604, 0.657),
+)
+_YOUR_LANDS: tuple[float, ...] = (
+    *(0.0, 1.0, 2.0, 2.98, 3.88, 4.66, 5.33, 5.9),
+    *(6.41, 6.87, 7.3, 7.7, 8.08, 8.45, 8.82),
+)
+_YOUR_LIFE: tuple[float, ...] = (
+    *(20.0, 20.08, 20.02, 19.62, 18.7, 17.42, 16.06, 14.82),
+    *(13.77, 12.92, 12.27, 11.8, 11.48, 11.27, 11.15),
+)
+
+
+#: Measured (E28 v5.1: ``~/mtg/tuner-work/cause-graph/impact/e28_use_grid.py``,
+#: ``e28-use-grid.json`` / ``.txt``, over the twenty-six sets' tidy tables,
+#: strict games; Dan's rulings of 2026-11-30): the share of opportunity turns
+#: on which a repeatable activated ability with a mana cost is used at least
+#: once, by its mana cost (rows 1, 2, 3, 4 or more) and the mana left after
+#: paying it (columns 0 to 5 or more). Every kind of effect pooled (ruling 3).
+_USE_GRID: tuple[tuple[float, ...], ...] = (
+    (0.0818, 0.1144, 0.2614, 0.2894, 0.3245, 0.3584),
+    (0.1859, 0.145, 0.1781, 0.2176, 0.2686, 0.3178),
+    (0.0939, 0.0874, 0.1409, 0.2163, 0.2776, 0.3412),
+    (0.0722, 0.0987, 0.1569, 0.2165, 0.2756, 0.3193),
+)
+#: The same, for an ability with no mana cost (E28 v5.1, section B): a {T}
+#: ability of a creature, of a creature with defender, of a noncreature, and
+#: one with another cost (life, a sacrifice, a discard).
+_USE_FREE: tuple[tuple[str, float], ...] = (
+    ("tap_creature", 0.4076),
+    ("tap_defender", 0.8517),
+    ("tap_noncreature", 0.5735),
+    ("other_cost", 0.2957),
+)
+#: The mean uses on a turn with a use (E28 v5.1, section C), by mana cost
+#: (``"1"`` to ``"4+"``) and by kind of cost-free ability.
+_USES_WHEN_USED: tuple[tuple[str, float], ...] = (
+    ("1", 1.12),
+    ("2", 1.111),
+    ("3", 1.108),
+    ("4+", 1.039),
+    ("tap_creature", 1.109),
+    ("tap_defender", 1.324),
+    ("tap_noncreature", 1.005),
+    ("other_cost", 1.155),
+)
+
+
+def _scaled_activations(rate: float) -> tuple[float, ...]:
+    """Limited's shape by cost scaled to a format's measured activations per
+    permanent per round (stated: the engine's dumps carry no ability cost)."""
+    return tuple(round(v * rate / _ACTIVATIONS_MEAN, 3) for v in _ACTIVATIONS)
+
+
+#: Measured (``~/mtg/tuner-work/cause-graph/impact/cast_board.py``, its output in
+#: ``cast-board.txt``; 17Lands replays of twenty-six sets read through the tidy
+#: tables, the thirteen odd ones in release order measured, the even thirteen
+#: held out; provisional until the tables' verification passes): the mean
+#: opposing creature count a sweep's cast found over the mean an untimed cast
+#: meets at the same turn numbers (42 sweeps, 114,181 casts; held out 1.261).
+TIMED_SWEEP = 1.233
+
+#: Measured (same): how many of your turns after the first it could be cast a
+#: sweep is cast on (held out 2.87): its cast turn (rule C, Dan's decision of
+#: 2026-11-30), limited's, carried to Brawl and Commander unscaled (stated
+#: there).
+TIMED_SWEEP_DELAY = 2.79
+
+#: Measured (``sweep_turn_check.py``, ``sweep-turn-check.txt``): the mean own
+#: turn a sweep was cast on, the thirteen measured sets (held out 7.54): the cast
+#: turn of a sweep whose cost the number cannot read (``cast_turn``; stated on
+#: Brawl and Commander).
+MEAN_SWEEP_TURN = 6.93
+
+#: Measured (``modal_sweeps.py``, ``modal-sweeps.txt``): of a modal spell with
+#: a sweep mode, the share of casts that took the sweep mode, cast-weighted
+#: over the eighteen such cards with 500+ casts in the twenty-six sets (Dan's
+#: decision of 2026-11-30).
+MODAL_SWEEP_SHARE = 0.747
+
+#: Measured (``per_game_casts.py``, ``per-game-casts.txt``): a fight's removals
+#: per game in which it could be cast over a plain kill's (0.652 / 0.751 on 22
+#: and 150 cards; Dan's decision of 2026-11-30): what a timed fight takes of a
+#: plain timed kill. A bite counts as a plain kill (0.993 of one).
+TIMED_FIGHT_SHARE = 0.867
+
+#: A timed bite reads as a plain timed kill (``TIMED_BITE`` 1.0), a fight at
+#: ``TIMED_FIGHT_SHARE`` of one (Dan's decision of 2026-11-30).
+TIMED_BITE = 1.0
+TIMED_FIGHT = TIMED_FIGHT_SHARE
+
+#: Measured (``narrow_kinds.py``, ``narrow-kinds.txt`` / ``narrow-kinds.json``,
+#: over ``per-game-casts.json``: pure single-mode single-faced cards on the
+#: twenty-six sets, the tidy tables ``strict_only``): a narrowed timed kill of
+#: each kind (``narrowing_kind``) per game in which it could be cast, over a
+#: plain kill's (Dan's ruling of 2026-11-30, "Measured by kind"). A figure
+#: above 1 is read as 1: a narrowing cannot make a kill better than a plain
+#: one (the lane's own reading; Cmc:LE measured 1.082, Cmc:EQ 1.124). Flyer
+#: only is thinly measured (Plummet's kind: 2 cards, 1,649 casts).
+TIMED_NAMED: tuple[tuple[str, float], ...] = (
+    ("Cmc:LE", 1.0),
+    ("Power:LE", 1.0),
+    ("Tapped", 0.937),
+    ("NonToken", 0.966),
+    ("Cmc:GE", 0.998),
+    ("AnyOf", 0.903),
+    ("Non:Outlaw", 0.956),
+    ("Power:EQ", 0.978),
+    ("Power:GE", 0.857),
+    ("TotalPowerToughness:LE:5", 1.0),
+    ("Toughness:GE", 0.84),
+    ("ColorCount:EQ:1", 1.0),
+    ("Cmc:EQ", 1.0),
+    ("Historic", 0.754),
+    ("WasDealtDamageThisTurn", 0.678),
+    ("Non:Zombie", 0.908),
+    ("NotColor", 1.0),
+)
+
+#: Confounded, recorded and not read (Dan's ruling of 2026-11-30 on M7): the
+#: flyer-only kind's 0.334 rests on two cards that both have a use from the
+#: hand that is not a cast (Fowl Strike's reinforce, Thornado's cycling), so
+#: their cast share undercounts; the kind takes the curve.
+TIMED_NAMED_CONFOUNDED: tuple[tuple[str, float], ...] = (("WithKeyword:Flying", 0.334),)
+
+
+def _load_presence() -> tuple[tuple[str, float], ...]:
+    """The measured presence table (``data/narrowing_presence.json``)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/narrowing_presence.json")
+    try:
+        table = json.loads(path.read_text(encoding="utf-8"))["presence"]
+    except (OSError, KeyError, ValueError):
+        return ()
+    return tuple(sorted((str(k), float(v)) for k, v in table.items()))
+
+
+_PRESENCE: tuple[tuple[str, float], ...] = _load_presence()
+
+#: The narrowing kinds about what a creature IS (presence reads them): colour,
+#: colour count, creature type, keyword, supertype, card type, historic,
+#: nontoken, and an "or" of them. Size bounds (power, toughness, mana value)
+#: are not.
+_IDENTITY_KINDS: frozenset[str] = frozenset(
+    {
+        "HasColor",
+        "NotColor",
+        "ColorCount",
+        "Subtype",
+        "Non",
+        "WithKeyword",
+        "WithoutKeyword",
+        "HasSupertype",
+        "NotSupertype",
+        "Type",
+        "Historic",
+        "NonToken",
+    }
+)
+
+
+def _identity(token: str) -> bool:
+    """Whether a narrowing token is about what a creature IS
+    (:data:`_IDENTITY_KINDS`; an "or" of such tokens)."""
+    kind, _, rest = token.partition(":")
+    if kind == "Either":
+        return all(_identity(part) for part in rest.split("|"))
+    return kind in _IDENTITY_KINDS
+
+
+#: Fitted, not measured (``m7_m8.py``, ``m7-m8.txt``): k of the curve
+#: ``1 - (1 - s)^k`` a narrowing kind with no measurement of its own takes, s
+#: its share of the opposing creatures (Dan's ruling of 2026-11-30 on M7).
+#: Fitted by least squares, weighted by castable games, on the 17 measured
+#: kinds of ``per-game-casts.json`` (each capped at 1; flyer-only and
+#: combat-only left out), whose s run from 0.177 up: three kinds of five
+#: cards between them (historic, toughness at least N, power at least N) set
+#: it, and five of the 17 sit at a stated s of 0.5. Below s 0.177 it is an
+#: extrapolation; held out by set half it erred 0.108 against the flat
+#: average's 0.051 (the sixth review).
+TIMED_NAMED_K = 6.62
+
+
+def narrowing_kind(token: str) -> str:
+    """A narrowing token's kind, the unit ``cast_board.py`` measured a timed
+    cast's share by: a power, toughness or mana-value bound by its comparison
+    (``Power:GE``), a colour test by itself (``NotColor``), any other token
+    as it is."""
+    kind, _, rest = token.partition(":")
+    if kind in ("Power", "Toughness", "Cmc"):
+        return f"{kind}:{rest.partition(':')[0]}"
+    if kind in ("NotColor", "HasColor"):
+        return kind
+    return token
+
+
+@dataclass(frozen=True)
+class Arrival:
+    """When a seen copy of a card comes out (Dan's ruling of 2026-11-30:
+    arrival for all three numbers, E29): for a card of a mana value (and a
+    class: ``creature``, ``instant or sorcery``, ``other permanent``), the
+    own turns it is cast on, each with the share of seen copies cast then
+    among the games that reach that turn (:meth:`turns`; the rest never
+    cast). Every read of the turn a card comes out goes through the board's
+    arrival (``Board.arrival``): :func:`cast_by`, :func:`turn_weights` /
+    :func:`turns_out`, :func:`use_turns`' one-shots and its use-rate path,
+    :func:`leave_turns`, :func:`paced`, a placement from the hand, the mana
+    number's back face and land costs, a timed sweep's cast turn
+    (``cast_turn.sweep_cast_turn``, :meth:`sweep_turn`) and the turn counts
+    and an X are read at (:meth:`read_turn`).
+
+    This instance is **on curve**, today's reading: a card comes out on the
+    first turn its mana value allows, in every game that reaches it (share
+    1.0 there, never otherwise), a timed sweep the measured delay later. A
+    measured table (E29) replaces it without touching a caller. Notes for
+    it: per seen copy is the conditioning (a deck's figure is each card's
+    times ``cards_seen`` over the deck's size); the stay depends on the cast
+    turn; a commander is not drawn and is available from turn 1; a cost
+    feature (``cast_turn``) shifts the first castable turn arrival is
+    measured from; rule C's sweep delay becomes the sweep class's own
+    arrival."""
+
+    name: str = "on curve"
+    #: The measured or modelled table (``data/arrival.json``, written by
+    #: ``e29_board_tables.py``): ``"class|mv"`` (mana value 0..7, 7 for
+    #: seven or more) to the share of SEEN copies cast on each own turn
+    #: 1..21 (index 0 unused). Empty: on curve.
+    rows: tuple[tuple[str, tuple[float, ...]], ...] = ()
+
+    def first(self, mana_value: float) -> int:
+        """The first own turn a card of ``mana_value`` can be cast."""
+        return max(1, math.ceil(mana_value))
+
+    def _row(self, mana_value: float, cls: str) -> tuple[float, ...] | None:
+        """The row for a card class and mana value (by its first castable
+        turn: a cost feature's shifted turn indexes it as a mana value)."""
+        if not self.rows or cls not in _ARRIVAL_CLASSES:
+            return None
+        mv = min(7, max(0, math.ceil(mana_value)))
+        rows = dict(self.rows)
+        # an adventure spell face of a mana value E29 has no row for reads
+        # an instant or sorcery's
+        return rows.get(f"{cls}|{mv}") or (
+            rows.get(f"instant or sorcery|{mv}") if cls == "adventure" else None
+        )
+
+    def turns(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> tuple[tuple[int, float], ...]:
+        """``(turn, share)``: the own turns a seen copy is cast on, each with
+        the share cast then among the games that reach it (the table's share
+        of seen copies over the board's ``reaches``; on curve, 1.0 on the
+        first turn its mana value allows). ``cls``: ``creature``,
+        ``other permanent``, ``instant or sorcery``; a land, or a class the
+        table has no row for, on curve."""
+        row = self._row(mana_value, cls)
+        if row is None:
+            return ((self.first(mana_value), 1.0),)
+        return tuple(
+            (turn, share / reaches[turn])
+            for turn, share in enumerate(row)
+            if turn >= 1 and share > 0 and turn < len(reaches) and reaches[turn] > 0
+        )
+
+    def sweep_turn(self, first: float, delay: float) -> float:
+        """The turn a timed sweep that can first be cast on ``first`` is
+        cast: on curve, the measured delay later (rule C); with a table,
+        ``first``, the table's own distribution taking the delay's place."""
+        return first if self.rows else first + delay
+
+    def mean_turn(
+        self, first: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> float:
+        """The mean own turn a card whose first castable turn is ``first``
+        is cast on, among the games it is cast in (on curve: ``first``)."""
+        turns = self.turns(first, reaches, cls) if self.rows else ()
+        if len(turns) <= 1:
+            return first
+        weights = [(t, share * reaches[t]) for t, share in turns]
+        total = sum(w for _t, w in weights)
+        return sum(t * w for t, w in weights) / total if total else first
+
+    def read_turn(self, value: float) -> float:
+        """The turn a link's counts and an X paid in mana are read at, for a
+        card paid ``value`` with no cast turn of its own."""
+        return max(1.0, value)
+
+
+def on_curve(board: Board) -> Board:
+    """``board`` with every card out on the first turn its mana value allows
+    and the board's own stays (:data:`ON_CURVE`): how a commander comes out
+    (it is not drawn: available from the turn its cost allows, with its own
+    stay), and the reading the mechanics tests pin."""
+    return replace(board, arrival=ON_CURVE, stay_by_cast_turn=())
+
+
+#: The classes E29 tables (``Arrival.rows``), by what the card is while out
+#: (``Stays``): a creature, another permanent, an instant or sorcery.
+_ARRIVAL_CLASSES: frozenset[str] = frozenset(
+    {
+        "creature",
+        "other permanent",
+        "instant or sorcery",
+        "adventure",
+        "removal",
+        "sweep",
+    }
+)
+
+
+def arrival_class(stays: str) -> str:
+    """The arrival class of a card by what it is while out: a creature
+    (``creature``, ``mana_creature``), another permanent (``other``,
+    ``rock``, ``planeswalker``), an instant or sorcery (``spell``, ``""``); a land
+    (``land``) is played, not cast: no class (on curve)."""
+    if stays == "adventure":
+        return "adventure"
+    if stays == "removal_spell":
+        return "removal"
+    if stays == "sweep_spell":
+        return "sweep"
+    if stays in ("creature", "mana_creature"):
+        return "creature"
+    if stays in ("other", "rock", "planeswalker"):
+        return "other permanent"
+    if stays in ("", "spell"):
+        return "instant or sorcery"
+    return ""
+
+
+def _load_arrival() -> dict:
+    """The arrival tables (``data/arrival.json``, ``e29_board_tables.py``)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/arrival.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+_ARRIVAL_DATA: dict = _load_arrival()
+
+
+def _arrival_of(board: str, name: str) -> Arrival:
+    rows = (_ARRIVAL_DATA.get("arrival") or {}).get(board) or {}
+    return Arrival(
+        name=name,
+        rows=tuple(sorted((k, tuple(float(x) for x in v)) for k, v in rows.items())),
+    )
+
+
+def _stays_by_cast_turn() -> tuple[
+    tuple[str, tuple[tuple[float | None, ...], ...]], ...
+]:
+    table = _ARRIVAL_DATA.get("stay_by_cast_turn") or {}
+    return tuple(
+        (
+            cls,
+            tuple(
+                tuple(None if v is None else float(v) for v in by_turn[str(t)])
+                for t in sorted(int(x) for x in by_turn)
+            ),
+        )
+        for cls, by_turn in sorted(table.items())
+    )
+
+
+ON_CURVE = Arrival()
+
 
 @dataclass(frozen=True)
 class Board:
@@ -128,17 +534,35 @@ class Board:
     your_creatures: float
     #: Creatures one player puts onto the battlefield in a turn.
     arrivals: float
+    #: The measured spread of one player's creature count at the end of an own
+    #: turn, yours (``your_spread``) and one opponent's at the end of yours
+    #: (``their_spread``), in place of a Poisson around the mean (Dan's
+    #: decision, 2026-11-30; :meth:`none_named`, :meth:`at_least`,
+    #: :meth:`past_kept`): index 0 every own turn pooled, index N own turn N
+    #: (past the table, its last turn), each entry's index K the share with K
+    #: creatures (the last K that many or more). Read by turn where the turn
+    #: is known (a use's turn), pooled elsewhere. Tables in ``links.spreads``:
+    #: limited's from E25 item 8 (fit; counts of ten or more folded at ten),
+    #: Commander's and Brawl's from E24's engine dumps with every count kept
+    #: (rough; ``e24_spread_full.py``, ``e24-spread-full-KIND.txt``), their "6
+    #: or more" read at limited's measured mean for that bin, 7.0 (stated: the
+    #: engine's own, 9.2 for yours in Commander, is the token-heavy boards of
+    #: a pilot that seldom attacks or blocks).
+    your_spread: tuple[tuple[float, ...], ...]
+    their_spread: tuple[tuple[float, ...], ...]
     #: Index N: the share of creatures on the battlefield with toughness N or
     #: less; past the last index, every creature.
     toughness_at_most: tuple[float, ...]
     #: How many cards of a deck a game sees (the opening hand and every card
     #: drawn): what turns a deck's cards into what a game of it holds.
     cards_seen: float
-    #: The lines a template row counts a card at on this board (Dan's
-    #: decisions, 2026-11-28): the removal row where the card is expected to
-    #: take this many opposing creatures over a game, the board-wipe row where
-    #: one use of a sweep takes this many.
-    removal_line: float
+    #: The lines a template row counts a card at on this board: the removal
+    #: row where the card is expected to take this share of what a plain kill
+    #: spell takes on the board (:attr:`removal_line`, :func:`plain_kill`;
+    #: Dan's decision, 2026-12-01: "Half of what a plain kill spell is
+    #: worth"), the board-wipe row where one use of a sweep takes this many
+    #: opposing creatures (Dan's decisions, 2026-11-28).
+    removal_fraction: float
     wipe_line: float
     #: The removal row's floor in events: the expected removals a game a deck
     #: is held to (``budgets._removal_floor_row``; Dan's decisions,
@@ -171,20 +595,58 @@ class Board:
         *(1.0, 0.998, 0.997, 0.996, 0.995, 0.994),
         *(0.993, 0.993, 0.992, 0.991, 0.99),
     )
+    #: Index K: the share of planeswalkers still in play K of their
+    #: controller's own turns after the first own-turn end they are in play
+    #: at (Dan's decision, 2026-11-30: a planeswalker's own stay, for both
+    #: numbers; until then it took ``survives_other``). Limited's is a
+    #: Kaplan-Meier estimate over the walkers cast once in a game in six sets
+    #: (E25 item 9, 50,199 at risk at the first step; a walker whose game ends
+    #: leaves the risk set; ``~/mtg/tuner-work/cause-graph/impact/
+    #: e25_measure.py``, ``e25-09-planeswalkers.txt``), fit to five turns,
+    #: then continued at its last measured hazard (0.14 a turn: past five the
+    #: walkers at risk are few, and fewer than fifty in two sets).
+    #: :func:`_still_out` continues every table at its last step. Brawl's
+    #: is E24's own Kaplan-Meier curve (rough: 156 walkers, a pilot whose
+    #: attacks decide when walkers die); Commander's is limited's, stated
+    #: (the engine's pilot never attacked a planeswalker in four-player
+    #: games, so E24's Commander curve is no stay).
+    survives_planeswalker: tuple[float, ...] = (
+        *(1.0, 0.774, 0.643, 0.531, 0.446, 0.382),
+    )
     #: The share of creatures on the battlefield a narrowing names. Measured
     #: on the opposing battlefields of six limited sets, pooled and weighted by
     #: the turns each creature spent there (``~/mtg/tuner-work/cause-graph/
     #: impact/narrowing_shares.py``, its output beside it in
     #: ``narrowing-shares.txt``): a token (0.178 of the creature-turns the
     #: replay data names), one colour (the mean over the five, 0.222), a
-    #: flyer (0.151), an artifact creature (0.101), a legendary one (0.095);
-    #: and by index N, the creatures (tokens left out) with printed mana value
-    #: or power N or less.
+    #: flyer (0.151), a legendary one (0.095); and by index N, the creatures
+    #: (tokens left out) with printed mana value or power N or less.
     token: float = 0.18
     one_colour: float = 0.22
     flying: float = 0.15
-    artifact: float = 0.1
     legendary: float = 0.095
+    #: Measured on the same six sets' opposing creatures at the end of your
+    #: own turn, tokens counted (E25 item 2, Dan's decision of 2026-11-30 to
+    #: break down the catch-all: ``~/mtg/tuner-work/cause-graph/impact/
+    #: e25_measure.py``, pooled by ``e25_pool.py`` into
+    #: ``e25-02-narrowing.txt``): an artifact creature (0.094; 0.101 before,
+    #: from ``narrowing_shares.py`` without tokens), a colourless creature
+    #: (0.188) and a multicoloured one (0.098; one colour exactly is the rest,
+    #: 0.714), even mana value (0.632, a token's 0 counted even; odd is the
+    #: rest), historic (0.177: legendary, artifact or Saga), an enchantment
+    #: creature (0.044); and at the end of the opponent's own turn, when a card
+    #: naming them is held until then (as for an attacking creature), the
+    #: creatures that entered that turn (0.348) and those controlled since it
+    #: began (0.652). Brawl's and Commander's are limited's, stated.
+    artifact: float = 0.094
+    colourless: float = 0.188
+    multicoloured: float = 0.098
+    even_mana_value: float = 0.632
+    historic: float = 0.177
+    enchantment: float = 0.044
+    entered_this_turn: float = 0.348
+    entered_this_turn_yours: float = 0.024
+    controlled_since_turn_began: float = 0.652
     mana_value_at_most: tuple[float, ...] = (
         0.002,
         0.128,
@@ -207,9 +669,55 @@ class Board:
     )
     #: Stated, not measured (the replay data has neither): the share of
     #: creatures that are of one creature type or have a keyword other than
-    #: flying, and that meet a narrowing the number has no share for.
+    #: flying, and that meet a narrowing the number has no share for (a
+    #: counted comparison, "dealt damage this turn", a shared quality, a name:
+    #: E25 measured none of them fit to use; the blocked-creature proxy for
+    #: damage, 0.036, is a proxy only).
     one_subtype: float = 0.05
     other_narrowing: float = 0.5
+    #: The board a one-shot its player times finds (``timed``;
+    #: ``~/mtg/tuner-work/cause-graph/impact/cast_board.py``, its output in
+    #: ``cast-board.txt``: twenty-six 17Lands sets, thirteen measured and
+    #: thirteen held out): a sweep is cast into a board :attr:`timed_sweep`
+    #: times the mean an untimed cast would meet at the same turn and
+    #: :attr:`timed_sweep_delay` turns after it can first be (rule C; Brawl and
+    #: Commander take limited's, stated; in Commander each opponent's board
+    #: alike); a modal spell's sweep mode is taken on :attr:`modal_sweep_share`
+    #: of its casts. A fight takes :attr:`timed_fight` of a plain timed kill.
+    timed_sweep: float = TIMED_SWEEP
+    timed_sweep_delay: float = TIMED_SWEEP_DELAY
+    mean_sweep_turn: float = MEAN_SWEEP_TURN
+    #: Measured (``counted_sweeps_measure.py``, ``counted-sweeps-measure.txt``:
+    #: five counted sweeps with 200+ casts on the twenty-six sets, 21,516
+    #: casts, removals per cast over the plain full sweeps' of the same set,
+    #: casts-weighted; 0.58 to 1.07 by card): a sweep whose amount is a count
+    #: the board has no figure for, as a share of a plain full sweep
+    #: (the fifth review). Carried to Brawl and Commander, stated.
+    counted_sweep_share: float = 0.817
+    modal_sweep_share: float = MODAL_SWEEP_SHARE
+    timed_bite: float = TIMED_BITE
+    timed_fight: float = TIMED_FIGHT
+    timed_named: tuple[tuple[str, float], ...] = TIMED_NAMED
+    timed_named_k: float = TIMED_NAMED_K
+    #: When a card comes out (:class:`Arrival`): limited's measured table
+    #: (E29 v1.1), Brawl's and Commander's modelled ones (limited's hold
+    #: carried, stated; ``data/arrival.json``). On curve where none is set.
+    arrival: Arrival = ON_CURVE
+    #: Limited's share of creatures (``creature``) and other permanents
+    #: (``other``) still in play k own turns after a cast on own turn t (E29
+    #: v1.1, ``after_arrival.stay_by_cast_turn``: index t - 1, then k 0..12;
+    #: ``None`` under 200 casts, where the board's own curve stands). Empty
+    #: on a board with no such measure: its own curves (:func:`_still_out`).
+    #: Rocks, mana creatures, lands and planeswalkers keep their own curves.
+    stay_by_cast_turn: tuple[tuple[str, tuple[tuple[float | None, ...], ...]], ...] = ()
+    #: Measured (``m9_presence.py``, ``m9-presence.txt``; the 26 sets'
+    #: tidy tables, every game, ``strict_only``): for a narrowing about what
+    #: a creature IS, the share of games in which the opponent has a matching
+    #: creature in play on a turn from the kill's cast on (E29's cast turns of
+    #: a two- or three-mana instant or sorcery), over the same for any
+    #: creature (``data/narrowing_presence.json``). Limited's; carried to
+    #: Brawl and Commander through ``1 - (1 - p)^opponents``, stated.
+    presence: tuple[tuple[str, float], ...] = _PRESENCE
     #: Measured on limited, six sets pooled (E20:
     #: ``~/mtg/tuner-work/cause-graph/impact/combat_shares.py``, pooled by
     #: ``combat_pool.py`` into ``combat-shares.txt``; 29.1 million attackers,
@@ -221,9 +729,16 @@ class Board:
     #: opponent's turn; and the two shares a card held until combat finds,
     #: the share of a player's creatures able to attack that do on a turn
     #: they attack, and the share of a player's creatures that block on a
-    #: turn they are attacked. Brawl's and Commander's are limited's, stated:
-    #: with three opponents a creature has more players to attack and more
-    #: who can attack it.
+    #: turn they are attacked. Brawl's and Commander's are limited's, stated
+    #: (Dan's decision, 2026-11-30, after seeing the engine's: E24 section B2,
+    #: ``~/mtg/tuner-work/cause-graph/impact/e24_measure.py``,
+    #: ``e24-measure-commander.txt`` / ``-brawl.txt``, measures the pilot,
+    #: which attacks more and blocks about half as often per round as
+    #: limited's players: a creature blocks 0.039 / 0.035 a round against
+    #: 0.10, an attacker is blocked 0.089 / 0.107 of the time against 0.25,
+    #: and 0.090 / 0.121 of a player's creatures block in a round they are
+    #: attacked against 0.21; on a turn with an attack, 0.70 / 0.73 of the
+    #: able creatures attack, as limited's 0.69).
     blocked: float = 0.25
     blocks: float = 0.1
     attacking_in_an_attack: float = 0.69
@@ -237,44 +752,149 @@ class Board:
     #: permanents that are no creature ("sacrifices a permanent" — Zoyowa
     #: Lava-Tongue; ``DeathLink.spares``) takes a creature.
     victim_creature: float = 0.25
-    #: The share of creatures a kill of no fixed size is big enough for: X
-    #: damage, damage equal to a creature's power, a fight. Measured per cast
-    #: over six sets (``impact/constants.py``, ``constants.txt``): the
+    #: The share of creatures a kill of no fixed size is big enough for (X
+    #: damage, damage equal to a creature's power), and a fight's own (Dan's
+    #: decision, 2026-11-30, from E15 corrected). Measured per cast over six
+    #: sets, on the turns a player cast exactly that card and every ability
+    #: that turn was its own (``~/mtg/tuner-work/cause-graph/impact/
+    #: kills_per_cast_v2.py``, ``e15_recheck.py``, ``e15-recheck.txt``): the
     #: removals measured against the number with this share at 1, weighted by
-    #: casts, 0.97 for sixteen such spells. The two fight spells measured
-    #: 1.03, too few to stand on their own, so a fight takes the same share.
-    unsized: float = 0.97
-    #: Stated, not measured: how often a condition the ability states holds,
-    #: and how often another player lets an optional loss happen. The four
-    #: measured cards split: three real conditions near 0, one filter near 1.
-    conditional: float = 0.5
-    #: Stated: the share of your mana an ability may take each turn.
+    #: casts, 1.00 for 23 kills of no fixed size and 0.83 for six fights
+    #: (Bushwhack 0.46, Hivespine Wolverine 0.61, Plow Through 0.75). Until
+    #: 2026-11-30 a fight took the unsized 0.97: E15's rule had dropped every
+    #: cast whose own trigger went off, and its two fight spells read 1.03.
+    unsized: float = 1.0
+    fight: float = 0.83
+    #: Measured (Dan's decision of 2026-11-30 on the third review's M4): how
+    #: often a condition the ability states holds, split by whose it is to
+    #: meet: ``own_conditional`` where every condition is the card's
+    #: controller's own (``DeathLink.own_condition``: an optional cost or
+    #: action of their own, kicker and the like, raid's "if you attacked this
+    #: turn"), ``conditional`` for any other (another player's choice, a state
+    #: of the game, a count, a flip), and for how often another player lets an
+    #: optional loss happen. Each is the removals per cast with a creature
+    #: there of every conditional removal card with 300+ such casts in a set
+    #: of the twenty-six, over the number with the condition at 1, weighted by
+    #: casts (``~/mtg/tuner-work/cause-graph/impact/cond_kinds.py``,
+    #: ``cond-kinds.txt``): own 0.86 on 29 cards and 305,515 casts; another's
+    #: 0.67 on 9 cards and 41,742 casts, thinly measured (0.68 before the
+    #: tidy tables' correction of 2026-12-01). Stated on Brawl and Commander.
+    own_conditional: float = 0.86
+    #: Measured (``sacrifice_kinds.py``, ``sacrifice-kinds.txt``: ten cards,
+    #: 66,493 casts over the twenty-six sets, removals per cast over the
+    #: number with the condition at 1, as ``cond_kinds.py``): the share for an
+    #: own condition that gives up a creature of yours (``DeathLink.gives_up``:
+    #: "you may sacrifice another creature. When you do, ..."), against 0.88
+    #: for the rest of the own-condition group (the sixth review). Carried to
+    #: Brawl and Commander, stated.
+    sacrifice_conditional: float = 0.768
+    conditional: float = 0.67
+    #: Stated: the share of your mana an ability may take each turn, read now
+    #: only where the measured use rate does not reach (:attr:`use_grid`): an
+    #: ability with an X in its cost, one activated from the hand, a land's
+    #: {T}-only ability.
     spare_mana: float = 0.5
-    #: Stated: how often per turn a trigger on something other than a step or
-    #: an attack goes off.
+    #: How often a repeatable activated ability is used, per turn its card is
+    #: out (Dan's rulings of 2026-11-30, E28 v5.1, in place of
+    #: :attr:`spare_mana`; read by :meth:`use_rate`): ``use_grid`` the share
+    #: of turns with a use by mana cost and mana left after paying it,
+    #: ``use_free`` an ability with no mana cost by its cost's kind,
+    #: ``uses_when_used`` the uses on a turn with one. Limited's, measured;
+    #: carried to Brawl and Commander, stated (the ceiling near a third
+    #: included). ``your_mana``: the mana you have on your own turn N, each
+    #: board's own, in E24's definition: the mana your untapped sources could
+    #: make at the start of your turn N + 1, lands and mana permanents
+    #: (limited: E29 v1.1 section D, ``data/arrival.json``; Brawl and
+    #: Commander: ``e24-measure-brawl.txt`` / ``-commander.txt`` section A).
+    use_grid: tuple[tuple[float, ...], ...] = _USE_GRID
+    use_free: tuple[tuple[str, float], ...] = _USE_FREE
+    uses_when_used: tuple[tuple[str, float], ...] = _USES_WHEN_USED
+    your_mana: tuple[float, ...] = _YOUR_LANDS
+    #: Recorded, read by neither number while decision 3 is on hold: index N
+    #: (1 to 5, 5 standing for five or more), how often a repeatable
+    #: activated ability that asks N mana is used, per round its permanent is
+    #: out. Limited's, rough: E25 item 3 over six sets, uses
+    #: on your turn and the opponent's next per copy out, one population for
+    #: every cost bucket: repeatable abilities that ask mana, a {T} in the
+    #: cost kept, no Equip, none that sacrifices or exiles its card, none
+    #: once only or from a graveyard: 0.193 / 0.134 / 0.162 / 0.139 / 0.088
+    #: for 1, 2, 3, 4 and 5 or more mana (``~/mtg/tuner-work/cause-graph/
+    #: impact/measured_activations.py`` over ``e25_measure.py``'s per-set
+    #: passes, output ``measured-activations.txt``; with every {T} ability
+    #: left out it gives E25 v2's 0.161 / 0.119 / 0.164 / 0.137 / 0.084).
+    #: Limited's abilities are mostly pumps and card draw, not removal (a
+    #: limit). Brawl's and Commander's: limited's shape by cost scaled to the
+    #: format's measured rate (stated): E24's activations per permanent with
+    #: such an ability per round, from battlefield sources (Commander 0.276,
+    #: Brawl 0.213; ``e24_measure.py``, ``e24-measure-commander.txt`` /
+    #: ``-brawl.txt``, rough), over limited's rate over every cost (0.138).
+    activations: tuple[float, ...] = _ACTIVATIONS
+    #: Stated: how often per turn a trigger on any other event goes off (a
+    #: spell cast, a creature entering, any player's or an opponent's creature
+    #: dying, a sacrifice, life gained, a permanent of yours that may be no
+    #: creature leaving), how often the untap trigger of a card that does not
+    #: untap goes off where it is no attack (``DeathLink.untapped_by``), and
+    #: the rate of a combat event :meth:`combat_rate` has no share for.
     event_rate: float = 0.5
+    #: Index N: a player's own creatures dying (``your_deaths``) and leaving
+    #: the battlefield by any route (``your_leaves``) per round of theirs that
+    #: ends with their own turn N, the rate a trigger on a creature of yours
+    #: dying or leaving goes off at (``DeathLink.rate_event``; Dan's decision,
+    #: 2026-11-30); past the table, its last value. Limited's measured by
+    #: turn over six sets, the rounds from turn 2 (E25 item 4: dying 0.313 a
+    #: round pooled, leaving 0.397; ``~/mtg/tuner-work/cause-graph/impact/
+    #: e25_measure.py``, ``e25-04-own-creatures-leaving.txt``, tokens
+    #: included). Commander's and Brawl's are one measured rate a round
+    #: (E24: dying 0.473 and 0.202, leaving by any route 0.593 and 0.307;
+    #: ``e24_measure.py``, ``e24-measure-commander.txt`` / ``-brawl.txt``).
+    your_deaths: tuple[float, ...] = _YOUR_DEATHS
+    your_leaves: tuple[float, ...] = _YOUR_LEAVES
     #: The share of its controller's turns a creature able to attack does
     #: (in play since their last turn). Measured on limited (E20, the same
     #: script: 0.42 pooled, 0.35 to 0.47 by set, falling as boards stall; the
     #: phantom last turn dropped, Dan's decision, 2026-11-30: 0.40 with it,
     #: which counted the creatures able to attack on that turn as staying
-    #: home);
-    #: Brawl's and Commander's are
-    #: limited's, stated. It also stands for the share of a player's creatures
-    #: that are tapped on the next player's turn, which the data does not
-    #: carry: the ones that attacked.
+    #: home); Brawl's and Commander's are limited's, stated (Dan's decision,
+    #: 2026-11-30: E24's engine pilot attacks with 0.56 / 0.49 of its able
+    #: creatures, a measure of the pilot; section B2 of
+    #: ``e24-measure-commander.txt`` / ``-brawl.txt``). It also stands for the
+    #: share of a player's creatures that are tapped on the next player's
+    #: turn, which the data does not carry: the ones that attacked.
     attack_rate: float = 0.42
-    #: Stated, not measured: the supplies an activation cost spends
-    #: (``DeathLink.spends``, :meth:`supply`): the cards put into your
-    #: graveyard each of your turns (a spell resolved or a creature died), the
-    #: cards you can spare from your hand each turn, and the lands (half a land
-    #: drop a turn). Each is the owner's to set.
-    graveyard_per_turn: float = 1.0
-    spare_cards: float = 0.5
-    spare_lands: float = 0.5
-    #: Stated, not measured: the life you can spare over a game, half your
-    #: starting life (CR 103.4: 20).
-    spare_life: float = 10.0
+    #: The supplies an activation cost spends (``DeathLink.spends``,
+    #: :meth:`supply`; Dan's decisions, 2026-11-30), each index N your own
+    #: turn N, past a table its last value. ``graveyard_per_turn``: the cards
+    #: reaching your graveyard a round; limited's measured by turn, rough (E25
+    #: item 5: a spell resolved, a creature died, a card discarded, a
+    #: permanent gone; 0.62 a round pooled, about 1.0 from turn 7;
+    #: ``~/mtg/tuner-work/cause-graph/impact/e25_measure.py``,
+    #: ``e25-05-graveyard.txt``), Commander's 1.04 and Brawl's 1.09, fit (E24,
+    #: ``e24_measure.py``, ``e24-measure-commander.txt`` / ``-brawl.txt``).
+    #: ``spare_cards``: the cards you can spare from your hand a turn, by the
+    #: owner's rule, the land cards in hand past what the curve needs (five
+    #: lands in play and in hand together), measured on limited by turn (E25
+    #: item 6, ``e25-06-spare-cards.txt``: 0.27 a turn pooled); Brawl's and
+    #: Commander's are limited's, stated.
+    graveyard_per_turn: tuple[float, ...] = _GRAVEYARD
+    spare_cards: tuple[float, ...] = _SPARE_CARDS
+    #: Stocks a cost can give up, each the measured count less a kept reserve
+    #: (:meth:`supply`): ``your_lands``, the lands you have at the end of your
+    #: own turn N (limited E25 item 10, ``e25-10-board-counts.txt``, fit;
+    #: Commander and Brawl E24, fit), of which a cost may take only those
+    #: past ``lands_kept`` (Dan's decision, 2026-11-30: "a land only past
+    #: what the deck's curve needs", five, stated); ``your_life``, your mean
+    #: life at the end of your own turn N (limited E25 item 7,
+    #: ``e25-07-life.txt``; Commander and Brawl E24, rough, survivors only
+    #: past turn 10), of which a cost may take only what is above
+    #: ``life_kept``: the winners' lower quartile, the life three quarters of
+    #: winners still have at the end of a game (limited: 10 of 20, E25 item
+    #: 7; Dan's decision, 2026-11-30: "measure life lost by turn and spare
+    #: the rest"; Brawl and Commander keep the same half of their starting
+    #: life, stated: no winners' life is measured there).
+    your_lands: tuple[float, ...] = _YOUR_LANDS
+    lands_kept: float = 5.0
+    your_life: tuple[float, ...] = _YOUR_LIFE
+    life_kept: float = 10.0
     #: Index N: the share of your own turns N on which a spare land is in hand
     #: for an extra land play (CR 305.2) to put onto the battlefield (Dan's
     #: decision, 2026-11-30: "Measured spare-land share"). Measured on
@@ -333,15 +953,133 @@ class Board:
         *(0.0, 0.5, 1.5, 2.48, 3.41, 4.25, 4.97),
         *(5.6, 6.14, 6.61, 7.05, 7.45, 7.84),
     )
+    #: Index N: counts at the end of your own turn N a link's amount reads
+    #: (Dan's decision, 2026-11-30: "counts the board did not carry"; the
+    #: mana number's ``ManaLink.counts``): the cards in one opponent's hand,
+    #: and the greatest power among your creatures and among all creatures
+    #: on the turns there is one (``mana_impact._amount`` weighs in the turns
+    #: with none from the spread, unless the card is itself a creature that is
+    #: out). Limited's measured by turn, fit (E25 item 10: printed power;
+    #: ``~/mtg/tuner-work/cause-graph/impact/e25_measure.py``,
+    #: ``e25-10-board-counts.txt``); Commander's and Brawl's from E24, rough
+    #: (the hands by turn; the greatest power one pooled figure, Commander
+    #: 4.42 and Brawl 2.96 for yours, 5.47 and 3.36 for all;
+    #: ``e24_measure.py``, ``e24-measure-commander.txt`` / ``-brawl.txt``).
+    #: Your lands by turn are ``your_lands``.
+    their_hand: tuple[float, ...] = (
+        *(7.0, 6.27, 5.82, 5.08, 4.31, 3.57, 2.92, 2.38),
+        *(1.98, 1.7, 1.51, 1.39, 1.31, 1.26, 1.24),
+    )
+    your_greatest_power: tuple[float, ...] = (
+        *(0.0, 1.1, 1.69, 2.07, 2.44, 2.79, 3.06, 3.24),
+        *(3.35, 3.44, 3.49, 3.53, 3.56, 3.59, 3.61),
+    )
+    all_greatest_power: tuple[float, ...] = (
+        *(0.0, 1.12, 1.79, 2.26, 2.69, 3.11, 3.47, 3.73),
+        *(3.91, 4.04, 4.12, 4.18, 4.22, 4.24, 4.27),
+    )
+    #: Stated, not measured, for the owner (Dan's decision, 2026-11-30:
+    #: devotion and any other count the board lacks takes a stated value, not
+    #: one): your devotion to a colour (CR 700.5: the mana symbols of that
+    #: colour among the mana costs of permanents you control) is read as this
+    #: share of your lands at that turn, times the colour's share of the
+    #: deck: the mana value you have spent on permanents that stay grows
+    #: about as your lands do, and about half of a permanent's mana value is
+    #: coloured pips.
+    devotion_per_land: float = 0.5
+    #: What a land that enters tapped costs, in mana spent on the turn it is
+    #: played, against a basic land in the same deck (E25 item 11a, fit:
+    #: 377,863 decks; ``~/mtg/tuner-work/cause-graph/impact/e25_measure.py``,
+    #: ``e25-11a-tapped-land-turn.txt``), and net of the mana held back and
+    #: spent the turn after. Recorded for the land pass; nothing reads it yet.
+    #: Brawl's and Commander's are limited's, stated.
+    tapped_land_cost: float = 1.09
+    tapped_land_net: float = 0.95
     #: Whether a deck holds one copy of each card but basic lands (CR 903.5b
     #: for Commander; Brawl decks are singleton too): a cost that discards
     #: another card of the same name cannot be paid.
     singleton: bool = False
+    #: The share of games that see a second copy of a card the deck runs
+    #: (drawn or in the opening hand), where the deck may hold one: what a
+    #: cost discarding another card of the same name is paid in (grandeur —
+    #: Skoa, Embermage). Limited's uncommons, 0.029 (rares 0.010, mythics
+    #: 0.005, Skoa itself 0.024; 17Lands' strict games of 26 sets:
+    #: ``~/mtg/tuner-work/cause-graph/impact/second_copy.py``,
+    #: ``second-copy.txt``); no board of four copies a card is modelled.
+    second_copy_seen: float = 0.029
+
+    def second_copy(self) -> float:
+        """The chance a cost needing a second copy of the card can be paid:
+        none in a singleton deck (CR 903.5b), else :attr:`second_copy_seen`."""
+        return 0.0 if self.singleton else self.second_copy_seen
 
     @property
     def turns(self) -> float:
         """Your own turns in a game, on average."""
         return sum(self.reaches[1:])
+
+    def your_creatures_leaving(self, event: str, turn: int) -> float:
+        """How many of your creatures die (``event`` ``"dies"``) or leave the
+        battlefield (``"leaves"``) in the round that ends with your turn
+        ``turn`` (:attr:`your_deaths`, :attr:`your_leaves`)."""
+        table = self.your_deaths if event == "dies" else self.your_leaves
+        return table[min(max(turn, 0), len(table) - 1)]
+
+    @property
+    def removal_line(self) -> float:
+        """The removal row's line on this board: :attr:`removal_fraction` of
+        what a plain kill spell takes (:func:`plain_kill`), to two places."""
+        return round(self.removal_fraction * plain_kill(self), 2)
+
+    def on_turn(self, table: tuple[float, ...], turn: int) -> float:
+        """A by-turn table's value on your turn ``turn`` (past it, its last
+        value)."""
+        return table[min(max(turn, 0), len(table) - 1)]
+
+    def mean_power(self, table: tuple[float, ...] | None = None) -> float:
+        """A creature's mean printed power, from :attr:`power_at_most` (the
+        share of creatures of power N or less; past the table, its last
+        bucket's power); or the mean of another such table (toughness)."""
+        table = self.power_at_most if table is None else table
+        mean = 0.0
+        below = 0.0
+        for power, share in enumerate(table):
+            mean += power * (share - below)
+            below = share
+        return mean + len(table) * (1.0 - below)
+
+    def use_turn_share(self, kind: str, cost: int = 0, left: float = 0.0) -> float:
+        """The share of turns out on which an activated ability of ``kind``
+        (``deaths.ability_use_kind``) is used at least once: for ``mana``,
+        the grid's cell for its ``cost`` and the mana ``left`` after paying
+        it, read between two cells where ``left`` falls between them, none
+        when the mana is short; else the kind's rate."""
+        if kind not in ("mana", "mana_tap"):
+            # another cost with a {T}: the other-cost rate
+            return dict(self.use_free).get(kind.removesuffix("_tap"), 0.0)
+        if left < 0:
+            return 0.0
+        row = self.use_grid[min(max(cost, 1), len(self.use_grid)) - 1]
+        low = min(int(left), len(row) - 1)
+        high = min(low + 1, len(row) - 1)
+        frac = min(1.0, left - low) if high > low else 0.0
+        return row[low] * (1 - frac) + row[high] * frac
+
+    def uses_on_a_used_turn(self, kind: str, cost: int = 0) -> float:
+        """The uses on a turn with a use (:attr:`uses_when_used`); one where
+        the cost taps the permanent ({T}: "a permanent that's already tapped
+        can't be tapped again to pay the cost", CR 107.5)."""
+        if kind.startswith("tap_") or kind.endswith("_tap"):
+            return 1.0
+        key = kind if kind != "mana" else ("4+" if cost >= 4 else str(max(cost, 1)))
+        return dict(self.uses_when_used).get(key, 1.0)
+
+    def use_rate(self, kind: str, cost: int = 0, left: float = 0.0) -> float:
+        """Uses per turn out: :meth:`use_turn_share` times
+        :meth:`uses_on_a_used_turn`."""
+        return self.use_turn_share(kind, cost, left) * self.uses_on_a_used_turn(
+            kind, cost
+        )
 
     def land_drop_on(self, turn: int) -> float:
         """The share of your turn ``turn`` on which you play a land
@@ -388,7 +1126,7 @@ class Board:
                 total += on(tables[kind])
         return total
 
-    def killable(self, amount: int | None) -> float:
+    def killable(self, amount: float | None) -> float:
         """The share of creatures a damage or toughness route of ``amount``
         kills (CR 704.5g, 704.5f): none for no damage, every creature past
         the measured table."""
@@ -397,7 +1135,15 @@ class Board:
         if amount <= 0:
             return 0.0
         table = self.toughness_at_most
-        return table[amount] if amount < len(table) else 1.0
+        low = int(amount)
+        frac = amount - low
+
+        def at(n: int) -> float:
+            return table[n] if n < len(table) else 1.0
+
+        # a counted amount read on the board (``DeathLink.count_size``) falls
+        # between two sizes: between their shares
+        return at(low) if frac == 0 else at(low) * (1 - frac) + at(low + 1) * frac
 
     def names(self, narrowed: tuple[str, ...]) -> float:
         """The share of creatures on the battlefield a link's narrowing names
@@ -408,6 +1154,70 @@ class Board:
             one = self._names_one(token)
             share *= self.other_narrowing if one is None else one
         return share
+
+    def timed_names(self, narrowed: tuple[str, ...]) -> tuple[float | None, float]:
+        """A timed kill's narrowing: the chance a creature it names is there
+        to aim at, over a plain kill (:meth:`narrowing_basis`, the first
+        value); ``None`` for main's share reading. The second value is the
+        share left to the board's names (1)."""
+        return self.narrowing_basis(narrowed)[0], 1.0
+
+    def narrowing_basis(self, narrowed: tuple[str, ...]) -> tuple[float | None, str]:
+        """A timed kill's narrowing and what it rests on (Dan's rulings of
+        2026-11-30, "Measured by kind" and on M7, and of 2026-12-01,
+        "Measured presence for identity kinds"), token by token:
+
+        - ``"figure"``: a kind with its own measured per-game figure f
+          (:attr:`timed_named`, at most 1);
+        - ``"presence"``: what a creature IS (colour, colour count, creature
+          type, keyword, supertype, card type, an "or" of them, measured as
+          the or), the measured presence p of a matching opposing creature
+          over any creature (:attr:`presence`, ``m9_presence.py``);
+        - ``"curve"``: a size bound or another kind with a measured share s,
+          ``1 - (1 - s)^k`` (:attr:`timed_named_k`, fitted);
+        - ``"stated"``: a share resting on a stated default that presence
+          does not cover reads main's share (INTERIM, the sixth review);
+        - ``"combat"``: a creature in combat, main's share (its kills are
+          logged as combat kills).
+
+        With several opponents f, p and the curve take the opponents'
+        boards together: ``1 - (1 - x)^opponents``, the curve
+        ``1 - (1 - s)^(k x opponents)`` (stated). Several narrowings take
+        the smaller. ``(None, "none")`` names no narrowing; a token naming
+        every creature is none."""
+        figures = dict(self.timed_named)
+        presence = dict(self.presence)
+        found: float | None = None
+        basis = "none"
+        for token in narrowed:
+            share = self.names((token,))
+            if share >= 1.0:
+                continue
+            if token in _COMBAT_STATES or token.partition(":")[0] in _COMBAT_NARROWINGS:
+                return None, "combat"
+            measured = figures.get(narrowing_kind(token))
+            if measured is not None:
+                got, why = 1 - (1 - min(1.0, measured)) ** self.opponents, "figure"
+            elif token in presence and _identity(token):
+                got, why = 1 - (1 - presence[token]) ** self.opponents, "presence"
+            elif self.names_stated((token,)):
+                # INTERIM (the sixth review): a share on a stated default
+                # presence does not cover lifts no kill over a line
+                return None, "stated"
+            else:
+                got = 1 - (1 - share) ** (self.timed_named_k * self.opponents)
+                why = "curve"
+            if found is None or got < found:
+                found, basis = got, why
+        return found, basis
+
+    def names_stated(self, narrowed: tuple[str, ...]) -> bool:
+        """Whether a narrowing's share rests on a stated default (the share
+        of one creature type or keyword, :attr:`one_subtype`; one the board
+        has no share for, :attr:`other_narrowing`): the share moves when
+        they do."""
+        moved = replace(self, one_subtype=0.37, other_narrowing=0.73)
+        return any(abs(self.names((t,)) - moved.names((t,))) > 1e-12 for t in narrowed)
 
     def reads(self, narrowed: tuple[str, ...]) -> bool:
         """Whether the number has a reading for every token of a narrowing
@@ -445,7 +1255,24 @@ class Board:
             # the creatures in combat with the card: how often it fights is
             # read by ``per_use``, not as a share of the board
             "CombatRelation": 1.0,
+            # all but one creature its player chose: the one kept is theirs
+            # (stated), so every opposing creature
+            "Not:chosen": 1.0,
+            "Historic": self.historic,
+            "NotHistoric": 1 - self.historic,
+            "EnteredThisTurn": self.entered_this_turn,
+            "EnteredThisTurn:Yours": self.entered_this_turn_yours,
+            "ControlledContinuouslySinceTurnBegan": self.controlled_since_turn_began,
+            "ManaValueParity:Even": self.even_mana_value,
+            "ManaValueParity:Odd": 1 - self.even_mana_value,
+            # a parity the player picks ("Choose odd or even" — Extinction
+            # Event): the larger measured share (stated)
+            "ManaValueParity:Chosen": max(
+                self.even_mana_value, 1 - self.even_mana_value
+            ),
         }
+        if token in fixed:
+            return fixed[token]
         if kind == "Subtype" and "|" in rest:
             # any of several creature types ("an Assassin, Mercenary, Pirate,
             # Rogue, or Warlock"): each type's share added
@@ -461,21 +1288,25 @@ class Board:
             return 1.0  # no creature card is printed basic
         if kind == "Counters":
             return self._counters(rest)
-        if kind == "ColorCount" and rest in ("GE:1", "GT:0"):
-            # "that's one or more colors" (Ugin, the Spirit Dragon): a coloured
-            # creature, read as one that is no artifact (artifact creatures
-            # the colourless ones; a reading of the measured artifact share)
-            return 1 - self.artifact
+        if kind == "ColorCount":
+            # "that's one or more colors" (Ugin, the Spirit Dragon),
+            # "multicolored", "colorless", "monocolored": the measured shares
+            # of none, one and two or more colours
+            return self._colours(rest)
         if kind == "Type":
-            # a creature that is also an artifact ("target artifact
-            # creature"); an enchantment or land creature has no share here
-            return self.artifact if rest == "Artifact" else None
+            # a creature that is also an artifact or an enchantment ("target
+            # artifact creature"); a land creature has no share here
+            return {"Artifact": self.artifact, "Enchantment": self.enchantment}.get(
+                rest
+            )
         if kind == "Non":
-            # "nonartifact" leaves out artifact creatures; a creature is no
-            # land, enchantment or planeswalker to begin with; "non-Demon"
-            # leaves out one creature type.
+            # "nonartifact" leaves out artifact creatures, "nonenchantment"
+            # enchantment creatures; a creature is no land or planeswalker to
+            # begin with; "non-Demon" leaves out one creature type.
             if rest == "Artifact":
                 return 1 - self.artifact
+            if rest == "Enchantment":
+                return 1 - self.enchantment
             return 1.0 if rest in _CARD_TYPES else 1 - self.one_subtype
         table = {
             "Cmc": self.mana_value_at_most,
@@ -489,7 +1320,66 @@ class Board:
             # the X the player picks ("Destroy target creature with mana
             # value X" — Disembowel): picked to fit the creature
             return 1.0
+        if table is not None and number == "chosen":
+            # a number its player picks (Expel the Interlopers): the best
+            # choice for the opponents' side, all of them under an upper
+            # bound; a lower one at the least it can be, every creature but
+            # those at 0 (stated: the player's own creatures are not weighed)
+            if comparator in ("LE", "LT"):
+                return 1.0
+            return 1.0 - table[0]
+        if table is not None and number == "target":
+            # the power of a creature its player targets (Fell the Mighty:
+            # "greater than that creature's power"): the least power among
+            # the creatures in play, whose number is the board's mean
+            # (rounded), each with the measured share of power N or less
+            return self._above_the_least(table, comparator)
         return None
+
+    def _above_the_least(self, table: tuple[float, ...], comparator: str) -> float:
+        """The share of creatures above (``GT``) or at least (``GE``) the
+        least value among the creatures in play, ``n`` of them (the board's
+        mean, rounded), each drawn from ``table`` (the share at N or less):
+        sum over m of P(least = m) times the share past m."""
+        n = max(1, round(self.creatures_on("any")))
+
+        def at_most(v: int) -> float:
+            if v < 0:
+                return 0.0
+            return table[v] if v < len(table) else 1.0
+
+        share = 0.0
+        for m in range(len(table) + 1):
+            least = (1 - at_most(m - 1)) ** n - (1 - at_most(m)) ** n
+            past = 1 - at_most(m) if comparator == "GT" else 1 - at_most(m - 1)
+            share += least * past
+        return share
+
+    def _colours(self, rest: str) -> float | None:
+        """A colour-count narrowing (``ColorCount:GE:2`` — "multicolored"):
+        the measured shares of creatures with no colour, one, and two or
+        more; a comparison the three do not settle ("exactly two colors") has
+        no reading."""
+        comparator, _, number = rest.partition(":")
+        if not number.isdigit():
+            return None
+        n = int(number)
+        shares = (
+            self.colourless,
+            1 - self.colourless - self.multicoloured,
+            self.multicoloured,
+        )
+        # the counts each comparison admits, 2 standing for "two or more"
+        admits = {
+            "EQ": range(n, n + 1) if n < 2 else None,
+            "LE": range(n + 1) if n < 2 else None,
+            "LT": range(n) if n <= 2 else None,
+            "GE": range(n, 3) if n <= 2 else None,
+            "GT": range(n + 1, 3) if n <= 1 else None,
+        }.get(comparator)
+        if admits is None:
+            return None
+        return sum(shares[k] for k in admits)
 
     def _counters(self, rest: str) -> float | None:
         """A counter narrowing (``deaths._narrowing``: ``Counters:EQ:0:fate``,
@@ -506,40 +1396,189 @@ class Board:
             return self.with_counter
         return None
 
-    def supply(self, kind: str, turns: float) -> float:
+    def supply(self, kind: str, weights: tuple[tuple[int, float], ...]) -> float:
         """How much of a supply an activation cost spends (``deaths.SUPPLIES``)
-        the game holds over ``turns`` of your turns: the cards put into your
-        graveyard, the cards and lands you can spare, the life you can spare,
-        each stated. Other untapped creatures (``"tapped"``) are no store but a
-        share of turns (:meth:`untapped_others`): unbounded here."""
-        per_turn = {
-            "graveyard": self.graveyard_per_turn,
-            "discard": self.spare_cards,
-            "lands": self.spare_lands,
-        }
-        if kind == "life":
-            return self.spare_life
-        if kind in per_turn:
-            return per_turn[kind] * turns
-        return math.inf
+        the game holds over the turns a card is out (``weights``:
+        :func:`turn_weights`, each turn by the share of games reaching it and
+        of such permanents still out): the cards put into your graveyard and
+        the cards you can spare from hand, each turn's measured flow; the
+        lands and the life you can give up, a stock: what is past the reserve
+        kept (:attr:`lands_kept`, :attr:`life_kept`) the turn the card
+        arrives, plus what comes past it on each later turn it is out (lands
+        you play; life only falls, so it gives none). Other untapped
+        creatures (``"tapped"``) are no store but a share of turns
+        (:meth:`untapped_others`): unbounded here."""
 
-    def untapped_others(self, needed: int) -> float:
+        def on(table: tuple[float, ...], turn: int) -> float:
+            return table[min(max(turn, 0), len(table) - 1)]
+
+        flows = {"graveyard": self.graveyard_per_turn, "discard": self.spare_cards}
+        if kind in flows:
+            return sum(weight * on(flows[kind], turn) for turn, weight in weights)
+        stocks = {
+            "lands": (self.your_lands, self.lands_kept),
+            "life": (self.your_life, self.life_kept),
+        }
+        if kind not in stocks:
+            return math.inf
+        table, kept = stocks[kind]
+        total = 0.0
+        before = None
+        for turn, weight in weights:
+            past = max(0.0, on(table, turn) - kept)
+            total += weight * (past if before is None else max(0.0, past - before))
+            before = past
+        return total
+
+    def untapped_others(self, needed: int, turn: int | None = None) -> float:
         """The share of your turns you have ``needed`` other untapped creatures
         to tap ("Tap two untapped creatures you control" — Tradewind Rider):
-        the chance a Poisson count of your other creatures (yours less the card
-        itself) reaches it, the reading :func:`_left_over` makes of a board's
-        mean. Stated, not measured."""
-        mean = max(0.0, self.your_creatures - 1.0)
-        short = sum(
-            math.exp(-mean) * mean**n / math.factorial(n) for n in range(needed)
-        )
-        return max(0.0, 1.0 - short)
+        of your turns with the card itself out (a creature of yours), those
+        with ``needed`` more (:attr:`your_spread`)."""
+        some = self.at_least("yours", 1, turn)
+        return self.at_least("yours", needed + 1, turn) / some if some else 0.0
 
-    def carried(self) -> float:
+    def carried(self, turn: int | None = None) -> float:
         """The share of your turns you have a creature to carry an Equipment
-        (``DeathLink.hosted``): the chance a Poisson count of your creatures is
-        one or more. Stated, not measured."""
-        return 1.0 - math.exp(-self.your_creatures)
+        (``DeathLink.hosted``): the measured share with one or more
+        (:attr:`your_spread`)."""
+        return self.at_least("yours", 1, turn)
+
+    def spread(
+        self, side: str, turn: int | None = None, *, out: bool = False
+    ) -> tuple[tuple[int, float], ...]:
+        """One player's creature counts on ``side`` (``"yours"``, else one
+        opponent's) and their shares, on own turn ``turn`` (``None``: every
+        turn pooled); with ``out``, given one or more (a creature card of
+        yours that is out is one of them)."""
+        table = self.your_spread if side == "yours" else self.their_spread
+        row = table[0 if turn is None else max(1, min(turn, len(table) - 1))]
+        spread = tuple(enumerate(row))
+        if out:
+            some = sum(share for count, share in spread if count)
+            if some:
+                spread = tuple((c, share / some) for c, share in spread if c)
+        return spread
+
+    def pooled_mean(self, side: str) -> float:
+        """One player's mean creature count on ``side`` over every turn
+        (:meth:`spread`, pooled)."""
+        return sum(count * share for count, share in self.spread(side))
+
+    def mean_on(self, side: str, turn: float) -> float:
+        """One player's mean creature count on ``side`` on own turn ``turn``,
+        a turn between two read between their means (:meth:`spread`)."""
+        low = math.floor(turn)
+        frac = turn - low
+
+        def mean(t: int) -> float:
+            return sum(count * share for count, share in self.spread(side, t))
+
+        return mean(low) * (1 - frac) + mean(low + 1) * frac
+
+    def at_least(self, side: str, n: int, turn: int | None = None) -> float:
+        """The share of turns one player on ``side`` has ``n`` creatures or
+        more (:attr:`your_spread`, :attr:`their_spread`)."""
+        return sum(share for count, share in self.spread(side, turn) if count >= n)
+
+    def none_named(
+        self,
+        side: str,
+        named: float,
+        players: int = 1,
+        *,
+        out: bool = False,
+        turn: int | None = None,
+    ) -> float:
+        """The chance that none of the creatures ``players`` players on
+        ``side`` have is one a use can take, where each is with chance
+        ``named`` (a narrowing's share times the share a route is big enough
+        for), from the measured spread of counts on own turn ``turn``; with
+        ``out``, on the turns a creature card of yours is out, so one of them
+        (the spread of yours given one or more)."""
+        spread = self.spread(side, turn, out=out)
+        one = sum(share * (1.0 - named) ** count for count, share in spread)
+        return one**players
+
+    def timed_takes(
+        self,
+        players: tuple[tuple[str, int], ...],
+        named: float,
+        picks: int,
+        *,
+        out: bool = False,
+    ) -> float:
+        """The creatures a use its player times takes, ``picks`` at most: the
+        expected ``min(picks, M)``, ``M`` the creatures it can take (each with
+        chance ``named``) among those ``players`` (``(side, count)``) have,
+        given they have one or more (the pooled spread of each player's
+        counts, the players summed). A player holds such a use until there is
+        a creature to aim it at (the standing check,
+        ``impact/e15-check-measured-values.txt``: plain kill spells read 1.065
+        of what they removed per cast with a creature there, enters-trigger
+        removal 1.011; ``cast-board.txt``: a plain single-target cast found
+        a creature 0.933 of the time),
+        so an empty board is no discount; a narrowing still is, read among
+        boards that have creatures, never times the chance they have none."""
+        total: dict[int, float] = {0: 1.0}
+        for side, count in players:
+            spread = self.spread(side, out=out and side == "yours")
+            for _ in range(count):
+                step: dict[int, float] = {}
+                for have, p in total.items():
+                    for more, share in spread:
+                        step[have + more] = step.get(have + more, 0.0) + p * share
+                total = step
+        # the shares as measured sum to 1 to rounding
+        some = sum(total.values()) - total.get(0, 0.0)
+        if some <= 0:
+            return 0.0
+        expected = 0.0
+        for count, share in total.items():
+            if not count:
+                continue
+            expected += share * sum(
+                min(picks, m)
+                * math.comb(count, m)
+                * named**m
+                * (1 - named) ** (count - m)
+                for m in range(1, count + 1)
+            )
+        return expected / some
+
+    def named_at_least(
+        self, side: str, n: int, named: float = 1.0, turn: int | None = None
+    ) -> float:
+        """The chance one player on ``side`` has ``n`` or more creatures a
+        filter names (each with chance ``named``) on own turn ``turn``."""
+        total = 0.0
+        for count, share in self.spread(side, turn):
+            below = sum(
+                math.comb(count, m) * named**m * (1.0 - named) ** (count - m)
+                for m in range(min(n, count + 1))
+            )
+            total += share * (1.0 - below)
+        return total
+
+    def past_kept(
+        self, side: str, kept: int, named: float = 1.0, turn: int | None = None
+    ) -> float:
+        """The creatures one player on ``side`` has past the ``kept`` they
+        keep, on average, of those a filter names (each with chance
+        ``named``), from the measured spread on own turn ``turn``:
+        E[max(N - kept, 0)]."""
+        total = 0.0
+        for count, share in self.spread(side, turn):
+            mean = count * named
+            short = sum(
+                (kept - m)
+                * math.comb(count, m)
+                * named**m
+                * (1.0 - named) ** (count - m)
+                for m in range(min(kept, count + 1))
+            )
+            total += share * (mean - kept + short)
+        return max(0.0, total)
 
     def combat_rate(self, event: str) -> float:
         """How often per round the card's own combat sets off a trigger
@@ -548,7 +1587,10 @@ class Board:
         :attr:`blocked` of the time, and a creature blocks on :attr:`blocks`
         of an opponent's turns. One opponent's turn a round is counted on
         every board (stated for Commander: three opponents each split their
-        attacks among three players). Being exerted as it attacks keeps it
+        attacks among three players; E24 measured a Commander player attacked
+        0.475 times a round, as limited's 0.47). Limited's shares on every
+        board (Dan's decision, 2026-11-30: the engine's measure its pilot).
+        Being exerted as it attacks keeps it
         from untapping in your next untap step (CR 701.43a), so at most every
         other attack."""
         attack, blocked, blocks = self.attack_rate, self.blocked, self.blocks
@@ -658,6 +1700,11 @@ _COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.25)
 
 LIMITED = Board(
     name="limited",
+    # E29 v1.1 (``data/arrival.json``): measured arrival, the stay by cast
+    # turn, and the mana by turn with mana permanents in E24's definition
+    arrival=_arrival_of("limited", "measured (E29 v1.1)"),
+    stay_by_cast_turn=_stays_by_cast_turn(),
+    your_mana=tuple(_ARRIVAL_DATA.get("limited_mana") or _YOUR_LANDS),
     # The phantom last turn dropped (Dan's decision, 2026-11-30;
     # ``impact/board_counts.py``, ``board-counts.txt``: reaches and both
     # creature counts; ``arrivals.py``, ``arrivals.txt``). Before: reaches
@@ -672,14 +1719,21 @@ LIMITED = Board(
     creatures=1.61,
     your_creatures=2.1,
     arrivals=0.56,
+    # E25 item 8 (fit; a Poisson of the same mean gave no creature 0.12 of the
+    # time against 0.19 measured for yours, 0.20 against 0.30 for theirs)
+    your_spread=spreads.LIMITED_YOURS,
+    their_spread=spreads.LIMITED_THEIRS,
     toughness_at_most=(0.0, 0.27, 0.54, 0.8, 0.94, 0.98, 0.99, 1.0),
     # Measured: 0.42 of a 40-card deck.
     cards_seen=16.8,
-    # Fitted to the measured counts (Dan's decision): every card players
-    # evidently use as removal (111 of 116 measured above the per-cast noise)
-    # has a number of 0.21 or more, and the sweeps measured to take about two
-    # creatures have 0.78 or more where the narrow ones have 0.42.
-    removal_line=0.2,
+    # The removal line was fitted to the measured counts (Dan's decision,
+    # 2026-11-28): every card players evidently use as removal (111 of 116
+    # measured above the per-cast noise) had a number of 0.21 or more, a
+    # line of 0.2. A plain kill spell, timed (``timed``: cast with a target
+    # there), takes 1.00 on this board, so the line is 0.20 of one (the
+    # coordinator's reading, 2026-12-01). The sweeps measured to take about
+    # two creatures have 0.78 or more where the narrow ones have 0.42.
+    removal_fraction=0.2,
     wipe_line=0.75,
     # Measured (E18): a deck expecting under one removal a game loses win
     # rate in every set, and the gain is in by two.
@@ -697,6 +1751,9 @@ LIMITED = Board(
 #: limited's, the other two-player board.
 BRAWL = Board(
     name="brawl",
+    # E29 v1.1, modelled: limited's hold carried, stated (the band, no hold
+    # to twice the hold, in ADR-0070)
+    arrival=_arrival_of("brawl", "modelled: limited's hold (stated)"),
     reaches=(
         *(1.0, 1.0, 1.0, 1.0, 0.995, 0.97, 0.9, 0.751, 0.605, 0.495, 0.391),
         *(0.3, 0.216, 0.147, 0.13, 0.067, 0.053, 0.037, 0.028, 0.016, 0.014),
@@ -707,6 +1764,9 @@ BRAWL = Board(
     creatures=1.36,
     your_creatures=1.92,
     arrivals=0.71,
+    # E24 (rough): the engine dumps, every count kept
+    your_spread=spreads.BRAWL_YOURS,
+    their_spread=spreads.BRAWL_THEIRS,
     toughness_at_most=(
         *(0.0, 0.37, 0.65, 0.79, 0.85, 0.92, 0.95, 0.96, 0.97, 0.97),
         *(0.98, 0.98, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99),
@@ -730,10 +1790,44 @@ BRAWL = Board(
         *(5.45, 6.2, 7.04, 7.73, 8.14, 9.12),
     ),
     singleton=True,
+    # E24, battlefield sources (rough): limited's shape scaled (stated)
+    activations=_scaled_activations(0.213),
+    # E24's Kaplan-Meier planeswalker stay (rough), continued past five turns
+    # at its last step
+    survives_planeswalker=(1.0, 0.674, 0.469, 0.357, 0.271, 0.181),
+    # E24 (fit): own creatures dying and leaving per round
+    your_deaths=(0.202,),
+    your_leaves=(0.307,),
     cards_seen=16.8,
-    # Stated: half the starting life of a two-player Brawl game (CR 103.4d: 25).
-    spare_life=12.5,
-    removal_line=LIMITED.removal_line,
+    # E24 (fit): cards to your graveyard a round; your lands by own turn
+    graveyard_per_turn=(1.09,),
+    your_lands=(
+        *(0.0, 1.02, 2.03, 3.02, 4.0, 4.97, 5.77, 6.61),
+        *(7.33, 8.17, 9.21, 9.87, 10.53, 12.05, 12.0),
+    ),
+    # E24 (``e24-measure-brawl.txt`` section A): the mana your untapped
+    # sources could make at the start of your turn N + 1, read as turn N's
+    your_mana=(
+        *(0.0, 1.06, 2.21, 3.34, 4.42, 5.49, 6.46, 7.31),
+        *(7.99, 8.81, 9.6, 10.17, 11.51, 11.65, 15.95),
+    ),
+    # E24 (rough, survivors only past turn 10): mean life by own turn; half
+    # the starting life of a two-player Brawl game kept (CR 103.4d: 25),
+    # stated
+    your_life=(
+        *(25.0, 24.9, 24.7, 24.2, 23.2, 21.9, 20.4, 19.1),
+        *(17.6, 16.2, 15.5, 15.7, 15.0, 16.8, 16.1),
+    ),
+    life_kept=12.5,
+    # E24 (rough): one opponent's hand at the end of your turn; the greatest
+    # power on turns with a creature, pooled
+    their_hand=(
+        *(7.0, 5.98, 5.45, 4.81, 4.16, 3.46, 3.03, 2.77),
+        *(2.77, 2.78, 2.74, 2.81, 3.0, 2.8, 2.65),
+    ),
+    your_greatest_power=(2.96,),
+    all_greatest_power=(3.36,),
+    removal_fraction=LIMITED.removal_fraction,
     wipe_line=LIMITED.wipe_line,
     removal_floor=LIMITED.removal_floor,
 )
@@ -750,6 +1844,9 @@ BRAWL = Board(
 #: the decks are precons. The other narrowing shares are limited's.
 COMMANDER = Board(
     name="commander",
+    # E29 v1.1, modelled: limited's hold carried, stated (the band, no hold
+    # to twice the hold, in ADR-0070)
+    arrival=_arrival_of("commander", "modelled: limited's hold (stated)"),
     reaches=(
         *(1.0, 1.0, 1.0, 0.999, 0.999, 0.999, 0.978, 0.924, 0.835, 0.702, 0.588),
         *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
@@ -760,6 +1857,11 @@ COMMANDER = Board(
     creatures=1.64,
     your_creatures=2.73,
     arrivals=1.1,
+    # E24 (rough): the engine dumps, every count kept (a mean of 2.46 for
+    # yours and 1.63 for one opponent's, beside E16's 2.73 and 1.64 above,
+    # which count the creatures differently)
+    your_spread=spreads.COMMANDER_YOURS,
+    their_spread=spreads.COMMANDER_THEIRS,
     toughness_at_most=(
         *(0.0, 0.23, 0.41, 0.62, 0.8, 0.9, 0.94, 0.96, 0.97, 0.98),
         *(0.98, 0.98, 0.99, 0.99, 0.99, 0.99, 0.99, 1.0, 1.0, 1.0),
@@ -783,23 +1885,79 @@ COMMANDER = Board(
         *(17.24, 17.94, 17.67, 17.5, 16.96, 17.8),
     ),
     singleton=True,
+    # E24, battlefield sources (rough): limited's shape scaled (stated)
+    activations=_scaled_activations(0.276),
+    # E24 (fit): own creatures dying and leaving per round
+    your_deaths=(0.473,),
+    your_leaves=(0.593,),
     # Scaled, not measured: seven cards and one a turn over 10.5 turns, plus
     # the extra draws limited's games show.
     cards_seen=18.8,
-    # Dan's lines (2026-11-28): a removal card is more likely than not to take
-    # a creature ("expected to remove at least one opposing permanent", read
-    # as a line a single-use spell can meet); a sweep takes two of the
+    # Dan's lines: a removal card takes at least half what a plain kill
+    # spell takes (2026-12-01: "Half of what a plain kill spell is worth";
+    # until then half a creature, 2026-11-28); a sweep takes two of the
     # opponents' creatures or more (a wipe, a one-sided wipe and "each
     # opponent sacrifices a creature" do; flyers only or one creature type
     # does not).
-    removal_line=0.5,
+    removal_fraction=0.5,
     wipe_line=2.0,
-    # Stated: half a Commander player's starting life (CR 103.4c: 40).
-    spare_life=20.0,
+    # E24 (fit): cards to your graveyard a round; your lands by own turn
+    graveyard_per_turn=(1.04,),
+    your_lands=(
+        *(0.0, 1.0, 2.03, 2.99, 3.92, 4.84, 5.72, 6.6),
+        *(7.41, 8.39, 9.23, 9.97, 10.82, 11.8, 12.52),
+    ),
+    # E24 (``e24-measure-commander.txt`` section A): the mana your untapped
+    # sources could make at the start of your turn N + 1, read as turn N's
+    your_mana=(
+        *(0.0, 1.13, 2.37, 3.48, 4.46, 5.54, 6.54, 7.58),
+        *(8.63, 9.63, 10.37, 11.28, 12.32, 13.16, 14.85),
+    ),
+    # E24 (rough, survivors only past turn 10): mean life by own turn; half a
+    # Commander player's starting life kept (CR 103.4c: 40), stated
+    your_life=(
+        *(40.0, 40.0, 40.0, 39.6, 38.5, 36.3, 32.9, 29.8),
+        *(26.4, 24.2, 22.4, 20.7, 18.6, 17.6, 16.2),
+    ),
+    life_kept=20.0,
+    # E24 (rough): one opponent's hand at the end of your turn; the greatest
+    # power on turns with a creature, pooled
+    their_hand=(
+        *(7.0, 6.81, 6.45, 5.9, 5.36, 4.91, 4.59, 4.34),
+        *(4.14, 3.91, 3.7, 3.62, 3.56, 3.5, 3.01),
+    ),
+    your_greatest_power=(4.42,),
+    all_greatest_power=(5.47,),
     # Scaled, not measured (Dan's decision): two for each of three
     # opponents is six; the printed precons hold a median of about five.
     removal_floor=5.0,
 )
+
+#: The plain kill spell a removal line is a share of (:func:`plain_kill`):
+#: "Destroy target creature an opponent controls" at two mana, one target,
+#: no condition, no narrowing (Dan's decision, 2026-12-01).
+PLAIN_KILL = DeathLink(
+    card="(a plain kill spell)",
+    route="destroy",
+    rule=ROUTES["destroy"][0],
+    certain=True,
+    whose="theirs",
+    reach="one",
+    role="effect",
+    delivery="spell",
+    repeatable=False,
+    verb="Destroy",
+    types=("Creature",),
+)
+PLAIN_KILL_MANA_VALUE = 2.0
+
+
+@functools.cache
+def plain_kill(board: Board) -> float:
+    """What a plain kill spell (:data:`PLAIN_KILL`) takes of the opponents'
+    creatures over a game on ``board``: the yardstick of its removal line."""
+    return link_impact(PLAIN_KILL, PLAIN_KILL_MANA_VALUE, board, "theirs")
+
 
 #: The measured boards by name (``Format.board``).
 BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
@@ -857,7 +2015,7 @@ def board_under(card: dict, board: Board) -> Board | None:
     )
 
 
-def _size(link: DeathLink) -> int | None:
+def _size(link: DeathLink) -> float | None:
     """The fixed number a damage or toughness route works with, as one use
     gives it: a mode chosen more than once adds its damage or its -N up (CR
     700.2d: "as if that mode appeared that many times in sequence" — Fiery
@@ -874,7 +2032,77 @@ def _size(link: DeathLink) -> int | None:
         return None
     if link.amount is not None:
         return link.amount * link.mode_times
+    if link.count_size > 0:
+        return link.count_size * link.mode_times
     return None
+
+
+def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
+    """``link`` with an X paid in mana read at the cast turn: the mana you
+    have that turn (``Board.your_mana``, read between turns) less the rest of
+    the cost (the card's mana value, which counts X as 0; a morph turned face
+    up, its face-up cost), never below 0 (the fifth review). It sizes a sweep
+    of X damage or -X/-X (Bane of the Living, Flowstone Slide) and a bound of
+    "mana value X or less" (Wrath of the Skies' energy bought with X)."""
+    xs = any(t.endswith(":X") for t in link.narrowed)
+    sized = link.reach == "all" and (link.chosen_amount or link.counts == "x-targets")
+    if not (xs or sized):
+        return link
+    activated = (link.via or link.delivery).startswith("activated")
+    if not (activated and link.x) and "{X}" not in str(card.get("mana_cost") or ""):
+        # an X not paid in mana ("As an additional cost to cast this spell,
+        # pay X life" — Vicious Rivalry): its player picks it to fit, as the
+        # number reads a picked X (the seventh review)
+        return link
+    rest = float(card.get("cmc") or 0)
+    if link.delivery == "triggered:turnfaceup":
+        from mtg_utils._analysis.links.cast_turn import face_up_cost
+
+        rest = face_up_cost(card)
+    elif (link.via or link.delivery).startswith("activated"):
+        # an X in an activated ability is paid on the turn it is used, the
+        # turn after the card arrives, with only the ability's other mana to
+        # pay beside it (the seventh review: Karn's Sylex read X on its cast
+        # turn less its own mana value)
+        rest = float(link.mana or 0)
+        turn += 1.0
+    low = max(0, math.floor(turn))
+    frac = turn - low
+    have = (
+        board.on_turn(board.your_mana, low) * (1 - frac)
+        + board.on_turn(board.your_mana, low + 1) * frac
+    )
+    x = max(0.0, have - rest)
+    narrowed = tuple(
+        f"{t[: -len('X')]}{math.floor(x)}" if t.endswith(":X") else t
+        for t in link.narrowed
+    )
+    if link.counts == "x-targets":
+        # as many as its X targets that are there: on the condition they are
+        # (another's, ``Board.conditional``)
+        return replace(
+            link,
+            narrowed=narrowed,
+            count_size=max(x, 1e-9),
+            conditional=True,
+            own_condition=False,
+        )
+    if sized:
+        return replace(link, narrowed=narrowed, count_size=max(x, 1e-9))
+    return replace(link, narrowed=narrowed)
+
+
+def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
+    """``link`` with its counted amount read on ``board`` at your turn
+    ``turn`` (``DeathLink.counts``, ``mana_impact.count_on``: your lands or
+    Swamps, half your creatures for a tribe, the stated colours for domain and
+    converge; Dan's decisions of 2026-11-30)."""
+    if not link.counts or link.counts == "x-targets":
+        return link
+    from mtg_utils._analysis.links.mana_impact import count_on
+
+    size = count_on(link.counts, board, max(1, round(turn)), card)
+    return replace(link, count_size=max(size, 1e-9))
 
 
 def _big_enough(link: DeathLink, board: Board) -> float:
@@ -884,7 +2112,7 @@ def _big_enough(link: DeathLink, board: Board) -> float:
     power; switching power and toughness kills a creature of power 0 (CR
     613.4d: its toughness becomes its power), the board's share of those."""
     if link.route == "fight":
-        return board.unsized
+        return board.fight
     if link.verb == "SwitchPT":
         return board.power_at_most[0]
     if link.route in ("damage", "shrink"):
@@ -894,12 +2122,22 @@ def _big_enough(link: DeathLink, board: Board) -> float:
 
 def _chance(link: DeathLink, board: Board) -> float:
     """How often a use happens at all: a stated share for a condition the
-    ability states and for a loss another player may decline (a certain route
-    on an uncertain link). A modal spell takes no share: measured per cast
-    over six sets, sixteen modal removal spells removed as often as the number
-    says with no mode share at all (1.08 of it; ``impact/constants.txt``)."""
+    ability states (``Board.own_conditional`` where its controller meets it,
+    ``Board.conditional`` otherwise) and for a loss another player may
+    decline (a certain route on an uncertain link: ``Board.conditional``). A
+    modal spell takes no share: measured per cast over six sets, sixteen
+    modal removal spells removed as often as the number says with no mode
+    share at all (1.08 of it; ``impact/constants.txt``)."""
     declined = not link.certain and ROUTES[link.route][1]
-    chance = board.conditional if link.conditional or declined else 1.0
+    chance = 1.0
+    # a delayed sweep sized by a later event's amount ("Whenever that
+    # creature is dealt damage this turn, it deals that much damage to each
+    # other creature" — Arcbond): that event is another's condition
+    later = link.delivery == "delayed" and link.counted_amount
+    if declined or later or (link.conditional and not link.own_condition):
+        chance = board.conditional
+    elif link.conditional:
+        chance = board.sacrifice_conditional if link.gives_up else board.own_conditional
     if link.random_modes:
         # one of its modes at random: this one that share of the time
         chance /= link.random_modes
@@ -950,57 +2188,217 @@ def _each_side(link: DeathLink) -> bool:
     )
 
 
-def per_use(link: DeathLink, board: Board, side: Side) -> float:
+def per_use(
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    stays: Stays = "",
+    turn: float | None = None,
+) -> float:
     """How many creatures on ``side`` one use of ``link`` is expected to make
     leave the battlefield. A link that reaches all takes every creature its
     route is big enough for; a sacrifice takes up to its number from each
     player it asks; any other link takes one creature when one it can take is
-    there (creatures there counted as arriving independently). Only the
-    creatures its filter names count (``Board.names``: "nonblack", "with
-    flying", one creature type). On ``"any"`` side a link that takes one
-    creature takes it once, from either side."""
+    there. Only the creatures its filter names count (``Board.names``:
+    "nonblack", "with flying", one creature type). On ``"any"`` side a link
+    that takes one creature takes it once, from either side. ``stays``: what
+    the card is while out (:func:`stays_as`); an ability of a creature card
+    that is out counts your creatures on the turns it is one of them.
+
+    When a creature is there depends on who picks the moment (Dan's rule,
+    2026-12-01: a use rate takes all the context of the use). A one-shot its
+    player times (:func:`timed`: a spell, the card's own enters or cast
+    trigger, an ability counted once) is held until it has a target, so the
+    creature it is aimed at is there (:meth:`Board.timed_takes`; the
+    standing check, ``impact/e15-check-measured-values.txt``, compares it
+    with what each card removed per cast). A narrowed timed spell, a bite
+    and a fight read as main did until the owner rules on the per-game
+    measurement (the third review, 2026-12-01). A sacrifice of
+    several opponents' is timed for one of them, who has a creature; each
+    other has one at the pooled share (Fleshbag Marauder in Commander:
+    1 + 2 x 0.59; "timed for one opponent" is stated). Any other use reads
+    the measured spread of creature counts on own turn ``turn``, where it is
+    known (``None``: every turn pooled): a repeatable use on each turn it is
+    out, a trigger at a step or on another player's action, a forced effect,
+    keep-N and counts (:meth:`Board.none_named`). A sweep stays linear in the
+    mean."""
     if link.whose == "self":
         return 0.0 if side == "theirs" else 1.0
     sides = _sides(link, side)
     if not sides:
         return 0.0
+    is_timed = timed(link, board)
+    cast_turn = turn
+    # the spread of counts is read on a whole turn; a timed use reads every
+    # turn pooled where a spread is read at all
+    spread_turn = None if is_timed or turn is None else int(turn)
     if len(sides) > 1 and _each_side(link):
-        return sum(per_use(link, board, one) for one in sides)
+        return sum(per_use(link, board, one, stays, turn) for one in sides)
     if len(sides) > 1 and _edict(link):
         # one player sacrifices: whichever side it is
-        return max(per_use(link, board, one) for one in sides)
+        return max(per_use(link, board, one, stays, turn) for one in sides)
     # the creatures there its filter names; one player's, for a sweep of what
     # one player controls (Angrath, Minotaur Pirate's -11)
-    there = sum(board.creatures_on(one) for one in sides) * board.names(link.narrowed)
+    named = board.names(link.narrowed)
+    there = sum(board.creatures_on(one) for one in sides) * named
     attackers = link.reach == "all" and "Attacking" in link.narrowed
-    if link.one_player or attackers or link.active_player:
+    one_players = link.one_player or attackers or link.active_player
+    if one_players:
         # one player's: a sweep of what one player controls, the attacking
         # player's attackers, the active player's creature on each player's
         # turn (The Abyss)
         there /= sum(board.players(one) for one in sides)
+
+    # a creature in combat with the card, or the attacking creature a card is
+    # held for, is there whenever the use comes: how often is the combat's
+    # rate (``combat_rate``, ``attacking_in_an_attack``); so is an opposing
+    # creature when the card's own combat is with one (it blocks, is
+    # blocked, deals combat damage to a creature)
+    combatant = "CombatRelation" in link.narrowed or "Attacking" in link.narrowed
+    combatant = combatant or bool(link.combat and _COMBAT_STATES & set(link.narrowed))
+    met = link.combat in _MEETS_A_CREATURE
+    # an ability of a creature card of yours counts your creatures on the
+    # turns it is out, one of them
+    out = stays == "creature" and link.delivery != "spell"
+
+    def hit(takes: float) -> float:
+        """The chance one creature there is one the use can take, from the
+        measured spread of counts (Dan's decision, 2026-11-30)."""
+        nones = [
+            1.0 - takes
+            if combatant or (met and one == "theirs")
+            else board.none_named(
+                one,
+                named * takes,
+                1 if one_players else board.players(one),
+                out=out and one == "yours",
+                turn=spread_turn,
+            )
+            for one in sides
+        ]
+        if one_players:
+            # one player's, whichever side: each side by its players
+            players = [board.players(one) for one in sides]
+            none = sum(n * x for n, x in zip(players, nones, strict=True))
+            none /= sum(players)
+        else:
+            none = math.prod(nones)
+        return 1.0 - none
+
+    # a timed use is aimed where a creature it can take is (not one in combat
+    # with the card, which ``hit`` reads as there whenever the use comes)
+    aims = is_timed and not combatant and not (met and "theirs" in sides)
+
+    found, rest = board.timed_names(link.narrowed)
+    fights = link.bite or link.route == "fight"
+    # counted per game in which it could be cast (Dan's decision of
+    # 2026-11-30, ``per-game-casts.txt``): a bite as a plain kill
+    # (``Board.timed_bite`` 1.0), a fight at its measured share of one
+    # (``timed_fight``), once whatever the opponents
+    own_share = 1.0
+    if is_timed and fights:
+        own_share = board.timed_fight if link.route == "fight" else board.timed_bite
+
+    def aimed(picks: int, takes: float) -> float:
+        """The creatures a timed use with ``picks`` targets takes
+        (:meth:`Board.timed_takes`); one player's, whichever side, each side
+        by its players. A narrowed kill takes its kind's measured figure of a
+        plain kill (``found``, :meth:`Board.timed_names`; Dan's ruling of
+        2026-11-30, "Measured by kind"), with more opponents raised by the
+        chance one of the others holds a creature it names:
+        ``1 - (1 - found) * n ** (players - 1)``, ``n`` the chance an
+        opponent's board holds none (:meth:`Board.none_named`, its measured
+        empty-board share counted); the rest of the reading is a plain timed
+        target's."""
+        if found is not None and sides == ("theirs",):
+            players = 1 if one_players else board.players("theirs")
+            # ``found`` holds every opponent's board already
+            # (:meth:`Board.timed_names`)
+            return (
+                own_share
+                * found
+                * board.timed_takes((("theirs", players),), rest * takes, picks)
+            )
+        return own_share * aimed_plain(picks, takes)
+
+    def aimed_plain(picks: int, takes: float) -> float:
+        """:func:`aimed` with no narrowing measured at the cast."""
+        if one_players:
+            players = [board.players(one) for one in sides]
+            each = [
+                board.timed_takes(((one, 1),), named * takes, picks, out=out)
+                for one in sides
+            ]
+            return sum(n * x for n, x in zip(players, each, strict=True)) / sum(players)
+        return board.timed_takes(
+            tuple((one, board.players(one)) for one in sides),
+            named * takes,
+            picks,
+            out=out,
+        )
+
     # "All attacking creatures" (Aetherize, Settle the Wreckage): one player
     # attacks in a turn (CR 506.2: the active player is the attacking player),
     # and the card is held until they do, so the narrowing's own share is the
     # share of their creatures that attack on such a turn
     # (``attacking_in_an_attack``).
-    takes = _big_enough(link, board)
+    measured_fight = is_timed and fights and own_share < 1.0
+    takes = 1.0 if measured_fight else _big_enough(link, board)
     if link.reach == "all" and link.keeps:
         # "then sacrifices the rest": each player keeps ``keeps`` of theirs
-        players = board.players(sides[0])
-        count = players * _left_over(there / players, link.keeps) * takes
+        players = 1 if one_players else board.players(sides[0])
+        count = (
+            players * board.past_kept(sides[0], link.keeps, named, spread_turn) * takes
+        )
     elif link.reach == "all":
         count = there * takes
+        if sides == ("theirs",) and _timed_sweep(link, board):
+            # cast into the board its player waits for: on its cast turn
+            # (rule C, :func:`uses_by_turn`: the measured delay after it can
+            # first be) that turn's mean times the timing measured within a
+            # turn; with no turn, every turn's mean
+            players = 1 if one_players else board.players("theirs")
+            mean = (
+                board.pooled_mean("theirs")
+                if cast_turn is None
+                else board.mean_on("theirs", cast_turn)
+            )
+            count = players * board.timed_sweep * mean * named * takes
+            if link.modal and not link.every_mode_sweeps:
+                # one of a spell's modes: the share of casts that take it
+                # (no share where every mode sweeps: Fire Magic's tiers)
+                count *= board.modal_sweep_share
+        if link.counted_amount:
+            # its damage or -N/-N a count the board has no figure for
+            # (energy paid, cards exiled, lands destroyed this way): the
+            # measured share of a plain full sweep (``counted_sweep_share``)
+            count *= board.counted_sweep_share
     elif _edict(link):
-        players = board.players(sides[0])
-        asked = players if link.each_player else 1
-        number = (link.amount or 1) * link.mode_times
-        count = asked * min(float(number), there / players)
+        # "a creature with the greatest power among creatures that player
+        # controls" (Crackling Doom; ``Power:EQ:counted``): the victim's own
+        # greatest is one of theirs whenever they have a creature, so the
+        # bound names one creature of each player asked, no share of them
+        own_best = tuple(t for t in link.narrowed if not t.endswith(":counted"))
+        count = _edict_takes(
+            link,
+            board,
+            sides[0],
+            board.names(own_best) if own_best != link.narrowed else named,
+            spread_turn,
+            out=out,
+            aimed=is_timed,
+        )
     elif link.per_opponent and sides == ("theirs",):
         # one target of each opponent's ("for each opponent, exile up to one
         # target permanent that player controls" — King Solomon's Frogs)
         players = board.players("theirs")
-        one = there / players
-        count = players * min(1.0 - math.exp(-one * takes), one * takes)
+        first = 1.0 - board.none_named("theirs", named * takes, turn=spread_turn)
+        if is_timed:
+            # timed for one of them, who has one; each other at the share
+            aimed_at = board.timed_takes((("theirs", 1),), named * takes, 1)
+            count = aimed_at + (players - 1) * first
+        else:
+            count = players * min(first, there / players * takes)
     elif link.random_target:
         # a target chosen at random (Goblin Test Pilot): one of the creatures
         # on every side, and the players where "any target" lets one be
@@ -1017,17 +2415,27 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         # (five targets that each get -1/-1 take no more than the creatures
         # of toughness 1: Nefashu)
         picks = link.mode_times * link.targets
-        count = min(picks * (1.0 - math.exp(-there * takes)), there * takes)
+
+        def takes_for(picks: int, takes: float) -> float:
+            if aims and found is None and named < 1:
+                # a timed kill only of a creature in combat reads as main
+                # did, the share of creatures it can hit, a Poisson of the
+                # board's mean, until it can be measured (Dan's ruling of
+                # 2026-11-30: the kills rule cannot see its kills)
+                return min(picks * (1.0 - math.exp(-there * takes)), there * takes)
+            if aims:
+                return aimed(picks, takes)
+            return min(picks * hit(takes), there * takes)
+
+        count = takes_for(picks, takes)
         if link.divided and link.targets > 1 and link.amount:
             # damage divided among its targets (CR 601.2d): all of it to one,
             # or an even share to each, whichever takes more
             whole = _big_enough(replace(link, targets=1), board)
-            one = min(link.mode_times * (1.0 - math.exp(-there * whole)), there * whole)
             share = _big_enough(
                 replace(link, amount=max(1, link.amount // link.targets)), board
             )
-            each = min(picks * (1.0 - math.exp(-there * share)), there * share)
-            count = max(one, each)
+            count = max(takes_for(link.mode_times, whole), takes_for(picks, share))
     if link.combat and _COMBAT_STATES & set(link.narrowed):
         # the attacking or blocking creatures of the card's own combat (a
         # trigger on it being blocked — Goblin Swine-Rider): one combat's,
@@ -1043,64 +2451,179 @@ def per_use(link: DeathLink, board: Board, side: Side) -> float:
         # it goes off only once a creature dies: the chance its first round,
         # at its own number, kills one of the creatures on every side
         first = board.killable(link.amount)
-        count *= 1.0 - math.exp(-board.creatures_on("any") * first)
+        count *= 1.0 - board.none_named(
+            "yours", first, turn=spread_turn
+        ) * board.none_named("theirs", first, board.opponents, turn=spread_turn)
     if _victim_picks_another(link):
         # the victim gives up a creature only a share of the time
         count *= board.victim_creature
     return count * _chance(link, board)
 
 
+def _edict_takes(
+    link: DeathLink,
+    board: Board,
+    side: str,
+    named: float,
+    turn: int | None,
+    *,
+    out: bool = False,
+    aimed: bool = False,
+) -> float:
+    """The creatures a sacrifice another player is made to make takes, from
+    the measured spread of counts (Dan's decision 6, 2026-11-30): each player
+    it asks gives up as many of its number as they have of the creatures it
+    names, ``sum over j of P(N >= j)``. One player asked (the caster's target
+    or the player attacked) is taken as the one with the most such creatures:
+    the caster chooses whom (stated; the link's facts do not tell a chosen
+    player from a watched one); the active player on each player's turn is
+    that player.
+
+    ``aimed``: a sacrifice its player times (:func:`timed`) is cast when an
+    opponent has a creature, so that opponent gives up as many of its number
+    as they have (:meth:`Board.timed_takes`): Diabolic Edict on a chosen
+    opponent takes 1. Made of several opponents, it is timed for one of them
+    (stated) and each other has creatures at the pooled spread's shares:
+    "each opponent sacrifices a creature" (Fleshbag Marauder) takes
+    1 + 2 x 0.59 in Commander."""
+    players = board.players(side)
+    number = (link.amount or 1) * link.mode_times
+    if aimed and side != "yours":
+        first = board.timed_takes(((side, 1),), named, number)
+        if not link.each_player:
+            return first
+        return first + (players - 1) * sum(
+            board.named_at_least(side, j, named) for j in range(1, number + 1)
+        )
+    if side == "yours":
+        if out:
+            # the card itself is a creature of yours that is out
+            spread = board.spread(side, turn, out=True)
+            return sum(share * min(count, number) for count, share in spread)
+        return sum(
+            board.named_at_least(side, j, named, turn) for j in range(1, number + 1)
+        )
+    if link.each_player:
+        return players * sum(
+            board.named_at_least(side, j, named, turn) for j in range(1, number + 1)
+        )
+    if link.active_player:
+        # the active player's, on each player's turn (Defiler of Souls): that
+        # one player's creatures, whoever they are
+        return sum(
+            board.named_at_least(side, j, named, turn) for j in range(1, number + 1)
+        )
+    return sum(
+        1.0 - (1.0 - board.named_at_least(side, j, named, turn)) ** players
+        for j in range(1, number + 1)
+    )
+
+
+#: The card's own combat events with another creature in them
+#: (``DeathLink.combat``): an opposing creature is there whenever one comes.
+_MEETS_A_CREATURE: frozenset[str] = frozenset(
+    {"blocks", "becomes_blocked", "blocksorbecomesblocked", "damage_creature"}
+)
+
 #: The narrowing tokens of a combat state.
 _COMBAT_STATES: frozenset[str] = frozenset(
     {"Attacking", "Blocking", "Either:Attacking|Blocking"}
 )
 
+#: Narrowings that name a creature by what it did in combat, whose kills the
+#: replay data files as combat kills (``end-turn-check.txt``): the creature
+#: blocking the card (phase's ``BlockingSource`` — Knight of Dusk) and one
+#: that dealt damage this turn (``DealtDamageThisTurn``, a source: "that
+#: dealt damage to you this turn" — Reciprocate, Retaliate; not
+#: ``WasDealtDamageThisTurn``, one that was dealt damage — Fatal Blow, a
+#: kind of its own). A timed kill of them keeps main's reading.
+_COMBAT_NARROWINGS: frozenset[str] = frozenset(
+    {"BlockingSource", "DealtDamageThisTurn"}
+)
 
-def _left_over(mean: float, kept: int) -> float:
-    """The creatures one player has past the ``kept`` they keep, on average,
-    when a player's creatures are counted as arriving independently (a
-    Poisson count of ``mean``, as :func:`per_use` reads one creature there):
-    E[max(N - kept, 0)]. Cataclysm on Commander's board takes about 0.83 of
-    an opponent's 1.64 creatures. Stated, not measured: the board's counts
-    are means, not their spread (a decision for the board's owner)."""
-    short = sum(
-        (kept - n) * math.exp(-mean) * mean**n / math.factorial(n) for n in range(kept)
+
+def reach_at(turn: float, board: Board) -> float:
+    """The share of games that reach own turn ``turn``, a turn between two read
+    between theirs (the fourth review: a fractional cast turn is not rounded)."""
+    low = max(1, math.floor(turn))
+    frac = turn - low if turn >= 1 else 0.0
+
+    def on(t: int) -> float:
+        return board.reaches[t] if t < len(board.reaches) else 0.0
+
+    return on(low) * (1 - frac) + on(low + 1) * frac
+
+
+def cast_by(mana_value: float, board: Board, stays: Stays | None = None) -> float:
+    """The share of seen copies of a card of ``mana_value`` that are cast
+    (:attr:`Board.arrival`, by the card's class from ``stays``; with no
+    class, on curve: the share of games that reach the turn it can first be
+    cast)."""
+    cls = arrival_class(stays) if stays is not None else "-"
+    return sum(
+        share * board.reaches[turn]
+        for turn, share in board.arrival.turns(mana_value, board.reaches, cls)
+        if turn < len(board.reaches)
     )
-    return max(0.0, mean - kept + short)
-
-
-def cast_by(mana_value: float, board: Board) -> float:
-    """The share of games that reach the turn a card of ``mana_value`` can
-    first be cast."""
-    turn = max(1, math.ceil(mana_value))
-    return board.reaches[turn] if turn < len(board.reaches) else 0.0
 
 
 #: What a card is while it is out, for how long it stays (``stays``):
 #: a creature, another permanent, or ``""`` for one whose stay is not counted.
-Stays = Literal["creature", "other", "rock", "mana_creature", "land", ""]
+Stays = Literal[
+    "creature",
+    "other",
+    "spell",
+    "removal_spell",
+    "sweep_spell",
+    "planeswalker",
+    "rock",
+    "mana_creature",
+    "land",
+    "adventure",
+    "",
+]
 
 
 def stays_as(card: dict) -> Stays:
     """What ``card`` is on the battlefield, by its front face's type line: a
-    creature dies sooner than an artifact or an enchantment does. Stated
-    simplifications: a planeswalker takes the other permanents' table (no
-    planeswalker curve is measured), and a back face reached by transforming
-    is read as its front."""
-    front = str(card.get("type_line") or "").partition("//")[0]
-    return "creature" if "Creature" in front.partition("—")[0] else "other"
+    creature dies sooner than an artifact or an enchantment does, and a
+    planeswalker has a stay of its own (``Board.survives_planeswalker``).
+    Stated simplification: a back face reached by transforming is read as
+    its front."""
+    types = str(card.get("type_line") or "").partition("//")[0].partition("—")[0]
+    if "Creature" in types:
+        return "creature"
+    if "Planeswalker" in types:
+        return "planeswalker"
+    # an instant or sorcery: no stay of its own (a link that lasts reads the
+    # noncreature curve, as before), the instant-or-sorcery arrival (the
+    # seventh review: it read the other-permanent row)
+    if "Instant" in types or "Sorcery" in types:
+        return "spell"
+    return "other"
 
 
-def _still_out(board: Board, stays: Stays, later: int) -> float:
+def _still_out(board: Board, stays: Stays, later: int, cast: int = 0) -> float:
     """The share of permanents of that kind still in play ``later`` of your
     turns after the cast (``Board.survives_creature`` / ``survives_other``,
     and for the mana number's links ``survives_rock`` /
     ``survives_mana_creature`` / ``survives_land``);
     past the measured table, falling by the table's last step each turn."""
-    if not stays:
+    if not stays or stays == "adventure":
         return 1.0
+    if stays in ("removal_spell", "sweep_spell"):
+        stays = "spell"
+    by_cast = dict(board.stay_by_cast_turn).get(
+        {"creature": "creature", "other": "other"}.get(stays, "")
+    )
+    if by_cast and 1 <= cast <= len(by_cast) and 0 <= later < len(by_cast[cast - 1]):
+        # the share still in play by the turn it was cast on (E29 v1.1)
+        measured = by_cast[cast - 1][later]
+        if measured is not None:
+            return measured
     table = {
         "creature": board.survives_creature,
+        "planeswalker": board.survives_planeswalker,
         "rock": board.survives_rock,
         "mana_creature": board.survives_mana_creature,
         "land": board.survives_land,
@@ -1121,12 +2644,62 @@ def turn_weights(
     permanents still in play that many turns after the cast (E19: a creature
     is gone half the time within three turns). :func:`turns_out` is their
     sum; a resource that lasts counts each from the turn it arrives."""
-    cast = max(1, math.ceil(mana_value))
-    first = cast + max(0, wait)
-    return tuple(
-        (turn, reach * _still_out(board, stays, turn - cast))
-        for turn, reach in enumerate(board.reaches)
-        if turn >= first
+    arrivals = board.arrival.turns(mana_value, board.reaches, arrival_class(stays))
+    if len(arrivals) == 1:
+        ((cast, share),) = arrivals
+        first = cast + max(0, wait)
+        return tuple(
+            (turn, share * reach * _still_out(board, stays, turn - cast, cast))
+            for turn, reach in enumerate(board.reaches)
+            if turn >= first
+        )
+    out: dict[int, float] = {}
+    for cast, share in arrivals:
+        for turn, reach in enumerate(board.reaches):
+            if turn >= cast + max(0, wait):
+                out[turn] = out.get(turn, 0.0) + share * reach * _still_out(
+                    board, stays, turn - cast, cast
+                )
+    return tuple(sorted(out.items()))
+
+
+def arrival_profiles(
+    mana_value: float, board: Board, stays: Stays = "", wait: int = 0
+) -> tuple[tuple[int, tuple[tuple[int, float], ...]], ...]:
+    """:func:`turn_weights` kept apart by the turn the card arrives: for each
+    arrival turn, the weights of the turns out from it. A stock a cost
+    spends (life, lands) is counted from each arrival on its own
+    (:func:`supply_over`)."""
+    out = []
+    for cast, share in board.arrival.turns(
+        mana_value, board.reaches, arrival_class(stays)
+    ):
+        out.append(
+            (
+                cast,
+                tuple(
+                    (turn, share * reach * _still_out(board, stays, turn - cast, cast))
+                    for turn, reach in enumerate(board.reaches)
+                    if turn >= cast + max(0, wait)
+                ),
+            )
+        )
+    return tuple(out)
+
+
+def supply_over(
+    board: Board,
+    kind: str,
+    profiles: tuple[tuple[int, tuple[tuple[int, float], ...]], ...],
+    upto: int | None = None,
+) -> float:
+    """:meth:`Board.supply` over each arrival's own turns out (a stock is
+    what is past the reserve on the turn the card arrives, plus what comes
+    after: the seventh review found it read at the first, tiny arrival share
+    of the merged weights), up to own turn ``upto``."""
+    return sum(
+        board.supply(kind, tuple(w for w in weights if upto is None or w[0] <= upto))
+        for _cast, weights in profiles
     )
 
 
@@ -1182,6 +2755,8 @@ def use_turns(
     spare: bool = True,
     step: str = "",
     landfall: bool = False,
+    event: str = "",
+    use_kind: str = "",
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -1198,9 +2773,11 @@ def use_turns(
     is out, a minus ability once, as soon as the walker can pay it,
     ``loyalty_wait`` turns of its plus ability later (an ultimate costing more
     than the walker enters with; one no plus ability gets to is never used;
-    stated: a minus ability used once a game and the walker kept alive while it
-    plusses, Dan's decision, 2026-11-29). ``rate`` is how often per turn a
-    trigger goes off where its link says more than its delivery does (the
+    stated: a minus ability used once a game, Dan's decision, 2026-11-29), in
+    the share of games the walker is still out that many turns after the cast
+    (``stays``: its own stay, Dan's decision, 2026-11-30). ``rate`` is how
+    often per turn a trigger goes off where its link says more than its
+    delivery does (the
     card's own combat: :meth:`Board.combat_rate`). ``wait`` holds a repeatable
     ability back that many turns after the cast (summoning sickness, CR
     302.6), and ``spare=False`` gives an ability that asks mana every turn it
@@ -1216,11 +2793,19 @@ def use_turns(
     (:meth:`Board.land_drop_on`; Dan's decision, 2026-11-30), from the turn
     after the cast: the card is cast on curve, so the cast turn's land was
     played first, to pay for it, and that landfall has passed, as a passed
-    step has. ``bodies`` and the mana number take the same path."""
+    step has. A trigger on a creature of yours dying or leaving (``event``,
+    ``DeathLink.rate_event``) goes off at the measured rate of each turn's
+    round (:meth:`Board.your_creatures_leaving`; Dan's decision,
+    2026-11-30). ``bodies`` and the mana number take the same path."""
+
+    cls = arrival_class(stays)
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
-        share = cast_by(value, board)
-        return ((max(1, math.ceil(value)), share),) if share else ()
+        return tuple(
+            (turn, share * board.reaches[turn])
+            for turn, share in board.arrival.turns(value, board.reaches, cls)
+            if turn < len(board.reaches) and share * board.reaches[turn]
+        )
 
     if loyalty is not None:
         if not repeatable and loyalty >= 0:
@@ -1231,14 +2816,46 @@ def use_turns(
             return turn_weights(mana_value, board, stays, wait)
         if loyalty_wait is None:
             return ()
-        return once(mana_value + loyalty_wait)
+        # an ultimate is reached only after the turns of plus that pay for
+        # it, and only if the walker is still out by then (its own stay,
+        # ``Board.survives_planeswalker``; Dan's decision, 2026-11-30)
+        return tuple(
+            (turn, share * _still_out(board, stays, loyalty_wait))
+            for turn, share in once(mana_value + loyalty_wait)
+        )
     asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
     # a land of yours entering: under the on-curve cast the cast turn's land
     # was played first, to pay for the card, so that landfall has passed
     passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
     if not repeatable:
-        return once(start + passed)
+        # ``wait``: a one-shot {T} ability of a creature waits out summoning
+        # sickness as a repeatable one does (CR 302.6)
+        return once(max(mana_value + wait, asked) + passed)
+    if use_kind and delivery in ("activated", "granted:activated"):
+        # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each
+        # turn the card is out from the one it arrives (a creature's {T}
+        # ability from the next, ``wait``), the rate for its cost and the
+        # mana left after paying it that turn (the card's own mana value
+        # taken off on the turn it arrives), times the uses on a turn with
+        # one (:meth:`Board.use_rate`)
+        cost = round(asked)
+        factor = board.attack_rate if attacked else 1.0
+        used: dict[int, float] = {}
+        for cast, share in board.arrival.turns(mana_value, board.reaches, cls):
+            for turn, reach in enumerate(board.reaches):
+                if turn < cast + max(0, wait):
+                    continue
+                weight = share * reach * _still_out(board, stays, turn - cast, cast)
+                # E28's mana left: the turn's mana less the cost, and on the
+                # turn the card arrives its own mana value too (E28 v5.1's
+                # definition, mirrored on each arrival turn)
+                left = board.on_turn(board.your_mana, turn) - cost
+                left -= mana_value if turn == cast else 0.0
+                used[turn] = used.get(turn, 0.0) + weight * factor * board.use_rate(
+                    use_kind, cost, left
+                )
+        return tuple(sorted(used.items()))
     weights = turn_weights(start, board, stays, wait + passed)
     left = sum(weight for _turn, weight in weights)
     factor = 1.0
@@ -1256,6 +2873,12 @@ def use_turns(
         pass
     elif delivery == "triggered:attacks":
         factor *= board.attack_rate
+    elif kind == "triggered" and event and rate is None:
+        # a creature of yours dying or leaving: the measured rate by turn
+        return tuple(
+            (turn, weight * factor * board.your_creatures_leaving(event, turn))
+            for turn, weight in weights
+        )
     elif kind == "triggered":
         factor *= board.event_rate if rate is None else rate
     elif asked and spare:
@@ -1280,6 +2903,9 @@ def times(
     stays: Stays = "",
     step: str = "",
     landfall: bool = False,
+    event: str = "",
+    wait: int = 0,
+    use_kind: str = "",
 ) -> float:
     """How many times an ability goes off in a game (:func:`use_turns`,
     summed)."""
@@ -1299,6 +2925,9 @@ def times(
             stays=stays,
             step=step,
             landfall=landfall,
+            event=event,
+            wait=wait,
+            use_kind=use_kind,
         )
     )
 
@@ -1330,6 +2959,7 @@ def paced(
     repeatable: bool,
     start: float,
     stays: Stays = "",
+    profile: tuple[tuple[int, float], ...] = (),
 ) -> float:
     """``count`` uses held to what the link's own facts allow, shared by both
     numbers: a use that spends counters the card entered with no more often
@@ -1339,19 +2969,23 @@ def paced(
     once); and a repeatable one on the share of turns its event comes
     (:func:`_share`), no more often than you have creatures to sacrifice (the
     creatures you hold plus the ones arriving over the turns it is out) or
-    than the game holds another supply it spends (``Board.supply``)."""
+    than the game holds another supply it spends (``Board.supply``).
+    ``profile``: the uses by turn (:func:`use_turns`), whose turns read the
+    measured spread of creature counts by turn where a share depends on it."""
     if link.counter_uses is not None:
         bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
-        count = min(count, bound * cast_by(mana_value, board))
+        count = min(count, bound * cast_by(mana_value, board, stays))
     if not repeatable:
         return count
-    count *= _share(link, board)
-    left = turns_out(start, board, stays)
+    count *= _share(link, board, profile)
+    weights = turn_weights(start, board, stays)
+    profiles = arrival_profiles(start, board, stays)
+    left = sum(weight for _turn, weight in weights)
     if link.sacrifices:
         supply = board.your_creatures + board.arrivals * left
         count = min(count, supply / link.sacrifices)
     for kind, each in link.spends:
-        count = min(count, board.supply(kind, left) / each)
+        count = min(count, supply_over(board, kind, profiles) / each)
     return count
 
 
@@ -1367,14 +3001,18 @@ def leave_turns(
     is taken as dying (stated: the curves count an exile or a bounce too)."""
     if not stays:
         return ()
-    cast = max(1, math.ceil(mana_value))
-    out = []
-    for turn in range(cast + 1, len(board.reaches)):
-        later = turn - cast
-        gone = _still_out(board, stays, later - 1) - _still_out(board, stays, later)
-        if gone > 0 and board.reaches[turn] > 0:
-            out.append((turn, board.reaches[turn] * gone))
-    return tuple(out)
+    out: dict[int, float] = {}
+    for cast, share in board.arrival.turns(
+        mana_value, board.reaches, arrival_class(stays)
+    ):
+        for turn in range(cast + 1, len(board.reaches)):
+            later = turn - cast
+            gone = _still_out(board, stays, later - 1, cast) - _still_out(
+                board, stays, later, cast
+            )
+            if gone > 0 and board.reaches[turn] > 0:
+                out[turn] = out.get(turn, 0.0) + share * board.reaches[turn] * gone
+    return tuple(sorted(out.items()))
 
 
 def uses(
@@ -1413,16 +3051,63 @@ def uses(
     them (:meth:`Board.untapped_others`). With ``side``, a step trigger on
     every player's turn (``DeathLink.turns``) goes off on each of them
     (:func:`_turns`)."""
-    one_static = link.delivery == "static" and link.reach != "all"
-    repeatable = (
-        link.repeatable
-        and not one_static
-        and not link.unpriced
-        and board.reads(link.narrowed)
-        and board.reads(link.watched)
-    )
+    return uses_by_turn(link, mana_value, board, side, stays, made)[0]
+
+
+def uses_by_turn(
+    link: DeathLink,
+    mana_value: float,
+    board: Board,
+    side: Side | None = None,
+    stays: Stays = "",
+    made: float | None = None,
+    cast_turn: float | None = None,
+) -> tuple[float, tuple[tuple[float, float], ...]]:
+    """:func:`uses` and how they fall over your turns, ``(turn, uses)``: the
+    turns of :func:`use_turns`, each scaled to the uses the link's limits
+    allow (a one-shot's single turn is the turn it is cast; an instant or a
+    flash card is priced at the same turn: the simplest reading, stated)."""
+    repeatable = _repeats(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
-    count = times(
+    if _timed_sweep(link, board):
+        # rule C (Dan's decision of 2026-11-30): cast the measured delay after
+        # the turn it can first be (``cast_turn.sweep_cast_turn`` reads that
+        # turn off the card's costs), in the games that reach that turn, the
+        # turn read as it falls, not rounded (the fourth review)
+        turn = (
+            board.arrival.sweep_turn(start, board.timed_sweep_delay)
+            if cast_turn is None
+            else cast_turn
+        )
+        shift = link.cast_shift
+        if board.arrival.rows and shift:
+            # the row of the card's own cost (a suspend cost's), the cast
+            # ``shift`` own turns after each turn it is paid on
+            profile = tuple(
+                (t + shift, share * board.reaches[t + shift])
+                for t, share in board.arrival.turns(
+                    turn, board.reaches, arrival_class(stays)
+                )
+                if t + shift < len(board.reaches)
+            )
+            return (sum(used for _t, used in profile), profile)
+        turn += shift
+        if board.arrival.rows:
+            # the sweep's class's own arrival from its first castable turn
+            # (E29), each cast turn with the board it finds (``per_use``),
+            # in place of rule C's delay
+            profile = tuple(
+                (t, share * board.reaches[t])
+                for t, share in board.arrival.turns(
+                    turn, board.reaches, arrival_class(stays)
+                )
+            )
+            return (sum(used for _t, used in profile), profile)
+        reached = reach_at(turn, board)
+        if reached <= 0:
+            return (0.0, ())
+        return (reached, ((turn, reached),))
+    profile = use_turns(
         link.via or link.delivery,
         start,
         board,
@@ -1436,34 +3121,202 @@ def uses(
         stays=stays,
         step="" if link.via else own_turn_step(link),
         landfall=link.landfall,
+        event="" if link.via else link.rate_event,
+        wait=int(link.sick),
+        use_kind="" if link.via else link.use_kind,
     )
+    if link.back_face and link.chapter and profile:
+        # a Saga chapter on the back face of a card that transforms (CR 712.2:
+        # Sheoldred // The True Scriptures, by an activation with a condition):
+        # reached only when it transforms, which the board has no rate for:
+        # the stated ``event_rate`` (other back faces read as reached, as on
+        # main: backlog)
+        profile = tuple((turn, used * board.event_rate) for turn, used in profile)
+    if link.chapter > 1 and profile:
+        # a Saga's chapter N goes off N - 1 of your turns after it enters
+        # (CR 714.3c: a lore counter as your precombat main phase begins)
+        profile = tuple((turn + link.chapter - 1, used) for turn, used in profile)
+    if link.own_death and not repeatable and profile and stays:
+        # a trigger on the card's own leaving goes off on the turn it leaves,
+        # whose board the use reads (``leave_turns``, the measured stay), the
+        # count kept as the delivery gives it
+        gone = leave_turns(start, board, stays)
+        total = sum(share for _turn, share in gone)
+        kept = sum(count for _turn, count in profile)
+        if total > 0:
+            profile = tuple((turn, kept * share / total) for turn, share in gone)
+    raw = sum(count for _turn, count in profile)
     count = paced(
-        count, link, mana_value, board, repeatable=repeatable, start=start, stays=stays
+        raw,
+        link,
+        mana_value,
+        board,
+        repeatable=repeatable,
+        start=start,
+        stays=stays,
+        profile=profile,
     )
-    if not repeatable:
-        return count
-    if made is not None and link.watched_made:
-        # it waits for creatures of a type the card's own tokens have: no
-        # more often than the card makes them
-        count = min(count, made)
-    if side is not None:
-        count *= _turns(link, board, side)
-    return count
+    if repeatable and link.spends:
+        profile = _placed_by_supply(
+            link, board, mana_value, start, stays, profile, raw, count
+        )
+        raw = sum(used for _turn, used in profile) or raw
+    if repeatable:
+        if made is not None and link.watched_made:
+            # it waits for creatures of a type the card's own tokens have: no
+            # more often than the card makes them
+            count = min(count, made)
+        if side is not None:
+            count *= _turns(link, board, side)
+    if raw <= 0 or count <= 0:
+        return (0.0, ())
+    return (count, tuple((turn, used * count / raw) for turn, used in profile))
 
 
-def _share(link: Paced, board: Board) -> float:
+def _placed_by_supply(
+    link: DeathLink,
+    board: Board,
+    mana_value: float,
+    start: float,
+    stays: Stays,
+    profile: tuple[tuple[int, float], ...],
+    raw: float,
+    count: float,
+) -> tuple[tuple[int, float], ...]:
+    """Where the uses of a repeatable link fall when a supply its cost spends
+    caps them (``DeathLink.spends``: Grim Lavamancer's two cards from your
+    graveyard): a use comes only once the supply has built up, so each turn
+    takes its uncapped share of uses, no more than the supply gathered by
+    then pays for less the uses before it (``Board.supply`` over the turns
+    so far). Uncapped, the profile as it was."""
+    free = paced(
+        raw,
+        replace(link, spends=()),
+        mana_value,
+        board,
+        repeatable=True,
+        start=start,
+        stays=stays,
+        profile=profile,
+    )
+    if free <= count or raw <= 0:
+        return profile
+    profiles = arrival_profiles(start, board, stays)
+    placed = []
+    used = 0.0
+    for turn, rate in profile:
+        gathered = min(
+            (
+                supply_over(board, kind, profiles, upto=turn) / each
+                for kind, each in link.spends
+            ),
+            default=math.inf,
+        )
+        take = max(0.0, min(rate * free / raw, gathered - used))
+        used += take
+        placed.append((turn, take))
+    return tuple(placed) if used > 0 else profile
+
+
+def _timed_sweep(link: DeathLink, board: Board) -> bool:
+    """Whether a link is a sweep of creatures its player times, inside the
+    population ``cast_board.py`` measured the board of: it reaches all, names
+    creatures among its types ("destroy all artifacts and creatures"; no
+    "destroy all permanents": Eye of Singularity), keeps none, is no combat's
+    (all attacking creatures, the creatures blocking it), every narrowing it
+    names is one the board reads (not "with the same name": Bile Blight;
+    not "blocking or blocked": Fight to the Death), its amount is fixed, an
+    X its player chooses or a count (one the board carries read at it; one
+    it does not, energy paid or cards exiled, at the measured
+    ``counted_sweep_share`` of a full sweep: the fifth review), and the card
+    is not of two faces (the review of 2026-12-01)."""
+    sized = link.route not in ("damage", "shrink") or (
+        link.amount is not None
+        or link.chosen_amount
+        or bool(link.counts)
+        or link.counted_amount
+    )
+    return (
+        link.reach == "all"
+        and not link.keeps
+        and "Creature" in link.types
+        and link.whose in ("theirs", "either")
+        and not link.combat
+        and not ({"Attacking", "Blocking", "CombatRelation"} & set(link.narrowed))
+        and board.reads(link.narrowed)
+        and sized
+        and not link.faces
+        and not (link.delivery == "delayed" and link.counted_amount)
+        and timed(link, board)
+    )
+
+
+def _repeats(link: DeathLink, board: Board) -> bool:
+    """Whether :func:`uses` counts a link as repeatable: a repeatable link
+    that is no one creature's static, with every cost and limit read (the
+    conservative rule, ``DeathLink.unpriced``) and every narrowing it names
+    read by the board."""
+    one_static = link.delivery == "static" and link.reach != "all"
+    return (
+        link.repeatable
+        and not one_static
+        and not link.unpriced
+        and not link.counted_amount
+        and board.reads(link.narrowed)
+        and board.reads(link.watched)
+    )
+
+
+def timed(link: DeathLink, board: Board) -> bool:
+    """Whether a link is a one-shot its player times (Dan's rule,
+    2026-12-01): a spell or a permanent spell's own resolution (an escape's
+    "when it enters this way": Pharika's Spawn), the card's own enters or
+    cast trigger and the other
+    triggers of its own that come when its controller picks
+    (``DeathLink.own_moment``), an activated ability :func:`uses` counts once
+    (a loyalty ability with a minus is used once: :func:`use_turns`), and
+    whatever an Aura or Equipment does to the creature it is put on (cast or
+    attached only to a creature there: ``DeathLink.on_host``). Its player
+    holds it until it has a target (:func:`per_use`). A repeatable use, a
+    trigger at a step or on another event, and a forced effect come when
+    they come."""
+    if link.on_host:
+        return True
+    minus = link.loyalty is not None and link.loyalty < 0
+    if _repeats(link, board) and not minus:
+        return False
+    delivery = link.via or link.delivery
+    return (
+        delivery in ("spell", "on_resolution")
+        or link.own_moment
+        or delivery.startswith(("activated", "granted:activated"))
+    )
+
+
+def _share(
+    link: Paced, board: Board, profile: tuple[tuple[int, float], ...] = ()
+) -> float:
     """The share of the turns :func:`times` counts on which a repeatable link
-    goes off (:func:`uses`)."""
+    goes off (:func:`uses`); a share the spread of creature counts sets (a
+    creature to carry an Equipment, other creatures to tap) read on each
+    turn of ``profile`` and weighted by its uses, else pooled."""
+
+    def over(read: Callable[[int | None], float]) -> float:
+        total = sum(count for _turn, count in profile)
+        if total <= 0:
+            return read(None)
+        return sum(count * read(turn) for turn, count in profile) / total
+
     share = board.names(link.watched)
     if link.hosted is not None:
-        share *= board.carried()
+        share *= over(board.carried)
     if link.untapped_by:
         share *= (
             board.attack_rate if link.untapped_by == "attacks" else board.event_rate
         )
     for kind, each in link.spends:
         if kind == "tapped":
-            share *= board.untapped_others(each)
+            share *= over(lambda turn, each=each: board.untapped_others(each, turn))
     return share
 
 
@@ -1504,6 +3357,9 @@ def bodies(card: dict, board: Board) -> float:
                 attacked=body.attacked,
                 step=own_turn_step(body),
                 landfall=body.landfall,
+                event=body.rate_event,
+                wait=int(body.sick),
+                use_kind=body.use_kind,
             )
             for body in card_body_links(card)
         ),
@@ -1518,6 +3374,7 @@ def link_impact(
     side: Side,
     stays: Stays = "",
     made: float | None = None,
+    cast_turn: float | None = None,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
@@ -1525,7 +3382,13 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`)."""
-    count = uses(link, mana_value, board, side, stays, made)
+    count, by_turn = uses_by_turn(
+        link, mana_value, board, side, stays, made, cast_turn=cast_turn
+    )
+    if link.needs_copy:
+        # a second copy of the card to discard, only as often as a game sees
+        # one (grandeur — Skoa, Embermage; none in a singleton deck)
+        count *= board.second_copy()
     if count <= 0:
         return 0.0
     if link.whose == "self":
@@ -1535,11 +3398,14 @@ def link_impact(
     if not sides:
         return 0.0
     if len(sides) > 1 and _each_side(link):
-        return sum(link_impact(link, mana_value, board, one, stays) for one in sides)
+        return sum(
+            link_impact(link, mana_value, board, one, stays, cast_turn=cast_turn)
+            for one in sides
+        )
     left = turns_out(mana_value, board, stays)
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
-    once = per_use(link, board, side)
+    once = _per_use_on(link, board, side, stays, by_turn)
     if (
         link.reach == "all"
         and "CombatRelation" not in link.narrowed
@@ -1552,6 +3418,108 @@ def link_impact(
     else:
         total = once * count
     return min(total, ever)
+
+
+def _per_use_on(
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    stays: Stays,
+    by_turn: tuple[tuple[float, float], ...],
+) -> float:
+    """What one use takes, on each turn of use (``by_turn``:
+    :func:`uses_by_turn`) by that turn's spread of creature counts, weighted
+    by the uses on it; a use its player times reads no turn's spread
+    (:func:`per_use`). With no uses, every turn pooled."""
+    total = sum(used for _turn, used in by_turn)
+    if total <= 0 or not _turn_known(link, board):
+        return per_use(link, board, side, stays)
+    return (
+        sum(used * per_use(link, board, side, stays, turn) for turn, used in by_turn)
+        / total
+    )
+
+
+def _turn_known(link: DeathLink, board: Board) -> bool:
+    """Whether a use's turn is known, so the board of that turn is read: a
+    repeatable use (each turn it is out), a trigger on the card's own leaving
+    (the turn it leaves) and a Saga's later chapter (its turn after the
+    Saga enters). A use the conservative rule counts once whose turn the
+    link's facts do not fix (a trigger on another creature entering, a spell
+    cast, a combat event) could come on any turn the card is out: read on
+    every turn pooled, not on the card's first turn out, early and often
+    empty (the coordinator's call, 2026-12-01). A timed use's turn is its
+    cast turn, which only a timed sweep reads (:func:`per_use`)."""
+    return (
+        _repeats(link, board)
+        or link.own_death
+        or link.chapter > 1
+        or timed(link, board)
+    )
+
+
+def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """What one use of one of ``card``'s links takes on ``side``, read on the
+    turns the link is used (:func:`_per_use_on`): a trigger on another
+    player's action or at a step finds the board of the turns it goes off on,
+    not every turn pooled (Grave Pact's "each other player sacrifices a
+    creature" goes off from its cast turn on)."""
+    stays = spell_class(link, board, stays_as(card))
+    made = bodies(card, board) if link.watched_made else None
+    out = []
+    for read, at, turn in _readings(card, link, board, cast_value(card, link)):
+        _count, by_turn = uses_by_turn(
+            read, at, board, side, stays, made, cast_turn=turn
+        )
+        out.append(_per_use_on(read, board, side, stays, by_turn))
+    return min(out)
+
+
+def _readings(
+    card: dict, link: DeathLink, board: Board, value: float
+) -> list[tuple[DeathLink, float, float | None]]:
+    """How a link of ``card`` is read: ``(link, mana value, cast turn)``, its
+    counts and an X paid in mana read at that turn (:func:`with_count`,
+    :func:`with_x`); the number takes the least of several. A timed sweep is
+    cast on the turn its costs give (``cast_turn.sweep_cast_turn``). One cast
+    by miracle (CR 702.94a) is cast as it is drawn, not held: an untimed
+    sweep at the miracle cost on the board of the turn drawn, never above
+    its hard cast (Terminus; the fifth review); one on a creature turned face
+    up (Bane of the Living), an untimed sweep on the measured mean sweep
+    turn's board and mana."""
+    from mtg_utils._analysis.links.cast_turn import (
+        miracle_cost,
+        sweep_cast_turn,
+    )
+
+    cls = arrival_class(spell_class(link, board, stays_as(card)))
+
+    def read(lk: DeathLink, at: float, turn: float | None) -> tuple:
+        when = (
+            board.arrival.mean_turn(turn, board.reaches, cls)
+            if turn
+            else board.arrival.read_turn(at)
+        )
+        lk = with_count(card, lk, board, when)
+        return (with_x(card, lk, board, when), at, turn)
+
+    if not _timed_sweep(link, board):
+        return [read(link, value, None)]
+    untimed = replace(link, delivery="triggered:drawn", own_moment=False)
+    if link.delivery == "triggered:turnfaceup":
+        turn = board.mean_sweep_turn
+        lk = with_x(card, link, board, turn)
+        return [(replace(lk, delivery="triggered:drawn", own_moment=False), turn, None)]
+    miracle = miracle_cost(card)
+    if miracle is not None:
+        hard = board.arrival.sweep_turn(value, board.timed_sweep_delay)
+        return [read(link, value, hard), read(untimed, miracle, None)]
+    turn, why = sweep_cast_turn(card, link, board)
+    if why.startswith("suspend"):
+        from mtg_utils._analysis.links.cast_turn import suspend_turns
+
+        link = replace(link, cast_shift=suspend_turns(card))
+    return [read(link, value, turn)]
 
 
 def printed_value(card: dict) -> float:
@@ -1604,11 +3572,189 @@ def counted_links(
     ]
 
 
+def _spell_face(card: dict, link: DeathLink) -> float | None:
+    """The mana value of the adventure spell face a link is read from (E29
+    tables it apart: ``Arrival`` class ``adventure``), or ``None`` for any
+    other link: a card whose faces hold both a permanent and an instant or
+    sorcery, the link's face the instant or sorcery."""
+    if card.get("layout") != "adventure":
+        return None
+    for tree in trees_for(dict(card)):
+        if tree.name == link.card and (
+            tree.is_type("Instant") or tree.is_type("Sorcery")
+        ):
+            return float(tree.cmc or 0)
+    return None
+
+
+def spell_class(link: DeathLink, board: Board, stays: Stays) -> Stays:
+    """An instant's or sorcery's arrival class by what the link does (E29
+    v1.2's populations): a timed creature sweep reads ``sweep``; a
+    single-target removal of a creature that is no damage of a fixed size
+    reads ``removal`` (plain kills, narrowed, conditional, bites, fights:
+    E29's removal group; a fixed-damage spell was left out of it, as it is
+    also aimed at players, and keeps the spell class); any other the spell
+    class. A permanent's link keeps its card's class (a creature with a
+    removal enters trigger reads the creature row: held longer, measured,
+    not yet read)."""
+    if stays != "spell":
+        return stays
+    from mtg_utils._analysis.links.labels import removes
+
+    if _timed_sweep(link, board):
+        return "sweep_spell"
+    fixed_damage = link.route == "damage" and not link.bite and link.amount is not None
+    if link.reach == "one" and link.creature and removes(link) and not fixed_damage:
+        return "removal_spell"
+    return stays
+
+
 def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
-    paid for (:func:`cast_value`)."""
+    paid for (:func:`cast_value`). A link that takes only creatures with a
+    counter of a kind the card puts on creatures itself takes those it
+    marked (:func:`own_counters`), not the board's stated share."""
     made = bodies(card, board) if link.watched_made else None
-    return link_impact(link, cast_value(card, link), board, side, stays_as(card), made)
+    value, stays = cast_value(card, link), stays_as(card)
+    face = _spell_face(card, link)
+    if face is not None:
+        # an adventure's spell face: its own mana value and arrival
+        value, stays = face, "adventure"
+    stays = spell_class(link, board, stays)
+    if "EnteredThisTurn" in link.narrowed and not _at_instant_speed(card, link):
+        # a creature that entered this turn, taken on your own turn: the
+        # share at the end of your turn (E25 item 2: 0.024), not the
+        # opponent's (0.348)
+        link = replace(
+            link,
+            narrowed=tuple(
+                "EnteredThisTurn:Yours" if t == "EnteredThisTurn" else t
+                for t in link.narrowed
+            ),
+        )
+    marks = [token for token in link.narrowed if _with_a_counter(token) is not None]
+    if marks:
+        kinds = {_with_a_counter(token) or "" for token in marks}
+        placed = own_counters(card, kinds, board, side, link.chained)
+        if placed is not None:
+            unmarked = replace(
+                link, narrowed=tuple(t for t in link.narrowed if t not in marks)
+            )
+            return min(link_impact(unmarked, value, board, side, stays, made), placed)
+    return min(
+        link_impact(read, at, board, side, stays, made, cast_turn=turn)
+        for read, at, turn in _readings(card, link, board, value)
+    )
+
+
+def _at_instant_speed(card: dict, link: DeathLink) -> bool:
+    """Whether a link can go off on an opponent's turn: an instant or a card
+    with flash, an activated ability, or a trigger that is no step of your
+    own turns; a sorcery, a permanent spell's own resolution or enters
+    trigger, and a step of your own turns go off on yours."""
+    delivery = link.via or link.delivery
+    if delivery.startswith("activated"):
+        return True
+    if delivery in {"spell", "triggered:enters"}:
+        types = str(card.get("type_line") or "")
+        return "Instant" in types or "Flash" in (card.get("keywords") or ())
+    if delivery == "triggered:phase":
+        return link.turns != ""
+    return True
+
+
+def _with_a_counter(token: str) -> str | None:
+    """The counter kind a "with a counter on it" narrowing names
+    (``Counters:GE:1:bounty``: ``bounty``; ``""`` for any counter), or
+    ``None`` for any other token (a "without" one included)."""
+    kind, _, rest = token.partition(":")
+    if kind != "Counters":
+        return None
+    comparator, _, tail = rest.partition(":")
+    number, _, named = tail.partition(":")
+    if (comparator, number) not in (("GE", "1"), ("GT", "0")):
+        return None
+    return named
+
+
+def own_counters(
+    card: dict, kinds: set[str], board: Board, side: Side, chained: str = ""
+) -> float | None:
+    """How many creatures on ``side`` the card's own placements mark with a
+    counter of ``kinds`` over a game (``""``: any kind), or ``None`` where it
+    places none (Dan's decision, 2026-11-30: "with a counter on it" stays the
+    board's stated share except where the card places that counter itself,
+    its own placements setting how many creatures are eligible): each
+    placement's creatures a use (its targets, or every creature its filter
+    names there) times its uses (:func:`times`; one activated from the hand,
+    on the turns before the card is cast at the measured activation rate).
+    A placement that shares one use a turn with the link that takes the
+    creature (``chained``: both {T} abilities of Bounty Hunter) alternates
+    with it, so half its uses mark a creature the other half take."""
+    found = [
+        placement
+        for placement in card_counter_placements(card)
+        if "" in kinds or placement.kind in kinds
+    ]
+    if not found:
+        return None
+    wanted = {"theirs": ("theirs", "either"), "yours": ("yours", "either")}.get(
+        side, ("theirs", "yours", "either")
+    )
+    total = 0.0
+    for placement in found:
+        if placement.whose not in wanted:
+            continue
+        alternate = 0.5 if chained and placement.ability == chained else 1.0
+        total += (
+            alternate
+            * _placed_a_use(placement, board, side)
+            * _placement_uses(placement, card, board)
+        )
+    return total
+
+
+def _placed_a_use(placement: CounterPlacement, board: Board, side: Side) -> float:
+    """The creatures one use of a placement marks on ``side``."""
+    if placement.reach == "all":
+        sides = ("theirs", "yours") if side == "any" else (side,)
+        return sum(
+            board.creatures_on(one)
+            for one in sides
+            if placement.whose in ("either", one)
+        )
+    return float(placement.targets)
+
+
+def _placement_uses(placement: CounterPlacement, card: dict, board: Board) -> float:
+    """How many times a placement goes off in a game (:func:`times`); one
+    activated from the hand, each of your turns before the card is cast that
+    its mana is there, on the share of your mana it may take
+    (``Board.spare_mana``, as :func:`use_turns` prices an ability that asks
+    mana)."""
+    value = printed_value(card)
+    if placement.from_hand:
+        asked = float(placement.mana or 0)
+        cast = board.arrival.first(value)
+        first = max(1, math.ceil(asked))
+        return sum(
+            board.reaches[turn]
+            * (min(1.0, turn * board.spare_mana / asked) if asked else 1.0)
+            for turn in range(first, cast)
+        )
+    return times(
+        placement.delivery,
+        value,
+        board,
+        repeatable=placement.repeatable,
+        mana=placement.mana,
+        loyalty=placement.loyalty,
+        loyalty_wait=placement.loyalty_wait,
+        x=placement.x,
+        stays=stays_as(card),
+        step=placement.step if placement.turns == "" else "",
+        landfall=placement.landfall,
+    )
 
 
 def impact(
@@ -1620,15 +3766,135 @@ def impact(
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
 ) -> tuple[float, DeathLink | None]:
-    """The card's impact on ``side``'s creatures and the link that gives it:
-    the best of its counted links (:func:`counted_links`; two links of one
-    card are most often two modes or two halves of one ability, so they are
-    not added), each by :func:`card_link_impact`.
+    """The card's impact on ``side``'s creatures and its largest link: the
+    best of its counted links (:func:`counted_links`, each by
+    :func:`card_link_impact`) within each ability, added over the card's
+    separate abilities, which can both happen in a game (an enters trigger
+    and an activated ability), and the best of its faces, of which one is in
+    play (:func:`sum_by_ability`; Dan's decision, 2026-11-30). Modes or
+    halves of one ability are not added. The card leaving itself counts
+    once, and no sum takes more creatures than are ever there.
     ``accepts=lambda link: feeds(link, wait)`` counts for one trigger: a
     sacrifice trigger counts no destroy."""
-    best: tuple[float, DeathLink | None] = (0.0, None)
-    for link in counted_links(card, dies=dies, blinks=blinks, accepts=accepts):
-        got = card_link_impact(card, link, board, side)
-        if got > best[0]:
-            best = (got, link)
-    return best
+    scored = [
+        (card_link_impact(card, link, board, side), link)
+        for link in counted_links(card, dies=dies, blinks=blinks, accepts=accepts)
+    ]
+    if not scored:
+        return (0.0, None)
+    total = sum_by_ability(
+        [(got, link) for got, link in scored if link.whose != "self"],
+        event_rate=board.event_rate,
+    )
+    # the card leaves once, by whichever of its links
+    total += max((got for got, link in scored if link.whose == "self"), default=0.0)
+    total = min(total, _ever(card, board, side))
+    best = max(scored, key=lambda pair: pair[0])
+    return (total, best[1] if best[0] > 0 else None)
+
+
+def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> float:
+    """The values of a card's links (each with its ``ability``:
+    ``deaths.ability_key``) added over separate abilities, the best within
+    each, and the best face: a card's faces are one in play at a time (Dan's
+    decision, 2026-11-30). A use of the card from the hand (``hand:`` keys)
+    and a trigger on an event the board has no rate for are each the
+    alternative to the rest: the better of the best such link and the
+    rest's sum. On a face with a main effect of its own, such a trigger
+    counts once at the share of games its event comes (with no rate, the
+    stated ``event_rate``) and never more than that main effect (Kozilek's
+    Return's graveyard trigger, Ugin's Binding's: the coordinator's call,
+    2026-12-01); a face that has only the trigger keeps its value."""
+    faces: dict[str, dict[str, float]] = {}
+    for got, link in scored:
+        face, ability = sum_key(link)
+        mine = faces.setdefault(face, {})
+        mine[ability] = max(mine.get(ability, 0.0), got)
+
+    def face_value(values: dict[str, float]) -> float:
+        alone = ("hand:", "alt:")
+        cast = sum(
+            v
+            for key, v in values.items()
+            if not key.startswith(alone) and key != "ends"
+        )
+        # an ability that ends the card (sacrifice it, exile it) ends the
+        # stay the others repeat over: the better of the two, not their sum
+        # (Festering Evil's sacrifice and its upkeep trigger)
+        cast = max(cast, values.get("ends", 0.0))
+        hand = max(
+            (v for key, v in values.items() if key.startswith("hand:")), default=0.0
+        )
+        alt = max(
+            (v for key, v in values.items() if key.startswith("alt:")), default=0.0
+        )
+        if cast > 0:
+            alt = min(alt * event_rate, cast)
+        return max(cast, hand, alt)
+
+    return max((face_value(values) for values in faces.values()), default=0.0)
+
+
+def sum_key(link: object) -> tuple[str, str]:
+    """A link's face and the key :func:`sum_by_ability` adds over: its
+    ability (``deaths.ability_key``), save where two abilities share what a
+    use takes. A trigger on an event the board has no rate for is the
+    card's alternative (``alt:``); links that take the one creature an Aura
+    or Equipment is on take it once (``host``: Crown of Suspicion); the
+    card's own uses that cost mana or its tap (CR 107.5; an attack trigger
+    taps it too, CR 508.1f) share your mana and its tap each turn, so they
+    are alternatives (``use``: Scourge of Kher Ridges' two, Cabal
+    Patriarch's; stated: each assumes the same share of your mana)."""
+    face, _, ability = (getattr(link, "ability", "") or "|").partition("|")
+    if _unrated_trigger(link) and not ability.startswith("chapter:"):
+        # a trigger on an event the board has no rate for (Kozilek's Return's
+        # "Whenever you cast an Eldrazi creature spell with mana value 7 or
+        # greater"): the card's alternative best link, not added to its main
+        # effect
+        return face, f"alt:{ability}"
+    if getattr(link, "on_host", False) and getattr(link, "reach", "") == "one":
+        return face, "host"
+    delivery = str(getattr(link, "via", "") or getattr(link, "delivery", ""))
+    if getattr(link, "chained", ""):
+        # it takes a creature with a counter the card's own ability placed: it
+        # shares that placement's key (``deaths._chained_to_placements``), the
+        # counter one use of both (Banewhip Punisher)
+        return face, ability
+    if ability == "tap" or (
+        delivery.startswith("activated")
+        and getattr(link, "mana", None)
+        and ability not in ("loyalty", "ends")
+        and not ability.startswith("hand:")
+    ):
+        return face, "use"
+    return face, ability
+
+
+#: The conservative rule's words for a trigger whose event or watched object
+#: the board has no rate for (``deaths._event_blockers``).
+_UNRATED_EVENT_WORDS: tuple[str, ...] = (
+    "the event ",
+    "the delayed event ",
+    "the step ",
+    "a watched object",
+    "a combatant",
+    "an enchanted or equipped object",
+)
+
+
+def _unrated_trigger(link: object) -> bool:
+    """Whether a link is a trigger on an event the board has no rate for."""
+    delivery = str(getattr(link, "delivery", ""))
+    return delivery.startswith("triggered") and any(
+        word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
+    )
+
+
+def _ever(card: dict, board: Board, side: Side) -> float:
+    """The creatures on ``side`` that are ever there over the turns the card
+    is out: there at the start and arriving since (:func:`link_impact`'s cap,
+    for a card's links added up), the card itself among yours."""
+    sides = ("theirs", "yours") if side == "any" else (side,)
+    left = turns_out(printed_value(card), board, stays_as(card))
+    arriving = sum(board.players(one) for one in sides) * board.arrivals * left
+    return sum(board.creatures_on(one) for one in sides) + arriving

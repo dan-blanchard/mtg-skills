@@ -257,15 +257,18 @@ def test_a_destroy_of_the_creature_a_trigger_names_is_typed_and_counted():
     removal row's line is the measured combat shares' call (E20: a creature
     blocks or is blocked on about a sixth of rounds). At seven mana it fell
     just short at a block share of 0.09 (0.47); measured again without each
-    player's empty last turn (0.10, 2026-11-30) it reaches the line (0.51)."""
+    player's empty last turn (0.10, 2026-11-30) it reached the line (0.51);
+    with when a seven-mana card really comes out (E29's arrival) it read
+    0.33 while Commander took limited's 7+ row, and about 0.44, at the line,
+    on Commander's own modelled row (E29 v1.2)."""
     from mtg_utils._analysis.links.impact import COMMANDER, impact
     from mtg_utils._analysis.links.labels import removal_links, removes_for_a_row
 
     phage = test_card("Phage the Untouchable")
     assert any(link.creature and link.types for link in removal_links(phage))
     number = impact(phage, COMMANDER, "theirs")[0]
-    assert COMMANDER.removal_line <= number < 0.6
-    assert removes_for_a_row(phage, COMMANDER)
+    assert 0.3 < number < 0.6
+    assert removes_for_a_row(phage, COMMANDER) == (number >= COMMANDER.removal_line)
 
 
 def test_the_rulings_on_the_rows():

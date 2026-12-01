@@ -33,9 +33,11 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.impact import (
     Board,
+    _unrated_trigger,
+    card_per_use,
     counted_links,
     impact,
-    per_use,
+    plain_kill,
 )
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
@@ -126,10 +128,32 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
         for link in leaves
     ):
         return True
+    links = counted_links(card)
+    # a trigger the board has no rate for is the card's alternative, counted
+    # under its main effect (``impact.sum_by_ability``): no wipe of its own
+    # where the card has another removal link (Ugin's Binding's graveyard
+    # trigger)
+    main = [link for link in links if removes(link) and not _unrated_trigger(link)]
     return any(
-        round(per_use(link, board, "theirs"), 2) >= board.wipe_line
-        for link in counted_links(card)
+        round(card_per_use(card, link, board, "theirs"), 2) >= board.wipe_line
+        for link in links
         if sweeps(link)
+        and not (main and _unrated_trigger(link))
+        and not (board.opponents == 1 and _one_per_opponent(link))
+    )
+
+
+def _one_per_opponent(link: DeathLink) -> bool:
+    """Whether a sweep takes one creature of each opponent ("each opponent
+    sacrifices a creature"): with one opponent it is removal, no board wipe
+    (Dan's decision of 2026-11-30); with more it is a wipe where it reaches
+    the line."""
+    return (
+        link.reach != "all"
+        and link.each_player
+        and link.amount == 1
+        and link.mode_times == 1
+        and not link.amount_x
     )
 
 
@@ -149,13 +173,15 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the removal row on ``board``: it takes a
     permanent that is no creature (:func:`takes_another_permanent`), or its
     impact on opposing creatures reaches the board's line
-    (``Board.removal_line``). A blink is no removal, and a cost you pay is
-    none."""
-    # To two places: a kill under a stated condition is half of a near-certain
-    # one (0.4997 in Commander), and Dan's line counts it.
-    return (
-        takes_another_permanent(card)
-        or round(creature_removals(card, board), 2) >= board.removal_line
+    (``Board.removal_line``: half of what a plain kill spell takes in
+    Commander, Dan's decision of 2026-12-01). A blink is no removal, and a
+    cost you pay is none."""
+    # The card's share of a plain kill spell to two places: a kill under a
+    # condition another player decides is half of a plain one (0.4996 of it
+    # at three mana in Commander), and the line counts it.
+    return takes_another_permanent(card) or (
+        round(creature_removals(card, board) / plain_kill(board), 2)
+        >= board.removal_fraction
     )
 
 

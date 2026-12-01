@@ -288,7 +288,12 @@ whether the ability states a condition (`conditional`). A card that makes creatu
   two-faced card, a narrow filter and a reflexive trigger its facts do not carry yet.
   With stated discounts for modal spells and fights the pooled figure was 0.47; measuring
   those constants removed the discounts, and single removal spells now sit within a
-  hundredth of each other, as their measured counts nearly do.
+  hundredth of each other, as their measured counts nearly do. (Corrected 2026-11-30: E15's
+  per-cast rule kept a cast only on a turn with no ability at all, so it dropped every cast
+  whose own enters or reflexive trigger went off. Counted again with the card's own abilities
+  allowed, the number orders the cards at 0.72 on Foundations (25 cards) and 0.49 over the
+  five other sets, today's blend at 0.01 and -0.09: `impact/kills_per_cast_v2.py`,
+  `e15_recheck.py`, `e15-recheck.txt`; the last amendment.)
 - *Win rates.* Within the removal cards of the six sets (245 cards), against each card's
   measured result (win rate with the card seen minus with it unseen): the number orders
   them at +0.20, today's blend at +0.21, play-rate alone at +0.34.
@@ -543,7 +548,11 @@ to the plan.
 its place (E15) measured one-shot spells at the cast. E19 (`e19-repeatables.md`: 9.0 million
 turns on which a player cast nothing, six 17Lands sets) measured the rest: the fourteen
 permanents the number called repeatable removed a twenty-fifth of what it predicted per turn in
-play, each held back by a limit the parse shows weakly (a condition, a counter the target
+play (corrected 2026-11-30: E19 counted only non-combat deaths, only the user's own turns and
+the empty last turn; re-measured over both players' turns with every route of leaving counted,
+`impact/repeat_kills_v2.py`, `repeat_compare_v2.py`, the over-prediction is about 3 to 5 times
+today and 5 to 7 before the rule, so the direction stands and unread repeatable links measure at
+noise level, but the size "25 times" is not measured), each held back by a limit the parse shows weakly (a condition, a counter the target
 needs, a loyalty cost), while a permanent that goes off once, later, was predicted within 1.6
 times. Dan's rule: "an ability counts every turn only where every cost and limit of it is read
 (mana, tap, a sacrifice or counters it can count); anything else counts once." It is built as a
@@ -746,6 +755,823 @@ nine cross the wipe line upward, the sweeps of tapped or attacking creatures (th
 rate). In Brawl ten reach the removal line. In limited nineteen reach it, one drops under
 it, and one reaches the wipe line. None fall under either Commander line. The full diff is
 `impact/removal-fixes-diff.txt`.
+
+## Amendment, 2026-12-01: what the review of the measured values found, who picks the moment, the removal line as a share of a plain kill, decision 3 on hold
+
+*A card's figure in this amendment and the ones after it is the code of its round. A later round's
+amendment replaces it; arrival (E29) moved most of them. The figures as merged are the eighth
+review's amendment and the tests of `test_links_arrival.py`.*
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-build-measured.md`) held the
+merge. Each finding is fixed at its mechanism (diff against main:
+`impact/measured-values-diff-13-review.txt`; the sum rule's check: `impact/sum-check.txt`).
+
+- **Summing (decision 9).** Abilities share a key, and are never added, where they share a
+  resource: a walker's loyalty abilities (CR 606.3; an ultimate now waits on the walker's own
+  stay); a trigger on the card's own attack and its {T} abilities (CR 508.1f, not with vigilance,
+  CR 702.20b); one trigger phase types once per destination ("dies or is put into exile"); a
+  counter the card places and the link that takes a creature with it (`deaths._chained_to_placements`;
+  two {T} abilities that mark and take alternate, `own_counters`); a Saga's chapters keep their
+  own keys (CR 714.2b). A trigger on an event the board has no rate for (Kozilek's Return's
+  graveyard trigger) is the card's alternative best link, as a use from the hand is. Grandeur and
+  any other second copy count nothing on a singleton board (`DeathLink.needs_copy`). The check
+  over the pool: 54 cards summed, none sharing a resource.
+- **The spread (decision 6), and who picks the moment** (Dan's rule, 2026-12-01: a use rate
+  takes all the context of the use). A one-shot its player times (`impact.timed`: a spell; the
+  card's own enters or cast trigger, its Saga chapter I, its own turning face up, becoming
+  monstrous or exploiting, `DeathLink.own_moment`; an ability counted once, a loyalty minus
+  included; whatever an Aura or Equipment does to the creature it is put on) is held until there
+  is a target, so the creature it is aimed at is there (`Board.timed_takes`; the standing check,
+  `impact/e15-check-measured-values.txt`, reads plain kill spells at 1.065 of what they removed
+  per cast with a creature there and enters-trigger removal at 1.011). A narrowed timed spell, a
+  bite and a fight read as main did (a Poisson of the board's mean) until the owner rules on the
+  per-game measurement (`impact/per-game-casts.txt`; the third review, 2026-12-01). A sacrifice of several
+  opponents' is timed for one of them, who has a creature (stated), and each other has one at the
+  pooled share (Fleshbag Marauder in Commander: 1 + 2 x 0.59 = 2.18; Diabolic Edict 1). The
+  spread applies where the player does not pick the moment or acts every turn: a repeatable use
+  on each turn it is out (by-turn table), a trigger at a step or on another event (on its turn),
+  a card's own leaving (on the turn it leaves), a forced effect, keep-N and counts; the wipe row
+  reads a link on the turns it is used (`impact.card_per_use`). A sweep stays linear in the mean.
+  Edicts not timed read the spread (`_edict_takes`). The engine's "6 or more" is read at
+  limited's measured mean for that bin (7.0; the engine's own, 9.2, is its token-heavy boards).
+  Greatest power counts the card itself where it is a creature; "entered this turn" takes your
+  own turn's share for a use at sorcery speed.
+
+  **The board a timed cast finds, measured** (`impact/cast_board.py`, `cast-board.txt`; 17Lands
+  replays of twenty-six sets through the tidy tables, `17lands-tidy/`, `replay_tidy.py`, verified
+  against the raw files; the per-turn inputs from one function, `turn_inputs.frame`, which gives
+  FDN's per-cast counts exactly as the raw-file reader did: `turn-inputs-reproduce.txt`; the odd
+  thirteen sets in release order measured, the even thirteen held out). **Sweeps** (a card whose
+  every removal link reaches all, of creatures among its types, keeps none, neither modal nor
+  two-faced): 42 cards, 114,181 casts; the cast found 1.233 times the same turn's mean (held out
+  1.261) and 1.817 times the board's mean over every turn (held out 1.89). The number reads them
+  only inside that population (`impact._timed_sweep`, the third review): every narrowing read by
+  the board (not "with the same name": Bile Blight; not "blocking or blocked": Fight to the Death),
+  an amount fixed or an X its player chooses (`DeathLink.chosen_amount`; not a count of a resource
+  paid: Territorial Aetherkite's energy), not modal (`DeathLink.modal`, phase's card-root modes, CR
+  700.2: Seeker's Folly), one face (`DeathLink.faces`), creatures among the types ("all artifacts
+  and creatures": Beyond the Quiet). The threshold rule for the cast turn (since replaced by rule C) over-read on limited (the
+  rule's turn 7.66 against the casts' 6.93, `sweep-turn-check.txt`); three readings are measured
+  for the owner (`sweep-timing.txt`, below). **Narrowed spells, bites and fights**: the narrowing
+  lifts and the bite and fight share `cast_board.py` measured are not read (the third review: the
+  flying lift was 74% one modal spell; plain bites remove about one creature per cast); a timed
+  narrowed spell, bite or fight reads as main did until the owner rules on the per-game measurement
+  (`per-game-casts.txt`). Where a ruling fills `Board.timed_named`, the other opponents' boards
+  count their measured share of no creature.
+
+  **A use counted once on no known turn** (the coordinator's call, 2026-12-01): a use the
+  conservative rule counts once whose turn the link's facts do not fix (a trigger on another
+  creature entering, a spell cast, a combat event) reads every turn pooled, not the card's first
+  turn out; a Saga's chapter N reads the board N - 1 of your turns after it enters
+  (`DeathLink.chapter`, CR 714.3c); a trigger on the card's own leaving keeps the turn it leaves
+  (`impact._turn_known`). **A supply-capped use** comes once its supply has built up
+  (`_placed_by_supply`: each turn's uses no more than the supply gathered by then pays for);
+  limited's graveyard flow is measured by turn, so Grim Lavamancer's uses move later there (1.26
+  to 0.59 against main's pro-rata reading of a Poisson board), while Commander's and Brawl's flow
+  is one flat fit from turn 1 (E24 F), which gives it a graveyard on turn 1 (backlog).
+
+  **The standing check.** Every later change to the removal number must pass E15's per-cast
+  check on the LIMITED board (`measured-values-tools/e15_recheck_tree.py <tree>` on main and on
+  the branch, `e15_compare.py`, `e15_holders.py`): predicted over measured by group, the rank
+  correlation on Foundations, on the five other sets and on the twenty sets added 2026-12-01, with
+  ties as they fall and among the cards the number tells apart, and the cards whose agreement got
+  worse; two-faced cards (17Lands logs one id for both faces) and combat-only removal (filed as
+  combat kills) are listed apart, out of the groups. No group's agreement may get worse than on
+  main without a stated reason. It stays independent of `cast_board.py`: that measures the board
+  at the cast, the check the creatures removed. Its per-cast counts are `kills_per_cast_v2.py`'s
+  through the tidy tables (`kills-tidy-vs-raw.txt`). On this change
+  (`impact/e15-check-measured-values.txt`), predicted / measured, main to branch, six sets: plain
+  kill 0.859 to 1.065, enters 0.809 to 0.996, conditional 0.458 to 0.978, narrowed 0.620 to 0.680,
+  bites 0.881 to 0.892, fights 0.988 to 0.915, sweeps 0.566 to 0.813, all 0.788 to 0.978; twenty
+  new sets: plain kill 0.855 to 1.058, narrowed 0.593 to 0.598, sweeps 0.580 to 0.812, all 0.776 to
+  0.962. Rank, main to branch: FDN 0.716 to 0.725, the five other sets 0.496 to 0.440, the twenty
+  new 0.411 to 0.369; among the cards the number tells apart 0.857 to 0.967, 0.567 to 0.551, 0.605
+  to 0.462. What holds the rank: a plain timed kill reads 1.0 per cast while narrowed spells,
+  bites and fights read as main did, far below the 0.85 to 1.0 they remove per cast; per game the
+  narrow ones are cast less often (`per-game-casts.txt`), which the per-cast check does not see.
+- **Conditions (decision 1).** The mana link reads whose a condition is as the removal link does;
+  a cast timing (Sulfurous Blast), "attacks alone" (Nefarox) and a mode chosen as the card
+  entered (Frontier Siege) are the controller's own. A resource the controller must have to pay
+  (eight energy — Blaster Hulk; {C} — Bearer of Silence) is a cost they can pay: own.
+- **Counts (decision 10).** `mana_made` takes a deck (`ManaDeck`: the deck's basic-type shares and
+  colours); with none, a basic type's count is your lands x 0.6 (stated: about that share of a
+  deck's lands carry a basic type) x one over the card's colours.
+- **The activation figures** are measured by a saved script over one population ({T} kept):
+  0.193 / 0.134 / 0.162 / 0.139 / 0.088.
+
+**Decision 3 is on hold** (Dan, 2026-12-01: the rate comes mostly from utility abilities, and
+whether a target exists is already counted in one use). An ability that asks mana is priced on
+half your mana each turn, as on main; the measured table is recorded on the board and read by
+neither number. Of the 595 cards decision 3 had moved, every priced activated link's uses equal
+main's on every board (1,275 link-board pairs).
+
+**The removal line is a share of a plain kill spell** (Dan's decision, 2026-12-01: "Half of what
+a plain kill spell is worth"). A plain kill is "Destroy target creature an opponent controls" at
+two mana, one target, no condition (`impact.PLAIN_KILL`, `plain_kill`); a card counts toward the
+removal row where its removals, as a share of the plain kill's on the board, reach
+`Board.removal_fraction` to two places. Timed, the plain kill reads 1.00 on every board. Commander
+0.5 (line 0.50), Dan's ruling; the two-player boards 0.20 (line 0.20), the line fitted to
+limited's measured counts (the coordinator's reading, 2026-12-01). The wipe line stays a number
+of creatures.
+
+**The second review's findings** (2026-12-01, `rev34/`). An end-step sacrifice of "that player"
+(Archfiend of Depravity) is the active player's: one opponent's creatures past two each opponent's
+end step, not all three at once (`DeathLink.active_player` from phase's `TriggeringPlayer`; 6.47
+to 2.16). An edict of "the greatest power (or mana value) among creatures that player controls"
+names one of each player's whenever they have a creature (Crackling Doom, Soul Shatter 1.56 to
+2.18, back in the wipe row). A trigger with no rate on a card with a main effect counts once at the
+stated `event_rate` and never above that main effect (Kozilek's Return's graveyard trigger, Ugin's
+Binding's: 4.42 to 1.00). The legend rule takes only a legendary copy (CR 704.5j: City of Death's
+token copies, dies 4.38 to 0.29). Uses that share what they spend are alternatives
+(`impact.sum_key`): the {T} abilities an Aura or Equipment grants (Lavamancer's Skill), the links
+on the creature an Aura is on (Crown of Suspicion), the card's own uses that cost mana or its tap
+(Scourge of Kher Ridges, Harbinger of the Hunt, Cabal Patriarch: stated, each assumes the same
+share of your mana), and an ability that ends the card against the rest (Festering Evil 7.78 to
+4.13); `sum-check.txt` now keys as the number does and names those resources (40 cards summed, none
+sharing one). Exploit's "when ~ exploits" (CR 702.110a), "when you cycle this card" (CR 702.29a)
+and a permanent spell's own resolution (an escape's "when it enters this way") are timed.
+Eye of Singularity (phase drops "with the same name") and Tombstone Stairwell and Dual Nature
+(phase drops "created with ~") are misparses, backlogged; the timed sweep no longer reads them.
+
+**The third review's findings** (2026-12-01, `drafts/review-build-measured-3.md`): the timed
+sweep only inside its measured population (above); the narrowing lifts and the bite share not read;
+Banewhip Punisher's counter and the kill that needs it one use (`impact.sum_key` keeps a chained
+link's key; `sum_check.py` names a counter placement another link consumes as a shared resource);
+heroic's "whenever you cast a spell that targets ~" and mutate's "whenever this creature mutates"
+(CR 702.140d) are own moments; a Saga chapter on a transforming card's back face (CR 712.2:
+Sheoldred // The True Scriptures) at the stated `event_rate`; a graveyard trigger with no rate is
+no wipe of its own (Ugin's Binding); a "Then" sentence after a spell's conditional first sentence
+is not under its condition (Wolf Strike, Burrog Barrage); exploit's and cycling's own triggers
+cite CR 702.110b and 702.29c.
+
+**Against main** (`impact/measured-values-diff-13-review.txt`, causes in
+`impact/measured-values-rowcause.txt`): Commander's removal row 4,711 to 4,722 (67 in, 56 out),
+its wipe row 627 to 638 (26 in, 15 out); Brawl's 4,815 to 4,828 and 572 to 661; limited's 4,847 to
+4,859 and 657 to 726. Of Commander's removal row out: 17 triggers counted once on another event,
+read on every turn pooled; 14 triggers on the card's own leaving, 14 repeatable activated
+abilities and 7 repeatable triggers, each on its turn's board; 4 narrowed repeatable uses. Of the
+wipes out, 7 "each opponent sacrifices a nontoken creature" (1.87 to 1.88, a true narrowing, for
+Dan), 4 triggers counted once on another event (Ugin's Binding by the rule above), 2 narrowed
+sweeps, 2 others.
+
+## Amendment, 2026-12-01: Dan's decisions of 2026-11-30 on the third review's measurements
+
+Dan ruled on the six questions the third review left (`drafts/review-build-measured-3.md`), from
+the measurements of `impact/` (17Lands replays of twenty-six sets through the tidy tables, re-run
+on the corrected tables of 2026-12-01, `strict_only` where turn order matters; no figure moved
+but the other-condition share, 0.68 to 0.67):
+
+1. **Per game, not per cast** (`per_game_casts.py`, `per-game-casts.txt`: of the games in which a
+   card was in hand and castable, the share it was cast times its removals per cast). A bite
+   counts as a plain kill (0.746 against 0.751 per castable game: `Board.timed_bite` 1.0). A
+   fight takes its measured share of a plain kill (0.652 / 0.751 = 0.867, `timed_fight`). A
+   narrowed timed kill keeps main's reading, the share of creatures it can hit (flyer-only 0.25
+   measured, 0.21 read). The standing check moves to per castable game
+   (`measured-values-tools/e15_per_game.py`, `e15-per-game.txt`: the number and the measurement
+   each over its plain-kill group's mean), with the per-cast table beside it for one round. The
+   cast share (0.795) is not built into every one-shot: it would rescale the floors, undecided.
+2. **Conditions** (`cond_kinds.py`, `cond-kinds.txt`): 0.86 where the card's controller meets
+   the condition (29 cards, 305,515 casts) and 0.67 where they do not (9 cards, 41,742 casts:
+   thinly measured), in place of the stated 0.9 and 0.5.
+3. **Sweeper timing, rule C**: a timed sweep is cast `timed_sweep_delay` (2.79 of your turns,
+   limited's, carried unscaled to Brawl and Commander and stated there) after the turn it can
+   first be, takes that turn's mean times the same-turn ratio (1.233), and counts in the games that
+   reach that turn (`sweep-timing.txt`: on the twenty new sets the casts found 3.13 creatures and
+   removed 1.63 a game; rule C reads 3.23 and 1.82). The threshold rule and its constant are gone.
+4. **An edict on a board of one opponent** ("each opponent sacrifices a creature") is removal and
+   no board wipe; with more than one opponent it is a wipe where it reaches the line
+   (`labels.sweeps_for_a_row`, from `Board.opponents`).
+5. **A modal spell with a sweep mode** is a timed sweep times the share of casts that take the
+   sweep mode (`modal_sweeps.py`, `modal-sweeps.txt`: 0.747 cast-weighted over 18 cards); the card
+   still takes the best of its modes.
+6. **The six nontoken each-opponent edicts** (Accursed Marauder, Chain Devil, Danse Macabre, In the
+   Pale Moonlight, Sins of the Father, Susurian Dirgecraft) stay under Commander's wipe line of two:
+   the line decides.
+
+Against main (`impact/measured-values-diff-13-review.txt`, causes in
+`impact/measured-values-rowcause.txt`): Commander's removal row 4,711 to 4,776, wipe row 627 to
+647; Brawl's 4,815 to 4,823 and 572 to 594 (75 each-opponent edicts leave by decision 4); limited's
+4,847 to 4,863 and 657 to 612 (83 by decision 4).
+
+## Amendment, 2026-12-01: the fourth review's fixes
+
+The fourth review (`drafts/review-build-measured-3.md`, "Fourth review"; scripts and outputs in
+`impact/review-build-3/`) found six misreads in the third round's build; each is fixed by
+structure (`impact/sweep-cast-turns.txt` lists the 61 cost-feature sweeps, old and new):
+
+1. **A sweep's cast turn reads its costs** (`links/cast_turn.py`, `sweep_cast_turn`), not its
+   printed mana value: a reduction per creature on the battlefield
+   (`commander_cost.read_self_discount`) is castable once the board's creatures bring it within
+   your lands, never under its coloured symbols (CR 118.7a: Blasphemous Act on turn 5, 7.79 with
+   the delay); suspend is cast from exile N turns after its suspend cost (CR 702.62a: Living End
+   on turn 7, no delay); a tiered spell's tier, a kicker (CR 702.33a), the X a sweep needs ("If X
+   is 5 or more": `DeathLink.x_needed`, the caster's choice and no condition) and a cheaper curve
+   cost are the cost of the mode that sweeps; convoke, improvise, emerge, miracle, a trigger on
+   being cycled or turned face up, and an ability activated from the hand take the measured mean
+   sweep cast turn (`Board.mean_sweep_turn` 6.93, `sweep_turn_check.py`, `sweep-turn-check.txt`;
+   held out 7.54).
+2. **The cast turn is not rounded**: board and reach are read at the same fractional turn
+   (`reach_at`; Wrath of God in Commander 7.79, was 7.98).
+3. **The one-opponent edict rule** (decision 4) takes only a fixed, read count of one per
+   opponent: an unread X or a fraction (Death Cloud, Pox, Restore Balance, Season of Loss) stays a
+   wipe on the two-player boards.
+4. **No mode share where every mode sweeps** (`DeathLink.every_mode_sweeps`: Fire Magic's tiers).
+5. **A bound its player picks is read** (`:chosen`): "all but the one chosen" (Duneblast,
+   `Not:chosen`) and an upper bound name every opposing creature, a lower bound every creature
+   with power above 0 (Expel the Interlopers' chosen number, Fell the Mighty's target's power,
+   Wrath of the Skies' energy bought with X); stated, the player's own creatures not weighed.
+6. **An amount counted off something its controller pays or has** is read AT the count where
+   the board carries it (`DeathLink.counts`, `mana_impact.count_on`, the one read the mana number
+   uses; Dan's decisions of 2026-11-30): your Swamps as your lands at the cast turn times the
+   stated basic-type share (Mutilate), half your creatures for a tribe (Olivia's Wrath,
+   Thundercloud Shaman), devotion by its stated proxy, and domain and converge as the colours
+   among your permanents (stated: the deck's colours, else the card's identity; Planar Despair,
+   Radiant Flames). Where the board has no figure (energy, cards exiled, a sacrificed creature's
+   power, counters it did not place, snow permanents, Gates; `DeathLink.counted_amount`) it is one
+   kill at the unsized share, counted once, and no wipe (Territorial Aetherkite, Specter of
+   Mortality; `impact/counted-sweeps.txt`). An X its player picks, a bite and a count of every
+   creature are not such a count. Tetzimoc's prey counters are its own placements, read already
+   (`own_counters`).
+7. **Summoning sickness** (round 9): a creature card's activated ability with {T} in its cost
+   (its own or one its own static gives it) and a trigger on its own attack wait a turn after the
+   cast unless the card has haste (CR 302.6, 702.10b, 702.10c; `deaths.summoning_sick`,
+   `has_haste`), in `impact.use_turns`' `wait`, which the removal number, `bodies` and the mana
+   number all take; a noncreature permanent's {T} ability does not wait. 542 cards move
+   (`impact/sickness-moves.txt`; Novablast Wurm 5.31 to 3.25 in Commander, Witch Hunter 3.08 to
+   2.01; a haste creature's attack trigger in the mana number no longer waits: Goldspan Dragon
+   2.85 to 3.27).
+8. **Cards the replay data cannot see** (`end_turn_check.py`, `end-turn-check.txt`), listed apart
+   in both standing checks: a card that ends the turn (Ultima: the log's end-of-turn snapshot is
+   unchanged on 0.80 of its casts though 1.85 creatures a cast are logged killed outside combat;
+   the read, destroy all artifacts and creatures, is right), and removal cast only in combat that
+   destroys or deals damage (Knockout Blow: 1.18 killed in combat a cast, 0.10 counted; the log
+   files those kills as combat kills); an exile in combat is seen (Elspeth's Smite 0.99).
+
+Measured and not built (M5, `narrow_kinds.py`, `narrow-kinds.txt`): per game in which it could be
+cast, every narrowing kind with pure single-mode cards on the twenty-six sets reads 0.84 to 1.12
+of a plain kill except flying (0.33), blocking (0.11) and attacking-or-blocking (0.24), where
+today's reading is 0.25 to 1.0. The model 1 - (1 - s)^k fitted on the odd thirteen sets runs k to
+its bound (a narrowed kill is a plain kill); on the even thirteen its error is 0.167 against
+today's 0.366 and equal to reading every narrowed kill as a plain kill, and it misses the flying
+and combat-state kinds. Why Slagstorm reads under its measurement in limited
+(`slagstorm_why.py`, `slagstorm-why.txt`): its casts came later (6.42 against rule C's 5.79) into
+smaller creatures (0.93 of toughness 3 or less against the board's 0.80).
+
+Against main (`impact/measured-values-diff-15-review.txt`, `impact/measured-values-rowcause.txt`):
+Commander's removal row 4,711 to 4,765, wipe row 627 to 612; Brawl's 4,815 to 4,815 and 572 to
+566; limited's 4,847 to 4,854 and 657 to 582.
+
+## Amendment, 2026-12-01: narrowed timed kills, measured by kind
+
+Dan's ruling of 2026-11-30 on the fourth review's M5 ("Measured by kind") replaces the part of his
+first decision that kept main's reading for a narrowed timed kill. A narrowed timed kill (a spell,
+the card's own enters trigger, an ability counted once; one target) is a plain timed kill times
+its kind's measured per-game figure over a plain kill (`Board.timed_named`, `narrowing_kind`;
+`narrow_kinds.py`, `narrow-kinds.txt` and `.json`, re-run with `per_game_casts.py` on the tidy
+tables, `strict_only`). The rules for reading it:
+
+- A figure above 1 is read as 1. That is the lane's own reading: a narrowing cannot make a kill
+  better than a plain one. Mana value at most N measured 1.082, mana value exactly N 1.124.
+- The flyer-only figure, 0.334, is thinly measured: 2 cards, 1,649 casts.
+- A kind with no measurement takes 0.9384 (`timed_named_carried`). That is the measured kinds'
+  figures, as read, averaged by castable games (0.9606 before the cap). It is carried from the
+  measured kinds, not measured.
+- A card naming several narrowings takes the smaller figure, not the product. The one measured
+  several-narrowing card (four "non-" creature types, 1,792 casts) measured 1.02, against the
+  smaller's 0.94 and the product's 0.78.
+- A token naming every creature is no narrowing.
+- With more opponents the figure f is raised by the chance one of the others holds a creature
+  the narrowing names: `1 - (1 - f) * n ** (P - 1)`. Here n is the chance an opponent's board
+  holds none (`Board.none_named`, its measured empty-board share counted) and P is the number of
+  opponents. On Commander's board flyer-only becomes 0.56.
+- A kill only of a creature in combat (attacking, blocking, either) keeps main's reading. The
+  kills rule cannot see it (`end-turn-check.txt`).
+- Untimed narrowed links keep the share of creatures named.
+
+Measured and not built (M6, `m6_combat_kills.py`, `m6-combat-kills.txt`): the combat-only kills
+measured by the combat kills they add. On the cast turns, the opponent's creatures killed in
+combat are compared with matched turns on which no instant or sorcery was cast: same player's
+turn, turn number, attackers and blockers. Per game over a plain kill:
+
+| Kind | Matched on attackers and blockers | Matched on attackers alone | Cards |
+|---|---|---|---|
+| attacking or blocking | 0.763 | 0.913 | 7 |
+| attacking | 0.912 | 0.854 | 3 |
+| blocking | 0.361 | 0.674 | 2 |
+
+The figure depends on which turns are matched; blocking moves the most. Exiles in combat add no
+combat kills, and the kills rule sees them already.
+
+Against main (`impact/measured-values-diff-16-review.txt`, `impact/measured-values-rowcause.txt`):
+
+| Board | Removal row | Wipe row |
+|---|---|---|
+| Commander | 4,711 to 4,825 | 627 to 612 |
+| Brawl | 4,815 to 4,917 | 572 to 566 |
+| limited | 4,847 to 4,921 | 657 to 582 |
+
+## Amendment, 2026-12-01: the fifth review's fixes (arrival pending)
+
+Dan ruled on 2026-11-30 that arrival — the turn a card comes out — is to be fixed for all three
+numbers in this branch, together with the use rate, and the removal floors re-fitted on the new
+scale. The E29 measurement for it is running, and the use-rate path (E28 v5.1, `Board.use_grid`)
+stays partway until arrival is built. Meanwhile the fifth review (`drafts/review-build-measured-3.md`,
+"Fifth review") is fixed as follows:
+
+1. **Unread counts.** A sweep sized by a count the board has no figure for (energy, cards exiled,
+   lands destroyed this way) is a sweep at the measured share of a plain full sweep, not one kill
+   (`Board.counted_sweep_share` 0.817; `counted_sweeps_measure.py`, `counted-sweeps-measure.txt`).
+   - The figure comes from five cards with 200+ casts on the twenty-six sets, from 0.58 to 1.07 by
+     card. It is limited's, carried to Brawl and Commander.
+   - Such a sweep is a wipe where it reaches the line.
+   - Counts the text floors are read at the floor (`DeathLink.counts` `floor:N`,
+     `deaths._count_floor`): Essence Pulse's life gained before it, Swarmyard Massacre's two tokens.
+   - Counts the board carries are read at the board's figure:
+     - a sacrificed creature's power, at a creature's mean printed power (`Board.mean_power` from
+       `power_at_most`): Fling, Heart-Piercer Manticore, Corpse Explosion;
+     - a creature of yours it names, at your greatest power (Nibelheim Aflame);
+     - the attacking creatures, at the card plus your others times the attack rate (Cleaving
+       Skyrider).
+   - The 50 cards are listed in `counted-sweeps.txt`.
+2. **Tiers.** A tiered spell's tier is the mode of the link's own unit (`DeathLink.unit_index`):
+   Cloud's Limit Break's Omnislash is cast at 2 + 4 + 2.79. All four tiered cards were checked.
+3. **Bounds and X.**
+   - "Power greater than target creature's power" (Fell the Mighty, `Power:GT:target`) is read
+     above the least power among the creatures in play. There are n of them, the board's mean
+     rounded, each drawn from `power_at_most`.
+   - An X paid in mana is the mana you have on the cast turn (`Board.your_mana`) less the rest of
+     the cost (`impact.with_x`): Wrath of the Skies' bound, Bane of the Living's and Flowstone
+     Slide's -X/-X.
+4. **Miracle and morph.** A miracle (CR 702.94a) is cast as it is drawn: an untimed sweep at the
+   miracle cost, never above its hard cast (Terminus). A morph turned face up is an untimed sweep on
+   the board and mana of the measured mean sweep turn (`impact._readings`).
+5. **Summoning sickness** also reads the untap symbol (CR 107.6) and a crewed Vehicle's trigger on
+   its own attack (CR 301.7, 702.122a).
+
+Measured, not built:
+
+- **M7.** The curve `1 - (1 - s)^k` fitted on the measured kinds, capped at 1, with flyer-only and
+  the combat kinds left out:
+  - k is 6.95 with kinds weighted equally and 6.62 weighted by castable games.
+  - Held out, it errs 0.108, against the flat 0.9384's 0.051 and main's share's 0.253. The held-out
+    kinds are all broad.
+  - For a narrow kind it reads 0.30 at s 0.05 (a Wall kill), against the flat 0.94.
+- **M8.** Single-target kills per castable game:
+
+  | Delivery | Per castable game |
+  |---|---|
+  | Sorcery speed | 0.790 |
+  | Instant or flash | 0.720 |
+  | Enters trigger | 0.687 |
+
+  The sorcery and instant figures are stable over the two halves of the sets; the enters-trigger
+  figure is noisier (`m7_m8.py`, `m7-m8.txt`).
+
+## Amendment, 2026-12-01: unmeasured narrowings on the curve (Dan's ruling on M7)
+
+Dan's ruling of 2026-11-30 on M7 replaces the measured kinds' average (0.9384) of the earlier
+"Measured by kind" ruling. It covers narrowed timed kills (`Board.timed_names`):
+
+- **A kind with no measurement of its own** takes the curve `1 - (1 - s)^k`. Here s is its share
+  of the opposing creatures on that board (`Board.names`), and k is 6.62: fitted on the measured
+  kinds, each capped at 1, weighted by castable games (`m7_m8.py`, `m7-m8.txt`).
+- **Flyer-only takes the curve.** Its 0.334 is recorded as confounded and not read
+  (`TIMED_NAMED_CONFOUNDED`): both its cards have a use from the hand that is not a cast.
+- **A measured kind keeps its figure**, capped at 1.
+- **With more than one opponent**, the opponents' creatures are taken together: the curve becomes
+  `1 - (1 - s)^(k x opponents)`, and a measured figure f becomes `1 - (1 - f)^opponents`. That
+  never puts a measured kind below its one-opponent figure. This replaces
+  `1 - (1 - f) * n^(P-1)` and is stated for Commander.
+- **Stated shares.** Where s is itself a stated default (`one_subtype`, `other_narrowing`), the
+  result is stated too: `Board.names_stated` gives it, and the row-cause file marks it "[s stated]".
+- **Unchanged:** combat-only kills and untimed narrowed links.
+
+The thirty kinds with the most cards, with their s and their figure on each board, are in
+`m7_kinds_table.py` / `m7-kinds-table.txt`.
+
+Against main (`impact/measured-values-diff-18-review.txt`, which still holds round 11's partial
+use rate):
+
+| Board | Removal row | Wipe row |
+|---|---|---|
+| Commander | 4,711 to 4,781 | 627 to 645 |
+| Brawl | 4,815 to 4,874 | 572 to 600 |
+| limited | 4,847 to 4,867 | 657 to 614 |
+
+## Amendment, 2026-12-01: the sixth review's fixes
+
+- **INTERIM.** A narrowing whose share rests on a stated default reads main's share, not the curve,
+  until M9 measures the share (`Board.timed_names`, `names_stated`). The stated defaults are one
+  creature type or keyword, 0.05, and a narrowing with no share, 0.5. The rule moves 84 cards on
+  each board; 26 / 25 / 24 leave the removal row (Commander / Brawl / limited).
+- **k is fitted, not measured** (`TIMED_NAMED_K`'s docstring and the table above).
+- **Two narrowings that are not one.**
+  - `DealtDamageThisTurn` is phase's source predicate: a creature that dealt damage, "to you this
+    turn" — Reciprocate, Retaliate.
+  - `WasDealtDamageThisTurn` is the recipient: a creature that was dealt damage (Fatal Blow).
+  - The first, and `BlockingSource`, are combat narrowings and keep main's reading.
+- **Counts.**
+  - Volcanic Eruption's count is its X targets: the X paid in mana, under another's condition
+    (`x-targets`).
+  - Arcbond's sweep is delayed until a later damage event: another's condition, not a timed sweep.
+  - Tip the Scales reads a sacrificed creature's mean toughness.
+  - Dead of Winter keeps the counted share: no deck reaches the removal number.
+- **A count its player picks is the greatest of yours**, unless the pick gives up the creature (a
+  sacrifice, in the cost or an instruction before it, `_gives_up_a_creature`); then it is a
+  creature's mean.
+  - Greatest: Corpse Explosion, Nibelheim Aflame, Nova Flame, Showstopping Surprise, Too Greedily,
+    Too Deep, Electryte.
+  - Mean: Fling, Heart-Piercer Manticore, Rupture, Bloodfire Infusion, Ichor Explosion, Tip the
+    Scales (toughness).
+- **An own condition that gives up a creature** takes its measured share
+  (`Board.sacrifice_conditional` 0.768: `sacrifice_kinds.py`, ten cards, 66,493 casts; the rest of
+  the own group 0.88).
+
+Measured, not built (M9, `m9_presence.py`, `m9-presence.txt`): presence of a matching opposing
+creature over any creature, from card data on the replay lists.
+- Wall 0.021, Human 0.58, legendary 0.37, flyer 0.46, blue 0.38, green-or-white 0.71.
+- Held out on the measured kinds it errs 0.141, against the curve's 0.098 and main's 0.200. The
+  measured kinds are mostly bounds, which presence under-reads.
+- The engine dumps carry no card identity.
+
+## Amendment, 2026-12-01: measured presence for identity kinds, and the arrival seam
+
+Dan's ruling of 2026-12-01, "Measured presence for identity kinds", covers a narrowed timed kill
+whose narrowing is about what the creature IS: colour, colour count, creature type, keyword,
+supertype, card type, or an "or" of them measured as the or.
+
+- **What it reads.** The measured presence (`Board.presence`, `Board.narrowing_basis`): the share
+  of games in which the opponent has a matching creature in play from the kill's cast on, over the
+  same for any creature (`m9_presence.py` over every game of the 26 sets, `strict_only`, weighted by
+  E29's cast turns of a two- or three-mana instant or sorcery; `data/narrowing_presence.json`).
+- **More opponents.** It becomes `1 - (1 - p)^opponents`, stated.
+- **What keeps its old reading.**
+  - A kind with its own measured removal figure keeps it.
+  - Size bounds keep the fitted curve.
+  - States, tokens and counted bounds are unchanged.
+- **Absent kinds.** A token no card of the 26 sets meets keeps main's share: Goblin-or-Orc,
+  Reflection, Sliver, horsemanship. One token at 0 is kept, because a card of the sets meets it.
+- **What it retires.** The interim stated-share rule, for every kind presence covers.
+- **What stays stated.** The remaining stated shares are states and relations, not identities:
+  DistinctFrom, SameNameAsParentTarget, Not, SharesQuality, enchanted-by, counted bounds, the chosen
+  type or colour. Uncovered "non-" types also stay (Giant, Kraken, Leviathan...). Together they back
+  67 Commander removal-row cards (`row-basis.txt`).
+
+**The arrival seam** (Dan's ruling of 2026-11-30: arrival for all three numbers, E29). Every read
+of the turn a card comes out goes through one object, `Board.arrival` (`impact.Arrival`): the own
+turns a seen copy is cast on, each with its share among the games that reach it, the rest never
+cast. Its readers:
+
+- `cast_by`, `turn_weights` / `turns_out` and `leave_turns`;
+- `use_turns`' one-shots and its use-rate arrival turn;
+- `_placement_uses`;
+- the mana number's back face and land costs;
+- the timed sweep's cast turn (`sweep_turn`), and the turn counts and X are read at (`read_turn`).
+
+Its instance is on curve. A dump of every card's numbers on the three boards, before and after,
+differs nowhere at the dump's precision of 1e-6.
+
+## Amendment, 2026-12-01: arrival in all three numbers (E29 v1.1), and the use rate finished
+
+Dan's rulings of 2026-11-30 and 2026-12-01:
+- Arrival is fixed for all three numbers in this branch.
+- Commander and Brawl carry limited's holding, marked stated, with the band recorded.
+- The removal floors are re-fitted on the new scale: reported here, his to decide.
+
+**What `Board.arrival` reads** (`impact.Arrival`, `data/arrival.json` from `e29_board_tables.py`):
+the share of seen copies cast in each round of own turn t.
+- An instant or sorcery cast on the opponent's turn counts on t.
+- A flash permanent counts from the next own turn.
+- The table is by class: creature, other permanent, instant or sorcery. A card's class is read
+  from what it is while out (`arrival_class`).
+- It is by mana value, 7 standing for 7 or more.
+- A land is played, not cast, and keeps on curve.
+
+Every number is now per **seen** copy. A deck's figure stays each card's × `cards_seen` / deck size.
+
+**Cost features.** A cost feature shifts the first castable turn, and that turn indexes the table
+as a mana value (Blasphemous Act castable on turn 5 reads the 5 row). Suspend's resolution turn
+indexes it the same way.
+
+**Sweeps.** Rule C's `timed_sweep_delay` is replaced by the class's own distribution from the first
+castable turn. Each cast turn finds its own board, with the measured same-turn ratio 1.233 kept
+(`sweep_timing_arrival.py`, `sweep-timing-arrival.txt`, method d):
+
+| Unseen sets | Board per cast (found) | Arrival | Rule C | Per game (measured) | Arrival | Rule C |
+|---|---|---|---|---|---|---|
+| Twenty | 3.13 | 3.11 | 3.23 | 1.63 | 1.77 | 1.82 |
+| Thirteen held out | 3.25 | 3.17 | 3.34 | 1.61 | 1.99 | 2.00 |
+
+A sweep with an unread cost no longer takes the mean sweep turn: it takes its printed cost and the
+table.
+
+**Stays.**
+- The stay reads limited's creature / other-permanent table by cast turn.
+- Rocks, mana creatures, lands and planeswalkers keep their own curves: E29 tables them with other
+  permanents.
+- Brawl's and Commander's stays are their own engine curves, not split by cast turn.
+
+**Mana.** `LIMITED.your_mana` is E29's mana with mana permanents (section D).
+
+**The commander** is not drawn. `impact.on_curve(board)` gives it the turn its cost allows and its
+own stay. No number in the tree is computed for the commander as a card today: `slot_budgets`
+leaves commanders out, and `board_under` reads its statics.
+
+**The use rate** (E28 v5.1) reads the arrival's turns. On each arrival turn the card's own mana
+value is taken from the mana left, as E28 defines it. This is E28's definition, not the on-curve
+patch it replaces.
+
+**Checks** (`tests/mtg-utils/test_links_arrival.py`):
+- **a. Use rate, limited**, turns with a use per turn out by cost 1 / 2 / 3 / 4+: 0.284 / 0.216 /
+  0.172 / 0.102, against E28's 0.275 / 0.206 / 0.159 / 0.090. That is within the grid's held-out
+  error (mean 0.034). Brawl reads 0.297 / 0.238 / 0.217 / 0.157; Commander 0.301 / 0.243 / 0.228 /
+  0.170 (superseded by the seventh review's modelled 7+ rows: Brawl 0.297 / 0.238 / 0.213 /
+  0.146, Commander 0.300 / 0.243 / 0.225 / 0.162).
+- **b. A plain kill on limited**, per seen copy by mana value 1 to 6: 0.781 / 0.782 / 0.763 / 0.738
+  / 0.674 / 0.658. Pooled by seen copies it is about 0.75, against E29's measured 0.722. It was 1.0
+  on curve.
+- **c. Turns out per seen copy** are within 8% of E29 section F (iii).
+
+**The band** for Brawl and Commander (`data/arrival.json` `band`; the ratio of turns out to on
+curve, mana value 1 → 6):
+
+| Board | Class | No hold | Limited's hold (the point) | Twice the hold |
+|---|---|---|---|---|
+| Commander | Creatures | 0.74–0.97 | 0.66–0.75 | 0.49–0.50 |
+| Commander | Instants and sorceries | 0.74–0.97 | 0.47–0.67 | 0.33–0.46 |
+
+The point is read; the band is recorded and not read.
+
+## Amendment, 2026-12-01: the arrival round's remaining checks (round 17)
+
+### The floors (report only; `Board.removal_floor` unchanged)
+
+**Why 22 under became 43 under.** E18's figure was 22 of the 55 printed precons under the
+Commander floor of 5, median about 5.6. Today main reads a median of 3.85, with 43 under.
+- `slot-budgets` prints the same as my sum: `events` 3.5 / 3.8 / 2.7 for Abzan Armor / Death Toll
+  / Grand Larceny on main, against my 3.60 / 3.84 / 2.75. So main's truth today is the lower
+  figure.
+- I ran the same sum on commits along main (`precon_removals_55.py`):
+
+  | Commit | When | Median | Under the floor |
+  |---|---|---|---|
+  | 4eea6992 | just after the floor was set | 5.21 | 23 |
+  | d478e167 | — | 5.16 | 26 |
+  | 797d2e57 | the conservative repeat rule | 3.85 | 41 |
+  | 3eb42bdc | main | 3.85 | 43 |
+
+- The drop is the conservative repeat rule (63f2917d / 797d2e57, Dan's decision of 2026-11-29). A
+  repeatable ability counts every turn only where its whole cost is read. It landed after the floor
+  was set; the empty-last-turn fix moved nothing.
+
+**E18's fit on the new scale** (`target_refit.py`, `target-refit-main.txt` / `-now.txt`). Six sets,
+4.9M games. The tidy tables carry no deck list, so the other twenty sets cannot be read this way.
+- Win rate against same-skill decks crosses zero at about 1.75–2 expected removals a game, on main
+  and now alike.
+- It gains up to about 3.5–4 (+0.8 to +1.0 points).
+- Past 4 the figures are within their noise (+0.1 ± 0.5; 5 or more −1.6 ± 2.2, 2,000 games). No
+  band significantly loses, so "more removal never hurts" holds, within the noise at the top.
+- Limited's knee stays at about 2.
+
+**What each candidate rule would set:**
+- **(i) E18's method re-applied.** Limited's knee is about 2. E18 scaled it to Commander as 2 for
+  each of three opponents, 6, set at 5 beside the precons' median of about 5. Today the median is
+  3.96, so the same reasoning sits between 4 and 6.
+- **(ii) Keep 5 and 2.** 43 of 55 precons sit under 5. Of the 20 Brawl ladder lists, 4 sit under
+  2 (main 3; median 3.02 → 3.13).
+- **(iii) The same share under the floor as at its setting** (0.42). That gives a Commander floor
+  of 3.66 now (`floors-precons-brawl.txt`, which also holds the histogram).
+
+### The mana number against real play
+
+E21 rerun (`mana_compare_v2.py`, `mana-compare-main.txt` / `-now.txt`, six sets, 124 card-sets).
+
+**Per cast**, as E21 took it: the same on main and now. Rank +0.56. Rocks 3.0 / 2.9, dorks 2.4,
+land ramp 2.3, Treasure 1.3 / 1.4.
+
+**Per seen copy, absolute** (new):
+
+| Kind | Main | Now |
+|---|---|---|
+| Rocks | 4.12 | 2.32 |
+| Mana creatures | 3.53 | 2.23 |
+| Land ramp | 3.28 | 1.87 |
+| Treasure | 1.68 | 1.39 |
+| Permanent's mana once | 1.47 | 1.50 |
+| Rank | +0.55 | +0.53 |
+
+The remaining excess is E21's: the mana is there but not spent. Land ramp's L, the lands present,
+is as predicted; its B, the mana spent, is not. Rocks and mana creatures match on the turns just
+after the cast and part on later turns. That points at the spend rate, not the stay: both stays
+are measured.
+
+### Check a's cost-2 cell
+
+0.216 against 0.206 measured, where the held-out error is 0.002.
+- Reading the mana as E29's distribution instead of its mean gives 0.213. Cost 2's grid row dips at
+  mana left 1, so a mean read between 0 and 2 overshoots.
+- E28's own grid, applied to the measured turns out, reads 0.209.
+- The last 0.004 is the number's turn mix against E28's actual turns out.
+- So: within the grid's own in-sample error (0.003) plus the mean-for-distribution read. Fine, and
+  the distribution read is a candidate change.
+
+### Adventure spell faces
+
+Now read: the spell face's own mana value and E29's `adventure` row. A mana value the table lacks
+reads the instant-or-sorcery row. Bonecrusher Giant's Stomp; Murderous Rider 0.51 in limited.
+
+## Amendment, 2026-12-01: the seventh review's fixes (arrival read by real cards)
+
+1. **An instant or sorcery reads the instant-or-sorcery row.** `stays_as` now gives `spell`. Its
+   stay is read on the noncreature curve, as before. Effects, limited / Commander:
+   - Wrath of God 1.955 / 6.497 (it had read 1.747 / 5.703; superseded by item 8's sweep row:
+     1.925 / 6.188);
+   - Murder 0.763 (superseded by item 8's removal row: 0.792);
+   - Rampant Growth 2.90.
+
+   Checks b and c now take each card's class from `stays_as`.
+2. **A stock a cost spends (life, lands) is counted from each arrival turn.**
+   `impact.arrival_profiles` and `supply_over`. Vona on the Commander board 0.001 → 0.53 (0.456 since a {T} in any cost is one use a turn: the
+   eighth review's amendment). The rest
+   of Vona's fall from main's 2.84 is the use rate.
+3. **An X in an activated ability is paid on the turn after the card arrives**, against the
+   ability's other mana only. Karn's Sylex 0.009 → 3.81.
+   - An X paid in life (Vicious Rivalry) is picked to fit, as the number reads a picked X:
+     1.955 in limited against 1.79 measured per seen copy (1.925 on item 8's sweep row).
+4. **Brawl's and Commander's mana value 0, 7+ and adventure rows come from the model**
+   (`e29_board_tables.py`):
+   - the model's own row, its nearest row for a mana value it lacks, its instant-or-sorcery row for
+     adventure faces;
+   - marked `modelled_notes`, with the known weakness (cost-reduced cards) in the JSON;
+   - with E29 v1.2 the model's 7+ and 0 rows are its own: a Commander 7-drop is cast 0.825 as a
+     creature, 0.785 as another permanent and 0.788 as an instant or sorcery, about as often as a
+     6-drop.
+5. **A shifted first castable turn.** The hold belongs to the card's own class and cost; the shift
+   moves the turn it is counted from.
+   - Suspend reads its suspend cost's row with the cast N turns later (`DeathLink.cast_shift`).
+     Living End limited 1.23, Commander 5.51 (row 4 shifted 3; superseded by item 8's sweep row:
+     1.04 / 4.59).
+   - Blasphemous Act keeps the board-discounted castable turn as its row (fair, by the review):
+     1.91 / 6.72 (superseded by item 8's sweep row: 1.99 / 6.43).
+6. **A {T} in the cost is at most one use a turn** (CR 107.5): no uses-on-a-used-turn factor for
+   `tap_*` and `mana_tap`.
+   - An ability an Aura or Equipment gives its host takes its cost's use rate. A creature host
+     waits out summoning sickness (`deaths._granted_use`).
+   - Lavamancer's Skill 0.66 / 1.11.
+   - What keeps the old reading: X abilities and loyalty abilities, because E28's population left
+     them out (loyalty is one a turn by CR 606.3 on the walker's schedule). So does the one land
+     (Desert), whose tap is its mana: untested.
+7. **Tests.** Real-board tests on real cards go through `impact` and `mana_made` for each class
+   (`test_links_arrival.py`). The mechanics suites stay on curve.
+8. **Removal spells and sweeps read E29 v1.2's own rows**, chosen by structure
+   (`impact.spell_class`):
+   - A timed creature sweep reads `sweep`.
+   - A single-target removal of a creature reads `removal`. Fixed-size damage is excluded, because
+     E29 left it out of its removal population: it is also aimed at players.
+   - Any other instant or sorcery reads the spell class.
+   - A creature's removal enters trigger reads its creature's row. E29 v1.2 measured those
+     creatures held longer than other creatures (1.41 / 1.53 / 1.15 turns at mana value 2 / 3 / 4,
+     against 0.80 / 0.86 / 0.79); this is recorded, not built.
+   - Limited's removal row casts 0.79 / 0.79 / 0.79 / 0.75 / 0.75 / 0.65 at mana value 1 to 6.
+
+## Amendment, 2026-12-01: the eighth review's fixes
+
+1. **A cost with {T} in it is at most one use a turn**, whatever else it asks (CR 107.5;
+   `deaths.ability_use_kind`'s `other_cost_tap`, the other-cost class's rate with one use a used
+   turn). Vona, Butcher of Magan ("{T}, Pay 7 life") limited / Commander: 0.323 / 0.527 → 0.280 /
+   0.456, against the reviewer's hand 0.311 / 0.433.
+2. **Grandeur's second copy is read on every board** (`Board.second_copy`): none in a singleton
+   deck (CR 903.5b), else the share of games that see a second copy, measured on limited at
+   0.029 for an uncommon (`second_copy.py`, `second-copy.txt`; rares 0.010, Skoa itself 0.024).
+   Rarity is a printing's fact and the link has none, so the uncommon's, the larger, is used.
+   Skoa, Embermage's grandeur link in limited falls from 0.42 a turn out to that share of it, and
+   Korlash's mana likewise.
+3. **The real-board tests are two-sided** around the computed values (Wrath of God 1.85–2.0,
+   Vona 0.42–0.50, Karn's Sylex 3.6–4.0, Living End 0.95–1.15, Banisher Priest 0.80–0.87,
+   Rampant Growth 2.75–3.05, Mind Stone 3.6–3.95).
+4. **The figures as merged** (limited / Commander, on opponents' creatures): Wrath of God
+   1.925 / 6.188; Murder 0.792 / 0.863; Living End 1.04 / 4.59; Blasphemous Act 1.99 / 6.43;
+   Karn's Sylex 1.16 / 3.81; Vicious Rivalry 1.925 / 6.188; Lavamancer's Skill 0.66 / 1.11; the
+   mana of Rampant Growth 2.90 / 4.15 and Mind Stone 3.78 / 4.84.
+
+## Amendment, 2026-11-30: the stated values, measured
+
+Dan decided what each stated input of the two numbers becomes, the inputs were measured from
+six sets of 17Lands replays (E25, `~/mtg/tuner-work/cause-graph/e25-measured-values.md`) and from
+the engine's Commander and Brawl games (E24, `e24-engine-measurements.md`), each measurement was
+reviewed independently (`drafts/review-e25.md`, `drafts/review-e24.md`), and a value is used only
+as far as its review allows. E15's per-cast check was corrected on the way (its rule dropped every
+cast whose own trigger went off) and E19 re-measured. The twelve decisions were built one at a
+time, each with a dump of both numbers over every Commander-legal card with a link on the three
+boards and a diff explaining every move (`impact/measured-values-diff-01.txt` to `-12.txt`).
+
+**What reads what.**
+
+1. *Conditions*: a condition its controller meets (a cost paid or a way the card was cast;
+   raid's "if you attacked this turn"; "if you do" or "when you do" after a "you may" of theirs
+   under no condition of its own) is priced at 0.9, any other at 0.5
+   (`reads.effect_condition_owned`, `DeathLink.own_condition`, `ManaLink.own_condition`).
+2. *Narrowings*: the catch-all splits into the shares E25 measured.
+3. *Abilities that ask mana* are used at the measured rate for what they ask (`Board.activated`),
+   not on half your mana.
+4. *A trigger on your own creature dying or leaving* goes off at the measured rate a round
+   (`rate_event`); a "leaves the battlefield" trigger on your creatures is now priced.
+5. *Supplies* a cost spends are measured flows (graveyard, spare cards) and stocks past a reserve
+   (lands past five, life above the winners' lower quartile).
+6. *The spread of creature counts* replaces every Poisson reading (`Board.none_named`,
+   `at_least`, `past_kept`); a creature in combat with the card is there whenever the use comes,
+   and an ability of a creature card that is out counts your creatures with it among them.
+7. *A planeswalker* stays on its own curve (`stays_as` "planeswalker").
+8. *"With a counter on it"* takes the creatures the card marks itself where it places that
+   counter (`deaths.counter_placements`, `impact.own_counters`).
+9. *A card's number* is the best link within one ability and the sum over separate abilities
+   (`sum_by_ability` over `deaths.ability_key`): a spell's modes, abilities that sacrifice the
+   card as they are paid, its {T} abilities (CR 107.5), an Aura's abilities on the creature it
+   enchants, and a trigger phase reads twice each share one key; a use from the hand (cycling,
+   channel) is the alternative to casting. The hundred largest movers were read against their
+   text; two residual double counts are in the backlog.
+10. *Counts the board did not carry*: an opponent's hand, your lands, your lands of one basic
+    type, the greatest power, by turn; devotion and the colours among your permanents by a stated
+    proxy.
+11. *Combat shares*: limited's on every board, Dan's decision after seeing the engine's.
+12. *E15 corrected*: a kill of no fixed size 1.00, a fight 0.83.
+
+**Every board input** (L limited, B Brawl, C Commander; "measured" names its script and output
+under `~/mtg/tuner-work/cause-graph/impact/`; E25's are `e25_measure.py` pooled by `e25_pool.py`,
+E24's `e24_measure.py`):
+
+| input | L | B | C | source | decision |
+|---|---|---|---|---|---|
+| `reaches` (games lasting N own turns) | 8.9 turns | 9.2 | 10.5 | measured: `board_counts.py`; E17 `inputs-brawl-engine.json`; `reaches.py` | 2026-11-30 (phantom turn) |
+| `survives_creature` | followed, 0.741 at 1 | steady 0.17 a turn | steady 0.25 | measured: `survival.py`; E20 `engine_survival.py` | 2026-11-29 |
+| `survives_other` | 0.824 at 1 | L | L | measured (L); stated (B, C) | 2026-11-29 |
+| `survives_planeswalker` | KM 0.774 / 0.643 / 0.531 / 0.446 / 0.382, then 0.14 a turn | KM 0.674 / 0.469 / 0.357 / 0.271 / 0.181 (rough) | L, stated | E25 item 9, `e25-09-planeswalkers.txt`; E24 H2 | **7** |
+| `survives_rock` / `_mana_creature` / `_land` | measured | L | L | `rock_stay.py`, `land_stay.py`; stated (B, C) | 2026-11-30 |
+| `creatures` / `your_creatures` | 1.61 / 2.10 | 1.36 / 1.92 | 1.64 / 2.73 | measured: `board_counts.py`; E17; E16 | 2026-11-29 |
+| `arrivals` | 0.56 | 0.71 | 1.10 | measured: `arrivals.py`; E17; E16 | |
+| `your_spread` / `their_spread` | by turn and pooled, 0 to 10+ | by turn (rough), 6+ at 7.0 | by turn (rough), 6+ at 7.0 | E25 item 8; E24 dumps, every count (`e24_spread_full.py`), the 6+ bin at limited's measured mean; `links/spreads.py` by `measured-values-tools/spread_tables.py` | **6**, review |
+| `toughness_at_most` | measured | measured | measured | `toughness_tail.py` | |
+| `cards_seen` | 16.8 | 16.8 | 18.8 | measured (L); scaled, stated (B, C) | 2026-11-28 |
+| `removal_fraction` (line) / `wipe_line` / `removal_floor` | 0.2 (line 0.20) / 0.75 / 2 | 0.2 (0.20) / 0.75 / 2 | 0.5 (0.50) / 2 / 5 | the line a share of a plain kill spell (`plain_kill`, timed: 1.00): Dan's 0.5 (C); the fitted 0.2 (L, B: the coordinator's reading); wipe and floor as before | 2026-12-01 |
+| `timed_sweep` / `timed_sweep_delay` / `modal_sweep_share` | 1.233 / 2.79 turns / 0.747 (held out 1.261 / 2.87) | L | L | `cast_board.py` (26 sets, the corrected tidy tables: unchanged), rule C, read only inside the measured population (`_timed_sweep`); `modal_sweeps.py` (18 cards); delay unscaled, stated (B, C) | Dan, 2026-11-30 |
+| `timed_bite` / `timed_fight` | 1.0 (a plain kill) / 0.867 of a plain kill per castable game | L | L | `per_game_casts.py`, `per-game-casts.txt` (bite 0.993, fight 0.652 / 0.751 per game) | Dan, 2026-11-30 |
+| `arrival` (limited) | the share of seen copies cast in each round of own turn 1..21, by class (creature, other permanent, instant or sorcery, single-target creature removal spell, timed creature sweep; adventure spell faces tabled) and mana value 0..7+ | MEASURED (E29 v1.1, 25 sets, 246M seen copies; the removal and sweep rows E29 v1.2) | — | `e29_measure.py`, `e29_pool.py` → `e29-arrival.json`; `e29_board_tables.py` → `data/arrival.json` | Dan, 2026-11-30 / 12-01 |
+| `arrival` (Brawl, Commander) | the same, MODELLED from each board's reaches, cards seen and mana with limited's hold carried (the point of a band: no hold / limited's / twice; mana value 7+ limited's measured row) | — | STATED (modelled) | `e29_pool.py` `model_boards`, `e29_board_tables.py` | Dan, 2026-12-01 |
+| `stay_by_cast_turn` | limited's creatures and other permanents still in play k turns after a cast on own turn t (rocks, mana creatures, lands, planeswalkers keep their own curves; Brawl and Commander their own stays) | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1 |
+| `your_mana` (limited) | lands and mana permanents, E24's definition (start of turn N + 1) | MEASURED (E29 section D) | E24 | `data/arrival.json` `limited_mana` | E29 v1.1 |
+| `presence` | a narrowed timed kill of what a creature IS (colour, colour count, type, keyword, supertype, card type, an or of them, measured as the or): the share of games the opponent has a matching creature in play from the kill's cast on over any creature (87 tokens; 1 at 0, a card of the sets meeting it; Goblin-or-Orc, Reflection, Sliver, horsemanship absent from the 26 sets: main's share) | L, `1 - (1 - p)` | L, `1 - (1 - p)^3` (stated) | `m9_presence.py`, `m9-presence.txt`, `data/narrowing_presence.json` (every game, `strict_only`, E29-weighted) | Dan, 2026-12-01 ("Measured presence for identity kinds") |
+| `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88) | L (carried) | L (carried) | `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) | the sixth review, 2026-12-01 |
+| `counted_sweep_share` | a sweep sized by a count the board has no figure for, 0.817 of a plain full sweep per cast | L (carried) | L (carried) | `counted_sweeps_measure.py`, `counted-sweeps-measure.txt` (5 cards, 21,516 casts) | the fifth review, 2026-12-01 |
+| `timed_named` / `timed_named_k` | a narrowed timed kill's kind's per-game figure over a plain kill, read at most 1 (20 kinds; flyer-only's 0.334 confounded, not read); any other kind the curve `1 - (1 - s)^k`, k 6.62 FITTED, not measured (least squares on 17 kinds with s from 0.177 up, three kinds of five cards setting it, five at a stated s; an extrapolation below 0.177); INTERIM: where s rests on a stated default (`names_stated`) main's share, no curve; several narrowings the smaller; more opponents `1 - (1 - s)^(k x P)` and `1 - (1 - f)^P` (stated); combat-only kills and the combat narrowings (`BlockingSource`, `DealtDamageThisTurn`) keep main's reading | L (curve on its own s) | L (curve, raised for three opponents) | `narrow_kinds.py`, `narrow-kinds.txt`; `m7_m8.py`, `m7-m8.txt` (fitted) | Dan, 2026-11-30 ("Measured by kind"; M7); interim rule, the sixth review |
+| `token` | 0.18 | 0.26 | 0.29 | measured: `narrowing_shares.py`; E17; E16 | |
+| `one_colour`, `flying`, `legendary`, `mana_value_at_most`, `power_at_most` | measured | L | L | `narrowing_shares.py`; stated (B, C) | 2026-11-29 |
+| `artifact` | 0.094 (was 0.101) | L | L | E25 item 2, `e25-02-narrowing.txt` | **2** |
+| `colourless` / `multicoloured` | 0.188 / 0.098 | L | L | E25 item 2 | **2** |
+| `even_mana_value` | 0.632 (a chosen parity: the larger, stated) | L | L | E25 item 2 | **2** |
+| `historic` / `enchantment` | 0.177 / 0.044 | L | L | E25 item 2 | **2** |
+| `entered_this_turn` / `_yours` / `controlled_since_turn_began` | 0.348 / 0.024 / 0.652 | L | L | E25 item 2 (the opponent's turn; yours, for a use at sorcery speed) | **2**, review |
+| `one_subtype` | 0.05 | 0.05 | 0.05 | stated | **2** (kept) |
+| `other_narrowing` (the true remainder) | 0.5 | 0.5 | 0.5 | stated | **2** |
+| `with_counter` | 0.2, or the card's own placements | same | same | stated; own placements read | **8** |
+| `victim_creature` | 0.25 | 0.25 | 0.25 | stated | 2026-11-29 |
+| `blocked` / `blocks` / `attacking_in_an_attack` / `blocking_in_an_attack` | 0.25 / 0.10 / 0.69 / 0.21 | L | L | E20 `combat_shares.py`; stated (B, C; E24's measure the pilot) | **11** |
+| `attack_rate` | 0.42 | L | L | E20; stated (B, C) | **11** |
+| `unsized` / `fight` | 1.00 / 0.83 | same | same | E15 corrected: `kills_per_cast_v2.py`, `e15-recheck.txt` | **12** |
+| `own_conditional` / `conditional` | 0.86 / 0.67 (another's thinly measured: 9 cards) | same | same | `cond_kinds.py`, `cond-kinds.txt` (26 sets; 0.68 before the tables' correction); stated (B, C) | Dan, 2026-11-30 |
+| `spare_mana` | 0.5 | 0.5 | 0.5 | stated; decision 3 on hold (2026-12-01) | as before |
+| `activations` (recorded, read by neither number) | 0.193 / 0.134 / 0.162 / 0.139 / 0.088 (rough) | L x 0.213 / 0.138 | L x 0.276 / 0.138 | `measured_activations.py`, `measured-activations.txt` ({T} kept, one population); E24 G2 | **3**, on hold |
+| `use_grid` / `use_free` / `uses_when_used` (the use rate) | a repeatable activated ability's turns with a use by mana cost and mana left; a cost with no mana by kind; uses on a used turn (one where the cost holds {T}, CR 107.5) | L, CARRIED (stated) | L, CARRIED (stated) | MEASURED for limited on E28 v5.1's population, `e28_use_grid.py` (pumps, draws, equip, crew and the like); for removal CARRIED: none of the 26 sets has a creature with a repeatable {T}-only kill, so Visara, Royal Assassin and Masticore read a rate pooled from other abilities | Dan, 2026-11-30 |
+| `second_copy_seen` | a cost discarding another card of the same name (grandeur): 0.029 of games see a second copy (uncommons; rares 0.010, mythics 0.005, Skoa 0.024); none in a singleton deck | — (singleton) | — (singleton) | MEASURED: `second_copy.py`, `second-copy.txt` (17Lands strict games, 26 sets) | the eighth review, 2026-12-01 |
+| `event_rate` (any other trigger event) | 0.5 | 0.5 | 0.5 | stated | **4** (kept) |
+| `your_deaths` / `your_leaves` | by turn, 0.313 / 0.397 a round pooled | 0.202 / 0.307 | 0.473 / 0.593 | E25 item 4, `e25-04-own-creatures-leaving.txt`; E24 D (fit) | **4** |
+| `graveyard_per_turn` | by turn, 0.62 a round (rough) | 1.09 | 1.04 | E25 item 5; E24 F (fit) | **5** |
+| `spare_cards` | by turn, 0.27 a turn (land cards past five) | L | L | E25 item 6 (owner's rule); stated (B, C) | **5** |
+| `your_lands` / `lands_kept` | by turn / 5 | by turn / 5 | by turn / 5 | E25 item 10; E24 I (fit); 5 stated | **5**, **10** |
+| `your_life` / `life_kept` | by turn / 10 | by turn (rough) / 12.5 | by turn (rough) / 20 | E25 item 7 (winners' lower quartile 10); E24 E; half the starting life stated (B, C) | **5** |
+| `spare_land`, `_two`, `_three` | measured | L | L | `land_stay.py`; stated (B, C) | 2026-11-30 |
+| `land_drop` | measured | L | L | `land_drop.py`; stated (B, C) | 2026-11-30 |
+| `their_artifacts` / `_enchantments` / `_lands` | measured | measured | measured | `opponent_permanents.py` | 2026-11-30 |
+| `their_hand` | by turn | by turn (rough) | by turn (rough) | E25 item 10; E24 F | **10** |
+| `your_greatest_power` / `all_greatest_power` (turns with a creature) | by turn | 2.96 / 3.36 (rough) | 4.42 / 5.47 (rough) | E25 item 10 (printed power); E24 I; the turns with none from the spread unless the card is a creature that is out | **10**, review |
+| `devotion_per_land` | 0.5 x your lands x colour share | same | same | stated, for the owner | **10** |
+| colours among your permanents | the card's own colours | same | same | stated | **10** |
+| `tapped_land_cost` / `tapped_land_net` | 1.09 / 0.95 | L | L | E25 item 11a, `e25-11a-tapped-land-turn.txt` (read by nothing yet) | recorded |
+| `TRIBE_SHARE`, `SACRIFICE_SHARE`, `EXTRA_LAND_TURNS`, `UNCOUNTED`, `X_COST_VALUE` | 0.5, 0.5, 2, 1, 3 | same | same | stated | 2026-11-29 / 30 |
+
+**How much moved** (Commander, the removal number on opponents' creatures, cards moving by more
+than 2%; the removal line and the wipe line crossed up / down): 1 conditions 130, +50 / 0 and +7 /
+0; 2 narrowings 35, +1 / 0 and 0 / -3; 3 activations 190, 0 / -56; 4 own creatures 7; 5 supplies
+17, 0 / -1; 6 spread 3,773, +4 / -87 and +2 / 0; 7 planeswalkers 8; 8 own counters 6; 9 sums 92,
++2 / 0; 10 counts none (the mana number: 13 cards); 11 none; 12 unsized and fight 261. Over all
+twelve, 4,711 Commander-legal cards counted toward Commander's removal row and 4,624 do now; the
+wipe row went from 627 to 633. The five precons the removal fixes were checked on read 3.60,
+3.84, 5.55, 2.75 and 3.40 expected removals a game before and 3.58, 3.83, 5.29, 2.74 and 3.38 now,
+against the floor of 5. The largest falls are priced activations (Shattergang Brothers 9.51 to
+2.93, Contested Cliffs 6.07 to 1.10); the largest rises, abilities added (Eye of Singularity 4.92
+to 9.83, Festering Evil 3.65 to 6.69), conditions of one's own (Desolation Giant 2.46 to 4.42) and
+a narrowing now read (Defiler of Souls 0.27 to 3.34).
+
+**Stated for the owner, and limits**: the backlog's "What the measured values left".
 
 ## Consequences
 

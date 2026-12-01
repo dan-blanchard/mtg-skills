@@ -70,3 +70,4 @@ mtg-utils/src/mtg_utils/data/card_art/*.jpeg
 
 # splice_snapshot.py writes this flock file beside the snapshot
 tests/fixtures/card_snapshot.json.lock
+!tests/fixtures/e28_mv_weights.json

@@ -50,8 +50,9 @@ template rows or the tuner.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
+from typing import NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.impact import (
@@ -62,6 +63,7 @@ from mtg_utils._analysis.links.impact import (
     paced,
     printed_value,
     stays_as,
+    sum_by_ability,
     turn_weights,
     use_turns,
 )
@@ -179,9 +181,9 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     Powerstone) waits for its next untap step, and one that asks mana for a
     turn whose mana the cast did not spend (stated)."""
     attacks = link.own_attack or link.attacked or link.combat in _ATTACKING_EVENTS
-    if stays in ("creature", "mana_creature") and attacks:
+    if stays in ("creature", "mana_creature") and attacks and not link.haste:
         return 1
-    if link.kind != "token" and link.creature and link.tap:
+    if link.kind != "token" and link.creature and link.tap and not link.haste:
         return 1
     if link.delivery == "activated" and link.enters_tapped:
         return 1
@@ -230,7 +232,7 @@ def uses(
     one-shot {T} ability of a creature waits out summoning sickness as a
     repeatable one does (CR 302.6)."""
     if link.back_face:
-        turn = max(1, math.ceil(mana_value)) + 1
+        turn = board.arrival.first(mana_value) + 1
         share = cast_by(turn, board)
         return ((turn, share),) if share else ()
     if link.own_death:
@@ -245,8 +247,6 @@ def uses(
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
     wait = _waits(link, stays)
-    if not repeatable:
-        start += wait
     profile = use_turns(
         link.delivery,
         start,
@@ -260,12 +260,13 @@ def uses(
         attacked=link.attacked,
         rate=rate,
         stays=stays,
-        wait=wait if repeatable else 0,
+        wait=wait,
         spare=False,
         # an upkeep count's delay already starts the turn after the cast
         # (Replicating Ring): the step's wait is in it
         step="" if link.delay else link.step,
         landfall=link.landfall,
+        event=link.rate_event,
     )
     if repeatable and link.sacrifices and link.kind in ("mana", "land"):
         # a sacrifice for mana, or for a land put onto the battlefield (Wight
@@ -280,7 +281,14 @@ def uses(
     if total <= 0:
         return ()
     bounded = paced(
-        total, link, mana_value, board, repeatable=repeatable, start=start, stays=stays
+        total,
+        link,
+        mana_value,
+        board,
+        repeatable=repeatable,
+        start=start,
+        stays=stays,
+        profile=profile,
     )
     return tuple((turn, count * bounded / total) for turn, count in profile)
 
@@ -315,21 +323,120 @@ def _early_land(turn: int, board: Board, plays: int | None = 1) -> float:
     return share * _lasting(turn, board, 0, "land", EXTRA_LAND_TURNS)
 
 
-def _amount(link: ManaLink, board: Board, turn: int = 0) -> float:
+class ManaDeck(NamedTuple):
+    """What the mana number may know of the deck a card is in (Dan's decision,
+    2026-11-30): the share of the deck's lands with each basic land type
+    (``{"Swamp": 0.6}``; CR 205.3i) and the deck's colours. With none, the
+    stated readings of :func:`colour_share` and :data:`BASIC_LAND_SHARE`."""
+
+    basic_shares: Mapping[str, float]
+    colours: int
+
+
+#: Stated, for the owner (Dan's decision, 2026-11-30): with no deck in hand,
+#: the share of a deck's lands that carry a basic land type (CR 205.3i):
+#: basics and typed duals, about this share of a deck's lands; the card itself
+#: (Cabal Coffers) is not one. A count of lands of one basic type is your
+#: lands times this times one over the colours of the card's identity.
+BASIC_LAND_SHARE = 0.6
+
+
+def _amount(
+    link: ManaLink,
+    board: Board,
+    turn: int = 0,
+    card: dict | None = None,
+    deck: ManaDeck | None = None,
+) -> float:
     """What one use on your turn ``turn`` gives as the link says it: a count
     of the creatures you control from the board, half of them for one type,
-    your opponents' permanents of a type at that turn (measured by turn), any
-    other count :data:`UNCOUNTED`."""
+    your opponents' permanents of a type, the cards in an opponent's hand,
+    your lands, your lands of one basic type (your lands times the colour's
+    share of the deck's lands with that type, from ``deck``, else
+    :data:`BASIC_LAND_SHARE` times :func:`colour_share`), the greatest power
+    among your creatures or all creatures, each at that turn (measured by
+    turn: Dan's decision, 2026-11-30); your devotion and the colours among
+    your permanents by a stated proxy (``Board.devotion_per_land``; the
+    deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
-    if link.counts == "creatures":
+    return count_on(link.counts, board, turn, card, deck)
+
+
+def count_on(
+    counts: str,
+    board: Board,
+    turn: int = 0,
+    card: dict | None = None,
+    deck: ManaDeck | None = None,
+) -> float:
+    """A counted amount (``ManaLink.counts`` / ``DeathLink.counts``) on your
+    turn ``turn``, the one read the mana number and the removal number share
+    (:func:`_amount`'s counts); :data:`UNCOUNTED` for any other."""
+    if counts.startswith("floor:"):
+        # the least the text makes it (``deaths._count_floor``)
+        return float(counts.partition(":")[2])
+    if counts == "power:mean":
+        # a creature's mean power (``Board.power_at_most``)
+        return board.mean_power()
+    if counts == "toughness:mean":
+        # a creature's mean toughness (``Board.toughness_at_most``)
+        return board.mean_power(board.toughness_at_most)
+    if counts == "attackers":
+        # the attacking creatures: the card and the share of your others
+        # able to attack that do (``Board.attack_rate``)
+        return 1.0 + board.attack_rate * max(0.0, board.your_creatures - 1.0)
+    if counts == "creatures":
         return board.your_creatures
-    if link.counts == "tribe":
+    if counts == "tribe":
         return TRIBE_SHARE * board.your_creatures
-    if link.counts.startswith("theirs:"):
+    if counts.startswith("theirs:"):
         # the opponents' permanents of those types, measured on each board
-        return board.their_permanents(frozenset(link.counts[7:].split("+")), turn)
+        return board.their_permanents(frozenset(counts[7:].split("+")), turn)
+    by_turn = {"their_hand": board.their_hand, "lands": board.your_lands}.get(counts)
+    if by_turn is not None:
+        return board.on_turn(by_turn, turn)
+    if counts in ("power:yours", "power:all"):
+        # the greatest power on the turns there is a creature; with the card
+        # itself a creature that is out there always is (Selvala, Heart of
+        # the Wilds), else the turns with none count none
+        mine = counts == "power:yours"
+        table = board.your_greatest_power if mine else board.all_greatest_power
+        power = board.on_turn(table, turn)
+        if "Creature" in str((card or {}).get("type_line") or "").partition("//")[0]:
+            return power
+        none = 1.0 - board.at_least("yours", 1, turn)
+        if not mine:
+            none *= (1.0 - board.at_least("theirs", 1, turn)) ** board.opponents
+        return power * (1.0 - none)
+    colours = deck.colours if deck is not None else _identity(card)
+    share = 1.0 / max(1, colours)
+    lands = board.on_turn(board.your_lands, turn)
+    if counts.startswith("basic:"):
+        kind = counts.partition(":")[2]
+        if deck is not None:
+            return lands * deck.basic_shares.get(kind, 0.0)
+        return lands * BASIC_LAND_SHARE * share
+    if counts == "devotion":
+        return board.devotion_per_land * lands * share
+    if counts == "colours":
+        # the colours among your permanents: the deck's, else the card's own
+        # (stated)
+        return float(max(1, colours))
     return UNCOUNTED
+
+
+def _identity(card: dict | None) -> int:
+    """The colours of a card's identity."""
+    return len((card or {}).get("color_identity") or ())
+
+
+def colour_share(card: dict | None) -> float:
+    """A colour's share of the deck, where no deck is in hand: one over the
+    colours of the card's identity (Dan's decision, 2026-11-30; E25 item 10
+    tested "your lands times that colour's share of your deck's lands" at
+    1.002 of the measured counts). A card with no colour: one."""
+    return 1.0 / max(1, _identity(card))
 
 
 def _own_mana_in(link: ManaLink, card: dict) -> float:
@@ -345,7 +452,12 @@ def _own_mana_in(link: ManaLink, card: dict) -> float:
 
 
 def _each_use(
-    link: ManaLink, card: dict, board: Board, *, gross: bool = False
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    *,
+    gross: bool = False,
+    deck: ManaDeck | None = None,
 ) -> Callable[[int], float]:
     """The mana one use on a given turn is worth over the rest of the game.
     With ``gross`` the mana a use asks (a ritual's own cost, an activation's
@@ -385,7 +497,9 @@ def _each_use(
         if link.on_land and link.tap:
             # the land it is handed to taps for one mana of its own already
             drop += 1.0
-        return lambda turn: _amount(link, board, turn) - cost - drop - taken(turn)
+        return lambda turn: (
+            _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
+        )
     if link.kind == "land_play":
         plays = None if link.open_count else int(_amount(link, board))
         return lambda turn: _early_land(turn, board, plays) - taken(turn)
@@ -409,16 +523,18 @@ def _each_use(
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
         # taken as used the turn it is made
         return lambda turn: (
-            _amount(link, board, turn) * _lasting(turn, board, 1, "land")
+            _amount(link, board, turn, card, deck) * _lasting(turn, board, 1, "land")
             - own_in
             - asked
             - taken(turn)
         )
     if link.spends_itself:
-        return lambda turn: _amount(link, board, turn) - own_in - asked - taken(turn)
+        return lambda turn: (
+            _amount(link, board, turn, card, deck) - own_in - asked - taken(turn)
+        )
     wait = 1 if link.tapped or (link.creature and link.tap) else 0
     return lambda turn: (
-        (_amount(link, board, turn) - own_in)
+        (_amount(link, board, turn, card, deck) - own_in)
         * _lasting(turn, board, wait, "mana_creature" if link.creature else "other")
         - asked
         - taken(turn)
@@ -450,7 +566,7 @@ def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> fl
     for cost in card_land_costs(card):
         if cost.when == "enters":
             profile: tuple[tuple[int, float], ...] = (
-                (max(1, math.ceil(when)), cast_by(when, board)),
+                (board.arrival.first(when), cast_by(when, board)),
             )
         elif cost.when == "leaves":
             profile = leave_turns(when, board, stays)
@@ -471,19 +587,19 @@ def link_mana(
     *,
     cast_on: float | None = None,
     gross: bool = False,
+    deck: ManaDeck | None = None,
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
     a game: each use (:func:`uses`) at what it is worth from its turn on,
-    times ``Board.conditional`` where a stated condition gates it (as a
-    removal link's ``_chance``), less the lands the card's own text takes
+    times ``Board.own_conditional`` where a stated condition its controller
+    meets gates it, ``Board.conditional`` where another does (as a removal
+    link's ``_chance``), less the lands the card's own text takes
     (:func:`land_losses`). None where the mana is another player's.
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
-    measurement: casts on later turns, every mana spent counted)."""
+    measurement: casts on later turns, every mana spent counted); ``deck``
+    what is known of the deck the card is in (:class:`ManaDeck`)."""
     if not counts_as_yours(link):
-        return 0.0
-    if link.needs_copy and board.singleton:
-        # a second copy of the card to discard, which a singleton deck lacks
         return 0.0
     sunburst = link.counter_uses is not None and link.counter_uses < 0
     if sunburst and "{X}" not in (card.get("mana_cost") or ""):
@@ -493,8 +609,11 @@ def link_mana(
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     profile = uses(link, when, board, stays)
-    worth = _each_use(link, card, board, gross=gross)
-    chance = board.conditional if link.conditional else 1.0
+    worth = _each_use(link, card, board, gross=gross, deck=deck)
+    # a second copy of the card to discard, as often as a game sees one
+    chance = board.second_copy() if link.needs_copy else 1.0
+    if link.conditional:
+        chance *= board.own_conditional if link.own_condition else board.conditional
     return chance * sum(count * worth(turn) for turn, count in profile)
 
 
@@ -503,21 +622,22 @@ def mana_impact(
     board: Board,
     *,
     accepts: Callable[[ManaLink], bool] | None = None,
+    deck: ManaDeck | None = None,
 ) -> tuple[float, ManaLink | None]:
-    """The card's extra mana over a game and the link that gives it: the best
-    of its counted links (:func:`counted_links`; two links of one card are
-    most often two choices of one ability, so they are not added, as the
-    removal number takes them)."""
-    best: tuple[float, ManaLink | None] = (0.0, None)
+    """The card's extra mana over a game and its largest link: the best of
+    its counted links (:func:`counted_links`) within each ability, added over
+    its separate abilities (a mana ability and a land search), the best of
+    its faces (``impact.sum_by_ability``; Dan's decision, 2026-11-30), less
+    the lands the card's own text takes (:func:`land_losses`), once."""
     links = counted_links(card, accepts=accepts)
     if not links:
-        return best
-    lost = land_losses(card, board)
-    for link in links:
-        got = link_mana(link, card, board) - lost
-        if got > best[0]:
-            best = (got, link)
-    return best
+        return (0.0, None)
+    scored = [(link_mana(link, card, board, deck=deck), link) for link in links]
+    total = sum_by_ability(scored, event_rate=board.event_rate) - land_losses(
+        card, board
+    )
+    best = max(scored, key=lambda pair: pair[0])
+    return (total, best[1]) if total > 0 else (0.0, None)
 
 
 def mana_made(
@@ -525,7 +645,9 @@ def mana_made(
     board: Board,
     *,
     accepts: Callable[[ManaLink], bool] | None = None,
+    deck: ManaDeck | None = None,
 ) -> float:
     """The extra mana ``card`` is expected to give its controller over a game
-    beyond their land drops (:func:`mana_impact`)."""
-    return mana_impact(card, board, accepts=accepts)[0]
+    beyond their land drops (:func:`mana_impact`), in ``deck`` where it is
+    known (:class:`ManaDeck`)."""
+    return mana_impact(card, board, accepts=accepts, deck=deck)[0]

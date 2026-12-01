@@ -159,17 +159,16 @@ phase-rs issue.
   unpriced shape: Tar Pitcher, Catapult Squad, Ghirapur Aether Grid, Sigil of Sleep, Silumgar,
   Arcbound Condor, Thornbite Staff, Kusari-Gama, Gimli's Reckless Might, Hobgoblin Bandit Lord,
   Profane Procession, Immard, Dismiss into Dream. Not modelled: summoning sickness (the cast
-  turn counts as a use); a planeswalker's survival (it takes the other-permanent curve);
-  Commander's and Brawl's other-permanent survival (limited's, stated: the engine dumps carry
-  no arrivals for them; their creature rate is measured, E20); the combat shares in a
-  four-player game (limited's are used); Wall of Nets, a defender, takes the rate of a
+  turn counts as a use); Commander's and Brawl's other-permanent survival (limited's, stated:
+  the engine dumps carry no arrivals for them; their creature rate is measured, E20); Wall of Nets, a defender, takes the rate of a
   creature that blocks or is blocked where it only blocks (the link does not say the card has
   defender); the engine's creature leave rate is a range (0.21 to 0.29 in Commander), since the
-  dumps carry no identity: a dump with object ids would settle it. Stated numbers awaiting a measurement or Dan's word:
-  the supplies (a graveyard card a turn, half a discard, half a land, half the starting life),
-  an unread condition at 0.5, a creature with a named counter
-  0.2, a victim-picked sacrifice a creature 0.25, "keep N"'s spread, Commander's cards seen and
-  its floor. The read: Din of the Fireherd's land edict, March of the Machines' static,
+  dumps carry no identity: a dump with object ids would settle it. Stated numbers awaiting a measurement or Dan's word
+  (the rest were measured or decided on 2026-11-30: ADR-0070's amendment "the stated values,
+  measured"): an unread condition at 0.5, a creature with a named counter the card does not
+  place itself 0.2, a victim-picked sacrifice a creature 0.25, Commander's cards seen and its
+  floor, Commander's and Brawl's life reserve (half the starting life: no winners' life is
+  measured there). The read: Din of the Fireherd's land edict, March of the Machines' static,
   Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",
   Release's list typed as a choice, granted firebending (Tundra Tank), Grilka's stolen
   creature, Chandra, Fire of Kaladesh's ping (a card that transforms counts once).
@@ -184,6 +183,118 @@ phase-rs issue.
   of the Bold's mode chosen five times counted once; Bucknard's Everfull Purse's d4 taken as 1,
   then wiped out by its {1}; Ventifact Bottle's first-main-phase mana halved as a condition ("if this has a charge counter on it") its own ability meets. The rock curve rests on 14 cards (survival at five turns runs 0.58
   to 0.91 by set; Chromatic Lantern dominates).
+- **What the eighth review of the measured values left** (2026-12-01, ADR-0070's amendment "the
+  eighth review's fixes"; none to be built before the merge):
+  - **Repeatable triggers and statics are the largest error left in the removal number.** 626
+    Commander-legal cards have one as their best removal link, about 505 of them count toward
+    Commander's removal row, and about 400 of those sit in kinds read 2 to 30 times their
+    measure (opposing creatures removed a round out, measured against now): attacks 0.058
+    against 0.154; cast a spell 0.036 against 0.254; becomes blocked 0.001 against 0.076; damage
+    received 0.014 against 0.218; Rooms (unlock a door) 0.009 against 0.269. Step, dies and
+    face-up triggers read about right. Source `~/mtg/tuner-work/cause-graph/impact/repeat_compare_v3.py`,
+    `repeat-compare-v3.txt` (over `repeat_kills_v3.py`'s `repeat-v3-SET.json`, 26 sets).
+  - **A creature's repeatable {T}-only kill has no measured use rate.** None of the 26 sets holds
+    one (the review's scan of E28's card files), so Visara the Dreadful, Royal Assassin and
+    Masticore rest on a rate pooled from pumps, draws, equip and crew; ADR-0070's table marks the
+    use rate as carried for removal.
+  - **The mana number reads over real play per seen copy**: rocks 2.3 times measured, mana
+    creatures 2.2, land ramp 1.9, Treasure makers 1.4, a one-shot's mana 1.5
+    (`mana_compare_v2.py`, `mana-compare-now.txt`). Unspent mana explains the permanents (the
+    measured extra spending is 0.18 to 0.53 of their mana in the first turns after the cast),
+    not the one-shots.
+  - **Delve is not a cheaper cast turn**: Murderous Cut reads the 5-mana removal row.
+  - **A creature with a removal enters trigger is held about 0.6 turns longer** than other
+    creatures (E29 v1.2: 1.41 / 1.53 / 1.15 turns at mana value 2 / 3 / 4 against 0.80 / 0.86 /
+    0.79); it reads its creature's row.
+- **What the measured values left** (2026-11-30, ADR-0070's amendment "the stated values,
+  measured"; diffs `~/mtg/tuner-work/cause-graph/impact/measured-values-diff-NN.txt`). Not fit
+  to build, each awaiting a measurement: conditions by kind (E25 item 1: five conditional
+  removal cards in six sets, one or two a kind; the own / other split of 0.9 and 0.5 is
+  stated); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
+  another card of the same cost, not the share of its own mana spent; the engine's by-source
+  measure, E24b, is still running); Commander's planeswalker stay (the engine's pilot never
+  attacked a planeswalker in four-player games: Commander takes limited's curve); the combat
+  shares in four-player games (Dan kept limited's on every board after seeing E24's, which
+  measure the pilot: a real-play check is needed). For the owner: devotion's proxy (half your
+  lands times the colour's share), the colours among your permanents (the deck's, else the
+  card's own) and a basic type's share of a deck's lands with no deck in hand (0.6); the
+  card's {T} abilities count as one use a turn between them (CR 107.5; ``deaths.ability_key``'s
+  ``tap``); Commander's creature spread (E24: a mean of 2.48 yours) beside the board's E16 mean
+  (2.73), which count creatures differently. Limits: the activation rates are measured mostly
+  on pumps and card draw (E25 item 3), and Commander's and Brawl's are limited's shape scaled to
+  an overall rate; the greatest power is printed power; a self-marking kill and its mark that
+  share one {T} (Bounty Hunter) are not split; the wipe row's per-use reading keeps the stated
+  share for a sweep of creatures the card marks itself; 265 Commander-legal cards still count a
+  quantity no board carries one, once (cards in a graveyard, counters, artifacts you control).
+  Faults found, not fixed: Clash of Elements' "Its owner may put it on top of their library. If
+  they do, ~ deals 2 damage to them" phase types as a "you may" of yours and damage to the
+  permanent (a misparse); Eye of Doom's "each player chooses a nonland permanent and puts a doom
+  counter on it" phase types on the card itself; two residual double counts of one use, Lavamancer's
+  Skill (two {T} abilities it grants the enchanted creature) and Goldspan Dragon's mana (the
+  Treasure its trigger makes and the better ability it grants Treasures).
+- **What the review of the measured values left** (2026-12-01; `impact/measured-values-diff-13-review.txt`,
+  `impact/sum-check.txt`, the review `drafts/review-build-measured.md`). Misreads main already had
+  that the sum rule now adds or sets beside each other, each to fix in the read: Eye of
+  Singularity (both "same name" abilities read as an unrestricted `DestroyAll`), Vault 11: Voter's
+  Dilemma ("most votes" read as a sweep, in two chapters), Tombstone Stairwell and Dual Nature
+  (their own tokens read as all tokens), City of Death (the legend rule on copies that are not
+  legendary), Fell Shepherd (a return from the graveyard to hand read as a bounce of all
+  creatures), Coils of the Medusa ("creatures blocking" read as a sweep), Wolf Strike (its bite
+  read as conditional). Rare triggers counted once at full rate, kept as the card's alternative
+  best link: Kozilek's Return's graveyard trigger (3.98 in Commander when written, 2.39 since arrival; decision 1's own condition),
+  Ugin's Binding, Kyoshi Island Plaza. For Dan: decision 3 (the measured activation rate) is on
+  hold; the removal line is half a plain kill in Commander and 0.20 of one on the two-player
+  boards (the coordinator's reading); six "each opponent sacrifices a nontoken creature" cards
+  read 1.87 to 1.88 in Commander when written (1.72 / 1.66 for the first two since arrival),
+  under the wipe line of two (Accursed Marauder, Chain Devil,
+  Danse Macabre, In the Pale Moonlight, Sins of the Father, Susurian Dirgecraft: the nontoken
+  narrowing on the measured spread, no misread); keep-N sweeps read the engine's late boards; a
+  timed sweep's cast board is limited's, carried to each board as a multiple of its own mean
+  (Wrath of God 4.92 to 7.98 in Commander then; 6.19 on E29 v1.2's sweep row). Dan's decisions of 2026-11-30 on the third review's
+  measurements are built (ADR-0070), and the fourth review's fixes (ADR-0070's 2026-12-01
+  amendment on the fourth review) and the fifth review's (ADR-0070). Still open: arrival for
+  all three numbers with the use rate and the floors re-fitted (Dan's ruling of 2026-11-30; E29
+  measuring; the use-rate round's seven failing tests wait on it); arrival is built (E29 v1.1, ADR-0070) with the seventh review's fixes; open: Brawl's and Commander's mana value 7+ rows are modelled (E29 v1.2; weak for cost-reduced cards, which limited casts before their lands allow); creatures with a removal enters trigger are held longer (consistent with waiting for a target: the eighth review's row above); the use rate pooled over utility abilities (Dan's ruling 3) against repeatable removal by cost class is check e's table (`repeat-compare-v3.txt`), for Dan; Make Your Move ("artifact, enchantment, or creature with power 4 or greater") drops its creature arm's narrowing (an `Or` of types takes no arm's tokens: read the creature arm's); Heart-Piercer Manticore (0.48 against 0.02 measured per seen copy) and Cleaving Skyrider (0.44 against 0.10): read by structure, the gap is play (players spend them on players); Volcanic Eruption 4.05 in Commander when written (4.23 now): its X targets need opponents' Mountains, which the board does not count (their lands x a stated basic-type share would); cheap -1/-1 sweeps read about half their measure (The Black Breath 0.51 against 1.06 when written, 0.48 now): the board's toughness shares leave tokens out, and tokens are mostly 1/1 (measure the token toughness share on the opposing boards); open from it: mana value 7+ cards with a cost reduction read the 7+ row; the castable test E29 measured is colour-blind; the engine's weak pilot check of the modelled boards; Commander and Brawl carry limited's hold (stated, a band recorded); adventure spell faces are tabled but not read (the card reads its permanent face); the standing checks e (repeat kills, ported to the loader as `repeat_kills_v3.py`), f (E21's mana comparison) and h's E18 refit have run (ADR-0070's round 17 amendment; what they left is the eighth review's row above); the floors are Dan's to re-fit (55 precons: 43 under 5 on main and now); presence covers identity narrowings (Dan's ruling), the interim stated-share rule stays for states and relations and uncovered "non-" types (67 Commander removal-row cards, `row-basis.txt`); Dead of Winter's snow count needs a deck the removal number does not take; Heart-Piercer Manticore measures 0.03 removals a cast, unexplained; M7's curve is built (Dan's ruling;
+  the kinds whose s is stated are marked in the row causes); M8's order by delivery (sorcery 0.79, instant 0.72, enters 0.69 per castable
+  game) are for Dan (`m7-m8.txt`); a sweep sized by an unread count takes the measured share of a
+  full sweep from five cards (0.817), and the reviewer counts Arcbond, Kindle the Carnage,
+  Volcanic Eruption, Dead of Winter and Tip the Scales fair as once; Time Bomb's counters are
+  unread; a symmetric sweep's toll on its caster is read by no row (Duneblast above one-sided
+  Overwhelming Forces: for Dan); domain and converge read the stated colours of the deck, else
+  the card's identity (Planar Despair reads -1/-1 alone); a sweep cast by convoke, improvise, emerge or
+  miracle, turned face up, cycled, or activated from the hand takes the measured mean sweep cast
+  turn (6.93, `sweep-turn-check.txt`), never its own; a cascade card's cast turn is its own
+  printed cost (the spell cascaded into is not read); Fire Magic reads its best tier, not the tier
+  the board picks (Commander 3.05 to 4.51, limited 1.39 against 2.43 measured; since arrival
+  4.28 and 1.59); Slagstorm in
+  limited (`slagstorm-why.txt`: FDN, cast on turn 6.42 into 2.82 creatures, 0.93 of toughness 3
+  or less, 2.30 removed per cast) read 1.43 because rule C's cast turn was early (5.79; superseded:
+  rule C is gone, and on E29 v1.2's sweep row it reads 1.05) and its
+  casts found smaller creatures than the board (0.93 against 0.80); a bound its player picks reads
+  every creature under an upper bound and every creature with power above 0 under a lower one,
+  the player's own creatures not weighed; narrowed timed kills are measured by kind (Dan's ruling,
+  ADR-0070); the flyer-only figure rests on 2 cards and the several-narrowing rule (the smaller)
+  on one card; removal cast only in combat that destroys or deals damage keeps main's reading:
+  the kills rule cannot see it (`end-turn-check.txt`), and M6's excess of combat kills against
+  matched turns (`m6-combat-kills.txt`: attacking or blocking 0.76 to 0.91 of a plain kill per
+  game, attacking 0.85 to 0.91, blocking 0.36 to 0.67 by the matching) is for Dan; a card that ends the turn (Ultima) likewise, its end-of-turn snapshot stale; the cast share (0.795
+  of castable games) is not built into one-shots (undecided: it would rescale the floors).
+  Open from the timed rule (2026-12-01, `impact/e15-check-measured-values.txt`): the
+  single-target cards tie near 1.0 (a bite measures 0.70 to 0.83 per cast, a kill 0.9 to 1.0: a
+  bite also needs your own creature, which a timed reading does not ask); Scavenger Regent //
+  Exude Toxin's omen is read as the card's sweep; phase drops "with the same name as another
+  permanent" (Eye of Singularity, read as "destroy all permanents", 4.92 then, 4.10 since arrival) and "created with ~"
+  (Tombstone Stairwell, Dual Nature: their own tokens read as all tokens), each an upstream
+  report or a correction-layer row; the mana number's Treasure a card makes and its granted
+  ability counted twice (Goldspan Dragon) is not yet in `sum-check.txt` (removal only);
+  Commander's and Brawl's graveyard flow is one flat fit from turn 1 (E24 F), so a use its
+  graveyard caps fires from turn 1 there (Grim Lavamancer 1.61 to 0.80, 0.52 since arrival and
+  the use rate; limited's flow is by turn, and its uses come once the graveyard has filled, 1.26
+  to 0.59, now 0.48): a by-turn flow for the
+  engine boards.
+  Not fixed: Lavamancer's Skill's two granted {T} abilities, Goldspan Dragon's Treasure read twice,
+  a one-player edict taken as the caster's choice of opponent where the link cannot tell a chosen
+  player from the defending one.
 - **The bodies count does not follow the conservative rule** (2026-11-30, the coordinator's
   check of the removal fixes): `impact.bodies` repeats any "triggered:enters" token maker at
   the creature arrival rate without the whitelist the removal and mana numbers use, so Field of
@@ -203,9 +314,10 @@ phase-rs issue.
   two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,
   and a counterspell, an Aura that neutralizes a creature in place and removal of a permanent
   that is no creature each count one removal until they have numbers. Brawl's board is 216
-  engine games between nine of twenty ladder lists with a weak pilot. Five limited cards with
-  a removal link measure as removing nothing (three conditions, a narrow filter, a two-faced
-  card): faults of the read no line separates. Competitive Brawl has no role rows, so no floor.
+  engine games between nine of twenty ladder lists with a weak pilot. E15's "five limited cards
+  with a removal link that measure as removing nothing" were an artifact of its per-cast rule
+  (E25: corrected, only three two-faced Tarkir cards stay in the noise, Scavenger Regent among
+  them). Competitive Brawl has no role rows, so no floor.
 - **Competitive Brawl: an add that needs a free slot replaces the least-run card, for
   now** (Dan, 2026-11-28; shipped, the yardstick's fifth run: +0.43 ± 0.43 points with
   the lists read, from -0.27). Once the lane and signal
@@ -245,7 +357,7 @@ phase-rs issue.
   own statics changing the board (Maha, Its Feathers Night makes every opposing creature
   toughness 1: the plan is a `Board` adjusted per commander); permanents other than
   creatures; a two-faced card's links are counted whichever face is cast (Scavenger
-  Regent); a reflexive "when you do" is counted as any condition; a token maker's bodies
+  Regent); a token maker's bodies
   are counted, a body-making keyword's are not; repeatable links are checked against no
   measurement yet (limited has few); Commander's boards are scaled from limited until
   the engine and Arena measurement lands (`impact/e16-commander-boards.md`).
