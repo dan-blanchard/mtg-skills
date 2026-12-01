@@ -38,6 +38,17 @@ phase-rs issue.
   text file. Two things worth revisiting only if they start to hurt: card search as a query
   over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
   speed), and the signals index as a table.
+- **What the last check of the measured-values block left** (2026-12-01, the ninth check in
+  `~/mtg/tuner-work/cause-graph/drafts/review-build-measured-3.md`; none blocked the merge).
+  (a) Grandeur's second copy reads 0.029, the share of games that see two copies given only
+  that the deck runs the card; the number reads grandeur on games where the first copy is seen,
+  so the figure is P(two seen | one seen), about 0.063 for an uncommon, and
+  `impact/second_copy.py`'s Skoa row lacks its `deck >= 1` filter. Both are upper bounds: seeing
+  two copies is not holding one while the other is out. (b) The one-use-a-turn cap for a cost
+  with {T} (`other_cost_tap`, CR 107.5) wrongly limits a card that untaps itself (Blasting
+  Station, Goblin Sharpshooter: about 13% low). (c) Vona's life supply is pooled across arrival
+  turns, which are different games: 0.459 in Commander against 0.433 by hand (6% high); cap
+  each arrival by its own life.
 - **The impact block, in flight** (the findings' "The second round of decisions",
   2026-11-28). Done: 1 the rules-side check for death links, 2 the interim death pages,
   3 Competitive Brawl without role rows, and of 4 the "leaves the battlefield" read with
