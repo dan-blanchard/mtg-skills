@@ -36,6 +36,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     amount_factor,
+    attack_trigger_side,
     cast_with_keyword_name,
     corrected_scope,
     cost_mana_value,
@@ -48,12 +49,14 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
     effect_target_count,
+    effect_trigger_def,
     effect_wrapper_field,
     exiles_until_host_leaves,
     exiles_what_it_hits_instead,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
+    filter_names_creatures,
     filter_predicates,
     filter_subtypes,
     has_fixed_count,
@@ -1697,6 +1700,8 @@ def _link(
         # this creature" — Wall of Nets) are another player's (CR 509.1a: the
         # defending player's creatures block the creatures attacking them)
         whose = "theirs"
+    if whose == "either" and _your_creatures_by_what_they_did(unit, node, target):
+        whose = "yours"
     if whose == "either" and _the_damaged_players(unit, target):
         # "Whenever ~ deals combat damage to a player, choose target creature
         # that player controls. The player sacrifices that creature" (Ashling,
@@ -1901,6 +1906,31 @@ def _fights_the_card(target: object) -> bool:
         tag_of(prop) == "CombatRelation" and getattr(prop, "subject", None) == "Source"
         for prop in list_field(target, "properties")
     )
+
+
+def _your_creatures_by_what_they_did(
+    unit: AbilityUnit | None, node: object, target: object
+) -> bool:
+    """Whether a filter with no controller names only creatures of the card's
+    controller by what they did: the creatures that saddled it (phase's
+    ``SaddledSource``; CR 702.171a: saddle taps "other untapped creatures you
+    control" — Rambling Possum's "return any number of creatures that saddled
+    it this turn to their owner's hand"), or an attacking creature in a
+    trigger that goes off as its controller attacks (CR 508.1a: the active
+    player attacks with creatures they control; ``attack_trigger_side`` —
+    Scrappy Bruiser's "up to one target attacking creature … Return that
+    creature to its owner's hand at end of combat")."""
+    if unit is None or tag_of(target) != "Typed":
+        return False
+    props = {tag_of(prop) for prop in list_field(target, "properties")}
+    if "SaddledSource" in props:
+        return True
+    if "Attacking" not in props:
+        return False
+    trig = effect_trigger_def(unit, node) or (
+        unit.node if unit.origin == "trigger" else None
+    )
+    return attack_trigger_side(trig) == "you"
 
 
 def _random_target(root: object, node: object, target: object, *, hit: bool) -> str:
@@ -2475,19 +2505,7 @@ def _made_by(
                 kind for kind in list_field(node, "types") if kind in PERMANENT_TYPES
             )
             return _Made(types, "Creature" in types, tokens=True)
-        copied = getattr(node, "target", None)
-        if tag_of(copied) in (None, "None"):
-            # "a token that's a copy of target attacking creature …" phase
-            # writes on the copy's ``source_filter`` (Mirror-Style Master)
-            copied = getattr(node, "source_filter", None)
-        if tag_of(copied) == "AttachedTo" and tree.card_enchant_filter is not None:
-            # "a copy of that creature", the enchanted one (Mirror Mockery):
-            # what the Aura's enchant ability names (CR 303.4a)
-            copied = tree.card_enchant_filter
-        if tag_of(copied) == "SelfRef" and holder is not _THE_CARD:
-            copied = holder
-        else:
-            copied = _what_it_names(tree, unit, node, copied)
+        copied = _copied(tree, node, holder, unit)
         named = _named_types(tree, node, copied, None)
         added = tuple(
             kind
@@ -2526,6 +2544,75 @@ def _made_by(
     return None
 
 
+def _copied(
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    holder: object = _THE_CARD,
+    unit: AbilityUnit | None = None,
+) -> object:
+    """The object a ``CopyTokenOf`` copies, where the ability says: its
+    target, or what a reference in it names (:func:`_what_it_names`)."""
+    copied = getattr(node, "target", None)
+    if tag_of(copied) in (None, "None"):
+        # "a token that's a copy of target attacking creature …" phase
+        # writes on the copy's ``source_filter`` (Mirror-Style Master)
+        copied = getattr(node, "source_filter", None)
+    if tag_of(copied) == "AttachedTo" and tree.card_enchant_filter is not None:
+        # "a copy of that creature", the enchanted one (Mirror Mockery):
+        # what the Aura's enchant ability names (CR 303.4a)
+        return tree.card_enchant_filter
+    if tag_of(copied) == "SelfRef" and holder is not _THE_CARD:
+        return holder
+    return _what_it_names(tree, unit, node, copied)
+
+
+def makes_creature_tokens(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
+) -> bool:
+    """Whether a token instruction surely makes creature tokens you control
+    (``bodies``): a ``Token`` whose types name a creature, or a token copy
+    (``CopyTokenOf``; CR 707.2: a copy takes the copiable values of what it
+    copies, its printed card types among them) that is a creature whatever is
+    chosen — of the card itself where it is a creature (Homunculus Horde), of
+    what a filter naming only creatures names ("a copy of that creature" —
+    Ratadrabik of Urborg; "target creature card from your graveyard" —
+    Séance), or with ``Creature`` added (CR 707.9b: a type the copy effect
+    adds is part of the copiable values — Nexus of Becoming's "3/3 Golem
+    artifact creature in addition to its other types"). A creature some other
+    effect animated copies as what it is printed as (CR 707.2's Chimeric
+    Staff), a case the read leaves aside. A copy of what may be no creature
+    ("another target nonland permanent you control" — Extravagant
+    Replication; "an artifact or creature" — Vesuvan Duplimancy; "target token
+    you control") and one whose card types are set without ``Creature``
+    (Shelob, Child of Ungoliant's Food) are not; nor are tokens another player
+    creates."""
+    tag = tag_of(node)
+    if tag not in _TOKEN_MAKERS or tag_of(getattr(node, "owner", None)) not in (
+        None,
+        "Controller",
+    ):
+        return False
+    if tag == "Token":
+        return "Creature" in list_field(node, "types")
+    mods = list_field(node, "additional_modifications")
+    set_types = [
+        list_field(mod, "core_types") for mod in mods if tag_of(mod) == "SetCardTypes"
+    ]
+    if set_types:
+        return "Creature" in set_types[-1]
+    if any(
+        tag_of(mod) == "AddType" and getattr(mod, "core_type", None) == "Creature"
+        for mod in mods
+    ):
+        return True
+    copied = _copied(tree, node, unit=unit)
+    if tag_of(copied) == "SelfRef":
+        return tree.is_type("Creature")
+    return tag_of(copied) in _FILTERS and all(
+        filter_names_creatures(arm) for arm in or_arms(copied)
+    )
+
+
 def _what_it_names(
     tree: ConceptTree, unit: AbilityUnit | None, node: TypedMirrorNode, target: object
 ) -> object:
@@ -2557,16 +2644,21 @@ def _what_it_names(
                 if tag_of(counted) in _FILTERS:
                     return counted
         # "exile target creature card … Create a token that's a copy of it"
-        # (Blastoneuron): the last object an earlier instruction named
+        # (Blastoneuron): the last object an earlier instruction named; the
+        # trigger's own object read below ("Whenever another nontoken creature
+        # you control dies, exile it. If you do, create a token that's a copy
+        # of that creature" — Hofri Ghostforge)
         earlier = None
         for cnode in unit.effects:
             if cnode.node is node:
                 break
             named = getattr(cnode.node, "target", None)
-            if tag_of(named) in _FILTERS:
+            if tag_of(named) in _FILTERS or tag_of(named) == "TriggeringSource":
                 earlier = named
-        if earlier is not None:
+        if tag_of(earlier) in _FILTERS:
             return earlier
+        if earlier is not None:
+            target = earlier
     if tag_of(target) in _EVENT_OBJECTS:
         event = _event_object(tree, unit, target)
         if event not in (None, _A_CREATURE):

@@ -57,6 +57,37 @@ def test_a_card_that_takes_nothing_of_an_opponents_is_not(name):
     assert not is_removal(test_card(name))
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Whenever this creature attacks, up to one target attacking creature
+        # … Return that creature to its owner's hand at end of combat."
+        "Scrappy Bruiser",
+        # "Whenever you attack, up to one target attacking creature can't be
+        # blocked this turn. Return that creature to its owner's hand …"
+        "Alora, Merry Thief",
+        # "Whenever this creature attacks while saddled, … return any number of
+        # creatures that saddled it this turn to their owner's hand."
+        "Rambling Possum",
+    ],
+)
+def test_a_return_of_your_own_creature_by_what_it_did_is_no_removal(name):
+    """An attacking creature in a trigger of its controller's own attack is
+    theirs (CR 508.1a: the active player attacks with creatures they
+    control), and the creatures that saddled a Mount are its controller's
+    (CR 702.171a: "other untapped creatures you control"): the return is of
+    your own creature, though the filter names no controller."""
+    returns = [link for link in card_leave_links(test_card(name)) if link.to == "hand"]
+    assert {link.whose for link in returns} == {"yours"}
+    assert not removal_links(test_card(name))
+
+
+def test_an_attacking_creature_outside_your_own_attack_is_either_sides():
+    """ "Destroy target attacking creature" (Kill Shot), cast on an opponent's
+    turn, takes their attacker: no attack of yours names its side."""
+    assert is_removal(test_card("Kill Shot"))
+
+
 def test_a_blink_that_can_be_aimed_at_an_opponent_is_no_removal():
     """Flickerwisp exiles "another target permanent" and returns it at the next
     end step: it leaves the battlefield and comes back by the same ability."""

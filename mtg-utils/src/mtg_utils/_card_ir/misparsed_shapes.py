@@ -334,6 +334,16 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``WasStartingPlayer``, and every read takes a stated condition the same way.
   ``test_starting_player_tapped_canary`` fails once phase types the condition.
 
+* **Double team as a token copy.** Phase builds the ``DoubleTeam`` keyword
+  (Amber-Plate Ainok, Gnoll Hunting Party; 19 cards at v0.133.0) as an attack
+  trigger that creates a tapped and attacking token copy of the card. Double
+  team conjures a duplicate of the card into its controller's hand (DD10.1 of
+  the rules file's digital supplement): no token, so no creature of yours
+  enters the battlefield. The trigger's effect is rewritten to the ``Conjure``
+  phase types for "conjure a duplicate of this card into your hand" (Endless
+  Corridor). The once-only "both perpetually lose double team" is not written.
+  ``test_double_team_canary`` fails once phase types the conjure.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -1875,6 +1885,48 @@ def _starting_player_taps(rec: dict) -> list[dict]:
     return out
 
 
+#: "Conjure a duplicate of this card into your hand" as phase types it
+#: (Endless Corridor): a ``Conjure`` of one duplicate of ``ParentTarget``, the
+#: card itself at the head of its ability.
+_CONJURE_OWN_DUPLICATE = {
+    "type": "Conjure",
+    "cards": [
+        {
+            "duplicate_of": {"type": "ParentTarget"},
+            "count": {"type": "Fixed", "value": 1},
+        }
+    ],
+    "destination": "Hand",
+    "tapped": False,
+}
+
+
+def _double_team_bodies(rec: dict) -> list[dict]:
+    """The attack trigger bodies phase builds from the ``DoubleTeam`` keyword
+    as a tapped and attacking token copy of the card (``CopyTokenOf`` of
+    ``SelfRef``, ``enters_attacking``, heading the trigger alone). Double team
+    conjures a duplicate of the card into its controller's hand (DD10.1 of the
+    rules file's digital supplement; the CR has no such rule): no token enters
+    the battlefield. 19 cards at v0.133.0."""
+    if "DoubleTeam" not in {_raw_keyword(k) for k in rec.get("keywords") or ()}:
+        return []
+    out: list[dict] = []
+    for trig in rec.get("triggers") or ():
+        body = trig.get("execute") if isinstance(trig, dict) else None
+        if not isinstance(body, dict) or body.get("sub_ability") is not None:
+            continue
+        effect = body.get("effect") or {}
+        if (
+            trig.get("mode") == "Attacks"
+            and (trig.get("valid_card") or {}).get("type") == "SelfRef"
+            and effect.get("type") == "CopyTokenOf"
+            and (effect.get("target") or {}).get("type") == "SelfRef"
+            and effect.get("enters_attacking") is True
+        ):
+            out.append(body)
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -1945,6 +1997,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     per_opponent = _parked_per_opponent_heads(rec)
     starting_taps = _starting_player_taps(rec)
+    double_teams = _double_team_bodies(rec)
     found = (
         sweeps,
         split_flips,
@@ -1971,6 +2024,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         untargeted,
         per_opponent,
         starting_taps,
+        double_teams,
     )
     if not any(found):
         return rec
@@ -2105,6 +2159,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(repl)]
         assert isinstance(target, dict)
         target["condition"] = {"type": "WasStartingPlayer", "controller": "You"}
+    for body in double_teams:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
     if static_lines:
         out["static_abilities"] = [
             *(out.get("static_abilities") or ()),

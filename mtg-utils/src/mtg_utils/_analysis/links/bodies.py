@@ -16,13 +16,12 @@ from mtg_utils._analysis.links.deaths import (
     ability_mana,
     event_facts,
     instructions,
+    makes_creature_tokens,
     unit_delivery,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
-    list_field,
-    tag_of,
     unit_repeats,
 )
 from mtg_utils._card_ir.trees import trees_for
@@ -67,8 +66,10 @@ class BodyLink:
 
 @card_read("body_links")
 def card_body_links(card: dict) -> tuple[BodyLink, ...]:
-    """Every token effect of the card that makes creature tokens you control
-    (``Token`` with ``Creature`` among its types and no other owner)."""
+    """Every token effect of the card that surely makes creature tokens you
+    control (``deaths.makes_creature_tokens``: a ``Token`` with ``Creature``
+    among its types, or a token copy that is a creature whatever it copies),
+    with no other owner."""
     out: list[BodyLink] = []
     for tree in trees_for(dict(card)):
         for unit in tree.units:
@@ -78,11 +79,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
             )
             event = event_facts(tree, unit)
             for _cnode, node in instructions(unit.effects):
-                if tag_of(node) != "Token" or "Creature" not in list_field(
-                    node, "types"
-                ):
-                    continue
-                if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
+                if not makes_creature_tokens(tree, unit, node):
                     continue
                 out.append(
                     BodyLink(

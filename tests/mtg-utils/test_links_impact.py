@@ -924,6 +924,61 @@ def test_a_land_trigger_that_asks_more_is_no_land_drop(name):
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "delivery"),
+    [
+        # "Whenever you draw your second card each turn, create a token that's
+        # a copy of this creature": the card itself, a creature
+        ("Homunculus Horde", "triggered:drawn"),
+        # "Whenever another legendary creature you control dies, create a
+        # token that's a copy of that creature": the watched creature
+        ("Ratadrabik of Urborg", "triggered:dies"),
+        # "Whenever another nontoken creature you control dies, exile it. If
+        # you do, create a token that's a copy of that creature": the trigger's
+        # object, named by the earlier exile
+        ("Hofri Ghostforge", "triggered:dies"),
+        # "… exile target creature card from your graveyard. If you do, create
+        # a token that's a copy of that card": a creature card
+        ("Séance", "triggered:phase"),
+        # "… create a token that's a copy of the exiled card, except it's a
+        # 3/3 Golem artifact creature in addition to its other types"
+        ("Nexus of Becoming", "triggered:phase"),
+    ],
+)
+def test_a_token_copy_of_a_creature_is_a_body(name, delivery):
+    """A token copy takes the copiable values of what it copies, its card
+    types among them (CR 707.2), and a type the copy effect adds (CR 707.9b):
+    a copy of a creature, or one made a creature, is a creature token of
+    yours."""
+    from mtg_utils._analysis.links.bodies import card_body_links
+
+    assert delivery in {body.delivery for body in card_body_links(test_card(name))}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "a copy of another target nonland permanent you control": any type
+        "Extravagant Replication",
+        # "a copy of that creature, except it's a Food artifact … and it loses
+        # all other card types"
+        "Shelob, Child of Ungoliant",
+        # "a copy of this Vehicle": an artifact, a creature only past eight
+        "Phoenix Fleet Airship",
+        # "for each of them, create a tapped token that's a copy of it", each
+        # token an opponent's entering: Treasures as often as creatures
+        "Kambal, Profiteering Mayor",
+        # double team conjures a duplicate into the hand (DD10.1), no token:
+        # phase's token copy is rewritten (``misparsed_shapes``)
+        "Amber-Plate Ainok",
+    ],
+)
+def test_a_token_copy_that_may_be_no_creature_is_no_body(name):
+    from mtg_utils._analysis.links.bodies import card_body_links
+
+    assert not card_body_links(test_card(name))
+
+
 def test_each_upkeeps_tokens_do_not_wait_for_the_next_turn():
     """Verdant Force's "At the beginning of each upkeep, create a 1/1 green
     Saproling creature token": an opponent's upkeep comes round after the

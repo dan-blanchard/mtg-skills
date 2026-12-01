@@ -2031,3 +2031,27 @@ def test_starting_player_tapped_canary():
         ]
     gate = test_phase_records("Azorius Guildgate")[0]
     assert correct_misparsed_shapes(gate) is gate
+
+
+@pytest.mark.retirement_canary
+def test_double_team_canary():
+    """Amber-Plate Ainok's "Double team": phase builds an attack trigger that
+    creates a tapped and attacking token copy of the card. Double team
+    conjures a duplicate of the card into its controller's hand (DD10.1 of
+    the digital supplement). The stage writes the ``Conjure`` phase types for
+    "conjure a duplicate of this card into your hand" (Endless Corridor); a
+    printed attack-trigger token copy (Giant Space Amoeba) is left alone."""
+    (rec,) = test_phase_records("Amber-Plate Ainok")
+    (attack,) = [t for t in rec["triggers"] if t["mode"] == "Attacks"]
+    assert attack["execute"]["effect"]["type"] == "CopyTokenOf", (
+        "misparsed_shapes double team: RETIRE-READY — phase types Amber-Plate "
+        "Ainok's double team. Delete the row and this canary."
+    )
+    (fixed,) = [
+        t for t in correct_misparsed_shapes(rec)["triggers"] if t["mode"] == "Attacks"
+    ]
+    effect = fixed["execute"]["effect"]
+    assert effect["type"] == "Conjure"
+    assert effect["destination"] == "Hand"
+    printed = test_phase_records("Giant Space Amoeba")[0]
+    assert correct_misparsed_shapes(printed) is printed

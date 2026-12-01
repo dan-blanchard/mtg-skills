@@ -12724,13 +12724,23 @@ def attack_trigger_side(trig: object) -> TargetingSide | None:
       Tasha, Unholy Archmage's +1 watcher, ``valid_target`` Controller): the
       attacking player is an opponent (CR 508.1a: the active player declares
       attackers), or the watched creature is an opponent's;
-    * ``"you"`` — the card itself or a creature you control attacks;
+    * ``"you"`` — the card itself or a creature you control attacks, the card
+      under a condition ("Whenever this creature attacks while saddled" —
+      Rambling Possum: an ``And`` with ``SelfRef``), or you attack ("Whenever
+      you attack": phase's ``YouAttack``);
     * ``"any"`` — any creature attacking anyone."""
     if not isinstance(trig, TypedMirrorNode) or trigger_def_event(trig) != "attacks":
         return None
     if tag_of(getattr(trig, "valid_target", None)) == "Controller":
         return "opponents"
-    return _object_side(getattr(trig, "valid_card", None))
+    if getattr(trig, "mode", None) == "YouAttack":
+        return "you"
+    watched = getattr(trig, "valid_card", None)
+    if tag_of(watched) == "And" and any(
+        tag_of(arm) == "SelfRef" for arm in list_field(watched, "filters")
+    ):
+        return "you"
+    return _object_side(watched)
 
 
 def effect_trigger_def(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:

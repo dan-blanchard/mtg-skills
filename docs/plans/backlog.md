@@ -311,6 +311,14 @@ phase-rs issue.
   the creature arrival rate without the whitelist the removal and mana numbers use, so Field of
   the Dead (a land entering, and only with seven lands of different names) counts 3.3 bodies.
   It only orders fodder within a theme page. Give `BodyLink` the same `unpriced` read.
+- **Token copies the bodies read still misses** (2026-12-01, the E30 flagged-trigger pass,
+  `~/mtg/tuner-work/cause-graph/impact/e30-fixes/flagged-verdicts.txt`): `bodies` now reads a
+  `CopyTokenOf` that is a creature whatever it copies (253 cards gained a body link), but not
+  Mardu Siegebreaker ("a copy of the exiled card": a `TrackedSet` its ETB trigger made, another
+  ability), Calamity, Galloping Inferno (phase leaves the saddler choice `Unimplemented`), nor
+  Ultron, Artificial Malevolence (an artifact copy made a creature by a later "if the token
+  isn't a creature" `GenericEffect`). A copy that is only temporary (exiled or sacrificed at end
+  of turn — Delina, Séance, Stormsplitter) counts as a body like mobilize's.
 - **A late landfall card counts less than one use** (same check): repeating at the land-drop
   rate from the turn after the cast, Admonition Angel is 0.88 where counting once gave 0.97,
   and Omnath, Locus of Rage 0.66 against 1.19. That is the arithmetic of a six- or seven-drop
@@ -866,7 +874,8 @@ phase-rs issue.
   trigger;
   Teferi, Temporal Pilgrim and Devastating Mastery's chooser stamped You;
   Phyrexian Unlife and the zero-life cards as unconditional CantLoseTheGame;
-  printed firebending has no trigger; double team as CopyTokenOf;
+  printed firebending has no trigger; double team as CopyTokenOf (rewritten
+  to a conjure by `misparsed_shapes` since 2026-12-01, `test_double_team_canary`);
   conjure-of-choice as DraftFromSpellbook; Fatespinner's skip (a canary). (Two
   were ours or fixed, checked 2026-11-27: seek needs no player, since it always
   uses its controller's library (vetting-2026-11-25), and of the 103 seek cards
