@@ -197,14 +197,41 @@ MEAN_SWEEP_TURN = 6.93
 #: decision of 2026-11-30).
 MODAL_SWEEP_SHARE = 0.747
 
+#: Measured (E31: ``e31_kill_level.py``, ``e31-kill-level.json`` / ``.txt``,
+#: the card lists ``e31-card-lists.txt``; re-derived independently,
+#: ``review-e31/rederive_e31.py``): the opposing creatures a clean
+#: single-target kill spell removes per cast (destroy or exile target
+#: creature: no condition, narrowing, mode or return; 35 card-sets, 32 cards,
+#: 20 of the twenty-six 17Lands sets) cast on its player's own turn with no
+#: attack, 302,655 casts (bootstrap over the card-sets 0.908 to 0.922; every
+#: cast pooled 0.937, biased up about 0.02 by attack turns, as the draw-spell
+#: placebo shows). What a timed single-target kill takes a cast where a
+#: creature it can take is there (Dan's ruling of 2026-12-01; one figure, not
+#: split by instant or sorcery). Carried to every other timed single-target
+#: removal (Dan's ruling A of 2026-12-01: the card's own enters trigger, whose
+#: one clean card, Fear of Abduction, read 0.947 of it; an ability counted
+#: once, a planeswalker's minus among them; an Aura on its host; a Saga
+#: chapter; a granted one-shot; a delayed, face-up or cast trigger) and to
+#: Brawl and Commander.
+KILL_LEVEL = 0.915
+
+#: Measured (E31, the same): a fight spell's and a bite spell's removals per
+#: cast over :data:`KILL_LEVEL` at the class's own timing mix, 0.960 on 13
+#: fight spells and 190,948 casts, 0.956 on 23 bite spells and 665,198 casts
+#: (a card bootstrap of fight minus bite: -0.025 to +0.045). One share for
+#: both, of the level (Dan's ruling of 2026-12-01), in place of 0.867 for a
+#: fight and 1.0 for a bite.
+SPELL_FIGHT_SHARE = 0.96
+
 #: Measured (``per_game_casts.py``, ``per-game-casts.txt``): a fight's removals
 #: per game in which it could be cast over a plain kill's (0.652 / 0.751 on 22
-#: and 150 cards; Dan's decision of 2026-11-30): what a timed fight takes of a
-#: plain timed kill. A bite counts as a plain kill (0.993 of one).
+#: and 150 cards; Dan's decision of 2026-11-30). Since 2026-12-01 read only by
+#: a fight no spell delivers (the card's own enters trigger, an ability counted
+#: once), carried: E31's enters-fight class (5 cards, 54,507 casts, 0.813 of
+#: the level) failed its held-out test, so it keeps this reading (Dan's
+#: ruling of 2026-12-01). A bite no spell delivers reads as a plain kill
+#: (``TIMED_BITE`` 1.0), as before.
 TIMED_FIGHT_SHARE = 0.867
-
-#: A timed bite reads as a plain timed kill (``TIMED_BITE`` 1.0), a fight at
-#: ``TIMED_FIGHT_SHARE`` of one (Dan's decision of 2026-11-30).
 TIMED_BITE = 1.0
 TIMED_FIGHT = TIMED_FIGHT_SHARE
 
@@ -683,7 +710,13 @@ class Board:
     #: :attr:`timed_sweep_delay` turns after it can first be (rule C; Brawl and
     #: Commander take limited's, stated; in Commander each opponent's board
     #: alike); a modal spell's sweep mode is taken on :attr:`modal_sweep_share`
-    #: of its casts. A fight takes :attr:`timed_fight` of a plain timed kill.
+    #: of its casts. A timed single-target kill takes :attr:`kill_level` a cast
+    #: of opposing creatures (:data:`KILL_LEVEL`, measured on spells, carried
+    #: to every other timed delivery; :func:`_levelled`); a fight spell and a
+    #: bite spell take :attr:`spell_fight_share` of that
+    #: (:data:`SPELL_FIGHT_SHARE`); a fight or a bite no spell delivers takes
+    #: :attr:`timed_fight` / :attr:`timed_bite` of a plain timed kill, and the
+    #: level save by the card's own enters trigger.
     timed_sweep: float = TIMED_SWEEP
     timed_sweep_delay: float = TIMED_SWEEP_DELAY
     mean_sweep_turn: float = MEAN_SWEEP_TURN
@@ -695,6 +728,8 @@ class Board:
     #: (the fifth review). Carried to Brawl and Commander, stated.
     counted_sweep_share: float = 0.817
     modal_sweep_share: float = MODAL_SWEEP_SHARE
+    kill_level: float = KILL_LEVEL
+    spell_fight_share: float = SPELL_FIGHT_SHARE
     timed_bite: float = TIMED_BITE
     timed_fight: float = TIMED_FIGHT
     timed_named: tuple[tuple[str, float], ...] = TIMED_NAMED
@@ -765,28 +800,36 @@ class Board:
     #: cast whose own trigger went off, and its two fight spells read 1.03.
     unsized: float = 1.0
     fight: float = 0.83
-    #: Measured (Dan's decision of 2026-11-30 on the third review's M4): how
-    #: often a condition the ability states holds, split by whose it is to
-    #: meet: ``own_conditional`` where every condition is the card's
-    #: controller's own (``DeathLink.own_condition``: an optional cost or
-    #: action of their own, kicker and the like, raid's "if you attacked this
-    #: turn"), ``conditional`` for any other (another player's choice, a state
-    #: of the game, a count, a flip), and for how often another player lets an
-    #: optional loss happen. Each is the removals per cast with a creature
+    #: STATED (Dan's ruling of 2026-12-01; first set as measured, Dan's
+    #: decision of 2026-11-30 on the third review's M4): how often a
+    #: condition the ability states holds, split by whose it is to meet:
+    #: ``own_conditional`` where every condition is the card's controller's
+    #: own (``DeathLink.own_condition``: an optional cost or action of their
+    #: own, kicker and the like, raid's "if you attacked this turn"),
+    #: ``conditional`` for any other (another player's choice, a state of the
+    #: game, a count, a flip), and for how often another player lets an
+    #: optional loss happen. Each was the removals per cast with a creature
     #: there of every conditional removal card with 300+ such casts in a set
     #: of the twenty-six, over the number with the condition at 1, weighted by
     #: casts (``~/mtg/tuner-work/cause-graph/impact/cond_kinds.py``,
     #: ``cond-kinds.txt``): own 0.86 on 29 cards and 305,515 casts; another's
-    #: 0.67 on 9 cards and 41,742 casts, thinly measured (0.68 before the
-    #: tidy tables' correction of 2026-12-01). Stated on Brawl and Commander.
+    #: 0.67 on 9 cards and 41,742 casts. That count is biased (the own rule
+    #: drops the casts on which a "you may ... When you do" option was taken:
+    #: 17lands-tidy ``TRAPS.md``), and E31 could not measure them again (its
+    #: condition classes failed its rule: ``e31-kill-level.md``), so they
+    #: stand as stated values. They were taken over the number with no
+    #: :attr:`kill_level`, so they hold it: where a kill takes the level
+    #: (:func:`_levelled`) they are read divided by it (:func:`_chance`), and
+    #: a conditional kill's number is what it was.
     own_conditional: float = 0.86
-    #: Measured (``sacrifice_kinds.py``, ``sacrifice-kinds.txt``: ten cards,
-    #: 66,493 casts over the twenty-six sets, removals per cast over the
-    #: number with the condition at 1, as ``cond_kinds.py``): the share for an
-    #: own condition that gives up a creature of yours (``DeathLink.gives_up``:
-    #: "you may sacrifice another creature. When you do, ..."), against 0.88
-    #: for the rest of the own-condition group (the sixth review). Carried to
-    #: Brawl and Commander, stated.
+    #: STATED (the same ruling; first measured as ``cond_kinds.py``:
+    #: ``sacrifice_kinds.py``, ``sacrifice-kinds.txt``, ten cards, 66,493
+    #: casts over the twenty-six sets, removals per cast over the number with
+    #: the condition at 1): the share for an own condition that gives up a
+    #: creature of yours (``DeathLink.gives_up``: "you may sacrifice another
+    #: creature. When you do, ..."), against 0.88 for the rest of the
+    #: own-condition group (the sixth review). Read divided by the level
+    #: where the kill takes it, as the two above.
     sacrifice_conditional: float = 0.768
     conditional: float = 0.67
     #: Stated: the share of your mana an ability may take each turn, read now
@@ -1028,7 +1071,8 @@ class Board:
     @property
     def removal_line(self) -> float:
         """The removal row's line on this board: :attr:`removal_fraction` of
-        what a plain kill spell takes (:func:`plain_kill`), to two places."""
+        what a plain kill spell takes with no level (:func:`plain_kill`: the
+        line does not move with :attr:`kill_level`), to two places."""
         return round(self.removal_fraction * plain_kill(self), 2)
 
     def on_turn(self, table: tuple[float, ...], turn: int) -> float:
@@ -1954,9 +1998,16 @@ PLAIN_KILL_MANA_VALUE = 2.0
 
 @functools.cache
 def plain_kill(board: Board) -> float:
-    """What a plain kill spell (:data:`PLAIN_KILL`) takes of the opponents'
-    creatures over a game on ``board``: the yardstick of its removal line."""
-    return link_impact(PLAIN_KILL, PLAIN_KILL_MANA_VALUE, board, "theirs")
+    """The yardstick of ``board``'s removal line: what a plain kill spell
+    (:data:`PLAIN_KILL`) takes of the opponents' creatures over a game with
+    :attr:`Board.kill_level` at 1, so the line holds where it was (Dan's
+    ruling B of 2026-12-01: the level corrects how much a kill spell
+    removes; it is no evidence that a card which takes no level is
+    removal). The plain kill spell itself takes the level, as every timed
+    kill does."""
+    return link_impact(
+        PLAIN_KILL, PLAIN_KILL_MANA_VALUE, replace(board, kill_level=1.0), "theirs"
+    )
 
 
 #: The measured boards by name (``Format.board``).
@@ -2120,14 +2171,20 @@ def _big_enough(link: DeathLink, board: Board) -> float:
     return 1.0
 
 
-def _chance(link: DeathLink, board: Board) -> float:
+def _chance(link: DeathLink, board: Board, level: float = 1.0) -> float:
     """How often a use happens at all: a stated share for a condition the
     ability states (``Board.own_conditional`` where its controller meets it,
     ``Board.conditional`` otherwise) and for a loss another player may
     decline (a certain route on an uncertain link: ``Board.conditional``). A
     modal spell takes no share: measured per cast over six sets, sixteen
     modal removal spells removed as often as the number says with no mode
-    share at all (1.08 of it; ``impact/constants.txt``)."""
+    share at all (1.08 of it; ``impact/constants.txt``).
+
+    ``level``: the :attr:`Board.kill_level` the use's count already took
+    (:func:`_levelled`; 1 where it took none). The condition shares were
+    taken over the number with no level, so they hold it, and a condition
+    is read divided by it: the level is not taken twice (Dan's ruling of
+    2026-12-01)."""
     declined = not link.certain and ROUTES[link.route][1]
     chance = 1.0
     # a delayed sweep sized by a later event's amount ("Whenever that
@@ -2135,13 +2192,36 @@ def _chance(link: DeathLink, board: Board) -> float:
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
     if declined or later or (link.conditional and not link.own_condition):
-        chance = board.conditional
+        chance = board.conditional / level
     elif link.conditional:
-        chance = board.sacrifice_conditional if link.gives_up else board.own_conditional
+        share = board.sacrifice_conditional if link.gives_up else board.own_conditional
+        chance = share / level
     if link.random_modes:
         # one of its modes at random: this one that share of the time
         chance /= link.random_modes
     return chance
+
+
+def _levelled(link: DeathLink, board: Board) -> bool:
+    """Whether a use of ``link`` takes :attr:`Board.kill_level` (E31; Dan's
+    rulings of 2026-12-01): a timed single-target removal (:func:`timed`; one
+    creature a target, never a sweep, an edict or a permanent its victim
+    picks), on every reading :func:`per_use` gives it — aimed, main's share
+    for a combat or stated narrowing, one target per opponent, a random
+    target. Measured on spells (``delivery`` ``spell``, as E31 classed
+    them), carried to every other timed delivery (ruling A: the card's own
+    enters trigger, an ability counted once, an Aura on its host, a Saga
+    chapter, a granted one-shot, a delayed, face-up or cast trigger), save a
+    fight or a bite by the card's own enters trigger, whose class failed
+    E31's held-out test and keeps its reading. A use that is not timed takes
+    none."""
+    if not timed(link, board):
+        return False
+    if link.reach == "all" or _edict(link) or _victim_picks_another(link):
+        return False
+    return not (
+        link.delivery == "triggered:enters" and (link.bite or link.route == "fight")
+    )
 
 
 def _sides(link: DeathLink, side: Side) -> tuple[str, ...]:
@@ -2211,9 +2291,13 @@ def per_use(
     trigger, an ability counted once) is held until it has a target, so the
     creature it is aimed at is there (:meth:`Board.timed_takes`; the
     standing check, ``impact/e15-check-measured-values.txt``, compares it
-    with what each card removed per cast). A narrowed timed spell, a bite
-    and a fight read as main did until the owner rules on the per-game
-    measurement (the third review, 2026-12-01). A sacrifice of
+    with what each card removed per cast). Of opposing creatures, a timed
+    single-target removal takes ``Board.kill_level`` of that a cast on
+    every reading (:func:`_levelled`; E31, Dan's rulings of 2026-12-01), a
+    fight spell and a bite spell
+    ``Board.spell_fight_share`` of the level, a narrowed one its kind's
+    figure of it, and a condition is not charged the level twice
+    (:func:`_chance`). A sacrifice of
     several opponents' is timed for one of them, who has a creature; each
     other has one at the pooled share (Fleshbag Marauder in Commander:
     1 + 2 x 0.59; "timed for one opponent" is stated). Any other use reads
@@ -2291,13 +2375,22 @@ def per_use(
 
     found, rest = board.timed_names(link.narrowed)
     fights = link.bite or link.route == "fight"
-    # counted per game in which it could be cast (Dan's decision of
-    # 2026-11-30, ``per-game-casts.txt``): a bite as a plain kill
-    # (``Board.timed_bite`` 1.0), a fight at its measured share of one
-    # (``timed_fight``), once whatever the opponents
+    # a fight spell or a bite spell at its measured share of a plain kill
+    # (``Board.spell_fight_share``, E31; Dan's ruling of 2026-12-01); a fight
+    # or a bite no spell delivers keeps its reading per game in which it
+    # could be cast (Dan's decision of 2026-11-30): a bite as a plain kill
+    # (``timed_bite``), a fight at ``timed_fight``; once whatever the
+    # opponents
     own_share = 1.0
     if is_timed and fights:
-        own_share = board.timed_fight if link.route == "fight" else board.timed_bite
+        if link.delivery == "spell":
+            own_share = board.spell_fight_share
+        else:
+            own_share = board.timed_fight if link.route == "fight" else board.timed_bite
+    # a timed single-target kill of an opposing creature takes the measured
+    # level a cast on whichever reading it has (``Board.kill_level``,
+    # :func:`_levelled`); a condition is then read divided by it (``_chance``)
+    level = board.kill_level if sides == ("theirs",) and _levelled(link, board) else 1.0
 
     def aimed(picks: int, takes: float) -> float:
         """The creatures a timed use with ``picks`` targets takes
@@ -2342,7 +2435,9 @@ def per_use(
     # and the card is held until they do, so the narrowing's own share is the
     # share of their creatures that attack on such a turn
     # (``attacking_in_an_attack``).
-    measured_fight = is_timed and fights and own_share < 1.0
+    # a timed fight's measured share stands for its size share too; a bite
+    # keeps its size share (1 for a bite of a creature's power)
+    measured_fight = is_timed and link.route == "fight" and own_share < 1.0
     takes = 1.0 if measured_fight else _big_enough(link, board)
     if link.reach == "all" and link.keeps:
         # "then sacrifices the rest": each player keeps ``keeps`` of theirs
@@ -2457,7 +2552,7 @@ def per_use(
     if _victim_picks_another(link):
         # the victim gives up a creature only a share of the time
         count *= board.victim_creature
-    return count * _chance(link, board)
+    return count * level * _chance(link, board, level)
 
 
 def _edict_takes(

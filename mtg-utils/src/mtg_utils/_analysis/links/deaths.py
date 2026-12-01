@@ -913,7 +913,8 @@ class DeathLink:
     #: much as that creature's power ("Target creature you control deals
     #: damage equal to its power to target creature you don't control" —
     #: Bite Down; phase's ``DealDamage`` with ``damage_source: Target``): a
-    #: bite, which needs a creature of yours able to deal it.
+    #: bite, which needs a creature of yours able to deal it. Damage a
+    #: creature deals to itself is none (:func:`_bites`: Cut Propulsion).
     bite: bool = False
     #: Whether its amount is an X its controller chooses (phase's ``Variable``:
     #: Toxic Deluge's "-X/-X, where X is the life paid"): as big as the board
@@ -1849,7 +1850,7 @@ def _link(
             or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
         ),
         active_player=active,
-        bite=tag == "DealDamage" and getattr(node, "damage_source", None) == "Target",
+        bite=_bites(tag, node),
         chosen_amount=any(
             tag_of(getattr(node, field, None)) == "Variable"
             for field in ("amount", "power", "toughness")
@@ -1864,6 +1865,23 @@ def _link(
         and tag_of(effect_wrapper_field(root, node, "distribute")) == "Damage",
         per_opponent=per_opponent,
         on_host=on_host,
+    )
+
+
+def _bites(tag: str, node: object) -> bool:
+    """Whether an effect is a bite: damage a creature its controller chooses
+    deals to another object (phase's ``DealDamage`` with ``damage_source:
+    Target``: "Target creature you control deals damage equal to its power
+    to target creature you don't control" — Bite Down). Damage that creature
+    deals to itself (its ``target`` the ``ParentTarget``, the creature
+    dealing it: "Target creature deals damage to itself equal to its power"
+    — Cut Propulsion, Justice Strike, Repentance) is no bite: it needs no
+    creature of yours. Every ``ParentTarget`` recipient of such damage at
+    v0.133.0 is one of those (13 cards)."""
+    return (
+        tag == "DealDamage"
+        and getattr(node, "damage_source", None) == "Target"
+        and tag_of(getattr(node, "target", None)) != "ParentTarget"
     )
 
 

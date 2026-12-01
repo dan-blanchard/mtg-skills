@@ -126,7 +126,8 @@ def test_a_one_target_kill_counts_once_for_a_wait_on_any_creature():
 def test_a_minus_loyalty_ability_is_used_once():
     """One loyalty ability of a permanent a turn (CR 606.3), and a minus one
     takes loyalty away (606.4): Ob Nixilis Reignited's -3 destroys one
-    creature a game, not one each turn; Elspeth Tirel's -5 waits a turn of
+    creature a game, not one each turn, as a kill spell does (both at the
+    measured level, carried to the minus); Elspeth Tirel's -5 waits a turn of
     +2 before it can be paid (she enters with 4), and takes less than Wrath
     of God."""
     ob = test_card("Ob Nixilis Reignited")
@@ -1165,7 +1166,8 @@ def test_the_spread_of_creature_counts_is_the_measured_one():
     time (Royal Assassin's {T}, each turn it is out) finds an opposing
     creature as often as the spread says one is there; a spell is held until
     one is (Dan's rule, 2026-12-01), so only its narrowing thins it, read
-    among boards with a creature."""
+    among boards with a creature, and it takes the measured level a cast
+    (``kill_level``, E31)."""
     for board in (LIMITED, BRAWL, COMMANDER):
         assert board.at_least("theirs", 0) == pytest.approx(1.0, abs=0.001)
         assert board.at_least("yours", 0) == pytest.approx(1.0, abs=0.001)
@@ -1183,7 +1185,9 @@ def test_the_spread_of_creature_counts_is_the_measured_one():
     _value, swords = impact(test_card("Swords to Plowshares"), LIMITED, "theirs")
     assert swords is not None
     assert timed(swords, LIMITED)
-    assert per_use(swords, LIMITED, "theirs", turn=2) == pytest.approx(1.0)
+    assert per_use(swords, LIMITED, "theirs", turn=2) == pytest.approx(
+        LIMITED.kill_level
+    )
 
 
 def test_a_creature_in_combat_with_the_card_is_there_when_it_fights():
@@ -1469,9 +1473,10 @@ def test_a_one_shot_its_player_times_finds_its_target():
     """Dan's rule of 2026-12-01: a spell, the card's own enters trigger, or an
     ability counted once is held until there is a creature to aim it at (E15
     corrected, per cast: plain kill spells 1.04 and enters-trigger removal
-    1.07 of the number read so), on every board and any turn. Its narrowing
-    still thins it, read among boards with a creature (Plummet needs a
-    flyer)."""
+    1.07 of the number read so), on every board and any turn, and a spell's
+    or that trigger's takes the measured level a cast (``kill_level``, E31,
+    Dan's ruling of 2026-12-01). Its narrowing still thins it, read among
+    boards with a creature (Plummet needs a flyer)."""
     swords = test_card("Swords to Plowshares")
     (exile,) = counted_links(swords)
     engineers = test_card("Arbalest Engineers")
@@ -1479,8 +1484,10 @@ def test_a_one_shot_its_player_times_finds_its_target():
     assert enters.own_moment
     for board in (LIMITED, BRAWL, COMMANDER):
         assert timed(exile, board)
-        assert per_use(exile, board, "theirs") == pytest.approx(1.0)
-        assert per_use(exile, board, "theirs", turn=1) == pytest.approx(1.0)
+        assert per_use(exile, board, "theirs") == pytest.approx(board.kill_level)
+        assert per_use(exile, board, "theirs", turn=1) == pytest.approx(
+            board.kill_level
+        )
         assert timed(enters, board)
         assert per_use(enters, board, "theirs", "creature", 1) == pytest.approx(
             per_use(enters, board, "theirs", "creature")
@@ -1489,7 +1496,7 @@ def test_a_one_shot_its_player_times_finds_its_target():
     # (Dan's ruling of 2026-12-01): Plummet's flyer-only
     (plummet,) = counted_links(test_card("Plummet"))
     assert per_use(plummet, LIMITED, "theirs") == pytest.approx(
-        dict(LIMITED.presence)["WithKeyword:Flying"]
+        LIMITED.kill_level * dict(LIMITED.presence)["WithKeyword:Flying"]
     )
 
 
@@ -1736,7 +1743,8 @@ def test_a_narrowed_timed_kill_takes_its_kinds_measured_figure():
     legendary, Deathmark's "green or white" as the or); a size bound the
     curve ``1 - (1 - s)^k`` (k fitted); with several opponents each
     ``1 - (1 - x)^opponents``; several narrowings the smaller; a kill only
-    of a creature in combat keeps main's reading (Divine Verdict)."""
+    of a creature in combat keeps main's share (Divine Verdict); each takes
+    the measured level (``kill_level``) on its reading."""
     import math
 
     (plummet,) = counted_links(test_card("Plummet"))
@@ -1745,8 +1753,11 @@ def test_a_narrowed_timed_kill_takes_its_kinds_measured_figure():
     figures = dict(LIMITED.timed_named)
     presence = dict(LIMITED.presence)
     assert "WithKeyword:Flying" not in figures
-    assert per_use(smother, LIMITED, "theirs") == pytest.approx(1.0)
-    assert per_use(strike, LIMITED, "theirs") == pytest.approx(figures["Toughness:GE"])
+    level = LIMITED.kill_level
+    assert per_use(smother, LIMITED, "theirs") == pytest.approx(level)
+    assert per_use(strike, LIMITED, "theirs") == pytest.approx(
+        level * figures["Toughness:GE"]
+    )
     for token in (
         "WithKeyword:Flying",
         "Subtype:Wall",
@@ -1768,15 +1779,16 @@ def test_a_narrowed_timed_kill_takes_its_kinds_measured_figure():
     (verdict,) = counted_links(test_card("Divine Verdict"))
     there = COMMANDER.creatures_on("theirs") * COMMANDER.names(verdict.narrowed)
     assert per_use(verdict, COMMANDER, "theirs") == pytest.approx(
-        min(1 - math.exp(-there), there)
+        COMMANDER.kill_level * min(1 - math.exp(-there), there)
     )
     _ = plummet
 
 
-def test_a_bite_is_a_plain_kill_and_a_fight_its_measured_share():
-    """Per game in which it could be cast (Dan's decision of 2026-11-30,
-    ``per_game_casts.py``): a bite removes as a plain kill (0.993 of one), a
-    fight 0.867 of one, once whatever the opponents."""
+def test_a_fight_spell_and_a_bite_spell_take_one_share_of_the_level():
+    """E31 (Dan's ruling of 2026-12-01): a fight spell and a bite spell each
+    take ``spell_fight_share`` (0.96) of a plain timed kill, which takes the
+    measured level, once whatever the opponents (``test_links_kill_level``
+    holds the hand values)."""
     (bite,) = counted_links(test_card("Bite Down"))
     assert bite.bite
     (fight,) = counted_links(test_card("Prey Upon"))
@@ -1784,9 +1796,12 @@ def test_a_bite_is_a_plain_kill_and_a_fight_its_measured_share():
     (swords,) = counted_links(test_card("Swords to Plowshares"))
     for board in (LIMITED, COMMANDER):
         plain = per_use(swords, board, "theirs")
-        assert per_use(bite, board, "theirs") == pytest.approx(plain)
+        assert plain == pytest.approx(board.kill_level)
+        assert per_use(bite, board, "theirs") == pytest.approx(
+            board.spell_fight_share * plain
+        )
         assert per_use(fight, board, "theirs") == pytest.approx(
-            board.timed_fight * plain
+            board.spell_fight_share * plain
         )
 
 
@@ -1806,13 +1821,16 @@ def test_a_supply_capped_use_comes_once_the_supply_has_built_up():
 
 
 def test_the_two_player_line_is_a_fifth_of_a_plain_kill():
-    """With a plain kill timed at 1.00 on every board, the two-player boards'
-    line is 0.20 of one (the line fitted to limited's measured counts);
-    Commander's half (Dan's decision, 2026-12-01)."""
+    """The line's yardstick is a plain kill spell with no level (1.00 a cast,
+    cast once on curve: Dan's ruling B of 2026-12-01, the line does not move
+    with ``kill_level``): the two-player boards' line is 0.20 of one (the line
+    fitted to limited's measured counts); Commander's half (Dan's decision,
+    2026-12-01)."""
     from mtg_utils._analysis.links.impact import plain_kill
 
     for board in (LIMITED, BRAWL, COMMANDER):
         assert plain_kill(board) == pytest.approx(1.0, abs=0.01)
+        assert plain_kill(replace(board, kill_level=0.5)) == plain_kill(board)
     assert LIMITED.removal_line == pytest.approx(0.2)
     assert BRAWL.removal_line == pytest.approx(0.2)
     assert COMMANDER.removal_line == pytest.approx(0.5)

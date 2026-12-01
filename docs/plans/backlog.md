@@ -231,11 +231,30 @@ phase-rs issue.
   - **A creature with a removal enters trigger is held about 0.6 turns longer** than other
     creatures (E29 v1.2: 1.41 / 1.53 / 1.15 turns at mana value 2 / 3 / 4 against 0.80 / 0.86 /
     0.79); it reads its creature's row.
+- **What the measured kill level leaves** (2026-12-01, ADR-0070's amendment "the measured
+  level of a timed kill"; dumps and scripts in `~/mtg/tuner-work/cause-graph/drafts/kill-level/`).
+  The level 0.915 is carried to every timed single-target removal, and the removal line holds
+  where it was (Dan's rulings A and B). For the owner: a fight or bite by the card's own enters
+  trigger keeps 1.0 / 0.867 with no level, so it now reads up to 1.09 of a levelled kill spell
+  (Atzocan Archer, Yoshimaru, Scrappy Stray cross the plain kill spell); a fight or bite spell
+  read on main's share (a combat narrowing or a stated default: Dissension in the Ranks, Rivals'
+  Duel, Mutiny, Breaking of the Fellowship) takes the level but not the fight share; sweeps,
+  edicts, conditional kills and repeatable uses take none, so against the levelled plain kill
+  spell more of them read above it (limited: edicts 86 to 117, repeatable 28 to 44, sweeps 470
+  to 484). **"Damage to itself" reads as a plain kill**: "Target creature deals damage to itself
+  equal to its power" kills only a creature whose power is at least its toughness, a share the
+  board does not carry (`power_at_most` and `toughness_at_most` are separate tables), so these
+  read as a timed kill of no fixed size (`unsized` 1.0), an over-read: Cut Propulsion, Inner
+  Struggle, Justice Strike, Kiku's Shadow, Repentance, Wisecrack, Wrack with Madness (spells),
+  Kiku, Night's Flower, Asmoranomardicadaistinaculdacar (abilities), and Goblin Bangchuckers,
+  Goblin Kaboomist, Stuffy Doll, Vrondiss, Rage of Ancients (on themselves) — `deaths._bites`'
+  13 cards. A measured power-at-least-toughness share of opposing creatures would fix it.
 - **What the measured values left** (2026-11-30, ADR-0070's amendment "the stated values,
   measured"; diffs `~/mtg/tuner-work/cause-graph/impact/measured-values-diff-NN.txt`). Not fit
   to build, each awaiting a measurement: conditions by kind (E25 item 1: five conditional
-  removal cards in six sets, one or two a kind; the own / other split of 0.9 and 0.5 is
-  stated); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
+  removal cards in six sets, one or two a kind; E31 could not measure them again, its
+  condition classes failing its rule, so 0.86 / 0.768 / 0.67 stand as stated: Dan's ruling of
+  2026-12-01, ADR-0070's amendment "the measured level of a timed kill"); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
   another card of the same cost, not the share of its own mana spent; the engine's by-source
   measure, E24b, is still running); Commander's planeswalker stay (the engine's pilot never
   attacked a planeswalker in four-player games: Commander takes limited's curve); the combat
@@ -305,8 +324,8 @@ phase-rs issue.
   game, attacking 0.85 to 0.91, blocking 0.36 to 0.67 by the matching) is for Dan; a card that ends the turn (Ultima) likewise, its end-of-turn snapshot stale; the cast share (0.795
   of castable games) is not built into one-shots (undecided: it would rescale the floors).
   Open from the timed rule (2026-12-01, `impact/e15-check-measured-values.txt`): the
-  single-target cards tie near 1.0 (a bite measures 0.70 to 0.83 per cast, a kill 0.9 to 1.0: a
-  bite also needs your own creature, which a timed reading does not ask); Scavenger Regent //
+  single-target cards' tie near 1.0 is settled by E31 (a timed single-target removal takes
+  `Board.kill_level` 0.915 a cast, a fight spell or a bite spell 0.96 of it; ADR-0070's amendment "the measured level of a timed kill"); Scavenger Regent //
   Exude Toxin's omen is read as the card's sweep; phase drops "with the same name as another
   permanent" (Eye of Singularity, read as "destroy all permanents", 4.92 then, 4.10 since arrival) and "created with ~"
   (Tombstone Stairwell, Dual Nature: their own tokens read as all tokens), each an upstream

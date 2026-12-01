@@ -99,9 +99,15 @@ def test_check_b_a_plain_kill_reads_e29s_removals_per_seen_copy():
     }
     seen = sum(n for _t, n in E29_PLAIN_KILL.values())
     pooled = sum(read[mv] * n for mv, (_t, n) in E29_PLAIN_KILL.items()) / seen
-    assert pooled == pytest.approx(0.722, abs=0.03)
+    # the arrival this check is of, before the measured level a cast (E31's
+    # 0.915, own turn with no attack; the per-seen figure here holds every
+    # cast's, 0.937): the level against measured kills per copy seen is the
+    # standing check a1's, in its band of 0.90 to 1.11
+    level = LIMITED.kill_level
+    assert pooled / level == pytest.approx(0.722, abs=0.03)
+    assert 0.90 <= pooled / 0.722 <= 1.11
     for mv, (target, _n) in E29_PLAIN_KILL.items():
-        assert read[mv] == pytest.approx(target, abs=0.13), mv
+        assert read[mv] / level == pytest.approx(target, abs=0.13), mv
 
 
 #: E29 v1.1 section F (iii): own turns out per seen copy, the measured
@@ -149,10 +155,12 @@ def test_an_adventure_spell_face_takes_its_own_arrival():
 
 def test_a_kill_instant_reads_the_instant_or_sorcery_row():
     """Murder is a removal instant: E29 v1.2's removal row (0.79 at mana
-    value 3), not another permanent's (0.806) nor every spell's (0.763)."""
+    value 3), not another permanent's (0.806) nor every spell's (0.763),
+    times the measured level a cast (``kill_level``)."""
     from mtg_utils._analysis.links.impact import impact
 
-    assert 0.78 < impact(test_card("Murder"), LIMITED, "theirs")[0] < 0.80
+    murder = impact(test_card("Murder"), LIMITED, "theirs")[0]
+    assert 0.78 < murder / LIMITED.kill_level < 0.80
 
 
 def test_a_sweep_sorcery_reads_the_sweep_row():
@@ -173,12 +181,13 @@ def test_a_ramp_sorcery_reads_the_instant_or_sorcery_row():
 def test_a_creature_and_a_rock_read_their_own_rows():
     """Banisher Priest's removal is a creature's arrival; Mind Stone's mana
     a rock's turns out from an other-permanent arrival, both well under on
-    curve (0.837 and 3.78 in limited)."""
+    curve (0.837 and 3.78 in limited); the priest's enters trigger times the
+    measured level a cast (``kill_level``, carried)."""
     from mtg_utils._analysis.links.impact import impact, on_curve
     from mtg_utils._analysis.links.mana_impact import mana_made
 
     priest = test_card("Banisher Priest")
-    assert 0.80 < impact(priest, LIMITED, "theirs")[0] < 0.87
+    assert 0.80 < impact(priest, LIMITED, "theirs")[0] / LIMITED.kill_level < 0.87
     assert (
         impact(priest, LIMITED, "theirs")[0]
         < impact(priest, on_curve(LIMITED), "theirs")[0]

@@ -1512,15 +1512,17 @@ E24's `e24_measure.py`):
 | `your_spread` / `their_spread` | by turn and pooled, 0 to 10+ | by turn (rough), 6+ at 7.0 | by turn (rough), 6+ at 7.0 | E25 item 8; E24 dumps, every count (`e24_spread_full.py`), the 6+ bin at limited's measured mean; `links/spreads.py` by `measured-values-tools/spread_tables.py` | **6**, review |
 | `toughness_at_most` | measured | measured | measured | `toughness_tail.py` | |
 | `cards_seen` | 16.8 | 16.8 | 18.8 | measured (L); scaled, stated (B, C) | 2026-11-28 |
-| `removal_fraction` (line) / `wipe_line` / `removal_floor` | 0.2 (line 0.20) / 0.75 / 2 | 0.2 (0.20) / 0.75 / 2 | 0.5 (0.50) / 2 / 5 | the line a share of a plain kill spell (`plain_kill`, timed: 1.00): Dan's 0.5 (C); the fitted 0.2 (L, B: the coordinator's reading); wipe and floor as before | 2026-12-01 |
+| `removal_fraction` (line) / `wipe_line` / `removal_floor` | 0.2 (line 0.20) / 0.75 / 2 | 0.2 (0.20) / 0.75 / 2 | 0.5 (0.50) / 2 / 5 | the line a share of a plain kill spell with no level (`plain_kill`, timed: 1.00 a cast; the plain kill spell itself takes `kill_level`, but the line does not move with it: Dan's ruling B of 2026-12-01): Dan's 0.5 (C); the fitted 0.2 (L, B: the coordinator's reading); wipe and floor as before | 2026-12-01 |
 | `timed_sweep` / `timed_sweep_delay` / `modal_sweep_share` | 1.233 / 2.79 turns / 0.747 (held out 1.261 / 2.87) | L | L | `cast_board.py` (26 sets, the corrected tidy tables: unchanged), rule C, read only inside the measured population (`_timed_sweep`); `modal_sweeps.py` (18 cards); delay unscaled, stated (B, C) | Dan, 2026-11-30 |
-| `timed_bite` / `timed_fight` | 1.0 (a plain kill) / 0.867 of a plain kill per castable game | L | L | `per_game_casts.py`, `per-game-casts.txt` (bite 0.993, fight 0.652 / 0.751 per game) | Dan, 2026-11-30 |
+| `kill_level` | a timed single-target removal of an opposing creature, on every reading it has: 0.915 removed a cast, own turn with no attack (every cast pooled 0.937, biased up about 0.02 by attack turns). MEASURED on spells; CARRIED from kill spells to every other timed delivery (the card's own enters trigger, whose one clean card, Fear of Abduction, read 0.891 a cast, 0.947 of it; an ability counted once, a planeswalker's minus among them; an Aura on its host; a Saga chapter; a granted one-shot; a delayed, face-up or cast trigger); never a sweep, an edict or an untimed use | L, carried | L, carried | MEASURED, E31: `e31_kill_level.py` → `e31-kill-level.json` / `.txt`, cards in `e31-card-lists.txt` (35 clean card-sets, 32 cards, 20 sets, 302,655 casts; bootstrap 0.908 to 0.922; held out 0.989 number over measured); re-derived independently, `review-e31/rederive_e31.py` | Dan, 2026-12-01 |
+| `spell_fight_share` | a fight spell's and a bite spell's share of `kill_level`: 0.96 (fights 0.960 on 13 cards and 190,948 casts; bites 0.956 on 23 cards and 665,198 casts; fight minus bite -0.025 to +0.045); a bite by the link's own facts, damage a creature deals itself none (`deaths._bites`: Cut Propulsion) | L, carried | L, carried | MEASURED, E31 (the same) | Dan, 2026-12-01 |
+| `timed_bite` / `timed_fight` | a fight or a bite no spell delivers: 1.0 (a plain kill) / 0.867 of a plain kill per castable game; with the level carried, save by the card's own enters trigger (no level) | L | L | `per_game_casts.py`, `per-game-casts.txt` (bite 0.993, fight 0.652 / 0.751 per game, measured on spells), CARRIED; E31's enters-fight class (5 cards, 0.813 of the level) failed its held-out test and keeps this | Dan, 2026-11-30; 2026-12-01 |
 | `arrival` (limited) | the share of seen copies cast in each round of own turn 1..21, by class (creature, other permanent, instant or sorcery, single-target creature removal spell, timed creature sweep; adventure spell faces tabled) and mana value 0..7+ | MEASURED (E29 v1.1, 25 sets, 246M seen copies; the removal and sweep rows E29 v1.2) | — | `e29_measure.py`, `e29_pool.py` → `e29-arrival.json`; `e29_board_tables.py` → `data/arrival.json` | Dan, 2026-11-30 / 12-01 |
 | `arrival` (Brawl, Commander) | the same, MODELLED from each board's reaches, cards seen and mana with limited's hold carried (the point of a band: no hold / limited's / twice; mana value 7+ limited's measured row) | — | STATED (modelled) | `e29_pool.py` `model_boards`, `e29_board_tables.py` | Dan, 2026-12-01 |
 | `stay_by_cast_turn` | limited's creatures and other permanents still in play k turns after a cast on own turn t (rocks, mana creatures, lands, planeswalkers keep their own curves; Brawl and Commander their own stays) | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1 |
 | `your_mana` (limited) | lands and mana permanents, E24's definition (start of turn N + 1) | MEASURED (E29 section D) | E24 | `data/arrival.json` `limited_mana` | E29 v1.1 |
 | `presence` | a narrowed timed kill of what a creature IS (colour, colour count, type, keyword, supertype, card type, an or of them, measured as the or): the share of games the opponent has a matching creature in play from the kill's cast on over any creature (87 tokens; 1 at 0, a card of the sets meeting it; Goblin-or-Orc, Reflection, Sliver, horsemanship absent from the 26 sets: main's share) | L, `1 - (1 - p)` | L, `1 - (1 - p)^3` (stated) | `m9_presence.py`, `m9-presence.txt`, `data/narrowing_presence.json` (every game, `strict_only`, E29-weighted) | Dan, 2026-12-01 ("Measured presence for identity kinds") |
-| `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88) | L (carried) | L (carried) | `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) | the sixth review, 2026-12-01 |
+| `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88); read divided by `kill_level` where the kill takes it | L (carried) | L (carried) | STATED since 2026-12-01: first measured by `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) on the own rule's biased count; E31 could not measure it again (Q2b failed leave-two-out and its held-out test) | the sixth review; Dan, 2026-12-01 |
 | `counted_sweep_share` | a sweep sized by a count the board has no figure for, 0.817 of a plain full sweep per cast | L (carried) | L (carried) | `counted_sweeps_measure.py`, `counted-sweeps-measure.txt` (5 cards, 21,516 casts) | the fifth review, 2026-12-01 |
 | `timed_named` / `timed_named_k` | a narrowed timed kill's kind's per-game figure over a plain kill, read at most 1 (20 kinds; flyer-only's 0.334 confounded, not read); any other kind the curve `1 - (1 - s)^k`, k 6.62 FITTED, not measured (least squares on 17 kinds with s from 0.177 up, three kinds of five cards setting it, five at a stated s; an extrapolation below 0.177); INTERIM: where s rests on a stated default (`names_stated`) main's share, no curve; several narrowings the smaller; more opponents `1 - (1 - s)^(k x P)` and `1 - (1 - f)^P` (stated); combat-only kills and the combat narrowings (`BlockingSource`, `DealtDamageThisTurn`) keep main's reading | L (curve on its own s) | L (curve, raised for three opponents) | `narrow_kinds.py`, `narrow-kinds.txt`; `m7_m8.py`, `m7-m8.txt` (fitted) | Dan, 2026-11-30 ("Measured by kind"; M7); interim rule, the sixth review |
 | `token` | 0.18 | 0.26 | 0.29 | measured: `narrowing_shares.py`; E17; E16 | |
@@ -1537,7 +1539,7 @@ E24's `e24_measure.py`):
 | `blocked` / `blocks` / `attacking_in_an_attack` / `blocking_in_an_attack` | 0.25 / 0.10 / 0.69 / 0.21 | L | L | E20 `combat_shares.py`; stated (B, C; E24's measure the pilot) | **11** |
 | `attack_rate` | 0.42 | L | L | E20; stated (B, C) | **11** |
 | `unsized` / `fight` | 1.00 / 0.83 | same | same | E15 corrected: `kills_per_cast_v2.py`, `e15-recheck.txt` | **12** |
-| `own_conditional` / `conditional` | 0.86 / 0.67 (another's thinly measured: 9 cards) | same | same | `cond_kinds.py`, `cond-kinds.txt` (26 sets; 0.68 before the tables' correction); stated (B, C) | Dan, 2026-11-30 |
+| `own_conditional` / `conditional` | 0.86 / 0.67; read divided by `kill_level` where the kill takes it, so a conditional kill does not move | same | same | STATED since 2026-12-01: first measured by `cond_kinds.py`, `cond-kinds.txt` (26 sets, the own rule's casts, a count since found biased: 17lands-tidy `TRAPS.md`); E31's condition classes failed its rule (one card each, or Q2b's spread) | Dan, 2026-11-30; 2026-12-01 |
 | `spare_mana` | 0.5 | 0.5 | 0.5 | stated. Superseded for activated abilities by the use rate (the `use_grid` row below, Dan's rulings of 2026-11-30); still read by an X in the cost, a land's {T}-only ability and activations from the hand | as before |
 | `activations` (recorded, read by neither number) | 0.193 / 0.134 / 0.162 / 0.139 / 0.088 (rough) | L x 0.213 / 0.138 | L x 0.276 / 0.138 | `measured_activations.py`, `measured-activations.txt` ({T} kept, one population); E24 G2 | **3**: superseded by E28's use rate (the `use_grid` row below); recorded, unread |
 | `use_grid` / `use_free` / `uses_when_used` (the use rate) | a repeatable activated ability's turns with a use by mana cost and mana left; a cost with no mana by kind; uses on a used turn (one where the cost holds {T}, CR 107.5) | L, CARRIED (stated) | L, CARRIED (stated) | MEASURED for limited on E28 v5.1's population, `e28_use_grid.py` (pumps, draws, equip, crew and the like); for removal CARRIED: none of the 26 sets has a creature with a repeatable {T}-only kill, so Visara, Royal Assassin and Masticore read a rate pooled from other abilities | Dan, 2026-11-30 |
@@ -1572,6 +1574,87 @@ to 9.83, Festering Evil 3.65 to 6.69), conditions of one's own (Desolation Giant
 a narrowing now read (Defiler of Souls 0.27 to 3.34).
 
 **Stated for the owner, and limits**: the backlog's "What the measured values left".
+
+## Amendment, 2026-12-01: the measured level of a timed kill
+
+E31 measured what a timed kill takes a cast, and what a condition or a fight costs it, to a checked
+plan (`~/mtg/tuner-work/cause-graph/drafts/plan-e31-kill-level.md`, its check
+`drafts/plan-check-e31.md`), and was re-derived independently (`drafts/review-e31.md`: its per-set
+figures reproduced exactly on FDN and OTJ). Results in `e31-kill-level.md`; scripts and outputs
+`impact/e31_*.py`, `e31-kill-level.json` / `.txt`, `e31-card-lists.txt`. The unit throughout:
+opposing creatures removed per cast, over every single cast.
+
+**Dan's rulings.**
+
+1. *A timed single-target kill takes the measured level*, `Board.kill_level` 0.915: what a clean
+   single-target kill spell (destroy or exile target creature, no condition, narrowing, mode or
+   return: 35 card-sets, 32 cards, 20 sets) removes a cast on its player's own turn with no
+   attack, 302,655 casts (bootstrap 0.908 to 0.922). Every cast pooled reads 0.937, which the
+   draw-spell placebo shows biased up about 0.02 by attack turns. One figure, not split by
+   instant or sorcery (the split is timing, not the card). It replaces 1.0.
+2. *A fight spell and a bite spell take one share of the level*, `Board.spell_fight_share` 0.96
+   (fights 0.960 on 13 cards and 190,948 casts; bites 0.956 on 23 cards and 665,198 casts; the
+   two are not told apart, -0.025 to +0.045). It replaces 0.867 for a fight and 1.0 for a bite.
+   A creature that fights (or bites) when it enters keeps today's reading, `timed_fight` 0.867 /
+   `timed_bite` 1.0 with no level: that class (5 cards, 0.813 of the level) failed its held-out
+   test.
+3. *The condition shares keep their values and are stated*: `own_conditional` 0.86,
+   `sacrifice_conditional` 0.768, `conditional` 0.67 were measured on a count since found biased
+   (the own rule drops the casts on which a "you may ... When you do" option was taken), and E31's
+   condition classes failed its rule, so they could not be measured again. They were measured over
+   the number with no level, so they hold it: where the kill takes the level they are read divided
+   by it (`_chance`'s `level`), and a conditional kill's number does not move.
+
+**Two rulings on the review** (Dan, 2026-12-01, `drafts/review-kill-level.md`). A. The level is
+CARRIED from kill spells to every timed single-target removal: the card's own enters trigger, an
+activated ability counted once (a planeswalker's minus among them), a removal Aura on its host, a
+Saga chapter, a granted one-shot, a delayed, face-up or cast trigger. B. The removal line holds
+where it was: `plain_kill`, the line's yardstick, is the plain kill spell with the level at 1
+(Commander 0.43, Brawl and limited 0.16). The level corrects how much a kill spell removes; it is
+no evidence that a card which takes no level is removal.
+
+**Where the level is read** (`impact._levelled`, `per_use`): a timed use (`timed`) of one
+opponent's side, `"theirs"`, that takes one creature a target (no sweep, no edict, no permanent
+its victim picks), on every reading `per_use` gives it: aimed (`Board.timed_takes`), main's share
+for a combat narrowing or one resting on a stated default (the review's finding 1: before the
+fix these read above a plain kill spell; a narrowing cannot make a kill better than a plain
+one), one target per opponent, a random target. Measured on spells, carried to every other
+delivery (ruling A), save a fight or a bite by the card's own enters trigger, which keeps its
+reading (ruling 2). Sweeps, edicts and untimed (repeatable) uses take none. On main's-share
+readings a fight or bite spell takes the level and not the share, as main read no fight share
+there (Dissension in the Ranks, Rivals' Duel, Mutiny, Breaking of the Fellowship). The inputs relative to a plain kill multiply it and
+take nothing twice (the plan check, section 4, confirmed in the code): a narrowed kind's figure,
+the presence table and the curve (`found` in `aimed`), `unsized` and the size shares
+(`_big_enough`), and the arrival rows, which are cast shares (`cast_by`). A bite is a bite by the
+link's own facts (`deaths._bites`): damage a creature deals to itself, phase's `damage_source:
+Target` on the `ParentTarget` ("Target creature deals damage to itself equal to its power" — Cut
+Propulsion, and 12 more cards at v0.133.0), needs no creature of yours and is no bite; Cut
+Propulsion reads as a plain timed kill of no fixed size, an over-read: it kills only a creature
+whose power is at least its toughness, a share the board does not carry (the backlog). The review's other bite-class cards whose
+damage can hit a planeswalker, a battle or any target (Bite Down, Hard-Hitting Question, Piercing
+Exhale, Cosmic Hunger, Self-Destruct) are bites by structure and take the share.
+
+**How much moved** (every Commander-legal card's removal number on main 4db5fbde and with the
+review's fixes and rulings A and B, by its best link's group; `drafts/kill-level/kill-compare.txt`,
+dumped by `kill_level_dump.py`, compared by `kill_level_compare.py`). On limited, by 0.915: clean
+kills (1,308), narrowed kills (284), enters kills (373), main's-share narrowings (150), one target
+per opponent (16), a random target (1), and by ruling A timed activated abilities (424), Auras
+(96), Saga chapters (32), granted one-shots (28), delayed (10), face-up (12) and cast triggers (9),
+other own-moment triggers (25), and fights and bites no spell delivers (19). By 1.000: the three
+conditional groups (44, 61, 18), sweeps, edicts, a permanent its victim picks, repeatable uses
+and enters fights. Fight spells 1.013, bite spells 0.878. Outside its group's ratio by more than
+0.005: 30 cards on limited, 29 on Brawl, 34 on Commander: each board's 25 / 24 / 29 multi-link
+cards whose number sums or caps another ability, four fight or bite spells read on main's share
+(the level, no share: 0.915) and Spirit Flare (a conditional bite: 1.000). Every timed
+single-target kill keeps its order against the plain kill spell: on each board the count of
+levelled cards above it is main's. Only the groups that take no level rise against it (limited:
+edicts 86 to 117, repeatable 28 to 44, sweeps 470 to 484, enters fights 4 to 8, conditional own 2
+to 9). The removal line is main's (0.16 / 0.16 / 0.43); no card crosses it or the wipe line
+because of the line. Cards that leave the removal row because their own number fell by the level:
+Infernal Reckoning and Marjhan (limited), Infernal Reckoning and Steadfast Armasaur (Brawl),
+Gremlin Mine (Commander); none joins it, and the wipe row is unchanged. The standing check a1
+(clean kills per copy seen, number over measured) moves from 1.066 / 1.036 to 0.975 / 0.948,
+inside its band of 0.90 to 1.11 on both measures.
 
 ## Consequences
 
