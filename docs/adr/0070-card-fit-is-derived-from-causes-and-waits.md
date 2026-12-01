@@ -1740,9 +1740,11 @@ to 1.049); other permanents of mana value 3 and 5 FAIL on the median (1.067 and 
 in 14 of 25 and 14 of 24 sets, ranges 0.737 to 1.206 and 0.632 to 1.425). Held out, the stay of
 those two cells reads short.
 
-Main's stay held out the same way (`drafts/stay-table/a2h_compare.py`, output `a2h-compare.txt`:
+Main's stay on the same test (`drafts/stay-table/a2h_compare.py`, output `a2h-compare.txt`:
 main e89d2565's own `_still_out`, E29's stay, against the stay per copy fitted on the other sets;
-the same per-set arrival and reach, sets and bands). Each cell: the median of measured over
+the same per-set arrival and reach, sets and bands). The comparison is not symmetric, and it
+favours main: E29's stay was fitted on every set, the tested one included, while the stay per
+copy never sees the set it is tested on. Each cell: the median of measured over
 composed, the sets above / below 1, and the verdict:
 
 | class and mana value | OLD (main) | NEW (per copy) |
@@ -1761,8 +1763,8 @@ composed, the sets above / below 1, and the verdict:
 | other 5 | 0.981, 10 / 14, PASS | 1.064, 14 / 10, FAIL |
 | other 6 / 7 | 1.040, 9 / 7, PASS | 1.049, 9 / 7, PASS |
 
-Main's stay fails 7 of the 13 cells held out, the stay per copy 2, and the new one is nearer 1 in
-11. It is worse held out for other permanents of mana value 5 (1.064 against main's 0.981) and
+Main's stay fails 7 of the 13 cells on that test, the stay per copy 2, and the new one is nearer
+1 in 10 of the 13 (main's is nearer at creature 2, other 5 and other 6 / 7). It is worse held out for other permanents of mana value 5 (1.064 against main's 0.981) and
 still fails at mana value 3 (1.067; main 1.099). With Auras left out of both the fit and the test
 (18.9% of other 3's seen copies, 13.1% of other 5's), other 5 passes (new 1.049, main 1.016) and
 other 3 does not (new 1.071, main 1.128): the mix of kinds explains part, and something else
