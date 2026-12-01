@@ -38,6 +38,20 @@ phase-rs issue.
   text file. Two things worth revisiting only if they start to hurt: card search as a query
   over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
   speed), and the signals index as a table.
+- **Meld results are served as playable cards** (2026-12-01, the verification of the faces
+  slice in `~/mtg/tuner-work/cause-graph/drafts/review-trigger-block.md`). `CardPool.by_name`
+  returns Mishra, Lost to Phyrexia, Brisela, Voice of Nightmares and Urza, Planeswalker as
+  legal cards, though a meld result is never drawn or cast and cannot be in a deck (CR 701.42a
+  by the reviewer's lookup: re-check with `rules-lookup` before fixing), and
+  `resolve_object`'s docstring says meld results are kept out. The tuner can propose one.
+  Size it over the pool (every meld result MTGJSON lists) and keep them out of the candidate
+  pool at the source.
+- **An aftermath card's second half is never read** (same verification). Phase's card-data
+  holds only the first half of the 27 aftermath cards (Dusk // Dawn, Rags // Riches, Heaven //
+  Earth) and of Fast // Furious, so the second half's links (Earth's sweep) reach no number, no
+  lane and no label, and `DeathLink.faces` reads those cards as one-faced. Check whether the
+  current phase pin still drops them, report upstream by the usual bar if so, and recover the
+  halves in the correction layer with a retirement canary.
 - **What the last check of the measured-values block left** (2026-12-01, the ninth check in
   `~/mtg/tuner-work/cause-graph/drafts/review-build-measured-3.md`; none blocked the merge).
   (a) Grandeur's second copy reads 0.029, the share of games that see two copies given only
