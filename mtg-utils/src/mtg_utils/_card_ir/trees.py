@@ -1058,16 +1058,18 @@ def reads_bulk_faces(card: dict) -> bool:
     oid = card.get("oracle_id") or ""
     held = _BULK_FACES_MEMO.get(oid)
     if held is None:
-        names = _phase_face_names(oid)
+        names = phase_face_names(oid)
         held = bool(names) and bool(_text_only_trees(card, names, oracle_id=oid))
         _BULK_FACES_MEMO[oid] = held
     return held
 
 
-def _phase_face_names(oid: str) -> frozenset[str]:
+def phase_face_names(oid: str) -> frozenset[str]:
     """The casefolded names of ``oid``'s phase face records (:func:`_face_names`;
     empty when it has none), read off its stored row when the trees store holds
-    one, so a warm process never loads the records index for them."""
+    one, so a warm process never loads the records index for them. These are
+    the card's own faces: a predefined token's tree :func:`trees_for` adds
+    beside a face's (:func:`_known_token_trees`) is none of them."""
     names = _known_face_names(oid)
     if names is None:
         names = _face_names(phase_records_for(oid))
@@ -1076,7 +1078,7 @@ def _phase_face_names(oid: str) -> frozenset[str]:
 
 
 def _known_face_names(oid: str) -> frozenset[str] | None:
-    """:func:`_phase_face_names` without the records index: the testkit's seeded
+    """:func:`phase_face_names` without the records index: the testkit's seeded
     records, the names this process read, else the stored row's; ``None`` when
     none of them holds ``oid``."""
     recs = _RECORDS_MEMO.get(oid)

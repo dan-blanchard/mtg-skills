@@ -1948,6 +1948,78 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
         assert _timed_sweep(sweep(name), COMMANDER), name
 
 
+@pytest.mark.parametrize(
+    ("name", "faces", "expected"),
+    [
+        # one face, a token beside it: a Spellgorger Weird (chapter III)
+        ("Ral and the Implicit Maze", False, (0.981, 1.042, 2.602)),
+        # one face, Powerstone tokens beside it
+        ("Terisiare's Devastation", False, (1.130, 1.127, 5.844)),
+        # one face, no token
+        ("Pyroclasm", False, (0.960, 0.879, 2.458)),
+        # two faces: a split card, a battle that transforms
+        ("Find // Finality", True, (0.797, 0.738, 3.102)),
+        (
+            "Invasion of Fiora // Marchesa, Resolute Monarch",
+            True,
+            (0.802, 0.851, 3.498),
+        ),
+    ],
+)
+def test_a_token_the_card_makes_is_no_face_of_it(name, faces, expected):
+    """``trees_for`` holds the tree of a token a card makes beside the card's
+    own (``trees._known_token_trees``); that tree is no face of the card, so
+    a one-face card that makes a token is timed like any one-face sweep and
+    a card of two faces is not (``DeathLink.faces``, read off its phase face
+    records). Each removal number is pinned on the real boards to 3% around
+    its value: before the fix Ral read 0.581 / 0.678 / 1.682 and Terisiare's
+    Devastation 0.692 / 0.709 / 3.168, outside them; Ral's is checked by hand
+    on the on-curve boards in the test below."""
+    from mtg_utils._analysis.links import impact as imp
+    from mtg_utils._analysis.links.impact import _timed_sweep
+    from mtg_utils._analysis.links.labels import creature_removals
+
+    card = test_card(name)
+    assert {link.faces for link in card_leave_links(card)} == {faces}
+    sweeps = [lk for lk in counted_links(card) if lk.reach == "all" and lk.creature]
+    assert sweeps
+    for sweep in sweeps:
+        assert _timed_sweep(sweep, imp.COMMANDER) is not faces
+        # the flag alone denies a two-faced card's sweep its timing
+        assert _timed_sweep(replace(sweep, faces=False), imp.COMMANDER)
+    for board, value in zip(
+        (imp.LIMITED, imp.BRAWL, imp.COMMANDER), expected, strict=True
+    ):
+        assert creature_removals(card, board) == pytest.approx(value, rel=0.03), (
+            board.name
+        )
+
+
+def test_a_one_face_saga_that_makes_a_token_sweeps_the_board_it_waits_for():
+    """Ral and the Implicit Maze's chapter I ("This Saga deals 2 damage to
+    each creature and planeswalker your opponents control") goes off as the
+    five-mana Saga enters: the timed sweep of Pyroclasm's test, from turn 5,
+    on each opponent's board, though the card also makes a Spellgorger Weird
+    token (chapter III)."""
+    from mtg_utils._analysis.links.impact import card_per_use, reach_at
+    from mtg_utils._analysis.links.labels import removes
+
+    card = test_card("Ral and the Implicit Maze")
+    (sweep,) = [lk for lk in counted_links(card) if lk.reach == "all"]
+    for board in (LIMITED, BRAWL, COMMANDER):
+        turn = 5 + board.timed_sweep_delay
+        expected = (
+            board.players("theirs")
+            * board.timed_sweep
+            * board.mean_on("theirs", turn)
+            * board.killable(2)
+        )
+        assert card_per_use(card, sweep, board, "theirs") == pytest.approx(expected)
+        assert impact(card, board, "theirs", accepts=removes)[0] == pytest.approx(
+            expected * reach_at(turn, board)
+        )
+
+
 def test_the_players_own_cast_triggers_are_timed_and_a_back_face_is_not():
     """Heroic's "whenever you cast a spell that targets ~" (Agent of the
     Fates) and mutate's "whenever this creature mutates" (CR 702.140d:

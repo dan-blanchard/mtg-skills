@@ -79,7 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
@@ -962,8 +962,9 @@ class DeathLink:
     every_mode_sweeps: bool = False
     #: Whether the card's face holding it is a modal spell (phase's card-root
     #: modes, CR 700.2: Seeker's Folly), and whether the card has
-    #: two faces (an omen, an adventure, a modal double-faced card): the timed
-    #: sweep's measured board is of neither (``impact._timed_sweep``).
+    #: two faces (an omen, an adventure, a modal double-faced card; a token
+    #: it makes is no face of it): the timed sweep's measured board is of
+    #: neither (``impact._timed_sweep``).
     modal: bool = False
     faces: bool = False
     #: Whether it is on the back face of a card that turns over by its own
@@ -5638,7 +5639,9 @@ def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
     front = str(card.get("name") or "").split(" // ")[0]
     back_faces = card.get("layout") in _TRANSFORMING_LAYOUTS
     trees = trees_for(dict(card))
-    faces = len(trees) > 1
+    # two faces of its own: a token the card makes has a tree of its own
+    # among ``trees`` (Lithobraking's Lander) and is no face of the card
+    faces = len(phase_face_names(str(card.get("oracle_id") or ""))) > 1
     out = []
     for tree in trees:
         # a modal spell: phase's card-root modes (CR 700.2), not a rider
