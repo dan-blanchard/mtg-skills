@@ -1519,7 +1519,7 @@ E24's `e24_measure.py`):
 | `timed_bite` / `timed_fight` | a fight or a bite no spell delivers: 1.0 (a plain kill) / 0.867 of a plain kill per castable game; with the level carried, save by the card's own enters trigger (no level) | L | L | `per_game_casts.py`, `per-game-casts.txt` (bite 0.993, fight 0.652 / 0.751 per game, measured on spells), CARRIED; E31's enters-fight class (5 cards, 0.813 of the level) failed its held-out test and keeps this | Dan, 2026-11-30; 2026-12-01 |
 | `arrival` (limited) | the share of seen copies cast in each round of own turn 1..21, by class (creature, other permanent, instant or sorcery, single-target creature removal spell, timed creature sweep; adventure spell faces tabled) and mana value 0..7+ | MEASURED (E29 v1.1, 25 sets, 246M seen copies; the removal and sweep rows E29 v1.2) | — | `e29_measure.py`, `e29_pool.py` → `e29-arrival.json`; `e29_board_tables.py` → `data/arrival.json` | Dan, 2026-11-30 / 12-01 |
 | `arrival` (Brawl, Commander) | the same, MODELLED from each board's reaches, cards seen and mana with limited's hold carried (the point of a band: no hold / limited's / twice; mana value 7+ limited's measured row) | — | STATED (modelled) | `e29_pool.py` `model_boards`, `e29_board_tables.py` | Dan, 2026-12-01 |
-| `stay_by_copy` | limited's COPIES of a creature or another permanent whose own cast stint is in play at the end of own turn s + k, among those cast on own turn s whose game reaches it, by class, mana value 0..7+ and s (cost-feature cards and Rooms left out; a mana value under 200,000 seen copies pooled toward 3: other 0 / 1 and 6 / 7; null under 200 copies reaching); mana creatures, rocks, planeswalkers, lands (`other_land`) and tokens keep theirs | MEASURED (E32's stay; 25 sets, 99.4M creature and 20.5M other seen copies, 3,844 and 1,233 card-sets) | — (their own stays) | `e32_stay_table.py` over the fact tables (`card_groups.e89d2565`) → `data/stay.json`, `e32-stay-table.txt` / `.json`; every cell the review's (`review-e32/out/alt.json`) to 1e-6 | Dan, 2026-12-01 |
+| `stay_by_copy` | limited's COPIES of a creature or another permanent whose own cast stint is in play at the end of own turn s + k, among those cast on own turn s whose game reaches it, by class, mana value 0..7+ and s (cost-feature cards and Rooms left out; a mana value under 200,000 seen copies pooled toward 3: other 0 / 1 and 6 / 7; null under 200 copies reaching); mana creatures, rocks and planeswalkers keep their curves; tokens and lands (`other_land`) keep E29's stay and, for lands, the other-permanent arrival (not a land's own) | MEASURED (E32's stay; 25 sets, 99.4M creature and 20.5M other seen copies, 3,844 and 1,233 card-sets); creature mana value 0 CARRIED from 1 (no copies) | — (their own stays) | `e32_stay_table.py` over the fact tables (`card_groups.e89d2565`) → `data/stay.json`, `e32-stay-table.txt` / `.json`; every cell the review's (`review-e32/out/alt.json`) to 1e-6 | Dan, 2026-12-01 |
 | `stay_by_cast_turn` | E29's stay by class (the card's id, pooled over mana value): since 2026-12-01 read only where `stay_by_copy` has no cell, for a token a card makes, and for a land read as another permanent | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1; Dan, 2026-12-01 |
 | `your_mana` (limited) | lands and mana permanents, E24's definition (start of turn N + 1) | MEASURED (E29 section D) | E24 | `data/arrival.json` `limited_mana` | E29 v1.1 |
 | `presence` | a narrowed timed kill of what a creature IS (colour, colour count, type, keyword, supertype, card type, an or of them, measured as the or): the share of games the opponent has a matching creature in play from the kill's cast on over any creature (87 tokens; 1 at 0, a card of the sets meeting it; Goblin-or-Orc, Reflection, Sliver, horsemanship absent from the 26 sets: main's share) | L, `1 - (1 - p)` | L, `1 - (1 - p)^3` (stated) | `m9_presence.py`, `m9-presence.txt`, `data/narrowing_presence.json` (every game, `strict_only`, E29-weighted) | Dan, 2026-12-01 ("Measured presence for identity kinds") |
@@ -1691,7 +1691,8 @@ feature cards and DSK's Rooms left out, as E32 left them; cast turn s the ceilin
 position; paired to its own cast stint by the fact tables' rule; the share whose stint is in play
 at the end of own turn s + k among those whose game reaches it, k = 0 to 20 - s. A mana value
 under 200,000 seen copies is pooled with its neighbour toward 3 (other 0 / 1 and 6 / 7; a
-creature of mana value 0 has no copies and takes mana value 1's row); a cell with under 200
+creature of mana value 0 has no copies and takes mana value 1's row: CARRIED, not measured); a
+cell with under 200
 copies reaching is null and falls back to today's reading, E29's stay by class, then the board's
 curve (the null cells hold at most 0.003 turns a seen copy; E29's cells are what the review's
 corrected composition fell back to). 99.4 million creature and 20.5 million other seen copies,
@@ -1706,12 +1707,17 @@ against E29's, the share still in play k turns after the cast, pooled over cast 
 
 **Where it is read** (`impact._still_out`, the one reader): a creature or another permanent of a
 mana value, by the same mana value the arrival row is read at (`turn_weights`,
-`arrival_profiles`, the use-rate loop of `use_turns`, `leave_turns`; so an activated ability
-read from `max(mana value, ability mana)` reads both there, the known quirk E32 named). A token
-the card makes (`turn_weights` / `leave_turns`' `token`: `mana_impact._lasting` and a made
+`arrival_profiles`, the use-rate loop of `use_turns`, `leave_turns`). That value is `start`, the
+later of the card's mana value and its ability's mana (and the mana number's `hosted` / `delay`),
+not the copy's own mana value, so a cheap creature with a costly ability reads a bigger
+creature's stay, 6 to 11% short: Nin, the Pain Artist 0.5230 before, 0.4472 now, 0.5405 with its
+own mana value; Plaguebearer 0.3623, 0.3415, 0.3663. Keyed by the copy's own mana value, 17 card
+numbers of 32,573 cards would change (`impact/review-stay/rs_keyed.py`); an X card read on its X
+(Orochi Hatchery) is arguably right as it is. Which key is the owner's decision (the backlog). A
+token the card makes (`turn_weights` / `leave_turns`' `token`: `mana_impact._lasting` and a made
 token's own death) keeps E29's stay. A land is read as another permanent (`stays_as`'s
-`other_land`: the other-permanent arrival row and E29's stay, as before), since the table's
-population has no lands.
+`other_land`): its numbers are identical to before, but "as before" is the other-permanent
+arrival row and E29's other stay, not a land's own; the table's population has no lands.
 
 **What it reads.** `turns_out` on limited per seen copy, through what real cards are read as,
 against E32's measured turns in play (cost-feature cards out): creatures of mana value 1 to 7
@@ -1721,9 +1727,46 @@ copies), 2, 3, 4, 5: 3.005 / 3.112 / 2.880 / 2.233 / 1.774 against 2.993 / 3.104
 1.760 (+0.3% to +0.9%); 6 / 7 1.433 against 1.402 (+2.2%, known when ruled). The review's cards
 through the public entries on limited: Prodigal Pyromancer's removal number 0.2626 to 0.2457
 (-6.4%), Kumano, Master Yamabushi's 0.1617 to 0.1410 (-12.8%); Llanowar Elves' `mana_made`
-2.945 and Mind Stone's 3.779, unchanged. The standing check a2 now holds the tuner's limited
-`turns_out` to E32's measured figures within 2% (it was E29 section F against E29's own tables,
-within 8%).
+2.945 and Mind Stone's 3.779, unchanged. These matches are CONSISTENCY, not evidence: the table
+is J / R over the very copies E32 counts, so arrival x reach x stay recovers E32's figure save
+where the tuner's arrival and reach differ, and cannot show a wrong stay (`drafts/review-stay.md`
+finding 4). The standing check a2 says so (CONSISTENCY, within 2%; it was E29 section F against
+E29's own tables, within 8%). The held-out version is a2h (review-e32's B3): for each set, the
+stay fitted on the other sets composed with that set's own arrival and reach, against that set's
+measured turns in play; median of measured over composed in [0.95, 1.05] and no more than 19 of
+25 sets on one side, bands fixed 2026-12-01. Creatures of mana value 1 to 7 pass (medians 0.951
+to 1.007; 11 to 15 of 24 or 25 sets below 1); other permanents 0 / 1, 2, 4 and 6 / 7 pass (1.012
+to 1.049); other permanents of mana value 3 and 5 FAIL on the median (1.067 and 1.064; above 1
+in 14 of 25 and 14 of 24 sets, ranges 0.737 to 1.206 and 0.632 to 1.425). Held out, the stay of
+those two cells reads short.
+
+Main's stay held out the same way (`drafts/stay-table/a2h_compare.py`, output `a2h-compare.txt`:
+main e89d2565's own `_still_out`, E29's stay, against the stay per copy fitted on the other sets;
+the same per-set arrival and reach, sets and bands). Each cell: the median of measured over
+composed, the sets above / below 1, and the verdict:
+
+| class and mana value | OLD (main) | NEW (per copy) |
+|---|---|---|
+| creature 1 | 0.993, 10 / 15, PASS | 0.995, 10 / 15, PASS |
+| creature 2 | 0.994, 12 / 13, PASS | 1.007, 13 / 12, PASS |
+| creature 3 | 0.953, 7 / 18, PASS | 0.995, 11 / 14, PASS |
+| creature 4 | 0.948, 4 / 21, FAIL | 1.006, 14 / 11, PASS |
+| creature 5 | 0.911, 1 / 24, FAIL | 0.997, 12 / 13, PASS |
+| creature 6 | 0.927, 4 / 21, FAIL | 0.993, 11 / 14, PASS |
+| creature 7 | 0.900, 6 / 18, FAIL | 0.951, 9 / 15, PASS |
+| other 0 / 1 | 0.852, 10 / 15, FAIL | 1.020, 14 / 11, PASS |
+| other 2 | 0.983, 11 / 14, PASS | 1.012, 13 / 12, PASS |
+| other 3 | 1.099, 17 / 8, FAIL | 1.067, 14 / 11, FAIL |
+| other 4 | 1.056, 14 / 11, FAIL | 1.018, 14 / 11, PASS |
+| other 5 | 0.981, 10 / 14, PASS | 1.064, 14 / 10, FAIL |
+| other 6 / 7 | 1.040, 9 / 7, PASS | 1.049, 9 / 7, PASS |
+
+Main's stay fails 7 of the 13 cells held out, the stay per copy 2, and the new one is nearer 1 in
+11. It is worse held out for other permanents of mana value 5 (1.064 against main's 0.981) and
+still fails at mana value 3 (1.067; main 1.099). With Auras left out of both the fit and the test
+(18.9% of other 3's seen copies, 13.1% of other 5's), other 5 passes (new 1.049, main 1.016) and
+other 3 does not (new 1.071, main 1.128): the mix of kinds explains part, and something else
+remains unexplained at mana value 3. The standing checks carry both as known failures.
 
 **How much moved** (every Commander-legal card with a removal, body or mana link, 10,146, before
 and after, at full precision: `drafts/stay-table/stay_dump.py`, `stay_compare.py`,
@@ -1735,18 +1778,45 @@ removal numbers moved on 593 of 4,938 cards, bodies on 1,200 of 2,676, mana on 1
 group, the mean ratio after over before of a repeatable best link: creatures of mana value 1 to 7,
 removal 1.003 / 0.983 / 0.946 / 0.920 / 0.891 / 0.921 / 0.927, bodies 1.002 / 0.987 / 0.951 /
 0.929 / 0.904 / 0.929 / 0.939; other permanents, removal 0.932 / 0.980 / 1.030 / 1.029 / 0.935 /
-0.985 / 0.966, bodies 0.829 / 0.968 / 1.032 / 1.032 / 0.904 / 0.982 / 0.996. A creature's
-one-shot moves only by its own leaving (`leave_turns`: a dies trigger) or the cap on the
-creatures ever there over its turns out: by group 0.9985 to 1.0001 (removal) and 0.997 to 1.003
-(mana). The 1,297 card-numbers more
-than 0.01 from their group's mean each have a reason in `stay-compare.txt`: the class and mana
-value's turns out from the cast (444) or from the turn after, summoning sickness or a passed step
-(281), read at a higher mana value (`start`, 70), unchanged (259: counted once, capped, a mana
-creature or rock on its own curve), a one-shot's own leaving or cap (27), and the use rate by turn
-of an activated ability or a cap on a static or trigger (216). Rows on limited: nine cards leave
-the removal row as their number falls below the line (Akoum Hellkite, Fallen Ferromancer,
+0.985 / 0.966, bodies 0.829 / 0.968 / 1.032 / 1.032 / 0.904 / 0.982 / 0.996. Groups whose best
+link is a one-shot move by 0.9985 to 1.0001 (removal) and 0.997 to 1.003 (mana): a card's number
+adds up all its links, so a card with a one-shot best link moves mostly through another,
+repeatable link (Aerial Extortionist's enters link is unchanged at 0.66779 while its
+combat-damage link went 0.48713 to 0.44566; Electric Seaweed and Knight of the Mists likewise:
+the review's `rs_probe.py`), and a one-shot link itself moves only when it waits on the card's
+own leaving (`leave_turns`). The 1,297 card-numbers more than 0.01 from their group's mean each
+have a reason in `stay-compare.txt`, tested by running the code (`drafts/stay-table/
+stay_reasons.py`: the link values before and after, the stay re-keyed by the card's own mana
+value, the per-use and per-mana-use values by turn; the earlier reasons were pattern guesses,
+28 of 100 sampled false, among them "read at a higher mana value" and the inverted "more / less
+than its class"): the class and mana value's turns out from the cast, to
+0.0005 (371), or from the turn after, summoning sickness or a passed step (134); an activated
+ability at the measured use rate by the mana left each turn (298); each removal use read on its
+turn's measured creature counts (79); each mana use worth what it gives from its turn on (50); a
+trigger at an event's rate by turn (25); its links added up, a moved link with unmoved ones (20);
+a one-shot on the card's own leaving (19); the stay keyed by `start` (15 of the 17); unchanged
+(259: no link moved, its mana links on their own curves, 181; no link reads its own stay, 78);
+not explained (27: 22 removal numbers, most of them effects that lower toughness, such as Elesh
+Norn, Grand Cenobite and Kaervek, the Spiteful; 4 mana; 1 bodies). Rows on limited: nine cards
+leave the removal row as their number falls below the line (Akoum Hellkite, Fallen Ferromancer,
 Flowstone Overseer, Kumano, Master Yamabushi, Rathi Assassin, Spitting Hydra, Subterranean
 Spirit, Suncrusher, Super-Skrull); none joins it, and the wipe row is unchanged.
+
+**What it leaves** (`drafts/review-stay.md`, backlog rows). (1) "Other permanent" is one stay row
+over kinds whose stays differ about twofold: per-copy stay at k = 3, FDN mana value 0 / 1, Auras
+0.452 against Equipment 0.958 and enchantments 0.938; BLB's Food-like artifacts 0.242 (mana
+value 0 / 1), its artifacts 0.323 against Equipment 0.944 (2). A non-creature card moves with its
+row's mix, not with what it is: Wild Growth and Utopia Sprawl's mana -16% (3.583 to 3.006),
+Hermetic Study -3.4%, Goblin Bombardment -3.0%, Rod of Ruin +3.7%, Sword of Fire and Ice +3.5%;
+neither the old row nor the new one is right for a kind that stays. A stay by kind needs its own
+plan. (2) The stay is keyed by `start`, not the copy's own mana value (above): 17 card numbers,
+an owner decision. (3) Lands still read the other-permanent arrival and E29's stay. (4) A
+creature of mana value 0 reads mana value 1's row, carried. (5) Two early-cast cells are
+implausible, at about 4e-5 of an arrival: creature mana value 2 cast on own turn 1 (0.12 in
+play at k = 0) and 3 on own turn 1 (0.028, 463 copies). (6) Tokens keep E29's id-presence stay.
+(7) Possible, unchecked: back-face ids hold user stints (SIR 93,141, MOM 848,590), so a
+transforming double-faced card may end its front copy's stint when it transforms
+(`17lands-tidy/TRAPS.md`; shared by E32 and E29).
 
 ## Consequences
 

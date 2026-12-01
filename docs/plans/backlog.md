@@ -50,12 +50,33 @@ phase-rs issue.
   to 2 read right only because two errors offset). (c) *Rooms*: the tuner reads a Room at its
   printed value, both doors summed (`printed_value` = `cmc`), though each door is cast for its
   own cost; E32 and the stay table leave DSK's 23 Rooms out (at their printed value they would
-  read 3.2 to 4.5 turns, in cells measured at 1.40 to 1.76). (d) *An Aura on a land* (Wild
-  Growth, Utopia Sprawl) reads the other-permanent stay of its mana value, whose copies are
-  mostly Auras on creatures (other 0 / 1: Unable to Scream, Dead Weight): its mana number fell
-  16% with the slice, though it stays as long as its land. (e) *Tokens* still read E29's stay
-  by class (the id, pooled over mana value), the fault the slice fixed for cards: a token's
-  stay per copy needs its own measurement (tokens of one kind share an id in the fact tables).
+  read 3.2 to 4.5 turns, in cells measured at 1.40 to 1.76). (d) *"Other permanent" is one stay
+  row over kinds that stay about twofold differently* (`drafts/review-stay.md` finding 2,
+  `impact/review-stay/rs_kinds.py`): per-copy stay at k = 3, FDN mana value 0 / 1, Auras 0.452
+  against Equipment 0.958 and enchantments 0.938; BLB's Food-like artifacts 0.242; other 0 / 1 is
+  33% Auras, 29% artifacts, 24% Equipment. A non-creature card moves with its row's mix, not with
+  what it is: Wild Growth and Utopia Sprawl's mana -16% (an Aura on a land stays as long as its
+  land), Hermetic Study -3.4%, Goblin Bombardment -3.0%, Rod of Ruin +3.7%, Sword of Fire and Ice
+  +3.5%; neither the old row nor the new one is right for a kind that stays. Held out (standing
+  check a2h; `drafts/stay-table/a2h_compare.py`, `a2h-compare.txt`), the stay per copy fails
+  other mana value 3 (median measured / composed 1.067; main's stay 1.099, also FAIL) and 5 (1.064,
+  where main's passed at 0.981): with Auras left out of the fit and the test, 5 passes (1.049) and 3
+  does not (1.071), so the kind mix explains part and something else remains at 3. Both are the
+  standing checks' known failures, owned by this row. A stay by kind of non-creature permanent
+  needs its own plan. (e) *Tokens* still read E29's stay by class (the id,
+  pooled over mana value), the fault the slice fixed for cards: a token's stay per copy needs its
+  own measurement (tokens of one kind share an id in the fact tables). (f) *The stay is keyed by
+  `start`*, the later of the card's mana value and its ability's mana (and the mana number's
+  `hosted` / `delay`), not the copy's own mana value, so a cheap creature with a costly ability
+  reads a bigger creature's stay, 6 to 11% short: Nin, the Pain Artist 0.4472 where its own mana
+  value gives 0.5405 (0.5230 before the slice), Plaguebearer 0.3415 against 0.3663; 17 card
+  numbers (`review-stay/rs_keyed.py`); an X card read on its X (Orochi Hatchery) is arguably
+  right. Dan's decision; nothing changed until then. (g) *Lands* in the removal and bodies numbers
+  (`stays_as`'s `other_land`) read the other-permanent arrival row and E29's other stay, not a
+  land's own. (h) *A creature of mana value 0* reads mana value 1's row, carried (no copies in the
+  table's population). (i) *Two early-cast cells are implausible*, at about 4e-5 of an arrival:
+  creature mana value 2 cast on own turn 1 (0.12 in play at k = 0) and 3 on own turn 1 (0.028,
+  463 copies).
 - **What the kill-level slice's review left** (2026-12-01,
   `~/mtg/tuner-work/cause-graph/drafts/review-kill-level.md`, "Verification of the fix"; none
   blocked the merge). (a) A removal PERMANENT reads the "other permanent" arrival row, which
