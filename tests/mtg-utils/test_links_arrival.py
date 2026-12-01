@@ -1,8 +1,9 @@
 """When a card comes out (E29 v1.1, Dan's ruling of 2026-11-30: arrival for all
 three numbers), checked against the Board: the use rate against E28's measured
-turns with a use per turn out (check a), a plain kill per seen copy against
-E29's measured removals (check b), and turns out per seen copy against E29
-section F (check c). The measured targets are E28's and E29's figures
+turns with a use per turn out (check a) and a plain kill per seen copy against
+E29's measured removals (check b); turns out per seen copy, once checked
+against E29 section F here (check c), are checked against E32's measured turns
+in play in ``test_links_stay.py``. The measured targets are E28's and E29's figures
 (``~/mtg/tuner-work/cause-graph/impact/e28-use-grid.txt``,
 ``e29-arrival.txt``); E28's cards behind its per-turn-out figures are
 ``tests/fixtures/e28_mv_weights.json`` (``e28_mv_weights.py``)."""
@@ -22,7 +23,6 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     counted_links,
     link_impact,
-    turns_out,
 )
 from mtg_utils.testkit import test_card
 
@@ -42,7 +42,7 @@ def implied_use_share(board, weights):
             for turn, reach in enumerate(board.reaches):
                 if turn < cast:
                     continue
-                weight = share * reach * _still_out(board, stays, turn - cast, cast)
+                weight = share * reach * _still_out(board, stays, turn - cast, cast, mv)
                 left = board.on_turn(board.your_mana, turn) - cost
                 left -= mv if turn == cast else 0
                 total += weight
@@ -108,28 +108,6 @@ def test_check_b_a_plain_kill_reads_e29s_removals_per_seen_copy():
     assert 0.90 <= pooled / 0.722 <= 1.11
     for mv, (target, _n) in E29_PLAIN_KILL.items():
         assert read[mv] / level == pytest.approx(target, abs=0.13), mv
-
-
-#: E29 v1.1 section F (iii): own turns out per seen copy, the measured
-#: arrival with the stay by cast turn.
-E29_TURNS_OUT = {
-    "creature": (3.174, 2.862, 2.392, 2.067, 1.790, 1.403),
-    "other": (3.598, 3.201, 2.816, 2.194, 1.977, 1.499),
-}
-
-
-def test_check_c_turns_out_per_seen_copy_are_e29s():
-    from mtg_utils._analysis.links.impact import stays_as
-
-    # what real cards are read as: a creature, an artifact
-    assert stays_as(test_card("Grizzly Bears")) == "creature"
-    assert stays_as(test_card("Mind Stone")) == "other"
-    for stays, targets in E29_TURNS_OUT.items():
-        for mv, target in enumerate(targets, start=1):
-            assert turns_out(mv, LIMITED, stays) == pytest.approx(target, rel=0.08), (
-                stays,
-                mv,
-            )
 
 
 def test_an_adventure_spell_face_takes_its_own_arrival():

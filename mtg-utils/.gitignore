@@ -9,3 +9,4 @@ build/
 .cache/
 !src/mtg_utils/data/narrowing_presence.json
 !src/mtg_utils/data/arrival.json
+!src/mtg_utils/data/stay.json

@@ -439,7 +439,7 @@ def on_curve(board: Board) -> Board:
     and the board's own stays (:data:`ON_CURVE`): how a commander comes out
     (it is not drawn: available from the turn its cost allows, with its own
     stay), and the reading the mechanics tests pin."""
-    return replace(board, arrival=ON_CURVE, stay_by_cast_turn=())
+    return replace(board, arrival=ON_CURVE, stay_by_copy=(), stay_by_cast_turn=())
 
 
 #: The classes E29 tables (``Arrival.rows``), by what the card is while out
@@ -469,7 +469,7 @@ def arrival_class(stays: str) -> str:
         return "sweep"
     if stays in ("creature", "mana_creature"):
         return "creature"
-    if stays in ("other", "rock", "planeswalker"):
+    if stays in ("other", "other_land", "rock", "planeswalker"):
         return "other permanent"
     if stays in ("", "spell"):
         return "instant or sorcery"
@@ -499,20 +499,41 @@ def _arrival_of(board: str, name: str) -> Arrival:
     )
 
 
-def _stays_by_cast_turn() -> tuple[
-    tuple[str, tuple[tuple[float | None, ...], ...]], ...
-]:
-    table = _ARRIVAL_DATA.get("stay_by_cast_turn") or {}
+#: A stay by cast turn: a key to, by own cast turn from 1, the share still in
+#: play k = 0, 1, ... own turns later (``None`` where too few were measured).
+StayTable = tuple[tuple[str, tuple[tuple[float | None, ...], ...]], ...]
+
+
+def _by_cast_turn(table: dict) -> StayTable:
     return tuple(
         (
-            cls,
+            key,
             tuple(
                 tuple(None if v is None else float(v) for v in by_turn[str(t)])
                 for t in sorted(int(x) for x in by_turn)
             ),
         )
-        for cls, by_turn in sorted(table.items())
+        for key, by_turn in sorted(table.items())
     )
+
+
+def _stays_by_cast_turn() -> StayTable:
+    """E29's id-presence stay by class (``data/arrival.json``)."""
+    return _by_cast_turn(_ARRIVAL_DATA.get("stay_by_cast_turn") or {})
+
+
+def _stays_by_copy() -> StayTable:
+    """Limited's stay per copy by class and mana value (``data/stay.json``,
+    written by ``~/mtg/tuner-work/cause-graph/impact/e32_stay_table.py``)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/stay.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return _by_cast_turn(data.get("stay_by_copy") or {})
 
 
 ON_CURVE = Arrival()
@@ -738,13 +759,30 @@ class Board:
     #: (E29 v1.1), Brawl's and Commander's modelled ones (limited's hold
     #: carried, stated; ``data/arrival.json``). On curve where none is set.
     arrival: Arrival = ON_CURVE
+    #: Limited's share of the COPIES of a creature (``creature|mv``) or of
+    #: another permanent (``other|mv``), mana value 0..7 (7 for seven or
+    #: more), cast on own turn t whose own cast stint is still in play at the
+    #: end of own turn t + k, among those whose game reaches it: index t - 1,
+    #: then k 0..20 - t (Dan's ruling of 2026-12-01 on E32 and its review:
+    #: ``data/stay.json``, written by ``~/mtg/tuner-work/cause-graph/impact/
+    #: e32_stay_table.py``, output ``e32-stay-table.txt``; 25 sets, 99.4
+    #: million creature and 20.5 million other seen copies, cost-feature
+    #: cards and Rooms left out; a mana value under 200,000 seen copies
+    #: pooled with its neighbour toward 3: other 0 / 1 and 6 / 7; ``None``
+    #: under 200 copies reaching, where :attr:`stay_by_cast_turn` and then the
+    #: board's own curve stand). Read by the card's mana value
+    #: (:func:`_still_out`). Empty on a board with no such measure.
+    stay_by_copy: StayTable = ()
     #: Limited's share of creatures (``creature``) and other permanents
-    #: (``other``) still in play k own turns after a cast on own turn t (E29
+    #: (``other``) still in play k own turns after a cast on own turn t, the
+    #: card's ID counted, not the copy, and pooled over mana value (E29
     #: v1.1, ``after_arrival.stay_by_cast_turn``: index t - 1, then k 0..12;
-    #: ``None`` under 200 casts, where the board's own curve stands). Empty
-    #: on a board with no such measure: its own curves (:func:`_still_out`).
+    #: ``None`` under 200 casts, where the board's own curve stands). Since
+    #: 2026-12-01 read only where :attr:`stay_by_copy` has no cell, and for a
+    #: token (its stay is not per seen copy: tokens keep theirs). Empty on a
+    #: board with no such measure: its own curves (:func:`_still_out`).
     #: Rocks, mana creatures, lands and planeswalkers keep their own curves.
-    stay_by_cast_turn: tuple[tuple[str, tuple[tuple[float | None, ...], ...]], ...] = ()
+    stay_by_cast_turn: StayTable = ()
     #: Measured (``m9_presence.py``, ``m9-presence.txt``; the 26 sets'
     #: tidy tables, every game, ``strict_only``): for a narrowing about what
     #: a creature IS, the share of games in which the opponent has a matching
@@ -1745,8 +1783,11 @@ _COMMANDER_SURVIVES_CREATURE = _at_a_steady_rate(0.25)
 LIMITED = Board(
     name="limited",
     # E29 v1.1 (``data/arrival.json``): measured arrival, the stay by cast
-    # turn, and the mana by turn with mana permanents in E24's definition
+    # turn, and the mana by turn with mana permanents in E24's definition;
+    # the stay per copy by mana value (``data/stay.json``, Dan's ruling of
+    # 2026-12-01), E29's stay behind it
     arrival=_arrival_of("limited", "measured (E29 v1.1)"),
+    stay_by_copy=_stays_by_copy(),
     stay_by_cast_turn=_stays_by_cast_turn(),
     your_mana=tuple(_ARRIVAL_DATA.get("limited_mana") or _YOUR_LANDS),
     # The phantom last turn dropped (Dan's decision, 2026-11-30;
@@ -2667,6 +2708,7 @@ def cast_by(mana_value: float, board: Board, stays: Stays | None = None) -> floa
 Stays = Literal[
     "creature",
     "other",
+    "other_land",
     "spell",
     "removal_spell",
     "sweep_spell",
@@ -2695,25 +2737,54 @@ def stays_as(card: dict) -> Stays:
     # seventh review: it read the other-permanent row)
     if "Instant" in types or "Sorcery" in types:
         return "spell"
+    if "Land" in types:
+        # a land is read as another permanent, but it is not in the stay per
+        # copy's population (lands keep theirs: Dan's ruling of 2026-12-01)
+        return "other_land"
     return "other"
 
 
-def _still_out(board: Board, stays: Stays, later: int, cast: int = 0) -> float:
+def _cast_turn_cell(table: StayTable, key: str, later: int, cast: int) -> float | None:
+    """A stay table's share for ``key`` cast on own turn ``cast``, ``later``
+    turns on; ``None`` where the table has no such cell."""
+    by_cast = dict(table).get(key)
+    if by_cast and 1 <= cast <= len(by_cast) and 0 <= later < len(by_cast[cast - 1]):
+        return by_cast[cast - 1][later]
+    return None
+
+
+def _still_out(
+    board: Board,
+    stays: Stays,
+    later: int,
+    cast: int = 0,
+    mana_value: float | None = None,
+) -> float:
     """The share of permanents of that kind still in play ``later`` of your
-    turns after the cast (``Board.survives_creature`` / ``survives_other``,
-    and for the mana number's links ``survives_rock`` /
-    ``survives_mana_creature`` / ``survives_land``);
-    past the measured table, falling by the table's last step each turn."""
+    turns after the cast on own turn ``cast``: for a creature or another
+    permanent of ``mana_value``, the share of such copies still in play by
+    class, mana value and cast turn (``Board.stay_by_copy``); without a mana
+    value (a token), for a land read as another permanent, or where that has
+    no cell, E29's stay by class and cast turn (``Board.stay_by_cast_turn``);
+    else the board's own curve (``Board.survives_creature`` /
+    ``survives_other``, and for the mana number's links ``survives_rock`` /
+    ``survives_mana_creature`` / ``survives_land``), past it falling by its
+    last step each turn."""
     if not stays or stays == "adventure":
         return 1.0
     if stays in ("removal_spell", "sweep_spell"):
         stays = "spell"
-    by_cast = dict(board.stay_by_cast_turn).get(
-        {"creature": "creature", "other": "other"}.get(stays, "")
-    )
-    if by_cast and 1 <= cast <= len(by_cast) and 0 <= later < len(by_cast[cast - 1]):
+    if stays == "other_land":
+        stays, mana_value = "other", None
+    if stays in ("creature", "other"):
+        if mana_value is not None:
+            # the copy, by its mana value (Dan's ruling of 2026-12-01)
+            mv = min(7, max(0, math.ceil(mana_value)))
+            measured = _cast_turn_cell(board.stay_by_copy, f"{stays}|{mv}", later, cast)
+            if measured is not None:
+                return measured
         # the share still in play by the turn it was cast on (E29 v1.1)
-        measured = by_cast[cast - 1][later]
+        measured = _cast_turn_cell(board.stay_by_cast_turn, stays, later, cast)
         if measured is not None:
             return measured
     table = {
@@ -2730,21 +2801,32 @@ def _still_out(board: Board, stays: Stays, later: int, cast: int = 0) -> float:
 
 
 def turn_weights(
-    mana_value: float, board: Board, stays: Stays = "", wait: int = 0
+    mana_value: float,
+    board: Board,
+    stays: Stays = "",
+    wait: int = 0,
+    *,
+    token: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """Each of your turns a card of ``mana_value`` is out, from the one it can
     first be cast (and ``wait`` turns more: a creature's {T} ability waits out
     summoning sickness, CR 302.6), with its weight: the share of games that
     reach it and, where ``stays`` says what the card is, the share of such
     permanents still in play that many turns after the cast (E19: a creature
-    is gone half the time within three turns). :func:`turns_out` is their
-    sum; a resource that lasts counts each from the turn it arrives."""
+    is gone half the time within three turns; on limited by its mana value
+    and cast turn, :func:`_still_out`; a ``token`` made on that turn keeps
+    the stay by class alone). :func:`turns_out` is their sum; a resource
+    that lasts counts each from the turn it arrives."""
     arrivals = board.arrival.turns(mana_value, board.reaches, arrival_class(stays))
+    by_value = None if token else mana_value
     if len(arrivals) == 1:
         ((cast, share),) = arrivals
         first = cast + max(0, wait)
         return tuple(
-            (turn, share * reach * _still_out(board, stays, turn - cast, cast))
+            (
+                turn,
+                share * reach * _still_out(board, stays, turn - cast, cast, by_value),
+            )
             for turn, reach in enumerate(board.reaches)
             if turn >= first
         )
@@ -2753,7 +2835,7 @@ def turn_weights(
         for turn, reach in enumerate(board.reaches):
             if turn >= cast + max(0, wait):
                 out[turn] = out.get(turn, 0.0) + share * reach * _still_out(
-                    board, stays, turn - cast, cast
+                    board, stays, turn - cast, cast, by_value
                 )
     return tuple(sorted(out.items()))
 
@@ -2773,7 +2855,12 @@ def arrival_profiles(
             (
                 cast,
                 tuple(
-                    (turn, share * reach * _still_out(board, stays, turn - cast, cast))
+                    (
+                        turn,
+                        share
+                        * reach
+                        * _still_out(board, stays, turn - cast, cast, mana_value),
+                    )
                     for turn, reach in enumerate(board.reaches)
                     if turn >= cast + max(0, wait)
                 ),
@@ -2941,7 +3028,11 @@ def use_turns(
             for turn, reach in enumerate(board.reaches):
                 if turn < cast + max(0, wait):
                     continue
-                weight = share * reach * _still_out(board, stays, turn - cast, cast)
+                weight = (
+                    share
+                    * reach
+                    * _still_out(board, stays, turn - cast, cast, mana_value)
+                )
                 # E28's mana left: the turn's mana less the cost, and on the
                 # turn the card arrives its own mana value too (E28 v5.1's
                 # definition, mirrored on each arrival turn)
@@ -3085,25 +3176,27 @@ def paced(
 
 
 def leave_turns(
-    mana_value: float, board: Board, stays: Stays
+    mana_value: float, board: Board, stays: Stays, *, token: bool = False
 ) -> tuple[tuple[int, float], ...]:
     """For a permanent of ``mana_value`` cast on the first turn it can be,
     the share of games in which it leaves play on each of your later turns:
     the games that reach the turn times the share of such permanents gone by
     its end that were there at the end of the turn before (the measured
-    survival curves, ``Board.survives_creature`` / ``survives_other``). What a
-    trigger on the card's own death waits for (``links.mana_impact``); leaving
-    is taken as dying (stated: the curves count an exile or a bounce too)."""
+    stays, :func:`_still_out`; a ``token`` the card makes keeps the stay by
+    class alone). What a trigger on the card's own death waits for
+    (``links.mana_impact``); leaving is taken as dying (stated: the stays
+    count an exile or a bounce too)."""
     if not stays:
         return ()
+    by_value = None if token else mana_value
     out: dict[int, float] = {}
     for cast, share in board.arrival.turns(
         mana_value, board.reaches, arrival_class(stays)
     ):
         for turn in range(cast + 1, len(board.reaches)):
             later = turn - cast
-            gone = _still_out(board, stays, later - 1, cast) - _still_out(
-                board, stays, later, cast
+            gone = _still_out(board, stays, later - 1, cast, by_value) - _still_out(
+                board, stays, later, cast, by_value
             )
             if gone > 0 and board.reaches[turn] > 0:
                 out[turn] = out.get(turn, 0.0) + share * board.reaches[turn] * gone

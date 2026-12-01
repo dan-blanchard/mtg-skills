@@ -239,7 +239,9 @@ def uses(
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated)
         token = link.delivery.startswith("granted:")
-        return leave_turns(mana_value, board, "creature" if token else stays)
+        return leave_turns(
+            mana_value, board, "creature" if token else stays, token=token
+        )
     repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")
@@ -300,11 +302,12 @@ def _lasting(
     enters tapped), that something put onto the battlefield on ``turn`` is
     there to be tapped, in the games that reach ``turn``: each later turn by
     the share of those games that reach it and, for a token, the share of
-    permanents still in play (``Board.survives_other``); with ``turns``, no
-    more than that many of them."""
+    permanents still in play by class (``impact.turn_weights``' ``token``:
+    not the per-copy stay, which is a seen card's); with ``turns``, no more
+    than that many of them."""
     if turn >= len(board.reaches) or board.reaches[turn] <= 0:
         return 0.0
-    weights = turn_weights(turn, board, stays, wait=wait)
+    weights = turn_weights(turn, board, stays, wait=wait, token=True)
     if turns is not None:
         weights = weights[:turns]
     return sum(weight for _, weight in weights) / board.reaches[turn]

@@ -38,6 +38,24 @@ phase-rs issue.
   text file. Two things worth revisiting only if they start to hurt: card search as a query
   over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
   speed), and the signals index as a table.
+- **What the stay-per-copy slice left** (2026-12-01, ADR-0070's amendment "the stay per copy";
+  E32's review, `~/mtg/tuner-work/cause-graph/drafts/review-e32.md` finding 3 and section E;
+  every figure own turns in play per seen copy on limited). (a) *Mana creatures' curve*
+  (`survives_mana_creature`, `rock_stay.py`) was measured on 27 mostly cheap cards over six sets
+  and is applied at every mana value: one-mana mana creatures (Llanowar Elves, Gene Pollinator)
+  read 12% short in play (3.847 against 4.380 measured) and 18% short at the start of a turn,
+  the mana a dork gives (2.945 against 3.587), while four-mana ones read long (2.645 against
+  1.841). (b) *Rocks' arrival row*: a rock reads the other-permanent row, but rocks are cast
+  more: at mana value 3 by 0.825 of seen copies against the row's 0.686 (rocks of mana value 0
+  to 2 read right only because two errors offset). (c) *Rooms*: the tuner reads a Room at its
+  printed value, both doors summed (`printed_value` = `cmc`), though each door is cast for its
+  own cost; E32 and the stay table leave DSK's 23 Rooms out (at their printed value they would
+  read 3.2 to 4.5 turns, in cells measured at 1.40 to 1.76). (d) *An Aura on a land* (Wild
+  Growth, Utopia Sprawl) reads the other-permanent stay of its mana value, whose copies are
+  mostly Auras on creatures (other 0 / 1: Unable to Scream, Dead Weight): its mana number fell
+  16% with the slice, though it stays as long as its land. (e) *Tokens* still read E29's stay
+  by class (the id, pooled over mana value), the fault the slice fixed for cards: a token's
+  stay per copy needs its own measurement (tokens of one kind share an id in the fact tables).
 - **What the kill-level slice's review left** (2026-12-01,
   `~/mtg/tuner-work/cause-graph/drafts/review-kill-level.md`, "Verification of the fix"; none
   blocked the merge). (a) A removal PERMANENT reads the "other permanent" arrival row, which

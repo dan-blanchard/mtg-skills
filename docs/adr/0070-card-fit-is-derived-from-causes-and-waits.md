@@ -1519,7 +1519,8 @@ E24's `e24_measure.py`):
 | `timed_bite` / `timed_fight` | a fight or a bite no spell delivers: 1.0 (a plain kill) / 0.867 of a plain kill per castable game; with the level carried, save by the card's own enters trigger (no level) | L | L | `per_game_casts.py`, `per-game-casts.txt` (bite 0.993, fight 0.652 / 0.751 per game, measured on spells), CARRIED; E31's enters-fight class (5 cards, 0.813 of the level) failed its held-out test and keeps this | Dan, 2026-11-30; 2026-12-01 |
 | `arrival` (limited) | the share of seen copies cast in each round of own turn 1..21, by class (creature, other permanent, instant or sorcery, single-target creature removal spell, timed creature sweep; adventure spell faces tabled) and mana value 0..7+ | MEASURED (E29 v1.1, 25 sets, 246M seen copies; the removal and sweep rows E29 v1.2) | — | `e29_measure.py`, `e29_pool.py` → `e29-arrival.json`; `e29_board_tables.py` → `data/arrival.json` | Dan, 2026-11-30 / 12-01 |
 | `arrival` (Brawl, Commander) | the same, MODELLED from each board's reaches, cards seen and mana with limited's hold carried (the point of a band: no hold / limited's / twice; mana value 7+ limited's measured row) | — | STATED (modelled) | `e29_pool.py` `model_boards`, `e29_board_tables.py` | Dan, 2026-12-01 |
-| `stay_by_cast_turn` | limited's creatures and other permanents still in play k turns after a cast on own turn t (rocks, mana creatures, lands, planeswalkers keep their own curves; Brawl and Commander their own stays) | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1 |
+| `stay_by_copy` | limited's COPIES of a creature or another permanent whose own cast stint is in play at the end of own turn s + k, among those cast on own turn s whose game reaches it, by class, mana value 0..7+ and s (cost-feature cards and Rooms left out; a mana value under 200,000 seen copies pooled toward 3: other 0 / 1 and 6 / 7; null under 200 copies reaching); mana creatures, rocks, planeswalkers, lands (`other_land`) and tokens keep theirs | MEASURED (E32's stay; 25 sets, 99.4M creature and 20.5M other seen copies, 3,844 and 1,233 card-sets) | — (their own stays) | `e32_stay_table.py` over the fact tables (`card_groups.e89d2565`) → `data/stay.json`, `e32-stay-table.txt` / `.json`; every cell the review's (`review-e32/out/alt.json`) to 1e-6 | Dan, 2026-12-01 |
+| `stay_by_cast_turn` | E29's stay by class (the card's id, pooled over mana value): since 2026-12-01 read only where `stay_by_copy` has no cell, for a token a card makes, and for a land read as another permanent | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1; Dan, 2026-12-01 |
 | `your_mana` (limited) | lands and mana permanents, E24's definition (start of turn N + 1) | MEASURED (E29 section D) | E24 | `data/arrival.json` `limited_mana` | E29 v1.1 |
 | `presence` | a narrowed timed kill of what a creature IS (colour, colour count, type, keyword, supertype, card type, an or of them, measured as the or): the share of games the opponent has a matching creature in play from the kill's cast on over any creature (87 tokens; 1 at 0, a card of the sets meeting it; Goblin-or-Orc, Reflection, Sliver, horsemanship absent from the 26 sets: main's share) | L, `1 - (1 - p)` | L, `1 - (1 - p)^3` (stated) | `m9_presence.py`, `m9-presence.txt`, `data/narrowing_presence.json` (every game, `strict_only`, E29-weighted) | Dan, 2026-12-01 ("Measured presence for identity kinds") |
 | `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88); read divided by `kill_level` where the kill takes it | L (carried) | L (carried) | STATED since 2026-12-01: first measured by `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) on the own rule's biased count; E31 could not measure it again (Q2b failed leave-two-out and its held-out test) | the sixth review; Dan, 2026-12-01 |
@@ -1655,6 +1656,97 @@ Infernal Reckoning and Marjhan (limited), Infernal Reckoning and Steadfast Armas
 Gremlin Mine (Commander); none joins it, and the wipe row is unchanged. The standing check a1
 (clean kills per copy seen, number over measured) moves from 1.066 / 1.036 to 0.975 / 0.948,
 inside its band of 0.90 to 1.11 on both measures.
+
+## Amendment, 2026-12-01: the stay per copy (E32)
+
+E32 measured the turns a permanent is in play per seen copy, by cast turn, as a query over the
+17Lands fact tables (`~/mtg/tuner-work/cause-graph/e32-presence.md`; plan
+`drafts/plan-e32-presence.md`, its check `drafts/plan-check-e32.md`), and was re-derived
+independently by another method (`drafts/review-e32.md`; scripts and outputs
+`impact/review-e32/`). The unit throughout: own turns 1 to 20 at whose end a copy is on the
+battlefield, per SEEN copy (a copy never cast counts 0), limited, 25 sets.
+
+**The fault.** The tuner's turns out compose the measured arrival, the reaches and a stay, and
+the stay carried the gap (a Shapley split of the three pieces). E29's stay (`stay_by_cast_turn`)
+was pooled over mana value and counted the card's ID as still in play, so another copy, or the
+same card returned, kept it "alive": creatures of mana value 3 to 6 read 2.375 / 2.045 / 1.761 /
+1.373 turns against 2.287 / 1.920 / 1.570 / 1.278 measured per copy (3.8 / 6.5 / 12.2 / 7.4%
+long; mana value 1 and 2 were right, 3.392 / 2.804 against 3.382 / 2.787). The review found
+E32's own decision rule (J in three cells) decided by set-to-set noise, and that fixing the one
+wrong piece reproduces the measure everywhere.
+
+**Dan's ruling.** Rebuild the stay for all creatures and other (non-creature, nonland)
+permanents on limited per COPY, by class, mana value and cast turn, composed with the tuner's own
+arrival and reach as before. Not in it: mana creatures and rocks keep their curves
+(`survives_mana_creature`, `survives_rock`: separate faults, in the backlog), as do
+planeswalkers, lands and tokens; Brawl and Commander keep their steady-rate stays (nothing is
+measured there); `on_curve` boards keep the composed path; the arrival and reach tables are
+untouched.
+
+**The table** (`Board.stay_by_copy`, `data/stay.json`, written by
+`impact/e32_stay_table.py`, its output `e32-stay-table.txt` / `.json`; queries over the fact
+tables through `replay_tidy.facts(card_groups="e89d2565")`, one set a process, pooled in DuckDB).
+Every seen copy of a card whose tuner class is creature or other (front face no land), cost-
+feature cards and DSK's Rooms left out, as E32 left them; cast turn s the ceiling of its cast
+position; paired to its own cast stint by the fact tables' rule; the share whose stint is in play
+at the end of own turn s + k among those whose game reaches it, k = 0 to 20 - s. A mana value
+under 200,000 seen copies is pooled with its neighbour toward 3 (other 0 / 1 and 6 / 7; a
+creature of mana value 0 has no copies and takes mana value 1's row); a cell with under 200
+copies reaching is null and falls back to today's reading, E29's stay by class, then the board's
+curve (the null cells hold at most 0.003 turns a seen copy; E29's cells are what the review's
+corrected composition fell back to). 99.4 million creature and 20.5 million other seen copies,
+3,844 and 1,233 card-sets. Every cell equals the review's corrected stay to 1e-6. Its shape
+against E29's, the share still in play k turns after the cast, pooled over cast turns:
+
+| creature mana value | k = 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 1 (per copy \| E29's) | 0.809 \| 0.793 | 0.704 \| 0.686 | 0.609 \| 0.595 | 0.519 \| 0.512 | 0.434 \| 0.437 |
+| 3 | 0.693 \| 0.707 | 0.547 \| 0.572 | 0.433 \| 0.464 | 0.342 \| 0.378 | 0.273 \| 0.311 |
+| 5 | 0.638 \| 0.683 | 0.480 \| 0.541 | 0.361 \| 0.435 | 0.277 \| 0.356 | 0.221 \| 0.298 |
+
+**Where it is read** (`impact._still_out`, the one reader): a creature or another permanent of a
+mana value, by the same mana value the arrival row is read at (`turn_weights`,
+`arrival_profiles`, the use-rate loop of `use_turns`, `leave_turns`; so an activated ability
+read from `max(mana value, ability mana)` reads both there, the known quirk E32 named). A token
+the card makes (`turn_weights` / `leave_turns`' `token`: `mana_impact._lasting` and a made
+token's own death) keeps E29's stay. A land is read as another permanent (`stays_as`'s
+`other_land`: the other-permanent arrival row and E29's stay, as before), since the table's
+population has no lands.
+
+**What it reads.** `turns_out` on limited per seen copy, through what real cards are read as,
+against E32's measured turns in play (cost-feature cards out): creatures of mana value 1 to 7
+3.396 / 2.771 / 2.271 / 1.925 / 1.614 / 1.283 / 1.310 against 3.423 / 2.794 / 2.291 / 1.941 /
+1.604 / 1.290 / 1.321 (-0.8% to +0.6%); other permanents of mana value 0 / 1 (pooled by seen
+copies), 2, 3, 4, 5: 3.005 / 3.112 / 2.880 / 2.233 / 1.774 against 2.993 / 3.104 / 2.865 / 2.213 /
+1.760 (+0.3% to +0.9%); 6 / 7 1.433 against 1.402 (+2.2%, known when ruled). The review's cards
+through the public entries on limited: Prodigal Pyromancer's removal number 0.2626 to 0.2457
+(-6.4%), Kumano, Master Yamabushi's 0.1617 to 0.1410 (-12.8%); Llanowar Elves' `mana_made`
+2.945 and Mind Stone's 3.779, unchanged. The standing check a2 now holds the tuner's limited
+`turns_out` to E32's measured figures within 2% (it was E29 section F against E29's own tables,
+within 8%).
+
+**How much moved** (every Commander-legal card with a removal, body or mana link, 10,146, before
+and after, at full precision: `drafts/stay-table/stay_dump.py`, `stay_compare.py`,
+`stay-compare.txt`). Brawl and Commander: no number of any card differs, nor any `turns_out`.
+Planeswalkers, lands, mana on the rock, mana-creature and land curves and every one-shot spell:
+identical on every board, save two creatures whose best mana link reads the card's own creature
+stay (Goldspan Dragon's and Roxanne, Starfall Savant's tokens made on an attack). On limited,
+removal numbers moved on 593 of 4,938 cards, bodies on 1,200 of 2,676, mana on 188 of 1,818. By
+group, the mean ratio after over before of a repeatable best link: creatures of mana value 1 to 7,
+removal 1.003 / 0.983 / 0.946 / 0.920 / 0.891 / 0.921 / 0.927, bodies 1.002 / 0.987 / 0.951 /
+0.929 / 0.904 / 0.929 / 0.939; other permanents, removal 0.932 / 0.980 / 1.030 / 1.029 / 0.935 /
+0.985 / 0.966, bodies 0.829 / 0.968 / 1.032 / 1.032 / 0.904 / 0.982 / 0.996. A creature's
+one-shot moves only by its own leaving (`leave_turns`: a dies trigger) or the cap on the
+creatures ever there over its turns out: by group 0.9985 to 1.0001 (removal) and 0.997 to 1.003
+(mana). The 1,297 card-numbers more
+than 0.01 from their group's mean each have a reason in `stay-compare.txt`: the class and mana
+value's turns out from the cast (444) or from the turn after, summoning sickness or a passed step
+(281), read at a higher mana value (`start`, 70), unchanged (259: counted once, capped, a mana
+creature or rock on its own curve), a one-shot's own leaving or cap (27), and the use rate by turn
+of an activated ability or a cap on a static or trigger (216). Rows on limited: nine cards leave
+the removal row as their number falls below the line (Akoum Hellkite, Fallen Ferromancer,
+Flowstone Overseer, Kumano, Master Yamabushi, Rathi Assassin, Spitting Hydra, Subterranean
+Spirit, Suncrusher, Super-Skrull); none joins it, and the wipe row is unchanged.
 
 ## Consequences
 
