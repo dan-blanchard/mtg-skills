@@ -38,6 +38,17 @@ phase-rs issue.
   text file. Two things worth revisiting only if they start to hurt: card search as a query
   over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
   speed), and the signals index as a table.
+- **What the kill-level slice's review left** (2026-12-01,
+  `~/mtg/tuner-work/cause-graph/drafts/review-kill-level.md`, "Verification of the fix"; none
+  blocked the merge). (a) A removal PERMANENT reads the "other permanent" arrival row, which
+  was measured on permanents that are not removal, so Grasp of Fate reads 0.738 on limited
+  against Murder's 0.725 though both take the level per use: a removal permanent's arrival
+  needs its own measurement, with a plan. (b) Vraska the Unseen's best link is her +1, a
+  trigger the attacker sets off, yet it takes the kill level as a timed one-shot. (c) Spirit
+  Flare, a conditional bite, skips the 0.96 fight-and-bite share. (d) An edict takes no level;
+  ten edict spells remove 0.950 opposing creatures a cast on the caster's own turn with no
+  attack (41,619 casts, from E31's outputs), about 1.04 of the kill level, so 1.0 stands; a
+  measured edict level would need its own plan.
 - **Meld results are served as playable cards** (2026-12-01, the verification of the faces
   slice in `~/mtg/tuner-work/cause-graph/drafts/review-trigger-block.md`). `CardPool.by_name`
   returns Mishra, Lost to Phyrexia, Brisela, Voice of Nightmares and Urza, Planeswalker as
