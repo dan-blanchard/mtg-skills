@@ -73,6 +73,49 @@ phase-rs issue.
   the holding stays stated. Don't re-suggest fetching the other 12,850 card pages: the limit
   is the confound, not the sample. What would sharpen it: the game length of three-to-five
   player games alone. Asking the site for raw data is Dan's to do.
+- **Card-draw links the measurements found misread** (2026-12-02; E35b1, its rerun and E35b2,
+  each re-derived: `~/mtg/tuner-work/cause-graph/drafts/review-e35b1.md`,
+  `e35b1v2-draw-oneshots.md`, `drafts/review-e35b2.md`; every card below was read against its
+  text there). Nothing reads the links yet, so no tune is affected; each group is one cause to
+  fix in `links/draws.py` or the correction layer, with a real-card test. (a) *An optional or
+  conditional discard read as mandatory*: Thirst for Knowledge, Rush of Inspiration, Tainted
+  Indulgence, Hypothesizzle, Shoreline Looter (threshold). (b) *A typed "you may reveal an X
+  card" dig read as unconditional*: Astor, Pulsar Squadron Ace, Squad Rallier, Bucolic Ranch
+  and about eight more. (c) *A pile or split read as one card*: Sauron's Ransom, Riddles in the
+  Dark, Atris (read as a graveyard return; it takes a pile of the library's top three).
+  (d) *Alternatives read as both, or not carried*: The Deck of Many Things, World Map's two
+  abilities, d20 tables summed (Arcane Investigator, Aberrant Mind Sorcerer), kicker, Mount and
+  door alternatives (Zuko's Conviction, Shepherd of the Clouds, Ghostly Dancers), casualty (Rooftop Nuisance, A
+  Little Chat). (e) *An unmarked mode, chance or condition*: Gollum Riddle Master, Silent
+  Hallcreeper, Kastral, Insidious Fungus, Farideh, Nibelheim Aflame ("if cast from a
+  graveyard"), Errand-Rider, Lethal Throwdown, Depopulate, In the Presence of Ages, Planar
+  Genesis, Sazacap's Brew, Vision of Love, Part in Friendship, Thrasios. (f) *Rooms*: a door's
+  draw holds only once the door is unlocked, and the door amounts (Meat Locker, Defiled
+  Crypt) read wrong; Meat Locker // Drowned Diner's ability id sits on the wrong door. (g) *Abilities that work from the graveyard* filed with
+  battlefield abilities (Deathless Pilot and six more). (h) *No cause found*: Impulse (0.68 of
+  its text), Jeskai Revelation (1.54), Rapturous Moment (2.11), Tamiyo's Journal (its tutor
+  sacrifices its own Clues). Not misread: Manhole Missile.
+- **Cycling cards are cast less often than the arrival table assumes** (2026-12-02; E35a's A5,
+  re-derived). Per seen copy of a nonland card with cycling {2}: 0.313 cycled and 0.479 cast,
+  both halves of the sets agreeing; the arrival table gives such a card its class's cast share.
+  So the removal, mana and token numbers of a cycling card read long by the copies that were
+  cycled away. Dan's ruling of 2026-12-02 uses the measured cycled share for the card-draw
+  number; the other numbers' cast share for cards with a from-hand use is a later slice (the
+  same holds for channel and other from-hand abilities, unmeasured).
+- **How often a spell is stopped in Commander: a known gap** (2026-12-02). On limited an
+  unconditional draw gives 0.97 of its text per cast (about 2% the spell or permanent being
+  stopped: on those turns the opponent cast an instant or sorcery 90% of the time; the rest a
+  logging gap) and a plain kill 0.915; both are carried to Brawl and Commander, where
+  counterspells are far more common and we have no data (Playgroup's aggregates cannot show
+  it: its "cast" and "reached battlefield" counts are equal on every non-commander page). The
+  "nothing gained" share varies a little by type on limited (instants 0.059 against sorceries
+  0.026; Auras 0.064 against creatures 0.022; draw-several spells at mana value 5+ higher).
+  Dan's view: probably not worth modelling per card; another reason to want real Brawl or
+  Commander play data. Don't model a per-card counter rate from limited.
+- **Measurement tooling notes** (2026-12-02). `facts_e28.py`'s path exceeds 6 GB on BLB and
+  OTJ (its unnests sit outside DuckDB's limit); the per-ability rows are saved
+  (`impact/e35b2/e28.SET.parquet`), so a refit does not need it. `facts_card_groups.py` files
+  114 nameless ids as "Locust Spray" (`by_name("")`); no cast carries them (TRAPS.md).
 - **MTGO bot game logs: parked** (2026-12-01). The PDBot league logs (Penny Dreadful and
   other MTGO games, text game logs with every play) would be 60-card constructed replay data,
   but the host's robots.txt disallows everything; a three-log probe is in
