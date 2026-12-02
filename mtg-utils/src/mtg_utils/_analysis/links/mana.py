@@ -692,6 +692,10 @@ class ManaLink:
     #: Treasure tokens" — Ancient Adamantoise), which goes off only once the
     #: card leaves.
     own_death: bool = False
+    #: Whether its ability works only from the graveyard
+    #: (``deaths.event_facts``' ``graveyard``): counted once, on a permanent
+    #: once the card leaves, as an ``own_death`` link.
+    graveyard: bool = False
     #: Whether the card's controller chooses the object or player the mana
     #: lands on: a target player ("target player creates a Treasure token" —
     #: Prismari Command), the land an Aura enchants (Wild Growth's "its
@@ -2070,6 +2074,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "landfall",
         "rate_event",
         "haste",
+        "graveyard",
     ):
         if key in event:
             facts[key] = event[key]

@@ -22,6 +22,7 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    leave_turns,
     turn_weights,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
@@ -242,3 +243,74 @@ def test_a_removal_that_may_not_happen_does_not_end_the_ability():
     assert all(link.repeatable for link in looks)
     (altar,) = mana_links(test_card("Ashnod's Altar"))
     assert altar.repeatable
+
+
+# ── 3. an ability that works only from the graveyard ─────────────────────────
+# "An ability that states which zones it functions in functions only from
+# those zones" (CR 113.6b); embalm and eternalize function "while the card …
+# is in a graveyard" (CR 702.128a, 702.129a). Such an ability is no
+# battlefield ability: once, after the card has left the battlefield
+# (``reads.works_only_from_graveyard``, ``deaths.event_facts``' ``graveyard``).
+
+
+@pytest.mark.parametrize(
+    ("name", "turn"),
+    [
+        # "{1}{W}, Exile this card from your graveyard: Create a 1/1 white
+        # Spirit creature token with flying." ({2}{W}: its own turn, 3)
+        ("Dauntless Cathar", 3),
+        # "Embalm {3}{G}" ({5}{G}: 6)
+        ("Honored Hydra", 6),
+        # "Eternalize {2}{G}{G}" ({1}{G}: the later of its own 2 and the
+        # ability's 4 mana)
+        ("Fanatic of Rhonas", 4),
+    ],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_token_maker_makes_its_token_once(board, name, turn):
+    """One token, once, in the share of seen copies cast by the turn its
+    mana is there: Dauntless Cathar 0.8372, Honored Hydra 0.5937, Fanatic
+    of Rhonas 0.7885 (main read 0.50, 0.16 and 0.32: a battlefield
+    ability's use rate each turn)."""
+    card = test_card(name)
+    (body,) = card_body_links(card)
+    assert not body.repeatable
+    hand = cast_by(turn, board, "creature")
+    assert bodies(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_trigger_counts_once(board):
+    """Bridge from Below ({B}{B}{B}): "Whenever a nontoken creature is put into
+    your graveyard from the battlefield, if this card is in your graveyard,
+    create a 2/2 black Zombie creature token." Not a battlefield trigger:
+    once, 1 x 0.8057 (it read 1.17, a creature of yours leaving each turn it
+    is out)."""
+    hand = cast_by(3, board, "other")
+    assert bodies(test_card("Bridge from Below"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_return_from_the_graveyard_comes_after_the_card_leaves(board):
+    """Deathless Pilot ({1}{B} creature): "{3}{B}: Return this card from your
+    graveyard to your hand." Once, on the turn the card leaves play, as a
+    trigger on its own leaving is (``impact.leave_turns``, the measured stay
+    of a 2-mana creature): 0.95 x 0.4632 = 0.440 on limited (it read 0.30,
+    an activated ability's use rate each turn it is on the battlefield)."""
+    card = test_card("Deathless Pilot")
+    (link,) = draw_links(card)
+    assert link.graveyard
+    assert not link.repeatable
+    hand = DELIVERED * sum(share for _t, share in leave_turns(2, board, "creature"))
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+def test_a_battlefield_ability_beside_a_graveyard_one_does_not_move():
+    """Fanatic of Rhonas's "{T}: Add {G}" works on the battlefield, beside its
+    eternalize: it stays repeatable, with no graveyard fact."""
+    card = test_card("Fanatic of Rhonas")
+    tapped = [link for link in mana_links(card) if link.tap]
+    assert tapped
+    assert all(link.repeatable and not link.graveyard for link in tapped)

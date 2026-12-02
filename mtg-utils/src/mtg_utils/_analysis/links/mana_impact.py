@@ -60,6 +60,7 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     cast_by,
     leave_turns,
+    on_its_leaving,
     paced,
     printed_value,
     stays_as,
@@ -237,9 +238,11 @@ def uses(
     repeatable one does (CR 302.6)."""
     if link.back_face:
         return transformed_once(mana_value, board)
-    if link.own_death:
+    if on_its_leaving(link, stays):
         # a made token's own death waits on the token (a creature token: the
-        # creature curve), counted from the turn the card is cast (stated)
+        # creature curve), counted from the turn the card is cast (stated);
+        # an ability of a permanent that works only from the graveyard,
+        # once, when it is there
         token = link.delivery.startswith("granted:")
         return leave_turns(
             mana_value, board, "creature" if token else stays, token=token

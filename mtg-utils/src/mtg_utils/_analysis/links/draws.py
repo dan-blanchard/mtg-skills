@@ -775,7 +775,8 @@ class DrawLink:
     #: use-rate kind of an activated ability (``use_kind``), whether a use
     #: waits out summoning sickness (``sick``, CR 302.6), a trigger on the
     #: card's own leaving (``own_death``) or own moment (``own_moment``: it
-    #: enters, it is cast); and an activated ability's loyalty cost and wait,
+    #: enters, it is cast), an ability that works only from the graveyard
+    #: (``graveyard``); and an activated ability's loyalty cost and wait,
     #: its X shards, boast's attack (``attacked``), the creatures it sacrifices,
     #: the supplies it spends, the counters it is paid from, what untaps a card
     #: that doesn't untap, a second copy it discards (``needs_copy``).
@@ -790,6 +791,7 @@ class DrawLink:
     sick: bool = False
     own_death: bool = False
     own_moment: bool = False
+    graveyard: bool = False
     loyalty: int | None = None
     loyalty_wait: int | None = 0
     x: int = 0

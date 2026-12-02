@@ -2545,6 +2545,32 @@ arm is no condition to the walk (Coercive Portal's carnage sacrifice; its draw r
 R15 either way); a card that comes back (Tatsumasa, the Dragon's Fang's token dying) or returns
 to its owner's hand to be cast again (Nurgle's Rot) counts once.
 
+**An ability that works only from the graveyard** (A4). An ability that states the zone it
+works in works only there (CR 113.6b), and embalm and eternalize work "while the card … is in a
+graveyard" (CR 702.128a, 702.129a), so such an ability is no battlefield ability: it cannot be
+used on the turns its card is out. The shared read `reads.works_only_from_graveyard` (the
+unit's zones, `reads.unit_zones`, the graveyard alone, less a trigger on the card's own arrival
+there: its death, cycling or discard, read as those events are) makes `reads.unit_repeats`
+false, and `deaths.event_facts` carries it as a use fact, `graveyard` (`DeathLink`, `DrawLink`
+and `ManaLink.graveyard`). Each number then counts the use once, and on a permanent
+(`impact.on_its_leaving`: a creature or another permanent) on the turns the card leaves play,
+the path each already has for a trigger on the card's own leaving: the removal number keeps
+the count and reads the board of those turns (`impact.uses_by_turn`, `_turn_known`), the
+card-draw and mana numbers take `impact.leave_turns`. An instant or sorcery is in the graveyard
+as it resolves (CR 608.2n) and keeps its once at the cast; `bodies`, a sum, counts the once.
+Out of scope, said so: a use from a graveyard the card reached by being discarded or milled,
+never cast, is not read; nor is one that goes off again while the card stays there (Bridge from
+Below's Zombie for each creature of yours dying counts once). 439 cards have such an ability;
+101 move in the card-draw number (Deathless Pilot 0.30 / 0.51 / 0.46 to 0.44 / 0.45 / 0.61,
+its use rate each turn out replaced by the share of games the card leaves, at 0.95;
+Soul of Innistrad 1.69 to 0.75 and Runehorn Hellkite 1.83 to 0.94 on limited, a once at the
+cast moved to the leaving), four in the removal number on your own side (Necrosavant, Nim
+Devourer, Tymaret, the Murder King and Gollum, Patient Plotter: a sacrifice of your creature
+in the cost, once), Colossal Rattlewurm's mana (1.19 to 0.28 on limited) and Bridge from
+Below's `bodies` (1.17 to 0.81). Dauntless Cathar, Fanatic of Rhonas and Honored Hydra moved
+with A3 (their graveyard cost exiles the card) and do not move again; Vengeful Pharaoh's
+removal moves to the turns it leaves, its count kept and its taking no different there.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

@@ -8231,6 +8231,24 @@ def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+def works_only_from_graveyard(unit: AbilityUnit) -> bool:
+    """Whether an ability works only while its card is in a graveyard (its
+    zones, :func:`unit_zones`, are the graveyard alone; CR 113.6b: "An
+    ability that states which zones it functions in functions only from
+    those zones"), and is no trigger on the card's own arrival there (its own
+    death, cycling or discard, ``valid_card`` ``SelfRef``, read as those
+    events are). Embalm and eternalize (CR 702.128a, 702.129a: "functions
+    while the card with embalm is in a graveyard"), "{1}{W}, Exile this card
+    from your graveyard: …" (Dauntless Cathar, CR 113.6m), "{3}{B}: Return
+    this card from your graveyard to your hand" (Deathless Pilot)."""
+    if unit_zones(unit) != {"Graveyard"}:
+        return False
+    return not (
+        unit.origin == "trigger"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    )
+
+
 #: What a blink's return puts back: the object the same ability exiled.
 BLINK_RETURNS: frozenset[str] = frozenset({"TrackedSet", "ParentTarget"})
 
@@ -8344,10 +8362,15 @@ def unit_repeats(
     owner's graveyard as the last part of its resolution); a permanent
     spell's abilities are read as the units above. A static ability's granted
     body repeats with the grant; a replacement or keyword payload is not read.
+    An ability that works only from the graveyard
+    (:func:`works_only_from_graveyard`) never goes off while its card is on
+    the battlefield: it does not repeat.
     """
     if getattr(unit.node, "consumes_source", None) is True:
         # "{2}{B}, Discard this card: …" (Ultimo, Civilization's End): the
         # card is gone with the first use
+        return False
+    if works_only_from_graveyard(unit):
         return False
     if (
         unit.origin in ("trigger", "ability")

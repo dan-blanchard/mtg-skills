@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     trigger_zone_changes,
     unit_repeats,
+    works_only_from_graveyard,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
@@ -901,6 +902,11 @@ class DeathLink:
     #: Syr Vondam dies"; ``reads.is_self_leaves_trigger``): it goes off on the
     #: turn the card leaves, which ``impact`` reads the board of.
     own_death: bool = False
+    #: Whether its ability works only from the graveyard
+    #: (``reads.works_only_from_graveyard``: embalm, "exile this card from
+    #: your graveyard"): it does not repeat, and on a permanent ``impact``
+    #: counts it on the turns the card leaves, as an ``own_death`` link.
+    graveyard: bool = False
     #: Whether its trigger goes off at a moment the card's controller picks
     #: (``impact.timed``), as a spell's is: its own enters trigger ("When
     #: Arbalest Engineers enters"; ``reads.is_self_enters_trigger``), its own
@@ -4312,7 +4318,10 @@ def _at_its_own_moment(unit: AbilityUnit) -> bool:
 
 
 def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
-    """The facts of a trigger's event the number rates its links by: whose
+    """The facts of a trigger's event the number rates its links by: whether
+    the ability works only from the graveyard (``graveyard``,
+    ``reads.works_only_from_graveyard``: used once, after the card has left
+    the battlefield), whose
     turns a step trigger goes off on (``turns``: phase's trigger with no turn
     constraint goes off on every player's), the card's own combat event
     (``combat``), what a watched dying permanent has to be (``watched``), and
@@ -4329,6 +4338,8 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     kind = ability_use_kind(tree, unit)
     if kind:
         out["use_kind"] = kind
+    if works_only_from_graveyard(unit):
+        out["graveyard"] = True
     if unit.origin != "trigger":
         return out
     if unit.trigger_event == "phase":
@@ -4793,6 +4804,7 @@ USE_FACTS: tuple[str, ...] = (
     "needs_copy",
     "random_modes",
     "chapter",
+    "graveyard",
 )
 
 

@@ -53,7 +53,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
-    pass
+    from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.mana import ManaLink
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
 #: or any player's (a trigger on any creature dying: one link is counted
@@ -3209,6 +3210,17 @@ def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float]
     return ((turn, share),) if share else ()
 
 
+def on_its_leaving(link: DeathLink | DrawLink | ManaLink, stays: Stays) -> bool:
+    """Whether a link goes off once the card leaves play (each number reads
+    :func:`leave_turns` for it): a trigger on the card's own leaving
+    (``own_death``), or an ability that works only from the graveyard
+    (``graveyard``) of a permanent (a creature or another permanent; an
+    instant or sorcery is in the graveyard as it resolves, CR 608.2n)."""
+    return link.own_death or (
+        link.graveyard and arrival_class(stays) in ("creature", "other permanent")
+    )
+
+
 def leave_turns(
     mana_value: float, board: Board, stays: Stays, *, token: bool = False
 ) -> tuple[tuple[int, float], ...]:
@@ -3355,10 +3367,11 @@ def uses_by_turn(
         # main: backlog)
         profile = tuple((turn, used * board.event_rate) for turn, used in profile)
     profile = at_chapter(profile, link.chapter)
-    if link.own_death and not repeatable and profile and stays:
+    if on_its_leaving(link, stays) and not repeatable and profile and stays:
         # a trigger on the card's own leaving goes off on the turn it leaves,
         # whose board the use reads (``leave_turns``, the measured stay), the
-        # count kept as the delivery gives it
+        # count kept as the delivery gives it; so does an ability of a
+        # permanent that works only from the graveyard, once it is there
         gone = leave_turns(start, board, stays)
         total = sum(share for _turn, share in gone)
         kept = sum(count for _turn, count in profile)
@@ -3652,7 +3665,7 @@ def _per_use_on(
     by the uses on it; a use its player times reads no turn's spread
     (:func:`per_use`). With no uses, every turn pooled."""
     total = sum(used for _turn, used in by_turn)
-    if total <= 0 or not _turn_known(link, board):
+    if total <= 0 or not _turn_known(link, board, stays):
         return per_use(link, board, side, stays)
     return (
         sum(used * per_use(link, board, side, stays, turn) for turn, used in by_turn)
@@ -3660,10 +3673,11 @@ def _per_use_on(
     )
 
 
-def _turn_known(link: DeathLink, board: Board) -> bool:
+def _turn_known(link: DeathLink, board: Board, stays: Stays) -> bool:
     """Whether a use's turn is known, so the board of that turn is read: a
     repeatable use (each turn it is out), a trigger on the card's own leaving
-    (the turn it leaves) and a Saga's later chapter (its turn after the
+    (the turn it leaves), a permanent's ability that works only from the
+    graveyard (the same turn) and a Saga's later chapter (its turn after the
     Saga enters). A use the conservative rule counts once whose turn the
     link's facts do not fix (a trigger on another creature entering, a spell
     cast, a combat event) could come on any turn the card is out: read on
@@ -3672,7 +3686,7 @@ def _turn_known(link: DeathLink, board: Board) -> bool:
     cast turn, which only a timed sweep reads (:func:`per_use`)."""
     return (
         _repeats(link, board)
-        or link.own_death
+        or on_its_leaving(link, stays)
         or link.chapter > 1
         or timed(link, board)
     )

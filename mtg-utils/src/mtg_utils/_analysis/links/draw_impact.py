@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.impact import (
     at_chapter,
     inputs,
     leave_turns,
+    on_its_leaving,
     own_turn_step,
     paced,
     printed_value,
@@ -488,7 +489,9 @@ def uses(
     on its chapter's turn (``impact.at_chapter``, the removal number's)."""
     if link.back_face:
         return transformed_once(mana_value, board)
-    if link.own_death:
+    if on_its_leaving(link, stays):
+        # on the card's own leaving; an ability of a permanent that works
+        # only from the graveyard, once, when it is there
         token = link.delivery.startswith("granted:")
         return leave_turns(
             mana_value, board, "creature" if token else stays, token=token
