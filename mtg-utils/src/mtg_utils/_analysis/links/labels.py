@@ -17,6 +17,12 @@ where a count or an offer is made.
 * :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
   mana or a land available to its controller (the mana family). Nothing reads
   them yet.
+* :func:`gains_cards` / :func:`gain_links`,
+  :func:`gains_cards_by_own_target` / :func:`own_target_gain_links` and
+  :func:`selects_cards` / :func:`select_links` — the ways a card's own text
+  puts cards at its controller's disposal, does so only when aimed at a
+  permanent of its own, and lets them choose among cards with none gained
+  (the card family). Nothing reads them yet.
 """
 
 from __future__ import annotations
@@ -31,6 +37,7 @@ from mtg_utils._analysis.links.deaths import (
     death_waits,
     leave_links,
 )
+from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
     _unrated_trigger,
@@ -258,6 +265,90 @@ def makes_mana(link: ManaLink) -> bool:
 def ramp_links(card: dict) -> tuple[ManaLink, ...]:
     """The card's links in the mana family's label (:func:`makes_mana`)."""
     return tuple(link for link in card_mana_links(card) if makes_mana(link))
+
+
+#: Who gains by a card link for it to count as the card's controller's (the
+#: owner's ruling 2 of 2026-12-01, "yours only"): you, every player (you among
+#: them — Howling Mine), or a player the card's controller freely picks (Sign in
+#: Blood's target player). The controller of an object the ability names
+#: (Get Lost's Maps for the destroyed creature's controller, Arcane Denial's
+#: countered spell's), another player alone (Deadpool, Trading Card; a gift),
+#: and a player whose side the parse doesn't name are kept as facts, out of the
+#: label.
+_CARDS_YOURS: frozenset[str] = frozenset({"yours", "each", "chosen"})
+
+#: The routes that put a card at a player's disposal.
+_GAINING_ROUTES: frozenset[str] = frozenset({"draw", "to_hand", "play", "token"})
+
+
+def gains_cards(link: DrawLink) -> bool:
+    """Whether a card link is in the card family's gaining label: by it the
+    card's controller gains, or freely picks the player who gains, at least
+    one card to hand or to play — a draw (CR 121.1), a move to hand (CR 121.5:
+    a tutor, a dig, a graveyard return, an explore's land), a play from
+    outside the hand (CR 601.3), or a token whose own ability draws or
+    explores (a Clue, CR 111.10f; a Blood, 111.10g; a Map, 111.10s). The
+    owner's decision of 2026-12-01: this is the sense a row counts ("yours
+    only", ruling 2). A consolation for the controller of a permanent the
+    same ability removes is not in it (:func:`gains_cards_by_own_target`).
+    Membership asks only whether it can: a loot that discards as many as it
+    draws, a cycling card, an impulse that lasts one turn, a counted or X
+    amount, and an optional or conditional one are all in; what each is
+    worth is the number's. An amount the parse says is none (a fixed 0) is
+    out."""
+    return (
+        link.route in _GAINING_ROUTES
+        and link.whose in _CARDS_YOURS
+        and (link.amount is None or link.amount > 0)
+    )
+
+
+def gains_cards_by_own_target(link: DrawLink) -> bool:
+    """Whether a card link gains you cards only when you make the object it
+    refers to your own: the player who gains is the controller or owner of an
+    object the ability names (``whose: controller_of``), and that object can
+    be yours (``target_side`` ``any`` or ``yours``) — a permanent the ability
+    removes (Get Lost's Maps, Oblation's two cards; ``compensates``), your own
+    damage source (Swans of Bryn Argoll), cards from your own graveyard
+    (Lodestone Bauble). The owner's decision of 2026-12-01: kept apart from
+    :func:`gains_cards`, which a row counts, so a deck that wants the tokens,
+    or wants to remove its own permanent (its commander under Witness
+    Protection), can still find the card. One whose object can only be an
+    opponent's (King Solomon's Frogs, Deadly Cover-Up) is in neither."""
+    return (
+        link.route in _GAINING_ROUTES
+        and link.whose == "controller_of"
+        and link.target_side in ("any", "yours")
+        and (link.amount is None or link.amount > 0)
+    )
+
+
+def own_target_gain_links(card: dict) -> tuple[DrawLink, ...]:
+    """The card's links in :func:`gains_cards_by_own_target`."""
+    return tuple(
+        link for link in card_draw_links(card) if gains_cards_by_own_target(link)
+    )
+
+
+def gain_links(card: dict) -> tuple[DrawLink, ...]:
+    """The card's links in the gaining label (:func:`gains_cards`)."""
+    return tuple(link for link in card_draw_links(card) if gains_cards(link))
+
+
+def selects_cards(link: DrawLink) -> bool:
+    """Whether a card link is in the card family's selecting label (unchanged
+    by the owner's decision of 2026-12-01): by it the
+    card's controller can choose among cards with none gained — scry (CR
+    701.22a), surveil (701.25a), look at and reorder (701.20e), clash
+    (701.30a), a tutor to the top of the library or a card put on top (401.4).
+    A draw that also filters (Brainstorm, a loot) is a gaining link that says
+    how many cards it filters (``DrawLink.filters``), not a selecting one."""
+    return link.route == "select" and link.whose in _CARDS_YOURS
+
+
+def select_links(card: dict) -> tuple[DrawLink, ...]:
+    """The card's links in the selecting label (:func:`selects_cards`)."""
+    return tuple(link for link in card_draw_links(card) if selects_cards(link))
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:

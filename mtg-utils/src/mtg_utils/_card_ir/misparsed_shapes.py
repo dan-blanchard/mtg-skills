@@ -344,6 +344,30 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Corridor). The once-only "both perpetually lose double team" is not written.
   ``test_double_team_canary`` fails once phase types the conjure.
 
+* **A revealed card a later instruction moves, typed as kept in a hand.**
+  "Reveal cards from the top of your library until you reveal a nonland card
+  with mana value 3 or greater. Exile that card with three time counters on
+  it" (Sibylline Soothsayer) types the ``RevealUntil`` with
+  ``kept_destination: Hand``, phase's default, and then moves the card
+  (``ParentTarget``) itself: into exile, onto the battlefield (Telemin
+  Performance), on top of a library (Tunnel Vision). The kept card ends where
+  that move puts it, never in a hand: ``kept_destination`` is rewritten to the
+  move's zone. A ``RevealUntil`` with nothing after it is phase's default and
+  its true hand alike (Kaboom!'s cast or bottom, Chaos Mutation's
+  battlefield, against Hermit Druid's hand): no structure tells them apart,
+  and it is not rewritten. ``test_moved_reveal_canary`` fails once phase
+  types the destination.
+
+* **A search by the players a ``TargetOnly`` chose, with no searcher.**
+  "Choose two target players. Each of them searches their library for a card,
+  then shuffles and puts that card on top" (Scheming Symmetry) types the
+  players on a heading ``TargetOnly`` and the ``SearchLibrary`` after it with
+  no ``target_player``, so every read takes the search as yours. The search's
+  ``target_player`` is written as the back-reference phase types for a later
+  instruction of the players a clause declared (``DeclaredPlayer{group}`` —
+  Sign in Blood's "loses 2 life"). ``test_targeted_searcher_canary`` fails
+  once phase types the searchers.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -1927,6 +1951,75 @@ def _double_team_bodies(rec: dict) -> list[dict]:
     return out
 
 
+#: The instructions that move the card a ``RevealUntil`` kept, and the zone
+#: each moves it to (a ``PutAtLibraryPosition`` puts it in a library).
+_KEPT_MOVES = frozenset({"ChangeZone", "PutAtLibraryPosition"})
+
+
+def _moved_reveals(rec: dict) -> list[tuple[dict, str]]:
+    """``(RevealUntil effect, zone)`` for each reveal-until kept in a hand whose
+    kept card a later body of the same chain moves elsewhere (its
+    ``ParentTarget``)."""
+    out: list[tuple[dict, str]] = []
+    heads = [
+        *(a for a in rec.get("abilities") or () if isinstance(a, dict)),
+        *(
+            t.get("execute")
+            for t in rec.get("triggers") or ()
+            if isinstance(t, dict) and isinstance(t.get("execute"), dict)
+        ),
+    ]
+    for head in heads:
+        chain = [body for body, _earlier in _chains_with_modes(head)]
+        for i, body in enumerate(chain):
+            effect = body.get("effect") or {}
+            if (
+                effect.get("type") != "RevealUntil"
+                or effect.get("kept_destination") != "Hand"
+            ):
+                continue
+            for later in chain[i + 1 :]:
+                move = later.get("effect") or {}
+                if move.get("type") == "RevealUntil":
+                    break
+                if (
+                    move.get("type") in _KEPT_MOVES
+                    and (move.get("target") or {}).get("type") == "ParentTarget"
+                ):
+                    zone = (
+                        "Library"
+                        if move.get("type") == "PutAtLibraryPosition"
+                        else move.get("destination")
+                    )
+                    if isinstance(zone, str) and zone != "Hand":
+                        out.append((effect, zone))
+                    break
+    return out
+
+
+def _targeted_searchers(rec: dict) -> list[tuple[dict, int]]:
+    """``(SearchLibrary effect, group)`` for each search with no
+    ``target_player`` after a heading ``TargetOnly`` of players that declares a
+    chosen group."""
+    out: list[tuple[dict, int]] = []
+    for head in rec.get("abilities") or ():
+        if not isinstance(head, dict):
+            continue
+        first = head.get("effect") or {}
+        group = head.get("declares_chosen_group")
+        if (
+            first.get("type") != "TargetOnly"
+            or (first.get("target") or {}).get("type") != "Player"
+            or not isinstance(group, int)
+        ):
+            continue
+        for body in _chain(head.get("sub_ability")):
+            effect = body.get("effect") or {}
+            if effect.get("type") == "SearchLibrary" and "target_player" not in effect:
+                out.append((effect, group))
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -1998,7 +2091,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     per_opponent = _parked_per_opponent_heads(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
+    moved_reveals = _moved_reveals(rec)
+    searchers = _targeted_searchers(rec)
     found = (
+        moved_reveals,
+        searchers,
         sweeps,
         split_flips,
         chosen_types,
@@ -2163,6 +2260,14 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
+    for effect, zone in moved_reveals:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["kept_destination"] = zone
+    for effect, group in searchers:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target_player"] = {"type": "DeclaredPlayer", "group": group}
     if static_lines:
         out["static_abilities"] = [
             *(out.get("static_abilities") or ()),

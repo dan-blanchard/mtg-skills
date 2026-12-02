@@ -2055,3 +2055,71 @@ def test_double_team_canary():
     assert effect["destination"] == "Hand"
     printed = test_phase_records("Giant Space Amoeba")[0]
     assert correct_misparsed_shapes(printed) is printed
+
+
+@pytest.mark.retirement_canary
+def test_moved_reveal_canary():
+    """Sibylline Soothsayer's "reveal cards … until you reveal a nonland card
+    with mana value 3 or greater. Exile that card with three time counters on
+    it": phase types the ``RevealUntil`` with ``kept_destination: Hand`` (its
+    default) and then exiles the ``ParentTarget``. The stage writes the kept
+    card's destination as the move's zone; a reveal-until with nothing after it
+    (Hermit Druid) is left alone."""
+    (rec,) = test_phase_records("Sibylline Soothsayer")
+    (trig,) = [
+        t for t in rec["triggers"] if t["execute"]["effect"]["type"] == "RevealUntil"
+    ]
+    assert trig["execute"]["effect"]["kept_destination"] == "Hand", (
+        "misparsed_shapes moved reveal: RETIRE-READY — phase types Sibylline "
+        "Soothsayer's kept card's destination. Delete the reveal-until row and "
+        "this canary."
+    )
+    (fixed,) = [
+        t
+        for t in correct_misparsed_shapes(rec)["triggers"]
+        if t["execute"]["effect"]["type"] == "RevealUntil"
+    ]
+    assert fixed["execute"]["effect"]["kept_destination"] == "Exile"
+    tunnel = correct_misparsed_shapes(test_phase_records("Tunnel Vision")[0])
+    reveals = [
+        b["effect"]
+        for a in tunnel["abilities"]
+        for b in _chain_bodies(a)
+        if b["effect"]["type"] == "RevealUntil"
+    ]
+    assert [r["kept_destination"] for r in reveals] == ["Library"]
+    druid = test_phase_records("Hermit Druid")[0]
+    assert correct_misparsed_shapes(druid) is druid
+
+
+def _chain_bodies(body):
+    while isinstance(body, dict):
+        yield body
+        body = body.get("sub_ability")
+
+
+@pytest.mark.retirement_canary
+def test_targeted_searcher_canary():
+    """Scheming Symmetry's "Choose two target players. Each of them searches
+    their library": phase types the players on a heading ``TargetOnly`` and the
+    ``SearchLibrary`` with no ``target_player``. The stage writes the players'
+    back-reference, ``DeclaredPlayer`` of the group the head declares."""
+    (rec,) = test_phase_records("Scheming Symmetry")
+    search = rec["abilities"][0]["sub_ability"]["effect"]
+    assert search["type"] == "SearchLibrary"
+    assert "target_player" not in search, (
+        "misparsed_shapes targeted searcher: RETIRE-READY — phase names Scheming "
+        "Symmetry's searchers. Delete the targeted-searcher row and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
+    assert fixed["target_player"] == {"type": "DeclaredPlayer", "group": 0}
+
+
+def test_a_search_by_target_players_keeps_its_top_stack_keys():
+    """Scheming Symmetry's searchers, written by the stage, are players you
+    target, you among them: the tutor read takes the search as able to be
+    yours (``reads._players_you_chose``), so the card keeps its
+    ``topdeck_stack|you|`` keys."""
+    keys = {(s.key, s.scope, s.subject) for s in test_signals("Scheming Symmetry")}
+    assert ("topdeck_stack", "you", "") in keys
+    assert ("topdeck_stack", "you", "library") in keys

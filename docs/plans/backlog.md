@@ -276,6 +276,69 @@ phase-rs issue.
   Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",
   Release's list typed as a choice, granted firebending (Tundra Tank), Grilka's stolen
   creature, Chandra, Fire of Kaladesh's ping (a card that transforms counts once).
+- **The card family's links: what they do not read yet** (2026-12-01; ADR-0070's amendment
+  "the card family's links"; the census and the differences against the `card_draw` role
+  are `~/mtg/tuner-work/cause-graph/families/draw-differences.md`). No number, row or
+  search reads the links; the shapes below are gaps, each a generic shape:
+  - **The unread effects** (`links.draws.UNREAD_DRAW_EFFECTS`): a draw in a clause phase
+    left unparsed (`Unimplemented`; 76 members of today's `card_draw` role, read by it through the recovery stage's text reading); a draw of yours given up to
+    the Words cycle (`CreateDrawReplacement`); copies and token copies of a card that draws,
+    a copied draw spell, epic; control of a permanent that draws, and abilities gained from
+    another permanent; dungeon rooms and the initiative's rooms that draw or scry; the
+    Ring's loot once it has tempted you twice (CR 701.54c); the digital-only seek, conjure,
+    spellbook, heist and perpetual instructions; cascade's and ripple's own effect tags
+    (phase emits neither; the cascade keyword is read off the card).
+  - **An aftermath card's second half has no tree** in phase's card-data (Commit // Memory,
+    Farm // Market, Leave // Chance, Mouth // Feed, Spring // Mind: their halves draw). The
+    role counts them through its `card-draw` preset (its IR walk sees no draw either); the
+    links have no tree to read. `test_an_aftermath_half_has_no_tree` fails once phase types
+    the half.
+  - **A play from exile of cards taken from a hand or a graveyard** (Elder Brain's "You may
+    play lands and cast spells from among the exiled cards"): the play read follows only
+    cards exiled off a library. A play from a graveyard is no part of the family (the
+    brief's ruling).
+  - **An exchange of cards in hand with the top of the library** (Scroll Rack): selection,
+    with cards returned, read by no route.
+  - **A return to hand of the card a trigger names with no zone** (Tamiyo, the Moon Sage's
+    emblem: "whenever a card is put into your graveyard from anywhere, you may return it to
+    your hand"): an "it" with no zone on its filter is not read as a move to hand.
+  - **"Repeat this process"** (Firemind's Foresight's three searches) reads as one search.
+  - **A granted ability's "that player"** reads the static unit's own trigger, not the
+    granted trigger's, so its side is `either`; a combat-damage trigger's "that player"
+    (Ragavan, Nimble Pilferer's library; Shocker's draw) is `either` too (the damaged
+    player: the parse names no side).
+  - **The countered-spell consolations** (Vex, Glen Elendra Guardian, Test of Talents:
+    "That spell's controller may draw a card") read `target_side: any` and sit in the
+    own-target view (counter your own spell for a card); almost never played, kept as
+    the rules allow.
+  - **`links.draws.UNREAD_SHAPES`**: a reveal-until with nothing after it (phase's default
+    kept-in-hand: Kaboom!, Chaos Mutation, Chaotic Transformation read as a card to hand);
+    a choice by another player with one put after it (Steam Augury's pile and Murmurs
+    from Beyond's "the rest into your hand" are typed alike: no count); a chooser typed as
+    the controller where the text names an opponent (Intuition, The Celestial Toymaker).
+  - **Links whose side is unknown (`either`, 8 at d6d99798+)**: a player back-reference
+    (`ParentTarget`) the read does not trace to the player an earlier clause named (Head
+    Games, Jester's Mask, Ashnod's Cylix, Careful Consideration's second mode,
+    Breathstealer's Crypt); the damaged player of a combat-damage trigger (Shocker, Barbed
+    Shocker); an enchanted player's investigate (Overencumbered, really theirs).
+  - **Murmurs from Beyond** is 2 to hand and 1 filtered; phase types it like Steam Augury's
+    pile, so it reads no count (`UNREAD_SHAPES`, pinned by a test).
+  - **Midnight Clock**'s draw of seven reads `repeatable` though the same ability exiles
+    the card.
+  - **Opposition Agent**'s play of the cards it exiles while you control their searches is
+    unread.
+  - **Martyr's Cry** ("For each creature exiled this way, its controller draws a card") sits
+    in the own-target view; it is closer to symmetric than aimed.
+  - **Fatal Lore**'s "destroy up to two target creatures that player controls. That player
+    draws up to three cards" is an opponent's (an opponent chooses the mode), but the
+    destroy is an unparsed clause, so the draw's object names no side: `target_side: any`,
+    in the own-target view.
+  - **A set-aside card's owner** past the same ability's own exile (Paranormal Analyst's
+    "a card you put into your graveyard this way") reads `chosen`.
+  - **"An opponent draws"** that phase types with no side (Baleful Mastery) reads as a
+    player the controller picks.
+  - **Expressive Iteration's dig** counts its exiled card among the filtered ones, and the
+    play link takes its amount off the dig's kept count.
 - **The mana number** (2026-11-30; the third review is
   `~/mtg/tuner-work/cause-graph/drafts/review-mana-number-3.md`, the scan beside it).
   Single-card or single-shape oddities: "put one onto the battlefield and the other into your

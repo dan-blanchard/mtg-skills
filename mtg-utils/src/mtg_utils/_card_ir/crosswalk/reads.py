@@ -7528,6 +7528,26 @@ def _searcher_is_self(tp: object) -> bool | None:
     return None
 
 
+def _players_you_chose(unit: AbilityUnit, tp: object) -> bool:
+    """Whether a search's ``target_player`` is the players the ability's
+    controller chose as its heading targets ("Choose two target players. Each
+    of them searches their library" — Scheming Symmetry, its searchers written
+    by ``misparsed_shapes``): a ``DeclaredPlayer`` of the group a heading
+    ``TargetOnly`` of players declares. The target is any ``Player``, no
+    filter keeping you out (CR 115.1: targets are "object(s) and/or
+    player(s)"), so such a search can be of your own library: read as yours,
+    the reading the card had before its searchers were written."""
+    if tag_of(tp) != "DeclaredPlayer":
+        return False
+    head = unit.node
+    first = getattr(head, "effect", None)
+    return (
+        tag_of(first) == "TargetOnly"
+        and tag_of(getattr(first, "target", None)) == "Player"
+        and getattr(head, "declares_chosen_group", None) == getattr(tp, "group", None)
+    )
+
+
 def _unit_search_vetoed(unit: AbilityUnit) -> bool:
     """The whole-unit vetoes on a self search: a symmetric/opponent-scoped
     ability (``player_scope`` on the execute body -- Old-Growth Dryads'
@@ -7577,7 +7597,7 @@ def unit_is_self_tutor(unit: AbilityUnit) -> bool | None:
     saw_self = False
     for c in tutors:
         tp = getattr(c.node, "target_player", MISSING)
-        verdict = _searcher_is_self(tp)
+        verdict = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
         if verdict is False:
             return False
         if verdict is True or tp is MISSING or tp is None:
@@ -8099,7 +8119,8 @@ def self_searches(unit: AbilityUnit) -> list[TypedMirrorNode]:
         if t == "SearchLibrary":
             close()
             current = c.node
-            pending = _searcher_is_self(getattr(c.node, "target_player", MISSING))
+            tp = getattr(c.node, "target_player", MISSING)
+            pending = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
         elif t == "Shuffle" and current is not None and pending is None:
             tgt = tag_of(getattr(c.node, "target", None))
             if tgt in _TUTOR_DIRECTED_PLAYER_TAGS:
@@ -10230,6 +10251,264 @@ def triggering_player_side(unit: AbilityUnit) -> ControllerSide | None:
         return None
     scope = trigger_scope(unit.node)
     return scope if scope in ("you", "opponents") else None
+
+
+#: The derived trigger events of an attack, whose "that player" is the attacking
+#: player: "Whenever a player attacks one of your opponents, … that attacking
+#: player draws a card" (Breena, the Demagogue); "Whenever one or more creatures
+#: an opponent controls attack you and aren't blocked, that player draws three
+#: cards" (Coveted Jewel).
+_ATTACKER_EVENTS: frozenset[str] = frozenset({"attacks", "youattackunblocked"})
+
+
+#: Trigger events done to a player rather than by them: a player dealt damage
+#: (Shocker's "that player") is whoever was hit, not whoever acts.
+_DONE_TO_A_PLAYER: frozenset[str] = frozenset({"deals_damage", "damage_received"})
+
+
+def _watched_object_side(unit: AbilityUnit) -> str:
+    """The side of the object a trigger watches, other than the card itself
+    ("that creature's controller": Fecundity's dying creature, Edric's
+    attacker, Nessian Boar's blocker): an object ``valid_target``, else the
+    ``valid_source``, else the ``valid_card``; its filter's side, ``any``
+    where it names none; the card itself is yours."""
+    target = getattr(unit.node, "valid_target", MISSING)
+    names = ("valid_source", "valid_card")
+    if tag_of(target) == "Typed" and getattr(target, "type_filters", None):
+        names = ("valid_target", *names)
+    for name in names:
+        watched = getattr(unit.node, name, MISSING)
+        if not _present(watched) or tag_of(watched) == "SelfRef":
+            continue
+        side = filter_controller_side(watched)
+        return side if side in ("you", "opponents") else "any"
+    return "you"
+
+
+def _names_the_watched_object(unit: AbilityUnit, node: object) -> bool:
+    """Whether no instruction of a trigger's chain before ``node`` names an
+    object, so an object ``node`` names by its controller ("its controller",
+    "that creature's controller") can only be the object the trigger watches
+    (Gix, Yawgmoth Praetor's "its controller may pay 1 life. If they do, they
+    draw a card": a payment first)."""
+    if unit.origin != "trigger":
+        return False
+    body = getattr(unit.node, "execute", None)
+    while isinstance(body, TypedMirrorNode):
+        effect = getattr(body, "effect", None)
+        if effect is node:
+            return True
+        if tag_of(getattr(effect, "target", None)) in (
+            "Typed",
+            "Or",
+            "And",
+            "ParentTarget",
+        ):
+            # an earlier instruction names an object "its controller" may mean
+            return False
+        body = getattr(body, "sub_ability", None)
+    return False
+
+
+def triggering_actor_side(unit: AbilityUnit) -> str | None:
+    """The side of a trigger's "that player" (phase's ``TriggeringPlayer``),
+    read off the trigger's own filters, ``None`` where none says.
+
+    On an attack it is the attacking player: the trigger's ``valid_source``
+    player ("Whenever a player attacks one of your opponents" — Breena, the
+    Demagogue: any player), else the controller of the attacking creatures it
+    watches (``valid_card``: "creatures an opponent controls" — Coveted Jewel;
+    the card itself is yours), else, for phase's ``YouAttack`` mode, the
+    attacking player its ``valid_target`` names ("Whenever another player
+    attacks" — Firemane Commando: an opponent). On any other event it is the
+    watched player (:func:`triggering_player_side`), or any player where the
+    trigger watches "a player" doing it ("Whenever a player casts …").
+
+    What it adds that :func:`effect_player_reach` cannot give: that read
+    stops at ``"scoped"`` for a trigger's "that player" and leaves the caller
+    to resolve it against the trigger, which for an attack is the attacker,
+    not the attacked player :func:`triggering_player_side` reads (Coveted
+    Jewel's "that player draws three cards" is the attacking opponent).
+    ``"you"``, ``"opponents"``, ``"any"`` (a player of either side), or
+    ``None``."""
+    if unit.origin != "trigger":
+        return None
+    if unit.trigger_event not in _ATTACKER_EVENTS:
+        side = triggering_player_side(unit)
+        watched = getattr(unit.node, "valid_target", MISSING)
+        if (
+            side is None
+            and unit.trigger_event not in _DONE_TO_A_PLAYER
+            and (not _present(watched) or _scope_from_player_node(watched) == "each")
+        ):
+            # a player's own act, whoever acts: phase writes "you" as
+            # ``valid_target: Controller`` (Beast Whisperer) and "an opponent"
+            # as ``Opponent`` (Rhystic Study), so a trigger with no
+            # ``valid_target`` watches any player ("Whenever a player plays a
+            # land, that player draws a card" — Horn of Greed)
+            return "any"
+        return side
+    source = getattr(unit.node, "valid_source", MISSING)
+    if _present(source):
+        if tag_of(source) in ("Player", "Any"):
+            return "any"
+        side = filter_controller_side(source)
+        return side if side in ("you", "opponents") else None
+    card = getattr(unit.node, "valid_card", MISSING)
+    if _present(card):
+        if tag_of(card) == "SelfRef":
+            return "you"
+        side = filter_controller_side(card)
+        return side if side in ("you", "opponents") else "any"
+    watched = getattr(unit.node, "valid_target", MISSING)
+    if getattr(unit.node, "mode", None) == "YouAttack" and _present(watched):
+        scope = _scope_from_player_node(watched)
+        return {"you": "you", "opponents": "opponents"}.get(scope or "")
+    return None
+
+
+class InstructionPlayer(NamedTuple):
+    """The player an instruction's player slot names (:func:`instruction_player`)."""
+
+    #: ``you``; ``each`` (every player); ``opponents`` (only other players);
+    #: ``chosen`` (a player the ability's controller picks — a target player);
+    #: ``object_controller`` (the controller or owner of an object the ability
+    #: names — a countered spell's, a destroyed creature's); ``any`` (a player
+    #: the parse names with no side).
+    side: str
+    #: Whether another player decides it ("target opponent may have you draw a
+    #: card" — Palantír of Orthanc).
+    opponent_decides: bool = False
+    #: Whether one opponent acts beside you ("You and target opponent each draw
+    #: a card" — Loran of the Third Path).
+    with_opponent: bool = False
+
+
+#: Player-slot tags naming you.
+_YOU_SLOT_TAGS: frozenset[str | None] = frozenset(
+    {None, "Controller", "You", "AbilityController", "OriginalController", "Owner"}
+)
+#: Player-slot tags naming a player the controller picks.
+_CHOSEN_SLOT_TAGS: frozenset[str] = frozenset(
+    {"Player", "TargetPlayer", "DeclaredPlayer"}
+)
+#: Player-slot tags (and wrapper actors) naming the controller or owner of an
+#: object the ability names.
+OBJECT_CONTROLLER_TAGS: frozenset[str] = frozenset(
+    {
+        "ParentTargetController",
+        "ParentTargetOwner",
+        "ParentObjectTargetController",
+        "TriggeringSourceController",
+        "PostReplacementSourceController",
+        "ObjectOwner",
+    }
+)
+_OPPONENT_SLOT_TAGS: frozenset[str] = frozenset(
+    {*OPPONENT_ACTOR_TAGS, "DefendingPlayer"}
+)
+_EVERY_PLAYER_TAGS: frozenset[str] = frozenset({"All", *_EACH_ACTOR_TAGS})
+
+
+def _slot_tag(slot: object) -> str | None:
+    """A player slot's tag; a typeless ``Typed`` filter ("target opponent")
+    reads as the player its controller names."""
+    tag = tag_of(slot)
+    if tag == "Typed" and not getattr(slot, "type_filters", None):
+        controller = getattr(slot, "controller", None)
+        if controller == "Opponent":
+            return "Opponent"
+        if controller == "You":
+            return "Controller"
+        return "Player"
+    return tag
+
+
+def _side_word(side: str | None) -> str:
+    return {"you": "you", "opponents": "opponents"}.get(side or "", "any")
+
+
+def instruction_player(
+    unit: AbilityUnit, root: object, node: object, slot: object
+) -> InstructionPlayer:
+    """Which player an instruction under ``root`` acts for, read off its
+    player ``slot`` (a draw's ``target``, a dig's ``player`` …) together with
+    the ``player_scope`` of the wrapper that owns it
+    (:func:`effect_owner_player_scope`): phase writes "each other player draws
+    a card" as a draw by ``Controller`` under ``player_scope: Opponent``, and
+    "its controller investigates" as an investigate under
+    ``ParentObjectTargetController``. In a replacement a ``Controller`` is the
+    replacement's controller (Notion Thief), and the player whose event it
+    replaced is its ``valid_player``'s side (Alms Collector's "that player");
+    an ``OriginalController`` under an opponent scope is you, an opponent
+    deciding (Palantír of Orthanc). A trigger's "that player" is
+    :func:`triggering_actor_side`'s.
+
+    What it adds that :func:`effect_player_reach` cannot give: that read
+    answers which players a mass effect reaches and returns ``None`` both for
+    "you" and for "no player", ``"target"`` for a chosen player and
+    ``"scoped"`` unresolved; this one names the one player an instruction
+    acts for, you included, resolves a trigger's "that player", reads a
+    replacement's ``valid_player`` (Alms Collector's "that player draws") and
+    an ``OriginalController`` under an opponent scope (Palantír of Orthanc:
+    you draw, an opponent deciding), and tells the controller of an object the
+    ability names (``object_controller``: Get Lost's "Its controller creates
+    two Map tokens") from a target player."""
+    tag = _slot_tag(slot)
+    if unit.origin == "replacement":
+        if tag in _YOU_SLOT_TAGS:
+            return InstructionPlayer("you")
+        if tag == "PostReplacementDamageTarget":
+            # the player whose event it replaced: its ``valid_player``, any
+            # player where it names none ("If a player would draw a card …,
+            # that player discards a card instead" — Chains of Mephistopheles)
+            replaced = getattr(unit.node, "valid_player", None)
+            if replaced in (None, MISSING, "AnyPlayer", "Any"):
+                return InstructionPlayer("each")
+            return InstructionPlayer("opponents" if replaced == "Opponent" else "any")
+    actor = effect_owner_player_scope(root, node)
+    if actor == YOU_AND_OPPONENT_SCOPE:
+        return InstructionPlayer("you", with_opponent=True)
+    if actor in OPPONENT_WRAPPER_ACTORS:
+        if tag == "OriginalController":
+            return InstructionPlayer("you", opponent_decides=True)
+        return InstructionPlayer("opponents")
+    if actor == CHOSEN_PLAYER_SCOPE:
+        return InstructionPlayer("chosen")
+    if (actor in OBJECT_CONTROLLER_TAGS or tag in OBJECT_CONTROLLER_TAGS) and (
+        _names_the_watched_object(unit, node)
+    ):
+        # the controller of the object the trigger watches ("Whenever a
+        # creature dies, that creature's controller may draw a card" —
+        # Fecundity): whoever's it is, its side where the filter names one
+        side = _watched_object_side(unit)
+        return InstructionPlayer("each" if side == "any" else side)
+    if actor in OBJECT_CONTROLLER_TAGS:
+        return InstructionPlayer("object_controller")
+    if actor in _EVERY_PLAYER_TAGS or actor in (ANY_PLAYER_SCOPE, "ControlsCount"):
+        # every player, or each player meeting a count ("Each player who
+        # controls the most creatures investigates" — No Witnesses)
+        return InstructionPlayer("each")
+    if tag in _YOU_SLOT_TAGS:
+        return InstructionPlayer("you")
+    if tag in ("ScopedPlayer", "TriggeringPlayer"):
+        side = triggering_actor_side(unit)
+        if side is None:
+            return InstructionPlayer("each" if tag == "ScopedPlayer" else "any")
+        if side == "any":
+            # every player the trigger watches, whichever player acts ("that
+            # attacking player draws a card" — Breena, the Demagogue)
+            return InstructionPlayer("each")
+        return InstructionPlayer(_side_word(side))
+    if tag in _CHOSEN_SLOT_TAGS:
+        return InstructionPlayer("chosen")
+    if tag in _OPPONENT_SLOT_TAGS:
+        return InstructionPlayer("opponents")
+    if tag in OBJECT_CONTROLLER_TAGS:
+        return InstructionPlayer("object_controller")
+    if tag in _EVERY_PLAYER_TAGS:
+        return InstructionPlayer("each")
+    return InstructionPlayer("any")
 
 
 # ── end answers_its_target / controller_side ─────────────────────────────────
