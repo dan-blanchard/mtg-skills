@@ -330,12 +330,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   link* (findings 6 and 7): Farsight Ritual's unbargained dig (2.02 against 2.41 by R13),
   Deliver Unto Evil's missing "otherwise", Compleat Devotion typed "instead" though its pump
   and draw both happen (harmless), Burning Curiosity's both-arm play reading "those cards" at
-  the taken arm's 3 (2.78 by R13). *A Saga chapter is moved to its turn but counted in every
-  game that reaches the Saga's cast* (finding 4, both the card-draw and the removal number,
-  through the shared `impact.at_chapter`: only 0.656 of the games reaching a mana-value-5
-  Saga's cast reach chapter III on limited, 0.782 on Commander; scaling the profile by the
-  reach moves the removal number, so it is its own slice with a scoring run; All Good
-  Things... reads 3.76), and a chapter's "exile a card from your hand" is not subtracted.
+  the taken arm's 3 (2.78 by R13). A Saga chapter's "exile a card from your hand" is not
+  subtracted (All Good Things...; a chapter counted in every game reaching the Saga's cast is
+  fixed by slice 2a, ADR-0070's amendment "how often and when").
   *Top-40 causes named nowhere else*: Shang-Chi, Aetherflux Conduit and Glorious Purpose (a
   threshold near out of reach, counted once at the arrival share), Pain's Reward (the high
   bidder read as you). (a2) *Fix rounds 1 and 2's readings for the owner* (R13 to R16 are

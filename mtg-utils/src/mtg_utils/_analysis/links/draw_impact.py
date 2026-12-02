@@ -534,7 +534,7 @@ def uses(
     if repeatable and link.delivery == "triggered:phase":
         each = _step_rate(link, board)
         profile = tuple((turn, count * each) for turn, count in profile)
-    profile = at_chapter(profile, link.chapter)
+    profile = at_chapter(profile, link.chapter, board)
     total = sum(count for _turn, count in profile)
     if total <= 0:
         return ()

@@ -2264,7 +2264,8 @@ chapter's turn but is counted in every game that reaches the Saga's cast** (the 
 `impact.at_chapter`, in the removal number too: only 0.656 of the games reaching a
 mana-value-5 Saga's cast reach its chapter III on limited, 0.782 on Commander; a fix moves
 the removal number, so it is its own slice with a scoring run: All Good Things... reads
-3.76), and a chapter's "exile a card from your hand" is not subtracted. **Causes in the
+3.76; fixed by the amendment "how often and when"), and a chapter's "exile a card from your
+hand" is not subtracted. **Causes in the
 top 40 named nowhere else**: Shang-Chi, Aetherflux Conduit and Glorious Purpose (a
 threshold near out of reach, counted once at the arrival share) and Pain's Reward (the
 high bidder read as you). Counting once can outrank the priced count of the same ability (Agency Coroner's
@@ -2570,6 +2571,21 @@ in the cost, once), Colossal Rattlewurm's mana (1.19 to 0.28 on limited) and Bri
 Below's `bodies` (1.17 to 0.81). Dauntless Cathar, Fanatic of Rhonas and Honored Hydra moved
 with A3 (their graveyard cost exiles the card) and do not move again; Vengeful Pharaoh's
 removal moves to the turns it leaves, its count kept and its taking no different there.
+
+**A Saga's later chapter** (D1). Chapter N goes off N - 1 of your turns after the Saga enters
+(CR 714.3c: "As a player's precombat main phase begins, that player puts a lore counter on each
+Saga they control with one or more chapter abilities"), so it is counted only in the games that
+reach that turn: the one helper both numbers share, `impact.at_chapter(profile, chapter,
+board)`, now scales each use it moves by the board's reach of the later turn over its reach of
+the turn the Saga came (a turn past the board's last drops). Before, the use was moved to its
+turn with its count kept, as if every game reaching the cast reached chapter III. Nothing reads
+the Saga staying for a one-shot, so nothing else is scaled. 237 cards have a chapter II or
+later; 36 move in the removal number on the opponents' side and 38 on yours, 75 in the
+card-draw number, none in `bodies` or the mana number, and no card crosses a row's line: All
+Good Things... 3.81 / 4.38 / 4.75 to 3.16 / 3.73 / 4.24 cards, Heaven Sent 4.97 to 4.06,
+Genesis of the Daleks 0.84 / 0.89 / 3.67 to 0.36 / 0.46 / 2.23 creatures, Trial of a Time Lord
+2.03 to 1.77 and Vault 11: Voter's Dilemma 1.55 to 1.21 on limited. A chapter I, as the Saga
+enters, does not move (The Eldest Reborn's edict).
 
 ## Consequences
 

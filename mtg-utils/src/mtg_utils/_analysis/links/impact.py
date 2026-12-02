@@ -3187,16 +3187,25 @@ def paced(
 
 
 def at_chapter(
-    profile: tuple[tuple[int, float], ...], chapter: int
+    profile: tuple[tuple[int, float], ...], chapter: int, board: Board
 ) -> tuple[tuple[int, float], ...]:
     """A use ``profile`` of a Saga's chapter ``chapter`` (``DeathLink.chapter``,
     the card-draw links' too), on the turns it goes off: chapter N N - 1 of
-    your turns after the Saga enters (CR 714.3c: a lore counter as your
-    precombat main phase begins), the count kept; chapter I (and any other
-    link, 0) as given."""
-    if chapter > 1 and profile:
-        return tuple((turn + chapter - 1, used) for turn, used in profile)
-    return profile
+    your turns after the Saga enters (CR 714.3c: "As a player's precombat
+    main phase begins, that player puts a lore counter on each Saga they
+    control with one or more chapter abilities"), in the games that reach
+    that turn: each use scaled by the board's reach of the later turn over
+    its reach of the turn the Saga came (a turn past the board's last,
+    none); chapter I (and any other link, 0) as given. Nothing else is read
+    of the Saga staying (no number reads a stay for a one-shot)."""
+    if chapter <= 1 or not profile:
+        return profile
+    reaches = board.reaches
+    return tuple(
+        (turn + chapter - 1, used * reaches[turn + chapter - 1] / reaches[turn])
+        for turn, used in profile
+        if turn + chapter - 1 < len(reaches) and reaches[turn] > 0
+    )
 
 
 def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float], ...]:
@@ -3366,7 +3375,7 @@ def uses_by_turn(
         # the stated ``event_rate`` (other back faces read as reached, as on
         # main: backlog)
         profile = tuple((turn, used * board.event_rate) for turn, used in profile)
-    profile = at_chapter(profile, link.chapter)
+    profile = at_chapter(profile, link.chapter, board)
     if on_its_leaving(link, stays) and not repeatable and profile and stays:
         # a trigger on the card's own leaving goes off on the turn it leaves,
         # whose board the use reads (``leave_turns``, the measured stay), the

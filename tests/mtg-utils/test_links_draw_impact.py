@@ -746,12 +746,20 @@ def test_a_symmetric_step_does_not_count_the_cast_turns_passed_step(board):
 
 def test_a_saga_chapter_goes_off_on_its_chapters_turn():
     """The Mirari Conjecture: chapter II's return goes off one of your turns
-    after chapter I's (CR 714.3c), the count kept."""
+    after chapter I's (CR 714.3c), in the games that reach that turn."""
     card = test_card("The Mirari Conjecture")
     one, two = sorted(counted_links(card), key=lambda link: link.chapter)
     first = draw_impact.uses(one, printed_value(card), LIMITED, stays_as(card))
     second = draw_impact.uses(two, printed_value(card), LIMITED, stays_as(card))
-    assert [(turn + 1, count) for turn, count in first] == list(second)
+    reaches = LIMITED.reaches
+    later = [
+        (turn + 1, count * reaches[turn + 1] / reaches[turn])
+        for turn, count in first
+        if turn + 1 < len(reaches)
+    ]
+    assert [turn for turn, _ in later] == [turn for turn, _ in second]
+    for (_, hand), (_, count) in zip(later, second, strict=True):
+        assert count == pytest.approx(hand, rel=WITHIN)
 
 
 @pytest.mark.parametrize(

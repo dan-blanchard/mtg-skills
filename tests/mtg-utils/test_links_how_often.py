@@ -18,12 +18,14 @@ from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
+    arrival_class,
     bodies,
     cast_by,
     counted_links,
     impact,
     leave_turns,
     turn_weights,
+    uses,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import link_mana, mana_made
@@ -314,3 +316,72 @@ def test_a_battlefield_ability_beside_a_graveyard_one_does_not_move():
     tapped = [link for link in mana_links(card) if link.tap]
     assert tapped
     assert all(link.repeatable and not link.graveyard for link in tapped)
+
+
+# ── 4. a Saga's later chapter ─────────────────────────────────────────────────
+# "As a player's precombat main phase begins, that player puts a lore counter
+# on each Saga they control with one or more chapter abilities" (CR 714.3c):
+# chapter N goes off N - 1 of your turns after the Saga enters, in the games
+# that reach that turn (``impact.at_chapter``).
+
+
+def _at_chapter(mana_value: float, board, chapter: int) -> float:
+    """The share of seen copies of a Saga of ``mana_value`` cast on a turn
+    from which the game reaches chapter ``chapter``'s turn: each arrival
+    turn's share times the board's reach of the turn ``chapter - 1`` later."""
+    reaches = board.reaches
+    return sum(
+        share * reaches[turn + chapter - 1]
+        for turn, share in board.arrival.turns(
+            mana_value, reaches, arrival_class("other")
+        )
+        if turn + chapter - 1 < len(reaches)
+    )
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_sagas_draw_chapters_count_in_the_games_that_reach_them(board):
+    """All Good Things... ({3}{G}{U}): "I, II, III — Draw two cards, then exile
+    a card from your hand." Two cards at the delivered share in each
+    chapter, each in the games that reach its turn: 2 x 0.95 x (0.6687 +
+    0.5541 + 0.4384) = 3.156 on limited (it read 3.81, every chapter in
+    every game reaching the cast). The exiled card is not netted
+    (backlog)."""
+    hand = 2 * DELIVERED * sum(_at_chapter(5, board, chapter) for chapter in (1, 2, 3))
+    assert cards_gained(test_card("All Good Things..."), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "mana_value", "chapters"),
+    [
+        # "III — Each tapped creature deals damage to itself equal to its
+        # power." ({3}{R})
+        ("The Akroan War", 4, {3}),
+        # "I, II, III — Exile target nontoken creature an opponent controls
+        # until this Saga leaves the battlefield." ({1}{W}{W})
+        ("Trial of a Time Lord", 3, {1, 2, 3}),
+        # "II, III — … Otherwise, destroy each creature with the most votes
+        # or tied for most votes." ({2}{W}{B})
+        ("Vault 11: Voter's Dilemma", 4, {2, 3}),
+        # "I — Each opponent sacrifices a creature or planeswalker of their
+        # choice." ({4}{B}): chapter I, as it enters, does not move
+        ("The Eldest Reborn", 5, {1}),
+    ],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_sagas_removal_chapter_goes_off_in_the_games_that_reach_it(
+    board, name, mana_value, chapters
+):
+    """A removal chapter is used once, in the games that reach its turn:
+    The Akroan War's III 0.4834 a seen copy on limited (it read 0.6888, every
+    game reaching the cast); chapter I the share cast."""
+    card = test_card(name)
+    links = [link for link in counted_links(card) if link.chapter]
+    assert {link.chapter for link in links} == chapters
+    for link in links:
+        hand = _at_chapter(mana_value, board, link.chapter)
+        assert uses(link, mana_value, board, stays="other") == pytest.approx(
+            hand, rel=WITHIN
+        )
