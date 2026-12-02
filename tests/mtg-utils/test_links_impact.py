@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.impact import (
     cast_value,
     counted_links,
     impact,
+    inputs,
     link_impact,
     per_use,
     timed,
@@ -1043,20 +1044,6 @@ def test_any_other_condition_is_not_their_own(name):
     links = _conditional_links(name)
     assert links
     assert not any(link.own_condition for link in links)
-
-
-def test_a_condition_of_ones_own_is_priced_at_its_own_share():
-    """The share is the only difference: the same board with the two shares
-    alike gives the card the other share's number."""
-    flat = replace(COMMANDER, own_conditional=COMMANDER.conditional)
-    raid = test_card("Gorehorn Raider")
-    threshold = test_card("Tidecaller Mentor")
-    assert impact(raid, COMMANDER, "theirs")[0] == pytest.approx(
-        impact(raid, flat, "theirs")[0] * COMMANDER.own_conditional / flat.conditional
-    )
-    assert impact(threshold, COMMANDER, "theirs")[0] == pytest.approx(
-        impact(threshold, flat, "theirs")[0]
-    )
 
 
 def test_the_catch_all_narrowing_is_broken_down_into_measured_shares():
@@ -2084,22 +2071,22 @@ def test_a_graveyard_trigger_is_no_wipe_of_its_own():
     assert not sweeps_for_a_row(test_card("Ugin's Binding"), COMMANDER)
 
 
-def test_conditions_hold_on_their_measured_shares():
-    """Measured (``cond_kinds.py``, Dan's decision of 2026-11-30): a condition
-    its controller meets holds on 0.86 of casts (Gorehorn Raider's raid),
-    another's on 0.67 (Agrus Kos, Spirit of Justice's "if it's suspected"),
-    thinly measured; the stated 0.9 and 0.5 are gone."""
-    from dataclasses import replace
-
-    assert (LIMITED.own_conditional, LIMITED.conditional) == (0.86, 0.67)
-    neutral = replace(LIMITED, own_conditional=1.0, conditional=1.0)
-    for name, share in (
-        ("Gorehorn Raider", 0.86),
-        ("Agrus Kos, Spirit of Justice", 0.67),
+def test_conditions_hold_on_the_one_measured_value():
+    """E39 (the owner's rulings of 2026-12-02): every condition holds on the
+    one pooled value, 0.70, read from ``data/general_inputs.json``, whoever's
+    it is: Gorehorn Raider's raid (the controller's own), Agrus Kos, Spirit of
+    Justice's "if it's suspected" and Tidecaller Mentor's threshold (other
+    kinds) alike, a use the value times the use with the condition at 1."""
+    assert LIMITED.conditional == inputs()["condition"]["value"] == 0.7
+    neutral = replace(LIMITED, conditional=1.0)
+    for name in (
+        "Gorehorn Raider",
+        "Agrus Kos, Spirit of Justice",
+        "Tidecaller Mentor",
     ):
         link = next(lk for lk in counted_links(test_card(name)) if lk.conditional)
         assert per_use(link, LIMITED, "theirs") == pytest.approx(
-            share * per_use(link, neutral, "theirs")
+            LIMITED.conditional * per_use(link, neutral, "theirs")
         ), name
 
 
@@ -2153,8 +2140,8 @@ def test_the_sixth_reviews_reads_of_counts_and_conditions():
     Mountains ... damage equal to the number put into a graveyard this way"
     is the X paid in mana, on another's condition (Volcanic Eruption); a
     delayed sweep sized by a later event is no sweep on cast (Arcbond); an
-    own condition that gives up a creature takes its measured share
-    (Heart-Piercer Manticore: ``sacrifice_conditional``); "dealt damage to
+    own condition that gives up a creature takes the one condition value
+    (Heart-Piercer Manticore, since the owner's rulings of 2026-12-02); "dealt damage to
     you this turn" is a combat narrowing (Reciprocate: main's reading)."""
     from mtg_utils._analysis.links.impact import _chance, _timed_sweep, with_x
 
@@ -2176,9 +2163,7 @@ def test_the_sixth_reviews_reads_of_counts_and_conditions():
         if lk.route == "damage"
     )
     assert manticore.gives_up
-    assert _chance(manticore, COMMANDER) == pytest.approx(
-        COMMANDER.sacrifice_conditional
-    )
+    assert _chance(manticore, COMMANDER) == pytest.approx(COMMANDER.conditional)
     (recip,) = [
         lk for lk in counted_links(test_card("Reciprocate")) if lk.reach == "one"
     ]

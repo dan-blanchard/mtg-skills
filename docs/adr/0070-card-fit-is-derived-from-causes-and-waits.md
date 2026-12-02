@@ -932,7 +932,7 @@ but the other-condition share, 0.68 to 0.67):
    cast share (0.795) is not built into every one-shot: it would rescale the floors, undecided.
 2. **Conditions** (`cond_kinds.py`, `cond-kinds.txt`): 0.86 where the card's controller meets
    the condition (29 cards, 305,515 casts) and 0.67 where they do not (9 cards, 41,742 casts:
-   thinly measured), in place of the stated 0.9 and 0.5.
+   thinly measured), in place of the stated 0.9 and 0.5 (superseded on 2026-12-02 by the one condition value, the amendment "one value for every condition").
 3. **Sweeper timing, rule C**: a timed sweep is cast `timed_sweep_delay` (2.79 of your turns,
    limited's, carried unscaled to Brawl and Commander and stated there) after the turn it can
    first be, takes that turn's mean times the same-turn ratio (1.233), and counts in the games that
@@ -1185,7 +1185,7 @@ use rate):
     Scales (toughness).
 - **An own condition that gives up a creature** takes its measured share
   (`Board.sacrifice_conditional` 0.768: `sacrifice_kinds.py`, ten cards, 66,493 casts; the rest of
-  the own group 0.88).
+  the own group 0.88) (superseded on 2026-12-02 by the one condition value, the amendment "one value for every condition").
 
 Measured, not built (M9, `m9_presence.py`, `m9-presence.txt`): presence of a matching opposing
 creature over any creature, from card data on the replay lists.
@@ -1523,7 +1523,7 @@ E24's `e24_measure.py`):
 | `stay_by_cast_turn` | E29's stay by class (the card's id, pooled over mana value): since 2026-12-01 read only where `stay_by_copy` has no cell, for a token a card makes, and for a land read as another permanent | MEASURED | its own curves | `e29-arrival.json` `after_arrival.stay_by_cast_turn` | E29 v1.1; Dan, 2026-12-01 |
 | `your_mana` (limited) | lands and mana permanents, E24's definition (start of turn N + 1) | MEASURED (E29 section D) | E24 | `data/arrival.json` `limited_mana` | E29 v1.1 |
 | `presence` | a narrowed timed kill of what a creature IS (colour, colour count, type, keyword, supertype, card type, an or of them, measured as the or): the share of games the opponent has a matching creature in play from the kill's cast on over any creature (87 tokens; 1 at 0, a card of the sets meeting it; Goblin-or-Orc, Reflection, Sliver, horsemanship absent from the 26 sets: main's share) | L, `1 - (1 - p)` | L, `1 - (1 - p)^3` (stated) | `m9_presence.py`, `m9-presence.txt`, `data/narrowing_presence.json` (every game, `strict_only`, E29-weighted) | Dan, 2026-12-01 ("Measured presence for identity kinds") |
-| `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88); read divided by `kill_level` where the kill takes it | L (carried) | L (carried) | STATED since 2026-12-01: first measured by `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) on the own rule's biased count; E31 could not measure it again (Q2b failed leave-two-out and its held-out test) | the sixth review; Dan, 2026-12-01 |
+| `sacrifice_conditional` | an own condition that gives up a creature of yours (`DeathLink.gives_up`), 0.768 of the reading with the condition at 1 (the rest of the own group 0.88); read divided by `kill_level` where the kill takes it (superseded on 2026-12-02 by the one condition value, the amendment "one value for every condition"): the field is deleted | L (carried) | L (carried) | STATED since 2026-12-01: first measured by `sacrifice_kinds.py`, `sacrifice-kinds.txt` (10 cards, 66,493 casts) on the own rule's biased count; E31 could not measure it again (Q2b failed leave-two-out and its held-out test) | the sixth review; Dan, 2026-12-01 |
 | `counted_sweep_share` | a sweep sized by a count the board has no figure for, 0.817 of a plain full sweep per cast | L (carried) | L (carried) | `counted_sweeps_measure.py`, `counted-sweeps-measure.txt` (5 cards, 21,516 casts) | the fifth review, 2026-12-01 |
 | `timed_named` / `timed_named_k` | a narrowed timed kill's kind's per-game figure over a plain kill, read at most 1 (20 kinds; flyer-only's 0.334 confounded, not read); any other kind the curve `1 - (1 - s)^k`, k 6.62 FITTED, not measured (least squares on 17 kinds with s from 0.177 up, three kinds of five cards setting it, five at a stated s; an extrapolation below 0.177); INTERIM: where s rests on a stated default (`names_stated`) main's share, no curve; several narrowings the smaller; more opponents `1 - (1 - s)^(k x P)` and `1 - (1 - f)^P` (stated); combat-only kills and the combat narrowings (`BlockingSource`, `DealtDamageThisTurn`) keep main's reading | L (curve on its own s) | L (curve, raised for three opponents) | `narrow_kinds.py`, `narrow-kinds.txt`; `m7_m8.py`, `m7-m8.txt` (fitted) | Dan, 2026-11-30 ("Measured by kind"; M7); interim rule, the sixth review |
 | `token` | 0.18 | 0.26 | 0.29 | measured: `narrowing_shares.py`; E17; E16 | |
@@ -1540,7 +1540,7 @@ E24's `e24_measure.py`):
 | `blocked` / `blocks` / `attacking_in_an_attack` / `blocking_in_an_attack` | 0.25 / 0.10 / 0.69 / 0.21 | L | L | E20 `combat_shares.py`; stated (B, C; E24's measure the pilot) | **11** |
 | `attack_rate` | 0.42 | L | L | E20; stated (B, C) | **11** |
 | `unsized` / `fight` | 1.00 / 0.83 | same | same | E15 corrected: `kills_per_cast_v2.py`, `e15-recheck.txt` | **12** |
-| `own_conditional` / `conditional` | 0.86 / 0.67; read divided by `kill_level` where the kill takes it, so a conditional kill does not move | same | same | STATED since 2026-12-01: first measured by `cond_kinds.py`, `cond-kinds.txt` (26 sets, the own rule's casts, a count since found biased: 17lands-tidy `TRAPS.md`); E31's condition classes failed its rule (one card each, or Q2b's spread) | Dan, 2026-11-30; 2026-12-01 |
+| `own_conditional` / `conditional` | 0.86 / 0.67; read divided by `kill_level` where the kill takes it, so a conditional kill does not move (superseded on 2026-12-02 by the one condition value, the amendment "one value for every condition"): `own_conditional` is deleted, `conditional` 0.70 multiplies the level | same | same | STATED since 2026-12-01: first measured by `cond_kinds.py`, `cond-kinds.txt` (26 sets, the own rule's casts, a count since found biased: 17lands-tidy `TRAPS.md`); E31's condition classes failed its rule (one card each, or Q2b's spread) | Dan, 2026-11-30; 2026-12-01 |
 | `spare_mana` | 0.5 | 0.5 | 0.5 | stated. Superseded for activated abilities by the use rate (the `use_grid` row below, Dan's rulings of 2026-11-30); still read by an X in the cost, a land's {T}-only ability and activations from the hand | as before |
 | `activations` (recorded, read by neither number) | 0.193 / 0.134 / 0.162 / 0.139 / 0.088 (rough) | L x 0.213 / 0.138 | L x 0.276 / 0.138 | `measured_activations.py`, `measured-activations.txt` ({T} kept, one population); E24 G2 | **3**: superseded by E28's use rate (the `use_grid` row below); recorded, unread |
 | `use_grid` / `use_free` / `uses_when_used` (the use rate) | a repeatable activated ability's turns with a use by mana cost and mana left; a cost with no mana by kind; uses on a used turn (one where the cost holds {T}, CR 107.5) | L, CARRIED (stated) | L, CARRIED (stated) | MEASURED for limited on E28 v5.1's population, `e28_use_grid.py` (pumps, draws, equip, crew and the like); for removal CARRIED: none of the 26 sets has a creature with a repeatable {T}-only kill, so Visara, Royal Assassin and Masticore read a rate pooled from other abilities | Dan, 2026-11-30 |
@@ -1604,7 +1604,7 @@ opposing creatures removed per cast, over every single cast.
    (the own rule drops the casts on which a "you may ... When you do" option was taken), and E31's
    condition classes failed its rule, so they could not be measured again. They were measured over
    the number with no level, so they hold it: where the kill takes the level they are read divided
-   by it (`_chance`'s `level`), and a conditional kill's number does not move.
+   by it (`_chance`'s `level`), and a conditional kill's number does not move (superseded on 2026-12-02 by the one condition value, the amendment "one value for every condition").
 
 **Two rulings on the review** (Dan, 2026-12-01, `drafts/review-kill-level.md`). A. The level is
 CARRIED from kill spells to every timed single-target removal: the card's own enters trigger, an
@@ -2040,7 +2040,8 @@ coin flip at a half (CR 705.1: "equal likelihood that either side lands face up"
 mode chosen at random at its share; an "instead" or "otherwise" the arm its condition gives
 at that condition's measured value (`condition.own` where the condition is its controller's
 own, `condition.other` otherwise, in place of the delivered share as for any conditional
-link) and the other arm at the rest of it; a vote (will of the council: the choice with
+link; since 2026-12-02 the delivered share times the one condition value, the amendment "one
+value for every condition") and the other arm at the rest of it; a vote (will of the council: the choice with
 more votes, the cards' own text; CR 701.38a defines only how players vote, "each player,
 starting with a specified player and proceeding in turn order, chooses one of those
 choices") at its smaller outcome, stated, nothing measuring votes. R14: a tutor to the top
@@ -2091,7 +2092,7 @@ one flip, 0 to 0.285 on limited; superseded by G12, below). Friend or foe is the
 a spell's modes do, the best label for them (Khorvath's Fury 0 to 0.654, Virtus's Maneuver
 0 to 0.740). A modified die stays at its smaller outcome. The fixes: an "if you don't"'s
 arm runs to the end of its sentence chain as an "instead"'s does (Covenant of Minds' five
-cards weighed at `condition.other`, 3.27 to 1.68; Lim-Dûl's Paladin, Braids, Arisen
+cards weighed at `condition.other`, 3.27 to 1.68, since 2026-12-02 the one condition value; Lim-Dûl's Paladin, Braids, Arisen
 Nightmare, Braids's Frightful Return, Tell Me What You See, and Cosima, God of the Voyage's
 granted trigger); a search takes the outcome of the put that decides where its cards go
 where the search itself sits in none (Distant Memories 1.82 to 1.46, Scholar of New
@@ -2113,7 +2114,7 @@ Every figure is read from `data/general_inputs.json`, written by
 | input | read as | status (limited / Brawl / Commander) | source |
 |---|---|---|---|
 | `delivered_share` 0.95 | the share of a gaining link's amount a use delivers, cast-delivered or not (the measured 0.968 / 0.967 / 0.976 / 0.969 of draws a cast delivers and 0.921 / 0.951 per use of a draw ability beside it as checks) | stated / stated / stated | the owner's ruling G6 of 2026-12-02 |
-| `condition.own` 0.780 / `.other` 0.498 / `.may` 0.90 | in place of the share for a conditional (by `own_condition`) or optional link | measured, thin / carried; `may` carried (unchanged until the pooled condition measurement, plan E39) | `verify-e37/v6_cond_pool.json` |
+| `condition` 0.70 (until 2026-12-02 `condition.own` 0.780 / `.other` 0.498 / `.may` 0.90, in place of the share) | the delivered share TIMES it for a conditional link or one another player can stop, whoever's the condition; an optional link reads as unconditional (the amendment "one value for every condition") | measured, thin, on one-shot cast-delivered draws and moves to hand, carried to every other link / carried / carried | `e39/pooled.json` (E39) |
 | `cycled.nonland` 0.3125 / `.land` 0.060 | one card at the cycled share a seen copy, plain cycling and typecycling alike | measured at {2} (both routes pooled) and on lands, carried at other costs / carried / carried | `e35a/cycling.SET.json` |
 | `cast_trigger.broad` 0.812 (arrival 0.256) / `.narrow` 0.309 (0.192) | uses per turn out of a trigger on your own cast, the arrival round on the turn a copy arrives: a general input about how a trigger is delivered, resting on few cards | measured, thin, on E37's 24 card-sets, carried on every other card / carried / carried | `verify-e37/v4_cast_trig_pool.json` |
 | `token_cracked` 0.698 | tokens cracked per Clue, Blood or Map token made, whatever its turn | measured on Clues, carried to Blood and Map / carried / carried | `e37/clue.*.parquet`, the crude overall share (G5) |
@@ -2214,7 +2215,7 @@ embark, Wheel and Deal); discards missed (Breakthrough; Careful Consideration, w
 "instead that player draws" reads no player of yours since R13 weighs it, so it reads low);
 "up to N" read as N (26 cards with N of three or more; Atraxa at eight); a play's amount read
 as the cards exiled rather than the cards it lets you cast (Chandra, Hope's Beacon's five);
-conditions near impossible read at `condition.other` 0.498 (Fiery Gambit's three flips,
+conditions near impossible read at the one condition value 0.70 (until 2026-12-02 `condition.other` 0.498; Fiery Gambit's three flips,
 Heaven Sent's "an opponent has 0 or less life", Tallyman of Nurgle's seven deaths) or
 dropped (Stillness in Motion, Sab-Sunen); Jace, Memory Adept's ultimate ("Any number of
 target players each draw twenty cards", played as a mill) read as twenty cards of yours, a
@@ -2223,9 +2224,10 @@ and typed digs read as certain hits (Tezzeret, Agent of Bolas; Vivien Reid; Insc
 Tablet: the review's finding 7, the next slice with finding 2).
 
 **Known limits** (each in the backlog): the link misreads above; an "if cast from a
-graveyard" condition read at `condition.own` 0.78, though a cast from the hand never meets it
-(From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key; Twinned
-Vision's "wasn't cast from your hand" reads `condition.other`); the smaller outcome taken where no chance is read (a modified die: Diviner's Portent, The
+graveyard" condition read at the one condition value 0.70 (until 2026-12-02 `condition.own`
+0.78), though a cast from the hand never meets it (From Father to Son, Plunder the
+Trollshaws, Increasing Ambition, Secrets of the Key; Twinned Vision's "wasn't cast from your
+hand" likewise); the smaller outcome taken where no chance is read (a modified die: Diviner's Portent, The
 Deck of Many Things; a vote, though with two voters the controller can force a tie its
 card gives to the draw: R15's tie case, Plea for Power, Coercive Portal, Galadriel,
 Elven-Queen, Sail into the West), and a council's dilemma vote's choices read as if each
@@ -2234,10 +2236,9 @@ it then giving nothing (fix G; its hit rate from the deck is the next slice's); 
 look whose type check phase writes on the put ("If it's a Zombie card, you may … put it
 into your hand. If you don't put the card into your hand" — Archghoul of Thraben, Cabaretti
 Ascendancy, Gathering Stone, Territory Culler) still weighs the keep
-by the rest of `condition.other`; an "if you don't" on the controller's own optional
-instruction reads `condition.other` (`reads.condition_owned` reads no `Not`: Lim-Dûl's
-Paladin's own discard); a "you may … If you do / Otherwise" reads `condition.own` for the
-"if you do" arm, so the "otherwise" draw keeps 0.22 (Petals of Insight); an arm that puts
+by the rest of the condition value; a "you may … If you do / Otherwise" reads the condition
+value for the "if you do" arm, so the "otherwise" draw keeps the rest, 0.30 (Petals of
+Insight; 0.22 until 2026-12-02); an arm that puts
 the cards onto the battlefield or casts them free holds no link of the family, so its other
 arm is read alone at the rest of the condition's value (Beseech the Mirror, Thunderous
 Debut, Zuko's Conviction, From Father to Son); R14 reads only a search put on top
@@ -2298,7 +2299,7 @@ reads the best for the thing counted (Yusri, Fortune's Flame: five flips; the da
 flip deals is a cost fact). Conditions are not changed here: the draw family's measured 0.78
 / 0.498 / 0.90 stay until one pooled measurement of what a condition is worth over every kind
 of effect (plan E39) lands as its own slice, with a scoring run since it moves the removal
-and mana numbers. *The order, settled*: (1) this simplification and E39, and an ablation of
+and mana numbers (it did: the amendment "one value for every condition", below). *The order, settled*: (1) this simplification and E39, and an ablation of
 the count-once rule; (2) the older misread links; (3) the card-draw row and its search gap;
 (4) a generic "is or makes this kind of object" link; (5) the event tail by one generic
 table, a group at a time; then the ramp row and the lanes as labels. Pages keep sorting by
@@ -2363,6 +2364,84 @@ place of the composed table: Thraben Inspector 0.736 to 0.622 on Commander) and 
 38 on Commander, its head unchanged (Tenuous Truce, Jin-Gitaxias, Curse of Obsession: the link
 misreads the next slice fixes). `impact`, `mana_made` and `bodies` are byte-identical to main's
 on the three boards for every Commander-legal card (`impact/slice-b/numbers_identity.py`).
+
+## Amendment, 2026-12-02: one value for every condition
+
+**The owner's rulings of 2026-12-02** (slice D). Every condition in every per-card number reads
+ONE value, 0.70, whoever's the condition is: the controller's own (raid, kicker, bargain, "if
+you do" after their own "you may"), another player's choice (a loss an opponent may decline,
+`opponent_decides`), a state of the game, a count, a flip, a creature of yours given up. An
+additional-cost condition reads the same value (the owner: apply the bar as written). A choice
+the controller makes ("you may") is NOT a condition: an optional effect reads as unconditional.
+The value MULTIPLIES the rest of the number, as it was measured; where it weighs the arms of an
+"instead" or "otherwise" (R13), the arm the condition gives reads it and the other the rest.
+
+**The measurement** (E39, `~/mtg/tuner-work/cause-graph/e39-conditions-pooled.md`; plan
+`drafts/plan-e39-conditions-pooled.md` and its check; re-derived independently in
+`drafts/review-e39.md`). The value is the share of an effect's unconditional yield that one
+cast delivers when a stated condition gates it. It is counted per single cast from the hand on
+the caster's own turn, not busy, as the yield over the family's own number for the same link
+with every condition value at 1 (card draw: the amount times the measured unconditional share
+of its shape; removal: the number at 1 times E31's level by the cast's timing). Pooled over the
+conditional one-shot card-draw (draw, loot, tutor) and removal links of 47 card-sets on 26
+limited sets, 639,595 casts: **0.696 by casts** (a ratio of sums; 95% bootstrap over card-sets
+0.61 to 0.80; over sets, which share a control and players, 0.59 to 0.84), 0.751 by card-set;
+re-derived at 0.694 on 46 card-sets. The file holds it rounded, 0.70, with the unrounded
+figure, the interval, the weighting and the card-set count beside it. **Thin**: under 20
+card-sets in a half (FIT 19, HELD 28), one card-set (DMU's Ghitu Amplifier) holds 11% of the
+casts, the halves read 0.81 against 0.63 by casts (0.77 against 0.74 by card-set), and the value
+lies between about 0.68 and 0.81 by which 2 to 14 card-sets are in. Status: measured on
+limited's one-shot cast-delivered links (`draw_impact.input_status` marks it carried for any
+other link); **carried** to mana, token makers, repeatable and by-use links, a use on the
+opponent's turn, a declined loss, a delayed amount, another player's choice to stop a draw, and
+to Brawl and Commander. No family or group reached 20 card-sets in a half, so no split passed
+the owner's bar: own against another's read 0.708 against 0.667 by casts (1.06 times), and 0.700
+against 0.699 once the five card-sets whose group contradicts their text are moved.
+
+**What it replaced.** The removal number's `Board.own_conditional` 0.86, `conditional` 0.67 and
+`sacrifice_conditional` 0.768 were stated since 2026-12-01, first measured on a count since found
+biased, and read divided by `kill_level`. They are now one field, `Board.conditional`, read from
+`data/general_inputs.json` (`condition`, written by `impact/general_inputs.py` from E39's
+`impact/e39/pooled.json`; no number typed into code). `_chance` no longer divides it by the
+level, so a conditional timed kill reads its level times 0.70: 0.6405 a cast, where it read
+0.86, 0.67 or 0.768. The mana number's own / other pair is the same one field. The card-draw
+number read `condition.own` 0.78, `condition.other` 0.498 and `condition.may` 0.90, each IN
+PLACE OF the delivered share. These are now one `condition` entry the delivered share is
+multiplied by (0.95 x 0.70 = 0.665 a card), and `condition.may` is deleted: an optional link
+reads the delivered share alone. In an "if you don't", the controller's own optional link no
+longer reads a value of its own, so it is weighed by the rest like any other (no card's number
+moved by that). The link facts (`own_condition`, `gives_up`, `Branch.own`) stay as facts;
+nothing reads them for a value.
+
+**Before and after** (85b29fb9 against slice D; `impact/slice-d/pool.py` and `compare.py` over
+the 32,573 Commander-legal cards, one per oracle id). Cards that move by more than 5% / 10% /
+25%:
+
+| number | limited | Brawl | Commander | direction |
+|---|---|---|---|---|
+| `impact` theirs | 132 / 118 / 43 (294 move) | 131 / 117 / 43 | 133 / 117 / 42 | an own condition down (-25.5% levelled, -18.6% not); a creature given up down (-16.6% / -8.9%); another's condition and a declined loss +4.5% unlevelled, -4.4% levelled |
+| `impact` yours | 102 / 83 / 0 (245 move) | 103 / 82 / 0 | 103 / 84 / 0 | the same ratios, unlevelled |
+| `mana_made` | 11 / 11 / 0 (117 move) | 11 / 11 / 0 | 11 / 11 / 0 | own -18.6% (11 cards), another's +4.5% |
+| `bodies` | 0 | 0 | 0 | reads no condition |
+| `cards_gained` | 1,473 / 950 / 611 (1,503 move) | 1,471 / 946 / 611 | 1,473 / 948 / 611 | another's +33.6% (0.4977 to 0.665), an option +5.6% (0.90 to 0.95), own -14.7% (0.78 to 0.665); an "instead" or "otherwise" rest arm -40.3% after another's condition, +36.4% after an own one |
+
+Every mover carries a condition, an option or a weighed branch (no fault). The removal row
+(`Board.removal_line`): limited gains Raka Sanctuary; Brawl gains Raka Sanctuary and Clockwork
+Hydra; Commander loses Ambulatory Edifice, Embersmith, Ruthless Sniper, Voldaren Ambusher and
+Wolf in _____ Clothing. The wipe row (`Board.wipe_line`): limited and Commander lose Oros, the
+Avenger; Brawl gains Arcbond, Ashling the Pilgrim and The First Eruption. Against measured play
+the standing checks pass. The removal number over measured, per seen copy, moves 1.145 to 0.923
+for its 27 conditional card-sets (measured 0.519), 0.889 to 0.876 for the sweep group and 1.063
+to 1.043 for the modal or multi group; its rank agreement on the twenty new sets goes 0.488 to
+0.501 (main 0.477). The card-draw number's fit (`draw_check.py`, 756 rows; `slice-c/fit.py`):
+mean absolute log error +0.0003 (-0.0084 to +0.0087), rank agreement -0.004 (-0.020 to +0.011),
+rows off by more than two times 199 to 206; the one-shot rows do not move.
+
+**Leads, not built** (each in the backlog). Additional-cost conditions read 0.55 on their five
+card-sets (kicker, bargain; all in the HELD half) against 0.76 for the rest. A split by what a
+condition asks ("after an action" 0.82 against an added cost 0.55) is the one the data hints
+at; whose it is turned out a poor guide. Token makers' conditions are not read at all
+(`BodyLink` carries none). Some card-sets E39 found in the wrong group.
 
 ## Consequences
 

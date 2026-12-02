@@ -33,10 +33,13 @@ the chance of a branch or condition. The owner's rulings of 2026-12-01 and
 * abilities that each spend the card (cycling against casting) are
   alternatives, by the shared summing rule (ruling 8);
 * one delivered share, 0.95, for every gaining use, cast-delivered or not
-  (G6); a conditional link its condition's value in place of it, never times
-  it; a cycling card the one measured cycled share (a land's its own); a cast
-  trigger its group's measured rate, the arrival turn at its own; an
-  activated ability the one use-rate table (``Board.use_rate``).
+  (G6); a conditional link, or one another player can stop, that share times
+  the one condition value, whoever's the condition is; an optional one ("you
+  may") as an unconditional one (the owner's rulings of 2026-12-02, the
+  amendment "one value for every condition"); a cycling card the one measured
+  cycled share (a land's its own); a cast trigger its group's measured rate,
+  the arrival turn at its own; an activated ability the one use-rate table
+  (``Board.use_rate``).
 
 The conservative rule (Dan's decision, 2026-11-29) as the other numbers read
 it: a link counts each turn the card is out only where its ``unpriced`` is
@@ -51,11 +54,9 @@ and an optional trigger count once. Nothing reads this number yet: the
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
-from importlib.resources import files
 from typing import Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -63,7 +64,9 @@ from mtg_utils._analysis.links.draws import Branch, DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
+    _figure,
     at_chapter,
+    inputs,
     leave_turns,
     own_turn_step,
     paced,
@@ -76,23 +79,6 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
 from mtg_utils.card_classify import is_land
-
-
-@cache
-def inputs() -> Mapping[str, Any]:
-    """The number's inputs: ``data/general_inputs.json``'s entries, each with
-    its ``value``, ``per``, ``population``, ``source``, ``status`` and
-    per-board flags."""
-    path = files("mtg_utils").joinpath("data/general_inputs.json")
-    return json.loads(path.read_text(encoding="utf-8"))["entries"]
-
-
-def _figure(*path: str) -> Any:  # noqa: ANN401 — a JSON leaf: a number, a table
-    """One figure of :func:`inputs` by its keys."""
-    node: Any = inputs()
-    for key in path:
-        node = node[key]
-    return node
 
 
 def input_status(name: str, board: Board, link: DrawLink | None = None) -> str:
@@ -127,7 +113,15 @@ def _measured_on(name: str, link: DrawLink) -> bool:
     card-sets (``cards``); ``cycled/nonland`` a cycling of the mana it was
     measured at (``measured_on_mana``: {2}); ``token_cracked`` the token it
     was measured on (``measured_on``: a Clue; Blood and Map carried). Any
-    other input: yes."""
+    other input: yes. ``condition`` its measured population: a one-shot draw
+    or move to hand a cast or the card's enters trigger delivers (E39);
+    carried to a repeatable, by-use or token link."""
+    if name == "condition":
+        return (
+            not link.repeatable
+            and link.route in ("draw", "to_hand")
+            and link.delivery in ("spell", "triggered:enters")
+        )
     head, _, rest = name.partition("/")
     if head == "cast_trigger":
         cards = _figure("cast_trigger", rest, "cards")
@@ -383,18 +377,15 @@ def _weighed(link: DrawLink, branch: Branch) -> bool:
     """Whether a link in the arm of a conditioned outcome its condition does
     not give (``rest``) is weighed by the rest of the condition's value: yes,
     save in an "if you don't" a link that already reads the doing it asks
-    about at its own value (an optional link, one another player decides, a
-    play at its window's share: Bane, Lord of Darkness's "target opponent may
-    have you draw a card. If they don't, …") — counted at that value, not
-    weighed twice — and a dig's keep (:func:`_found_dig`)."""
+    about at its own value (one another player decides, a play at its
+    window's share: Bane, Lord of Darkness's "target opponent may have you
+    draw a card. If they don't, …") — counted at that value, not weighed
+    twice — and a dig's keep (:func:`_found_dig`). The controller's own
+    optional link reads no value of its own (the owner's ruling of
+    2026-12-02: a "you may" is no condition), so it is weighed."""
     if branch.kind != "if_not":
         return True
-    return not (
-        link.optional
-        or link.opponent_decides
-        or link.route == "play"
-        or _found_dig(link)
-    )
+    return not (link.opponent_decides or link.route == "play" or _found_dig(link))
 
 
 def _found_dig(link: DrawLink) -> bool:
@@ -407,37 +398,27 @@ def _found_dig(link: DrawLink) -> bool:
     return link.route == "to_hand" and link.verb == "Dig" and link.looked is not None
 
 
-def _condition_key(branch: Branch) -> str:
-    """The condition value an "instead" or "otherwise" reads: ``own`` where its
-    condition is its controller's own, ``other`` otherwise."""
-    return "own" if branch.own else "other"
+def _condition(note: Note) -> float:
+    """The one condition value (``condition``), whoever's the condition is."""
+    _note(note, "condition")
+    return float(_figure("condition", "value"))
 
 
 def delivered_share(link: DrawLink, *, note: Note = None) -> float:
-    """The share of a use's cards that are delivered: a conditional link (or
-    one another player can stop) its condition's value IN PLACE OF the rest,
-    never times it — ``condition.own`` where its condition is the
-    controller's own to choose (``DrawLink.own_condition``), ``condition.other``
-    otherwise, an optional one ``condition.may``; the arm an "instead" or an
-    "otherwise" condition gives (``DrawLink.branch``) that condition's value
-    the same way, its other arm weighed by the rest (:func:`_outcomes`; the
-    owner's ruling R13 of 2026-12-02); any other the one general
+    """The share of a use's cards that are delivered: the one general
     ``delivered_share``, a cast's and a use's alike (the owner's ruling G6 of
-    2026-12-02)."""
-    taken = _taken(link)
-    if taken is not None and not link.opponent_decides:
-        which = _condition_key(taken)
-        _note(note, f"condition/{which}")
-        return float(_figure("condition", which, "value"))
-    if link.conditional or link.opponent_decides:
-        which = "own" if link.own_condition and not link.opponent_decides else "other"
-        _note(note, f"condition/{which}")
-        return float(_figure("condition", which, "value"))
-    if link.optional:
-        _note(note, "condition/may")
-        return float(_figure("condition", "may", "value"))
+    2026-12-02), times the one condition value (:func:`_condition`) for a
+    conditional link, one another player can stop and the arm an "instead"
+    or an "otherwise" condition gives (``DrawLink.branch``; its other arm
+    weighed by the rest, :func:`_outcomes`, the owner's ruling R13 of
+    2026-12-02). An optional link ("you may") reads as an unconditional one
+    (the owner's rulings of 2026-12-02, the amendment "one value for every
+    condition")."""
     _note(note, "delivered_share")
-    return float(_figure("delivered_share", "value"))
+    share = float(_figure("delivered_share", "value"))
+    if _taken(link) is not None or link.conditional or link.opponent_decides:
+        share *= _condition(note)
+    return share
 
 
 # ── how often ───────────────────────────────────────────────────────────────
@@ -611,7 +592,7 @@ def link_draws(
     for branch in link.branch:
         if branch.kind in _CONDITIONED and branch.arm != "taken":
             if _weighed(link, branch):
-                _note(note, f"condition/{_condition_key(branch)}")
+                _note(note, "condition")
         elif (
             branch.kind not in _CONDITIONED
             and branch.kind != "labels"
@@ -679,7 +660,7 @@ def _expected(pairs: list[tuple[float, DrawLink]], depth: int = 0) -> float:
 def _outcomes(arms: dict[str, list[tuple[float, DrawLink]]], depth: int) -> float:
     """One group of exclusive outcomes, its links by arm (an arm with no
     counted link worth nothing), by R13: an "instead" or "otherwise" the arm
-    its condition gives (already at the condition's value,
+    its condition gives (already times the condition value,
     :func:`delivered_share`) and the other arm at the rest of it
     (:func:`_weighed`), an "if you don't" after a dig's keep the dig as found
     and its own arm nothing (:func:`_found_dig`); a die's rows, a coin flip's
@@ -695,7 +676,7 @@ def _outcomes(arms: dict[str, list[tuple[float, DrawLink]]], depth: int) -> floa
         rest = arms.get("rest", [])
         if head.kind == "if_not" and any(_found_dig(link) for _got, link in rest):
             return _expected(rest, depth + 1)
-        value = float(_figure("condition", _condition_key(head), "value"))
+        value = _condition(None)
         weighed = [pair for pair in rest if _weighed(pair[1], head)]
         kept = [pair for pair in rest if not _weighed(pair[1], head)]
         return (

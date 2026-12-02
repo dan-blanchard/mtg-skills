@@ -611,7 +611,8 @@ class ManaLink:
     conditional: bool = False
     #: Whether every condition gating it is its controller's own to meet
     #: (``reads.effect_condition_owned``; ``deaths.DeathLink.own_condition``):
-    #: priced at ``Board.own_conditional``, any other at ``Board.conditional``.
+    #: a fact, read for no value (every condition reads the one
+    #: ``Board.conditional``).
     own_condition: bool = False
     #: For a ``land`` (and a Lander): the zone the land comes from (``Library``,
     #: ``Hand``, ``Graveyard``, ``Exile``; ``""`` unknown).
@@ -710,7 +711,7 @@ class ManaLink:
     #: Whether the use waits on another player declining to pay ("that player
     #: may pay {2}. If the player doesn't, you create a Treasure token" —
     #: Smothering Tithe): an opponent's choice, which the number prices at the
-    #: board's stated share (``Board.conditional``) rather than counting once.
+    #: one condition value (``Board.conditional``) rather than counting once.
     opponent_pays: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a

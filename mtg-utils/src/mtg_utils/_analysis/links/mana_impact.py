@@ -596,9 +596,9 @@ def link_mana(
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
     a game: each use (:func:`uses`) at what it is worth from its turn on,
-    times ``Board.own_conditional`` where a stated condition its controller
-    meets gates it, ``Board.conditional`` where another does (as a removal
-    link's ``_chance``), less the lands the card's own text takes
+    times the one condition value ``Board.conditional`` where a stated
+    condition gates it, whoever's it is (as a removal link's ``_chance``),
+    less the lands the card's own text takes
     (:func:`land_losses`). None where the mana is another player's.
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
@@ -618,7 +618,7 @@ def link_mana(
     # a second copy of the card to discard, as often as a game sees one
     chance = board.second_copy() if link.needs_copy else 1.0
     if link.conditional:
-        chance *= board.own_conditional if link.own_condition else board.conditional
+        chance *= board.conditional
     return chance * sum(count * worth(turn) for turn, count in profile)
 
 

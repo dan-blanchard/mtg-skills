@@ -119,7 +119,10 @@ phase-rs issue.
   error, -0.018 in rank agreement, `impact/slice-c/`) — with ONE
   pooled measurement of what a condition is worth over every kind of effect, replacing both
   the stated 0.86 / 0.67 and the draw family's 0.78 / 0.50 (it moves the removal and mana
-  numbers: a scoring run), and an ablation of the count-once rule (below); (2) the older
+  numbers: a scoring run) — DONE by slice D (E39's 0.70 for every condition, an option no
+  condition; ADR-0070's amendment "one value for every condition"; the leads it left are the
+  entry "What one value for every condition left" below) — and an ablation of the count-once
+  rule (below); (2) the older
   misread links; (3) the card-draw row and its search gap; (4) the object side: a generic "is
   or makes this kind of object" link (most commander triggers wait for a kind of thing
   entering, attacking or being cast: 830, 545 and 366 commanders; 127 of about 300
@@ -153,6 +156,40 @@ phase-rs issue.
   Guidelight Pathmaker, Stoic Farmer, Ruin in Their Wake: 0); no test covers the
   "if you don't" new-sentence cut (Wernog, Rider's Chaplain would do). (Loyal Inventor's
   "otherwise" put on top is read and tested since slice C.)
+- **What one value for every condition left** (2026-12-02, slice D; ADR-0070's amendment "one
+  value for every condition"; E39 `~/mtg/tuner-work/cause-graph/e39-conditions-pooled.md`, its
+  re-derivation `drafts/review-e39.md`; before / after `impact/slice-d/`). (a) *The kicker
+  lead*: additional-cost conditions (kicker, bargain) read 0.55 on their five card-sets (Ghitu
+  Amplifier, Benalish Sleeper, Archangel of Wrath, Fires of Victory, Agatha's Champion; all in
+  the HELD half, two DMU cards 30% of removal's casts) against 0.76 for the rest, and read the
+  one 0.70 by the owner's ruling (apply the bar as written). What would settle it: a
+  measurement of additional-cost conditions across card draw, removal and token makers, about
+  22 kicker and offspring token card-sets, with a kicked cast's own mana bias stated (a kicked
+  cast spends the turn's mana, so single kicked casts are over-represented: class A's 0.547 is
+  if anything high; kicker is an additional cost the caster may pay, CR 702.33a). (b) *Whose a condition is turned out a poor guide to how
+  hard it is to meet*: own against another's read 0.708 against 0.667 by casts but 1.28 times
+  apart by card-set, reversed on removal (own removal is mostly kicker); the split the data
+  hints at is by what a condition asks — "after an action this resolution" 0.82 (22 card-sets)
+  against an added cost 0.55 (5), a count or type 0.74 (13), the target or a revealed card 0.45
+  (6) — and none reaches 20 card-sets in a half. (c) *Token makers' conditions are not read at
+  all*: `BodyLink` carries no `conditional`, `own_condition` or `optional`, so `bodies` reads
+  none (the ruling carries 0.70 to token makers; nothing reads it there yet); building those
+  facts and a creature-token base is its own slice (E39's plan check, change 4). (d) *The
+  card-sets E39 found in the wrong group* (now read for no value, but they will matter to any
+  split): Selfcraft Mechan (read optional; "you may sacrifice an artifact. When you do, … draw
+  a card" is gated as Buzzard-Wasp Colony's, read own), Hired Hexblade (read another's; "if
+  mana from a Treasure was spent to cast it" is a `_PAID_CONDITIONS` kind), Cornered Crook,
+  General Traag and Lithobraking (read as giving up a creature; each sacrifices an ARTIFACT);
+  Grisly Sigil (its "otherwise" between 3 and 1 damage is an "instead" the tree read does not
+  mark, and its casualty copy can meet its own condition, CR 702.153a) and Miasma Demon (its
+  targets counted by the cards discarded, a counted amount) should have been out of E39's
+  population; Shire Shirriff's sacrificed token need not be a creature. (e) *Noticed, kept*:
+  an "if you don't" whose asked-about link another player decides (Bane, Lord of Darkness;
+  Tell Me What You See) reads that link at 0.70 and the arm at 0.70, not weighed twice by the
+  rule of slice B's fix round 1, so the two arms sum past one; an optional repeatable trigger
+  still counts once (plan E35's R6, a count-once rule, not a value) and so does a mana link
+  with "a condition" (`mana._link_blockers`); the ablation of the count-once rule is the place
+  to revisit both.
 - **What slice C's review left** (2026-12-02, `~/mtg/tuner-work/cause-graph/drafts/review-slice-c.md`,
   findings 5 and 6; information, none fixed). (5) The owner's ruling of 2026-12-02 that a count
   the player chooses reads the best for the thing counted is built in the shared
@@ -190,7 +227,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   as a player the parse gives no side, so its instead arm counts nothing; "up to N" read as
   N (26 cards with N of three or more; Atraxa, Grand Unifier at eight); a play's amount read
   as the cards exiled, not the cards it lets you cast (Chandra, Hope's Beacon's five);
-  conditions near impossible read at `condition.other` 0.498 (Fiery Gambit's three flips,
+  conditions near impossible read at the one condition value 0.70 (Fiery Gambit's three flips,
   Heaven Sent's "an opponent has 0 or less life", Tallyman of Nurgle's seven deaths) or
   dropped (Stillness in Motion, Sab-Sunen); Jace, Memory Adept's twenty-card ultimate read as
   yours (a player you pick, ruling 2). (a1) *Exclusive outcomes phase leaves unstructured,
@@ -223,7 +260,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   to the draw ("or the vote is tied"): their draw is certain on the limited and Brawl boards
   and reads the smaller outcome; a council's dilemma vote (each vote has its
   effect: Tivit, Seller of Secrets) has no arms and reads each choice once; an "if cast from a
-  graveyard" "instead" reads `condition.own` 0.78, which a cast from the hand never meets
+  graveyard" "instead" reads the one condition value 0.70, which a cast from the hand never meets
   (From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key); a
   typed dig is read as a certain hit, so an "if you don't" after it gives nothing (fix G;
   Contagious Vorrac, Blossom Prancer, Adventure Awaits, Rosecot Knight, Pulsar Squadron Ace,
@@ -231,10 +268,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   type check phase writes on the put ("If it's a Zombie card, you may … put it into your
   hand. If you don't put the card into your hand" — Archghoul of Thraben, Cabaretti
   Ascendancy, Gathering Stone, Territory Culler) still weighs the keep by the rest of
-  `condition.other`; an "if you don't" on the controller's own optional instruction reads
-  `condition.other` (`reads.condition_owned` reads no `Not`: Lim-Dûl's Paladin's own
-  discard); a "you may … If you do / Otherwise" reads `condition.own` for the "if you
-  do" arm, so the "otherwise" draw keeps 0.22 (Petals of Insight 1.96 to 0.43); an arm that
+  the condition value; a "you may … If you do / Otherwise" reads the condition value for
+  the "if you do" arm, so the "otherwise" draw keeps the rest, 0.30 (Petals of Insight);
+  an arm that
   puts the cards onto the battlefield or casts them free holds no link of the family, so
   Beseech the Mirror, Thunderous Debut, Zuko's Conviction and From Father to Son read only
   their put into the hand, at the rest of the condition's value; an "instead" whose replacement phase chains with no
@@ -671,8 +707,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   measured"; diffs `~/mtg/tuner-work/cause-graph/impact/measured-values-diff-NN.txt`). Not fit
   to build, each awaiting a measurement: conditions by kind (E25 item 1: five conditional
   removal cards in six sets, one or two a kind; E31 could not measure them again, its
-  condition classes failing its rule, so 0.86 / 0.768 / 0.67 stand as stated: Dan's ruling of
-  2026-12-01, ADR-0070's amendment "the measured level of a timed kill"); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
+  condition classes failing its rule; since 2026-12-02 every condition reads E39's one pooled
+  value, 0.70, ADR-0070's amendment "one value for every condition", and a split by kind is
+  the entry "What a condition asks" below); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
   another card of the same cost, not the share of its own mana spent; the engine's by-source
   measure, E24b, is still running); Commander's planeswalker stay (the engine's pilot never
   attacked a planeswalker in four-player games: Commander takes limited's curve); the combat

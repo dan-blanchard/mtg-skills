@@ -3,7 +3,7 @@
 controller over a game. Each card's value is worked by hand from its text and
 the general inputs file (``data/general_inputs.json``: the one delivered share
 0.95, a token's share cracked 0.6983, the cycled share 0.3125, the
-cast-trigger rates, the condition values) by the board's own arrival and
+cast-trigger rates, the one condition value 0.70) by the board's own arrival and
 stay, and the number must fall within a two-sided range around it. The
 figures in the comments are LIMITED's (a 3-mana sorcery cast 0.7628 a seen
 copy, a 1-drop creature 0.9017, and so on: ``impact.cast_by``)."""
@@ -64,9 +64,7 @@ DELIVERED = _fig("delivered_share", "value")
 QUARTER = _fig("stated", "filtered_card", "value")
 TOKEN = _fig("token_cracked", "value")
 CYCLED = _fig("cycled", "nonland", "value")
-OWN = _fig("condition", "own", "value")
-OTHER = _fig("condition", "other", "value")
-MAY = _fig("condition", "may", "value")
+COND = _fig("condition", "value")
 
 
 def _gained(name: str, board, **kwargs) -> float:
@@ -103,7 +101,7 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``impact/e37/draws.json``), copied unchanged: its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "b88c3bd5577094aa538b9fdb95baa9ba7baaf1d035ba98fa756f07094ca73a23"
+        "35f72644bbc8dd7c45517f92048b3f293850c893dc4cc72c2e389ac6f50fc043"
     )
 
 
@@ -254,12 +252,12 @@ def test_an_impulse_draw_by_its_window(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_conditional_draw_reads_its_condition_in_place(board):
-    """Into the Roil's kicked draw: ``condition.own`` IN PLACE OF the
-    delivered share, never times it: 0.78 x 0.7823 = 0.6102 (unchanged)."""
-    own = _fig("condition", "own", "value")
+def test_a_conditional_draw_reads_the_delivered_share_times_the_condition(board):
+    """Into the Roil's kicked draw ("If this spell was kicked, draw a card"):
+    the delivered share TIMES the one condition value (the owner's rulings of
+    2026-12-02): 0.95 x 0.70 x 0.7823 = 0.5202."""
     assert _gained("Into the Roil", board) == pytest.approx(
-        own * _cast(2, board), rel=WITHIN
+        DELIVERED * COND * _cast(2, board), rel=WITHIN
     )
 
 
@@ -485,8 +483,7 @@ def test_every_board_has_a_status_for_every_input():
     for board in BOARDS.values():
         for name in (
             "delivered_share",
-            "condition/own",
-            "condition/may",
+            "condition",
             "cycled/nonland",
             "cycled/land",
             "cast_trigger/broad",
@@ -496,7 +493,8 @@ def test_every_board_has_a_status_for_every_input():
             "stated/impulse_this_turn",
         ):
             assert input_status(name, board) in ("measured", "carried", "stated")
-    assert input_status("condition/may", LIMITED) == "carried"
+    assert input_status("condition", LIMITED) == "measured"
+    assert input_status("condition", COMMANDER) == "carried"
     assert input_status("delivered_share", LIMITED) == "stated"
     assert input_status("token_cracked", LIMITED) == "measured"
     assert input_status("token_cracked", COMMANDER) == "carried"
@@ -518,21 +516,22 @@ def test_a_die_table_is_weighed_by_the_faces_each_row_covers(board):
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_an_instead_reads_its_condition_and_the_rest_the_other_share(board):
-    """Fblthp, the Lost's enters trigger: two cards at ``condition.other`` in
-    place of the delivered share (its condition is not the controller's own),
-    the one card at the delivered share for the rest: (1 - 0.4977) x 0.95 x 1
-    + 0.4977 x 2 = 1.4726 a cast of the 2-drop, x 0.8713 = 1.2831."""
-    hand = ((1 - OTHER) * DELIVERED + OTHER * 2) * _cast(2, board, "creature")
+    """Fblthp, the Lost's enters trigger: two cards at the delivered share
+    times the condition value, the one card at the delivered share times the
+    rest of it: (1 - 0.70) x 0.95 x 1 + 0.70 x 0.95 x 2 = 1.615 a cast of the
+    2-drop, x 0.8713 = 1.4071."""
+    hand = ((1 - COND) * DELIVERED + COND * DELIVERED * 2) * _cast(2, board, "creature")
     assert _gained("Fblthp, the Lost", board) == pytest.approx(hand, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_an_instead_paid_for_reads_the_own_value(board):
+def test_an_instead_paid_for_reads_the_one_value(board):
     """Spirit Water Revival: "Draw two cards. If this spell's additional cost
-    was paid, instead … draw seven cards": seven at ``condition.own`` (a cost
-    the controller pays), two at the delivered share for the rest:
-    (1 - 0.78) x 0.95 x 2 + 0.78 x 7 = 5.878 a cast, x 0.7628 = 4.4837."""
-    hand = ((1 - OWN) * DELIVERED * 2 + OWN * 7) * _cast(3, board)
+    was paid, instead … draw seven cards": seven at the one condition value
+    (an additional cost reads it too), two at the rest of it:
+    (1 - 0.70) x 0.95 x 2 + 0.70 x 0.95 x 7 = 5.225 a cast, x 0.7628 =
+    3.9857."""
+    hand = ((1 - COND) * DELIVERED * 2 + COND * DELIVERED * 7) * _cast(3, board)
     assert _gained("Spirit Water Revival", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -579,7 +578,7 @@ def test_an_if_you_dont_after_a_typed_dig_gives_nothing(board):
     """Contagious Vorrac's enters trigger: "look at the top four … You may
     reveal a land card from among them and put it into your hand … If you
     didn't put a card into your hand this way, proliferate": the land taken
-    as found (fix G; not at the rest of ``condition.other``), one card and
+    as found (fix G; not at the rest of the condition value), one card and
     three filtered at the delivered share a cast of the 3-drop:
     (1 + 3 x 0.25) x 0.95 x 0.8372 = 1.3918."""
     hand = (1 + 3 * QUARTER) * DELIVERED * _cast(3, board, "creature")
@@ -591,11 +590,11 @@ def test_an_if_you_donts_chain_is_weighed_with_it(board):
     """Covenant of Minds: "Target opponent may choose to put those cards into
     your hand. If they don't, put those cards into your graveyard and draw
     five cards": the five are in the "if you don't" arm with the graveyard
-    put (fix 1), at ``condition.other`` in place of the delivered share, not
-    unconditional: 5 x 0.4977 x 0.6744 = 1.6782 (unchanged). The opponent's
+    put (fix 1), at the delivered share times the condition value, not
+    unconditional: 5 x 0.95 x 0.70 x 0.6744 = 2.2424. The opponent's
     choice is phase's ``Unimplemented``: its three cards have no link (a
     listed limit)."""
-    hand = 5 * OTHER * _cast(5, board)
+    hand = 5 * DELIVERED * COND * _cast(5, board)
     assert _gained("Covenant of Minds", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -603,11 +602,11 @@ def test_an_if_you_donts_chain_is_weighed_with_it(board):
 def test_an_if_you_donts_chained_surveil_is_in_its_arm(board):
     """Tell Me What You See's enters trigger: "target opponent may have you
     draw a card. If they don't, they lose 4 life and you surveil 1": the
-    draw another player decides, at ``condition.other`` (not weighed twice);
-    the surveil chained after the life loss in the "if you don't" arm (fix
-    1), one filtered card at ``condition.other`` in place of the delivered
-    share: (0.4977 x 1 + 0.4977 x 0.25) x 0.83 = 0.5164 (unchanged)."""
-    hand = (OTHER + OTHER * QUARTER) * _cast(2, board, "other")
+    draw another player decides, at the delivered share times the condition
+    value (not weighed twice); the surveil chained after the life loss in the
+    "if you don't" arm (fix 1), one filtered card at the same:
+    (0.95 x 0.70 x 1 + 0.95 x 0.70 x 0.25) x 0.83 = 0.6899."""
+    hand = DELIVERED * COND * (1 + QUARTER) * _cast(2, board, "other")
     assert _gained("Tell Me What You See", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -616,10 +615,10 @@ def test_a_search_sits_in_the_outcome_of_its_put(board):
     """Distant Memories: "Search your library for a card, exile it, then
     shuffle. Any opponent may have you put that card into your hand. If no
     player does, you draw three cards": the found card reaches the hand only
-    in the arm the "if no player does" does not give (fix 5): (1 - 0.4977) x
-    0.95 x 1 + 0.4977 x 3 = 1.9703 a cast of the 4-mana sorcery, never both,
-    x 0.738 = 1.4541."""
-    hand = ((1 - OTHER) * DELIVERED + OTHER * 3) * _cast(4, board)
+    in the arm the "if no player does" does not give (fix 5): (1 - 0.70) x
+    0.95 x 1 + 0.70 x 0.95 x 3 = 2.28 a cast of the 4-mana sorcery, never
+    both, x 0.738 = 1.6826."""
+    hand = ((1 - COND) * DELIVERED + COND * DELIVERED * 3) * _cast(4, board)
     assert _gained("Distant Memories", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -650,15 +649,15 @@ def test_an_otherwise_put_on_top_is_a_tutor_to_the_top(board):
     """Loyal Inventor: "you may search your library for an artifact card,
     reveal it, then shuffle. Put that card into your hand if you control an
     Assassin. Otherwise, put that card on top of your library": the card to
-    the hand at ``condition.other`` in place of the delivered share; the
+    the hand at the delivered share times the condition value; the
     "otherwise" arm a tutor to the top, one filtered card (the owner's ruling
-    R14), optional (``condition.may``) and weighed by the rest of the
-    condition: 0.4977 + (1 - 0.4977) x 0.25 x 0.9 = 0.6107 a cast,
-    x 0.8372 = 0.5113 on limited."""
+    R14), optional and so unconditional (the owner's ruling of 2026-12-02),
+    weighed by the rest of the condition: 0.95 x 0.70 + (1 - 0.70) x 0.25 x
+    0.95 = 0.7363 a cast, x 0.8372 = 0.6164 on limited."""
     card = test_card("Loyal Inventor")
     top = [link for link in counted_links(card) if link.to_top]
     assert [link.branch[0].arm for link in top] == ["rest"]
-    hand = (OTHER + (1 - OTHER) * QUARTER * MAY) * _cast(3, board, "creature")
+    hand = (COND + (1 - COND) * QUARTER) * DELIVERED * _cast(3, board, "creature")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -707,9 +706,10 @@ def test_a_repeatable_explore_counts_each_turn():
 
 def test_a_cycle_trigger_adds_to_the_cycling_draw():
     """Krosan Tusker: cycling draws a card at the one cycled share, and the
-    same cycle may search for a basic land (``condition.may``):
-    0.3125 + 0.3125 x 0.9 = 0.5938, the creature's cast gaining nothing."""
-    hand = CYCLED + CYCLED * MAY
+    same cycle may search for a basic land (optional, so unconditional, at the
+    delivered share): 0.3125 + 0.3125 x 0.95 = 0.6094, the creature's cast
+    gaining nothing."""
+    hand = CYCLED + CYCLED * DELIVERED
     for board in ALL:
         assert _gained("Krosan Tusker", board) == pytest.approx(hand, rel=WITHIN)
 
@@ -738,9 +738,9 @@ def test_a_symmetric_step_does_not_count_the_cast_turns_passed_step(board):
     """Howling Mine: "At the beginning of each player's draw step, if this
     artifact is untapped, that player draws an additional card": yours on
     your own turns, its condition holding it to once, on the turn after the
-    cast (the cast turn's draw step has passed): ``condition.other`` x the
-    share cast: 0.4977 x 0.8056 = 0.4009 (unchanged)."""
-    hand = OTHER * cast_by(3, board, "other")
+    cast (the cast turn's draw step has passed): the delivered share times the
+    condition value x the share cast: 0.95 x 0.70 x 0.8056 = 0.5357."""
+    hand = DELIVERED * COND * cast_by(3, board, "other")
     assert _gained("Howling Mine", board) == pytest.approx(hand, rel=WITHIN)
 
 

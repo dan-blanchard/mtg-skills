@@ -1,5 +1,5 @@
 {
- "source": "impact/general_inputs.py (slice C, 2026-12-02) over impact/e37/draws.json (E37, re-derived and verified: drafts/review-e37.md, drafts/verify-e37-round2.md); every path under ~/mtg/tuner-work/cause-graph/",
+ "source": "impact/general_inputs.py (slices C and D, 2026-12-02) over impact/e37/draws.json (E37, re-derived and verified: drafts/review-e37.md, drafts/verify-e37-round2.md) and impact/e39/pooled.json (E39, re-derived: drafts/review-e39.md); every path under ~/mtg/tuner-work/cause-graph/",
  "statuses": {
   "measured": "measured on limited and re-derived by a second agent",
   "carried": "applied outside the population it was measured on",
@@ -225,61 +225,43 @@
    }
   },
   "condition": {
-   "per": "share of the link's amount delivered per cast",
-   "applies_to": "DRAW links only (removal and mana keep 0.86 / 0.67)",
-   "reads_rule": "a conditional or optional link reads its condition value IN PLACE OF delivered_share, never multiplied by it (drafts/review-e37.md, fix 6)",
-   "note": "unchanged by slice C: the pooled condition measurement (plan E39) replaces these in its own slice",
+   "value": 0.7,
+   "measured": 0.696175365632025,
+   "per": "the share of an effect's unconditional yield one cast delivers when a stated condition gates the effect: per single cast from the hand on the caster's own turn, not busy, the yield over the family's own number for the same link with every condition value at 1 (card draw: the amount x the measured unconditional share of its shape; removal: the number at 1 x E31's level by the cast's timing)",
+   "weighting": "by casts (a ratio of sums), rounded to two decimals; by card-set it is 0.751",
+   "interval": [
+    0.6079480093474949,
+    0.7956995100314543
+   ],
+   "interval_note": "95% bootstrap over card-sets (2,000 resamples, seed 3939); over sets, which share a control and players, the re-derivation gives 0.588 to 0.843",
+   "card_sets": 47,
+   "casts": 639595,
+   "halves": {
+    "FIT": {
+     "card_sets": 19,
+     "casts": 234944,
+     "cast_weighted": 0.8121313075370613,
+     "card_set_weighted": 0.7698347517992777
+    },
+    "HELD": {
+     "card_sets": 28,
+     "casts": 404651,
+     "cast_weighted": 0.63116072287125,
+     "card_set_weighted": 0.7384004207047757
+    }
+   },
+   "population": "every conditional one-shot card-draw (draw, loot, tutor) and removal link of the user's, cast from the hand, on 26 limited sets: the controller's own conditions, another player's, a creature given up and an additional cost pooled; 'instead' arms, X and counted amounts, modal and two-faced cards, mixed and multi-link cards, conditions a single cast cannot meet, STX and card-sets under 500 casts out",
+   "source": "impact/e39/pooled.json values.a_all (E39, e39-conditions-pooled.md, plan drafts/plan-e39-conditions-pooled.md); re-derived independently at 0.694 on 46 card-sets (drafts/review-e39.md, impact/review-e39/out/mine_pooled.json)",
+   "status": "measured",
+   "thin": true,
+   "thin_reason": "under 20 card-sets in a half (FIT 19, HELD 28); one card-set (DMU Ghitu Amplifier) holds 11% of the casts; between about 0.68 and 0.81 by which 2 to 14 card-sets are in (drafts/review-e39.md, the sensitivity table)",
    "boards": {
     "limited": "measured",
     "brawl": "carried",
     "commander": "carried"
    },
-   "own": {
-    "value": 0.78,
-    "per": "cards gained over the link's amount, per single cast from the hand, on the caster's own turn, cast-weighted (a ratio of sums)",
-    "population": "one-shot, cast-delivered (spell or enters trigger) draw links: route 'draw', verb Draw, no discard, no hand, whose yours, fixed amount; E35b1 v2's per-card-set rows (500+ casts each), re-pooled by the verification's route rule; own_condition true; Ruthless Negotiation (BLB) out: its draw needs a cast from a graveyard, which a cast from the hand cannot meet",
-    "source": "impact/verify-e37/v6_cond_pool.json['cond|user|own condition clean'] (drafts/verify-e37-fixes.md, job II A, way (1); bootstrap seed 3703)",
-    "status": "measured",
-    "thin": true,
-    "interval": [
-     0.7026,
-     0.8882
-    ],
-    "boards": {
-     "limited": "measured",
-     "brawl": "carried",
-     "commander": "carried"
-    }
-   },
-   "other": {
-    "value": 0.4977,
-    "per": "cards gained over the link's amount, per single cast from the hand, on the caster's own turn, cast-weighted (a ratio of sums)",
-    "population": "one-shot, cast-delivered (spell or enters trigger) draw links: route 'draw', verb Draw, no discard, no hand, whose yours, fixed amount; E35b1 v2's per-card-set rows (500+ casts each), re-pooled by the verification's route rule; own_condition false; Loan Shark and Slick Sequence (unmeetable on a single cast) and Plan the Heist (a misread: its draw is unconditional) out",
-    "source": "impact/verify-e37/v6_cond_pool.json['cond|user|other condition clean'] (drafts/verify-e37-fixes.md, job II A, way (1); bootstrap seed 3703)",
-    "status": "measured",
-    "thin": true,
-    "interval": [
-     0.2602,
-     0.7382
-    ],
-    "boards": {
-     "limited": "measured",
-     "brawl": "carried",
-     "commander": "carried"
-    }
-   },
-   "may": {
-    "value": 0.9,
-    "population": "the 21 trigger-'may' card-sets the median is taken over: 18 tutors to hand, 2 returns, and the one draw card-set, Selfcraft Mechan (0.793); the effect 'may' (5 returns, cast-weighted 0.728) is beside it, not in it",
-    "source": "impact/e35b1v2/pooled.json cond_opt[\"opt|user|trigger 'may'\"].median",
-    "status": "carried",
-    "per": "cards gained over the link's amount, an optional link",
-    "boards": {
-     "limited": "carried",
-     "brawl": "carried",
-     "commander": "carried"
-    }
-   }
+   "carried_to": "mana; token makers; repeatable and by-use links; a use on the opponent's turn; a loss another player may decline, a delayed amount and another player's choice to stop a draw; the other arm of an 'instead' or 'otherwise' (which reads the rest of it); Brawl and Commander",
+   "reads_rule": "every number reads this one value for every condition, whoever's it is, MULTIPLYING the rest of the number (the card-draw number's delivered_share; the removal number's kill level); the arm an 'instead' or 'otherwise' condition gives reads it and the other arm the rest; a 'you may' of the controller's is no condition and reads as unconditional"
   },
   "hand_by_turn": {
    "per": "mean cards in your hand at the start of own turn t after the natural draw",

@@ -709,8 +709,8 @@ class DeathLink:
     #: Whether every condition it happens under is its controller's own to
     #: meet (``reads.effect_condition_owned``: a cost paid or a way the card
     #: was cast, raid's "if you attacked this turn", "if you do" after their
-    #: own instruction): ``impact`` prices it at ``Board.own_conditional``,
-    #: any other condition at ``Board.conditional``.
+    #: own instruction): a fact, read for no value (``impact`` prices every
+    #: condition at the one ``Board.conditional``).
     own_condition: bool = False
     #: What else the permanent has to be, as its filter says, one token a
     #: narrowing (:func:`_narrowing`): ``NotColor:Black``, ``WithKeyword:Flying``,

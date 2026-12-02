@@ -59,15 +59,21 @@ def _link(name: str):
         # "When this creature enters, destroy target creature an opponent
         # controls.": the level, carried to an enters trigger
         ("Ravenous Chupacabra", 0.915, 0.915, True),
-        # kicker, "exile target nonland permanent instead": own condition 0.86,
-        # read 0.86 / 0.915 on a kill of 0.915: 0.86, unchanged
-        ("Tear Asunder", 0.86, 0.86, True),
+        # kicker, "exile target nonland permanent instead": the one condition
+        # value TIMES the level (the owner's rulings of 2026-12-02): 0.915 x 0.70
+        ("Tear Asunder", 0.915 * 0.70, 0.915 * 0.70, True),
         # "if another permanent with the same name is on the battlefield":
-        # another's condition, 0.67, unchanged
-        ("Winnow", 0.67, 0.67, True),
+        # another's condition, the same one value: 0.915 x 0.70
+        ("Winnow", 0.915 * 0.70, 0.915 * 0.70, True),
         # "you may sacrifice an artifact or creature. When you do, exile target
-        # artifact or creature an opponent controls": gives up, 0.768, unchanged
-        ("Invasion of New Capenna // Holy Frazzle-Cannon", 0.768, 0.768, True),
+        # artifact or creature an opponent controls": gives up, the same one
+        # value: 0.915 x 0.70
+        (
+            "Invasion of New Capenna // Holy Frazzle-Cannon",
+            0.915 * 0.70,
+            0.915 * 0.70,
+            True,
+        ),
         # a fight spell: 0.915 x 0.96 = 0.8784 (was 0.867)
         ("Prey Upon", 0.915 * 0.96, 0.915 * 0.96, True),
         # a bite spell: 0.915 x 0.96 = 0.8784 (was 1.0)
@@ -90,8 +96,9 @@ def _link(name: str):
             True,
         ),
         # bargained, "it fights up to one target creature you don't control": an
-        # enters fight keeps its reading, timed_fight 0.867 x own condition 0.86
-        ("Agatha's Champion", 0.867 * 0.86, 0.867 * 0.86, False),
+        # enters fight keeps its reading, timed_fight 0.867 x the one condition
+        # value 0.70
+        ("Agatha's Champion", 0.867 * 0.70, 0.867 * 0.70, False),
         # an enters trigger's bite (E31's enters-fight class): timed_bite 1.0
         ("Thorin, Mountain-king", 1.0, 1.0, False),
         # "Destroy all creatures.": timed_sweep 1.233 x the opponents' pooled
@@ -114,15 +121,10 @@ def test_a_timed_kill_takes_the_measured_level(
         got = per_use(link, board, "theirs", stays)
         assert hand - 0.003 < got < hand + 0.003, (name, board.name, got)
         # the level moves it exactly where it is taken, and nowhere else (a
-        # condition's share divided by it: no level taken twice)
+        # condition multiplies it since the owner's rulings of 2026-12-02)
         other = per_use(link, replace(board, kill_level=0.5), "theirs", stays)
         moves = abs(other - got) > 1e-9
-        conditional = name in (
-            "Tear Asunder",
-            "Winnow",
-            "Invasion of New Capenna // Holy Frazzle-Cannon",
-        )
-        assert moves == (levelled and not conditional), (name, got, other)
+        assert moves == levelled, (name, got, other)
 
 
 def test_a_narrowing_or_a_target_per_opponent_never_beats_a_plain_kill():
@@ -164,15 +166,15 @@ def test_the_level_and_the_share_are_the_measured_ones():
         assert board.kill_level == 0.915
         assert board.spell_fight_share == 0.96
         assert board.timed_fight == 0.867
-        assert (board.own_conditional, board.conditional) == (0.86, 0.67)
-        assert board.sacrifice_conditional == 0.768
+        assert board.conditional == 0.7
 
 
 @pytest.mark.parametrize("board", [L, C], ids=["limited", "commander"])
-def test_a_clean_kill_card_moves_by_the_level_and_a_conditional_one_not(board):
+def test_a_clean_kill_card_and_a_conditional_one_move_by_the_level(board):
     """At the card level, on the real boards (arrival read): Murder's number
-    is 0.915 of what it is with the level at 1; Tear Asunder's is the
-    same at any level."""
+    is 0.915 of what it is with the level at 1, and so is Tear Asunder's
+    kicked exile since the condition value multiplies the level (the owner's
+    rulings of 2026-12-02; until then a condition was read divided by it)."""
     unlevelled = replace(board, kill_level=1.0)
     murder = test_card("Murder")
     assert impact(murder, board, "theirs")[0] == pytest.approx(
@@ -180,7 +182,7 @@ def test_a_clean_kill_card_moves_by_the_level_and_a_conditional_one_not(board):
     )
     tear = test_card("Tear Asunder")
     assert impact(tear, board, "theirs")[0] == pytest.approx(
-        impact(tear, unlevelled, "theirs")[0]
+        0.915 * impact(tear, unlevelled, "theirs")[0]
     )
 
 

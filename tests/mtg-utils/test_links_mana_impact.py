@@ -509,9 +509,9 @@ def test_a_land_put_from_hand_by_an_effect_is_a_land_played_early():
 def test_a_trigger_on_an_opponents_draw_goes_off_once_a_round_for_each(board):
     """Smothering Tithe: each opponent draws a card on each of their turns
     (CR 504.1: "the active player draws a card"), so the trigger goes off the
-    board's opponents a round; the player declines to pay {2} at the board's
-    stated share for another player's choice (``Board.conditional``; Dan's
-    decision, 2026-11-30: "Each opponent draws once a turn; half pay")."""
+    board's opponents a round; the player declines to pay {2} at the one
+    condition value (``Board.conditional``: another player's choice is a
+    condition, the owner's rulings of 2026-12-02)."""
     link = _link("Smothering Tithe")
     assert (link.rated_by, link.opponent_pays, link.unpriced) == (
         "draws:opponents",
@@ -1099,19 +1099,20 @@ def test_landfall_mana_comes_at_the_land_drop_rate():
     assert _made("Lotus Cobra", COMMANDER) == pytest.approx(expected)
 
 
-def test_raid_mana_is_its_controllers_own_condition():
+def test_raid_mana_reads_the_one_condition_value():
     """Mardu Warshrieker's "Raid — When this creature enters, if you attacked
-    this turn, add {R}{W}{B}": a condition its controller meets, priced at
-    ``Board.own_conditional`` (Dan's decision, 2026-11-30)."""
+    this turn, add {R}{W}{B}": a condition its controller meets, a fact read
+    for no value: priced at the one ``Board.conditional`` (the owner's
+    rulings of 2026-12-02)."""
     from dataclasses import replace
 
     link = _link("Mardu Warshrieker")
     assert link.conditional
     assert link.own_condition
-    flat = replace(LIMITED, own_conditional=LIMITED.conditional)
+    neutral = replace(LIMITED, conditional=1.0)
     card = test_card("Mardu Warshrieker")
     assert mana_made(card, LIMITED) == pytest.approx(
-        mana_made(card, flat) * LIMITED.own_conditional / LIMITED.conditional
+        mana_made(card, neutral) * LIMITED.conditional
     )
 
 

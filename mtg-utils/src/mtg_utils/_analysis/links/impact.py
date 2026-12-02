@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -284,6 +284,31 @@ def _load_presence() -> tuple[tuple[str, float], ...]:
 
 
 _PRESENCE: tuple[tuple[str, float], ...] = _load_presence()
+
+
+@functools.cache
+def inputs() -> Mapping[str, Any]:
+    """The general inputs (``data/general_inputs.json``'s entries, written by
+    ``~/mtg/tuner-work/cause-graph/impact/general_inputs.py``), each with its
+    ``value``, ``per``, ``population``, ``source``, ``status`` and per-board
+    flags: the card-draw number's inputs and the one condition value every
+    number reads."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/general_inputs.json")
+    return json.loads(path.read_text(encoding="utf-8"))["entries"]
+
+
+def _figure(*path: str) -> Any:  # noqa: ANN401 — a JSON leaf: a number, a table
+    """One figure of :func:`inputs` by its keys."""
+    node: Any = inputs()
+    for key in path:
+        node = node[key]
+    return node
+
+
+_CONDITION: float = float(_figure("condition", "value"))
 
 #: The narrowing kinds about what a creature IS (presence reads them): colour,
 #: colour count, creature type, keyword, supertype, card type, historic,
@@ -838,38 +863,19 @@ class Board:
     #: cast whose own trigger went off, and its two fight spells read 1.03.
     unsized: float = 1.0
     fight: float = 0.83
-    #: STATED (Dan's ruling of 2026-12-01; first set as measured, Dan's
-    #: decision of 2026-11-30 on the third review's M4): how often a
-    #: condition the ability states holds, split by whose it is to meet:
-    #: ``own_conditional`` where every condition is the card's controller's
-    #: own (``DeathLink.own_condition``: an optional cost or action of their
-    #: own, kicker and the like, raid's "if you attacked this turn"),
-    #: ``conditional`` for any other (another player's choice, a state of the
-    #: game, a count, a flip), and for how often another player lets an
-    #: optional loss happen. Each was the removals per cast with a creature
-    #: there of every conditional removal card with 300+ such casts in a set
-    #: of the twenty-six, over the number with the condition at 1, weighted by
-    #: casts (``~/mtg/tuner-work/cause-graph/impact/cond_kinds.py``,
-    #: ``cond-kinds.txt``): own 0.86 on 29 cards and 305,515 casts; another's
-    #: 0.67 on 9 cards and 41,742 casts. That count is biased (the own rule
-    #: drops the casts on which a "you may ... When you do" option was taken:
-    #: 17lands-tidy ``TRAPS.md``), and E31 could not measure them again (its
-    #: condition classes failed its rule: ``e31-kill-level.md``), so they
-    #: stand as stated values. They were taken over the number with no
-    #: :attr:`kill_level`, so they hold it: where a kill takes the level
-    #: (:func:`_levelled`) they are read divided by it (:func:`_chance`), and
-    #: a conditional kill's number is what it was.
-    own_conditional: float = 0.86
-    #: STATED (the same ruling; first measured as ``cond_kinds.py``:
-    #: ``sacrifice_kinds.py``, ``sacrifice-kinds.txt``, ten cards, 66,493
-    #: casts over the twenty-six sets, removals per cast over the number with
-    #: the condition at 1): the share for an own condition that gives up a
-    #: creature of yours (``DeathLink.gives_up``: "you may sacrifice another
-    #: creature. When you do, ..."), against 0.88 for the rest of the
-    #: own-condition group (the sixth review). Read divided by the level
-    #: where the kill takes it, as the two above.
-    sacrifice_conditional: float = 0.768
-    conditional: float = 0.67
+    #: The one value every condition reads (the owner's rulings of
+    #: 2026-12-02, ADR-0070's amendment "one value for every condition"): the
+    #: share of an effect's unconditional yield one cast delivers when a
+    #: stated condition gates it, whoever's the condition is (the
+    #: controller's own, another player's, a state of the game, a flip, a
+    #: creature of yours given up, an additional cost), and how often another
+    #: player lets an optional loss happen. It MULTIPLIES the rest of the
+    #: number, the :attr:`kill_level` of a timed kill included. Measured by
+    #: E39 on limited, carried to every other use and board; read from
+    #: ``data/general_inputs.json`` (``condition``), never typed here. The
+    #: removal and mana numbers read it here; the card-draw number reads the
+    #: same entry from the file (``draw_impact._condition``), not the board.
+    conditional: float = _CONDITION
     #: Stated: the share of your mana an ability may take each turn, read now
     #: only where the measured use rate does not reach (:attr:`use_grid`): an
     #: ability with an X in its cost, one activated from the hand, a land's
@@ -2171,7 +2177,7 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     )
     if link.counts == "x-targets":
         # as many as its X targets that are there: on the condition they are
-        # (another's, ``Board.conditional``)
+        # (the one condition value, ``Board.conditional``)
         return replace(
             link,
             narrowed=narrowed,
@@ -2212,31 +2218,22 @@ def _big_enough(link: DeathLink, board: Board) -> float:
     return 1.0
 
 
-def _chance(link: DeathLink, board: Board, level: float = 1.0) -> float:
-    """How often a use happens at all: a stated share for a condition the
-    ability states (``Board.own_conditional`` where its controller meets it,
-    ``Board.conditional`` otherwise) and for a loss another player may
-    decline (a certain route on an uncertain link: ``Board.conditional``). A
-    modal spell takes no share: measured per cast over six sets, sixteen
-    modal removal spells removed as often as the number says with no mode
-    share at all (1.08 of it; ``impact/constants.txt``).
-
-    ``level``: the :attr:`Board.kill_level` the use's count already took
-    (:func:`_levelled`; 1 where it took none). The condition shares were
-    taken over the number with no level, so they hold it, and a condition
-    is read divided by it: the level is not taken twice (Dan's ruling of
-    2026-12-01)."""
+def _chance(link: DeathLink, board: Board) -> float:
+    """How often a use happens at all: the one condition value
+    (:attr:`Board.conditional`) for a condition the ability states, whoever's
+    it is, and for a loss another player may decline (a certain route on an
+    uncertain link). It multiplies the rest of the number, the
+    :attr:`Board.kill_level` a timed kill takes included (E39 measured it
+    over the number with the level in). A modal spell takes no share:
+    measured per cast over six sets, sixteen modal removal spells removed as
+    often as the number says with no mode share at all (1.08 of it;
+    ``impact/constants.txt``)."""
     declined = not link.certain and ROUTES[link.route][1]
-    chance = 1.0
     # a delayed sweep sized by a later event's amount ("Whenever that
     # creature is dealt damage this turn, it deals that much damage to each
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
-    if declined or later or (link.conditional and not link.own_condition):
-        chance = board.conditional / level
-    elif link.conditional:
-        share = board.sacrifice_conditional if link.gives_up else board.own_conditional
-        chance = share / level
+    chance = board.conditional if declined or later or link.conditional else 1.0
     if link.random_modes:
         # one of its modes at random: this one that share of the time
         chance /= link.random_modes
@@ -2337,7 +2334,7 @@ def per_use(
     every reading (:func:`_levelled`; E31, Dan's rulings of 2026-12-01), a
     fight spell and a bite spell
     ``Board.spell_fight_share`` of the level, a narrowed one its kind's
-    figure of it, and a condition is not charged the level twice
+    figure of it, and a condition the one condition value times it
     (:func:`_chance`). A sacrifice of
     several opponents' is timed for one of them, who has a creature; each
     other has one at the pooled share (Fleshbag Marauder in Commander:
@@ -2430,7 +2427,7 @@ def per_use(
             own_share = board.timed_fight if link.route == "fight" else board.timed_bite
     # a timed single-target kill of an opposing creature takes the measured
     # level a cast on whichever reading it has (``Board.kill_level``,
-    # :func:`_levelled`); a condition is then read divided by it (``_chance``)
+    # :func:`_levelled`); a condition multiplies it (``_chance``)
     level = board.kill_level if sides == ("theirs",) and _levelled(link, board) else 1.0
 
     def aimed(picks: int, takes: float) -> float:
@@ -2593,7 +2590,7 @@ def per_use(
     if _victim_picks_another(link):
         # the victim gives up a creature only a share of the time
         count *= board.victim_creature
-    return count * level * _chance(link, board, level)
+    return count * level * _chance(link, board)
 
 
 def _edict_takes(
