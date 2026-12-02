@@ -123,15 +123,33 @@ phase-rs issue.
   than sets do. Dan's ruling: keep one table. Don't re-suggest a split by kind on these
   twenty-six sets; what would reopen it is more sets, or a per-card feature (what the
   ability costs beside mana, whether it needs a target) that predicts on held-out sets.
-- **An ability's use on the turn its card arrives is under-read** (2026-12-02; one reviewer's
-  unplanned figure, `drafts/review-e36.md` finding 3: PROVISIONAL, not re-derived). On
-  arrival turns, mana-row abilities that are not a creature's {T} ability show a use on 0.357
-  of turns at cost 1 against the 0.216 `use_turns` reads, 0.251 against 0.194 at cost 2 and
-  0.189 against 0.142 at cost 3; arrival turns carry 13.9% of all uses. The cause the review
-  names: the tuner takes the mana left after the card's whole mana value on that turn, and a
-  cost-1 ability's mana left then often falls between 0 and 1. Dan's ruling: its own slice
-  (plan, check, measure, re-derive, build, review, scoring run) straight after the card-draw
-  number. It moves the removal number.
+- **An ability's use on the turn its card arrives: looked at, nothing shown, closed**
+  (2026-12-02; E38, `~/mtg/tuner-work/cause-graph/e38-uses-per-seen-copy.md`, re-derived in
+  `drafts/review-e38.md`; plan and its two checks beside them). The figure that opened it
+  (0.357 of arrival turns with a use against the table's 0.216 at cost 1) reproduces but is
+  mostly Equip, which no number prices. For the 96 card-sets whose ability the tuner prices
+  with the use-rate table, measured uses per seen copy over the tuner's read 1.13 (0.97 to
+  1.32) over a card's whole stay, the two halves of the sets on opposite sides of 1 (about
+  1.0 and 1.4), and nothing is shown on the arrival turn or on later turns; the run could
+  only have located a difference of about 1.7 times (2.2 on the arrival turn). Dan's ruling:
+  close the slice, build nothing. Don't re-suggest an arrival-turn table. What it left:
+  (a) *abilities costing 4 or more mana look under-read on later turns*: 12 of 12 card-sets
+  above 1, about 2.6 times in one half (3 card-sets) and 5.3 in the other (9); the table's 4+
+  row pools cost 4 with cost 8, and mana sinks of 5 to 8 are used on turns with 8 or more
+  lands (Fall of Cair Andros, Biomechan Engineer). Found after the fact: it needs a planned,
+  held-out measurement with a population stated first before anything changes.
+  (b) *Turns on which the ability could not be used are over-read*: the table is a share of
+  turns with an opportunity and the tuner applies it to every turn out (0.072 measured
+  against 0.203 read on those turns, about a tenth of turns out, worth about 0.04 uses per
+  seen copy). (c) *Two card misreads in `bodies`*: an ability that works only from the
+  graveyard (embalm, eternalize, "exile this card from your graveyard": CR 702.128a,
+  702.129a, 113.6m) is priced as a repeatable battlefield ability (Dauntless Cathar reads
+  0.50 bodies per seen copy, Fanatic of Rhonas 0.32, Honored Hydra 0.16); and an ability
+  whose own effect sacrifices its card is read as repeatable (Pinnacle Starcage; `bodies`
+  has no `_repeats` gate). Each is a link fix with a real-card test, its own slice.
+  (d) Not covered by the run: the 109 removal card-sets the conservative rule counts once,
+  one-shot activated uses, hasty creatures and flash permanents, which is where the arrival
+  turn matters most. Why the held half runs higher is not explained.
 - **Measurement tooling notes** (2026-12-02). `e28_measure.py` 476-478 passes a bool as the
   count, so E28's `arrival` section reports mean uses of 1.0 (true 1.03 to 1.45); nothing
   reads that field, so no number is wrong, but fix it before anything does. `facts_e28.py`'s path exceeds 6 GB on BLB and
