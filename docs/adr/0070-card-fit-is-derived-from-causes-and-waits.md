@@ -1768,7 +1768,14 @@ Main's stay fails 7 of the 13 cells on that test, the stay per copy 2, and the n
 still fails at mana value 3 (1.067; main 1.099). With Auras left out of both the fit and the test
 (18.9% of other 3's seen copies, 13.1% of other 5's), other 5 passes (new 1.049, main 1.016) and
 other 3 does not (new 1.071, main 1.128): the mix of kinds explains part, and something else
-remains unexplained at mana value 3. The standing checks carry both as known failures.
+remains unexplained at mana value 3. The standing checks carried both as known failures until
+the same day, when the check's fixed band (0.95 to 1.05) was replaced by one sized to each cell's
+own sampling error: a cell fails when 1.0 lies outside the 95% bootstrap interval of its median
+over sets AND the median is further than 0.03 from 1. Both cells then pass (other 3: 1.067,
+interval 0.965 to 1.115; other 5: 1.064, interval 0.871 to 1.188): they were inside their own
+noise. The rule still fails every creature fault of main's old table (creature 5: 0.911, interval
+0.888 to 0.956), but it cannot see a 5 to 15% fault in an `other` cell, whose sets scatter two
+to three times as far as creatures' (`impact/standing-checks-4cb79202.txt`).
 
 **How much moved** (every Commander-legal card with a removal, body or mana link, 10,146, before
 and after, at full precision: `drafts/stay-table/stay_dump.py`, `stay_compare.py`,

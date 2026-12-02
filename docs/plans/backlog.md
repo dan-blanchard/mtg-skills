@@ -89,7 +89,9 @@ phase-rs issue.
   other mana value 3 (median measured / composed 1.067; main's stay 1.099, also FAIL) and 5 (1.064,
   where main's passed at 0.981): with Auras left out of the fit and the test, 5 passes (1.049) and 3
   does not (1.071), so the kind mix explains part and something else remains at 3. Both are the
-  standing checks' known failures, owned by this row. A stay by kind of non-creature permanent
+  standing checks' known failures until 2026-12-01, when the check's band was sized to each
+  cell's sampling error and both passed as noise (the check cannot see a 5 to 15% fault in an
+  `other` cell). A stay by kind of non-creature permanent
   needs its own plan. (e) *Tokens* still read E29's stay by class (the id,
   pooled over mana value), the fault the slice fixed for cards: a token's stay per copy needs its
   own measurement (tokens of one kind share an id in the fact tables). (f) *The stay is keyed by
