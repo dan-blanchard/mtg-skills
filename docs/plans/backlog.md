@@ -175,8 +175,9 @@ phase-rs issue.
   all*: `BodyLink` carries no `conditional`, `own_condition` or `optional`, so `bodies` reads
   none (the ruling carries 0.70 to token makers; nothing reads it there yet); building those
   facts and a creature-token base is its own slice (E39's plan check, change 4). (d) *The
-  card-sets E39 found in the wrong group* (now read for no value, but they will matter to any
-  split): Selfcraft Mechan (read optional; "you may sacrifice an artifact. When you do, … draw
+  card-sets E39 found in the wrong group* (they will matter to any split; all but Selfcraft
+  Mechan now read the one value whatever their group, and Selfcraft Mechan is (g) below):
+  Selfcraft Mechan (read optional; "you may sacrifice an artifact. When you do, … draw
   a card" is gated as Buzzard-Wasp Colony's, read own), Hired Hexblade (read another's; "if
   mana from a Treasure was spent to cast it" is a `_PAID_CONDITIONS` kind), Cornered Crook,
   General Traag and Lithobraking (read as giving up a creature; each sacrifices an ARTIFACT);
@@ -184,12 +185,72 @@ phase-rs issue.
   mark, and its casualty copy can meet its own condition, CR 702.153a) and Miasma Demon (its
   targets counted by the cards discarded, a counted amount) should have been out of E39's
   population; Shire Shirriff's sacrificed token need not be a creature. (e) *Noticed, kept*:
-  an "if you don't" whose asked-about link another player decides (Bane, Lord of Darkness;
-  Tell Me What You See) reads that link at 0.70 and the arm at 0.70, not weighed twice by the
-  rule of slice B's fix round 1, so the two arms sum past one; an optional repeatable trigger
-  still counts once (plan E35's R6, a count-once rule, not a value) and so does a mana link
-  with "a condition" (`mana._link_blockers`); the ablation of the count-once rule is the place
-  to revisit both.
+  an "if you don't" whose asked-about link another player decides reads that link at 0.70 and
+  the arm at 0.70 (not weighed twice, by the rule of slice B's fix round 1); where both arms are
+  card-draw links they sum past one, which is (h) below (Bane, Lord of Darkness's other arm, a
+  creature card put onto the battlefield, is no draw link, so it does not). An optional
+  repeatable trigger still counts once (plan E35's R6, a count-once rule, not a value), and so
+  do a mana link with "a condition" (`mana._link_blockers`) and a conditional repeatable removal
+  link (the 2026-11-29 whitelist has no condition): Embersmith, Ruthless Sniper and Oros, the
+  Avenger, each a repeatable "you may pay … If you do" trigger by its text, leave their rows by
+  that rule, not by the value (`drafts/review-slice-d.md`, section C). The ablation of the
+  count-once rule is the place to revisit all three.
+
+  *The slice's review* (`~/mtg/tuner-work/cause-graph/drafts/review-slice-d.md`, findings 1 to
+  7; scripts and outputs in `impact/review-slice-d/`) found the code does exactly what the
+  rulings say and left these limits, none fixed here: they are for the next slices, the older
+  misread links. (f) *The unit gap* (finding 1; `drafts/review-e39.md` F4): E39 measured the
+  value against a kill's level by the cast's timing (0.915 on a turn with no attack, 1.000 on
+  an attack turn), and the code multiplies it by the flat `kill_level` 0.915, so a conditional
+  timed kill reads about 5% low (1.050 times over E39's 20 levelled removal card-sets) and a
+  raid card about 9% low; the standing check's conditional group reads 0.923 of measured
+  (`impact/standing-checks-f4c25d07.txt`). Left as it is under the owner's bar (under about 1.5
+  times). For the owner: whether an attack-gated condition reads E31's attack-turn level,
+  1.000. With the next code change, state the gap in `data/general_inputs.json`'s `condition`
+  `reads_rule` (written by `impact/general_inputs.py`) and in `Board.conditional`'s comment,
+  which say neither. (g) *A choice the controller makes still read as a condition* (finding
+  2). The Siege cycle's "As this enchantment enters, choose Khans or Dragons" reads as an own
+  condition, 0.70, and its link counts once by the count-once blocker "a condition": Frontier
+  Siege drops 18.6% on both its removal and its mana numbers (Dragons: a fight; Khans: {G}{G}
+  at each of your main phases), and Monastery Siege's Khans loot at your draw step reads
+  once, at 0.70 (0.1145 on limited). The mode is one the controller picks, which `_chance`
+  says takes no share on a modal spell; the mana number's decision 1 (ADR-0070) called it own.
+  For the owner: unconditional like a mode, or a condition. And two cards of one structure read
+  30% apart: Selfcraft Mechan ("you may sacrifice an artifact. When you do, put a +1/+1 counter
+  on target creature and draw a card") is read optional, 0.95, while Buzzard-Wasp Colony ("you
+  may sacrifice an artifact or creature. If you do, draw a card") is read conditional, 0.665,
+  as the ruling reads an "if you do" after the controller's own "you may". (h) *Another
+  player's choice between two outcomes reads 0.70 on both arms* (finding 4). Tell Me What You
+  See ("target opponent may have you draw a card. If they don't, they lose 4 life and you
+  surveil 1") reads the draw the opponent decides at 0.70 and the arm "if they don't" gives at
+  0.70 by R13, so the arms sum to 1.4: 0.6899 on limited, more than either consistent reading
+  (R13 literally 0.3745; the draw at 0.70 and the surveil at the rest 0.6111). Two rulings
+  collide here (another player's choice reads 0.70; R13's other arm reads the rest) and the
+  build kept the larger number. It is the only Commander-legal card the review found where the
+  arms sum past one inside this number. The reading that follows the owner's ruling on votes
+  (another player's choice takes the smaller outcome) is due with the next slices. (i)
+  *Another player's "unless" on a damage, fight or shrink route is never read* (finding 3;
+  before slice D too): `_chance`'s declined loss needs a certain route, so Blazing Salvo ("deals
+  3 damage to target creature unless that creature's controller has Blazing Salvo deal 5 damage
+  to them") reads no condition, 0.6502 on limited where the ruling gives 0.4551 (+42.9%;
+  Commander 0.7236 against 0.5065). The fix is a removal link fact for "another player may
+  stop it", as `opponent_decides` and `opponent_pays` are for draws and mana, read in
+  `_chance`. No whole-pool count of such cards yet. (j) *No condition is read on a static play
+  off the top of a library* (finding 5; before slice D too): `link_draws` reads an
+  `_off_the_top` link as delivered 1.0 and never reads its condition. Seven Commander-legal
+  cards (`impact/review-slice-d/offtop.txt`): Augur of Autumn, Fortune Teller's Talent, Ranger
+  Class, Summoning Materia, The Lunar Whale ("As long as The Lunar Whale attacked this turn,
+  you may play the top card of your library"), The Reality Chip, Verge Rangers. Multiply a
+  conditional off-the-top link by the value. (k) *A condition every counted cast meets reads
+  0.70* (finding 6): Coal Stoker's "When this creature enters, if you cast it from your hand,
+  add {R}{R}{R}" (`CastFromZone` Hand) holds on every cast `cast_by` counts, yet reads 0.70
+  (its mana number x0.814, 2.0344 to 1.6559 on limited); `deaths._holds_when_cast` exempts only
+  `WasCast`. Treat a gate on a cast from the hand as `WasCast` in all three numbers. No
+  whole-pool count yet. (l) *`input_status("condition")` marks returns measured* (finding 7):
+  `draw_impact._measured_on` marks the condition measured for any one-shot draw or move to hand
+  a cast or the card's enters trigger delivers, graveyard returns included (Deliver Unto Evil),
+  though E39 left returns and digs out (their bases failed held-out, `drafts/review-e39.md`).
+  Limit the measured reading to draws and library searches.
 - **What slice C's review left** (2026-12-02, `~/mtg/tuner-work/cause-graph/drafts/review-slice-c.md`,
   findings 5 and 6; information, none fixed). (5) The owner's ruling of 2026-12-02 that a count
   the player chooses reads the best for the thing counted is built in the shared
@@ -709,7 +770,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   removal cards in six sets, one or two a kind; E31 could not measure them again, its
   condition classes failing its rule; since 2026-12-02 every condition reads E39's one pooled
   value, 0.70, ADR-0070's amendment "one value for every condition", and a split by kind is
-  the entry "What a condition asks" below); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
+  (b) of the entry "What one value for every condition left" above); the spent share of a mana card's mana by lag (E25 item 12 compares a mana card with
   another card of the same cost, not the share of its own mana spent; the engine's by-source
   measure, E24b, is still running); Commander's planeswalker stay (the engine's pilot never
   attacked a planeswalker in four-player games: Commander takes limited's curve); the combat
