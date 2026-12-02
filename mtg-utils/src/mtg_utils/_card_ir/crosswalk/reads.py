@@ -3838,6 +3838,258 @@ def effect_child_items(
                 yield fname, i, m
 
 
+#: phase's conditions of an "instead" sub-ability: where it holds, the
+#: sub-ability and its own chain resolve in place of the instruction before
+#: it, whose continuation phase hangs on the sub-ability's ``else_ability``
+#: where the text has one ("Draw a card. If it entered from your library …,
+#: draw two cards instead" — Fblthp, the Lost; "If this spell was kicked,
+#: instead search …" — Aang's Journey).
+INSTEAD_CONDITIONS: frozenset[str] = frozenset(
+    {
+        "ConditionInstead",
+        "AdditionalCostPaidInstead",
+        "CastVariantPaidInstead",
+        "TargetHasKeywordInstead",
+    }
+)
+
+
+class ExclusiveArm(NamedTuple):
+    """One outcome of a set of exclusive outcomes of one ability that a walk
+    from ``node`` down ``field`` enters (:func:`exclusive_arms`)."""
+
+    #: The node the outcomes hang on: one group, its arms exclusive.
+    group: object
+    #: ``die`` (a results table's row, CR 706.3a), ``flip`` (a coin flip's
+    #: win or loss, CR 705.2), ``vote`` (the choice that gets the most votes:
+    #: will of the council's own text; CR 701.38a defines voting only),
+    #: ``labels`` (friend or foe: no vote, CR 701.38c, the controller labels
+    #: each player, each label its own outcome), ``random`` (a mode chosen at
+    #: random), ``instead`` (an "instead" sub-ability and the instruction it
+    #: replaces), ``otherwise`` (an "if" and its "otherwise"), ``if_not`` (an
+    #: "if you don't" and the instruction whose doing it asks about).
+    kind: str
+    #: Which outcome: a die row's, vote choice's or mode's index; ``win_effect``
+    #: / ``lose_effect``; ``taken`` (the arm its condition gives) or ``rest``.
+    arm: str
+    #: How many outcomes the group has.
+    arms: int
+    #: The outcome's chance by the rules, where the tree fixes it: a row of a
+    #: plain d``N`` the faces it covers over ``N`` (CR 706.1a: "the die must
+    #: have N equally likely outcomes"), a coin flip's win or loss a half
+    #: each flip (CR 705.1: "equal likelihood that either side lands face
+    #: up"), a mode chosen at random among ``arms`` its share; ``None``
+    #: otherwise (a vote, a die with a modifier or more than one die, flips
+    #: whose number the tree does not give, a condition).
+    share: float | None
+    #: For ``instead`` and ``otherwise``: whether the condition is its
+    #: controller's own (:func:`condition_owned`, the read
+    #: :func:`effect_condition_owned` is made of).
+    own: bool = False
+    #: How many times the group's outcome is drawn, each its own chance and
+    #: the arm it gives resolving each time: several coin flips at once, a
+    #: flip each (:func:`flip_count`: "For each flip you win, draw a card" —
+    #: Yusri, Fortune's Flame); 1 for any other group.
+    times: int = 1
+
+
+def _instead_kind(wrapper: object) -> str:
+    """``instead`` for a sub-ability under an "instead" condition
+    (:data:`INSTEAD_CONDITIONS`), ``if_not`` for one under an "if you don't"
+    (phase's ``Not`` of ``EffectOutcome``: "If you didn't put a card into your
+    hand this way, draw a card" — Inscribed Tablet), else ``""``."""
+    cond = getattr(wrapper, "condition", None)
+    tag = tag_of(cond)
+    if tag in INSTEAD_CONDITIONS:
+        return "instead"
+    if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "EffectOutcome":
+        return "if_not"
+    return ""
+
+
+def starts_sentence(wrapper: object) -> bool:
+    """Whether phase marks a sub-ability as a sentence after the one before it
+    (``sub_link: SequentialSibling``): in an "instead"'s chain, where its
+    replacement ends and what follows both arms begins ("It gets -4/-0 until
+    end of turn instead if you control an outlaw. Draw a card." — Take the
+    Fall's draw; Spirit Water Revival's "instead shuffle …, draw seven
+    cards" carries no such mark). A heuristic: Aang's Journey's new sentence
+    carries no mark (it reads right only because phase copies the
+    continuation into ``else_ability``), and Burning Curiosity's both-arm
+    instruction names "those cards", whose count depends on the arm."""
+    return getattr(wrapper, "sub_link", None) == "SequentialSibling"
+
+
+def _die_share(roll: object, row: object) -> float | None:
+    """The chance of one row of a die's results table (CR 706.3a: "If the
+    result was in this range"): the faces of one plain d``N`` it covers over
+    ``N`` (CR 706.1a); ``None`` for a roll with a modifier (CR 706.2) or of
+    more than one die."""
+    sides = getattr(roll, "sides", None)
+    count = getattr(roll, "count", None)
+    modifier = getattr(roll, "modifier", MISSING)
+    if not isinstance(sides, int) or sides <= 0 or _present(modifier):
+        return None
+    if tag_of(count) != "Fixed" or getattr(count, "value", None) != 1:
+        return None
+    lo, hi = getattr(row, "min", None), getattr(row, "max", None)
+    if not isinstance(lo, int) or not isinstance(hi, int):
+        return None
+    return max(min(hi, sides) - max(lo, 1) + 1, 0) / sides
+
+
+def flip_count(root: object, flip: object) -> int | None:
+    """How many coins a coin flip under ``root`` flips at once, each flip won
+    or lost at a half (CR 705.1): an ``Exactly`` fixed number; "Flip that
+    many coins" after the ability's own choice of a number in a range
+    (``Choose`` of a ``NumberRange``: Yusri, Fortune's Flame's 1 to 5) the
+    least it can choose, the conservative reading (no ruling reads the
+    choice); ``None`` for flips until a loss and any other count."""
+    flips = getattr(flip, "flips", None)
+    if tag_of(flips) != "Exactly":
+        return None
+    count = getattr(flips, "count", None)
+    if tag_of(count) == "Fixed":
+        value = getattr(count, "value", None)
+        return value if isinstance(value, int) and value > 0 else None
+    if (
+        tag_of(count) != "Ref"
+        or tag_of(getattr(count, "qty", None)) != "EventContextAmount"
+    ):
+        return None
+    for node in _iter_typed_nodes(root):
+        if not chooses(node, "NumberRange"):
+            continue
+        choice = getattr(node, "choice_type", None)
+        least = getattr(getattr(choice, "inner", None), "min", None)
+        return least if isinstance(least, int) and least > 0 else None
+    return None
+
+
+def random_mode_count(node: object) -> int:
+    """How many modes a modal ability chooses one of at random (``modal``
+    with ``selection: Random`` on the ability or its trigger's ``execute`` —
+    Umaro, Raging Yeti's three), 0 for any other ability."""
+    for holder in (node, getattr(node, "execute", None)):
+        modal = getattr(holder, "modal", None)
+        if not isinstance(modal, TypedMirrorNode):
+            continue
+        if tag_of(getattr(modal, "selection", None)) != "Random":
+            continue
+        count = getattr(modal, "mode_count", 0)
+        chosen = getattr(modal, "max_choices", 1)
+        if isinstance(count, int) and isinstance(chosen, int) and count > chosen:
+            return count // max(1, chosen)
+    return 0
+
+
+def exclusive_arms(
+    root: object, node: object, field: str, index: int | None
+) -> tuple[ExclusiveArm, ...]:
+    """The exclusive outcomes a walk over ``root``'s effects
+    (:func:`effect_child_items`) enters going from ``node`` down ``field``
+    (``index`` for a list): one row of a die's results table, one coin flip's
+    win or loss, one vote choice, and the two arms of an "instead" or an
+    "otherwise". phase types an "instead" as a sub-ability under an
+    :data:`INSTEAD_CONDITIONS` condition: its own instruction and chain (up
+    to a new sentence, :func:`starts_sentence`) are the ``taken`` arm, the
+    instruction before it (and the sub-ability's ``else_ability``, the
+    continuation phase gives that one) the ``rest``; an "if you don't"
+    sub-ability likewise, its own instruction and chain to a new sentence the
+    ``taken`` arm ("If they don't, put those cards into your graveyard and
+    draw five cards" — Covenant of Minds); an "if"
+    with an ``else_ability`` its own instruction ``taken``, the "otherwise"
+    the ``rest``. A vote's choices are arms only where the choice with the
+    most votes happens (``TopVotes``: will of the council); a vote whose every
+    vote has its effect (council's dilemma, ``PerVote``) has none. The modes
+    of an ability that chooses at random are arms (:func:`random_mode_count`).
+    The controller's own choices (modes, "or") are no arms here."""
+    out: list[ExclusiveArm] = []
+    tag = tag_of(node)
+    if tag == "RollDie" and field == BRANCH_LISTS["RollDie"] and index is not None:
+        rows = list_field(node, field)
+        out.append(
+            ExclusiveArm(
+                node, "die", str(index), len(rows), _die_share(node, rows[index])
+            )
+        )
+    elif tag == "Vote" and field == BRANCH_LISTS["Vote"] and index is not None:
+        arms = len(list_field(node, "choices")) or len(list_field(node, field))
+        scope = tag_of(getattr(node, "voter_scope", None))
+        if scope == "ControllerLabels":
+            out.append(ExclusiveArm(node, "labels", str(index), arms, None))
+        elif tag_of(getattr(node, "tally_mode", None)) == "TopVotes":
+            out.append(ExclusiveArm(node, "vote", str(index), arms, None))
+    elif is_flip_coin(node) and field in _FLIP_OUTCOME_FIELDS:
+        flips = flip_count(root, node)
+        share = 1 / len(_FLIP_OUTCOME_FIELDS) if flips else None
+        out.append(
+            ExclusiveArm(
+                node,
+                "flip",
+                field,
+                len(_FLIP_OUTCOME_FIELDS),
+                share,
+                times=flips or 1,
+            )
+        )
+    elif field == "mode_abilities" and index is not None:
+        modes = random_mode_count(node)
+        if modes:
+            out.append(ExclusiveArm(node, "random", str(index), modes, 1 / modes))
+
+    def arm(wrapper: object, kind: str, which: str) -> ExclusiveArm:
+        cond = getattr(wrapper, "condition", None)
+        effect = getattr(wrapper, "effect", None)
+        own = cond is not None and condition_owned(root, effect, cond)
+        return ExclusiveArm(wrapper, kind, which, 2, None, own)
+
+    kind = _instead_kind(node)
+    cond = getattr(node, "condition", MISSING)
+    other = getattr(node, "else_ability", MISSING)
+    sub = getattr(node, "sub_ability", None)
+    if kind and (
+        field == "effect" or (field == "sub_ability" and not starts_sentence(sub))
+    ):
+        out.append(arm(node, kind, "taken"))
+    elif kind == "instead" and field == "else_ability":
+        out.append(arm(node, kind, "rest"))
+    elif (
+        not kind
+        and _present(cond)
+        and cond is not None
+        and isinstance(other, TypedMirrorNode)
+        and field in ("effect", "else_ability")
+    ):
+        out.append(arm(node, "otherwise", "taken" if field == "effect" else "rest"))
+    if field == "effect" and isinstance(sub, TypedMirrorNode):
+        sub_kind = _instead_kind(sub)
+        if sub_kind and not _asks_this_way(sub):
+            out.append(arm(sub, sub_kind, "rest"))
+    return tuple(out)
+
+
+#: Conditions on what an earlier instruction of the ability did ("If you do";
+#: "If a creature card was discarded this way").
+_THIS_WAY_CONDITIONS: frozenset[str] = frozenset(
+    {"EffectOutcome", "WhenYouDo", "ZoneChangedThisWay"}
+)
+
+
+def _asks_this_way(wrapper: object) -> bool:
+    """Whether an "instead" asks what the instruction before it did ("You may
+    discard a card. If you do, draw a card. If a creature card was discarded
+    this way, draw two cards instead" — Lukka, Wayward Bonder): that
+    instruction resolves in either arm, and what the "instead" replaces is
+    the ``else_ability`` phase gives it. "If you don't" asks it too, its own
+    instruction against that one's doing (:func:`exclusive_arms`)."""
+    cond = getattr(wrapper, "condition", None)
+    if tag_of(cond) == "Not":
+        return False
+    inner = getattr(cond, "inner", None) if tag_of(cond) == "ConditionInstead" else cond
+    return tag_of(inner) in _THIS_WAY_CONDITIONS
+
+
 def effect_children(node: object, *, cast_by_you: bool = False) -> Iterator[object]:
     """The child nodes :func:`effect_child_items` names. ``cast_by_you``: the
     walk started at a trigger watching spells you cast, so its triggering spell
@@ -6617,6 +6869,13 @@ def effect_conditional(root: object, effect_node: object) -> bool:
     )
 
 
+def effect_gated(root: object, effect_node: object) -> bool:
+    """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
+    less a coin flip's outcome: a walk that weighs the flip by its chance,
+    :func:`exclusive_arms`, reads the rest of its conditions here)."""
+    return bool(_gating_conditions(root, effect_node))
+
+
 def _gating_conditions(root: object, effect_node: object) -> list[object]:
     """The condition nodes :func:`effect_conditional` reads for
     ``effect_node``: its owner wrapper's, its ability's and the trigger's
@@ -7859,6 +8118,20 @@ def is_self_enters_trigger(unit: AbilityUnit) -> bool:
     Gnome Terramancer's "whenever one or more lands enter under an opponent's
     control", a landfall trigger)."""
     if unit.origin != "trigger" or unit.trigger_event not in ENTERS_EVENTS:
+        return False
+    return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+
+
+def is_self_cast_trigger(unit: AbilityUnit) -> bool:
+    """Whether UNIT is a trigger on the card ITSELF being cast ("When you cast
+    this spell, draw four cards" — Kozilek, Butcher of Truth): a cast event
+    watching ``SelfRef``, which triggers as the card becomes cast (CR
+    601.2i), once a cast — never a trigger on other spells, nor heroic's
+    "a spell that targets ~"."""
+    if unit.origin != "trigger" or unit.trigger_event not in (
+        "cast_spell",
+        "spellcastorcopy",
+    ):
         return False
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
@@ -11399,6 +11672,50 @@ def spell_filter_class(filt: object) -> SpellClass:
         if pred in _SPELL_PRED_CLASSES:
             return _SPELL_PRED_CLASSES[pred]
     return "other" if preds else "any"
+
+
+def _bare_arms(filt: object) -> bool:
+    """Whether every arm of a spell filter is a ``Typed`` filter with no
+    property, no controller and no subtype."""
+    arms = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
+    return bool(arms) and all(
+        tag_of(arm) == "Typed"
+        and not list_field(arm, "properties")
+        and filter_controller(arm) is None
+        and not filter_subtypes(arm)
+        for arm in arms
+    )
+
+
+def cast_trigger_breadth(trig: object) -> str:
+    """How wide the spells are that a trigger on its controller's own cast
+    (:func:`trigger_caster_scope` ``"you"``) watches (CR 603.2: it triggers
+    whenever the event matches): ``broad`` for any spell (no spell filter), a
+    noncreature spell or an instant or sorcery spell (:func:`spell_filter_class`,
+    each arm bare: no property, controller, subtype or other type); ``narrow``
+    for any other filter, a cast from a named zone (:func:`cast_trigger_origin`)
+    or a trigger only on the second (or Nth) spell a turn (phase's
+    ``NthSpellThisTurn`` constraint, whose spell filter is empty as for any
+    spell); ``""`` for any other trigger."""
+    if not isinstance(trig, TypedMirrorNode):
+        return ""
+    if trigger_def_event(trig) != "cast_spell" or trigger_caster_scope(trig) != "you":
+        return ""
+    if (
+        trigger_constraint_tag(trig) == "NthSpellThisTurn"
+        or cast_trigger_origin(trig) is not None
+    ):
+        return "narrow"
+    filt = getattr(trig, "valid_card", None)
+    if not _present(filt):
+        return "broad"
+    kind = spell_filter_class(filt)
+    cores = sorted(filter_core_types(filt))
+    broad = _bare_arms(filt) and (
+        kind == "noncreature"
+        or (kind == "instant_sorcery" and cores == ["Instant", "Sorcery"])
+    )
+    return "broad" if broad else "narrow"
 
 
 _GRANTED_KEYWORDS_CACHE_ATTR = "_xw_granted_keyword_names"

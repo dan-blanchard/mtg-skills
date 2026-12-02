@@ -83,10 +83,11 @@ phase-rs issue.
   card" dig read as unconditional*: Astor, Pulsar Squadron Ace, Squad Rallier, Bucolic Ranch
   and about eight more. (c) *A pile or split read as one card*: Sauron's Ransom, Riddles in the
   Dark, Atris (read as a graveyard return; it takes a pile of the library's top three).
-  (d) *Alternatives read as both, or not carried*: The Deck of Many Things, World Map's two
-  abilities, d20 tables summed (Arcane Investigator, Aberrant Mind Sorcerer), kicker, Mount and
-  door alternatives (Zuko's Conviction, Shepherd of the Clouds, Ghostly Dancers), casualty (Rooftop Nuisance, A
-  Little Chat). (e) *An unmarked mode, chance or condition*: Gollum Riddle Master, Silent
+  (d) *Alternatives read as both, or not carried*: The Deck of Many Things (its subtracted
+  d20 now read at the smaller row), World Map's two abilities, door alternatives (Ghostly
+  Dancers), casualty (Rooftop Nuisance, A Little Chat). (d20 tables, kicker and Mount
+  "instead"s — Arcane Investigator, Aberrant Mind Sorcerer, Zuko's Conviction, Shepherd of
+  the Clouds — are weighed since slice B's fix round 1, the owner's ruling R13.) (e) *An unmarked mode, chance or condition*: Gollum Riddle Master, Silent
   Hallcreeper, Kastral, Insidious Fungus, Farideh, Nibelheim Aflame ("if cast from a
   graveyard"), Errand-Rider, Lethal Throwdown, Depopulate, In the Presence of Ages, Planar
   Genesis, Sazacap's Brew, Vision of Love, Part in Friendship, Thrasios. (f) *Rooms*: a door's
@@ -95,6 +96,177 @@ phase-rs issue.
   battlefield abilities (Deathless Pilot and six more). (h) *No cause found*: Impulse (0.68 of
   its text), Jeskai Revelation (1.54), Rapturous Moment (2.11), Tamiyo's Journal (its tutor
   sacrifices its own Clues). Not misread: Manhole Missile.
+- **One general formula for every effect: the plan from here** (Dan's rulings of 2026-12-02,
+  the sixth grilling; facts in `~/mtg/tuner-work/cause-graph/ablation-draw-inputs.md`, one
+  agent's and to be re-derived before anything is built on it, and
+  `drafts/sizing-generic-event-read.md`). *The model*: every per-card number is the times an
+  ability goes off (by how it is delivered only) x a general share of its text one use
+  delivers x the amount on the card or a count off the board x the chance of a branch or
+  condition. An effect gets a measured input of its own only where a second decision comes
+  later (a Clue, a Treasure) or its size depends on the opponents' board (removal, sweeps);
+  life gained, extra phases, dice and coins get none. *The bar for a new measured input*: the
+  general value shown wrong by about 1.5 times or more on at least 20 cards in both halves of
+  the sets; below it the general value, marked carried. *A kind, never a card*: the tuner
+  reads values for a kind of card; a card's own record is a check, never an input. *Why*:
+  swapping all the card-draw number's special inputs for general ones moved its fit to
+  measured play by +0.007 in mean absolute log error (interval -0.002 to +0.016) against a
+  spread of 0.53 already there, and kept 94 of its top 100; only dropping conditions
+  altogether is detectably worse; the kill level could be 0.915, 0.97 or 1.0 and no removal
+  number moves by 10%. *The order, settled*: (1) simplify the card-draw number to general
+  inputs (one delivered share of 0.95; a Clue keeps one figure, the share cracked), with ONE
+  pooled measurement of what a condition is worth over every kind of effect, replacing both
+  the stated 0.86 / 0.67 and the draw family's 0.78 / 0.50 (it moves the removal and mana
+  numbers: a scoring run), and an ablation of the count-once rule (below); (2) the older
+  misread links; (3) the card-draw row and its search gap; (4) the object side: a generic "is
+  or makes this kind of object" link (most commander triggers wait for a kind of thing
+  entering, attacking or being cast: 830, 545 and 366 commanders; 127 of about 300
+  replaceable lane keys); (5) the event tail by ONE generic table, a row per effect type
+  (the event, where its amount is, whose it is), a group at a time (life, counters, mill,
+  damage to players, flips and dice, extra turns), each batch reviewed on real cards;
+  hand-built link modules only for shapes that need them; then the ramp row, the edict,
+  removal, wipe and blink lanes as labels, and the comparison below. Each new event or
+  object page is ordered by its general number with play-rate between equals, as the death
+  pages are. *The count-once rule is to be tested, not assumed*: of the card-draw number's
+  197 large misses against measured play, 89 are repeatable abilities counted once, 47 read
+  under half and 41 over double (The One Ring 0.63 against 4.66): the test reads them at the
+  general rate for their delivery times the condition value, on the card-draw and removal
+  numbers, and goes to Dan against the bar; until then the rule stays. *A count the player
+  chooses reads the best for the thing counted* (as modes and friend-or-foe do): Yusri,
+  Fortune's Flame is five flips, its damage a cost fact; NOT yet in the code (it reads one
+  flip), due with step (1). *Exact order or steps*: pages keep sorting by the exact number
+  for now; once the tuner reads all the new numbers, compare that with numbers grouped into
+  steps about 25% apart and play-rate within a step (965 cards sit between 0.805 and 0.835
+  on the Commander board, so a 2% change moves ranks by hundreds). Don't re-suggest a
+  measurement per kind of effect, a per-card measured input, or an arrival-turn or
+  use-rate-by-kind table.
+- **What the second fix round's verification left** (2026-12-02,
+  `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
+  Loyal Inventor's "otherwise, put that card on top of your library" arm reads nothing where
+  a tutor to the top counts one filtered card (0.417 against 0.511); Cosima, God of the
+  Voyage's "if you don't" is the controller's own choice and reads the other-condition value
+  (the limit below names Lim-Dûl's Paladin only), and its X reads one card a use; Braids,
+  Arisen Nightmare's "for each opponent who doesn't" reads one card in Commander; Druid of
+  the Emerald Grove's d20 land put is written unbranched, so it reads two lands on every
+  roll (1.87 against 1.07); a tutor to the hand with no link at all (Archdruid's Charm,
+  Guidelight Pathmaker, Stoic Farmer, Ruin in Their Wake: 0); no test covers the
+  "if you don't" new-sentence cut (Wernog, Rider's Chaplain would do) or Loyal Inventor's
+  "otherwise".
+- **What the card-draw number left** (2026-12-02; slice B and its fix rounds 1 and 2, ADR-0070's
+  amendment "the card-draw number"; standing check
+  `~/mtg/tuner-work/cause-graph/impact/draw_check.py`, census
+  `impact/slice-b-fix1/draw_census.py`; the review `drafts/review-slice-b.md`, the
+verification `drafts/verify-slice-b-fix1.md`). Nothing reads
+  the number yet. (a) *Link misreads the number shows* (not worked around; fix in
+  `links/draws.py` or the correction layer with a real-card test). **The next slice, older
+  link facts shared with the other numbers** (the review's findings 2 and 7): a step trigger
+  of one other player or of an enchanted object read as yours on every turn (8 cards:
+  Tenuous Truce, Curse of Obsession, Super Intelligence, Well of Ideas, Righteous Authority,
+  Oath of Scholars, Oath of Ghouls, Asylum Visitor; `deaths.event_facts` gives `turns:
+  each` to a phase trigger with no constraint, and the draw links' `whose` reads yours) —
+  **these cards top every board until that slice lands** (Tenuous Truce 11.6 on limited,
+  30.3 on Commander); Valakut Exploration's play window read "none" though its own end step
+  bins the cards (+50%), Fact or Fiction's opponent's piles read as one card kept and none
+  filtered (-50%), typed digs read as certain hits (Tezzeret, Agent of Bolas; Vivien Reid;
+  Inscribed Tablet). The yardstick keeps all of them out, counted (`NEXT_SLICE`). Beside
+  them: a discard of the whole hand in another ability of the same card never netted (Curse
+  of Obsession's and Song of Creation's end step); Thought-Knot Seer's "target player draws"
+  read as another player's only; another player's gain or cast read as yours (Wheel and
+  Deal's targeted opponents' seven; Allure of the Unknown's and Itazura, Lingering Wick's
+  opponent's free cast); wheels that net no hand, "may discard their hand" or "shuffle their
+  hand" (7 cards: Variable Chaser // Arc of Fortune, Raphael's Technique, Snort, Sway of the
+  Stars, Ruin Grinder, Sail into the West's embark, Wheel and Deal); discards missed
+  (Breakthrough); Careful Consideration's "instead that player draws" (`ParentTarget`) read
+  as a player the parse gives no side, so its instead arm counts nothing; "up to N" read as
+  N (26 cards with N of three or more; Atraxa, Grand Unifier at eight); a play's amount read
+  as the cards exiled, not the cards it lets you cast (Chandra, Hope's Beacon's five);
+  conditions near impossible read at `condition.other` 0.498 (Fiery Gambit's three flips,
+  Heaven Sent's "an opponent has 0 or less life", Tallyman of Nurgle's seven deaths) or
+  dropped (Stillness in Motion, Sab-Sunen); Jace, Memory Adept's twenty-card ultimate read as
+  yours (a player you pick, ruling 2). (a1) *Exclusive outcomes phase leaves unstructured,
+  still added* (the verification's finding 2; a `misparsed_shapes` row with a canary each
+  where fixable, and these cards kept out of the yardstick): Advice from the Fae (its
+  "otherwise" is `Unimplemented`: two cards and one added, 2.39 on limited), Reclaim the
+  Wastes ("instead of one" typed as an extra search: one land and two), The Five Doctors (the
+  kicked "onto the battlefield instead" an extra move: its five to the hand never weighed),
+  Sorcerer's Strongbox (the draw outside the flip's win, the sacrifice dropped: three cards a
+  use, repeatable), Mutalith Vortex Beast ("flip a coin for each opponent you have. For each
+  flip you win, draw a card" typed as one flip with no outcome and an unconditional draw: a
+  card on every board, where R16 reads half a card an opponent — so it does not read as
+  Yusri, Fortune's Flame does), Covenant of Minds (the opponent's "may choose to put those
+  cards into your hand" is `Unimplemented`: the three cards have no link). *Arms that hold no
+  link* (findings 6 and 7): Farsight Ritual's unbargained dig (2.02 against 2.41 by R13),
+  Deliver Unto Evil's missing "otherwise", Compleat Devotion typed "instead" though its pump
+  and draw both happen (harmless), Burning Curiosity's both-arm play reading "those cards" at
+  the taken arm's 3 (2.78 by R13). *A Saga chapter is moved to its turn but counted in every
+  game that reaches the Saga's cast* (finding 4, both the card-draw and the removal number,
+  through the shared `impact.at_chapter`: only 0.656 of the games reaching a mana-value-5
+  Saga's cast reach chapter III on limited, 0.782 on Commander; scaling the profile by the
+  reach moves the removal number, so it is its own slice with a scoring run; All Good
+  Things... reads 3.76), and a chapter's "exile a card from your hand" is not subtracted.
+  *Top-40 causes named nowhere else*: Shang-Chi, Aetherflux Conduit and Glorious Purpose (a
+  threshold near out of reach, counted once at the arrival share), Pain's Reward (the high
+  bidder read as you). (a2) *Fix rounds 1 and 2's readings for the owner* (R13 to R16 are
+  applied; these are where they ran out): the smaller outcome taken where no chance is read —
+  a die with a modifier (Diviner's Portent, The Deck of Many Things) and a vote on every
+  board (R15), though with two voters the controller can force or win a tie and Plea for
+  Power, Coercive Portal, Galadriel, Elven-Queen and Sail into the West's embark give a tie
+  to the draw ("or the vote is tied"): their draw is certain on the limited and Brawl boards
+  and reads the smaller outcome; a number of flips the ability chooses read at its least
+  (Yusri, Fortune's Flame: one flip of up to five, the conservative reading, no ruling read
+  the choice); a council's dilemma vote (each vote has its
+  effect: Tivit, Seller of Secrets) has no arms and reads each choice once; an "if cast from a
+  graveyard" "instead" reads `condition.own` 0.78, which a cast from the hand never meets
+  (From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key); a
+  typed dig is read as a certain hit, so an "if you don't" after it gives nothing (fix G;
+  Contagious Vorrac, Blossom Prancer, Adventure Awaits, Rosecot Knight, Pulsar Squadron Ace,
+  Inscribed Tablet): its hit rate from the deck is the next slice's; a one-card look whose
+  type check phase writes on the put ("If it's a Zombie card, you may … put it into your
+  hand. If you don't put the card into your hand" — Archghoul of Thraben, Cabaretti
+  Ascendancy, Gathering Stone, Territory Culler) still weighs the keep by the rest of
+  `condition.other`; an "if you don't" on the controller's own optional instruction reads
+  `condition.other` (`reads.condition_owned` reads no `Not`: Lim-Dûl's Paladin's own
+  discard); a "you may … If you do / Otherwise" reads `condition.own` for the "if you
+  do" arm, so the "otherwise" draw keeps 0.22 (Petals of Insight 1.96 to 0.43); an arm that
+  puts the cards onto the battlefield or casts them free holds no link of the family, so
+  Beseech the Mirror, Thunderous Debut, Zuko's Conviction and From Father to Son read only
+  their put into the hand, at the rest of the condition's value; an "instead" whose replacement phase chains with no
+  new-sentence mark (Spirit Water Revival's draw seven) is all one arm, as written — the mark
+  (`sub_link: SequentialSibling`) is a heuristic: Aang's Journey's new sentence carries none
+  and reads right only because phase copies the continuation into `else_ability`, and
+  Burning Curiosity's both-arm play names "those cards", whose count depends on the arm.
+  Two-Headed Giant's "If both coins come up heads" is typed as a per-flip win of two flips
+  (no card-draw link, so no number moves). R14 reads only a
+  search put on top: Long-Term Plans' "third from the top" reads nothing, and Green Sun's
+  Zenith's and Unlucky Cabbage Merchant's searches read as selections by their put of the
+  card itself into the library (a misread: their found card goes onto the battlefield).
+  Gamble's random discard counts as a filtered card (the loot reading); Windfall reads nothing, its
+  draws read as the hand given up where its text draws the greatest number any player
+  discarded; flashback's second cast is not counted (Faithless Looting, Think Twice); with no
+  `DrawDeck` an explore's or a Map's land share is a stated nothing; counting once can
+  outrank the priced count of the same ability (Agency Coroner's held "draw two instead" at
+  0.73 uses against its priced draw's 0.27: the shared rule, the owner's to read).
+  (b) *`own_condition` misleads by its name*: it marks a condition on something the
+  controller chooses to do as the card is cast or resolves (kicker, raid, an optional cost),
+  and the "other" pool holds six cards turning on the controller's choice of a target or a
+  sacrifice (Azog, Moria's Ruin; Boomerang Basics; Break the Spell; Dreamdew Entrancer;
+  Splash Portal; Hellish Sideswipe). The values were measured on the fact as it is: rename
+  or re-read it only with a re-measurement. (c) *An activated draw whose own text lowers its
+  cost is read at its full mana* (Jodah's Codex, Waterbending Scroll, Diary of Dreams,
+  Heirloom Epic: about a tenth of what players use). (d) *Windows the rulings name no share
+  for* (until your next turn, a later step, while you control the card, a later turn, a
+  paid cast while the ability resolves) read at the shorter window's; with no deck, an
+  explore's or a Map's land is read as a filtered card. (e) *`step_trigger.end_step` is
+  marked read in `draws.json` but provisional*: not read; end-step triggers take the rules'
+  rate. The file's `stated` entries carry no `population`. (f) *Two arms of one trigger*
+  (The Endstone) are found as neighbouring units differing only in their event; two printed
+  triggers alike in all else would merge (River Kelpie, Market Gnome). (g) *The yardstick's
+  large differences* (197 of 757 rows past two times at fix round 2, 198 at fix round 1, on the number's own
+  sum over a row's links): one-shot uses counted once at arrival where players use them
+  far less (lands and artifacts that sacrifice themselves, Saga chapters), and repeatable
+  links the conservative rule or R6 counts once. (h) *Not shared*: `draw_impact.uses`
+  repeats `mana_impact.uses`' opening and `paced` tail, and `deaths.unit_use_facts` is a
+  third assembly of the use facts beside deaths' and mana's own; moving the other two onto
+  it changes their numbers (mana reads any land type), so it is a slice with its own review.
 - **Cycling cards are cast less often than the arrival table assumes** (2026-12-02; E35a's A5,
   re-derived). Per seen copy of a nonland card with cycling {2}: 0.313 cycled and 0.479 cast,
   both halves of the sets agreeing; the arrival table gives such a card its class's cast share.

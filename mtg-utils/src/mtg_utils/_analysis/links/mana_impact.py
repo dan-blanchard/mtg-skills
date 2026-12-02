@@ -52,7 +52,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.impact import (
@@ -64,11 +64,15 @@ from mtg_utils._analysis.links.impact import (
     printed_value,
     stays_as,
     sum_by_ability,
+    transformed_once,
     turn_weights,
     use_turns,
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import ManaLink, card_land_costs, card_mana_links
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.draws import DrawLink
 
 #: Who gets the mana for it to count toward the card's controller's own:
 #: you, or every player, you among them (Mana Flare). A player the card picks
@@ -192,14 +196,14 @@ def _waits(link: ManaLink, stays: Stays) -> int:
     return 0
 
 
-def _rules_rate(link: ManaLink, board: Board) -> float | None:
+def rules_rate(link: ManaLink | DrawLink, board: Board) -> float | None:
     """A trigger's uses on each of your turns where the rules give its rate
-    (``ManaLink.rated_by``): a player drawing a card goes off once on each of
-    their turns, which is the board's opponents a round for "an opponent"
-    (CR 504.1: the active player draws in each draw step; Dan's decision,
-    2026-11-30); the land an Aura enchants is tapped for mana once each of
-    your turns (stated; Dan's decision, 2026-11-30). ``None``: the delivery's
-    own rate (``impact.use_turns``)."""
+    (``ManaLink.rated_by``, ``DrawLink.rated_by``): a player drawing a card
+    goes off once on each of their turns, which is the board's opponents a
+    round for "an opponent" (CR 504.1: the active player draws in each draw
+    step; Dan's decision, 2026-11-30); the land an Aura enchants is tapped
+    for mana once each of your turns (stated; Dan's decision, 2026-11-30).
+    ``None``: the delivery's own rate (``impact.use_turns``)."""
     return {
         "draws:opponents": float(board.opponents),
         "draws:each": float(board.opponents + 1),
@@ -232,9 +236,7 @@ def uses(
     one-shot {T} ability of a creature waits out summoning sickness as a
     repeatable one does (CR 302.6)."""
     if link.back_face:
-        turn = board.arrival.first(mana_value) + 1
-        share = cast_by(turn, board)
-        return ((turn, share),) if share else ()
+        return transformed_once(mana_value, board)
     if link.own_death:
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated)
@@ -245,7 +247,7 @@ def uses(
     repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")
-    rate = board.combat_rate(link.combat) if link.combat else _rules_rate(link, board)
+    rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
     wait = _waits(link, stays)

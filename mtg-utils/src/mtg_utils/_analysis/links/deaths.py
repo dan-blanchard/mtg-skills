@@ -71,6 +71,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     negative_pt_field,
     or_arms,
     pt_mod_signs,
+    random_mode_count,
     sacrifices_every_match,
     static_affected,
     static_mode_tag,
@@ -4205,9 +4206,12 @@ def _itself_or(watched: object) -> object:
     return watched
 
 
-def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
+def _event_blockers(
+    tree: ConceptTree, unit: AbilityUnit, rated: frozenset[str] = frozenset()
+) -> tuple[str, ...]:
     """What of a trigger of the card itself the number has no rate for: an
-    event other than :data:`_RATED_EVENTS` and the card's own combat
+    event other than :data:`_RATED_EVENTS` (and ``rated``, the events a
+    number has a rate of its own for) and the card's own combat
     (:func:`_combat_event`), a step other than :data:`_RATED_STEPS`, an
     enchanted or equipped object's event other than its combat, a watched
     object narrower than "a creature" that no narrowing token says
@@ -4234,6 +4238,9 @@ def _event_blockers(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         return ()
     if event == "leaves" and _your_creatures(watched, tree):
         # a creature of yours leaving: the measured leave rate
+        return ()
+    if event in rated:
+        # the asking number rates the event with what it watches
         return ()
     if event not in _RATED_EVENTS:
         return (f"the event {event}",)
@@ -4299,7 +4306,11 @@ def _holds_when_cast(condition: object) -> bool:
 
 
 def ability_blockers(
-    tree: ConceptTree, unit: AbilityUnit, *, any_land_type: bool = False
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    *,
+    any_land_type: bool = False,
+    rated: frozenset[str] = frozenset(),
 ) -> tuple[str, ...]:
     """What of one ability of the card itself keeps its links from counting
     every turn: its cost (:func:`_cost_blockers`), its activation
@@ -4309,12 +4320,13 @@ def ability_blockers(
     a condition, a narrowing, a parked "Activate no more times each turn than
     the number of snow Swamps you control" — Withering Wisps).
     ``any_land_type``: the mana number's read of a land given up
-    (:func:`_lands_only`)."""
+    (:func:`_lands_only`); ``rated``: trigger events the asking number has a
+    rate of its own for (the card-draw number's cast triggers)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
         words += activation_blockers(tree, unit.node, any_land_type=any_land_type)
     elif unit.origin == "trigger":
-        words += _event_blockers(tree, unit)
+        words += _event_blockers(tree, unit, rated)
     words += _condition_blockers(unit)
     if _harms_its_card(unit):
         words.append("it harms its own card")
@@ -4466,20 +4478,10 @@ def _combatant(unit: AbilityUnit) -> object | None:
 
 
 def _random_modes(unit: AbilityUnit) -> int:
-    """How many modes a modal ability chooses one of at random (``modal``
-    with ``selection: Random`` on the ability or its trigger's ``execute`` —
-    Umaro, Raging Yeti's three), 0 for any other ability."""
-    for holder in (unit.node, getattr(unit.node, "execute", None)):
-        modal = getattr(holder, "modal", None)
-        if not isinstance(modal, TypedMirrorNode):
-            continue
-        if tag_of(getattr(modal, "selection", None)) != "Random":
-            continue
-        count = getattr(modal, "mode_count", 0)
-        chosen = getattr(modal, "max_choices", 1)
-        if isinstance(count, int) and isinstance(chosen, int) and count > chosen:
-            return count // max(1, chosen)
-    return 0
+    """How many modes a modal ability chooses one of at random (the shared
+    read, ``reads.random_mode_count``: Umaro, Raging Yeti's three), 0 for any
+    other ability."""
+    return random_mode_count(unit.node)
 
 
 def _equip_mana(tree: ConceptTree) -> int:
@@ -4826,6 +4828,62 @@ def discards_its_namesake(tree: ConceptTree, cost: object) -> bool:
         )
         for leaf in iter_cost_leaves(cost)
     )
+
+
+#: The facts :func:`unit_use_facts` gives, by name: what a number's use count
+#: (``impact.use_turns``, ``impact.paced``) reads of one ability.
+USE_FACTS: tuple[str, ...] = (
+    "step",
+    "turns",
+    "combat",
+    "watched",
+    "hosted",
+    "landfall",
+    "rate_event",
+    "use_kind",
+    "sick",
+    "own_death",
+    "own_moment",
+    "loyalty",
+    "loyalty_wait",
+    "x",
+    "attacked",
+    "sacrifices",
+    "spends",
+    "counter_uses",
+    "untapped_by",
+    "needs_copy",
+    "random_modes",
+    "chapter",
+)
+
+
+def unit_use_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
+    """What a number's use count reads of one ability of the card, by the
+    shared reads (the removal and mana numbers assemble their own, each a
+    little differently: the mana number's spends read any land type): its
+    trigger's event
+    (:func:`event_facts`: its step, a Saga chapter's number, a mode chosen at
+    random among how many), and for an activated ability its cost past its
+    mana (:func:`ability_cost`), the creatures it sacrifices
+    (:func:`creatures_sacrificed`), the supplies it spends
+    (:func:`cost_spends`), the counters it is paid from (:func:`counter_uses`),
+    what untaps a card that doesn't untap (:func:`untapped_by`) and a second
+    copy it discards (:func:`discards_its_namesake`). Only the keys of
+    :data:`USE_FACTS`; the card-draw links carry them (``links.draws``)."""
+    facts = {k: v for k, v in event_facts(tree, unit).items() if k in USE_FACTS}
+    if unit.origin != "ability" or unit.kind != "Activated":
+        return facts
+    cost = getattr(unit.node, "cost", None)
+    facts.update(ability_cost(tree, unit)._asdict())
+    facts.update(
+        sacrifices=creatures_sacrificed(cost),
+        spends=cost_spends(cost),
+        counter_uses=counter_uses(tree, unit),
+        untapped_by=untapped_by(tree, unit),
+        needs_copy=discards_its_namesake(tree, cost),
+    )
+    return facts
 
 
 def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:

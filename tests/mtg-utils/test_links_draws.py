@@ -368,9 +368,10 @@ def test_a_tutor_to_hand_is_a_card_gained():
 
 
 def test_a_tutor_to_the_top_is_selection_only():
-    """The owner's ruling 6: Vampiric Tutor selects; Demonic Tutor gains."""
+    """The owner's ruling 6: Vampiric Tutor selects; Demonic Tutor gains.
+    R14 (2026-12-02): the card it puts on top is one filtered card."""
     link = _one("Vampiric Tutor")
-    assert (link.route, link.verb) == ("select", "SearchLibrary")
+    assert (link.route, link.verb, link.filters) == ("select", "SearchLibrary", 1)
     assert selects_cards(link)
     assert not gains_cards(link)
     assert select_links(test_card("Vampiric Tutor")) == (link,)
@@ -403,14 +404,17 @@ def test_a_wish_from_outside_the_game():
     assert (link.route, link.from_zone) == ("to_hand", "Outside")
 
 
-def test_an_explore_puts_a_land_into_your_hand_on_a_condition():
+def test_an_explore_puts_a_land_into_your_hand_by_its_own_rule():
+    """CR 701.44a: a land card revealed goes into the hand. The land is the
+    explore's own rule (the number reads it at the deck's land share), not a
+    condition: Jadelight Ranger's explores carry none."""
     links = _links("Jadelight Ranger")
     assert len(links) == 2
     for link in links:
         assert (link.route, link.verb, link.conditional, link.looked) == (
             "to_hand",
             "Explore",
-            True,
+            False,
             1,
         )
 
@@ -1136,3 +1140,147 @@ def test_its_controller_after_a_payment_is_the_watched_creatures():
     the attacking creature's: each player's."""
     (link,) = [link for link in _links("Gix, Yawgmoth Praetor") if link.verb == "Draw"]
     assert (link.whose, link.target_side) == ("each", "")
+
+
+# ── exclusive outcomes of one ability (the owner's ruling R13, 2026-12-02) ──────
+
+
+def _arms(link: DrawLink) -> tuple[tuple[str, str, float | None], ...]:
+    return tuple((b.kind, b.arm, b.share) for b in link.branch)
+
+
+def test_a_die_tables_rows_carry_their_share_of_the_die():
+    """Contact Other Plane, "Roll a d20. 1—9 | Draw two cards. 10—19 | Scry 2,
+    then draw two cards. 20 | Scry 3, then draw three cards.": each row's
+    links sit in its row, at the faces it covers over twenty (CR 706.1a,
+    706.3a)."""
+    rows = sorted(_arms(link) for link in _links("Contact Other Plane"))
+    assert rows == [
+        (("die", "0", 0.45),),
+        (("die", "1", 0.5),),
+        (("die", "1", 0.5),),
+        (("die", "2", 0.05),),
+        (("die", "2", 0.05),),
+    ]
+
+
+def test_an_instead_and_the_instruction_it_replaces_are_two_arms():
+    """Fblthp, the Lost: "draw a card. If it entered from your library …,
+    draw two cards instead": the one card the rest arm, the two the arm its
+    condition gives; the condition not the controller's own."""
+    arms = {link.amount: _arms(link) for link in _links("Fblthp, the Lost")}
+    assert arms == {1: (("instead", "rest", None),), 2: (("instead", "taken", None),)}
+    assert {b.own for link in _links("Fblthp, the Lost") for b in link.branch} == {
+        False
+    }
+
+
+def test_an_instead_chain_is_its_arm_and_a_new_sentence_is_not():
+    """Spirit Water Revival's "instead shuffle …, draw seven cards" is all the
+    arm its paid cost gives (its condition the controller's own); Take the
+    Fall's "Draw a card." after its "instead" is a sentence of its own
+    (phase's ``SequentialSibling``): in no arm."""
+    arms = {link.amount: _arms(link) for link in _links("Spirit Water Revival")}
+    assert arms == {2: (("instead", "rest", None),), 7: (("instead", "taken", None),)}
+    (seven,) = [link for link in _links("Spirit Water Revival") if link.amount == 7]
+    assert seven.branch[0].own
+    (draw,) = [link for link in _links("Take the Fall") if link.verb == "Draw"]
+    assert draw.branch == ()
+
+
+def test_an_instruction_an_instead_asks_about_resolves_in_both_arms():
+    """Lukka, Wayward Bonder: "You may discard a card. If you do, draw a card.
+    If a creature card was discarded this way, draw two cards instead": the
+    discard happens either way, so both draws net it."""
+    draws_ = [
+        link
+        for link in _links("Mila, Crafty Companion // Lukka, Wayward Bonder")
+        if link.card == "Lukka, Wayward Bonder"
+    ]
+    assert {(link.amount, link.discards) for link in draws_} == {(1, 1), (2, 1)}
+
+
+def test_an_if_you_dont_is_an_arm_against_the_instruction_it_asks_about():
+    """Inscribed Tablet: "Put a land card from among them into your hand …
+    If you didn't put a card into your hand this way, draw a card"."""
+    arms = {link.verb: _arms(link) for link in _links("Inscribed Tablet")}
+    assert arms == {
+        "Dig": (("if_not", "rest", None),),
+        "Draw": (("if_not", "taken", None),),
+    }
+
+
+def test_an_if_you_donts_chain_to_a_new_sentence_is_its_arm():
+    """Covenant of Minds: "If they don't, put those cards into your graveyard
+    and draw five cards": the draw chained after the put (no new sentence)
+    is in the "if you don't" arm, as an "instead"'s chain is."""
+    (link,) = _links("Covenant of Minds")
+    assert _arms(link) == (("if_not", "taken", None),)
+
+
+def test_a_search_takes_the_outcome_of_the_put_that_decides_it():
+    """Distant Memories: the search sits in no outcome, its put into a hand
+    ("Any opponent may have you put that card into your hand") is the rest
+    of the "If no player does, you draw three cards"."""
+    arms = {link.verb: _arms(link) for link in _links("Distant Memories")}
+    assert arms == {
+        "SearchLibrary": (("if_not", "rest", None),),
+        "Draw": (("if_not", "taken", None),),
+    }
+
+
+def test_several_coin_flips_are_a_half_each_flip():
+    """Yusri, Fortune's Flame: "choose a number between 1 and 5. Flip that
+    many coins. For each flip you win, draw a card": the win's arm at a half
+    (CR 705.1), drawn as many times as the least number it can choose."""
+    (link,) = _links("Yusri, Fortune's Flame")
+    assert _arms(link) == (("flip", "win_effect", 0.5),)
+    assert link.branch[0].times == 1
+    assert not link.conditional
+
+
+def test_a_single_coin_flip_is_a_half_not_a_condition():
+    """Winter Sky: "Flip a coin. … If you lose the flip, each player draws a
+    card": the draw is the loss's arm at a half (CR 705.1: "equal likelihood
+    that either side lands face up"), with no other condition."""
+    (link,) = _links("Winter Sky")
+    assert _arms(link) == (("flip", "lose_effect", 0.5),)
+    assert not link.conditional
+
+
+def test_a_will_of_the_council_votes_arms_and_a_council_dilemma_none():
+    """Sail into the West (will of the council: the choice with more votes
+    happens) has an arm a choice; Tivit's council's dilemma (each vote has
+    its effect) has none."""
+    kinds = {_arms(link)[0][:2] for link in _links("Sail into the West")}
+    assert kinds == {("vote", "0"), ("vote", "1")}
+    assert all(link.branch == () for link in _links("Tivit, Seller of Secrets"))
+
+
+def test_a_trigger_on_casting_the_card_itself_goes_off_once():
+    """Kozilek, Butcher of Truth: "When you cast this spell, draw four cards"
+    triggers as the card becomes cast (CR 601.2i), once a cast."""
+    (link,) = _links("Kozilek, Butcher of Truth")
+    assert (link.delivery, link.own_moment, link.repeatable) == (
+        "triggered:cast_spell",
+        True,
+        False,
+    )
+
+
+def test_a_trigger_on_cycling_the_card_rides_on_its_cycling():
+    """Krosan Tusker: the cycling draw and "When you cycle Krosan Tusker, you
+    may search …" are one cycle (its rulings): one unit, one key, its mana."""
+    cycle, search = sorted(_links("Krosan Tusker"), key=lambda link: not link.cycling)
+    assert cycle.cycling
+    assert search.delivery == "triggered:cycled"
+    assert (search.unit, search.ability, search.mana_in) == (
+        cycle.unit,
+        cycle.ability,
+        cycle.mana_in,
+    )
+
+
+def test_a_sagas_chapters_carry_their_number():
+    """The Mirari Conjecture: chapters I and II return a card (CR 714.2b)."""
+    assert sorted(link.chapter for link in _links("The Mirari Conjecture")) == [1, 2]

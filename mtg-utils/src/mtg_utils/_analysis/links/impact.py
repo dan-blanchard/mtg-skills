@@ -2939,6 +2939,7 @@ def use_turns(
     landfall: bool = False,
     event: str = "",
     use_kind: str = "",
+    arrival_rate: float | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -2978,7 +2979,11 @@ def use_turns(
     step has. A trigger on a creature of yours dying or leaving (``event``,
     ``DeathLink.rate_event``) goes off at the measured rate of each turn's
     round (:meth:`Board.your_creatures_leaving`; Dan's decision,
-    2026-11-30). ``bodies`` and the mana number take the same path."""
+    2026-11-30). ``bodies`` and the mana number take the same path. With
+    ``arrival_rate``, a trigger given its ``rate`` goes off at that rate on
+    the turn each copy arrives and at ``rate`` on its later turns (the card-
+    draw number's cast triggers: two measured rates, the owner's ruling 11 of
+    2026-12-02)."""
 
     cls = arrival_class(stays)
 
@@ -3042,6 +3047,14 @@ def use_turns(
                     use_kind, cost, left
                 )
         return tuple(sorted(used.items()))
+    if arrival_rate is not None and rate is not None:
+        # the turn each copy arrives at its own rate, the later turns at ``rate``
+        arrived: dict[int, float] = {}
+        for cast, weighed in arrival_profiles(start, board, stays, wait + passed):
+            for turn, weight in weighed:
+                each = arrival_rate if turn == cast else rate
+                arrived[turn] = arrived.get(turn, 0.0) + weight * each
+        return tuple(sorted(arrived.items()))
     weights = turn_weights(start, board, stays, wait + passed)
     left = sum(weight for _turn, weight in weights)
     factor = 1.0
@@ -3173,6 +3186,30 @@ def paced(
     for kind, each in link.spends:
         count = min(count, supply_over(board, kind, profiles) / each)
     return count
+
+
+def at_chapter(
+    profile: tuple[tuple[int, float], ...], chapter: int
+) -> tuple[tuple[int, float], ...]:
+    """A use ``profile`` of a Saga's chapter ``chapter`` (``DeathLink.chapter``,
+    the card-draw links' too), on the turns it goes off: chapter N N - 1 of
+    your turns after the Saga enters (CR 714.3c: a lore counter as your
+    precombat main phase begins), the count kept; chapter I (and any other
+    link, 0) as given."""
+    if chapter > 1 and profile:
+        return tuple((turn + chapter - 1, used) for turn, used in profile)
+    return profile
+
+
+def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float], ...]:
+    """A link on a face the card reaches only by transforming: once, on the
+    turn after the front face's mana value at the earliest, in the share of
+    seen copies cast by then (stated: Dan's decision, 2026-11-30, the
+    conservative rule's reading that what a number cannot price counts once;
+    the mana and card-draw numbers)."""
+    turn = board.arrival.first(mana_value) + 1
+    share = cast_by(turn, board)
+    return ((turn, share),) if share else ()
 
 
 def leave_turns(
@@ -3320,10 +3357,7 @@ def uses_by_turn(
         # the stated ``event_rate`` (other back faces read as reached, as on
         # main: backlog)
         profile = tuple((turn, used * board.event_rate) for turn, used in profile)
-    if link.chapter > 1 and profile:
-        # a Saga's chapter N goes off N - 1 of your turns after it enters
-        # (CR 714.3c: a lore counter as your precombat main phase begins)
-        profile = tuple((turn + link.chapter - 1, used) for turn, used in profile)
+    profile = at_chapter(profile, link.chapter)
     if link.own_death and not repeatable and profile and stays:
         # a trigger on the card's own leaving goes off on the turn it leaves,
         # whose board the use reads (``leave_turns``, the measured stay), the
