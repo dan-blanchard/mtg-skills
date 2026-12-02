@@ -56,15 +56,28 @@ phase-rs issue.
   Brawl get a measured stay. The smallest useful change: rows for Equipment, other artifacts
   and enchantments without Sagas (77% of the movement; 91% in the measured sets), and a
   friendly Aura reading the creature row (15% more).
-- **Check our modelled Commander timing against real Commander games** (2026-12-01).
-  Playgroup.gg publishes per-card aggregates from its online tabletop ("Playgroup Live":
-  every cast and zone change recorded; about 33,500 games a month) under CC BY 4.0: inclusion,
-  median cast turn, median turns from draw to cast, on-curve rate; and win rates by turn order
-  and pod size. Raw events are not public. Its users are casual and mid-power, not cEDH. Our
-  Commander and Brawl arrival tables are modelled from each format's draws and lands with
-  limited's holding (stated): compare the modelled cast turn by mana value with Playgroup's
-  medians, with attribution, as a planned measurement. Win rates there are a yardstick only
-  (the tuner's decisions read no results). Asking for raw data is Dan's to do.
+- **Our modelled Commander timing against real Commander games: looked at, not separable**
+  (2026-12-01; E34, `~/mtg/tuner-work/cause-graph/e34-playgroup.md`, re-derived in
+  `drafts/review-e34.md`). Playgroup.gg publishes per-card aggregates from its online tabletop
+  under CC BY 4.0; a random sample of 1,500 card pages (871 cards in comparison cells) was set
+  beside the modelled Commander arrival. What may be stated: for permanents of mana value 1 to
+  5 the site's first casts sit later than the model's at the model's own game length; the
+  site's games look shorter (9.11 rounds over all tracked games, a quarter of them two-player,
+  against the model's 10.49 own turns) and its decks put more cards in hand (23.9 nonland
+  copies ever in hand per 99 against 18.8 seen). That is consistent with a longer hold than
+  limited's, but hold, game length, cards seen and tutored copies cannot be separated with
+  these aggregates: at the model's game length the class means sit nearest limited's hold, at
+  the site's they sit nearest twice the hold. Not to be concluded: that real play matches
+  limited's hold, that the model casts too many cards, or that its creature stay is too short
+  (the site's survival figure is an upper bound in other units). Nothing in the tuner changed;
+  the holding stays stated. Don't re-suggest fetching the other 12,850 card pages: the limit
+  is the confound, not the sample. What would sharpen it: the game length of three-to-five
+  player games alone. Asking the site for raw data is Dan's to do.
+- **MTGO bot game logs: parked** (2026-12-01). The PDBot league logs (Penny Dreadful and
+  other MTGO games, text game logs with every play) would be 60-card constructed replay data,
+  but the host's robots.txt disallows everything; a three-log probe is in
+  `~/mtg/tuner-work/cause-graph/external/pdbot-probe/`. No bulk reading without the
+  operator's and Dan's permission (Dan's ruling).
 - **What the stay-per-copy slice left** (2026-12-01, ADR-0070's amendment "the stay per copy";
   E32's review, `~/mtg/tuner-work/cause-graph/drafts/review-e32.md` finding 3 and section E;
   every figure own turns in play per seen copy on limited). (a) *Mana creatures' curve*
