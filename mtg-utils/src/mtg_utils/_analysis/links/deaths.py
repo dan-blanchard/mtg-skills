@@ -75,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     sacrifices_every_match,
     static_affected,
     static_mode_tag,
+    step_player,
     tag_of,
     trigger_zone_changes,
     unit_repeats,
@@ -810,7 +811,9 @@ class DeathLink:
     #: For a step trigger, whose turns it goes off on: ``""`` its controller's
     #: own ("At the beginning of your upkeep"), ``"each"`` every player's
     #: ("At the beginning of each player's upkeep" — The Abyss: phase's
-    #: trigger with no turn constraint), ``"opponents"`` each opponent's.
+    #: trigger with no turn constraint), ``"opponents"`` each opponent's,
+    #: ``"one"`` one player's, once a round ("At the beginning of enchanted
+    #: player's upkeep" — Cruel Reality: ``reads.step_player``).
     turns: str = ""
     #: For a step trigger, the step (phase's ``phase``: ``Upkeep``, ``Draw``,
     #: ``PreCombatMain``, ``BeginCombat``, ``End``): on its controller's own
@@ -4412,7 +4415,7 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if unit.trigger_event == "phase":
         constraint = getattr(unit.node, "constraint", None)
         out["turns"] = (
-            "each"
+            _step_turns(tree, unit)
             if constraint is None
             else "opponents"
             if tag_of(constraint) == "OnlyDuringOpponentsTurn"
@@ -4452,6 +4455,22 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     return out
+
+
+def _step_turns(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """Whose turns a step trigger with no turn constraint goes off on
+    (``DeathLink.turns``): every player's, unless its trigger names whose step
+    it is (``reads.step_player``): your own (``""``: "the upkeep of enchanted
+    creature's controller" on an "Enchant creature you control" Aura), one
+    player's once a round (``"one"``: "enchanted player's upkeep" — Cruel
+    Reality, Tenuous Truce) or each other player's (``"opponents"``: "each
+    other player's draw step" — Well of Ideas)."""
+    watched = step_player(tree, unit)
+    if watched is None:
+        return "each"
+    if watched.side == "you":
+        return ""
+    return "one" if watched.one else "opponents"
 
 
 def _your_creatures(watched: object, tree: ConceptTree) -> bool:

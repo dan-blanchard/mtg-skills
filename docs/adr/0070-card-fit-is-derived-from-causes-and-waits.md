@@ -2479,6 +2479,41 @@ read at 0.70 on both arms (Tell Me What You See); no condition read on a static 
 of a library (The Lunar Whale); a condition every counted cast meets, "if you cast it from your
 hand", still read at 0.70 (Coal Stoker); and returns marked measured.
 
+## Amendment, 2026-12-02: how often and when (slice 2a)
+
+The first of the misread-link slices (the work list
+`~/mtg/tuner-work/cause-graph/drafts/prep-step2-misreads.md`, rows A1, A3, A4 and D1): how many
+times, and when, a link goes off, fixed in the shared reads every per-card number uses. Each
+cause moves only the cards it covers (the pool before and after each commit, its scripts and
+outputs in `~/mtg/tuner-work/cause-graph/impact/slice-2a/`).
+
+**A step trigger watching one player** (A1). A step is part of every turn (CR 500.1: "Each of
+these phases takes place every turn") and a turn is its active player's (CR 102.1: "The active
+player is the player whose turn it is"), so a trigger at "enchanted player's upkeep", "the
+upkeep of enchanted creature's controller" or "the chosen player's upkeep" goes off once a
+round, on that player's turn, and its "that player" is that player, whoever controls the Aura
+(CR 303.4e: "An Aura's controller is separate from the enchanted object's controller or the
+enchanted player"). The shared read `reads.step_player` gives the player whose step it is off
+phase's `valid_target` (`AttachedTo`, `ParentTargetController`, `SourceChosenPlayer`; a
+`PlayerMatching` of every player but you is each other player's): the Aura's printed enchant
+restriction (Enchant opponent: an opponent; Enchant creature you control: you), an
+Equipment's creature yours, the card's own choice of an opponent (Black Vise), else a player
+the controller picks (`chosen`: Enchant player, Enchant creature). `deaths.event_facts` gives
+such a trigger `turns` `""` (your own), `"one"` (one player's, once a round: `impact._turns`
+and `draw_impact._step_rate` count one a round) or `"opponents"`, and
+`reads.instruction_player` reads its "that player" as that player (the card-draw links'
+`whose`). Before, a phase trigger with no turn constraint read as every player's step and its
+"that player" as you. Six cards move, all named by the work list: Tenuous Truce 11.83 /
+13.51 / 30.51 cards to 2.96 / 3.38 / 3.81 (once a round; the opponent's card is theirs),
+Curse of Obsession 6.74 / 10.16 / 24.48 to 3.37 / 5.08 / 6.12 (`chosen`, in the gaining
+label by the owner's ruling of 2026-12-01), Super Intelligence 5.71 to 2.86 on limited,
+Righteous Authority 3.37 to 1.69, Well of Ideas 5.55 to 2.79 (the other players' cards
+theirs), and Cruel Reality's removal 6.72 to 2.24 on Commander (one opponent's upkeep, not
+three; limited and Brawl, one opponent, unchanged). The one-shot Auras on a creature
+(Aggression, Lingering Death, Slow Motion and the rest) do not move: one player's step and
+every player's both come round after the cast without waiting. Asylum Visitor's "each
+player's upkeep" (phase's `Player`), Howling Mine and a "your upkeep" trigger read as before.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

@@ -10528,6 +10528,62 @@ def triggering_player_side(unit: AbilityUnit) -> ControllerSide | None:
     return scope if scope in ("you", "opponents") else None
 
 
+class StepPlayer(NamedTuple):
+    """The player whose step a step trigger watches (:func:`step_player`)."""
+
+    #: ``you``, ``opponents`` or ``chosen`` (a player the card's controller
+    #: picks: the player an "Enchant player" Aura is put on, the controller of
+    #: the creature an "Enchant creature" Aura is put on, CR 303.4a).
+    side: ControllerSide
+    #: Whether it is ONE player's step, once a round ("enchanted player's
+    #: upkeep"), rather than each such player's ("each other player's draw
+    #: step").
+    one: bool
+
+
+def step_player(tree: ConceptTree, unit: AbilityUnit) -> StepPlayer | None:
+    """The player whose step a step trigger watches, where phase's
+    ``valid_target`` names one player or every other player; ``None`` for any
+    other unit (no ``valid_target``, or ``Player``: every player's step —
+    Asylum Visitor, Howling Mine).
+
+    A step is part of every turn (CR 500.1: "Each of these phases takes place
+    every turn"), and a turn is its active player's (CR 102.1: "The active
+    player is the player whose turn it is"), so "enchanted player's upkeep"
+    is the upkeep of that one player's turn: once a round. Its "that player"
+    is that player, whoever controls the Aura (CR 303.4e: "An Aura's
+    controller is separate from the enchanted object's controller or the
+    enchanted player; the two need not be the same"). Whose: an Aura's
+    printed enchant restriction ("Enchant opponent" — Tenuous Truce; "Enchant
+    creature you control"), an Equipment's creature yours, the card's own
+    choice of an opponent (Black Vise's "As this artifact enters, choose an
+    opponent"), else a player the controller picks (``chosen``: "Enchant
+    player", "Enchant creature"). "Each other player's draw step" (Well of
+    Ideas: ``PlayerMatching`` of every player but you) is each opponent's."""
+    if unit.origin != "trigger" or unit.trigger_event != "phase":
+        return None
+    watched = getattr(unit.node, "valid_target", None)
+    tag = tag_of(watched)
+    if tag == "PlayerMatching":
+        player = getattr(watched, "player", None)
+        if (
+            tag_of(player) == "AllExcept"
+            and tag_of(getattr(player, "exclude", None)) == "Controller"
+        ):
+            return StepPlayer("opponents", one=False)
+        return None
+    if tag not in _NAMED_STEP_PLAYERS:
+        return None
+    if tag == "SourceChosenPlayer":
+        opponent = any(chooses(n, "Opponent") for n in tree.iter_typed())
+        return StepPlayer("opponents" if opponent else "chosen", one=True)
+    if "Equipment" in tree.card_subtypes:
+        return StepPlayer("you", one=True)
+    return StepPlayer(
+        filter_controller_side(tree.card_enchant_filter) or "chosen", one=True
+    )
+
+
 #: The derived trigger events of an attack, whose "that player" is the attacking
 #: player: "Whenever a player attacks one of your opponents, … that attacking
 #: player draws a card" (Breena, the Demagogue); "Whenever one or more creatures
@@ -10704,7 +10760,11 @@ def _side_word(side: str | None) -> str:
 
 
 def instruction_player(
-    unit: AbilityUnit, root: object, node: object, slot: object
+    unit: AbilityUnit,
+    root: object,
+    node: object,
+    slot: object,
+    tree: ConceptTree,
 ) -> InstructionPlayer:
     """Which player an instruction under ``root`` acts for, read off its
     player ``slot`` (a draw's ``target``, a dig's ``player`` …) together with
@@ -10717,7 +10777,10 @@ def instruction_player(
     replaced is its ``valid_player``'s side (Alms Collector's "that player");
     an ``OriginalController`` under an opponent scope is you, an opponent
     deciding (Palantír of Orthanc). A trigger's "that player" is
-    :func:`triggering_actor_side`'s.
+    :func:`triggering_actor_side`'s, and at a step of one player's turn the
+    player whose step it is (:func:`step_player`:
+    Tenuous Truce's "you and that player each draw a card" on enchanted
+    opponent's end step).
 
     What it adds that :func:`effect_player_reach` cannot give: that read
     answers which players a mass effect reaches and returns ``None`` both for
@@ -10767,6 +10830,9 @@ def instruction_player(
     if tag in _YOU_SLOT_TAGS:
         return InstructionPlayer("you")
     if tag in ("ScopedPlayer", "TriggeringPlayer"):
+        stepped = step_player(tree, unit)
+        if stepped is not None:
+            return InstructionPlayer(stepped.side)
         side = triggering_actor_side(unit)
         if side is None:
             return InstructionPlayer("each" if tag == "ScopedPlayer" else "any")

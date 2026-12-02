@@ -440,8 +440,10 @@ def held_back(link: DrawLink, board: Board) -> tuple[str, ...]:
 def _step_rate(link: DrawLink, board: Board) -> float:
     """A step trigger's uses a round by the rules (plan E35's R6: "each own
     turn out, or each turn for 'each'"): on every player's turn one a turn,
-    on each opponent's one an opponent; where the active player gains ("that
-    player draws" — whose ``each``), only your own turn's is yours."""
+    on each opponent's one an opponent, on one player's (``"one"``: "enchanted
+    opponent's end step" — Tenuous Truce) one a round; where the active player
+    gains ("that player draws" — whose ``each``), only your own turn's is
+    yours."""
     if link.whose == "each":
         # the active player gains: yours only on your own turn
         return 0.0 if link.turns == "opponents" else 1.0

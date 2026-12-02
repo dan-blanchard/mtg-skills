@@ -884,9 +884,9 @@ def _whose(
     """``(whose, opponent_decides, also)`` of the player who gains by ``node``:
     the shared read of an instruction's player (``reads.instruction_player``:
     its slot with the ``player_scope`` of the wrapper that owns it, a
-    trigger's "that player" by ``reads.triggering_actor_side``)."""
-    del tree
-    who = instruction_player(unit, root, node, slot)
+    trigger's "that player" by ``reads.triggering_actor_side``, at a step of
+    one player's turn by ``reads.step_player``)."""
+    who = instruction_player(unit, root, node, slot, tree)
     return (
         _WHOSE[who.side],
         who.opponent_decides,

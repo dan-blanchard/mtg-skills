@@ -280,14 +280,12 @@ phase-rs issue.
   `impact/slice-b-fix1/draw_census.py`; the review `drafts/review-slice-b.md`, the
 verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   the number yet. (a) *Link misreads the number shows* (not worked around; fix in
-  `links/draws.py` or the correction layer with a real-card test). **The next slice, older
-  link facts shared with the other numbers** (the review's findings 2 and 7): a step trigger
-  of one other player or of an enchanted object read as yours on every turn (8 cards:
-  Tenuous Truce, Curse of Obsession, Super Intelligence, Well of Ideas, Righteous Authority,
-  Oath of Scholars, Oath of Ghouls, Asylum Visitor; `deaths.event_facts` gives `turns:
-  each` to a phase trigger with no constraint, and the draw links' `whose` reads yours) —
-  **these cards top every board until that slice lands** (Tenuous Truce 11.6 on limited,
-  30.3 on Commander); Valakut Exploration's play window read "none" though its own end step
+  `links/draws.py` or the correction layer with a real-card test). **Older link facts
+  shared with the other numbers** (the review's findings 2 and 7; a step trigger of one
+  player read as every player's and yours is fixed by slice 2a, ADR-0070's amendment "how
+  often and when": Tenuous Truce, Curse of Obsession, Super Intelligence, Well of Ideas,
+  Righteous Authority; Oath of Scholars, Oath of Ghouls and Asylum Visitor watch every
+  player's upkeep and read right): Valakut Exploration's play window read "none" though its own end step
   bins the cards (+50%), Fact or Fiction's opponent's piles read as one card kept and none
   filtered (-50%), typed digs read as certain hits (Tezzeret, Agent of Bolas; Vivien Reid;
   Inscribed Tablet). The yardstick keeps all of them out, counted (`NEXT_SLICE`). Beside

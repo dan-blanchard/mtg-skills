@@ -3541,12 +3541,13 @@ def _share(
 
 def _turns(link: DeathLink, board: Board, side: Side) -> float:
     """How many turns of a round a step trigger goes off on
-    (``DeathLink.turns``): its controller's own once; every player's, or each
-    opponent's, that many, and for a link that takes the active player's
-    creature (``active_player``), only the turns of the players on ``side``.
-    A link that takes only the creatures in combat with the card fights in one
-    combat a round at most (:func:`per_use`)."""
-    if not link.turns or "CombatRelation" in link.narrowed:
+    (``DeathLink.turns``): its controller's own once, one player's once
+    (``"one"``: "enchanted player's upkeep" — Cruel Reality); every player's,
+    or each opponent's, that many, and for a link that takes the active
+    player's creature (``active_player``), only the turns of the players on
+    ``side``. A link that takes only the creatures in combat with the card
+    fights in one combat a round at most (:func:`per_use`)."""
+    if link.turns in ("", "one") or "CombatRelation" in link.narrowed:
         return 1.0
     if link.turns == "each":
         return float(board.players(side) if link.active_player else board.opponents + 1)

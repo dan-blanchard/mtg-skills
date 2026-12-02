@@ -1,0 +1,150 @@
+"""How many times, and when, a link goes off: the shared reads every per-card
+number uses (ADR-0070's amendment "how often and when"). Real cards
+(ADR-0056) through the public entries (``impact``, ``bodies``, ``mana_made``,
+``cards_gained``) on the real boards, each worked by hand from its oracle text
+within a two-sided range, and beside each cause a card that looks alike and
+must not move. The figures in the comments are LIMITED's."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
+from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    cast_by,
+    counted_links,
+    impact,
+    turn_weights,
+)
+from mtg_utils.testkit import test_card
+
+ALL = [LIMITED, BRAWL, COMMANDER]
+
+#: A two-sided range around a value worked by hand.
+WITHIN = 0.005
+
+DELIVERED = inputs()["delivered_share"]["value"]
+COND = inputs()["condition"]["value"]
+
+
+def _out(mana_value: float, board, stays: str, wait: int = 0) -> float:
+    """A permanent's turns out from its cast (``wait`` turns later where its
+    step has passed on the cast turn), each by the games reaching it and the
+    share still in play."""
+    return sum(w for _t, w in turn_weights(mana_value, board, stays, wait))
+
+
+# ── 1. a step trigger watching one player ─────────────────────────────────────
+# A step is part of every turn (CR 500.1) and a turn is its active player's
+# (CR 102.1), so "enchanted player's upkeep" is once a round, on that one
+# player's turn; its "that player" is that player, not the Aura's controller
+# (CR 303.4e).
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_one_opponents_end_step_draws_you_one_card_a_round(board):
+    """Tenuous Truce ({1}{W}, Enchant opponent): "At the beginning of enchanted
+    opponent's end step, you and that player each draw a card." Once a round,
+    on the opponent's turn (no step passed on the cast turn): your card at
+    the delivered share each turn it is out; the opponent's is theirs:
+    0.95 x 3.11 = 2.956 (it read 11.8, every player's end step, both
+    cards yours)."""
+    card = test_card("Tenuous Truce")
+    (link,) = draw_links(card)
+    assert (link.turns, link.whose) == ("one", "yours")
+    hand = DELIVERED * _out(2, board, "other")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_enchanted_players_draw_step_is_once_a_round(board):
+    """Curse of Obsession ({4}{R}, Enchant player): "At the beginning of
+    enchanted player's draw step, that player draws two additional cards."
+    The player is one the controller picks (``chosen``, in the gaining label
+    by the owner's ruling of 2026-12-01), once a round: 2 x 0.95 x 1.77 =
+    3.370 (it read 6.74, every player's draw step). Its end-step "discards
+    their hand" is another ability's, not netted (backlog)."""
+    card = test_card("Curse of Obsession")
+    (link,) = draw_links(card)
+    assert (link.turns, link.whose) == ("one", "chosen")
+    hand = 2 * DELIVERED * _out(5, board, "other")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "mana_value"),
+    [("Super Intelligence", 1), ("Righteous Authority", 5)],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_enchanted_creatures_controllers_step_is_once_a_round(
+    board, name, mana_value
+):
+    """Super Intelligence ({U}, Enchant creature): "At the beginning of the
+    upkeep of enchanted creature's controller, that player draws a card";
+    Righteous Authority ({3}{W}{U}): the same at that player's draw step.
+    The creature is any the controller picks, so its controller is
+    ``chosen``, once a round: 0.95 x 3.01 = 2.855 and 0.95 x 1.77 = 1.685
+    (they read 5.71 and 3.37)."""
+    card = test_card(name)
+    (link,) = draw_links(card)
+    assert (link.turns, link.whose) == ("one", "chosen")
+    hand = DELIVERED * _out(mana_value, board, "other")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_each_other_players_draw_step_is_theirs(board):
+    """Well of Ideas ({5}{U}): "When this enchantment enters, draw two cards.
+    At the beginning of each other player's draw step, that player draws an
+    additional card. At the beginning of your draw step, draw two additional
+    cards." The other players' cards are theirs; yours are the two as it
+    enters and two each of your draw steps from the turn after the cast (its
+    draw step has passed): 2 x 0.95 x 0.6807 + 2 x 0.95 x 0.79 = 2.792 (it
+    read 5.55)."""
+    card = test_card("Well of Ideas")
+    assert {(link.turns, link.whose) for link in draw_links(card)} == {("", "yours")}
+    hand = 2 * DELIVERED * cast_by(6, board, "other") + 2 * DELIVERED * _out(
+        6, board, "other", 1
+    )
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_enchanted_players_upkeep_edict_is_once_a_round(board):
+    """Cruel Reality ({5}{B}{B}, Enchant player): "At the beginning of
+    enchanted player's upkeep, that player sacrifices a creature or
+    planeswalker of their choice." One opponent's upkeep a round, on its
+    turn after the cast: each turn it is out, the chance that player has a
+    creature: 1.224 on limited (unchanged: one opponent), 2.239 on Commander
+    (it read 6.716, each of three opponents' upkeeps)."""
+    card = test_card("Cruel Reality")
+    (link,) = counted_links(card)
+    assert (link.turns, link.active_player) == ("one", True)
+    hand = sum(
+        w * board.named_at_least("theirs", 1, 1.0, turn)
+        for turn, w in turn_weights(7, board, "other", 0)
+    )
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_each_players_upkeep_and_your_own_do_not_move(board):
+    """Not one player's step, so not moved: Asylum Visitor's "At the beginning
+    of each player's upkeep, if that player has no cards in hand, you draw a
+    card" is every player's (phase's ``Player``), its condition holding it to
+    once: 0.95 x 0.70 x 0.8701 = 0.579; Howling Mine's "each player's draw
+    step" every player's, the active player gaining; Phyrexian Arena's "your
+    upkeep" your own."""
+    visitor = test_card("Asylum Visitor")
+    (link,) = draw_links(visitor)
+    assert (link.turns, link.whose) == ("each", "yours")
+    hand = DELIVERED * COND * cast_by(2, board, "creature")
+    assert cards_gained(visitor, board) == pytest.approx(hand, rel=WITHIN)
+    (mine,) = draw_links(test_card("Howling Mine"))
+    assert (mine.turns, mine.whose) == ("each", "each")
+    (arena,) = draw_links(test_card("Phyrexian Arena"))
+    assert (arena.turns, arena.whose) == ("", "yours")
