@@ -38,6 +38,33 @@ phase-rs issue.
   text file. Two things worth revisiting only if they start to hurt: card search as a query
   over a Parquet export of the pool beside the pickle (memory across six parallel tunes; search
   speed), and the signals index as a table.
+- **A stay per kind of non-creature permanent: sized and shelved** (2026-12-01, Dan's decision
+  after a sizing run; plan `~/mtg/tuner-work/cause-graph/drafts/plan-e33-stay-by-kind.md`, its
+  check `plan-check-e33.md` with 14 changes to adopt before any run, sizing
+  `impact/e33-sizing/report.txt`, PROVISIONAL and unreviewed). The single `other` row of
+  `stay.json` is wrong kind by kind: on the 25 sets, mana value 0 to 2, share still in play
+  1 / 2 / 3 / 5 own turns after the cast: pooled .81 / .71 / .65 / .54; Equipment .95 / .92 /
+  .90 / .85; an Aura on your own creature .67 / .53 / .43 / .28 (the creature row of mana
+  value 3); land and other Auras .91 / .87 / .84 / .78; other artifacts 10 to 20% under the
+  pooled row. For the cards that read it the numbers would move far (Equipment +37% on
+  average, friendly Auras -29%, other artifacts -17%). But only the LIMITED board reads the
+  table, 498 of 5,797 Commander-legal non-creature permanents read it at all (removal 111,
+  mana 62, bodies 332), none of the 108 in the measured sets crosses the removal or wipe line,
+  and the five most-seen readers are mana-number cards, which feed no row. Sagas, hostile
+  Auras, battles and cards that spend themselves barely read a stay (their effects count
+  once). Worth building when the mana or token number feeds a row, or when Commander and
+  Brawl get a measured stay. The smallest useful change: rows for Equipment, other artifacts
+  and enchantments without Sagas (77% of the movement; 91% in the measured sets), and a
+  friendly Aura reading the creature row (15% more).
+- **Check our modelled Commander timing against real Commander games** (2026-12-01).
+  Playgroup.gg publishes per-card aggregates from its online tabletop ("Playgroup Live":
+  every cast and zone change recorded; about 33,500 games a month) under CC BY 4.0: inclusion,
+  median cast turn, median turns from draw to cast, on-curve rate; and win rates by turn order
+  and pod size. Raw events are not public. Its users are casual and mid-power, not cEDH. Our
+  Commander and Brawl arrival tables are modelled from each format's draws and lands with
+  limited's holding (stated): compare the modelled cast turn by mana value with Playgroup's
+  medians, with attribution, as a planned measurement. Win rates there are a yardstick only
+  (the tuner's decisions read no results). Asking for raw data is Dan's to do.
 - **What the stay-per-copy slice left** (2026-12-01, ADR-0070's amendment "the stay per copy";
   E32's review, `~/mtg/tuner-work/cause-graph/drafts/review-e32.md` finding 3 and section E;
   every figure own turns in play per seen copy on limited). (a) *Mana creatures' curve*
