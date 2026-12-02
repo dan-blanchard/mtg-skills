@@ -153,6 +153,15 @@ phase-rs issue.
   Guidelight Pathmaker, Stoic Farmer, Ruin in Their Wake: 0); no test covers the
   "if you don't" new-sentence cut (Wernog, Rider's Chaplain would do). (Loyal Inventor's
   "otherwise" put on top is read and tested since slice C.)
+- **What slice C's review left** (2026-12-02, `~/mtg/tuner-work/cause-graph/drafts/review-slice-c.md`,
+  findings 5 and 6; information, none fixed). (5) The owner's ruling of 2026-12-02 that a count
+  the player chooses reads the best for the thing counted is built in the shared
+  `reads.flip_count` as the most a choice allows: the same for Yusri, Fortune's Flame (the one
+  Commander-legal card with a chosen flip count), wrong for a future flip whose winning arm is
+  the bad one; say so in its docstring or read the arm. (6) `draws._top_link` cites "CR 701.23a
+  + 401.4" for a search put on top, but 401.4 is about two or more cards put in one position, so
+  it does not describe Loyal Inventor's single card; have /rules-lawyer pick the rule for a
+  single card put on top of a library (the citation predates slice C).
 - **What the card-draw number left** (2026-12-02; slice B and its fix rounds 1 and 2, ADR-0070's
   amendment "the card-draw number"; standing check
   `~/mtg/tuner-work/cause-graph/impact/draw_check.py`, census

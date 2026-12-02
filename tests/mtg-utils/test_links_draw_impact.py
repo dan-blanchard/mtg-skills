@@ -103,7 +103,7 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``impact/e37/draws.json``), copied unchanged: its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "18e2a8298ae7ad5585077df407aecbf08d250b76fdc8fe83d3599e954e32eeec"
+        "b88c3bd5577094aa538b9fdb95baa9ba7baaf1d035ba98fa756f07094ca73a23"
     )
 
 

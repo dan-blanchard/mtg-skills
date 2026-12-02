@@ -2010,8 +2010,9 @@ The card family gets its number, the sister of the mana number, built on the sam
 over a game, per seen copy. Every input is read from `data/draws.json`, E37's data file
 (`~/mtg/tuner-work/cause-graph/impact/e37/draws.json`, written by `impact/e37_draw_inputs.py`,
 reviewed in `drafts/review-e37.md` and verified in two rounds, the last in
-`drafts/verify-e37-round2.md`), copied byte for byte; a test pins its digest and that the
-module holds no number but 0 and 1. **Nothing reads the number yet**: the `card_draw` role,
+`drafts/verify-e37-round2.md`), copied byte for byte (until slice C; since then
+`data/general_inputs.json`, the amendment "one general formula for every effect"); a test
+pins its digest and that the module holds no number but 0 and 1. **Nothing reads the number yet**: the `card_draw` role,
 its row and its search are unchanged (the row is the next slice), and `mana_made`, `impact`
 and `bodies` are byte-identical over the Commander-legal pool on the three boards
 (`impact/slice-b/numbers_identity.py`, 32,573 cards, 0 differences).
@@ -2086,7 +2087,7 @@ expected value, each flip a half (CR 705.1: "equal likelihood that either side l
 up"), the arm a flip gives resolving once a flip (`reads.flip_count`, `Branch.times`);
 "Flip that many coins" after the ability's own choice of a number reads the least it can
 choose, the conservative reading where no ruling reads the choice (Yusri, Fortune's Flame:
-one flip, 0 to 0.285 on limited). Friend or foe is the controller's own choice and reads as
+one flip, 0 to 0.285 on limited; superseded by G12, below). Friend or foe is the controller's own choice and reads as
 a spell's modes do, the best label for them (Khorvath's Fury 0 to 0.654, Virtus's Maneuver
 0 to 0.740). A modified die stays at its smaller outcome. The fixes: an "if you don't"'s
 arm runs to the end of its sentence chain as an "instead"'s does (Covenant of Minds' five
@@ -2135,7 +2136,9 @@ abilities (the stated `spare_mana` where it has no kind: an X), the rules' rate 
 trigger (a trigger on every player's step is a use a turn of each; where "that player"
 gains, only yours), the measured combat, land-drop and leave rates. `step_trigger.end_step`
 is marked read in the file but its status is provisional (one agent's rows): the number does
-not read it, and an end-step trigger takes the rules' rate.
+not read it, and an end-step trigger takes the rules' rate (until slice C; since then
+`data/general_inputs.json`, the amendment "one general formula for every effect", which holds
+no such entry).
 
 **What it reads of a link.** `DrawLink` gains the facts the use count reads
 (`deaths.unit_use_facts`: step, turns, combat, watched, landfall, the use-rate kind,
@@ -2226,8 +2229,7 @@ Vision's "wasn't cast from your hand" reads `condition.other`); the smaller outc
 Deck of Many Things; a vote, though with two voters the controller can force a tie its
 card gives to the draw: R15's tie case, Plea for Power, Coercive Portal, Galadriel,
 Elven-Queen, Sail into the West), and a council's dilemma vote's choices read as if each
-happened once; a number of flips the ability chooses read at its least (Yusri, Fortune's
-Flame: one flip of up to five); a typed dig read as a certain hit, an "if you don't" after
+happened once; a typed dig read as a certain hit, an "if you don't" after
 it then giving nothing (fix G; its hit rate from the deck is the next slice's); a one-card
 look whose type check phase writes on the put ("If it's a Zombie card, you may … put it
 into your hand. If you don't put the card into your hand" — Archghoul of Thraben, Cabaretti

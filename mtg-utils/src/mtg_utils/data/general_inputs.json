@@ -227,7 +227,7 @@
   "condition": {
    "per": "share of the link's amount delivered per cast",
    "applies_to": "DRAW links only (removal and mana keep 0.86 / 0.67)",
-   "reads_rule": "a conditional or optional link reads its condition value IN PLACE OF cast_delivered, never multiplied by it (drafts/review-e37.md, fix 6)",
+   "reads_rule": "a conditional or optional link reads its condition value IN PLACE OF delivered_share, never multiplied by it (drafts/review-e37.md, fix 6)",
    "note": "unchanged by slice C: the pooled condition measurement (plan E39) replaces these in its own slice",
    "boards": {
     "limited": "measured",
@@ -309,7 +309,7 @@
     "14": 2.385,
     "15": 2.3717
    },
-   "reads_rule": "a wheel gives up the hand at the start of its turn after the natural draw (hand_by_turn.start_after_draw), less the wheel itself (one card)"
+   "reads_rule": "a wheel gives up the hand at the start of its turn after the natural draw (hand_by_turn.value), less the wheel itself (one card)"
   },
   "stated": {
    "status": "stated",

@@ -10,12 +10,12 @@ inputs file ``data/general_inputs.json`` (written by ``~/mtg/tuner-work/
 cause-graph/impact/general_inputs.py`` from E37's re-derived figures) or from
 the ``Board``; this module holds none of its own.
 
-One general formula (the owner's rulings G1 to G13 of 2026-12-02, ADR-0070's
-amendment "one general formula for every effect"): the times an ability goes
-off, by how it is delivered, x the one general share of its text a use
-delivers x the amount on the card or a count off the board x the chance of a
-branch or condition. The owner's rulings of 2026-12-01 and 2026-12-02 on the
-card family it implements:
+One general formula (the owner's rulings of 2026-12-02, ADR-0070's amendment
+"one general formula for every effect" and the backlog entry of that name):
+the times an ability goes off, by how it is delivered, x the one general share
+of its text a use delivers x the amount on the card or a count off the board x
+the chance of a branch or condition. The owner's rulings of 2026-12-01 and
+2026-12-02 on the card family it implements:
 
 * cards GAINED, not netting the card itself: what a use puts into your hand or
   makes playable, less the cards of your hand the same use takes (discards,
@@ -168,7 +168,7 @@ def _note(note: Note, name: str) -> None:
 class DrawDeck:
     """What the number may know of the deck a card is in: its land cards
     over its cards, the share an explore or a Map's crack reveals a land at
-    (``crack.map``: the deck's remaining land share, CR 701.44a: "If a land
+    (``crack/map``: the deck's remaining land share, CR 701.44a: "If a land
     card is revealed this way, that player puts that card into their hand").
     With none, an explore's land is not read: the revealed card counts as one
     filtered card."""
