@@ -1631,9 +1631,7 @@ def _step_links(
             whose="theirs", amount=1, amount_kind="fixed", counts="", **facts
         )
     elif tag == "SearchLibrary":
-        link = _search_link(read, at, hands, used)
-        if link is not None:
-            yield link
+        yield from _search_links(read, at, hands, used)
     elif tag == "BecomeMonarch":
         # 725.2: "At the beginning of the monarch's end step, that player
         # draws a card"
@@ -1993,15 +1991,19 @@ def _revealed_choice(
     )
 
 
-def _search_link(
+def _search_links(
     read: _Read, at: int, hands: _Hands, used: set[int]
-) -> DrawLink | None:
+) -> Iterator[DrawLink]:
     """A search of a library and what puts its cards (every put up to the next
     search is read with it). To a hand: ``to_hand``; on top of a library:
     ``select``. A choice that splits the found cards (``ChooseFromZone``)
     keeps its count when the chosen cards go to a hand (Intuition: one of
     three), the rest when they go elsewhere (Gifts Ungiven: two of four to
-    the graveyard), the searched cards being ``looked``, the chooser said."""
+    the graveyard), the searched cards being ``looked``, the chooser said.
+    Where the put to a hand sits in one arm of exclusive outcomes and a put
+    on top of the library in another, that arm is a tutor to the top
+    (:func:`_top_in_other_arm`: Loyal Inventor's "Otherwise, put that card on
+    top of your library", one filtered card, the owner's ruling R14)."""
     step = read.steps[at]
     node = step.node
     amount, kind, counts = _amount(getattr(node, "count", None))
@@ -2015,7 +2017,7 @@ def _search_link(
     if choice is not None:
         used.update(choice.nodes)
         if not choice.to_hand:
-            return None
+            return
         looked, chooser = amount, choice.chooser
         amount, kind = choice.amount, choice.amount_kind
         dest = "Hand"
@@ -2033,27 +2035,15 @@ def _search_link(
         ):
             dest = "Library"
         else:
-            return None
+            return
         step = _deciding_put_branch(read.steps, at, puts, dest)
     if dest == "Library":
-        facts = _base(read, step, "select", "SearchLibrary", "CR 701.23a + 401.4")
-        top = any(
-            tag_of(put) == "PutAtLibraryPosition"
-            and tag_of(getattr(put, "position", None)) == "Top"
-            and tag_of(getattr(put, "target", None)) != "SelfRef"
-            for put in puts
-        )
-        return DrawLink(
-            whose=searcher,
-            amount=amount,
-            amount_kind=kind,
-            counts=counts,
-            to_top=top,
-            **facts,
-        )
+        top = any(_is_top_put(put) for put in puts)
+        yield _top_link(read, step, searcher, amount, kind, counts, to_top=top)
+        return
     facts = _base(read, step, "to_hand", "SearchLibrary", "CR 121.5 + 701.23a")
     facts.update(_gain_facts(read, at, searcher, hands))
-    return DrawLink(
+    yield DrawLink(
         whose=searcher,
         amount=amount,
         amount_kind=kind,
@@ -2063,6 +2053,72 @@ def _search_link(
         chooser=chooser,
         **facts,
     )
+    other = _top_in_other_arm(read.steps, at, step)
+    if other is not None:
+        used.add(id(other.node))
+        # the search's own facts, in the arm of the put on top
+        top_step = replace(step, branch=other.branch)
+        yield _top_link(read, top_step, searcher, amount, kind, counts, to_top=True)
+
+
+def _is_top_put(put: object) -> bool:
+    """Whether an instruction puts the found card on top of a library (not the
+    card itself: Green Sun's Zenith's shuffle of itself is no tutor)."""
+    return (
+        tag_of(put) == "PutAtLibraryPosition"
+        and tag_of(getattr(put, "position", None)) == "Top"
+        and tag_of(getattr(put, "target", None)) != "SelfRef"
+    )
+
+
+def _top_link(
+    read: _Read,
+    step: _Step,
+    searcher: str,
+    amount: int | None,
+    kind: str,
+    counts: str,
+    *,
+    to_top: bool,
+) -> DrawLink:
+    """A search whose found cards go into a library: ``select``, a tutor to the
+    top (:attr:`DrawLink.to_top`) where a put puts them on top."""
+    facts = _base(read, step, "select", "SearchLibrary", "CR 701.23a + 401.4")
+    return DrawLink(
+        whose=searcher,
+        amount=amount,
+        amount_kind=kind,
+        counts=counts,
+        to_top=to_top,
+        **facts,
+    )
+
+
+def _top_in_other_arm(steps: list[_Step], at: int, hand: _Step) -> _Step | None:
+    """The put on top of a library, after the search at ``at``, in another arm
+    of the exclusive outcomes the search's put to a hand sits in (``hand``'s
+    branch): "Put that card into your hand if you control an Assassin.
+    Otherwise, put that card on top of your library" (Loyal Inventor); else
+    ``None``."""
+    if not hand.branch:
+        return None
+    # stricter than ``_compatible``: the same outcome group at the same depth
+    # under the same outer arms, not any exclusive pair
+    head = hand.branch[-1]
+    for step in steps[at + 1 :]:
+        if tag_of(step.node) == "SearchLibrary":
+            return None
+        if not _is_top_put(step.node) or len(step.branch) != len(hand.branch):
+            continue
+        last = step.branch[-1]
+        if (
+            step.branch[:-1] == hand.branch[:-1]
+            and last.group == head.group
+            and last.kind == head.kind
+            and last.arm != head.arm
+        ):
+            return step
+    return None
 
 
 def _deciding_put_branch(

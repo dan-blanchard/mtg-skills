@@ -1232,10 +1232,12 @@ def test_a_search_takes_the_outcome_of_the_put_that_decides_it():
 def test_several_coin_flips_are_a_half_each_flip():
     """Yusri, Fortune's Flame: "choose a number between 1 and 5. Flip that
     many coins. For each flip you win, draw a card": the win's arm at a half
-    (CR 705.1), drawn as many times as the least number it can choose."""
+    (CR 705.1), drawn as many times as the most it can choose (the owner's
+    ruling G12 of 2026-12-02: a count the player chooses reads the best for
+    the thing counted, five flips)."""
     (link,) = _links("Yusri, Fortune's Flame")
     assert _arms(link) == (("flip", "win_effect", 0.5),)
-    assert link.branch[0].times == 1
+    assert link.branch[0].times == 5
     assert not link.conditional
 
 

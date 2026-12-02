@@ -3943,8 +3943,10 @@ def flip_count(root: object, flip: object) -> int | None:
     or lost at a half (CR 705.1): an ``Exactly`` fixed number; "Flip that
     many coins" after the ability's own choice of a number in a range
     (``Choose`` of a ``NumberRange``: Yusri, Fortune's Flame's 1 to 5) the
-    least it can choose, the conservative reading (no ruling reads the
-    choice); ``None`` for flips until a loss and any other count."""
+    most it can choose — a count the player chooses reads the best for the
+    thing counted (the owner's ruling G12 of 2026-12-02: Yusri's five flips,
+    the damage a lost flip deals a cost fact); ``None`` for flips until a
+    loss and any other count."""
     flips = getattr(flip, "flips", None)
     if tag_of(flips) != "Exactly":
         return None
@@ -3961,8 +3963,8 @@ def flip_count(root: object, flip: object) -> int | None:
         if not chooses(node, "NumberRange"):
             continue
         choice = getattr(node, "choice_type", None)
-        least = getattr(getattr(choice, "inner", None), "min", None)
-        return least if isinstance(least, int) and least > 0 else None
+        most = getattr(getattr(choice, "inner", None), "max", None)
+        return most if isinstance(most, int) and most > 0 else None
     return None
 
 

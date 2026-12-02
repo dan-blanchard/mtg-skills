@@ -5,12 +5,17 @@ cards at a player's disposal. This turns a link's facts into a count, the
 sister of the mana number (``links.mana_impact``) and built on the same
 machinery: a :class:`~links.impact.Board` for what a game looks like, its
 arrival and stays (``impact.use_turns``, ``impact.paced``), the shared summing
-rule (``impact.sum_by_ability``). Every input number is read from the data file
-``data/draws.json`` (E37, written by ``~/mtg/tuner-work/cause-graph/impact/
-e37_draw_inputs.py``) or from the ``Board``; this module holds none of its own.
+rule (``impact.sum_by_ability``). Every input number is read from the general
+inputs file ``data/general_inputs.json`` (written by ``~/mtg/tuner-work/
+cause-graph/impact/general_inputs.py`` from E37's re-derived figures) or from
+the ``Board``; this module holds none of its own.
 
-The owner's rulings of 2026-12-01 and 2026-12-02 (ADR-0070, the amendments on
-the card family) it implements:
+One general formula (the owner's rulings G1 to G13 of 2026-12-02, ADR-0070's
+amendment "one general formula for every effect"): the times an ability goes
+off, by how it is delivered, x the one general share of its text a use
+delivers x the amount on the card or a count off the board x the chance of a
+branch or condition. The owner's rulings of 2026-12-01 and 2026-12-02 on the
+card family it implements:
 
 * cards GAINED, not netting the card itself: what a use puts into your hand or
   makes playable, less the cards of your hand the same use takes (discards,
@@ -20,30 +25,28 @@ the card family) it implements:
   or a player you pick); another player's gain is a fact (ruling 2);
 * a card seen or swapped beyond what is kept (``DrawLink.filters``) at the
   stated quarter (ruling 3);
-* a Clue's crack a card, at its own measured cracking table composed with the
-  board's game length; Blood and Map on the Clue's table, carried, each crack
-  by its token's rule: a Blood a card drawn and one discarded (a filtered
-  card), a Map an explore (ruling 4);
+* a Clue, Blood or Map token at the one measured share cracked per token made
+  (G5), each crack by its token's rule: a Clue a card, a Blood a card drawn
+  and one discarded (a filtered card), a Map an explore (ruling 4);
 * a play from outside the hand by its window, stated (ruling 5); a tutor to
   hand and a return to hand gained, a tutor to the top selection only (6);
 * abilities that each spend the card (cycling against casting) are
   alternatives, by the shared summing rule (ruling 8);
-* one flat measured share of a cast-delivered link's amount; a conditional
-  link its condition's value in place of it, never times it; a use-delivered
-  link the measured cards per use; a cycling card its measured cycled share by
-  route; a cast trigger its group's measured rate, the arrival turn at its
-  own; an activated ability the one use-rate table (``Board.use_rate``).
+* one delivered share, 0.95, for every gaining use, cast-delivered or not
+  (G6); a conditional link its condition's value in place of it, never times
+  it; a cycling card the one measured cycled share (a land's its own); a cast
+  trigger its group's measured rate, the arrival turn at its own; an
+  activated ability the one use-rate table (``Board.use_rate``).
 
 The conservative rule (Dan's decision, 2026-11-29) as the other numbers read
 it: a link counts each turn the card is out only where its ``unpriced`` is
 empty and the board reads what its trigger watches; anything else counts once,
 in the share of games that reach its turn, and :func:`held_back` says which
-test failed. Plan E35's R6 (``draws.json``'s ``not_in_this_file``) adds the
-card family's own: a trigger the measurements left thin (another event than a
-step, the card's own combat, a land of yours, a creature of yours leaving, a
-player drawing or your own cast) and an optional trigger count once. Nothing
-reads this number yet: the ``card_draw`` role, its row and its search are
-unchanged.
+test failed. Plan E35's R6 adds the card family's own: a trigger the
+measurements left thin (another event than a step, the card's own combat, a
+land of yours, a creature of yours leaving, a player drawing or your own cast)
+and an optional trigger count once. Nothing reads this number yet: the
+``card_draw`` role, its row and its search are unchanged.
 """
 
 from __future__ import annotations
@@ -77,10 +80,10 @@ from mtg_utils.card_classify import is_land
 
 @cache
 def inputs() -> Mapping[str, Any]:
-    """The card-draw number's inputs: ``data/draws.json``'s entries (E37), each
-    with its ``status``, ``per``, ``population``, ``source`` and per-board
-    flags; a number reads only the figures marked ``reads: true``."""
-    path = files("mtg_utils").joinpath("data/draws.json")
+    """The number's inputs: ``data/general_inputs.json``'s entries, each with
+    its ``value``, ``per``, ``population``, ``source``, ``status`` and
+    per-board flags."""
+    path = files("mtg_utils").joinpath("data/general_inputs.json")
     return json.loads(path.read_text(encoding="utf-8"))["entries"]
 
 
@@ -93,9 +96,9 @@ def _figure(*path: str) -> Any:  # noqa: ANN401 — a JSON leaf: a number, a tab
 
 
 def input_status(name: str, board: Board, link: DrawLink | None = None) -> str:
-    """How an input stands on ``board``: ``measured``, ``carried``,
-    ``stated`` or ``provisional``, from the file (the nearest ``boards`` flag
-    along its keys, a ``carried`` or ``stated`` status below it kept), or
+    """How an input stands on ``board``: ``measured``, ``carried`` or
+    ``stated``, from the file (the nearest ``boards`` flag along its keys, a
+    ``carried`` or ``stated`` status below it kept), or
     the stated values this module reads from elsewhere (``Board``'s
     :attr:`~links.impact.Board.spare_mana`, the shared X and an uncounted
     amount). With ``link``, an input the file measured is ``carried`` for a
@@ -120,47 +123,20 @@ def input_status(name: str, board: Board, link: DrawLink | None = None) -> str:
 
 def _measured_on(name: str, link: DrawLink) -> bool:
     """Whether ``link`` is inside the population the file measured input
-    ``name`` on, as each entry words it: ``cast_delivered`` its four groups
-    (unconditional, mandatory, fixed-amount draws of yours a spell or an enters
-    trigger delivers, an enters trigger's of one card; every other route is
-    its ``carried_on_limited``); ``ability.cards_per_use`` activated abilities
-    with no {T}, a mana cost and an amount of one on the battlefield (its
-    ``carried_to``: {T} abilities, triggers, other kinds and amounts);
-    ``cast_trigger`` its measured card-sets (``applies_to``: "a link outside
-    them reads its class's value, carried"); ``cycling`` a nonland card's
-    cycling of {2} (``other_costs``: the route's {2} value, carried). Any
+    ``name`` on, as each entry words it: ``cast_trigger`` its measured
+    card-sets (``cards``); ``cycled/nonland`` a cycling of the mana it was
+    measured at (``measured_on_mana``: {2}); ``token_cracked`` the token it
+    was measured on (``measured_on``: a Clue; Blood and Map carried). Any
     other input: yes."""
     head, _, rest = name.partition("/")
-    if head == "cast_delivered":
-        enters = link.delivery == "triggered:enters" and link.amount == 1
-        return (
-            link.route == "draw"
-            and link.verb == "Draw"
-            and link.whose == "yours"
-            and link.amount_kind == "fixed"
-            and not (link.conditional or link.optional or link.opponent_decides)
-            and link.discards == 0
-            and link.returned == 0
-            and not link.hand
-            and (link.delivery == "spell" or enters)
-        )
-    if head == "ability.cards_per_use":
-        return (
-            link.delivery == "activated"
-            and not link.tap
-            and link.mana_in > 0
-            and link.amount == 1
-            and not link.conditional
-            and not link.from_hand
-        )
     if head == "cast_trigger":
         cards = _figure("cast_trigger", rest, "cards")
         names = {str(card).rpartition(" (")[0] for card in cards}
         return link.card in names or any(n.split(" // ")[0] == link.card for n in names)
-    if head == "cycling" and rest != "lands":
-        # the entry's key names the cost it was measured on ("plain_2": {2})
-        _route, _, mana = rest.rpartition("_")
-        return mana.isdigit() and link.mana_in == int(mana)
+    if name == "cycled/nonland":
+        return link.mana_in == _figure("cycled", "nonland", "measured_on_mana")
+    if name == "token_cracked":
+        return link.verb == _figure("token_cracked", "measured_on")
     return True
 
 
@@ -247,7 +223,7 @@ def counted_links(
 @cache
 def _hand_rows() -> tuple[int, int]:
     """The first and last own turn ``hand_by_turn``'s table holds."""
-    turns = [int(key) for key in _figure("hand_by_turn", "table")]
+    turns = [int(key) for key in _figure("hand_by_turn", "value")]
     return min(turns), max(turns)
 
 
@@ -255,15 +231,13 @@ def _hand_at(turn: int) -> float:
     """The cards in your hand at the start of your own turn ``turn`` after the
     natural draw (``hand_by_turn``, the table's last row held past it)."""
     first, last = _hand_rows()
-    row = _figure("hand_by_turn", "table", str(min(max(turn, first), last)))
-    return float(row["start_after_draw"])
+    return float(_figure("hand_by_turn", "value", str(min(max(turn, first), last))))
 
 
 def _given_up(link: DrawLink, turn: int, note: Note) -> float:
-    """The hand a wheel gives up (``wheel``: the hand at the start of its turn
-    after the natural draw, less the wheel itself where it is a spell cast
-    from that hand)."""
-    _note(note, "wheel")
+    """The hand a wheel gives up (``hand_by_turn``'s rule: the hand at the
+    start of its turn after the natural draw, less the wheel itself where it
+    is a spell cast from that hand)."""
     _note(note, "hand_by_turn")
     own = 1.0 if link.cast else 0.0
     return max(0.0, _hand_at(turn) - own)
@@ -298,83 +272,33 @@ def _window_share(link: DrawLink, note: Note) -> float:
 
 def _explore(deck: DrawDeck | None) -> Cards:
     """One explore (CR 701.44a): a land revealed to the hand at the deck's land
-    share, the rest a filtered card (``crack.map``); with no deck, one
+    share, the rest a filtered card (``crack/map``); with no deck, one
     filtered card."""
     share = deck.land_share if deck is not None else 0.0
     return Cards(gained=share, filtered=1.0 - share)
 
 
 #: The crack of each token the card family makes, by the token's rule
-#: (``crack.*``): a Clue draws a card (CR 111.10f), a Blood discards one and
+#: (``crack``): a Clue draws a card (CR 111.10f), a Blood discards one and
 #: draws one (111.10g), a Map's creature explores (111.10s).
 def _crack(token: str, deck: DrawDeck | None, note: Note) -> Cards:
-    _note(note, f"crack.{token.lower()}")
+    _note(note, f"crack/{token.lower()}")
     if token == "Blood":
         # drawn and discarded: no card gained, the discard a filtered card
         # (the owner's ruling 3: a loot of 1 filters 1)
-        discarded = float(_figure("crack.blood", "discarded"))
+        discarded = float(_figure("crack", "blood", "discarded"))
         return Cards(
-            gained=float(_figure("crack.blood", "drawn")),
+            gained=float(_figure("crack", "blood", "drawn")),
             taken=discarded,
             filtered=discarded,
         )
     if token == "Map":
         return _explore(deck)
-    return Cards(gained=float(_figure("crack.clue", "value")))
-
-
-def clue_cracks(made_on: int, board: Board, *, opponents_half: bool = False) -> float:
-    """The cracks a Clue made on your own turn ``made_on`` (or on the
-    opponent's turn after it) is expected to see over the rest of the game:
-    the measured table (``clue.ST``) composed with the board's own reaches as
-    ``clue.composition`` words it, a made turn or round past the table read
-    at its last row (``clue.fallback``)."""
-    st = _figure("clue", "ST")
-    half = "opp" if opponents_half else "own"
-    made = st["made_turn_share"][half]
-    keys = sorted(int(key) for key in made)
-    row = made[str(min(max(made_on, keys[0]), keys[-1]))]
-
-    def reach(turn: int) -> float:
-        return board.reaches[turn] if 0 <= turn < len(board.reaches) else 0.0
-
-    if reach(made_on) <= 0:
-        return 0.0
-    # a Clue made on the opponent's half: its game reaches your next turn
-    # (stated in ``clue.composition``)
-    kept = 1.0 if opponents_half else reach(made_on + 1) / reach(made_on)
-    cracks = kept * row["completes"] + (1 - kept) * row["ends"]
-    out = kept * (1 - row["completes"] - row["dep_completes"])
-    rounds = st["round_rate"]
-    last = int(st["last_round"])
-    turn = made_on + 1
-    while out > 0 and reach(turn) > 0:
-        rate = rounds[str(min(turn, last))]
-        goes_on = reach(turn + 1) / reach(turn)
-        cracks += out * (goes_on * rate["completes"] + (1 - goes_on) * rate["ends"])
-        out *= goes_on * (1 - rate["completes"] - rate["leaves_unused"])
-        turn += 1
-    return cracks
-
-
-def _opponents_turns(link: DrawLink, board: Board) -> float:
-    """The share of a link's uses that fall on an opponent's turn, where its
-    facts say so: a trigger on an opponent drawing or at a step of an
-    opponent's turn (all of them), on every player's (theirs of the round);
-    else none (an activated ability is taken as used on your own turn)."""
-    each = board.opponents / (board.opponents + 1)
-    if link.rated_by == "draws:opponents" or (link.step and link.turns == "opponents"):
-        return 1.0
-    if link.whose != "each" and (
-        link.rated_by == "draws:each" or (link.step and link.turns == "each")
-    ):
-        return each
-    return 0.0
+    return Cards(gained=float(_figure("crack", "clue", "value")))
 
 
 def link_cards(
     link: DrawLink,
-    board: Board,
     turn: int = 1,
     *,
     deck: DrawDeck | None = None,
@@ -385,8 +309,8 @@ def link_cards(
     a draw or a move to hand its amount; an explore by :class:`DrawDeck`; a
     play its amount at its window's stated share, a play off the top of the
     library the stated cards a turn; a Clue, Blood or Map token each made at
-    its expected cracks (:func:`clue_cracks`) times its crack (``crack.*``);
-    a selection its filtered cards only. Cards the same use takes from your
+    the measured share cracked (``token_cracked``) times its crack
+    (``crack``); a selection its filtered cards only. Cards the same use takes from your
     hand, and those it filters, beside them."""
     filtered = float(link.filters or 0)
     taken = 0.0
@@ -405,14 +329,9 @@ def link_cards(
         return Cards(taken=taken, filtered=filtered)
     if link.route == "token":
         made = _amount(link, turn, note)
-        _note(note, "clue" if link.verb == "Clue" else "clue_rate_carried_to")
-        late = _opponents_turns(link, board)
-        cracks = sum(
-            share * clue_cracks(turn, board, opponents_half=half)
-            for half, share in ((False, 1 - late), (True, late))
-            if share
-        )
-        return _crack(link.verb, deck, note).times(made * cracks) + Cards(
+        _note(note, "token_cracked")
+        cracked = float(_figure("token_cracked", "value"))
+        return _crack(link.verb, deck, note).times(made * cracked) + Cards(
             taken=taken, filtered=filtered
         )
     if link.verb in ("Explore", "ExploreAll"):
@@ -494,18 +413,17 @@ def _condition_key(branch: Branch) -> str:
     return "own" if branch.own else "other"
 
 
-def delivered_share(link: DrawLink, board: Board, *, note: Note = None) -> float:
+def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     """The share of a use's cards that are delivered: a conditional link (or
     one another player can stop) its condition's value IN PLACE OF the rest,
     never times it — ``condition.own`` where its condition is the
     controller's own to choose (``DrawLink.own_condition``), ``condition.other``
     otherwise, an optional one ``condition.may``; the arm an "instead" or an
     "otherwise" condition gives (``DrawLink.branch``) that condition's value
-    the same way, its other arm weighed by the rest (:func:`_by_unit`; the
-    owner's ruling R13 of 2026-12-02); a link a cast delivers (the spell, the
-    card's own entering or casting) the one flat ``cast_delivered`` share;
-    any other the measured cards per use (``ability.cards_per_use``), the
-    opponent's figure for the uses on an opponent's turn."""
+    the same way, its other arm weighed by the rest (:func:`_outcomes`; the
+    owner's ruling R13 of 2026-12-02); any other the one general
+    ``delivered_share``, a cast's and a use's alike (the owner's ruling G6 of
+    2026-12-02)."""
     taken = _taken(link)
     if taken is not None and not link.opponent_decides:
         which = _condition_key(taken)
@@ -518,25 +436,8 @@ def delivered_share(link: DrawLink, board: Board, *, note: Note = None) -> float
     if link.optional:
         _note(note, "condition/may")
         return float(_figure("condition", "may", "value"))
-    if _cast_delivered(link):
-        _note(note, "cast_delivered")
-        return float(_figure("cast_delivered", "value"))
-    _note(note, "ability.cards_per_use")
-    late = _opponents_turns(link, board)
-    own = float(_figure("ability.cards_per_use", "own", "value"))
-    theirs = float(_figure("ability.cards_per_use", "opp", "value"))
-    return (1 - late) * own + late * theirs
-
-
-def _cast_delivered(link: DrawLink) -> bool:
-    """Whether a cast delivers the link: the spell's own (and a delayed trigger
-    it sets up), cascade's (``DrawLink.cast``), or a trigger at the card's own
-    moment of entering or being cast that does not repeat."""
-    return link.cast or (
-        link.own_moment
-        and link.delivery.startswith("triggered")
-        and not link.repeatable
-    )
+    _note(note, "delivered_share")
+    return float(_figure("delivered_share", "value"))
 
 
 # ── how often ───────────────────────────────────────────────────────────────
@@ -621,8 +522,8 @@ def uses(
     elif link.spells and repeatable:
         _note(note, f"cast_trigger/{link.spells}")
         group = _figure("cast_trigger", link.spells)
-        rate = float(group["uses_per_turn_out"]["value"])
-        arrival = float(group["uses_arrival_round"]["value"])
+        rate = float(group["per_turn_out"]["value"])
+        arrival = float(group["arrival_round"]["value"])
     if repeatable and activated and not link.use_kind and link.loyalty is None:
         _note(note, "Board.spare_mana")
     profile = use_turns(
@@ -667,31 +568,27 @@ def uses(
 # ── a link, a card ──────────────────────────────────────────────────────────
 
 
-def _cycling_of(link: DrawLink, card: dict) -> DrawLink | None:
-    """The cycling a link is or rides on: the link itself where it is the
-    card's cycling, the card's cycling link for a trigger on cycling the card
-    itself ("When you cycle Krosan Tusker"), else ``None``."""
+def _rides_on_cycling(link: DrawLink, card: dict) -> bool:
+    """Whether a link is the card's cycling or rides on it: a trigger on
+    cycling the card itself ("When you cycle Krosan Tusker") of a card that
+    has cycling."""
     if link.cycling:
-        return link
-    if link.delivery == "triggered:cycled" and link.own_moment:
-        return next((one for one in card_draw_links(card) if one.cycling), None)
-    return None
-
-
-def _cycled_share(cycling: DrawLink, card: dict, note: Note) -> float:
-    """A cycling card's cycled share by the route of its cycling keyword
-    (``cycling``, measured on {2}; every other cost reads its route's,
-    carried): plain cycling's draw (CR 702.29a), typecycling's search (CR
-    702.29e: "basic landcycling" among them), a land with cycling its own."""
-    entry = (
-        "lands"
-        if is_land(card)
-        else "plain_2"
-        if cycling.route == "draw"
-        else "landcycling_2"
+        return True
+    return (
+        link.delivery == "triggered:cycled"
+        and link.own_moment
+        and any(one.cycling for one in card_draw_links(card))
     )
-    _note(note, f"cycling/{entry}")
-    return float(_figure("cycling", entry, "cycled"))
+
+
+def _cycled_share(card: dict, note: Note) -> float:
+    """A cycling card's cycled share (``cycled``): the one pooled figure for a
+    nonland card, plain cycling (CR 702.29a) and typecycling (CR 702.29e)
+    alike, measured at {2} and carried to every other cost; a land with
+    cycling its own."""
+    entry = "land" if is_land(card) else "nonland"
+    _note(note, f"cycled/{entry}")
+    return float(_figure("cycled", entry, "value"))
 
 
 def link_draws(
@@ -708,8 +605,8 @@ def link_draws(
     a static play off the top of the library none: its stated cards a turn
     are what it plays) and, for a cost that discards a second copy of the
     card, how often a game sees one. A cycling link: one card at the card's
-    measured cycled share a seen copy (``cycling``), and a trigger on cycling
-    the card as often, by its cycling keyword's route. A link in an outcome
+    measured cycled share a seen copy (``cycled``), and a trigger on cycling
+    the card as often. A link in an outcome
     of exclusive ones is weighed against the others in :func:`_by_unit`."""
     for branch in link.branch:
         if branch.kind in _CONDITIONED and branch.arm != "taken":
@@ -721,20 +618,19 @@ def link_draws(
             and branch.share is None
         ):
             _note(note, "the smaller outcome")
-    cycling = _cycling_of(link, card)
-    if cycling is not None:
-        share = _cycled_share(cycling, card, note)
+    if _rides_on_cycling(link, card):
+        share = _cycled_share(card, note)
         if link.cycling:
             return Cards(gained=share)
-        return link_cards(link, board, deck=deck, note=note).times(
-            share * delivered_share(link, board, note=note)
+        return link_cards(link, deck=deck, note=note).times(
+            share * delivered_share(link, note=note)
         )
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
     total = Cards()
     for turn, count in profile:
-        total += link_cards(link, board, turn, deck=deck, note=note).times(count)
+        total += link_cards(link, turn, deck=deck, note=note).times(count)
     chance = board.second_copy() if link.needs_copy else 1.0
-    delivered = 1.0 if _off_the_top(link) else delivered_share(link, board, note=note)
+    delivered = 1.0 if _off_the_top(link) else delivered_share(link, note=note)
     return total.times(chance * delivered)
 
 

@@ -1,0 +1,368 @@
+{
+ "source": "impact/general_inputs.py (slice C, 2026-12-02) over impact/e37/draws.json (E37, re-derived and verified: drafts/review-e37.md, drafts/verify-e37-round2.md); every path under ~/mtg/tuner-work/cause-graph/",
+ "statuses": {
+  "measured": "measured on limited and re-derived by a second agent",
+  "carried": "applied outside the population it was measured on",
+  "stated": "a rule or the owner's value, not a measurement"
+ },
+ "boards": "each entry's 'boards' says how it stands on limited, brawl and commander (the nearest along its keys)",
+ "entries": {
+  "delivered_share": {
+   "value": 0.95,
+   "per": "the share of a gaining use's cards (its text's amount) delivered, per use: a cast, a resolution of a trigger, an activation",
+   "population": "every effect that is not removal, delivered by a cast or by a use alike (removal keeps its own measured level, Board.kill_level)",
+   "source": "the owner's ruling G6 of 2026-12-02 (between the measured cast-delivered draws and the measured cards per use of a draw ability, below)",
+   "status": "stated",
+   "boards": {
+    "limited": "stated",
+    "brawl": "stated",
+    "commander": "stated"
+   },
+   "checks": {
+    "cast-delivered: draw 1, spell, own turn": {
+     "value": 0.9682,
+     "card_sets": 69,
+     "casts": 788517,
+     "interval": [
+      0.9472,
+      0.9904
+     ],
+     "source": "impact/e35b1v2/pooled.json groups['draw 1|spell|uncond']['user']['fixed'] (over_amount, ci, fit_held)"
+    },
+    "cast-delivered: draw 1, spell, opponent's turn": {
+     "value": 0.9672,
+     "card_sets": 58,
+     "casts": 592000,
+     "interval": [
+      0.944,
+      0.9853
+     ],
+     "source": "impact/e35b1v2/pooled.json groups['draw 1|spell|uncond']['oppo']['fixed'] (over_amount, ci, fit_held)"
+    },
+    "cast-delivered: draw N>=2, spell, own turn": {
+     "value": 0.9758,
+     "card_sets": 51,
+     "casts": 431199,
+     "interval": [
+      0.9689,
+      0.9832
+     ],
+     "source": "impact/e35b1v2/pooled.json groups['draw N>=2|spell|uncond']['user']['fixed'] (over_amount, ci, fit_held)"
+    },
+    "cast-delivered: draw 1, enters, own turn": {
+     "value": 0.9688,
+     "card_sets": 35,
+     "casts": 821987,
+     "interval": [
+      0.9591,
+      0.9788
+     ],
+     "source": "impact/e35b1v2/pooled.json groups['draw 1|enters|uncond']['user']['fixed'] (over_amount, ci, fit_held)"
+    },
+    "per use of a draw ability, own turn": {
+     "value": 0.9208,
+     "card_sets": 38,
+     "uses": 170776,
+     "interval": [
+      0.865,
+      0.957
+     ],
+     "source": "impact/review-e35b2/cpu-pool.txt, lines 'amount-1 units only' and 'FIT / HELD, amount-1 units without graveyard'"
+    },
+    "per use of a draw ability, opponent's turn": {
+     "value": 0.951,
+     "card_sets": 36,
+     "uses": 195340,
+     "interval": [
+      0.892,
+      1.026
+     ],
+     "source": "impact/review-e35b2/cpu-pool-opp.txt, lines 'amount-1 units only' and 'FIT / HELD, amount-1 units without graveyard'"
+    },
+    "population": "cast-delivered: measured on four groups: unconditional, mandatory, fixed-amount draw links delivered by a spell (draw 1, own and opponent's turn; draw N>=2, own turn) or an enters trigger (draw 1, own turn); single, not-busy casts from the hand; 25 sets; per use: activated, no {T}, a mana cost, unconditional, amount 1, on the battlefield (the graveyard abilities out); use turns against the same stint's quiet turns; the E35b2 reviewer's re-pooling, re-pooled exactly by drafts/review-e37.md section 1 E (two agents); covers about half of all uses (+-0.06 on the rest)"
+   }
+  },
+  "token_cracked": {
+   "value": 0.6983,
+   "per": "tokens cracked per token made (a Clue's {2}, sacrifice: draw a card), over the rest of the game",
+   "population": "the user's Clue tokens on limited, 7 sets (MH3 MKM MSH OTJ SIR SOS TLA), 17Lands strict games: 1,983,208 Clues made; the crude share cracked (no composition with the game's length)",
+   "source": "impact/e37/draws.json clue.ST.k2.overall.measured (crude, convention-free: FIFO and LIFO read the same figure; per set 0.652 to 0.769, clue.set_spread); rows impact/e37/clue.{SET}.parquet (e37_clue_rows.py), re-derived cell for cell by drafts/review-e37.md",
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "measured_on": "Clue",
+   "carried_to": "Blood and Map tokens (each crack by its own rule, crack below) and the Brawl and Commander boards. the carried Clue rate is FASTER than Blood's own: Blood's censored crack curve reads 0.27 / 0.54 / 0.71 at 1 / 3 / 5 own turns since made against Clue's 0.44 / 0.73 / 0.87 (eventually 0.948); a Map is sorcery speed (CR 111.10s) and the carried Clue table understates it: crude cracks per token made 0.803 against Clue's 0.698; cracked the same turn 0.37 against 0.20; the Clue table includes opponent's-turn cracks (35% of Clue cracks), a Map's are sorcery speed"
+  },
+  "cycled": {
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "per": "copies cycled per seen copy (one card drawn or found a cycle)",
+   "nonland": {
+    "value": 0.3125,
+    "per": "copies cycled per seen copy of a nonland card with cycling (plain cycling and typecycling alike)",
+    "population": "nonland cards with cycling {2}, every route (plain cycling and landcycling / typecycling pooled; 76 card-sets, 2,533,639 seen copies), 17 sets; carried to every other cycling cost and to Brawl and Commander",
+    "source": "impact/e35a/cycling.SET.json cards (mana_in 2, every verb); drafts/review-e35a.md F4 0.313 / 0.479",
+    "status": "measured",
+    "interval": [
+     0.2876,
+     0.3392
+    ],
+    "measured_on_mana": 2
+   },
+   "land": {
+    "value": 0.0604,
+    "per": "copies cycled per seen copy of a land with cycling",
+    "population": "lands with cycling, 18 card-sets, 1,069,221 seen copies; carried to Brawl and Commander",
+    "source": "impact/e35a/cycling.SET.json cards (front face a land); drafts/review-e35a.md F4",
+    "status": "measured"
+   }
+  },
+  "cast_trigger": {
+   "per": "resolutions of a trigger on your own cast: per own turn the card is out, and in the round a copy arrives",
+   "population": "'whenever you cast a [filtered] spell' triggers with a gaining link, mostly narrow filters (an Aura targeting a modified permanent; a creature spell of mana value 7 or more; power 5 or more; a spell with {X}; a black spell from your hand)",
+   "source": "impact/verify-e37/v4_cast_trig_pool.json (bootstrap of 2,000 card-set resamples, seed 3702; FIT / HELD by R4's halves); card classes from impact/verify-e37/v4_cast_trig_pool.txt (drafts/verify-e37-fixes.md, job II B)",
+   "note": "a general input about how a trigger is delivered (the owner, 2026-12-02): every effect on such a trigger reads it; it rests on few cards (thin)",
+   "broad": {
+    "status": "measured",
+    "thin": true,
+    "thin_reason": "5 card-sets < 20; top card-set 37% > 20% (per turn out); 5 card-sets < 20; top card-set 36% > 20% (arrival round)",
+    "boards": {
+     "limited": "measured",
+     "brawl": "carried",
+     "commander": "carried"
+    },
+    "filters": "any spell; noncreature; instant or sorcery",
+    "cards": [
+     "Archmage of Runes (FDN)",
+     "Elemental Mascot (SOS)",
+     "Muse Seeker (SOS)",
+     "The Mechanist, Aerial Artisan (TLA)",
+     "The Vision (MSH)"
+    ],
+    "per_turn_out": {
+     "value": 0.812,
+     "per": "logged resolutions of the trigger per own turn the copy is out all turn, counted over the round; not cards (a resolution gives what the link's own amount, mode and condition say)",
+     "population": "broad 'whenever you cast a [filtered] spell' triggers (any spell; noncreature; instant or sorcery): 5 card-sets on limited, carried to every other card and board",
+     "source": "impact/verify-e37/v4_cast_trig_pool.json['BROAD without The Endstone']['per own turn out all turn']",
+     "status": "measured",
+     "interval": [
+      0.6445,
+      0.9148
+     ]
+    },
+    "arrival_round": {
+     "value": 0.2558,
+     "per": "uses in the arrival round (the own turn a copy arrives with none out all turn, and the opponent's turn after) per arriving copy",
+     "population": "broad 'whenever you cast a [filtered] spell' triggers (any spell; noncreature; instant or sorcery): 5 card-sets on limited, carried to every other card and board",
+     "source": "impact/verify-e37/v4_cast_trig_pool.json['BROAD without The Endstone']['arrival round, per arriving copy']",
+     "status": "measured",
+     "interval": [
+      0.2096,
+      0.3094
+     ]
+    }
+   },
+   "narrow": {
+    "status": "measured",
+    "thin": true,
+    "thin_reason": "19 card-sets < 20 (per turn out); 19 card-sets < 20 (arrival round)",
+    "boards": {
+     "limited": "measured",
+     "brawl": "carried",
+     "commander": "carried"
+    },
+    "filters": "anything more specific (a type, cost, target or colour filter), and 'your second spell each turn'",
+    "cards": [
+     "Baron Helmut Zemo (MSH)",
+     "Bygone Bishop (SIR)",
+     "Defiler of Dreams (DMU)",
+     "Firja, Judge of Valor (MOM)",
+     "Forensic Gadgeteer (MKM)",
+     "Geometer's Arthropod (SOS)",
+     "Gnarlback Rhino (PIO)",
+     "Helga, Skittish Seer (BLB)",
+     "Jin-Gitaxias // The Great Synthesis (MOM)",
+     "Kozilek's Unsealing (MH3)",
+     "Kraum, Violent Cacophony (OTJ)",
+     "Malcolm, the Eyes (OTJ)",
+     "Monstrous Vortex (MH3)",
+     "Pearl-Ear, Imperial Advisor (MH3)",
+     "Riku of Many Paths (OTJ)",
+     "Season of Growth (WOE)",
+     "Sram, Senior Edificer (FIN)",
+     "Sram, Senior Edificer (MOM)",
+     "Sunstar Lightsmith (EOE)"
+    ],
+    "per_turn_out": {
+     "value": 0.3093,
+     "per": "logged resolutions of the trigger per own turn the copy is out all turn, counted over the round; not cards (a resolution gives what the link's own amount, mode and condition say)",
+     "population": "narrow 'whenever you cast a [filtered] spell' triggers (anything more specific (a type, cost, target or colour filter), and 'your second spell each turn'): 19 card-sets on limited, carried to every other card and board",
+     "source": "impact/verify-e37/v4_cast_trig_pool.json['NARROW incl. second-spell']['per own turn out all turn']",
+     "status": "measured",
+     "interval": [
+      0.2232,
+      0.4078
+     ]
+    },
+    "arrival_round": {
+     "value": 0.192,
+     "per": "uses in the arrival round (the own turn a copy arrives with none out all turn, and the opponent's turn after) per arriving copy",
+     "population": "narrow 'whenever you cast a [filtered] spell' triggers (anything more specific (a type, cost, target or colour filter), and 'your second spell each turn'): 19 card-sets on limited, carried to every other card and board",
+     "source": "impact/verify-e37/v4_cast_trig_pool.json['NARROW incl. second-spell']['arrival round, per arriving copy']",
+     "status": "measured",
+     "interval": [
+      0.0965,
+      0.2741
+     ]
+    }
+   }
+  },
+  "condition": {
+   "per": "share of the link's amount delivered per cast",
+   "applies_to": "DRAW links only (removal and mana keep 0.86 / 0.67)",
+   "reads_rule": "a conditional or optional link reads its condition value IN PLACE OF cast_delivered, never multiplied by it (drafts/review-e37.md, fix 6)",
+   "note": "unchanged by slice C: the pooled condition measurement (plan E39) replaces these in its own slice",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "own": {
+    "value": 0.78,
+    "per": "cards gained over the link's amount, per single cast from the hand, on the caster's own turn, cast-weighted (a ratio of sums)",
+    "population": "one-shot, cast-delivered (spell or enters trigger) draw links: route 'draw', verb Draw, no discard, no hand, whose yours, fixed amount; E35b1 v2's per-card-set rows (500+ casts each), re-pooled by the verification's route rule; own_condition true; Ruthless Negotiation (BLB) out: its draw needs a cast from a graveyard, which a cast from the hand cannot meet",
+    "source": "impact/verify-e37/v6_cond_pool.json['cond|user|own condition clean'] (drafts/verify-e37-fixes.md, job II A, way (1); bootstrap seed 3703)",
+    "status": "measured",
+    "thin": true,
+    "interval": [
+     0.7026,
+     0.8882
+    ],
+    "boards": {
+     "limited": "measured",
+     "brawl": "carried",
+     "commander": "carried"
+    }
+   },
+   "other": {
+    "value": 0.4977,
+    "per": "cards gained over the link's amount, per single cast from the hand, on the caster's own turn, cast-weighted (a ratio of sums)",
+    "population": "one-shot, cast-delivered (spell or enters trigger) draw links: route 'draw', verb Draw, no discard, no hand, whose yours, fixed amount; E35b1 v2's per-card-set rows (500+ casts each), re-pooled by the verification's route rule; own_condition false; Loan Shark and Slick Sequence (unmeetable on a single cast) and Plan the Heist (a misread: its draw is unconditional) out",
+    "source": "impact/verify-e37/v6_cond_pool.json['cond|user|other condition clean'] (drafts/verify-e37-fixes.md, job II A, way (1); bootstrap seed 3703)",
+    "status": "measured",
+    "thin": true,
+    "interval": [
+     0.2602,
+     0.7382
+    ],
+    "boards": {
+     "limited": "measured",
+     "brawl": "carried",
+     "commander": "carried"
+    }
+   },
+   "may": {
+    "value": 0.9,
+    "population": "the 21 trigger-'may' card-sets the median is taken over: 18 tutors to hand, 2 returns, and the one draw card-set, Selfcraft Mechan (0.793); the effect 'may' (5 returns, cast-weighted 0.728) is beside it, not in it",
+    "source": "impact/e35b1v2/pooled.json cond_opt[\"opt|user|trigger 'may'\"].median",
+    "status": "carried",
+    "per": "cards gained over the link's amount, an optional link",
+    "boards": {
+     "limited": "carried",
+     "brawl": "carried",
+     "commander": "carried"
+    }
+   }
+  },
+  "hand_by_turn": {
+   "per": "mean cards in your hand at the start of own turn t after the natural draw",
+   "population": "limited, the user's side, 25 sets (STX has no hands), 17,270,325 games",
+   "source": "impact/e35b1/e35b1.json hand['t.start'].mean / hand['t.end'].mean (B3; re-derived: drafts/review-e35b1.md section 10)",
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "fallback": "past own turn 15 the own turn 15 row is held",
+   "value": {
+    "1": 7.3761,
+    "2": 7.189,
+    "3": 6.4809,
+    "4": 5.7056,
+    "5": 4.9303,
+    "6": 4.2366,
+    "7": 3.6718,
+    "8": 3.2491,
+    "9": 2.9455,
+    "10": 2.733,
+    "11": 2.5852,
+    "12": 2.4863,
+    "13": 2.422,
+    "14": 2.385,
+    "15": 2.3717
+   },
+   "reads_rule": "a wheel gives up the hand at the start of its turn after the natural draw (hand_by_turn.start_after_draw), less the wheel itself (one card)"
+  },
+  "stated": {
+   "status": "stated",
+   "source": "the owner's values of 2026-12-01 (plan, adopted Q7 item 11)",
+   "population": "every link of the card family",
+   "boards": {
+    "limited": "stated",
+    "brawl": "stated",
+    "commander": "stated"
+   },
+   "filtered_card": {
+    "value": 0.25,
+    "per": "cards gained per card filtered (a loot of 1 filters 1)"
+   },
+   "impulse_this_turn": {
+    "value": 0.5,
+    "per": "share of an impulse draw played, this turn only"
+   },
+   "impulse_until_end_of_next_turn": {
+    "value": 0.75,
+    "per": "share played: until the end of your next turn, no limit, or cast free"
+   },
+   "play_off_the_top": {
+    "value": 0.5,
+    "per": "cards played a turn the permanent is in play"
+   }
+  },
+  "crack": {
+   "status": "stated",
+   "boards": {
+    "limited": "stated",
+    "brawl": "stated",
+    "commander": "stated"
+   },
+   "per": "what one crack of a token gives, by the token's own rule",
+   "population": "every Clue, Blood and Map token",
+   "clue": {
+    "value": 1,
+    "per": "cards gained per crack",
+    "source": "the rule, CR 111.10f ('{2}, Sacrifice this token: Draw a card.'); the owner's ruling (2): what a crack gives is each token's rule"
+   },
+   "blood": {
+    "drawn": 1,
+    "discarded": 1,
+    "reads_rule": "0 cards gained and 1 card filtered (the owner's ruling 3: a loot of 1 filters 1); the discard is part of the cost",
+    "per": "per crack",
+    "source": "the rule, CR 111.10g ('{1}, {T}, Discard a card, Sacrifice this token: Draw a card.')"
+   },
+   "map": {
+    "reads_rule": "the deck's remaining land share, computed by the code from the deck (CR 701.44a: only a land card revealed goes to the hand)",
+    "per": "cards gained per crack",
+    "source": "the rule, CR 111.10s and CR 701.44a"
+   }
+  }
+ }
+}

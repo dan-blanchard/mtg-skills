@@ -113,7 +113,10 @@ phase-rs issue.
   spread of 0.53 already there, and kept 94 of its top 100; only dropping conditions
   altogether is detectably worse; the kill level could be 0.915, 0.97 or 1.0 and no removal
   number moves by 10%. *The order, settled*: (1) simplify the card-draw number to general
-  inputs (one delivered share of 0.95; a Clue keeps one figure, the share cracked), with ONE
+  inputs (one delivered share of 0.95; a Clue keeps one figure, the share cracked) — DONE
+  by slice C (branch `overhaul/general-inputs`, `data/general_inputs.json`; ADR-0070's
+  amendment "one general formula for every effect"; the fit to measured play +0.004 in
+  error, -0.018 in rank agreement, `impact/slice-c/`) — with ONE
   pooled measurement of what a condition is worth over every kind of effect, replacing both
   the stated 0.86 / 0.67 and the draw family's 0.78 / 0.50 (it moves the removal and mana
   numbers: a scoring run), and an ablation of the count-once rule (below); (2) the older
@@ -132,8 +135,8 @@ phase-rs issue.
   general rate for their delivery times the condition value, on the card-draw and removal
   numbers, and goes to Dan against the bar; until then the rule stays. *A count the player
   chooses reads the best for the thing counted* (as modes and friend-or-foe do): Yusri,
-  Fortune's Flame is five flips, its damage a cost fact; NOT yet in the code (it reads one
-  flip), due with step (1). *Exact order or steps*: pages keep sorting by the exact number
+  Fortune's Flame is five flips, its damage a cost fact; in the code since slice C
+  (`reads.flip_count`). *Exact order or steps*: pages keep sorting by the exact number
   for now; once the tuner reads all the new numbers, compare that with numbers grouped into
   steps about 25% apart and play-rate within a step (965 cards sit between 0.805 and 0.835
   on the Commander board, so a 2% change moves ranks by hundreds). Don't re-suggest a
@@ -141,16 +144,15 @@ phase-rs issue.
   use-rate-by-kind table.
 - **What the second fix round's verification left** (2026-12-02,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
-  Loyal Inventor's "otherwise, put that card on top of your library" arm reads nothing where
-  a tutor to the top counts one filtered card (0.417 against 0.511); Cosima, God of the
+  Cosima, God of the
   Voyage's "if you don't" is the controller's own choice and reads the other-condition value
   (the limit below names Lim-Dûl's Paladin only), and its X reads one card a use; Braids,
   Arisen Nightmare's "for each opponent who doesn't" reads one card in Commander; Druid of
   the Emerald Grove's d20 land put is written unbranched, so it reads two lands on every
   roll (1.87 against 1.07); a tutor to the hand with no link at all (Archdruid's Charm,
   Guidelight Pathmaker, Stoic Farmer, Ruin in Their Wake: 0); no test covers the
-  "if you don't" new-sentence cut (Wernog, Rider's Chaplain would do) or Loyal Inventor's
-  "otherwise".
+  "if you don't" new-sentence cut (Wernog, Rider's Chaplain would do). (Loyal Inventor's
+  "otherwise" put on top is read and tested since slice C.)
 - **What the card-draw number left** (2026-12-02; slice B and its fix rounds 1 and 2, ADR-0070's
   amendment "the card-draw number"; standing check
   `~/mtg/tuner-work/cause-graph/impact/draw_check.py`, census
@@ -191,8 +193,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Sorcerer's Strongbox (the draw outside the flip's win, the sacrifice dropped: three cards a
   use, repeatable), Mutalith Vortex Beast ("flip a coin for each opponent you have. For each
   flip you win, draw a card" typed as one flip with no outcome and an unconditional draw: a
-  card on every board, where R16 reads half a card an opponent — so it does not read as
-  Yusri, Fortune's Flame does), Covenant of Minds (the opponent's "may choose to put those
+  card on every board, where R16 reads half a card an opponent), Covenant of Minds (the opponent's "may choose to put those
   cards into your hand" is `Unimplemented`: the three cards have no link). *Arms that hold no
   link* (findings 6 and 7): Farsight Ritual's unbargained dig (2.02 against 2.41 by R13),
   Deliver Unto Evil's missing "otherwise", Compleat Devotion typed "instead" though its pump
@@ -211,9 +212,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   board (R15), though with two voters the controller can force or win a tie and Plea for
   Power, Coercive Portal, Galadriel, Elven-Queen and Sail into the West's embark give a tie
   to the draw ("or the vote is tied"): their draw is certain on the limited and Brawl boards
-  and reads the smaller outcome; a number of flips the ability chooses read at its least
-  (Yusri, Fortune's Flame: one flip of up to five, the conservative reading, no ruling read
-  the choice); a council's dilemma vote (each vote has its
+  and reads the smaller outcome; a council's dilemma vote (each vote has its
   effect: Tivit, Seller of Secrets) has no arms and reads each choice once; an "if cast from a
   graveyard" "instead" reads `condition.own` 0.78, which a cast from the hand never meets
   (From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key); a
@@ -255,9 +254,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Heirloom Epic: about a tenth of what players use). (d) *Windows the rulings name no share
   for* (until your next turn, a later step, while you control the card, a later turn, a
   paid cast while the ability resolves) read at the shorter window's; with no deck, an
-  explore's or a Map's land is read as a filtered card. (e) *`step_trigger.end_step` is
-  marked read in `draws.json` but provisional*: not read; end-step triggers take the rules'
-  rate. The file's `stated` entries carry no `population`. (f) *Two arms of one trigger*
+  explore's or a Map's land is read as a filtered card. (e) *E37's provisional
+  `step_trigger.end_step`* was not carried into `data/general_inputs.json` (slice C):
+  end-step triggers take the rules' rate. (f) *Two arms of one trigger*
   (The Endstone) are found as neighbouring units differing only in their event; two printed
   triggers alike in all else would merge (River Kelpie, Market Gnome). (g) *The yardstick's
   large differences* (197 of 757 rows past two times at fix round 2, 198 at fix round 1, on the number's own
