@@ -2514,6 +2514,37 @@ three; limited and Brawl, one opponent, unchanged). The one-shot Auras on a crea
 every player's both come round after the cast without waiting. Asylum Visitor's "each
 player's upkeep" (phase's `Player`), Howling Mine and a "your upkeep" trigger read as before.
 
+**An ability that spends its own card** (A3). An ability whose every use removes its card from
+the battlefield (CR 701.21a: "To sacrifice a permanent, its controller moves it from the
+battlefield directly to its owner's graveyard") goes off once. The shared repeat read
+`reads.unit_repeats` (read by `bodies`, the mana, card-draw and death links,
+`card_reads.makes_tokens_repeatedly` and the limited closer's engine read) now asks
+`reads.removes_its_card` (the walk the removal number had as `deaths._removes_its_card`, moved
+to the crosswalk, its host set read as the existing `ATTACHED_OBJECT_PREDICATES`) whether
+the ability's cost sacrifices or exiles the card (from the graveyard too: CR 113.6m) or an
+instruction removes it with no condition; a "you may" removal the ability does something
+without still repeats (`_used_again_when_declined`: Preferred Selection's look each upkeep).
+Before, only an activated ability's cost that sacrificed the card typed as its `target` ended
+it, and no trigger's own effect did. The removal number's links were already one-shot by the
+same walk: no death or leave link changes key or repeat. 61 cards move in `bodies` and none
+elsewhere but the card-draw number: The Fantasticar 5.76 / 6.57 / 7.60 to 3.22 / 3.34 / 3.48,
+Promise of Bunrei 4.68 / 2.65 / 7.19 to the same, Robot Domination 3.35 to 2.07, Pinnacle
+Starcage 0.04 to 0.55 on limited, and the abilities that exile their card from the graveyard
+(embalm, eternalize, Dauntless Cathar 0.50 to 0.84) one use each. In the card-draw number 33
+cards' links stop repeating; the 23 the conservative rule held to once do not move, nor does
+Coercive Portal (its draw reads nothing by R15), and nine priced each turn do: Sensei's Divining Top 1.64 to 0.84 on limited ("then put this artifact on
+top of its owner's library"), Gandalf, Wandering Wizard 0.27 to 1.69 (a {6} ability once, in the
+games that reach its mana, no longer at the use rate's share each turn), Diviner's Lockbox,
+Survivor's Med Kit, Pumpkin Bombs and Humble Defector (the card given to an opponent), Silent
+Gravestone, Mtenda Griffin and Hithlain Rope. Unlucky Cabbage Merchant's land no longer repeats,
+and its `mana_made` does not move: the conservative rule counted it once already (its watched
+Food has no rate). Left, each a limit of the walk: phase drops Demonic Covenant's "If two cards
+that share all their card types were milled this way", so its sacrifice reads unconditional and
+its Demon once (`bodies` 1.45 to 0.55 on limited; its death links were so already); a vote's
+arm is no condition to the walk (Coercive Portal's carnage sacrifice; its draw reads nothing by
+R15 either way); a card that comes back (Tatsumasa, the Dragon's Fang's token dying) or returns
+to its owner's hand to be cast again (Nurgle's Rot) counts once.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

@@ -769,9 +769,14 @@ def test_an_investigate_for_each_is_counted():
 def test_an_attacking_opponents_draw_is_theirs():
     """Coveted Jewel: "Whenever one or more creatures an opponent controls
     attack you and aren't blocked, that player draws three cards": the
-    attacking player, an opponent (``reads.triggering_actor_side``)."""
-    (link,) = [link for link in _links("Coveted Jewel") if link.repeatable]
+    attacking player, an opponent (``reads.triggering_actor_side``). "That
+    player gains control of Coveted Jewel" too, so the trigger does not
+    repeat for you (``reads.unit_repeats``)."""
+    (link,) = [
+        link for link in _links("Coveted Jewel") if link.delivery != "triggered:enters"
+    ]
     assert (link.whose, link.amount) == ("theirs", 3)
+    assert not link.repeatable
     assert not gains_cards(link)
 
 

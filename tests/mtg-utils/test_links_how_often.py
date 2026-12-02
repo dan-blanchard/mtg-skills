@@ -7,19 +7,25 @@ must not move. The figures in the comments are LIMITED's."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
+    bodies,
     cast_by,
     counted_links,
     impact,
     turn_weights,
 )
+from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
+from mtg_utils._analysis.links.mana_impact import link_mana, mana_made
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -148,3 +154,91 @@ def test_each_players_upkeep_and_your_own_do_not_move(board):
     assert (mine.turns, mine.whose) == ("each", "each")
     (arena,) = draw_links(test_card("Phyrexian Arena"))
     assert (arena.turns, arena.whose) == ("", "yours")
+
+
+# ── 2. an ability that spends its own card ────────────────────────────────────
+# "To sacrifice a permanent, its controller moves it from the battlefield
+# directly to its owner's graveyard" (CR 701.21a): an ability whose every use
+# removes its card goes off once (``reads.unit_repeats``).
+
+
+@pytest.mark.parametrize(
+    ("name", "count", "mana_value"),
+    [
+        # "When a creature you control dies, sacrifice this enchantment. If
+        # you do, create four 1/1 colorless Spirit creature tokens." ({2}{W})
+        ("Promise of Bunrei", 4, 3),
+        # "Whenever you cast your fourth noncreature spell each turn, you may
+        # sacrifice The Fantasticar. If you do, create four 4/4 …" ({3}): the
+        # choice is no condition, and nothing happens without it
+        ("The Fantasticar", 4, 3),
+        # "When the third plan counter is put on this enchantment, sacrifice
+        # it and create three 2/2 colorless Robot Villain artifact creature
+        # tokens." ({3}{B})
+        ("Robot Domination", 3, 4),
+    ],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_trigger_that_sacrifices_its_card_makes_its_tokens_once(
+    board, name, count, mana_value
+):
+    """The tokens once, in the share of seen copies cast: 4 x 0.8056 = 3.223
+    for Promise of Bunrei and The Fantasticar (they read 4.68 and 5.76, a
+    trigger repeating each turn), 3 x 0.6888 = 2.066 for Robot Domination
+    (3.35)."""
+    hand = count * cast_by(mana_value, board, "other")
+    assert bodies(test_card(name), board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_ability_that_ends_by_sacrificing_its_card_is_used_once(board):
+    """Pinnacle Starcage: "{6}{W}{W}: Put each card exiled with this artifact
+    into its owner's graveyard, then create a 2/2 colorless Robot artifact
+    creature token for each card put into a graveyard this way. Sacrifice
+    this artifact." A count off the board taken as one, once, on the turn
+    its eight mana is there: 1 x 0.5488 (it read 0.038, a {6}{W}{W}
+    ability's share of your mana each turn)."""
+    hand = cast_by(8, board, "other")
+    assert bodies(test_card("Pinnacle Starcage"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_trigger_that_puts_its_card_away_is_one_shot_and_already_counted_once(
+    board,
+):
+    """Unlucky Cabbage Merchant: "Whenever you sacrifice a Food, you may search
+    your library for a basic land card and put it onto the battlefield
+    tapped. If you search your library this way, put this creature on the
+    bottom of its owner's library." Its land link no longer repeats; the
+    number does not move, since the conservative rule already counted it
+    once (its watched Food has no rate): the same value either way."""
+    card = test_card("Unlucky Cabbage Merchant")
+    (link,) = [link for link in mana_links(card) if link.kind == "land"]
+    assert not link.repeatable
+    assert link.unpriced
+    again = link_mana(replace(link, repeatable=True), card, board)
+    assert mana_made(card, board) == pytest.approx(again, rel=WITHIN)
+
+
+def test_a_removal_that_may_not_happen_does_not_end_the_ability():
+    """Not every use spends the card, so not moved: Stensia Uprising's "At the
+    beginning of your end step, create a 1/1 red Human creature token. Then
+    if you control exactly thirteen permanents, you may sacrifice this
+    enchantment" (a condition) makes its Human each end step; Preferred
+    Selection's "look at the top two cards … You may sacrifice Preferred
+    Selection and pay {2}{G}{G}" looks each upkeep whether or not it is
+    sacrificed; Ashnod's Altar's "Sacrifice a creature: Add {C}{C}" spends
+    another creature."""
+    (body,) = card_body_links(test_card("Stensia Uprising"))
+    assert body.repeatable
+    looks = [
+        link
+        for link in draw_links(test_card("Preferred Selection"))
+        if link.route == "select"
+    ]
+    assert looks
+    assert all(link.repeatable for link in looks)
+    (altar,) = mana_links(test_card("Ashnod's Altar"))
+    assert altar.repeatable

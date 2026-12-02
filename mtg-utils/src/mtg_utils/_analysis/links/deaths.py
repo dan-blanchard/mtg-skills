@@ -33,6 +33,8 @@ from mtg_utils._analysis.lanes._shared import punisher_choice, sacrificing_side
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chain
 from mtg_utils._card_ir.crosswalk.reads import (
+    ATTACHED_OBJECT_PREDICATES,
+    BLINK_RETURNS,
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     amount_factor,
@@ -72,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     or_arms,
     pt_mod_signs,
     random_mode_count,
+    removes_its_card,
     sacrifices_every_match,
     static_affected,
     static_mode_tag,
@@ -644,8 +647,6 @@ SACRIFICE_EVENTS: frozenset[str] = frozenset({"sacrificed", "exploited"})
 #: The zone change a death is (CR 700.4), as ``reads.trigger_zone_changes`` spells it.
 _DIES: tuple[str, str] = ("Battlefield", "Graveyard")
 
-#: The ``properties`` tags that name the one creature an Aura or Equipment is on.
-_ATTACHED_HOST_PREDICATES: frozenset[str] = frozenset({"EquippedBy", "EnchantedBy"})
 
 #: A filter controller (``You`` / ``Opponent``) or a concept scope (``you`` /
 #: ``opponents``) as the side whose creature it is.
@@ -1638,7 +1639,7 @@ def _link(
         # then choose another target for each time this spell was kicked.
         # Comet Storm deals X damage to each of them"): the targets, no sweep
         reach = "one"
-    attached = _ATTACHED_HOST_PREDICATES & set(filter_predicates(target))
+    attached = ATTACHED_OBJECT_PREDICATES & set(filter_predicates(target))
     on_host = (
         tag_of(target) == "AttachedTo"
         or (bool(attached) and _attaches(tree))
@@ -2434,7 +2435,7 @@ def _takes_its_host(
         return False
     watched = _watched(unit)
     on_host = tag_of(watched) == "AttachedTo" or bool(
-        _ATTACHED_HOST_PREDICATES & set(filter_predicates(watched))
+        ATTACHED_OBJECT_PREDICATES & set(filter_predicates(watched))
     )
     return (
         on_host
@@ -3363,7 +3364,7 @@ def _static_shrink(
     creature an Aura or Equipment is attached to (:func:`host_side`), or on
     every creature its filter names."""
     is_self = tag_of(affected) == "SelfRef"
-    one = is_self or bool(_ATTACHED_HOST_PREDICATES & set(filter_predicates(affected)))
+    one = is_self or bool(ATTACHED_OBJECT_PREDICATES & set(filter_predicates(affected)))
     if is_self:
         whose = "self"
     else:
@@ -3417,7 +3418,7 @@ def _granted_repeats(kind: str, trigger: object, holder: object) -> bool:
         tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
     )
     group = tag_of(holder) in _FILTERS and not (
-        _ATTACHED_HOST_PREDICATES & set(filter_predicates(holder))
+        ATTACHED_OBJECT_PREDICATES & set(filter_predicates(holder))
     )
     return group or not own_move
 
@@ -3434,7 +3435,7 @@ def _granted_use(
     for any other grant (a group, a token, a trigger), which counts once."""
     if kind != "Activated":
         return None
-    if not (_ATTACHED_HOST_PREDICATES & set(filter_predicates(holder))):
+    if not (ATTACHED_OBJECT_PREDICATES & set(filter_predicates(holder))):
         return None
     cost = getattr(definition, "cost", None)
     leaves = [tag_of(leaf) for leaf in iter_cost_leaves(cost)]
@@ -3598,10 +3599,6 @@ def _conferred_links(
             )
 
 
-#: What a blink's return puts back: the object the same ability exiled.
-_RETURNED: frozenset[str] = frozenset({"TrackedSet", "ParentTarget"})
-
-
 def _comes_back(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
     """How a permanent an exile of ``unit`` takes returns: ``blink`` when the
     same ability puts what it exiled back onto the battlefield (Cloudshift's
@@ -3614,7 +3611,7 @@ def _comes_back(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> 
     if any(
         tag_of(cnode.node) in ("ChangeZone", "ChangeZoneAll")
         and getattr(cnode.node, "destination", None) == "Battlefield"
-        and tag_of(getattr(cnode.node, "target", None)) in _RETURNED
+        and tag_of(getattr(cnode.node, "target", None)) in BLINK_RETURNS
         for cnode in unit.effects
     ):
         return "blink"
@@ -3718,84 +3715,6 @@ def _entering_counters(tree: ConceptTree, kind: str | None) -> int | None:
                 return value
             return -1
     return None
-
-
-#: The instructions that take a permanent off the battlefield for good when
-#: they name the card itself (``SelfRef``).
-_SELF_REMOVALS: frozenset[str] = frozenset(
-    {
-        "Sacrifice",
-        "Destroy",
-        "ChangeZone",
-        "Exile",
-        "Bounce",
-        "PutAtLibraryPosition",
-        "GiveControl",
-    }
-)
-
-
-def _removes_its_card(unit: AbilityUnit) -> bool | None:
-    """Whether an ability removes its own card from the battlefield, and
-    under a condition: its cost sacrifices or exiles it ("{5}, {T}, Exile
-    Perilous Vault"), or one of its instructions sacrifices, destroys, exiles
-    or returns it ("sacrifice Planar Collapse and destroy all creatures";
-    "If you don't, sacrifice Magmasaur and it deals damage …"). ``False``:
-    always; ``True``: under a condition the ability states; ``None``: it
-    doesn't (or puts the card straight back: a blink of itself)."""
-    found: bool | None = None
-    for cnode in unit.costs:
-        for leaf in iter_cost_leaves(cnode.node):
-            if _removes_self(leaf) or (
-                # "{R}, Sacrifice enchanted creature: …" (Bloodfire Infusion):
-                # the Aura is put into its owner's graveyard with nothing to
-                # enchant (CR 704.5m)
-                tag_of(leaf) == "Sacrifice"
-                and _ATTACHED_HOST_PREDICATES
-                & set(filter_predicates(getattr(leaf, "target", None)))
-            ):
-                return False
-    if any(
-        tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
-        and getattr(c.node, "destination", None) == "Battlefield"
-        and tag_of(getattr(c.node, "target", None)) in ("SelfRef", *_RETURNED)
-        for c in unit.effects
-    ):
-        return None  # it comes back (a blink of itself)
-    for cnode in unit.effects:
-        if _removes_self(cnode.node):
-            conditional = effect_conditional(unit.node, cnode.node)
-            found = conditional if found is None else found and conditional
-    return found
-
-
-def _removes_self(node: object) -> bool:
-    """Whether an instruction or cost takes the card itself away from where its
-    ability works (a cost's "Exile this artifact" names it as its
-    ``filter``)."""
-    tag = tag_of(node)
-    if tag not in _SELF_REMOVALS:
-        return False
-    target = getattr(node, "target", None) or getattr(node, "filter", None)
-    # "Shuffle Floodpits Drowner and target creature … into their owners'
-    # libraries": the card among the objects it moves
-    if not any(tag_of(arm) == "SelfRef" for arm in or_arms(target)):
-        return False
-    if tag == "GiveControl":
-        # "That permanent's controller gains control of Starke of Rath": the
-        # card is no longer yours to use
-        return True
-    if tag == "ChangeZone":
-        # off the battlefield, or exiled from where the ability works ("you
-        # may exile Kozilek's Return from your graveyard. If you do, it deals
-        # 5 damage to each creature"); a return of the card to your hand is
-        # no end of it (Metalwork Colossus comes back again)
-        destination = getattr(node, "destination", None)
-        origin = getattr(node, "origin", None)
-        return destination == "Exile" or (
-            origin in (None, "Battlefield") and destination not in (None, "Battlefield")
-        )
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -4937,7 +4856,7 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     if (
         unit.origin == "ability"
         and unit.kind == "Activated"
-        and _removes_its_card(unit) is False
+        and removes_its_card(unit) is False
     ):
         return f"{name}|ends"
     if unit.origin == "ability" and unit.kind == "Activated" and _is_loyalty(unit):
@@ -5269,7 +5188,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                     else link
                     for link in unit_links
                 ]
-        gone = _removes_its_card(unit)
+        gone = removes_its_card(unit)
         if gone is not None:
             # "Sacrifice Planar Collapse and destroy all creatures"; "{5},
             # {T}, Exile Perilous Vault: Exile all nonland permanents": the

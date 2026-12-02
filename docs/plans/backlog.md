@@ -159,6 +159,14 @@ phase-rs issue.
   on the Commander board, so a 2% change moves ranks by hundreds). Don't re-suggest a
   measurement per kind of effect, a per-card measured input, or an arrival-turn or
   use-rate-by-kind table.
+- **What slice 2a's read of an ability spending its card left** (2026-12-02, ADR-0070's
+  amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
+  no condition as always (Demonic Covenant's dropped "If two cards that share all their card
+  types were milled this way": its Demon read once; a parse row with a canary would restore
+  it) and a vote's arm as no condition (Coercive Portal's carnage sacrifice makes its upkeep
+  one-shot; the removal number's links were so before); a card that comes back (Tatsumasa,
+  the Dragon's Fang) or returns to its owner's hand (Nurgle's Rot) counts once. A "you may"
+  removal is one-shot only when nothing else of the ability happens without it.
 - **What the second fix round's verification left** (2026-12-02,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
   Cosima, God of the
@@ -433,9 +441,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   seen copy). (c) *Two card misreads in `bodies`*: an ability that works only from the
   graveyard (embalm, eternalize, "exile this card from your graveyard": CR 702.128a,
   702.129a, 113.6m) is priced as a repeatable battlefield ability (Dauntless Cathar reads
-  0.50 bodies per seen copy, Fanatic of Rhonas 0.32, Honored Hydra 0.16); and an ability
-  whose own effect sacrifices its card is read as repeatable (Pinnacle Starcage; `bodies`
-  has no `_repeats` gate). Each is a link fix with a real-card test, its own slice.
+  0.50 bodies per seen copy, Fanatic of Rhonas 0.32, Honored Hydra 0.16). (An ability whose
+  own effect sacrifices its card, Pinnacle Starcage, no longer repeats: slice 2a, ADR-0070's
+  amendment "how often and when".)
   (d) Not covered by the run: the 109 removal card-sets the conservative rule counts once,
   one-shot activated uses, hasty creatures and flash permanents, which is where the arrival
   turn matters most. Why the held half runs higher is not explained.

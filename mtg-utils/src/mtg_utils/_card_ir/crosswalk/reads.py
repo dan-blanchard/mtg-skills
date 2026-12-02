@@ -8231,6 +8231,88 @@ def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+#: What a blink's return puts back: the object the same ability exiled.
+BLINK_RETURNS: frozenset[str] = frozenset({"TrackedSet", "ParentTarget"})
+
+
+#: The instructions that take a permanent off the battlefield for good when
+#: they name the card itself (``SelfRef``).
+_SELF_REMOVALS: frozenset[str] = frozenset(
+    {
+        "Sacrifice",
+        "Destroy",
+        "ChangeZone",
+        "Exile",
+        "Bounce",
+        "PutAtLibraryPosition",
+        "GiveControl",
+    }
+)
+
+
+def removes_its_card(unit: AbilityUnit) -> bool | None:
+    """Whether an ability removes its own card from the battlefield, and
+    under a condition: its cost sacrifices or exiles it ("{5}, {T}, Exile
+    Perilous Vault"), or one of its instructions sacrifices, destroys, exiles
+    or returns it ("sacrifice Planar Collapse and destroy all creatures";
+    "If you don't, sacrifice Magmasaur and it deals damage …"). ``False``:
+    always; ``True``: under a condition the ability states; ``None``: it
+    doesn't (or puts the card straight back: a blink of itself)."""
+    found: bool | None = None
+    for cnode in unit.costs:
+        for leaf in iter_cost_leaves(cnode.node):
+            if _removes_self(leaf) or (
+                # "{R}, Sacrifice enchanted creature: …" (Bloodfire Infusion):
+                # the Aura is put into its owner's graveyard with nothing to
+                # enchant (CR 704.5m)
+                tag_of(leaf) == "Sacrifice"
+                and ATTACHED_OBJECT_PREDICATES
+                & set(filter_predicates(getattr(leaf, "target", None)))
+            ):
+                return False
+    if any(
+        tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
+        and getattr(c.node, "destination", None) == "Battlefield"
+        and tag_of(getattr(c.node, "target", None)) in ("SelfRef", *BLINK_RETURNS)
+        for c in unit.effects
+    ):
+        return None  # it comes back (a blink of itself)
+    for cnode in unit.effects:
+        if _removes_self(cnode.node):
+            conditional = effect_conditional(unit.node, cnode.node)
+            found = conditional if found is None else found and conditional
+    return found
+
+
+def _removes_self(node: object) -> bool:
+    """Whether an instruction or cost takes the card itself away from where its
+    ability works (a cost's "Exile this artifact" names it as its
+    ``filter``)."""
+    tag = tag_of(node)
+    if tag not in _SELF_REMOVALS:
+        return False
+    target = getattr(node, "target", None) or getattr(node, "filter", None)
+    # "Shuffle Floodpits Drowner and target creature … into their owners'
+    # libraries": the card among the objects it moves
+    if not any(tag_of(arm) == "SelfRef" for arm in or_arms(target)):
+        return False
+    if tag == "GiveControl":
+        # "That permanent's controller gains control of Starke of Rath": the
+        # card is no longer yours to use
+        return True
+    if tag == "ChangeZone":
+        # off the battlefield, or exiled from where the ability works ("you
+        # may exile Kozilek's Return from your graveyard. If you do, it deals
+        # 5 damage to each creature"); a return of the card to your hand is
+        # no end of it (Metalwork Colossus comes back again)
+        destination = getattr(node, "destination", None)
+        origin = getattr(node, "origin", None)
+        return destination == "Exile" or (
+            origin in (None, "Battlefield") and destination not in (None, "Battlefield")
+        )
+    return True
+
+
 def unit_repeats(
     unit: AbilityUnit, tree: ConceptTree, *, attacks_again: bool = False
 ) -> bool:
@@ -8248,17 +8330,30 @@ def unit_repeats(
     reach its number, so each chapter fires once). The source's own "enters or
     attacks" trigger (``entersorattacks``) reads as its enters unless
     ``attacks_again``: then it repeats, firing on each attack. An activated
-    ability repeats
-    unless its activation cost sacrifices the source (CR 602.2b: the cost is
-    paid as a spell's is; CR 601.2f: a cost may include sacrificing permanents).
-    An instant's or sorcery's own effect never does (CR 608.2n: the spell goes
-    to its owner's graveyard as the last part of its resolution); a permanent
+    ability repeats. Neither does where the ability spends its own card
+    whenever it is used (:func:`removes_its_card` ``False``): its cost
+    sacrifices or exiles it (CR 602.2b: the cost is paid as a spell's is; CR
+    601.2f: a cost may include sacrificing permanents; "{1}{W}, Exile this
+    card from your graveyard: …" — Dauntless Cathar, CR 113.6m), or an
+    instruction removes it with no condition ("sacrifice this enchantment. If
+    you do, create four 1/1 …" — Promise of Bunrei; "you may sacrifice ~. If
+    you do, …" — The Fantasticar: a choice of the controller's is no
+    condition), unless the removal is that choice and the ability does
+    something without it (:func:`_used_again_when_declined`). An instant's
+    or sorcery's own effect never does (CR 608.2n: the spell goes to its
+    owner's graveyard as the last part of its resolution); a permanent
     spell's abilities are read as the units above. A static ability's granted
     body repeats with the grant; a replacement or keyword payload is not read.
     """
     if getattr(unit.node, "consumes_source", None) is True:
         # "{2}{B}, Discard this card: …" (Ultimo, Civilization's End): the
         # card is gone with the first use
+        return False
+    if (
+        unit.origin in ("trigger", "ability")
+        and removes_its_card(unit) is False
+        and not _used_again_when_declined(unit)
+    ):
         return False
     if unit.origin == "trigger":
         modal = getattr(getattr(unit.node, "execute", None), "modal", None)
@@ -8299,18 +8394,37 @@ def unit_repeats(
     if unit.origin == "ability":
         if unit.kind != "Activated":
             return False
-        if any(
+        # "Activate only once" — exhaust (CR 702.177a: Winter, Cursed Rider)
+        return not any(
             tag_of(r) == "OnlyOnce"
             for r in list_field(unit.node, "activation_restrictions")
-        ):
-            # "Activate only once" — exhaust (CR 702.177a: Winter, Cursed
-            # Rider)
-            return False
-        return not any(
-            tag_of(n) == "Sacrifice" and tag_of(getattr(n, "target", None)) == "SelfRef"
-            for n in iter_typed_nodes(getattr(unit.node, "cost", None))
         )
     return unit.origin == "static"
+
+
+def _used_again_when_declined(unit: AbilityUnit) -> bool:
+    """Whether an ability that removes its own card (:func:`removes_its_card`)
+    can be used again: the removal is in its effect and is the controller's
+    choice ("you may"), and something of the ability happens whether or not
+    they take it ("At the beginning of your upkeep, look at the top two cards
+    of your library. You may sacrifice Preferred Selection and pay {2}{G}. If
+    you do, …": the look). A cost that removes it, a removal no choice
+    gates, or a choice nothing else happens without (The Fantasticar's "you
+    may sacrifice ~. If you do, create four …") ends it."""
+    if any(
+        _removes_self(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)
+    ):
+        return False
+    removals = [c.node for c in unit.effects if _removes_self(c.node)]
+    if not removals or not all(
+        effect_wrapper_field(unit.node, node, "optional") is True for node in removals
+    ):
+        return False
+    return any(
+        not effect_conditional(unit.node, c.node)
+        for c in unit.effects
+        if c.node not in removals
+    )
 
 
 def _turns_itself_over(tree: ConceptTree) -> bool:
