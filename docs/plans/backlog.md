@@ -112,7 +112,29 @@ phase-rs issue.
   0.026; Auras 0.064 against creatures 0.022; draw-several spells at mana value 5+ higher).
   Dan's view: probably not worth modelling per card; another reason to want real Brawl or
   Commander play data. Don't model a per-card counter rate from limited.
-- **Measurement tooling notes** (2026-12-02). `facts_e28.py`'s path exceeds 6 GB on BLB and
+- **The use-rate table stays one table; the split by kind was tested and not built**
+  (2026-12-02; E36, `~/mtg/tuner-work/cause-graph/e36-use-grid-by-kind.md`, re-derived in
+  `drafts/review-e36.md`). In sample, the 104 activated abilities that gain cards are used
+  1.24 times as often as a table refitted without them predicts (interval 1.09 to 1.42; by
+  cost row 0.80 / 1.34 / 1.13 / 1.65), and other kinds differ both ways (damage 1.43, token
+  makers 1.40, pump 0.83, selection 0.83). Fitted on half the sets and scored on the other
+  half, neither a table per group nor a ratio per cost row predicts detectably better than
+  the pooled table, in either direction; cards within a kind differ about four times more
+  than sets do. Dan's ruling: keep one table. Don't re-suggest a split by kind on these
+  twenty-six sets; what would reopen it is more sets, or a per-card feature (what the
+  ability costs beside mana, whether it needs a target) that predicts on held-out sets.
+- **An ability's use on the turn its card arrives is under-read** (2026-12-02; one reviewer's
+  unplanned figure, `drafts/review-e36.md` finding 3: PROVISIONAL, not re-derived). On
+  arrival turns, mana-row abilities that are not a creature's {T} ability show a use on 0.357
+  of turns at cost 1 against the 0.216 `use_turns` reads, 0.251 against 0.194 at cost 2 and
+  0.189 against 0.142 at cost 3; arrival turns carry 13.9% of all uses. The cause the review
+  names: the tuner takes the mana left after the card's whole mana value on that turn, and a
+  cost-1 ability's mana left then often falls between 0 and 1. Dan's ruling: its own slice
+  (plan, check, measure, re-derive, build, review, scoring run) straight after the card-draw
+  number. It moves the removal number.
+- **Measurement tooling notes** (2026-12-02). `e28_measure.py` 476-478 passes a bool as the
+  count, so E28's `arrival` section reports mean uses of 1.0 (true 1.03 to 1.45); nothing
+  reads that field, so no number is wrong, but fix it before anything does. `facts_e28.py`'s path exceeds 6 GB on BLB and
   OTJ (its unnests sit outside DuckDB's limit); the per-ability rows are saved
   (`impact/e35b2/e28.SET.parquet`), so a refit does not need it. `facts_card_groups.py` files
   114 nameless ids as "Locust Spray" (`by_name("")`); no cast carries them (TRAPS.md).
