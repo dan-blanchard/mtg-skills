@@ -121,8 +121,9 @@ phase-rs issue.
   the stated 0.86 / 0.67 and the draw family's 0.78 / 0.50 (it moves the removal and mana
   numbers: a scoring run) — DONE by slice D (E39's 0.70 for every condition, an option no
   condition; ADR-0070's amendment "one value for every condition"; the leads it left are the
-  entry "What one value for every condition left" below) — and an ablation of the count-once
-  rule (below); (2) the older
+  entry "What one value for every condition left" below; scoring run N83: one changed swap
+  in one deck over the three sets) — and an ablation of the count-once rule — DONE, the rule
+  stays (below); step (1) is complete. (2) the older
   misread links; (3) the card-draw row and its search gap; (4) the object side: a generic "is
   or makes this kind of object" link (most commander triggers wait for a kind of thing
   entering, attacking or being cast: 830, 545 and 366 commanders; 127 of about 300
@@ -132,11 +133,24 @@ phase-rs issue.
   hand-built link modules only for shapes that need them; then the ramp row, the edict,
   removal, wipe and blink lanes as labels, and the comparison below. Each new event or
   object page is ordered by its general number with play-rate between equals, as the death
-  pages are. *The count-once rule is to be tested, not assumed*: of the card-draw number's
-  197 large misses against measured play, 89 are repeatable abilities counted once, 47 read
-  under half and 41 over double (The One Ring 0.63 against 4.66): the test reads them at the
-  general rate for their delivery times the condition value, on the card-draw and removal
-  numbers, and goes to Dan against the bar; until then the rule stays. *A count the player
+  pages are. *The count-once rule was tested and stays* (E40, `~/mtg/tuner-work/cause-graph/e40-count-once.md`,
+  re-derived in `drafts/rederive-e40.md`; plan and check beside them): on the 286 card-draw
+  rows the rule covers, per seen copy, reading those abilities at the general rate for their
+  delivery times the condition value fits measured play no better than counting them once
+  (mean absolute log error 0.610 against 0.588; +0.023 and +0.021 by half, inside noise; 17
+  card-sets better by 1.5 times and 23 worse in one half, 29 and 32 in the other), with one
+  pooled measured rate for unmeasured triggers (0.44 uses a turn out) no better either, and no
+  group of 20 or more card-sets a half does better in both halves (15 tried, after the fact).
+  Count-once's median of 0.99 is two opposite errors: abilities really used more than once a
+  game read 0.59 of measured, the others 1.38. For removal, E25 v2 had counted-once links at
+  4.4 times measured under the rule and 7.4 if they repeat. Don't re-suggest dropping the
+  rule on this evidence. *The lead it left*: the general read fails on the CONDITION, not the
+  rate: on a repeatable conditional trigger the condition holds on about 0.49 of the turns
+  the card is out (0.35 on step triggers), against the 0.70 measured on one-shot casts, which
+  a player times for the condition. A planned measurement of what a condition is worth on a
+  repeating trigger, per turn out (about 44 and 77 rows by half), might clear the owner's bar
+  (0.70 against about 0.45 is 1.56 times) and is the input a general read of those abilities
+  would need; until it is measured they count once. *A count the player
   chooses reads the best for the thing counted* (as modes and friend-or-foe do): Yusri,
   Fortune's Flame is five flips, its damage a cost fact; in the code since slice C
   (`reads.flip_count`). *Exact order or steps*: pages keep sorting by the exact number
