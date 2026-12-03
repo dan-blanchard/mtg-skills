@@ -5091,6 +5091,35 @@ _OWN_ATTACK_EVENTS: frozenset[str] = frozenset(
     {"attackerunblocked", "attackerblocked", "enlisted", "becomerenowned"}
 )
 
+#: Of the card's own combat events, those its combat damage to a player sets
+#: off (``damage_player``; renown, CR 702.112a), which a card put onto the
+#: battlefield attacking by its own ability can deal the turn it arrives
+#: (:func:`_enters_attacking`).
+_DAMAGE_TO_A_PLAYER: frozenset[str] = frozenset({"damage_player", "becomerenowned"})
+
+#: The other ways to pay for a card (``ConceptTree.card_alt_costs``' kinds)
+#: that put it onto the battlefield attacking by its own ability: ninjutsu (CR
+#: 702.49a: "Put this card onto the battlefield from your hand tapped and
+#: attacking"; commander ninjutsu, 702.49d) and sneak (CR 702.190b: "A
+#: permanent spell whose sneak cost was paid enters the battlefield tapped
+#: and attacking").
+_ENTERS_ATTACKING: frozenset[str] = frozenset(
+    {"ninjutsu", "commander ninjutsu", "sneak"}
+)
+
+
+def _enters_attacking(tree: ConceptTree) -> bool:
+    """Whether the card can be put onto the battlefield attacking by its own
+    ability (:data:`_ENTERS_ATTACKING`). Such a creature is attacking (CR
+    508.4) and, put there during the declare blockers step, unblocked (CR
+    508.4d: it "enters the battlefield as an unblocked creature"), so it can
+    deal combat damage to a player the turn it arrives; it never attacked
+    (CR 508.4: "for the purposes of trigger events and effects, they never
+    'attacked'"), so a trigger on its attack still waits. Its controller
+    picks the route, and a free choice reads the outcome best for the thing
+    counted (the standing ruling)."""
+    return any(alt.kind in _ENTERS_ATTACKING for alt in tree.card_alt_costs)
+
 
 def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a use of ``unit`` can come from the card's own attack and from
@@ -5108,7 +5137,9 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     attacking (boast, CR 702.142a: "Activate only if this creature attacked
     this turn"; ``AbilityCost.attacked``). Not a trigger on the attack of the
     creature an Aura or Equipment is attached to, nor on any other
-    creature's or player's attack."""
+    creature's or player's attack; nor combat damage to a player on a card
+    that can enter attacking by its own ability (:func:`_enters_attacking`:
+    ninjutsu, sneak)."""
     if unit.origin == "ability" and unit.kind == "Activated":
         return ability_cost(tree, unit).attacked
     if unit.trigger_event == "attacks":
@@ -5116,9 +5147,12 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     # an Aura's or Equipment's creature (``AttachedTo``) is not the card
     if unit.origin != "trigger" or tag_of(_watched(unit)) not in (None, "SelfRef"):
         return False
-    if unit.trigger_event in _OWN_ATTACK_EVENTS:
-        return True
-    return _combat_event(tree, unit) not in ("", "blocks")
+    event = unit.trigger_event or ""
+    if event not in _OWN_ATTACK_EVENTS:
+        event = _combat_event(tree, unit)
+        if event in ("", "blocks"):
+            return False
+    return not (event in _DAMAGE_TO_A_PLAYER and _enters_attacking(tree))
 
 
 def _watches_itself(unit: AbilityUnit) -> bool:
