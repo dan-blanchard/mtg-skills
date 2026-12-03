@@ -783,7 +783,6 @@ GOLDEN = [
                     whose="yours",
                     placed="clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
             outcome=(
@@ -1011,7 +1010,6 @@ GOLDEN = [
                     whose="yours",
                     placed="clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
             outcome=(
@@ -1056,7 +1054,6 @@ GOLDEN = [
                     whose="game",
                     placed="clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
         ),
@@ -1075,29 +1072,17 @@ GOLDEN = [
                     whose="game",
                     placed="carried",
                     settled="open",
-                    read_by="as_written",
                 ),
             ),
         ),
         {},
     ),
+    # "Surveil 3 if you have no cards in hand. Then draw three cards." The
+    # draw is a new sentence: not under the surveil's condition.
     (
         "Plan the Heist",
         K("ability", 0, ("sub_ability", "effect")),
-        Terms(
-            role="instruction",
-            ability=K("ability", 0, ()),
-            conditions=(
-                Condition(
-                    asks="your_resources",
-                    leaf="QuantityCheck[HandSize]",
-                    whose="game",
-                    placed="first_clause",
-                    settled="open",
-                    read_by="default",
-                ),
-            ),
-        ),
+        Terms(role="instruction", ability=K("ability", 0, ())),
         {},
     ),
     (
@@ -1249,7 +1234,6 @@ GOLDEN = [
                     whose="game",
                     placed="restriction",
                     settled="open",
-                    read_by="neither",
                 ),
             ),
         ),
@@ -1287,7 +1271,6 @@ GOLDEN = [
                     whose="game",
                     placed="clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
             outcome=(
@@ -1327,7 +1310,6 @@ GOLDEN = [
                     whose="game",
                     placed="carried",
                     settled="open",
-                    read_by="as_written",
                 ),
             ),
         ),
@@ -1670,7 +1652,6 @@ GOLDEN = [
                     whose="game",
                     placed="intervening",
                     settled="always",
-                    read_by="both",
                 ),
             ),
         ),
@@ -1699,7 +1680,6 @@ GOLDEN = [
                     whose="game",
                     placed="scope",
                     settled="open",
-                    read_by="as_written",
                 ),
             ),
         ),
@@ -1838,7 +1818,6 @@ GOLDEN = [
                     whose="yours",
                     placed="clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
             outcome=(
@@ -1949,7 +1928,6 @@ GOLDEN = [
                     whose="game",
                     placed="granting",
                     settled="open",
-                    read_by="neither",
                 ),
             ),
         ),
@@ -1978,7 +1956,6 @@ GOLDEN = [
                     whose="game",
                     placed="unread",
                     settled="open",
-                    read_by="neither",
                 ),
             ),
         ),
@@ -1997,7 +1974,6 @@ GOLDEN = [
                     whose="game",
                     placed="replacement",
                     settled="open",
-                    read_by="both",
                 ),
             ),
         ),
@@ -2064,7 +2040,6 @@ GOLDEN = [
                     whose="game",
                     placed="intervening",
                     settled="always",
-                    read_by="both",
                 ),
             ),
         ),
@@ -2093,7 +2068,6 @@ GOLDEN = [
                     whose="game",
                     placed="first_clause",
                     settled="open",
-                    read_by="both",
                 ),
             ),
             choice=(Choice(kind="or_branch", chooser="you"),),
@@ -2294,6 +2268,69 @@ GOLDEN = [
         ),
         {},
     ),
+    # "Raid — If you attacked this turn, you may pay {U} rather than pay this
+    # spell's mana cost. / Counter target spell." The raid clause gates its
+    # own sentence, not the counter (ADR-0070's amendment "a condition is
+    # read where the text puts it").
+    (
+        "Admiral's Order",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(role="instruction", ability=K("ability", 0, ())),
+        {},
+    ),
+    # "Counter target instant spell if it's blue. / Draw a card at the
+    # beginning of the next turn's upkeep." "If it's blue" checks the
+    # countered spell only.
+    (
+        "Burnout",
+        K("ability", 0, ("sub_ability", "effect", "effect", "effect")),
+        Terms(role="instruction", ability=K("ability", 0, ())),
+        {},
+    ),
+    # "Put a +1/+1 counter on target creature you control if it's legendary.
+    # Then it fights target creature an opponent controls." The fight is
+    # not under "if it's legendary".
+    (
+        "Ancient Animus",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(role="instruction", ability=K("ability", 0, ())),
+        {},
+    ),
+    # "Sacrifice this enchantment, Reveal the creature type you chose: If
+    # target attacking creature token is the chosen type, put three +1/+1
+    # counters on it and it gains deathtouch until end of turn." One
+    # sentence: the deathtouch is under the condition too (the record departs
+    # from the as-written read's own-instruction exemption here: census flag
+    # L47).
+    (
+        "A Killer Among Us",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+            conditions=(
+                Condition(
+                    asks="target_or_event",
+                    leaf="TargetMatchesFilter",
+                    whose="game",
+                    placed="carried",
+                    settled="open",
+                ),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="the_card",
+                when="activation",
+                supply="measured",
+                count=1,
+                surface="mandatory",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
 ]
 
 
@@ -2324,11 +2361,7 @@ def test_the_golden_records_cover_every_field_and_shape():
                 f"written:{d.written}",
             }
         for c in terms.conditions:
-            seen |= {
-                f"placed:{c.placed}",
-                f"settled:{c.settled}",
-                f"read_by:{c.read_by}",
-            }
+            seen |= {f"placed:{c.placed}", f"settled:{c.settled}"}
         if terms.after is not None:
             seen |= {
                 f"relation:{terms.after.relation}",
@@ -2378,7 +2411,6 @@ def test_the_golden_records_cover_every_field_and_shape():
             )
         ),
         *(f"settled:{s}" for s in ("always", "open")),
-        *(f"read_by:{r}" for r in ("both", "as_written", "default", "neither")),
         *(f"relation:{r}" for r in ("did", "did_not", "when_did", "otherwise_of")),
         *(
             f"waits:{w}"
@@ -2474,6 +2506,10 @@ GOLDEN_CARDS = (
     "Faerie Mechanist",
     "Peace in Our Time",
     "Boros Strike-Captain",
+    "Admiral's Order",
+    "Burnout",
+    "Ancient Animus",
+    "A Killer Among Us",
 )
 
 
@@ -2532,5 +2568,9 @@ def test_golden_cards_are_in_the_snapshot():
         "Faerie Mechanist",
         "Peace in Our Time",
         "Boros Strike-Captain",
+        "Admiral's Order",
+        "Burnout",
+        "Ancient Animus",
+        "A Killer Among Us",
     ):
         assert trees_for(test_card(name))

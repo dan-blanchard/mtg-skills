@@ -20135,6 +20135,183 @@
     "type_line": "Legendary Creature — Human Pirate"
    }
   },
+  "Admiral's Order": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "scope": "Controller",
+          "type": "AttackedThisTurn"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "QuantityCheck"
+       },
+       "cost": null,
+       "description": "Raid — If you attacked this turn, you may pay {U} rather than pay this spell's mana cost.\nCounter target spell.",
+       "duration": null,
+       "effect": {
+        "cost": {
+         "cost": {
+          "generic": 0,
+          "shards": [
+           "Blue"
+          ],
+          "type": "Cost"
+         },
+         "type": "Mana"
+        },
+        "payer": {
+         "type": "Controller"
+        },
+        "type": "PayCost"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": true,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "target": {
+          "type": "StackSpell"
+         },
+         "type": "Counter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Blue",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "cost_wrong",
+      "source_printing_ids": [
+       "80dc0310-afd9-49b4-b58f-a0e91120c38c"
+      ]
+     },
+     "name": "Admiral's Order",
+     "non_ability_text": null,
+     "oracle_text": "Raid — If you attacked this turn, you may pay {U} rather than pay this spell's mana cost.\nCounter target spell.",
+     "power": null,
+     "printings": [
+      "PRIX",
+      "RIX"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "Raid abilities care only that you attacked with a creature. It doesn't matter how many creatures you attacked with or which player, planeswalker, or battle those creatures attacked."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "Raid abilities evaluate the entire turn to see if you attacked with a creature. That creature doesn't have to still be on the battlefield. Similarly, the player, planeswalker, or battle it attacked doesn't have to still be in the game or on the battlefield."
+      }
+     ],
+     "scryfall_oracle_id": "ae4fe5e0-408d-4398-84d7-a901b836df2a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [
+     "Raid"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{U}{U}",
+    "name": "Admiral's Order",
+    "oracle_id": "ae4fe5e0-408d-4398-84d7-a901b836df2a",
+    "oracle_text": "Raid — If you attacked this turn, you may pay {U} rather than pay this spell's mana cost.\nCounter target spell.",
+    "type_line": "Instant"
+   }
+  },
   "Adorable Kitten": {
    "phase_records": [
     {
@@ -68786,6 +68963,200 @@
     "power": "8",
     "toughness": "20",
     "type_line": "Creature — Turtle"
+   }
+  },
+  "Ancient Animus": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [
+          {
+           "type": "HasSupertype",
+           "value": "Legendary"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": []
+        },
+        "type": "TargetMatchesFilter",
+        "use_lki": false
+       },
+       "cost": null,
+       "description": "Put a +1/+1 counter on target creature you control if it's legendary. Then it fights target creature an opponent controls.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "counter_type": "P1P1",
+        "target": {
+         "controller": "You",
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "PutCounter"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "subject": {
+          "type": "ParentTarget"
+         },
+         "target": {
+          "controller": "Opponent",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         },
+         "type": "Fight"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "5ee76006-5272-400d-b6b2-e1548bca9dbf",
+       "b6a3b223-b232-4da3-9431-ccb4688d5941"
+      ]
+     },
+     "name": "Ancient Animus",
+     "non_ability_text": null,
+     "oracle_text": "Put a +1/+1 counter on target creature you control if it's legendary. Then it fights target creature an opponent controls. (Each deals damage equal to its power to the other.)",
+     "power": null,
+     "printings": [
+      "CMR",
+      "DOM"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2020-11-10",
+       "text": "If either target is an illegal target as Ancient Animus tries to resolve, neither creature will deal or be dealt damage."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "If the creature you control is an illegal target as Ancient Animus tries to resolve, you won't put a +1/+1 counter on it. If that creature is a legal target but the creature you don't control isn't, you'll still put the counter on the creature you control if it's legendary."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "The creature you control doesn't have to be legendary. It simply won't receive a +1/+1 counter before it fights if it isn't legendary."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "You can't cast Ancient Animus unless you choose both a creature you control and a creature you don't control as targets."
+      }
+     ],
+     "scryfall_oracle_id": "4c9a38f8-8fcb-45f9-8b70-e54298c7b485",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [
+     "Fight"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{G}",
+    "name": "Ancient Animus",
+    "oracle_id": "4c9a38f8-8fcb-45f9-8b70-e54298c7b485",
+    "oracle_text": "Put a +1/+1 counter on target creature you control if it's legendary. Then it fights target creature an opponent controls. (Each deals damage equal to its power to the other.)",
+    "type_line": "Instant"
    }
   },
   "Ancient Greenwarden": {
@@ -243888,6 +244259,199 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Artifact Creature — Elk"
+   }
+  },
+  "Burnout": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [
+          {
+           "color": "Blue",
+           "type": "HasColor"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": []
+        },
+        "type": "TargetMatchesFilter",
+        "use_lki": false
+       },
+       "cost": null,
+       "description": "Counter target instant spell if it's blue.\nDraw a card at the beginning of the next turn's upkeep.",
+       "duration": null,
+       "effect": {
+        "target": {
+         "filters": [
+          {
+           "type": "StackSpell"
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Instant"
+           ]
+          }
+         ],
+         "type": "And"
+        },
+        "type": "Counter"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "condition": {
+          "phase": "Upkeep",
+          "type": "AtNextPhase"
+         },
+         "effect": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "count": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "target": {
+            "type": "Controller"
+           },
+           "type": "Draw"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "type": "CreateDelayedTrigger",
+         "uses_tracked_set": false
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "5a8f5a18-e490-4010-ac1c-c74a5f2dcbda",
+       "8c8d78d3-6760-4a66-adbd-d8aa2544e057"
+      ]
+     },
+     "name": "Burnout",
+     "non_ability_text": null,
+     "oracle_text": "Counter target instant spell if it's blue.\nDraw a card at the beginning of the next turn's upkeep.",
+     "power": null,
+     "printings": [
+      "ALL",
+      "ME2"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2008-10-01",
+       "text": "You may target any instant spell with Burnout. If it’s blue at the time Burnout resolves, that spell will be countered and you’ll draw a card at the beginning of the next turn’s upkeep. If it’s not blue at the time Burnout resolves, that spell won’t be countered, but you’ll still draw a card at the beginning of the next turn’s upkeep."
+      }
+     ],
+     "scryfall_oracle_id": "90865918-2f9a-4ab6-a881-e86f61a527cc",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{R}",
+    "name": "Burnout",
+    "oracle_id": "90865918-2f9a-4ab6-a881-e86f61a527cc",
+    "oracle_text": "Counter target instant spell if it's blue.\nDraw a card at the beginning of the next turn's upkeep.",
+    "type_line": "Instant"
    }
   },
   "Burrenton Bombardier": {

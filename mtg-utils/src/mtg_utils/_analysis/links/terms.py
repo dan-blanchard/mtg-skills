@@ -142,11 +142,6 @@ Placed = Literal[
     "granting",
 ]
 Settled = Literal["always", "never", "open"]
-#: Which of the shared condition reads reaches the instruction: the per-card
-#: numbers' (``as_written``), the signal lanes' default, both, or neither (a
-#: first clause's check of its own instruction; a condition only the record
-#: carries).
-ReadBy = Literal["both", "as_written", "default", "neither"]
 Relation = Literal["did", "did_not", "when_did", "otherwise_of"]
 WaitsOn = Literal[
     "free_option",
@@ -221,7 +216,6 @@ class Condition:
     whose: Whose
     placed: Placed
     settled: Settled
-    read_by: ReadBy
 
 
 @dataclass(frozen=True)
@@ -1782,8 +1776,7 @@ class _Builder:
         grant = self.records.get(granted_by) if granted_by is not None else None
         if grant is not None:
             conditions.extend(
-                dataclasses.replace(c, placed="granting", read_by="neither")
-                for c in grant.conditions
+                dataclasses.replace(c, placed="granting") for c in grant.conditions
             )
             choices.extend(c for c in grant.choice if c.kind == "mode_as_entered")
         gives: list[TermsKey] = list(payments or ())
@@ -1856,7 +1849,7 @@ class _Builder:
         if is_trigger and _trigger_event(cond):
             placed = None  # the trigger's event, not an intervening "if"
         if placed is not None and r._present(cond) and not _is_not_terms(cond):  # noqa: SLF001
-            got, more = self._condition(root, root, cond, placed, "both")
+            got, more = self._condition(root, root, cond, placed)
             conditions.extend(got)
             unplaced.extend(more)
             if _is_mode_as_entered(cond):
@@ -1875,7 +1868,7 @@ class _Builder:
             if inner is None:
                 unplaced.append("an activation restriction with no condition")
                 continue
-            got, more = self._condition(root, root, inner, "restriction", "neither")
+            got, more = self._condition(root, root, inner, "restriction")
             conditions.extend(got)
             unplaced.extend(more)
         out = self.records[ctx.key] = Terms(
@@ -2085,9 +2078,7 @@ class _Builder:
         ):
             gives_up.extend(self.optional_cast)
         for mark in self.unread.get(id(node), ()):
-            conditions.append(
-                Condition("unread", mark, "game", "unread", "open", "neither")
-            )
+            conditions.append(Condition("unread", mark, "game", "unread", "open"))
         after = self._after(ctx, done) if done is not None else None
         if not self._own_option(root, decides, after):
             decides.extend(trigger_may)
@@ -2244,8 +2235,19 @@ class _Builder:
         wrapper: object,
         chain: r.GatingChain,
     ) -> tuple[list[Condition], list[str], list[Choice], list[object]]:
-        """Every condition that reaches ``node`` where the text puts it, each
-        with which shared reading reaches it."""
+        """Every condition that reaches ``node`` where the text puts it: the
+        clauses of its sentence (``reads.gating_wrappers``) and its ability's
+        first clause, each where the as-written condition read
+        (``reads.gating_reads``, ADR-0070's amendment "a condition is read
+        where the text puts it") reaches the instruction. A spell's or an
+        activated ability's first clause gates only its own sentence ("Raid —
+        If you attacked this turn, you may pay {U} rather than pay this
+        spell's mana cost. Counter target spell." — Admiral's Order) and not
+        where it checks only its own instruction ("Counter target instant
+        spell if it's blue. Draw a card …" — Burnout; "Put a +1/+1 counter on
+        target creature you control if it's legendary. Then it fights …" —
+        Ancient Animus). A zone fact on the ability's first clause is kept,
+        settled (the read drops it as no condition)."""
         root = ctx.root
         counted = self.counted
         written = {
@@ -2257,12 +2259,6 @@ class _Builder:
                 otherwise=True,
                 chosen_zones=counted["chosen_zones"],
                 met_scopes=counted["met_scopes"],
-            )
-        }
-        default = {
-            id(cond)
-            for _s, cond, _h in r._gating_reads(  # noqa: SLF001
-                root, node, as_written=False, otherwise=True
             )
         }
         head = getattr(root, "execute", None)
@@ -2287,23 +2283,16 @@ class _Builder:
                 continue
             seen.add(id(holder))
             cond = getattr(holder, "condition", MISSING)
-            if r._present(cond) and not _is_not_terms(cond):  # noqa: SLF001
-                ids = {id(cond)}
-                read_by: ReadBy = (
-                    "both"
-                    if ids & written and ids & default
-                    else "as_written"
-                    if ids & written
-                    else "default"
-                    if ids & default
-                    else "neither"
-                )
+            if (
+                r._present(cond)  # noqa: SLF001
+                and not _is_not_terms(cond)
+                and self._reaches(root, node, holder, placed, cond, written)
+            ):
                 got, more = self._condition(
                     root,
                     holder,
                     cond,
                     placed,
-                    read_by,
                     subject=node,
                     flipped=placed == "otherwise_of",
                 )
@@ -2327,10 +2316,48 @@ class _Builder:
                         "game",
                         "scope",
                         settled,
-                        "as_written" if id(scope) in written else "neither",
                     )
                 )
         return out, unplaced, choices, won
+
+    @staticmethod
+    def _reaches(
+        root: object,
+        node: object,
+        holder: object,
+        placed: Placed,
+        cond: object,
+        written: set[int],
+    ) -> bool:
+        """Whether a clause's condition reaches the instruction by the text:
+        its own clause's always; another clause's where the as-written read
+        (``written``) reaches it; a zone fact on the first clause, settled.
+
+        THE ONE PLACE the record's conditions depart from that read (census
+        flag L47): the condition of an ability's first clause carried to an
+        instruction of its own sentence reaches it, where the read takes a
+        kicker's or a bargain's rider, a test of the target or a clause
+        phase left unparsed for a check of the first instruction alone
+        (``reads.gating_reads``' own-instruction exemption): "If target
+        attacking creature token is the chosen type, put three +1/+1
+        counters on it and it gains deathtouch until end of turn" (A Killer
+        Among Us); "If this spell was bargained, look at the top four cards
+        …, then put up to two of them back …" (Rowan's Grim Search); "If you
+        control Equipment named …, create Kaldra …" (Helm of Kaldra). An
+        "instead" arm is not reached: it replaces the clause the condition
+        checks ("Destroy that creature if it has mana value 4 or less
+        instead if …" — Fatal Push; Anoint with Affliction)."""
+        if placed == "clause" or id(cond) in written:
+            return True
+        if placed == "first_clause":
+            return r.is_zone_fact(root, cond)
+        return (
+            placed == "carried"
+            and holder is root
+            and not any(
+                a.kind == "instead" for a in r.effect_arms(root).get(id(node), ())
+            )
+        )
 
     def _condition(
         self,
@@ -2338,7 +2365,6 @@ class _Builder:
         holder: object,
         cond: object,
         placed: Placed,
-        read_by: ReadBy,
         *,
         subject: object = None,
         flipped: bool = False,
@@ -2389,7 +2415,6 @@ class _Builder:
                     whose,
                     placed,
                     settled,
-                    read_by,
                 )
             )
         return out, unplaced
@@ -2582,7 +2607,6 @@ class _Builder:
                             "game",
                             placed,
                             "open",
-                            "neither",
                         )
                     )
         self.records[card_key(tree)] = Terms(
