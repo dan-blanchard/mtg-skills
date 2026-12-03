@@ -11710,7 +11710,8 @@ _EVERY_PLAYER_TAGS: frozenset[str] = frozenset({"All", *_EACH_ACTOR_TAGS})
 
 
 # player_scope actor tags that are NOT the ability's controller (an edict makes
-# someone ELSE sacrifice; the controller never does). CR 701.21a / 800.4a.
+# someone ELSE sacrifice; the controller never does). CR 701.21a: "A player can't
+# sacrifice ... something that's a permanent they don't control."
 # ``CHOSEN_PLAYER_SCOPE`` is a player the card picks out — the actor
 # ``effect_owner_player_scope`` reads off a vote's "each player who chose X" or a
 # villainous choice's "that player" (Damocles Base), an edict on whom lands on an
@@ -11755,7 +11756,7 @@ def _sac_actor_scope(
 
     b3 recall — two more forced-actor controllers, both gated on a TRIGGER origin
     (the adjudicated "trigger-wrapped true edict" the direct opp/each arm misses):
-    ``DefendingPlayer`` (Annihilator N — CR 702.85a, the defending player
+    ``DefendingPlayer`` (Annihilator N — CR 702.86a, the defending player
     sacrifices N permanents of their choice: Breaker of Creation, Artisan of
     Kozilek) → opponents; ``ParentTargetController`` ("that [dying creature]'s
     controller sacrifices …" — Burning Sands) → each, matching the live IR scope
