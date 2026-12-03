@@ -36,7 +36,6 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, cast
 
-from mtg_utils._analysis.lanes._shared import TARGETED_PLAYERS, sacrifice_actor
 from mtg_utils._analysis.links import supplies
 from mtg_utils._card_ir.crosswalk import reads as r
 from mtg_utils._card_ir.crosswalk.core import (
@@ -45,7 +44,13 @@ from mtg_utils._card_ir.crosswalk.core import (
     walk_effect_chain,
     watches_your_casts,
 )
-from mtg_utils._card_ir.crosswalk.reads import MISSING, TypedMirrorNode, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    MISSING,
+    TARGETED_PLAYERS,
+    TypedMirrorNode,
+    sacrifice_actor,
+    tag_of,
+)
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
@@ -151,12 +156,16 @@ Placed = Literal[
 ]
 Settled = Literal["always", "never", "open"]
 Relation = Literal["did", "did_not", "when_did", "otherwise_of"]
+#: What an "if you do" waits on (:class:`After`): an option (``free_option``:
+#: nothing of yours given up is recorded for it; ``payment`` / ``action``: a
+#: "pay" instruction or an action of yours that gives something up), a
+#: mandatory instruction, an option under a condition of its own, or none
+#: found. Whose option it is is :attr:`After.decider`.
 WaitsOn = Literal[
     "free_option",
     "payment",
     "action",
     "mandatory",
-    "another_option",
     "conditional_option",
     "unknown",
 ]
@@ -230,17 +239,23 @@ class Condition:
 @dataclass(frozen=True)
 class After:
     """What an "if you do" / "if you don't" / "when you do" waits on: the
-    instruction it asks about (``on``, ``None`` when the chain names none) and
-    what that instruction is (a free option of yours; a payment of ``what``
-    from ``supply``, by a "pay" instruction or by an action that gives it up;
-    a mandatory instruction; another player's option; an option under a
-    condition of its own)."""
+    instruction it asks about (``on``, ``None`` when the chain names none),
+    what that instruction is (an option; a payment of ``what`` from
+    ``supply``, by a "pay" instruction or by an action that gives it up; a
+    mandatory instruction; an option under a condition of its own) and who
+    decides the option (``decider``, :class:`Decider`'s ``who``: ``you``;
+    ``another``; ``each_player`` — "that player may draw" on each player's
+    turn, you on yours (Peace in Our Time); ``chosen_player``, ``any_player``
+    …; ``None`` for no option: a mandatory instruction, an option under a
+    condition of its own, none found). Only an option of yours gives up
+    something of yours (``what`` and ``supply``)."""
 
     on: TermsKey | None
     relation: Relation
     waits_on: WaitsOn
     what: tuple[str, ...]
     supply: tuple[str, ...]
+    decider: Who | None = None
 
 
 @dataclass(frozen=True)
@@ -1099,7 +1114,7 @@ UNSIDED_PLAYERS: Mapping[str, str] = {
     "EventTargetController": "the controller of the event's target: either",
     "TriggeringSpellController": "the controller of the triggering spell: either",
 }
-#: Who sacrifices (``lanes._shared.sacrifice_actor``'s rules read) -> who.
+#: Who sacrifices (``reads.sacrifice_actor``'s rules read) -> who.
 _SACRIFICER_WHO: Mapping[str | None, Who] = {
     None: "you",
     "opponents": "another",
@@ -1499,18 +1514,6 @@ def _count(leaf: object) -> int | None:
 
 
 # ── whose option an "if you do" waits on ──────────────────────────────────────
-
-#: What an :class:`After` says of whose option it waits on, by ``waits_on``:
-#: the controller's (a free option, a payment, an action of yours), another
-#: player's, or none (a mandatory instruction). An option under a condition
-#: of its own and an unknown referent say neither.
-AFTER_DECIDER: Mapping[str, Literal["you", "another", "none"]] = {
-    "free_option": "you",
-    "payment": "you",
-    "action": "you",
-    "another_option": "another",
-    "mandatory": "none",
-}
 
 
 def option_deciders(record: Terms | None) -> frozenset[Who]:
@@ -2259,7 +2262,7 @@ class _Builder:
           "unless its controller pays 2 life" — Giant Albatross; Craig
           Boone, Novac Guard);
         * a sacrifice of a permanent the filter says another player controls
-          where ``lanes._shared.sacrifice_actor`` keeps a spell's or an
+          where ``reads.sacrifice_actor`` keeps a spell's or an
           activated ability's "that permanent's controller may sacrifice a
           land" as yours for the edict lanes (Chain of Vapor; CR 701.21a: "A
           player can't sacrifice … a permanent they don't control")."""
@@ -2745,18 +2748,16 @@ class _Builder:
         start = self._chain_root(root, wrapper)
         option = r.choice_before(start, wrapper)
         waits: WaitsOn = "free_option"
+        decider: Who | None = "you"
         if option is None:
-            option, waits = self._referent(start, wrapper)
+            option, waits, decider = self._referent(start, wrapper)
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
         if (
             okey is not None
             and option is not None
-            and waits
-            in (
-                "free_option",
-                "mandatory",
-            )
+            and decider in ("you", None)
+            and waits in ("free_option", "mandatory")
         ):
             owner = r.find_owner_wrapper(root, option)
             pkey = self._resolving_payment(okey, option, owner, root)
@@ -2767,47 +2768,57 @@ class _Builder:
             waits = "payment" if tag_of(option) == "PayCost" else "action"
         if (
             relation == "did_not"
+            and decider == "you"
             and waits in ("free_option", "action")
             and not r.free_decline(root, wrapper)
         ):
             # an option another player has on their own turns ("that player
             # may sacrifice a creature. If that player doesn't" on each
-            # player's upkeep — Pillar Tombs of Aku): ``reads.free_decline``
-            waits = "another_option"
+            # player's upkeep — Pillar Tombs of Aku): ``reads.free_decline``;
+            # whose exactly is the option's own record (:meth:`_settle_afters`)
+            waits, decider = "free_option", "another"
             payment = None
         what = (payment.what,) if payment is not None else ()
         supply = (payment.supply,) if payment is not None else ()
-        return After(okey, relation, waits, what, supply)
+        return After(okey, relation, waits, what, supply, decider)
 
     def _settle_afters(self) -> None:
-        """Each "if you do" / "if you don't" / "when you do" says whose option
-        it waits on as the option's own record does (:func:`option_deciders`,
-        :data:`AFTER_DECIDER`), once every record is built: another player's
-        ("Then that player or that permanent's controller may pay {R}{R}. If
-        the player does, …" — Chain Lightning; "they may pay {1}. If the
-        player does" — Horn of Plenty; Peace in Our Time's "that player may
-        draw", you only on your own turn) waits on ``another_option`` and
-        names nothing of yours given up; yours ("you may have that player gain
-        control of Slicer … If you don't" — Slicer, Hired Muscle; a "you may
-        have ~ enter as a copy … When you do" — Superior Spider-Man) waits on
-        a free option, a payment or an action of yours. An "up to" is no
-        option of this test (the backlog's "up to" puts)."""
+        """Each "if you do" / "if you don't" / "when you do" carries the
+        decider of the option it waits on as the option's own record names it
+        (:func:`option_deciders`), once every record is built. An option not
+        yours alone is an option (``free_option``) naming nothing of yours
+        given up, its decider the option's: another player's ("they may pay
+        {1}. If the player does" on each opponent's turn — Jace, Multiverse
+        Architect), each player's on their own turn (Peace in Our Time's
+        "that player may draw", you on yours; "that attacking player may
+        discard a card. If the player does" — Curse of Chaos), a player the
+        controller picks, any player's; more than one player's
+        ``either_player``. Yours ("you may have that player gain control of
+        Slicer … If you don't" — Slicer, Hired Muscle; a "you may have ~
+        enter as a copy … When you do" — Superior Spider-Man) waits on a free
+        option, a payment or an action of yours. A mandatory instruction and
+        an option under a condition of its own have no decider. An "up to"
+        is no option of this read (the backlog's "up to" puts)."""
         for key, rec in list(self.records.items()):
             after = rec.after
-            if after is None or after.on is None:
+            if (
+                after is None
+                or after.on is None
+                or after.waits_on in ("conditional_option", "unknown")
+            ):
                 continue
-            claim = AFTER_DECIDER.get(after.waits_on)
             whos = option_deciders(self.records.get(after.on))
-            if claim is None or not whos:
+            if not whos:
                 continue
             if whos != {"you"}:
-                if claim == "another":
+                who: Who = next(iter(whos)) if len(whos) == 1 else "either_player"
+                if after.decider == who:
                     continue
                 settled = dataclasses.replace(
-                    after, waits_on="another_option", what=(), supply=()
+                    after, waits_on="free_option", what=(), supply=(), decider=who
                 )
             else:
-                if claim == "you":
+                if after.decider == "you":
                     continue
                 settled = self._yours(after)
             self.records[key] = dataclasses.replace(rec, after=settled)
@@ -2838,6 +2849,7 @@ class _Builder:
             waits_on=waits,
             what=(payment.what,) if payment is not None else (),
             supply=(payment.supply,) if payment is not None else (),
+            decider="you",
         )
 
     @staticmethod
@@ -2867,28 +2879,32 @@ class _Builder:
         return head
 
     @staticmethod
-    def _referent(root: object, owner: object) -> tuple[object | None, WaitsOn]:
+    def _referent(
+        root: object, owner: object
+    ) -> tuple[object | None, WaitsOn, Who | None]:
         """The instruction an "if you do" that asks about no free option of
-        yours refers to, and what it is: the last optional instruction before
-        it in the clause chain (another player's, or under a condition of its
-        own), else the instruction before it (mandatory)."""
+        yours refers to, what it is and who decides it: the last optional
+        instruction before it in the clause chain (another player's option,
+        its decider settled by its own record, :meth:`_settle_afters`; or
+        under a condition of its own, no decider), else the instruction
+        before it (mandatory, none)."""
         chain: list[TypedMirrorNode] = []
         w = getattr(root, "execute", None) or root
         while isinstance(w, TypedMirrorNode) and w is not owner:
             chain.append(w)
             w = getattr(w, "sub_ability", None)
         if w is not owner or not chain:
-            return None, "unknown"
+            return None, "unknown", None
         for before in reversed(chain):
             cond = getattr(before, "condition", MISSING)
             if getattr(before, "optional", None) is not True:
                 if r.present(cond) and _done_part(cond) is None:
-                    return getattr(before, "effect", None), "conditional_option"
+                    return getattr(before, "effect", None), "conditional_option", None
                 continue
             if r.present(cond):
-                return getattr(before, "effect", None), "conditional_option"
-            return getattr(before, "effect", None), "another_option"
-        return getattr(chain[-1], "effect", None), "mandatory"
+                return getattr(before, "effect", None), "conditional_option", None
+            return getattr(before, "effect", None), "free_option", "another"
+        return getattr(chain[-1], "effect", None), "mandatory", None
 
     def _outcomes(self, root: object, node: object) -> Iterator[Outcome]:
         """The exclusive outcomes the shared walk puts ``node`` in

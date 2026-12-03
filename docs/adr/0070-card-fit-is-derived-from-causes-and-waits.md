@@ -3396,7 +3396,7 @@ record. After the fix round:
 - **Shared reads, no cycle.** The builder calls the shared reads, made public where it needed a
   private one (the old names kept: `reads.present`, `gating_reads`, `choice_before`,
   `owner_index`, `instead_kind`, `DONE_CONDITIONS` and others; `core.watches_your_casts`;
-  `lanes._shared.sacrifice_actor`), and imports no link module it will be read by: the count-once
+  `sacrifice_actor`, since slice 2 in `reads`), and imports no link module it will be read by: the count-once
   whitelist's cost reads and supplies moved unchanged from `links.deaths` to `links.supplies`,
   which both import (`deaths` keeps every old name). No link fact, number or lane moves (the
   whole-pool identity).
@@ -3458,6 +3458,28 @@ none loose; 5 under no flag, each a link read the corrected record now shows: ca
 through `reads.choice_before`, which reads the offer by `player_scope` and `optional_for` only:
 Curse of Chaos, Gix, Yawgmoth Praetor, Unifying Theory), and none after a mode's own option (the
 same read walks the chain from the ability's `execute` only: Lord Skitter's Butcher, twice).
+
+### The record, slice 2, part 1 (2026-12-03): an arm carries its option's decider
+
+The third verification's first item. An `After` now says who decides the option it waits on
+(`After.decider`, `Decider.who`'s vocabulary), not "yours" or "another player's":
+`waits_on` says only what the instruction is (an option, a payment, an action, a mandatory
+instruction, an option under a condition of its own; "another_option" is gone), and an option
+not yours alone names nothing of yours given up. On the Commander-legal pool (1,877 arms;
+`~/mtg/tuner-work/cause-graph/impact/terms-2/afters-part1.txt`): 1,401 wait on an option of
+yours, 45 on another player's, and 47 whose decider may be you or another now say so: 21 each
+player's on their own turn (Curse of Chaos, Gix, Yawgmoth Praetor, Unifying Theory, Peace in Our
+Time, Horn of Plenty, Pillar Tombs of Aku), 13 any player's (Argothian Wurm, Browbeat), 7 a
+chosen player's (Apathy, Dance of the Dead), 6 the controller of what the ability names (Chain
+Lightning). Golden records pin Curse of Chaos, Gix, Unifying Theory and Peace in Our Time. The
+departure census (`impact/terms-2/census-part1/`, the same comparison as fix round 2 with the
+derivation reading the decider: an option is the controller's own only where its decider is
+you) files the five differences fix round 2 left under no flag: L53, card draw reads an "if you
+do" on an option that may be yours as your own (Curse of Chaos, Gix, Unifying Theory); L54, card
+draw's read never reaches a mode's clause chain (Lord Skitter's Butcher, twice). 1,895
+differences, none under no flag. Who sacrifices (CR 701.21a, `sacrifice_actor` and the
+`TARGETED_PLAYERS` it returns) moved from `lanes._shared` to `_card_ir/crosswalk/reads.py`,
+re-exported from the lanes module, so the record imports no lane module.
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

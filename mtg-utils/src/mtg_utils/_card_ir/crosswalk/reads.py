@@ -11709,6 +11709,248 @@ _OPPONENT_SLOT_TAGS: frozenset[str] = frozenset(
 _EVERY_PLAYER_TAGS: frozenset[str] = frozenset({"All", *_EACH_ACTOR_TAGS})
 
 
+# player_scope actor tags that are NOT the ability's controller (an edict makes
+# someone ELSE sacrifice; the controller never does). CR 701.21a / 800.4a.
+# ``CHOSEN_PLAYER_SCOPE`` is a player the card picks out — the actor
+# ``effect_owner_player_scope`` reads off a vote's "each player who chose X" or a
+# villainous choice's "that player" (Damocles Base), an edict on whom lands on an
+# opponent like a "target player sacrifices" filter. (Friend-or-foe's foes read
+# ``Opponent``, its friends you.)
+_EDICT_ACTORS: frozenset[str] = frozenset(
+    {
+        *OPPONENT_ACTOR_TAGS,
+        "All",
+        "EachPlayer",
+        "Each",
+        CHOSEN_PLAYER_SCOPE,
+        YOU_AND_OPPONENT_SCOPE,
+    }
+)
+
+
+def _edict_scope(owner_tag: str | None) -> str:
+    """An edict actor tag → lane scope (CR 701.21a). An opponent actor → opponents; a
+    symmetric each-player actor → each (mirrors ``_ir_scope`` opp/each); a player
+    the card picks out → opponents, like a ``TargetPlayer`` controller."""
+    if owner_tag in OPPONENT_ACTOR_TAGS or owner_tag in (
+        CHOSEN_PLAYER_SCOPE,
+        YOU_AND_OPPONENT_SCOPE,  # "You and that player each sacrifice"
+    ):
+        return "opponents"
+    return "each"
+
+
+def _sac_actor_scope(
+    node: TypedMirrorNode, unit: AbilityUnit | None = None, *, rules: bool = False
+) -> str | None:
+    """The edict scope of a ``Sacrifice`` effect from its sacrificed filter's
+    CONTROLLER (CR 701.21a — a player only sacrifices a permanent THEY control, so the
+    controller IS the forced actor). An opponent / target-player controller →
+    opponents; an each/all-player controller → each; a ``ScopedPlayer`` ("that player
+    sacrifices") resolves by the trigger's turn constraint
+    (:func:`scoped_player_scope`) so a symmetric each-player upkeep edict (Braids,
+    Smokestack) scopes /each, not /opponents; a ``You`` controller (a you-sac outlet —
+    Mycoloth) or none (an unscoped/bare-self sac) → ``None`` (not an edict via this
+    arm).
+
+    b3 recall — two more forced-actor controllers, both gated on a TRIGGER origin
+    (the adjudicated "trigger-wrapped true edict" the direct opp/each arm misses):
+    ``DefendingPlayer`` (Annihilator N — CR 702.85a, the defending player
+    sacrifices N permanents of their choice: Breaker of Creation, Artisan of
+    Kozilek) → opponents; ``ParentTargetController`` ("that [dying creature]'s
+    controller sacrifices …" — Burning Sands) → each, matching the live IR scope
+    (symmetric across whoever's permanent left). The trigger gate excludes an
+    activated/spell OPTIONAL "may sacrifice a land" downside (Chain of Vapor —
+    ParentTargetController, an optional bounce rider, not an edict)."""
+    ctrl = filter_controller(effect_filter(node))
+    if ctrl == "ScopedPlayer":
+        # a villainous choice's "They sacrifice …" names the facing player
+        # (Damocles Base; Midnight Crusader Shuttle's defending player).
+        facing = effect_facing_player(getattr(unit, "node", None), node)
+        if facing is not None:
+            return _edict_scope(facing)
+        if rules:
+            if unit is None or unit.origin != "trigger":
+                return _targeted_players(unit)
+            if trigger_scope(unit.node) == "opponents":
+                # "Whenever an opponent searches their library, that player
+                # sacrifices …" (Ob Nixilis, Unshackled)
+                return "opponents"
+        return scoped_player_scope(unit)
+    # phase v0.86.0: "target opponent" is its own ``TargetOpponent`` tag (283 → 285
+    # TargetPlayer, 38 → 83 TargetOpponent across the card-data) — the same forced
+    # actor as before, one tag narrower.
+    if rules and ctrl == "TargetPlayer":
+        return TARGETED_PLAYERS  # a target player can be you
+    if ctrl in (
+        "Opponent",
+        "Opponents",
+        "EachOpponent",
+        "TargetPlayer",
+        "TargetOpponent",
+        # "that player … then sacrifices" after an effect aimed at them (Nicol
+        # Bolas, Planeswalker's "that player … discards seven cards, then
+        # sacrifices seven permanents"): phase v0.131.0 names the player on
+        # the sacrificed filter.
+        "DeclaredPlayer",
+    ):
+        return "opponents"
+    if ctrl == "ChosenPlayer":
+        # "Choose an opponent. That player sacrifices a creature of their
+        # choice" (Myrkul's Edict's d20 row, the one Commander-legal card that
+        # names a chosen player on a sacrificed filter, phase v0.133.0): the
+        # chosen opponent's own creature (CR 701.21a). A card that let you
+        # choose any player would need the choice's own filter read here.
+        return "opponents"
+    if ctrl in ("All", "EachPlayer", "Each"):
+        return "each"
+    if unit is not None and getattr(unit, "origin", None) == "trigger":
+        if ctrl == "DefendingPlayer":
+            return "opponents"
+        if ctrl in ("ParentTargetController", "EventTargetController"):
+            return "each"
+    elif unit is not None and ctrl == "ParentTargetController":
+        # A spell's or ability's "its controller sacrifices" — the controller of
+        # what it acted on (Feast of Worms' destroyed land, Liliana of the Veil's
+        # piles) — unless they MAY (Chain of Vapor's bounce rider). A "for each
+        # creature, its controller" loop is every player (Fade Away's ruling:
+        # "each player counts up the number of creatures they control").
+        if effect_owner_optional(unit.node, node):
+            return None
+        loops = getattr(unit.node, "repeat_for", MISSING) not in (MISSING, None)
+        if loops:
+            return "each"
+        # the controller of what it acted on, who can be you (Liliana of the
+        # Veil's "Separate all permanents target player controls")
+        return TARGETED_PLAYERS if rules else "opponents"
+    return None
+
+
+#: :func:`sacrificing_side`'s actor for a player the ability targets or picks
+#: who can be you: "target player sacrifices", "any number of target players
+#: each … sacrifice", the controller of a permanent the ability targeted.
+TARGETED_PLAYERS = "targeted"
+
+
+def _targeted_players(unit: AbilityUnit | None) -> str:
+    """Who a spell's or activated ability's "that player" is: the players it
+    targets. Only opponents when every player head it chooses is an opponent
+    ("Any number of target opponents each sacrifice …" — Will of the Abzan),
+    else :data:`TARGETED_PLAYERS` ("Any number of target players each lose 2
+    life and sacrifice …" — Priest of Forgotten Gods)."""
+    chosen = {
+        filter_controller(getattr(c.node, "target", None), unit)
+        for c in (unit.effects if unit is not None else ())
+        if tag_of(c.node) == "TargetOnly"
+    }
+    return "opponents" if chosen == {"Opponent"} else TARGETED_PLAYERS
+
+
+def sacrifice_actor(
+    unit: AbilityUnit, node: TypedMirrorNode, *, rules: bool
+) -> str | None:
+    """:func:`sacrifice_actor_scope`'s read; ``rules`` makes it
+    :func:`sacrificing_side`'s (``"opponents"``, ``"each"``,
+    :data:`TARGETED_PLAYERS` or ``None``)."""
+    from mtg_utils._card_ir.recovery import IMPERATIVE, done_by_another, recovered_on
+
+    # A sacrifice phase parks, recovered by the seam, is another player's when its
+    # clause names them ("Each opponent who lost life this turn sacrifices a
+    # creature …" — Papalymo Totolymo); any other reads as below.
+    recovered = recovered_on(unit, node) if tag_of(node) == "Unimplemented" else None
+    if recovered is not None and recovered.concept == "sacrifice":
+        if done_by_another(recovered):
+            return "opponents"
+        # "each player sacrifices X creatures" (Gluttonous Hellkite's cast
+        # trigger, parked whole as ``enters_with_clause``) — every player.
+        if recovered.scope == "each" and IMPERATIVE not in recovered.reading:
+            return "each"
+    if not rules and _punisher_choice(unit, node):
+        return None
+    looped = _looped_object_controller(unit, node)
+    if looped is not None:
+        return looped
+    if rules and effect_owner_voted_for(unit.node, node):
+        return "each"
+    owner = effect_owner_player_scope(getattr(unit, "node", None), node)
+    if rules:
+        offered = effect_offered_to(unit.node, node)
+        if offered == ANY_PLAYER_SCOPE or owner == YOU_AND_OPPONENT_SCOPE:
+            # any player may, you among them; you and that player both
+            return "each"
+        if offered is not None:
+            return "opponents"  # "any opponent may sacrifice …"
+    if owner in _EDICT_ACTORS:
+        return _edict_scope(owner)
+    if owner == "ControlsCount":
+        # "each player who controls the most lands sacrifices two lands" (Tectonic
+        # Hellion's ruling: "If everyone controls the same number of lands,
+        # everyone sacrifices two lands") — you can be among them.
+        return "each"
+    return _sac_actor_scope(node, unit, rules=rules)
+
+
+#: The old name, kept (:func:`sacrifice_actor`).
+_sacrifice_actor = sacrifice_actor
+
+
+def punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether a ``Sacrifice`` is the sacrificing player's choice with a
+    penalty for declining (:func:`_punisher_choice`): a loss that player may
+    decline."""
+    return _punisher_choice(unit, node)
+
+
+def _punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether a ``Sacrifice`` is the sacrificing player's choice with a
+    penalty for declining — an optional sacrifice whose next step fires only
+    when it was not performed: Braids, Arisen Nightmare's "each opponent may
+    sacrifice a permanent … For each opponent who doesn't, that player loses
+    2 life and you draw a card". The player picks the cheaper branch, so it
+    forces nothing: no edict (Blood Rites, 2026-11-02). "You may have each
+    opponent sacrifice" has no such branch and stays one."""
+    for wrapper in iter_typed_nodes(getattr(unit, "node", None)):
+        if getattr(wrapper, "effect", None) is not node:
+            continue
+        if getattr(wrapper, "optional", False) is not True:
+            return False
+        nxt = getattr(wrapper, "sub_ability", None)
+        cond = getattr(nxt, "condition", None)
+        return (
+            tag_of(cond) == "Not"
+            and tag_of(getattr(cond, "condition", None)) == "EffectOutcome"
+            and getattr(getattr(cond, "condition", None), "signal", None)
+            == "OptionalEffectPerformed"
+        )
+    return False
+
+
+def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str | None:
+    """The actor of a ``Sacrifice`` of "it" an ability repeats over each object
+    of a population — "For each creature, its controller sacrifices it unless
+    they pay X life" (Killing Wave: ``repeat_for`` an ``ObjectCount`` of
+    creatures, the sacrifice's ``ParentTarget`` the object in hand). Each
+    object's controller sacrifices it (CR 701.21a: a player sacrifices only a
+    permanent they control), so the population's controller is the actor: any
+    player's → ``"each"``, an opponent's → ``"opponents"``; yours, or no such
+    loop → ``None``."""
+    if tag_of(getattr(node, "target", None)) != "ParentTarget":
+        return None
+    root = getattr(unit, "node", None)
+    if getattr(root, "effect", None) is not node:
+        return None
+    repeat = getattr(root, "repeat_for", MISSING)
+    qty = getattr(repeat, "qty", None) if isinstance(repeat, TypedMirrorNode) else None
+    if tag_of(qty) != "ObjectCount":
+        return None
+    ctrl = filter_controller(getattr(qty, "filter", None))
+    if ctrl is None or ctrl in ("All", "EachPlayer", "Each"):
+        return "each"
+    if ctrl in OPPONENT_ACTOR_TAGS:
+        return "opponents"
+    return None
+
+
 def _slot_tag(slot: object) -> str | None:
     """A player slot's tag; a typeless ``Typed`` filter ("target opponent")
     reads as the player its controller names."""

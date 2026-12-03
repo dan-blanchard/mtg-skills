@@ -862,6 +862,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("plain_creature",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {
@@ -888,6 +889,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("plain_creature",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {
@@ -914,6 +916,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("land",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {
@@ -940,6 +943,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("named_sacrifice",),
                 supply=("unmeasured",),
+                decider="you",
             ),
         ),
         {
@@ -966,6 +970,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("named_sacrifice",),
                 supply=("unmeasured",),
+                decider="you",
             ),
         ),
         {
@@ -992,6 +997,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("own_counters",),
                 supply=("measured",),
+                decider="you",
             ),
             outcome=(
                 Outcome(
@@ -1034,6 +1040,7 @@ GOLDEN = [
                 waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="you",
             ),
             outcome=(
                 Outcome(
@@ -1147,9 +1154,10 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did_not",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="another",
             ),
             outcome=(
                 Outcome(
@@ -1378,9 +1386,10 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did_not",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="each_player",
             ),
             outcome=(
                 Outcome(
@@ -1413,6 +1422,7 @@ GOLDEN = [
                 waits_on="payment",
                 what=("mana",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {},
@@ -1469,6 +1479,7 @@ GOLDEN = [
                 waits_on="action",
                 what=("plain_creature",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {
@@ -1675,9 +1686,10 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did_not",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="another",
             ),
             outcome=(
                 Outcome(
@@ -1707,9 +1719,10 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="any_player",
             ),
         ),
         {},
@@ -1723,9 +1736,10 @@ GOLDEN = [
             after=After(
                 on=K("ability", 0, ("effect",)),
                 relation="did_not",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="any_player",
             ),
             outcome=(
                 Outcome(
@@ -2059,6 +2073,7 @@ GOLDEN = [
                 waits_on="payment",
                 what=("mana",),
                 supply=("measured",),
+                decider="you",
             ),
         ),
         {},
@@ -2602,9 +2617,10 @@ GOLDEN = [
             after=After(
                 on=K("ability", 0, ("sub_ability", "effect")),
                 relation="did",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="target_controller",
             ),
         ),
         {},
@@ -2641,9 +2657,104 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="another_option",
+                waits_on="free_option",
                 what=(),
                 supply=(),
+                decider="each_player",
+            ),
+        ),
+        {},
+    ),
+    # An "if you do" carries the decider of the option it waits on, who may be
+    # you or another player. "Whenever a player attacks enchanted player with
+    # one or more creatures, that attacking player may discard a card. If the
+    # player does, they draw a card." (Curse of Chaos): the attacking player's
+    # option, each player's on their own attack (you when you attack). The
+    # discard is a payment of the record (the option's action); the arm names
+    # nothing of yours given up, the option not being yours alone.
+    (
+        "Curse of Chaos",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="free_option",
+                what=(),
+                supply=(),
+                decider="each_player",
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="discard",
+                when="resolution",
+                supply="unmeasured",
+                count=1,
+                surface="optional",
+                leaf="Discard",
+                pool="",
+            )
+        },
+    ),
+    # "Whenever a creature deals combat damage to one of your opponents, its
+    # controller may pay 1 life. If they do, they draw a card." (Gix, Yawgmoth
+    # Praetor): the creature's controller's option, whoever that is.
+    (
+        "Gix, Yawgmoth Praetor",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="free_option",
+                what=(),
+                supply=(),
+                decider="each_player",
+            ),
+        ),
+        {},
+    ),
+    # "Whenever a player casts a spell, that player may pay {2}. If the player
+    # does, they draw a card." (Unifying Theory): the casting player's.
+    (
+        "Unifying Theory",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="free_option",
+                what=(),
+                supply=(),
+                decider="each_player",
+            ),
+        ),
+        {},
+    ),
+    # "At the beginning of combat on each player's turn, that player may draw a
+    # card. If they do, they can't attack this turn and you put a peace counter
+    # on this enchantment." (Peace in Our Time): each player's option on their
+    # own turn, yours on yours.
+    (
+        "Peace in Our Time",
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="free_option",
+                what=(),
+                supply=(),
+                decider="each_player",
             ),
         ),
         {},
@@ -2865,18 +2976,6 @@ def test_golden_record(name, key, terms, payments):
     assert {_faceless(k): tt.payments[k] for k in referred} == payments
 
 
-#: What an "if you do" says of whose option it waits on, by ``waits_on`` (the
-#: record's vocabulary, :class:`After`): yours, another player's, or no
-#: option; an option under a condition of its own says neither.
-_AFTER_CLAIMS = {
-    "free_option": "you",
-    "payment": "you",
-    "action": "you",
-    "another_option": "another",
-    "mandatory": "none",
-}
-
-
 def _option_whos(record: Terms) -> set[str]:
     """The players of an instruction's taken "may" (an effect's "up to"
     apart: its "if you don't" arms are the backlog's)."""
@@ -2891,9 +2990,10 @@ def test_no_record_contradicts_its_own_option():
     """On every testkit card: an "if you do" / "if you don't" / "when you
     do" points at an instruction that has a record (or, where no clause chain
     reaches one, says so in ``unplaced``), and says whose option it waits on
-    as that instruction's own deciders do: yours only where the option is
-    yours, another player's only where it is not yours, a mandatory
-    instruction only where it has no option. A trigger's own "may" is the
+    as that instruction's own deciders do (``After.decider``): yours only
+    where the option is yours, the option's own player where it is not yours
+    alone (naming nothing of yours given up), none for a mandatory
+    instruction with no option. A trigger's own "may" is the
     same player's as the "may" its first clause writes for it."""
     wrong: list[str] = []
     afters = 0
@@ -2922,13 +3022,41 @@ def test_no_record_contradicts_its_own_option():
             if after.on not in tt:
                 wrong.append(f"{tree.name} {key.path}: points at no record")
                 continue
-            claim = _AFTER_CLAIMS.get(after.waits_on)
             whos = _option_whos(tt[after.on])
-            option = "none" if not whos else "you" if whos == {"you"} else "another"
-            if claim is not None and claim != option:
-                wrong.append(f"{tree.name} {key.path}: {after.waits_on} on {whos}")
+            if after.waits_on in ("conditional_option", "unknown"):
+                continue
+            if not whos:
+                expected = after.decider if after.waits_on != "mandatory" else None
+            elif whos == {"you"}:
+                expected = "you"
+            else:
+                expected = next(iter(whos)) if len(whos) == 1 else "either_player"
+            if after.decider != expected or (
+                after.decider not in (None, "you") and (after.what or after.supply)
+            ):
+                wrong.append(f"{tree.name} {key.path}: {after.decider} on {whos}")
     assert afters > 500
     assert not wrong, wrong[:40]
+
+
+def test_an_arm_carries_the_decider_of_its_option():
+    """An "if you do" says who decides the option it waits on, not only
+    yours or another's: where that player may be you or another ("that
+    player", "its controller" on each player's turn), the arm carries that
+    decider (each player's, you on yours) and names nothing of yours given
+    up, and a reader can tell it from another player's option alone."""
+    for name in (
+        "Curse of Chaos",
+        "Gix, Yawgmoth Praetor",
+        "Unifying Theory",
+        "Peace in Our Time",
+    ):
+        tree = trees_for(test_card(name))[0]
+        afters = [r.after for r in tm.terms(tree).values() if r.after is not None]
+        assert afters, name
+        assert {(a.decider, a.waits_on, a.what) for a in afters} == {
+            ("each_player", "free_option", ())
+        }, name
 
 
 def test_the_golden_records_cover_every_field_and_shape():
@@ -2951,6 +3079,7 @@ def test_the_golden_records_cover_every_field_and_shape():
             seen |= {
                 f"relation:{terms.after.relation}",
                 f"waits:{terms.after.waits_on}",
+                f"decider:{terms.after.decider}",
             }
         for o in terms.outcome:
             seen.add(f"outcome:{o.kind}")
@@ -2997,9 +3126,16 @@ def test_the_golden_records_cover_every_field_and_shape():
         ),
         *(f"settled:{s}" for s in ("always", "open")),
         *(f"relation:{r}" for r in ("did", "did_not", "when_did", "otherwise_of")),
+        *(f"waits:{w}" for w in ("free_option", "payment", "action", "mandatory")),
         *(
-            f"waits:{w}"
-            for w in ("free_option", "payment", "action", "mandatory", "another_option")
+            f"decider:{w}"
+            for w in (
+                "you",
+                "each_player",
+                "any_player",
+                "target_controller",
+                None,
+            )
         ),
         *(
             f"outcome:{k}"
