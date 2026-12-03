@@ -66,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     is_self_enters_trigger,
     is_self_leaves_trigger,
+    is_zone_fact,
     iter_cost_leaves,
     iter_nested_granted_bodies,
     iter_search_landings,
@@ -807,7 +808,10 @@ def _gated(ability: object) -> bool:
     """Whether an ability may be activated only while a condition holds ("Activate
     only if you control three or more artifacts" — Mox Opal). CR 602.1b: text
     after the colon "may restrict when a player can activate the ability"."""
-    return next(activation_restriction_conditions(ability), MISSING) is not MISSING
+    return any(
+        cond is None or not is_zone_fact(ability, cond)
+        for cond in activation_restriction_conditions(ability)
+    )
 
 
 def _net(amount: int | None, mana_in: int | None) -> int | None:

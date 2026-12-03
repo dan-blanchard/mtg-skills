@@ -66,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     is_flip_coin,
     is_self_enters_trigger,
     is_self_leaves_trigger,
+    is_zone_fact,
     iter_cost_leaves,
     iter_static_defs,
     list_field,
@@ -4217,7 +4218,11 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     (``certain``): "If they do, you create a Walker token" (Gisa's Favorite
     Shovel) holds back the token, not the sacrifice before it."""
     own = getattr(unit.node, "condition", None)
-    if not isinstance(own, TypedMirrorNode) or _holds_when_cast(own):
+    if (
+        not isinstance(own, TypedMirrorNode)
+        or _holds_when_cast(own)
+        or is_zone_fact(unit.node, own)
+    ):
         return ()
     if (
         tag_of(own) == "TargetMatchesFilter"

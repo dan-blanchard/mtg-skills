@@ -6954,6 +6954,9 @@ def _gating_conditions(root: object, effect_node: object) -> list[object]:
         for node in (owner, root, head)
         if node is not None and not (node is root and own_check)
         if _present(c := getattr(node, "condition", MISSING)) and c is not None
+        # "if this card is in your graveyard" on an ability that works only
+        # from there: the zone fact, no condition
+        if not ((node is root or node is head) and is_zone_fact(root, c))
     ]
 
 
@@ -10072,6 +10075,22 @@ def ability_zones(node: object) -> frozenset[str]:
             if tag_of(part) == "SourceInZone" and isinstance(zone, str):
                 zones.add(zone)
     return frozenset(zones)
+
+
+def is_zone_fact(node: object, condition: object) -> bool:
+    """Whether a condition of an ability (its own, its trigger's ``execute``'s
+    or an activation restriction's) only says the card is in the zone the
+    ability works from: a ``SourceInZone`` of the one zone it functions in
+    (:func:`ability_zones`, CR 113.6b) — "if this card is in your graveyard"
+    on a trigger that works only from there (Genesis, Bridge from Below),
+    "Activate only if this card is in your graveyard" (Loathsome Troll). It is
+    the zone fact the ability already carries, not a condition."""
+    zone = getattr(condition, "zone", None)
+    return (
+        tag_of(condition) == "SourceInZone"
+        and isinstance(zone, str)
+        and ability_zones(node) == {zone}
+    )
 
 
 def _functions_on_battlefield(unit: AbilityUnit) -> bool:

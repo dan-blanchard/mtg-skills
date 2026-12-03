@@ -72,6 +72,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     instruction_player,
     is_self_cast_trigger,
+    is_zone_fact,
     iter_cost_leaves,
     iter_nested_granted_bodies,
     iter_static_defs,
@@ -1273,7 +1274,10 @@ def _opponent_pays(unit: AbilityUnit) -> bool:
 def _gated(ability: object) -> bool:
     """Whether an ability may be activated only while a condition holds (CR
     602.1b)."""
-    return next(activation_restriction_conditions(ability), MISSING) is not MISSING
+    return any(
+        cond is None or not is_zone_fact(ability, cond)
+        for cond in activation_restriction_conditions(ability)
+    )
 
 
 def _modes(tree: ConceptTree) -> dict[int, int]:

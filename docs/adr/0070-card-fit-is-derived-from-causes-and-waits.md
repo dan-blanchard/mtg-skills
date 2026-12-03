@@ -2580,7 +2580,20 @@ removal number (`impact.uses_by_turn`, reading the board of those turns through 
 and `bodies` since the fix round. The removal number's older reading of a trigger on the
 card's own death or leaving is not this one and is kept: its count at the cast, re-timed to
 the turns the card leaves, as if every cast copy left (backlog). An instant or sorcery is in
-the graveyard as it resolves (CR 608.2n) and keeps its once at the cast.
+the graveyard as it resolves (CR 608.2n) and keeps its once at the cast. A condition that only
+says the card is in the zone the ability works from (phase's `SourceInZone` of the one zone the
+ability functions in, `reads.is_zone_fact`: "if this card is in your graveyard" on a graveyard
+trigger, "Activate only if this card is in your graveyard", cumulative upkeep's "if this
+permanent is on the battlefield", CR 702.24a) is that zone fact, not a condition: since the
+review's first fix round (its finding 6) no number reads it as the 0.70 (`reads.effect_
+conditional`'s gating conditions, `deaths._condition_blockers`, the card-draw and mana
+numbers' activation gates). 107 cards carry one; five numbers move: Vengeful Pharaoh's
+removal (0.24 to 0.35 on limited, entering Commander's removal row at 0.52), Stalking Yeti's
+"if it's on the battlefield" fight (0.46 to 0.66), Animate Dead's and Dance of the Dead's
+return (0.47 to 0.68 on your side) and Braid of Fire's cumulative-upkeep mana (0.58 to 0.83).
+Genesis, Master of Death, Gigapede and the other "you may pay … If you do" graveyard triggers
+do not move: their 0.70 is that "If you do" after the controller's own "you may", a condition
+by the owner's ruling (the amendment "one value for every condition"), not the zone.
 Out of scope, said so: a use from a graveyard the card reached by being discarded or milled,
 never cast, is not read; nor is one that goes off again while the card stays there (Bridge from
 Below's Zombie for each creature of yours dying counts once). 439 cards have such an ability;
