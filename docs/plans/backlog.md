@@ -542,6 +542,21 @@ phase-rs issue.
   take) against Playgroup's figures. (5) The card-draw row (plan E41). Don't re-raise: the
   other carried Commander rates; kicker at 0.70 before its kind is measured; conditional kills
   5% low.
+  *What the third verification left* (`~/mtg/tuner-work/cause-graph/drafts/review-terms-1.md`,
+  "Follow-up 2"; a third blind sample was right on 53 of 53 instructions): (i) THE FIRST FIX
+  OF THE NEXT TERMS SLICE: an arm's `After` says only "your option" or "another player's",
+  so where the decider may be you OR another ("that player" on each player's turn, "its
+  controller": 41 arms; Curse of Chaos, Gix, Yawgmoth Praetor, Unifying Theory, Peace in Our
+  Time) the arm is wrong on your own turn: the arm should carry the decider itself. Those
+  three cards are 3 of the 5 differences the departure census now files under no flag; the
+  other 2 (Lord Skitter's Butcher, twice) are a fault of today's card-draw read
+  (`reads.choice_before` never reaches a mode's chain) and are owed a census flag. (ii) Web
+  of Inertia's "that player may exile" has no actor in phase's tree, so its decider reads
+  you and its arm follows, self-consistent and wrong (1 of 7 triggers of that shape says
+  "that player": a correction-layer row or a phase report, not `unplaced`). (iii) Chain
+  Lightning's and Chain of Plasma's "they may copy" still reads as your option (older).
+  (iv) Phase drops H.M.S. Bounty's "if you control a Whale" condition; Basalt Golem's
+  opponent sacrifice is recorded as your payment (older).
 - **A spend-the-card ability's uses: the two readings compared, nothing decided** (E42,
   2026-12-02; `~/mtg/tuner-work/cause-graph/e42-one-shot-abilities.md`, plan and check
   `drafts/plan-e42-one-shot-abilities.md` / `plan-check-e42.md`, re-derived independently in

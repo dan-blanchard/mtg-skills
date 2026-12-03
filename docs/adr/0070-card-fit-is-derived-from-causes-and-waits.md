@@ -3440,7 +3440,9 @@ three of its changes wrong by the text, and one standing wrong. After fix round 
   writes on its first clause (6 trigger records: Horn of Plenty, Jace, Multiverse Architect).
   Once every record is built, each `After` says whose option it waits on as that option's
   record does (`terms.option_deciders`, `terms.AFTER_DECIDER`): 21 arms now wait on another
-  player's option (Chain Lightning, Horn of Plenty, Peace in Our Time, Charismatic Conqueror),
+  player's option (Chain Lightning, Horn of Plenty, Charismatic Conqueror; Peace in Our Time's
+  is among them though its option is each player's, yours on your own turn: the arm's value
+  is two-valued where the decider's is not, a gap listed for the next slice),
   5 on one of yours (Slicer, Hired Muscle; Superior Spider-Man). The "if you do" reads walk the
   chain the arm is in: 25 of the 26 arms that pointed at no instruction now point at theirs (a
   delayed trigger's "pay … If you don't": Pact of Negation); Lukka, Wayward Bonder's "otherwise"
