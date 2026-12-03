@@ -189,8 +189,16 @@ phase-rs issue.
   0.764, Sparksmith 0.583 to 0.802 on Brawl) and 2 mana cards (Erinis, Gloom Stalker 3.928 to
   4.316, Purestrain Genestealer 2.128 to 2.431 on Brawl; `impact/slice-2c-fix1/
   cmp-uses-everywhere.txt`); they keep the smaller value, safe today (no removal worth is
-  negative; the mana links that lose mana are mana abilities, with no repeat reading). For the
-  owner: which "smaller" those two numbers take. (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
+  negative; the mana links that lose mana are mana abilities, with no repeat reading), and
+  right by the ruling's reason, that a held-back ability never reads above what it would
+  unheld (the owner, 2026-12-02: a ruling reaches every case that shares its reason):
+  comparing uses there would lift 86 link cells on 60 cards ABOVE their once reading
+  (Chatterfang, Squirrel General 0.825 to 0.870 and Elaborate Firecannon 0.622 to 0.766 on
+  Commander; the fix round's verification, `drafts/verify-slice-2c-fix1.md`), since a once
+  reading is a timed kill and each repeated use only the chance a target is there that
+  turn. Left: `impact.count_once_ceiling` does not keep a positive card-draw link at or under
+  its once reading by construction (it holds on every link today; a guard or a test is
+  owed). (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
   put the card into your hand"* and is weighed by the rest of the value (0.30), as before the
   slice. (e) *The second ruling's edges, listed for the owner*: Thomil, the Destroyer's "[0]:
   You may sacrifice a creature. If you do, add {B}{B}{B}" is a loyalty ability, not a trigger
