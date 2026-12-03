@@ -2241,6 +2241,26 @@ def test_sacrificed_guard_canary(name, sentence, prop):
     assert body(rec)["condition"] is None  # the input is untouched
 
 
+def test_the_modified_guard_serves_modified_matters_structurally():
+    """Lethal Throwdown's "If the modified creature was sacrificed" written as
+    a condition on the sacrificed object is a payoff of a modified creature of
+    yours (CR 700.9): ``modified_matters|you|`` with no ledger row (the
+    ``modified_reference_dropped`` bridge no longer reads it)."""
+    from mtg_utils._analysis import lanes
+    from mtg_utils._analysis.bridge_ledger import bridge_signals
+    from mtg_utils._analysis.signals import extract_signals
+
+    test_signals("Lethal Throwdown")  # seeds the snapshot's trees
+    assert "modified_matters" in _keys("Lethal Throwdown")
+    without = tuple(lane for lane in lanes._LANES if lane is not bridge_signals)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(lanes, "_LANES", without)
+        keys = {
+            (s.key, s.scope) for s in extract_signals(test_card("Lethal Throwdown"))
+        }
+    assert ("modified_matters", "you") in keys
+
+
 def test_the_sacrificed_guard_reads_as_its_sibling_phase_types():
     """Lethal Throwdown's corrected draw is Hellish Sideswipe's ("If the
     sacrificed permanent was a Vehicle, draw a card"): both conditional,

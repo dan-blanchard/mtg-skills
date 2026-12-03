@@ -327,7 +327,6 @@ def test_fresh_tap_target_is_a_tapper(name):
         ("Zealous Persecution", "debuff_makers|any|"),
         ("Heir of the Ancient Fang", "modified_matters|you|"),
         ("Lethal Exploit", "modified_matters|you|"),
-        ("Lethal Throwdown", "modified_matters|you|"),
         ("Lion Umbra", "modified_matters|you|"),
         ("Ian the Reckless", "modified_matters|you|"),
         ("Elspeth Resplendent", "shield_counter_makers|you|"),

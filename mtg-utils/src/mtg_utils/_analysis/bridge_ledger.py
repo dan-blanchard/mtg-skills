@@ -4317,14 +4317,15 @@ _DROPPED_SHRINK_RX = re.compile(
 )
 # A modified reference phase drops: a replacement's "if you control a modified
 # creature" (Heir of the Ancient Fang), a count's "for each modified creature you
-# controlled" (Lethal Exploit), an additional cost's "sacrifice a modified
-# creature" (Lethal Throwdown), "Enchant modified creature" (Lion Umbra), and an
+# controlled" (Lethal Exploit), "Enchant modified creature" (Lion Umbra), and an
 # attack trigger's intervening-if "if it's modified" (Ian the Reckless: parked
 # whole as an ``unparsed_condition`` residue until phase v0.131.0, which drops the
-# condition and parks only the damage clause).
+# condition and parks only the damage clause). Lethal Throwdown's "If the modified
+# creature was sacrificed" is typed by ``misparsed_shapes``' sacrificed-guard row
+# (2026-12-02), and its additional cost by phase, so it left the row.
 _DROPPED_MODIFIED_RX = re.compile(
     r"\b(?:you control a modified creature|for each modified creature you "
-    r"control(?:led)?|sacrifice a modified creature|enchant modified creature"
+    r"control(?:led)?|enchant modified creature"
     r"|if it's modified)\b",
     re.IGNORECASE,
 )
@@ -4571,7 +4572,7 @@ BRIDGES.update(
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): a 'modified' "
                     "reference dropped with no node — a count (Lethal Exploit), an "
-                    "additional cost (Lethal Throwdown), an enchant restriction "
+                    "enchant restriction "
                     "(Lion Umbra), an attack trigger's intervening-if (Ian the "
                     "Reckless, since v0.131.0); Heir of the Ancient Fang's "
                     "replacement condition is typed since v0.118.0. Retires on the "
@@ -4580,11 +4581,12 @@ BRIDGES.update(
                 census=(
                     "4 hits / 32,046 commander-legal (Lethal Exploit, Lethal "
                     "Throwdown, Lion Umbra; Ian the Reckless at v0.131.0), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0"
+                    "2026-10-17 @ phase v0.104.0; Lethal Throwdown served "
+                    "structurally since 2026-12-02 (misparsed_shapes' sacrificed "
+                    "guard) and dropped from the read"
                 ),
                 pins=(
                     "Lethal Exploit",
-                    "Lethal Throwdown",
                     "Lion Umbra",
                     "Ian the Reckless",
                 ),
