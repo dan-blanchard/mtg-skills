@@ -4272,6 +4272,26 @@ def repeat_reading[L: (DeathLink, ManaLink, DrawLink)](
     )
 
 
+def count_once_ceiling[R](once: R, again: R | None, used: Callable[[R], float]) -> R:
+    """The reading a held-back link takes (the owner's ruling of 2026-12-02,
+    "counting once is a ceiling"): the repeat reading ``again``
+    (:func:`repeat_reading`) where it has FEWER expected uses than ``once``
+    (``used``: a reading's uses over a game, times its chance of happening),
+    else ``once``. The ceiling bounds the uses, never a signed worth: a use
+    that loses cards (a whole hand given up for a counted amount — Narset,
+    Jeskai Waymaster; Vaultguard Trooper; Duplicity) takes no more uses
+    because its worth is more negative, and the links of one ability, whose
+    uses are the ability's, take the same reading. The card-draw number's
+    ceiling goes through it. The removal and mana numbers still take the
+    smaller value (:func:`card_link_impact`, ``mana_impact.link_mana``):
+    a use's worth differs between their two readings (a timed kill against
+    the board of the turns it repeats on; mana made early worth more), so
+    fewer uses would raise 152 removal and 2 mana cards (backlog)."""
+    if again is None or not used(again) < used(once):
+        return once
+    return again
+
+
 def _at_its_rate(link: DeathLink, board: Board) -> DeathLink | None:
     """``link`` read repeating at its own rate (:func:`repeat_reading`), or
     ``None`` where there is no such reading or another test still holds it

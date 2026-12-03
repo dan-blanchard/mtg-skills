@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     _figure,
     at_chapter,
+    count_once_ceiling,
     inputs,
     leave_turns,
     on_its_leaving,
@@ -652,15 +653,27 @@ def link_draws(
             share * delivered_share(link, note=note)
         )
     once = _over_a_game(link, card, board, deck=deck, note=note)
-    repeating = _at_its_rate(link, board, stays_as(card))
-    if repeating is None:
+    # counting once is a ceiling (the owner's ruling of 2026-12-02): the
+    # reading with fewer uses, whatever a use is worth — a use that loses
+    # cards takes no more uses for it (``impact.count_once_ceiling``)
+    read = count_once_ceiling(
+        link,
+        _at_its_rate(link, board, stays_as(card)),
+        lambda one: _uses_over_a_game(one, card, board),
+    )
+    if read is link:
         return once
-    # counting once is a ceiling (the owner's ruling of 2026-12-02)
-    again = _over_a_game(repeating, card, board, deck=deck)
-    if again.worth < once.worth:
-        # the repeat reading stands: note what it reads too
-        return _over_a_game(repeating, card, board, deck=deck, note=note)
-    return once
+    # the repeat reading stands: note what it reads too
+    return _over_a_game(read, card, board, deck=deck, note=note)
+
+
+def _uses_over_a_game(link: DrawLink, card: dict, board: Board) -> float:
+    """How many times one reading of a link is expected to deliver over a
+    game (:func:`uses`, a second copy's chance, :func:`delivered_share`):
+    what :func:`_over_a_game` multiplies a use's cards by."""
+    profile = uses(link, printed_value(card), board, stays_as(card))
+    chance = board.second_copy() if link.needs_copy else 1.0
+    return sum(count for _turn, count in profile) * chance * delivered_share(link)
 
 
 def _over_a_game(
