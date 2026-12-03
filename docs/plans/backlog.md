@@ -249,7 +249,17 @@ phase-rs issue.
   the parameter threading (the fix round's /simplify pass; no number moves).
 - **What slice 2e's parse rows left** (2026-12-02; branch `overhaul/parse-rows-arms`, rows for
   Reclaim the Wastes and the sacrificed-object guard; work files
-  `~/mtg/tuner-work/cause-graph/impact/slice-2e/`). *Held behind a shared read* (the row is
+  `~/mtg/tuner-work/cause-graph/impact/slice-2e/`; reviewed independently,
+  `~/mtg/tuner-work/cause-graph/drafts/review-slice-2e.md`). *Missed by the rows* (the
+  review's finding 2): Nasty End's "If the sacrificed creature was legendary, draw three
+  cards instead" is the sacrificed-object guard, but phase types that sentence
+  `Unimplemented` with no parse warning, so the row never sees it: it reads two cards (1.49
+  on limited) where weighing the two outcomes gives about 2.0; and three "instead of N"
+  sentences phase leaves `Unimplemented` read too low (Nissa's Pilgrimage, See the
+  Unwritten, Talent of the Telepath). *The sacrificed-guard row's placement*
+  (`guard_sentence`) assumes sentence n of the text is the n-th new-sentence body, true of
+  its three cards; a future card could get its condition on the wrong body (finding 3).
+  *Held behind a shared read* (the row is
   written and checked, not committed): a flip's same-sentence run moved into its one outcome
   (`held-flip-outcome-run.patch`: Sorcerer's Strongbox, Goblin Archaeologist, Invert Polarity,
   Game of Chaos, Frenetic Sliver, Mijae Djinn, Ydwen Efreet; ruling "If you lose the flip,

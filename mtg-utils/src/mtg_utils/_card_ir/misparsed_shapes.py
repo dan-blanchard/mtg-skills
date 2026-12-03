@@ -65,7 +65,9 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   it. One card at v0.133.0, the one true match (Reclaim the Wastes); of the
   seven other instructions re-issued with another count, the six under an
   "instead" condition are phase's own form and Preferred Selection's is under
-  an "if you do" (``EffectOutcome``), no kicker: both are left.
+  an "if you do" (``EffectOutcome``), no kicker: both are left. The row also
+  asks for that parse warning on the record, so a future kicker that adds a
+  search and is typed this way rightly is left alone (the review of slice 2e).
   ``test_kicked_reissue_canary`` fails once phase types the "instead".
 
 * **A condition on the sacrificed object dropped.** "As an additional cost to
@@ -546,7 +548,15 @@ def _kicked_reissues(rec: dict) -> list[tuple[dict, dict, dict]]:
     """``(head, before, reissue)`` for each ability whose first instruction is
     issued again later in its chain under phase's plain kicker condition
     (``AdditionalCostPaid``) with the same type and ``filter`` and another
-    ``count``; ``before`` is the body the re-issue follows."""
+    ``count``; ``before`` is the body the re-issue follows. Only on a record
+    whose own parse warning names the swallowed "instead" (phase's
+    ``Replacement_Instead`` detector): a kicker that ADDS a second search
+    would be typed the same way, rightly, and carries no such warning."""
+    if not any(
+        isinstance(warning, dict) and warning.get("detector") == "Replacement_Instead"
+        for warning in rec.get("parse_warnings") or ()
+    ):
+        return []
     out: list[tuple[dict, dict, dict]] = []
     for head in _head_bodies(rec):
         first = head.get("effect") or {}
