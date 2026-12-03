@@ -194,7 +194,8 @@ class Decider:
 class Payment:
     """One thing given up: a cost leaf, a resolving option's action, a
     keyword's cost. ``supply`` is the count-once whitelist's own standing
-    (``deaths._cost_blockers`` empty: measured)."""
+    (``deaths._cost_blockers`` empty: measured); a keyword's own payment,
+    with no leaf for the whitelist to read, is unmeasured."""
 
     what: What
     when: When
@@ -1283,12 +1284,11 @@ def _what(leaf: object) -> What | None:
     return COST_WHAT[tag]
 
 
-def _keyword_supply(what: str) -> Supply:
-    """The standing of a keyword's payment, which has no cost leaf to ask:
-    the count-once whitelist prices a sacrifice of plain creatures (capped by
-    the creatures you have, ``deaths._cost_blockers``' plain-creature row) and
-    no other keyword payment."""
-    return "measured" if what == "plain_creature" else "unmeasured"
+#: What a ``Sacrifice`` cost leaf gives up (:func:`_what`'s readings of
+#: one): a keyword row naming one of them is that leaf where the card has it.
+_SACRIFICED: frozenset[What] = frozenset(
+    {"the_card", "plain_creature", "land", "token", "named_sacrifice"}
+)
 
 
 def _count(leaf: object) -> int | None:
@@ -1506,13 +1506,49 @@ class _Builder:
 
     def _keyword_payment(
         self, keyword: str, what: What, when: When, surface: Surface
-    ) -> TermsKey:
-        """The key of a keyword's payment (one per keyword and face)."""
+    ) -> tuple[TermsKey, ...]:
+        """What a keyword gives up: the card's own cost leaf its cost is,
+        where phase writes one (encore's "Exile this card from your
+        graveyard" — Angel of Indemnity; casualty's and bargain's additional
+        sacrifice), so the keyword's record and the leaf's are one payment,
+        its supply the count-once whitelist's (``deaths._cost_blockers`` on
+        that leaf); else one payment of the keyword's own (one per keyword
+        and face), "unmeasured": the whitelist reads a cost leaf, and a
+        keyword phase leaves to its engine has none for it to read
+        (exploit, devour, emerge, blitz, offering, champion, gift, exert)."""
+        leaves = self._keyword_leaves(what, when)
+        if leaves:
+            return leaves
         key = TermsKey(self.tree.name, "keyword", -1, (keyword, "payment"))
         self.payments.setdefault(
-            key, Payment(what, when, _keyword_supply(what), None, surface, keyword)
+            key, Payment(what, when, "unmeasured", None, surface, keyword)
         )
-        return key
+        return (key,)
+
+    def _keyword_leaves(self, what: What, when: When) -> tuple[TermsKey, ...]:
+        """The card unit's cost a keyword's cost is: the one cost of one unit
+        with a leaf given up when it is (``when``), of what it names (a
+        sacrifice the row names is a ``Sacrifice`` leaf, :data:`_SACRIFICED`),
+        every leaf of it (CR 702.141a: "Encore [cost]" means "[Cost], Exile
+        this card from your graveyard: …"); none where no cost or more than
+        one has such a leaf."""
+        found = [
+            k
+            for k, p in self.payments.items()
+            if k.origin != "keyword"
+            and k.path[:1] == ("costs",)
+            and p.when == when
+            and (p.what == what or (what in _SACRIFICED and p.leaf == "Sacrifice"))
+        ]
+        costs = {(k.origin, k.unit, k.path[:2]) for k in found}
+        if len(costs) != 1:
+            return ()
+        (cost,) = costs
+        return tuple(
+            k
+            for k in self.payments
+            if k.origin != "keyword" and (k.origin, k.unit, k.path[:2]) == cost
+        )
 
     # ── pass 1: keys and jobs ──
     def build(self) -> TreeTerms:
@@ -1837,7 +1873,7 @@ class _Builder:
         ):
             keyword, what = KEYWORD_ACTION_EVENTS[str(event)]
             decides.append(_dec("you", "may", "taken", "keyword"))
-            gives.append(self._keyword_payment(keyword, what, "resolution", "optional"))
+            gives.extend(self._keyword_payment(keyword, what, "resolution", "optional"))
         cond = getattr(root, "condition", MISSING)
         placed: Placed | None = None
         if is_trigger:
@@ -2643,7 +2679,7 @@ class _Builder:
             _rule, how, what, when, surface = row
             gives_up: tuple[TermsKey, ...] = ()
             if what:
-                gives_up = (self._keyword_payment(keyword, what, when, surface),)
+                gives_up = self._keyword_payment(keyword, what, when, surface)
             decides: tuple[Decider, ...] = ()
             if how:
                 arm: DecidedArm = "declined" if how == "unless" else "taken"

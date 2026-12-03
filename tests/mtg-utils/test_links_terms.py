@@ -155,6 +155,30 @@ def test_a_payment_s_supply_is_the_count_once_whitelist_s():
     assert standing["Loyalty"] == {"measured"}
 
 
+def test_a_keyword_s_payment_is_its_leaf_or_unmeasured():
+    """A keyword's record gives up the cost leaves phase writes for it where
+    it writes one (one payment, the whitelist's standing: Encore's exile of
+    the card is measured, as the leaf is), else a payment of its own with no
+    leaf for the whitelist to read: unmeasured. No supply is stated by
+    hand."""
+    by_keyword: dict[str, set[str]] = {}
+    for tree in _snapshot_trees():
+        tt = tm.terms(tree)
+        for key, record in tt.items():
+            if record.role != "keyword":
+                continue
+            for paid in record.gives_up:
+                payment = tt.payments[paid]
+                if paid.origin == "keyword":
+                    assert payment.supply == "unmeasured", (tree.name, key)
+                    by_keyword.setdefault(key.path[0], set()).add("own")
+                else:
+                    assert paid.path[:1] == ("costs",)
+                    by_keyword.setdefault(key.path[0], set()).add("leaf")
+    assert by_keyword["Encore"] == {"leaf"}
+    assert by_keyword["Exploit"] == {"own"}
+
+
 def test_every_wrapper_field_is_classified():
     """Each field phase writes on an ability wrapper (a spell or ability, a
     clause, a mode, a branch, a granted definition) is a term of the record or
@@ -1720,7 +1744,7 @@ GOLDEN = [
             K("keyword", -1, ("Exploit", "payment")): Payment(
                 what="plain_creature",
                 when="resolution",
-                supply="measured",
+                supply="unmeasured",
                 count=None,
                 surface="optional",
                 leaf="Exploit",
@@ -2331,6 +2355,69 @@ GOLDEN = [
             )
         },
     ),
+    # "Encore {6}{W}{W}" (CR 702.141a: "'Encore [cost]' means '[Cost], Exile
+    # this card from your graveyard: …'"): the keyword's record is the cost
+    # leaves phase writes for it, one payment with the whitelist's standing.
+    (
+        "Angel of Indemnity",
+        K("keyword", -1, ("Encore",)),
+        Terms(
+            role="keyword",
+            ability=None,
+            gives_up=(
+                K("ability", 0, ("costs", 0, 0)),
+                K("ability", 0, ("costs", 0, 1)),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="mana",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Mana",
+                pool="",
+            ),
+            K("ability", 0, ("costs", 0, 1)): Payment(
+                what="the_card",
+                when="activation",
+                supply="measured",
+                count=1,
+                surface="mandatory",
+                leaf="Exile",
+                pool="",
+            ),
+        },
+    ),
+    # "Exploit (When this creature enters, you may sacrifice a creature.)"
+    # (CR 702.110a): no cost leaf carries it, so no reading of the count-once
+    # whitelist measures it.
+    (
+        "Silumgar Butcher",
+        K("keyword", -1, ("Exploit",)),
+        Terms(
+            role="keyword",
+            ability=None,
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="keyword"
+                ),
+            ),
+            gives_up=(K("keyword", -1, ("Exploit", "payment")),),
+        ),
+        {
+            K("keyword", -1, ("Exploit", "payment")): Payment(
+                what="plain_creature",
+                when="resolution",
+                supply="unmeasured",
+                count=None,
+                surface="optional",
+                leaf="Exploit",
+                pool="",
+            )
+        },
+    ),
 ]
 
 
@@ -2510,6 +2597,8 @@ GOLDEN_CARDS = (
     "Burnout",
     "Ancient Animus",
     "A Killer Among Us",
+    "Angel of Indemnity",
+    "Silumgar Butcher",
 )
 
 
@@ -2572,5 +2661,7 @@ def test_golden_cards_are_in_the_snapshot():
         "Burnout",
         "Ancient Animus",
         "A Killer Among Us",
+        "Angel of Indemnity",
+        "Silumgar Butcher",
     ):
         assert trees_for(test_card(name))
