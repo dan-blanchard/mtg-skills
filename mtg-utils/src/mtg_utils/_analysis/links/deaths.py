@@ -4850,7 +4850,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     is one choice share a key: the modes of a spell ("Choose one —", tiered,
     "Choose two" — phase types each mode as a unit: ``spell``), the
     activated abilities that sacrifice or exile the card as they are paid,
-    of which only one is ever used (``ends``), and the activated abilities
+    of which only one is ever used (``ends``), the abilities that work only
+    from the graveyard and exile the card (``graveyard:ends``; one that works
+    only from there keys ``graveyard:N``: used after the card's stay, never
+    in place of it), and the activated abilities
     that tap the card, one use a turn between them (CR 107.5: a permanent
     that's already tapped can't be tapped again to pay the cost; ``tap``).
     A use of the card from the hand
@@ -4871,6 +4874,14 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
         or (event == "discarded" and tag_of(_watched(unit)) == "SelfRef")
     ):
         return f"{name}|hand:{index}"
+    if works_only_from_graveyard(unit):
+        # used after the card's stay, not instead of it (the review of slice
+        # 2a, finding 7): no key the battlefield's abilities have; two that
+        # each exile the card are alternatives to each other (Soul of
+        # Innistrad's graveyard return is added to its battlefield one)
+        if removes_its_card(unit) is False:
+            return f"{name}|graveyard:ends"
+        return f"{name}|graveyard:{index}"
     if (
         unit.origin == "ability"
         and unit.kind == "Activated"

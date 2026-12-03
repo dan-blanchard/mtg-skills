@@ -4060,7 +4060,10 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
     decision, 2026-11-30). A use of the card from the hand (``hand:`` keys)
     and a trigger on an event the board has no rate for are each the
     alternative to the rest: the better of the best such link and the
-    rest's sum. On a face with a main effect of its own, such a trigger
+    rest's sum. An ability that works only from the graveyard
+    (``graveyard:`` keys) is used after the card's stay, so it is added to
+    the rest, the better of the stay and an ability that ends it. On a face
+    with a main effect of its own, such a trigger
     counts once at the share of games its event comes (with no rate, the
     stated ``event_rate``) and never more than that main effect (Kozilek's
     Return's graveyard trigger, Ugin's Binding's: the coordinator's call,
@@ -4072,7 +4075,7 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
         mine[ability] = max(mine.get(ability, 0.0), got)
 
     def face_value(values: dict[str, float]) -> float:
-        alone = ("hand:", "alt:")
+        alone = ("hand:", "alt:", "graveyard:")
         cast = sum(
             v
             for key, v in values.items()
@@ -4080,8 +4083,12 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
         )
         # an ability that ends the card (sacrifice it, exile it) ends the
         # stay the others repeat over: the better of the two, not their sum
-        # (Festering Evil's sacrifice and its upkeep trigger)
-        cast = max(cast, values.get("ends", 0.0))
+        # (Festering Evil's sacrifice and its upkeep trigger); an ability that
+        # works only from the graveyard comes after the stay, however it
+        # ended: added (Soul of Innistrad)
+        cast = max(cast, values.get("ends", 0.0)) + sum(
+            v for key, v in values.items() if key.startswith("graveyard:")
+        )
         hand = max(
             (v for key, v in values.items() if key.startswith("hand:")), default=0.0
         )
@@ -4124,7 +4131,7 @@ def sum_key(link: object) -> tuple[str, str]:
         delivery.startswith("activated")
         and getattr(link, "mana", None)
         and ability not in ("loyalty", "ends")
-        and not ability.startswith("hand:")
+        and not ability.startswith(("hand:", "graveyard:"))
     ):
         return face, "use"
     return face, ability

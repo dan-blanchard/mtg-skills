@@ -2593,7 +2593,17 @@ removal (0.24 to 0.35 on limited, entering Commander's removal row at 0.52), Sta
 return (0.47 to 0.68 on your side) and Braid of Fire's cumulative-upkeep mana (0.58 to 0.83).
 Genesis, Master of Death, Gigapede and the other "you may pay … If you do" graveyard triggers
 do not move: their 0.70 is that "If you do" after the controller's own "you may", a condition
-by the owner's ruling (the amendment "one value for every condition"), not the zone.
+by the owner's ruling (the amendment "one value for every condition"), not the zone. Such an
+ability is used after the card's stay, never in place of it, so since the fix round (the
+review's finding 7) it keys apart from the card's battlefield abilities (`deaths.ability_key`:
+`graveyard:ends` where it exiles the card, so two that each do are alternatives, else
+`graveyard:N`) and `impact.sum_by_ability` adds it to the better of the stay and an ability
+that ends it (before, its cost's exile gave it the `ends` key, the stay's alternative). Soul of
+Innistrad reads its battlefield return plus its graveyard one, 0.75 to 1.10 cards on limited
+(0.35 + 0.75); five other cards move in the card-draw number (Soul of Ravnica, Lochmere
+Serpent, Seasoned Cryomancer, Faerie Dreamthief, Merfolk Pupil), and Tymaret, the Murder King
+and Soul of Shandalar in the removal number (Soul of Shandalar's opponents' side 0.39 to 0.79
+on Commander, back in its removal row).
 Out of scope, said so: a use from a graveyard the card reached by being discarded or milled,
 never cast, is not read; nor is one that goes off again while the card stays there (Bridge from
 Below's Zombie for each creature of yours dying counts once). 439 cards have such an ability;
