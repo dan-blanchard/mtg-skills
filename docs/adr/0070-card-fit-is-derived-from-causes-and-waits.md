@@ -2860,8 +2860,10 @@ no card moved by both, and all 264 of main's fix-round movers keep their values
   action or payment"), and not a trigger acting for "that player" on other players' turns. The
   links' read drops it, in every number, so it holds back no repeating use, and the card-draw
   number reads its arm whole (`ExclusiveArm.held`, the field a cast from the hand settles too).
-  Another player's (Fraying Line; Pillar Tombs of Aku, Web of Inertia, Slicer, Hired Muscle) or
-  one after a payment (Smothering Tithe, Mind Whip and 12 more) stays a condition.
+  Another player's (Fraying Line; Pillar Tombs of Aku, Web of Inertia) or
+  one after a payment (Smothering Tithe, Mind Whip and 12 more) stays a condition; so does
+  Slicer, Hired Muscle's own "you may have that player gain control … If you don't", kept
+  only by the "that player" guard.
   36 cards carry one; 15 move: Magmasaur's sweep (0.664 /
   0.695 / 2.824, back on Brawl's wipe row; yours 1.200 to 1.459 on limited) and 14 in the
   card-draw number (In Search of Greatness 0.134 to 0.554, its scry repeating again; Lim-Dûl's
@@ -2869,8 +2871,13 @@ no card moved by both, and all 264 of main's fix-round movers keep their values
   Voyage, Ziatora's Envoy, Break Out, Hakbal of the Surging Soul, Discover the Impossible,
   Origin of the Avengers, Black Widow, Super Spy, Dakra Mystic, Rashmi, Eternities Crafter
   (down on limited, 1.086 to 1.044, its rate below the one use), Spark of Creativity). An option
-  that is a discard or a sacrifice is read as free (Lim-Dûl's Paladin moves; the six sacrifice
-  options move no number), a reading of the ruling's "payment" for the owner to confirm. Where
+  that is a discard or a sacrifice is read as free (Lim-Dûl's Paladin moves; the four sacrifice
+  options of the controller's own move no number), a reading of the ruling's "payment" for the
+  owner to confirm. The read takes an option the tree gives no actor as the controller's
+  (the verification's finding 1): Brazen Bluff's, Charismatic Conqueror's and Star Athlete's
+  are another player's, Kuroki, Thief of Talents's "if they don't" is pinned to its own "you
+  may cast", and Preferred Selection's option includes a payment; all five read as free and
+  move no number today (in the backlog). Where
   the option is a play (Rashmi, Yennett, Discover the Impossible), the play keeps its own
   window's share beside the whole "if you don't" arm, more than one card a use (in the backlog).
 - *The removal number asks the one shared cast read*: `deaths._holds_when_cast` asks
@@ -2892,7 +2899,13 @@ Mechanist's 2.782 / 4.067 / 3.353 to 1.455 / 2.056 / 2.384, Domri Rade's cards 2
 2.904 to 0.536 / 0.555 / 0.578, Herald's Horn's 2.012 / 2.327 / 2.785 to 0.458 / 0.521 / 0.555,
 Vraska, Golgari Queen's 1.857 / 1.793 / 2.647 to 0.458 / 0.521 / 0.555, Stillness in Motion's
 2.772 / 3.209 / 3.726 to 0.670 / 0.694 / 0.722, Zhentarim Bandit's mana 0.814 / 0.982 / 0.809
-to 0.586 / 0.613 / 0.631, and The Sibsig Ceremony's (above); up, Bill Ferny, Bree Swindler's
+to 0.586 / 0.613 / 0.631, The Sibsig Ceremony's (above), and, on limited (the verification's
+list, `impact/verify-slice-2b-fix1/once-*.txt`), Egon, God of Death's 1.401 to 0.795, Cabaretti
+Ascendancy's 1.107 to 0.640, Gathering Stone's 0.645 to 0.271, Bison Whistle's 0.890 to 0.552,
+Scrying Sheets's 0.689 to 0.552, Caesar, Legion's Emperor's 0.768 to 0.524, Omnath, Locus of
+All's 0.658 to 0.513, Dryad Greenseeker's 0.751 to 0.557, Territory Culler's 0.130 to 0.118
+and Bucolic Ranch's 0.312 to 0.303; up, Dakra Mystic's draw on Commander (it repeats again by
+the free decline, and its use rate there gives 0.654 uses against the one counted before), Bill Ferny, Bree Swindler's
 mana 0.611 / 0.736 / 0.607 to 1.758 / 1.840 / 1.893, Vivien's Grizzly's cards 0.143 / 0.277 /
 0.257 to 0.222 / 0.294 / 0.293, Purestrain Genestealer's mana 1.819 to 1.937 on limited (3.040
 / 3.076 to 2.431 / 3.009 on the others). The owner's two rulings of 2026-12-02 that the next

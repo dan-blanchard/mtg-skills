@@ -194,7 +194,9 @@ phase-rs issue.
   newly read conditions both ways* (ADR-0070's amendment, "The count-once rule, as it stands",
   lists every mover with its values): down, Ziatora, the Incinerator, Thomil, the Destroyer,
   Scuzzback Scrounger, Ashnod, Flesh Mechanist, Domri Rade, Herald's Horn, Vraska, Golgari
-  Queen, Stillness in Motion, Zhentarim Bandit, The Sibsig Ceremony; up, Bill Ferny, Bree
+  Queen, Stillness in Motion, Zhentarim Bandit, The Sibsig Ceremony, Egon, God of Death,
+  Cabaretti Ascendancy, Gathering Stone, Bison Whistle, Scrying Sheets, Caesar, Legion's
+  Emperor, Omnath, Locus of All, Dryad Greenseeker, Territory Culler, Bucolic Ranch; up, Bill Ferny, Bree
   Swindler (mana 0.611 to 1.758 on limited), Vivien's Grizzly, Purestrain Genestealer (limited).
   The next slice builds the owner's two rulings of 2026-12-02: counting once is a ceiling (the
   smaller of one use and the repeat at its own rate times the condition value), and an
@@ -210,14 +212,33 @@ phase-rs issue.
   mana link; its condition is read as met). (h) *The free decline's edges* (the fix round,
   `reads.free_decline`): only phase's `PayCost` is read as a payment, so an option that is a
   discard (Lim-Dûl's Paladin, 0.485 to 0.693 cards) or a sacrifice (Crovax the Cursed,
-  Ravenous Vampire, Star Athlete, Yawgmoth Demon, Devouring Sugarmaw, Preferred Selection: no
+  Ravenous Vampire, Yawgmoth Demon, Devouring Sugarmaw: no
   number moves) is free, though the player may be unable to make it (CR 608.2d's example):
-  for the owner to confirm. An "Otherwise" after an "if you do" of the controller's own free
-  option is not read as an "if you don't" (Petals of Insight's draw stays a condition): the
+  for the owner to confirm. Declining to pay is as free as declining to discard (CR 118.12),
+  and 14 cards stay conditions only because their option is a payment
+  (`drafts/verify-slice-2b-fix1.md`, finding 3): six the controller's own, of which only
+  Knight of the Mists would move if read as free (theirs 0.126 to 0.154), and eight another
+  player's (Mind Whip would wrongly move +43%, so the payment test also hides the next
+  fault for them). *The read takes an option the tree gives no actor as the controller's*
+  (the verification's finding 1; `reads._choice_before`, `optional_for` missing and no
+  player scope): Brazen Bluff ("That player may exile it. If they don't"), Charismatic
+  Conqueror ("they may tap that permanent. If they don't") and Star Athlete ("Its controller
+  may sacrifice it. If they don't") are another player's options, Kuroki, Thief of Talents's
+  "if they don't" is pinned to its own "you may cast" inside the other arm, and Preferred
+  Selection's option includes paying {2}{G}{G}; all five read as a free decline and move no
+  number today (their arms are a free cast, a token, player damage, counters, a selection),
+  but will as soon as a number reads those arms; and Slicer, Hired Muscle's own "you may have
+  that player gain control … If you don't" is kept a condition by the "that player" guard.
+  The fix is keyed on the option's ACTOR, not on the "if you don't". An "Otherwise" after an
+  "if you do" of the controller's own free
+  option is not read as an "if you don't" (four cards by text; only Petals of Insight has a
+  number, and its draw stays a condition): the
   ruling names only "if you don't". Where the option is a play (Rashmi, Eternities Crafter,
-  Yennett, Cryptic Sovereign, Discover the Impossible, Ziatora's Envoy), the card-draw number
+  Yennett, Cryptic Sovereign, Discover the Impossible; Ziatora's Envoy reads exactly one
+  card), the card-draw number
   reads the play at its own window's share beside the whole "if you don't" arm (`_weighed`
-  keeps a play out of the weighing), more than one card a use for one card. (i)
+  keeps a play out of the weighing): 0.75 of a card a use above the single card the text
+  gives (0.45 before the fix round). (i)
   *`reads._choice_before` takes "that player may …" on an each-player trigger as the
   controller's* (Pillar Tombs of Aku, Fraying Line): `free_decline` guards it with
   `refers_to_scoped_player`, but `condition_owned`'s "if you do" goes through the same walk
@@ -406,10 +427,13 @@ phase-rs issue.
   `_chance`. No whole-pool count of such cards yet. (j) fixed by slice 2b (a conditional static
   play off the top reads the value through `draw_impact.delivered_share`). (k) *A condition on the zone the card was cast
   from*: fixed by slice 2b (ADR-0070's amendment "a condition is read where the text puts it",
-  `reads.cast_zone_holds`); left: the flashback cast itself (and a foretold or other cast
-  from exile or a library) is not read, so "if this spell was cast from a graveyard" reads
+  `reads.cast_zone_holds`); a foretold arm reads the one condition value, as a kicker's does
+  (the owner's ruling of 2026-12-02, the fix round: Delayed Blast Fireball's 5 damage from
+  exile at 0.70); left: the flashback cast itself (and any other cast
+  from a graveyard, exile or a library that is not the card's own foretell) is not read, so
+  "if this spell was cast from a graveyard" reads
   none of its arm, the cast the numbers count being from the hand (Plunder the Trollshaws'
-  two cards, Delayed Blast Fireball's 5 damage from exile); a cast another object made
+  two cards); a cast another object made
   ("Whenever … another creature you control enters, if … you cast it from a graveyard" —
   Breathless Knight) keeps reading as a condition. (l) fixed by slice 2b
   (`draw_impact._measured_on` marks the condition measured only on draws and library searches).
