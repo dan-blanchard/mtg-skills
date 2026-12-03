@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    once_after,
     printed_value,
     stays_as,
     turn_weights,
@@ -268,10 +269,12 @@ def test_mana_after_if_you_do_reads_the_value(board):
             {"limited": 3.3873, "brawl": 4.0173, "commander": 4.8567},
         ),
         # "At the beginning of your first main phase, you may blight 1. If you
-        # do, create a Treasure token.": one Treasure, counted once
+        # do, create a Treasure token.": one Treasure, counted once, the turn
+        # after the cast (its first main phase has passed) while the copy is
+        # still out
         (
             "Scuzzback Scrounger",
-            {"limited": 0.8372, "brawl": 0.8760, "commander": 0.9013},
+            {"limited": 0.5921, "brawl": 0.6880, "commander": 0.6417},
         ),
     ],
 )
@@ -560,7 +563,7 @@ def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
 
 @pytest.mark.parametrize(
     ("board", "sweep"),
-    [(LIMITED, 0.6638), (BRAWL, 0.6949), (COMMANDER, 2.8236)],
+    [(LIMITED, 0.4359), (BRAWL, 0.5387), (COMMANDER, 1.9885)],
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_sweep_after_your_free_decline_reads_no_value(board, sweep):
@@ -569,9 +572,11 @@ def test_a_sweep_after_your_free_decline_reads_no_value(board, sweep):
     deals damage equal to the number of +1/+1 counters on it to each
     creature without flying and each player." Declining costs nothing, so
     the sweep is the controller's choice: its own reading (checked in
-    test_links_impact; the one sweep, once, as it sacrifices the card),
-    0.6638 on limited (it read 0.70 x 0.6638 = 0.4646), and Brawl's 0.6949
-    back at the wipe row's line."""
+    test_links_impact; the one sweep, once, as it sacrifices the card, at its
+    first upkeep after the cast while the copy is still out: ADR-0070's
+    amendment "a one-off use is counted where its card is still out"),
+    0.4359 on limited (0.6638 as a card one mana dearer; it read 0.70 of
+    that, 0.4646, as a condition)."""
     card = test_card("Magmasaur")
     assert not any(link.conditional for link in counted_links(card))
     assert _theirs(card, board) == pytest.approx(sweep, rel=WITHIN)
@@ -583,9 +588,15 @@ def test_a_draw_after_your_free_decline_reads_no_value(board):
     """Lim-Dûl's Paladin ({2}{B}{R}): "At the beginning of your upkeep, you
     may discard a card. If you don't, sacrifice this creature and draw a
     card." The draw is the controller's choice, once (the card is
-    sacrificed), at its first upkeep, a turn after its cast:
-    0.95 x 0.7298 = 0.6933 on limited (it read 0.70 of it, 0.4853)."""
-    hand = DELIVERED * cast_by(5, board, "creature")
+    sacrificed), at its first upkeep, a turn after its cast, while the copy
+    is still out (``impact.once_after``): 0.95 x 0.4571 = 0.4342 on limited
+    (0.95 x 0.7298 = 0.6933 as a card one mana dearer; it read 0.70 of that,
+    0.4853, as a condition)."""
+    hand = DELIVERED * sum(w for _t, w in once_after(4, board, "creature", 1))
+    assert hand == pytest.approx(
+        {"limited": 0.4342, "brawl": 0.5888, "commander": 0.5770}[board.name],
+        rel=WITHIN,
+    )
     got = cards_gained(test_card("Lim-Dûl's Paladin"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

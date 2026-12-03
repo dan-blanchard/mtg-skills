@@ -3042,7 +3042,9 @@ def use_turns(
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
     :func:`times` is their sum. One that does not repeat goes off once, in the
-    games that reach that turn. One that repeats goes off on each of your turns
+    games that reach that turn; one that comes later than the card arrives
+    (held back, at a passed step, on a landfall) only while the copy is still
+    out (:func:`once_after`). One that repeats goes off on each of your turns
     the card is out: once for a step trigger, a static or a free ability, less
     often for an ability that asks mana, an attack, or another event. An
     activated ability waits for the turn its own mana is there too, the later
@@ -3118,17 +3120,23 @@ def use_turns(
     # was played first, to pay for the card, so that landfall has passed
     passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
     if not repeatable:
-        if wait > 0:
+        if wait > 0 or passed:
             # a one-shot held back ``wait`` turns (summoning sickness, CR
             # 302.6: a {T} ability, a trigger on the card's own attack; the
             # mana number's activation of a card that enters tapped or asks
-            # mana) goes off as a repeatable one first can: that many turns
-            # after each copy arrives, and not before the ability's own mana
-            # is there, in the games that reach that turn and while the copy
-            # is still out; not as a card that much dearer
+            # mana), or at a step of your turn the cast turn has passed, or
+            # on a land of yours entering, goes off as a repeatable one first
+            # can: that many turns after each copy arrives, and not before
+            # the ability's own mana is there, in the games that reach that
+            # turn and while the copy is still out; not as a card that much
+            # dearer
             ready = board.arrival.first(asked) if asked > mana_value else 0
             return once_after(mana_value, board, stays, wait + passed, ready)
-        return once(max(mana_value, asked) + passed)
+        # a one-shot on the turn the card arrives; one asking more mana than
+        # its card with no wait keeps the dearer card's arrival until the
+        # use-rate rows it waits for are measured (ADR-0070's amendment "a
+        # one-off use is counted where its card is still out")
+        return once(max(mana_value, asked))
     if use_kind and delivery in ("activated", "granted:activated"):
         # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each
         # turn the card is out from the one it arrives (a creature's {T}

@@ -26,6 +26,7 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
     leave_turns,
+    once_after,
     per_use,
     times,
     turn_weights,
@@ -483,19 +484,25 @@ def test_a_removal_in_the_other_arm_leaves_the_ability_repeating(board):
     backlog): it counts the Elder's every turn out, 2.529 on limited
     (Commander 2.029), as if "another creature you control" were always
     there (``none_named(out=True)`` counts the Elder itself as the other
-    creature), and adds the "otherwise" self-return, 0.871, as if it
-    happened in every game: 3.401 (slice 2a 1.743, both once). By the text
-    the bounce goes off only on the turns a second creature of yours is
-    there, 1.740 on limited by the board's measured spread (Commander
-    1.231), and the self-return only on the others: at most about 1.740 +
-    0.871 = 2.61. The pin below is the code's read, kept so that a fix
-    shows here."""
+    creature), and adds the "otherwise" self-return, 0.672 (once, at its
+    first upkeep after the cast while the copy is still out; 0.871 as a card
+    one mana dearer), as if it happened in every game: 3.201 (slice 2a
+    1.743, both once). By the text the bounce goes off only on the turns a
+    second creature of yours is there, 1.740 on limited by the board's
+    measured spread (Commander 1.231), and the self-return only on the
+    others: at most about 1.740 + 0.672 = 2.41. The pin below is the code's
+    read, kept so that a fix shows here."""
     card = test_card("Mistbreath Elder")
     assert {(link.whose, link.repeatable) for link in counted_links(card)} == {
         ("yours", True),
         ("self", False),
     }
-    code_reads_today = _out(1, board, "creature", 1) + cast_by(2, board, "creature")
+    once = sum(w for _t, w in once_after(1, board, "creature", 1))
+    code_reads_today = _out(1, board, "creature", 1) + once
+    assert code_reads_today == pytest.approx(
+        {"limited": 3.2010, "brawl": 3.2676, "commander": 2.6870}[board.name],
+        rel=WITHIN,
+    )
     assert impact(card, board, "yours")[0] == pytest.approx(
         code_reads_today, rel=WITHIN
     )

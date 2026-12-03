@@ -257,11 +257,16 @@ def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
 def test_a_gated_step_trigger_whose_rate_is_above_once(board):
     """Herald's Horn ({3}): "At the beginning of your upkeep, look at the top
     card of your library. If it's a creature card of the chosen type, you may
-    reveal it and put it into your hand." Gated and held back: once, from
-    the turn after its cast (its upkeep has passed), 0.95 x 0.70 x 0.6888 =
-    0.4581. Each upkeep would read 0.95 x 0.70 x its turns out, above it:
-    once stands."""
-    once = DELIVERED * COND * cast_by(4, board, "other")
+    reveal it and put it into your hand." Gated and held back: once, the
+    turn after its cast (its upkeep has passed), while the copy is still out
+    (``impact.once_after``): 0.95 x 0.70 x 0.6019 = 0.4002 on limited (0.4581
+    as a card one mana dearer). Each upkeep would read 0.95 x 0.70 x its
+    turns out, above it: once stands."""
+    once = DELIVERED * COND * sum(w for _t, w in once_after(3, board, "other", 1))
+    assert once == pytest.approx(
+        {"limited": 0.4002, "brawl": 0.4103, "commander": 0.4382}[board.name],
+        rel=WITHIN,
+    )
     rep = DELIVERED * COND * _out(4, board, "other")
     assert rep > once
     card = test_card("Herald's Horn")
@@ -476,7 +481,9 @@ def test_a_loyalty_ability_and_a_blight_are_not_this_ruling(board):
     add {B}{B}{B}" is a loyalty ability, not a trigger (counting once is a
     ceiling reads it, above); Scuzzback Scrounger's "you may blight 1. If you
     do, create a Treasure token" puts a -1/-1 counter on a creature, it gives
-    none up: 0.70 x 0.8372 = 0.5861, once (its rate is above it)."""
+    none up: 0.70 x 0.5921 = 0.4145 on limited, once, the turn after its cast
+    (its first main phase has passed) while the copy is still out (its rate
+    is above it)."""
     thomil = test_card("Thomil, the Destroyer")
     assert all(link.conditional for link in mana_links(thomil))
     once = COND * 3 * cast_by(5, board, "planeswalker")
@@ -484,7 +491,11 @@ def test_a_loyalty_ability_and_a_blight_are_not_this_ruling(board):
     assert mana_made(thomil, board) == pytest.approx(min(once, rep), rel=WITHIN)
     scuzzback = test_card("Scuzzback Scrounger")
     assert all(link.conditional for link in mana_links(scuzzback))
-    once = COND * cast_by(3, board, "creature")
+    once = COND * sum(w for _t, w in once_after(2, board, "creature", 1))
+    assert once == pytest.approx(
+        COND * {"limited": 0.5921, "brawl": 0.6880, "commander": 0.6417}[board.name],
+        rel=WITHIN,
+    )
     assert mana_made(scuzzback, board) == pytest.approx(once, rel=WITHIN)
 
 

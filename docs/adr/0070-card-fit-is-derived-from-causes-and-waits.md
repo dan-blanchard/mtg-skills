@@ -3629,6 +3629,23 @@ where a tapped basic is worth less than the {2}{G} the use spends (2.884 mana on
 Commander it falls (1.3893 to 1.1165, 2.1530 to 1.4177). The removal row loses Lightning-Core
 Excavator on Commander (0.7230 to 0.4127); the wipe row does not move.
 
+**2. A one-off at a step already passed, and a landfall one-off** (V3). A one-off with no wait
+at a step of your own turn the cast has passed (your upkeep, draw step or first main phase; CR
+500.1, 501.1) or on a land of yours entering read `once(mana_value + 1)`: above its own no-wait
+share for ten limited rows on six-drops, and never later at all for a card of mana value seven or
+more. It now goes off the turn after each copy arrives, by reach and stay (`once_after`, the
+same composition). The 219 cards' 332 rows a board all count fewer uses; after it no row of
+either branch reads above its no-wait share (`census-p2.json`; the 88 left are the no-wait
+branch above). Against part 1's commit (`compare-p2.txt`) 209 cards move, all down, every use
+count down, no number up: removal theirs 24 / 24 / 25, yours 98 / 98 / 99, mana 26 / 26 / 26,
+bodies 3 / 3 / 3, cards 87 / 86 / 87. Child of Gaea and Thopter Assembly (their own leaving at
+their first upkeep) 0.6149 to 0.3116 on limited, below the six-drop's no-wait 0.5937; Elder
+Spawn ({4}{U}{U}{U}) 0.6149 to 0.3217; Seer's Sundial's landfall draw 0.4447 to 0.3392 cards.
+The removal row loses Raka Sanctuary on limited, Guild Feud and Raka Sanctuary on Brawl, and
+Biting Tether, Glistening Oil, Goblin Kaboomist, Guild Feud and Innocent Traveler // Malicious
+Invader on Commander; the wipe row does not move. `once` is now used only for a one-off on the
+turn its card arrives (and, with no wait, the dearer reading of one asking more mana, below).
+
 **Left as they are** (the coordinator's ruling of 2026-12-03): a one-off that asks more mana than
 its card with NO wait (a noncreature's or a land's spend-the-card ability) keeps
 `once(max(mana_value, asked))`: 423 cards (649 rows a board). 88 limited rows already read above

@@ -144,3 +144,94 @@ def test_a_later_one_off_never_counts_above_its_arrival(board, asked, mana_value
         )
     )
     assert later <= arrive + 1e-12
+
+
+# ── a one-off at a step the cast turn has passed, and a landfall one-off ──────
+#
+# CR 500.1: "A turn consists of five phases, in this order: beginning,
+# precombat main, combat, postcombat main, and ending." CR 501.1: "The
+# beginning phase consists of three steps, in this order: untap, upkeep, and
+# draw." A permanent cast in a main phase has passed its own upkeep, so an
+# upkeep trigger first goes off on the next turn; the land played to pay for
+# it has entered already, so a landfall trigger too (CR 305.2: "A player can
+# normally play one land during their turn").
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        ("Child of Gaea", LIMITED, 0.3116),
+        ("Child of Gaea", BRAWL, 0.5076),
+        ("Child of Gaea", COMMANDER, 0.5476),
+        ("Thopter Assembly", LIMITED, 0.3116),
+        ("Thopter Assembly", BRAWL, 0.5076),
+        ("Thopter Assembly", COMMANDER, 0.5476),
+    ],
+    ids=_ids,
+)
+def test_a_six_drops_upkeep_one_off_waits_and_needs_its_stay(name, board, hand):
+    """Child of Gaea ({3}{G}{G}{G}): "At the beginning of your upkeep,
+    sacrifice this creature unless you pay {G}{G}." Thopter Assembly ({6}):
+    "At the beginning of your upkeep, if you control no Thopters other than
+    this creature, return this creature to its owner's hand …" Each takes
+    the card itself once, at its first upkeep after the cast: each copy's
+    arrival share times the reach of the next turn times the six-drop's stay
+    to it, 0.3116 of the games on limited (0.5076 Brawl, 0.5476 Commander).
+    As a card one mana dearer it read 0.6149, above the share with no wait
+    (0.5937): the old stand-in's ceiling."""
+    got = impact(test_card(name), board, "yours")[0]
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.3217), (BRAWL, 0.4579), (COMMANDER, 0.5327)],
+    ids=_ids,
+)
+def test_a_seven_drops_upkeep_one_off_waits_too(board, hand):
+    """Elder Spawn ({4}{U}{U}{U}): "At the beginning of your upkeep, unless
+    you sacrifice an Island, sacrifice this creature and it deals 6 damage to
+    you." Once, the turn after each copy's cast, by reach and stay: 0.3217 of
+    the games on limited (0.4579 Brawl, 0.5327 Commander). The arrival rows
+    stop at seven, so as a card one mana dearer it never waited (0.6149, its
+    no-wait share)."""
+    got = impact(test_card("Elder Spawn"), board, "yours")[0]
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.3392), (BRAWL, 0.3753), (COMMANDER, 0.4150)],
+    ids=_ids,
+)
+def test_a_landfall_one_off_waits_for_the_next_land(board, hand):
+    """Seer's Sundial ({4}): "Landfall — Whenever a land you control enters,
+    you may pay {2}. If you do, draw a card." Counted once (its payment), on
+    the turn after each copy's cast, by reach and the artifact's stay: 0.5101
+    uses on limited, times one card, the delivered share 0.95 and the one
+    condition value 0.70 = 0.3392 cards (0.5643 and 0.3753 on Brawl, 0.6240
+    and 0.4150 in Commander). As a card one mana dearer it read 0.4447."""
+    got = cards_gained(test_card("Seer's Sundial"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=_ids)
+@pytest.mark.parametrize("mana_value", [1, 3, 6, 7, 9])
+def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value):
+    """An upkeep one-off, or a landfall one, is never used more often than
+    the card arrives."""
+    arrive = sum(
+        n
+        for _t, n in use_turns(
+            "triggered:enters", mana_value, board, repeatable=False, stays="creature"
+        )
+    )
+    for kw in ({"step": "Upkeep"}, {"landfall": True}):
+        delivery = "triggered:phase" if "step" in kw else "triggered:enters"
+        later = sum(
+            n
+            for _t, n in use_turns(
+                delivery, mana_value, board, repeatable=False, stays="creature", **kw
+            )
+        )
+        assert later < arrive

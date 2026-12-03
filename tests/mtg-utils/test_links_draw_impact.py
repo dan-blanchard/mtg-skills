@@ -39,6 +39,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     arrival_profiles,
     cast_by,
+    once_after,
     printed_value,
     stays_as,
     turn_weights,
@@ -739,9 +740,15 @@ def test_a_symmetric_step_does_not_count_the_cast_turns_passed_step(board):
     """Howling Mine: "At the beginning of each player's draw step, if this
     artifact is untapped, that player draws an additional card": yours on
     your own turns, its condition holding it to once, on the turn after the
-    cast (the cast turn's draw step has passed): the delivered share times the
-    condition value x the share cast: 0.95 x 0.70 x 0.8056 = 0.5357."""
-    hand = DELIVERED * COND * cast_by(3, board, "other")
+    cast (the cast turn's draw step has passed), while the copy is still out
+    (``impact.once_after``): the delivered share times the condition value:
+    0.95 x 0.70 x 0.6228 = 0.4141 on limited (0.5357 as a card one mana
+    dearer)."""
+    hand = DELIVERED * COND * sum(w for _t, w in once_after(2, board, "other", 1))
+    assert hand == pytest.approx(
+        {"limited": 0.4141, "brawl": 0.4248, "commander": 0.4448}[board.name],
+        rel=WITHIN,
+    )
     assert _gained("Howling Mine", board) == pytest.approx(hand, rel=WITHIN)
 
 

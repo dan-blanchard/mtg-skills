@@ -234,11 +234,8 @@ phase-rs issue.
   (`deaths._granted_use`). Yennett, Cryptic Sovereign's two arms add to 1.75 cards a use where
   they look exclusive (ruling R13). A planned slice, *a one-off use is counted where its card is
   still out* (ADR-0070's amendment of that name, under way): an ability asking more mana than
-  its card that waits is read by `once_after` since its first commit; a one-shot at a step the
-  cast turn has passed, or a landfall one-shot, still reads `once(mana_value + passed)`, 219
-  cards (ten limited rows on six six-drops read above their no-wait value: Child of Gaea,
-  Thopter Assembly, Aesi, Tyrant of Gyre Strait 0.6149 against 0.5937; seven-drops and up never
-  wait). Left by that slice for the measurement the owner ruled first (the use-rate table's
+  its card that waits, a one-shot at a step the cast turn has passed and a landfall one-shot
+  are read by `once_after`. Left by that slice for the measurement the owner ruled first (the use-rate table's
   rows for abilities costing four or more re-measured, then the one-shot comparison run again;
   the coordinator's ruling of 2026-12-03): a one-off asking more mana than its card with NO wait
   keeps `once(max(mana_value, asked))`, 423 cards, 88 limited rows already above their no-wait
