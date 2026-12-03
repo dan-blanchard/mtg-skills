@@ -1037,6 +1037,87 @@ _SETTLED_BY: Mapping[str, SettledBy] = {
 _WALK_FIELDS: tuple[str, ...] = r._EFFECT_WALK_FIELDS  # noqa: SLF001
 
 
+# ── the numbers' own conditions ────────────────────────────────────────────────
+
+
+class NumbersOwnCondition(NamedTuple):
+    """A condition a per-card number makes for itself from a link fact, not
+    from the parsed tree: outside the record (the design check's adopted
+    change 9), listed so the table step can name each."""
+
+    #: The function that makes it (module.function).
+    site: str
+    #: The link fact it is made from.
+    fact: str
+    #: What it asks.
+    asks: str
+
+
+#: Every condition the numbers make from link facts (``impact._chance``,
+#: ``impact.with_x``, ``impact.repeat_reading``,
+#: ``draw_impact.delivered_share`` / ``_outcomes``, ``mana_impact.link_mana``),
+#: by a short name: each reads the one condition value or a chance of its
+#: own. A condition the record holds (an open ``Condition``, an ``After``,
+#: an ``Outcome``, a ``Decider`` another player is) reaches the numbers as
+#: the link's ``conditional`` / ``opponent_decides`` / ``branch`` facts and
+#: is not listed here. ``mana_impact`` makes none of its own past the second
+#: copy; who receives its mana (``ManaLink.chosen``) is a link fact, no
+#: condition.
+NUMBERS_OWN_CONDITIONS: Mapping[str, NumbersOwnCondition] = {
+    "x-targets": NumbersOwnCondition(
+        "impact.with_x",
+        "DeathLink.counts == 'x-targets'",
+        "a sweep of as many creatures as its X targets: that they are there"
+        " (conditional, not its controller's own)",
+    ),
+    "later": NumbersOwnCondition(
+        "impact._chance",
+        "DeathLink.delivery == 'delayed' and DeathLink.counted_amount",
+        "a delayed sweep sized by a later event's amount (Arcbond): that the"
+        " event happens",
+    ),
+    "declined": NumbersOwnCondition(
+        "impact._chance",
+        "not DeathLink.certain on a destroy, sacrifice or move route",
+        "that the player another loss is offered to does not decline it",
+    ),
+    "held-back condition": NumbersOwnCondition(
+        "impact.repeat_reading",
+        "a condition word among DeathLink/DrawLink/ManaLink.unpriced",
+        "a held-back use read at its own rate: the condition its count-once"
+        " words name (impact._held_at_its_rate)",
+    ),
+    "another stops it": NumbersOwnCondition(
+        "draw_impact.delivered_share",
+        "DrawLink.opponent_decides",
+        "that another player does not stop the delivery",
+    ),
+    "the other arm": NumbersOwnCondition(
+        "draw_impact._outcomes",
+        "DrawLink.branch (instead / otherwise / if_not, arm 'rest')",
+        "the arm an 'instead' or 'otherwise' condition does not give: the"
+        " rest of the condition value (draw_impact._weighed, _arm_value)",
+    ),
+    "found dig": NumbersOwnCondition(
+        "draw_impact._outcomes",
+        "an 'if you don't' after a dig's keep (draw_impact._found_dig)",
+        "the dig's keep read as found: its 'if you don't' arm gives nothing",
+    ),
+    "the smaller outcome": NumbersOwnCondition(
+        "draw_impact._outcomes",
+        "DrawLink.branch (vote; no share read)",
+        "a vote, or outcomes no chance is read for (a die with a modifier,"
+        " several dice, flips until a loss): the smaller, stated",
+    ),
+    "a second copy": NumbersOwnCondition(
+        "mana_impact.link_mana",
+        "ManaLink.needs_copy (and DeathLink / DrawLink alike)",
+        "a cost discarding a second copy of the card: as often as a game sees"
+        " one (Board.second_copy)",
+    ),
+}
+
+
 # ── the result ─────────────────────────────────────────────────────────────────
 
 

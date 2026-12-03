@@ -254,6 +254,21 @@ def test_every_outcome_container_is_classified():
     assert not selectors - set(tm.OUTCOME_SELECTORS)
 
 
+def test_the_numbers_own_conditions_name_their_sites():
+    """The conditions the per-card numbers make from link facts, not from
+    the tree (the design check's change 9), are listed beside the record,
+    each at a function that exists."""
+    import importlib
+
+    assert {"x-targets", "later", "declined"} <= set(tm.NUMBERS_OWN_CONDITIONS)
+    for name, row in tm.NUMBERS_OWN_CONDITIONS.items():
+        module, function = row.site.rsplit(".", 1)
+        loaded = importlib.import_module(f"mtg_utils._analysis.links.{module}")
+        assert callable(getattr(loaded, function, None)), (name, row.site)
+        assert row.fact
+        assert row.asks
+
+
 # ── coverage ───────────────────────────────────────────────────────────────────
 
 #: Where a raw feature of the scout's census goes (``raw-shapes.txt``, its
