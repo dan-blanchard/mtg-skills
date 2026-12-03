@@ -637,7 +637,31 @@ phase-rs issue.
   their hand and draw five cards", Wheel of Potential's "Each player may exile their hand
   and draw …"; `either_player`: Oath of Scholars) is never resolved against the link's own
   player, so the controller's own draw reads another player's decision and no option of
-  theirs (L25b; fix round 2). Record errors
+  theirs (L25b; fix round 2).
+  *Two questions for the owner at the table step* (undecided; slice 2's fix round 2, from the
+  verification `drafts/verify-terms-2-fix1.md`; text from `scryfall-lookup`, rules and rulings
+  from `rules-lookup` / `rulings-lookup`, rules file 2026-06-19): (a) *does exploit's or
+  exert's "may" make the draw it buys optional?* Vulturous Aven: "Exploit (When this creature
+  enters, you may sacrifice a creature.) When this creature exploits a creature, you draw two
+  cards and you lose 2 life." CR 702.110a: "Exploit is a triggered ability. 'Exploit' means
+  'When this creature enters, you may sacrifice a creature.'" CR 702.110b: "A creature with
+  exploit 'exploits a creature' when the controller of the exploit ability sacrifices a
+  creature as that ability resolves." Its ruling: "Because the creature with exploit isn't on
+  the battlefield, its other triggered ability won't trigger." The draw is its own trigger with
+  no "may", whose event is the exploit; the record writes the keyword's "you may" on its
+  instructions (`Decider(who='you', written='keyword')`), so the literal view reads the draw
+  optional and card draw's reading (L10c) does not. Exert likewise: Watchful Naga's "You may
+  exert this creature as it attacks. When you do, draw a card." (CR 701.43a: "To exert a
+  permanent, you choose to have it not untap during your next untap step."; its "When you do"
+  is a reflexive trigger, CR 603.12). Is the draw optional, or is the option the event?
+  (b) *should a view read a vote's voters?* Coercive Portal: "Will of the council — At the
+  beginning of your upkeep, starting with you, each player votes for carnage or homage. If
+  carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If
+  homage gets more votes or the vote is tied, draw a card." CR 701.38a: "To vote, each player,
+  starting with a specified player and proceeding in turn order, chooses one of those
+  choices." The record holds the voters on the draw's outcome (`voters='each_player'`), no
+  decider, so its draw reads `opponent_decides` False with the table and without it, though
+  the other players' votes decide it. Record errors
   of the blind sample: Trynn, Champion of Freedom's partner "target player may put Silvar
   into their hand" (CR 702.124j: "target player may search their library …") is recorded
   as your option (`Decider(who='you')`); Gollum, Scheming Guide's "An opponent guesses" has
