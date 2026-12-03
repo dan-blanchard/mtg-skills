@@ -422,7 +422,8 @@ def _removal_floor_row(
     play, where in 4.9 million 17Lands games a deck expecting under one
     removal loses 0.6 to 1.5 points of win rate in every set, the gain is in
     by two, and more never hurts, so the row is a floor with no ceiling;
-    Commander's five is scaled). The card fields keep their meaning, so every
+    Commander's is stated, a stopgap of 2026-12-03 set where 22 of the 55
+    printed precons sit under it). The card fields keep their meaning, so every
     reader of a row still works:
 
     * ``min`` is the card count at which cutting one more would leave the deck

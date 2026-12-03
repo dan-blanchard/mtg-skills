@@ -2026,9 +2026,19 @@ COMMANDER = Board(
     ),
     your_greatest_power=(4.42,),
     all_greatest_power=(5.47,),
-    # Scaled, not measured (Dan's decision): two for each of three
-    # opponents is six; the printed precons hold a median of about five.
-    removal_floor=5.0,
+    # STATED, a stopgap of 2026-12-03 (Dan's ruling: the floor goes back
+    # where it sat among the printed precons). It is anchored to 22 of the
+    # 55 printed Commander precons sitting under it on the removal number at
+    # 6449f81b, as 22 sat under 5 when the floor was set on 2026-11-28: the
+    # midpoint of the 22nd (Sultai Arisen, 3.753968) and the 23rd (Blood
+    # Rites, 3.760028) lowest, to two decimals (3.7 would leave 21 under,
+    # 3.8 would leave 23). Script and output:
+    # ~/mtg/tuner-work/cause-graph/impact/floor-stopgap/f1_floor_rows.py,
+    # rows-6449f81b.json and sorted-6449f81b.txt. Due to be re-derived once
+    # the misread slices settle (ADR-0070, "the Commander floor's stopgap";
+    # the backlog). Until 2026-12-03: 5, scaled (two for each of three
+    # opponents is six; the printed precons then held a median of about 5.6).
+    removal_floor=3.76,
 )
 
 #: The plain kill spell a removal line is a share of (:func:`plain_kill`):

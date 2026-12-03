@@ -565,9 +565,10 @@ def test_competitive_brawl_is_measured_against_its_lands_alone():
 
 def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     """Dan's decisions of 2026-11-28: in Commander the interaction row
-    measures what the deck's removal is expected to do over a game against a
-    floor of five, with no ceiling. A board wipe counts for the creatures it
-    takes, a counterspell for one, and the card fields keep their meaning:
+    measures what the deck's removal is expected to do over a game against
+    the board's floor (``COMMANDER.removal_floor``), with no ceiling. A board
+    wipe counts for the creatures it takes, a counterspell for one, and the
+    card fields keep their meaning:
     ``min`` is the cards held plus the single removal spells that would close
     the gap, ``max`` no ceiling."""
     from mtg_utils._analysis.budgets import NO_CEILING, events_row
@@ -595,7 +596,7 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
 
     thin = row([blade, counter])
     assert events_row(thin)
-    assert thin["events_floor"] == COMMANDER.removal_floor == 5
+    assert thin["events_floor"] == COMMANDER.removal_floor
     assert thin["events"] < 1
     assert thin["current"] == 2
     assert thin["deviation"] == -thin["remaining"] < 0
@@ -603,7 +604,7 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     assert thin["max"] == NO_CEILING
     # More removal is never over: forty kill spells meet the floor and trim nothing.
     full = row([blade] * 40)
-    assert full["events"] >= 5
+    assert full["events"] >= COMMANDER.removal_floor
     assert full["deviation"] == 0
     # Past the floor an upgrade of a removal card may give its slot to the
     # plan (``min + 1`` at or under the cards held); at or under it, none may.
@@ -631,6 +632,67 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     plain = slot_budgets([blade, counter], deck_size=100, land_band=(36, 38))
     assert not events_row(plain["interaction"])
     assert plain["interaction"]["max"] == 12
+
+
+def test_a_printed_precon_between_the_stopgap_and_five_is_no_longer_short():
+    """The Commander floor's stopgap (Dan's ruling, 2026-12-03; ADR-0070): the
+    floor sits where 22 of the 55 printed precons fall under it, as 22 fell
+    under five when it was set. Abzan Armor's removal expects about 4.2
+    removals a game (its ten removal cards' 22.41 times the 0.188 of a
+    100-card deck a game sees, by hand at 6449f81b): five cards short of the
+    old five, past the stopgap with one to spare."""
+    from dataclasses import replace
+
+    from mtg_utils._analysis.links.impact import COMMANDER
+    from mtg_utils._analysis.roles import DeckMana, removals_a_game
+
+    # The ten cards of the printed Abzan Armor precon (Tarkir: Dragonstorm
+    # Commander) that the row counts toward its expected removals (an
+    # interaction or board-wipe role), as the stopgap's script read them
+    # (``~/mtg/tuner-work/cause-graph/impact/floor-stopgap/``).
+    suite = []
+    for name in (
+        "Protector of the Wastes",
+        "Tip the Scales",
+        "Will of the Abzan",
+        "Expel the Interlopers",
+        "Anguished Unmaking",
+        "Slaughter the Strong",
+        "Swords to Plowshares",
+        "Feed the Swarm",
+        "Infernal Grasp",
+        "Despark",
+    ):
+        suite.append(test_card(name))
+
+    def row(board):
+        return slot_budgets(
+            suite,
+            deck_size=100,
+            land_band=(36, 38),
+            deck_mana=DeckMana.of([], board=board),
+        )["interaction"]
+
+    now = row(COMMANDER)
+    # The row's own reading, rounded down to a tenth, is the deck's events.
+    events = (
+        sum(removals_a_game(card, COMMANDER) for card in suite)
+        * COMMANDER.cards_seen
+        / 100
+    )
+    assert now["events"] == int(events * 10) / 10
+    assert 4.0 < events < 4.4
+    assert COMMANDER.removal_floor < events < 5
+    assert now["current"] == len(suite)
+    assert now["deviation"] == 0
+    # Past the floor: one removal card could be cut for another row's sake.
+    assert now["min"] == now["current"] - 1
+    # Under the old floor of five the same deck was short.
+    before = row(replace(COMMANDER, removal_floor=5.0))
+    # Five cards short: an added card counts as one removal at most, and
+    # 0.79 removals short is ceil(0.79 / 0.188) = 5 cards.
+    assert before["deviation"] == -5
+    assert before["min"] == now["current"] + 5
 
 
 def test_off_commander_a_card_added_counts_as_the_decks_own_removal_does():

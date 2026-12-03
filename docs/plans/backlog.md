@@ -1185,10 +1185,21 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   its "theirs" number comes from "exile any number of tokens created with this creature",
   which takes only its own Tetravites; read as removal of an opponent's permanent it is
   wrong at every number it has had (2.17 on main, 1.42 now in Commander).
+- **The Commander removal floor, re-derived** (2026-12-03, ADR-0070's amendment "the Commander
+  floor's stopgap"; `~/mtg/tuner-work/cause-graph/impact/floor-stopgap/`). `COMMANDER.removal_floor`
+  is 3.76, a stated stopgap: the level 22 of the 55 printed precons sit under on the removal
+  number at 6449f81b, as 22 sat under 5 when the floor was set. Re-derive it once the misread
+  slices settle: limited's win-rate curve re-read at its knee on the corrected number
+  (`target_refit.py`), what the precons hold then, and the row's line (half a plain kill spell,
+  `Board.removal_fraction`) re-read with it; the ten real-removal cards the count-once ceiling
+  took out of the row are its test cards (General Kudro of Drannith, Skirsdag Flayer, Kiku,
+  Night's Flower, Hand of Justice, Rune-Brand Juggler, Broadside Bombardiers, Bloodshot
+  Cyclops, Flameblast Dragon, Nefarox, Overlord of Grixis, Skarrgan Hellkite: ADR-0070's slice
+  2c amendment, "Real removal a player counts on").
 - **The removal floor's stated inputs** (2026-11-29, ADR-0070's fourth amendment;
-  `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor of 5 is scaled from
-  two-player play, the cards a Commander or Brawl game sees are scaled from limited's draws,
-  and a counterspell, an Aura that neutralizes a creature in place and removal of a permanent
+  `~/mtg/tuner-work/cause-graph/e18-removal-target.md`). Commander's floor is stated (5 scaled
+  from two-player play until 2026-12-03, then the precon stopgap above), the cards a Commander
+  or Brawl game sees are scaled from limited's draws, and a counterspell, an Aura that neutralizes a creature in place and removal of a permanent
   that is no creature each count one removal until they have numbers. Brawl's board is 216
   engine games between nine of twenty ladder lists with a weak pilot. E15's "five limited cards
   with a removal link that measure as removing nothing" were an artifact of its per-cast rule
