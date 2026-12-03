@@ -2556,6 +2556,75 @@ GOLDEN = [
         ),
         {},
     ),
+    # "Chain Lightning deals 3 damage to any target. Then that player or that
+    # permanent's controller may pay {R}{R}. If the player does, they may
+    # copy this spell …" (Chain Lightning). The "if the player does" waits on
+    # the target's controller's option, not on one of yours: the arm follows
+    # the option's own decider, and nothing of yours is given up.
+    (
+        "Chain Lightning",
+        K("ability", 0, ("sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+            after=After(
+                on=K("ability", 0, ("sub_ability", "effect")),
+                relation="did",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+        ),
+        {},
+    ),
+    # "Whenever a player casts a spell, they may pay {1}. If the player does,
+    # they draw a card at the beginning of the next end step." (Horn of
+    # Plenty). The trigger's "may" (CR 603.5) is the casting player's, each
+    # player's in turn (you when you cast), not the controller's ...
+    (
+        "Horn of Plenty",
+        K("trigger", 0, ()),
+        Terms(
+            role="ability",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="each_player",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="trigger",
+                ),
+            ),
+        ),
+        {},
+    ),
+    # ... and its "if the player does" waits on that player's option.
+    (
+        "Horn of Plenty",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+        ),
+        {},
+    ),
     # "Station / 8+ | Flying / Whenever H.M.S. Bounty deals combat damage to a
     # player, draw a card. …" (H.M.S. Bounty, Unlikely Timeship). CR 721.2a:
     # "'{N+}[abilities]' means 'As long as this permanent has N or more charge
@@ -2741,6 +2810,72 @@ def test_golden_record(name, key, terms, payments):
     assert {_faceless(k): tt.payments[k] for k in referred} == payments
 
 
+#: What an "if you do" says of whose option it waits on, by ``waits_on`` (the
+#: record's vocabulary, :class:`After`): yours, another player's, or no
+#: option; an option under a condition of its own says neither.
+_AFTER_CLAIMS = {
+    "free_option": "you",
+    "payment": "you",
+    "action": "you",
+    "another_option": "another",
+    "mandatory": "none",
+}
+
+
+def _option_whos(record: Terms) -> set[str]:
+    """The players of an instruction's taken "may" (an effect's "up to"
+    apart: its "if you don't" arms are the backlog's)."""
+    return {
+        d.who
+        for d in record.decides
+        if d.how == "may" and d.arm == "taken" and d.written != "up_to"
+    }
+
+
+def test_no_record_contradicts_its_own_option():
+    """On every testkit card: an "if you do" / "if you don't" / "when you
+    do" points at an instruction that has a record (or, where no clause chain
+    reaches one, says so in ``unplaced``), and says whose option it waits on
+    as that instruction's own deciders do: yours only where the option is
+    yours, another player's only where it is not yours, a mandatory
+    instruction only where it has no option. A trigger's own "may" is the
+    same player's as the "may" its first clause writes for it."""
+    wrong: list[str] = []
+    afters = 0
+    for tree in _snapshot_trees():
+        tt = tm.terms(tree)
+        for key, record in tt.items():
+            if record.role == "ability" and key.origin == "trigger":
+                head = tt.get(key._replace(path=("execute", "effect")))
+                trigger = {d.who for d in record.decides if d.written == "trigger"}
+                own = {
+                    d.who
+                    for d in (head.decides if head else ())
+                    if d.how == "may"
+                    and d.written in ("instruction", "named_player", "offered")
+                }
+                if trigger and own and trigger != own:
+                    wrong.append(f"{tree.name}: trigger may {trigger} vs {own}")
+            after = record.after
+            if after is None:
+                continue
+            afters += 1
+            if after.on is None:
+                if tm.UNPLACED_AFTER not in record.unplaced:
+                    wrong.append(f"{tree.name} {key.path}: points at nothing")
+                continue
+            if after.on not in tt:
+                wrong.append(f"{tree.name} {key.path}: points at no record")
+                continue
+            claim = _AFTER_CLAIMS.get(after.waits_on)
+            whos = _option_whos(tt[after.on])
+            option = "none" if not whos else "you" if whos == {"you"} else "another"
+            if claim is not None and claim != option:
+                wrong.append(f"{tree.name} {key.path}: {after.waits_on} on {whos}")
+    assert afters > 500
+    assert not wrong, wrong[:40]
+
+
 def test_the_golden_records_cover_every_field_and_shape():
     """Between them the golden records hold every field of the record and
     every shape family of the design's §1.1 (an option, a done clause, a
@@ -2910,6 +3045,8 @@ GOLDEN_CARDS = (
     "H.M.S. Bounty, Unlikely Timeship",
     "Precognition",
     "Predatory Nightstalker",
+    "Chain Lightning",
+    "Horn of Plenty",
 )
 
 
@@ -2984,5 +3121,7 @@ def test_golden_cards_are_in_the_snapshot():
         "H.M.S. Bounty, Unlikely Timeship",
         "Precognition",
         "Predatory Nightstalker",
+        "Chain Lightning",
+        "Horn of Plenty",
     ):
         assert trees_for(test_card(name))

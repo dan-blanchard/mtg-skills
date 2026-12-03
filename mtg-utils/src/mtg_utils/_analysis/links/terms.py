@@ -769,6 +769,16 @@ COST_WHAT: Mapping[str, What] = {
 #: ``one_of``).
 COST_COMBINATORS: frozenset[str] = frozenset({"Composite", "OneOf"})
 
+#: Why an "if you do" points at no instruction (``After.on`` ``None``): the
+#: clause chain the "if you do" reads walk (``reads.choice_before``,
+#: :meth:`_Builder._referent`: a chain's ``sub_ability`` links, from its
+#: start) does not hold it, as an "otherwise" arm's does not ("You may
+#: discard a card. If you do, draw a card. If a creature card was discarded
+#: this way, draw two cards instead." — Lukka, Wayward Bonder's draw of one).
+UNPLACED_AFTER = (
+    "an 'if you do' whose instruction no clause chain reaches (an 'otherwise' arm's)"
+)
+
 #: Cost leaf kinds the record cannot say what they give up.
 UNPLACED_COSTS: Mapping[str, str] = {
     "Unimplemented": "a cost phase could not parse",
@@ -1434,6 +1444,35 @@ def _count(leaf: object) -> int | None:
     return None
 
 
+# ── whose option an "if you do" waits on ──────────────────────────────────────
+
+#: What an :class:`After` says of whose option it waits on, by ``waits_on``:
+#: the controller's (a free option, a payment, an action of yours), another
+#: player's, or none (a mandatory instruction). An option under a condition
+#: of its own and an unknown referent say neither.
+AFTER_DECIDER: Mapping[str, Literal["you", "another", "none"]] = {
+    "free_option": "you",
+    "payment": "you",
+    "action": "you",
+    "another_option": "another",
+    "mandatory": "none",
+}
+
+
+def option_deciders(record: Terms | None) -> frozenset[Who]:
+    """Who decides the option an "if you do" waits on, as its record says:
+    the players of its taken "may" deciders. An effect's "up to" is left out
+    (its "if you don't" arms still wait on a mandatory instruction: the
+    backlog's)."""
+    if record is None:
+        return frozenset()
+    return frozenset(
+        d.who
+        for d in record.decides
+        if d.how == "may" and d.arm == "taken" and d.written != "up_to"
+    )
+
+
 # ── the builder ────────────────────────────────────────────────────────────────
 
 #: "If you win" written as a condition (``EventOutcomeWon``: a clash, a flip):
@@ -1725,6 +1764,7 @@ class _Builder:
             self._alias_views(unit)
         for job in self.jobs:
             getattr(self, f"_job_{job[0]}")(*job[1:])
+        self._settle_afters()
         self._card()
         self._keywords()
         return TreeTerms(self.records, self.payments, self.index, self.nodes)
@@ -1968,7 +2008,9 @@ class _Builder:
                 )
         is_trigger = ctx.kind in _TRIGGER_KINDS
         if is_trigger and getattr(root, "optional", None) is True:
-            decides.append(_dec("you", "may", "taken", "trigger"))
+            decides.append(
+                _dec(self._trigger_may(ctx, root), "may", "taken", "trigger")
+            )
         tax = getattr(root, "unless_pay", None)
         # a trigger's own "unless"; a spell's or an activated ability's sits
         # on its first clause, the root wrapper (read per instruction)
@@ -2068,6 +2110,22 @@ class _Builder:
                         unplaced=(cost_unplaced[key],) if key in cost_unplaced else (),
                     )
         return out
+
+    def _trigger_may(self, ctx: _Ctx, root: object) -> Who:
+        """Whose option an optional trigger's "may" is (CR 603.5: "Some
+        triggered abilities' effects are optional (they contain 'may' …)"):
+        where phase also writes it on the trigger's first clause, the one
+        option that clause offers (:meth:`_option_decider`: "Whenever a player
+        casts a spell, they may pay {1}" — Horn of Plenty, each player's;
+        "they may pay {2}" on each opponent's turn — Jace, Multiverse
+        Architect, an opponent's); else the controller's."""
+        head = getattr(root, "execute", None)
+        if (
+            isinstance(head, TypedMirrorNode)
+            and getattr(head, "optional", None) is True
+        ):
+            return self._option_decider(ctx, head).who
+        return "you"
 
     def _who(self, ctx: _Ctx, node: object, slot: object) -> Who:
         """Who a player slot of an instruction names, as the shared read
@@ -2281,6 +2339,8 @@ class _Builder:
         for mark in self.unread.get(id(node), ()):
             conditions.append(Condition("unread", mark, "game", "unread", "open"))
         after = self._after(ctx, done) if done is not None else None
+        if after is not None and after.on is None:
+            unplaced.append(UNPLACED_AFTER)
         if not self._own_option(root, decides, after):
             decides.extend(trigger_may)
         outcome = [*held.outcome, *self._outcomes(root, node)]
@@ -2626,10 +2686,11 @@ class _Builder:
         """What an "if you do" waits on."""
         root = ctx.root
         wrapper, relation = found
-        option = r.choice_before(root, wrapper)
+        start = self._chain_root(root, wrapper)
+        option = r.choice_before(start, wrapper)
         waits: WaitsOn = "free_option"
         if option is None:
-            option, waits = self._referent(root, wrapper)
+            option, waits = self._referent(start, wrapper)
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
         if (
@@ -2661,6 +2722,93 @@ class _Builder:
         what = (payment.what,) if payment is not None else ()
         supply = (payment.supply,) if payment is not None else ()
         return After(okey, relation, waits, what, supply)
+
+    def _settle_afters(self) -> None:
+        """Each "if you do" / "if you don't" / "when you do" says whose option
+        it waits on as the option's own record does (:func:`option_deciders`,
+        :data:`AFTER_DECIDER`), once every record is built: another player's
+        ("Then that player or that permanent's controller may pay {R}{R}. If
+        the player does, …" — Chain Lightning; "they may pay {1}. If the
+        player does" — Horn of Plenty; Peace in Our Time's "that player may
+        draw", you only on your own turn) waits on ``another_option`` and
+        names nothing of yours given up; yours ("you may have that player gain
+        control of Slicer … If you don't" — Slicer, Hired Muscle; a "you may
+        have ~ enter as a copy … When you do" — Superior Spider-Man) waits on
+        a free option, a payment or an action of yours. An "up to" is no
+        option of this test (the backlog's "up to" puts)."""
+        for key, rec in list(self.records.items()):
+            after = rec.after
+            if after is None or after.on is None:
+                continue
+            claim = AFTER_DECIDER.get(after.waits_on)
+            whos = option_deciders(self.records.get(after.on))
+            if claim is None or not whos:
+                continue
+            if whos != {"you"}:
+                if claim == "another":
+                    continue
+                settled = dataclasses.replace(
+                    after, waits_on="another_option", what=(), supply=()
+                )
+            else:
+                if claim == "you":
+                    continue
+                settled = self._yours(after)
+            self.records[key] = dataclasses.replace(rec, after=settled)
+
+    def _yours(self, after: After) -> After:
+        """``after`` waiting on an option of yours, as :meth:`_after` reads
+        one: an action that gives something up (the instruction's own
+        payment), a payment by a "pay" instruction (the first leaf of its
+        cost the option's record gives up), else a free option."""
+        on = cast("TermsKey", after.on)
+        given = [
+            k
+            for k in self.records[on].gives_up
+            if k[:3] == on[:3] and k.path[: len(on.path)] == on.path
+        ]
+        paid = next((k for k in given if k != on), None)
+        waits: WaitsOn
+        payment: Payment | None
+        if on in given:
+            waits = "action"
+            payment = self.payments.get(on)
+        elif paid is not None:
+            waits, payment = "payment", self.payments.get(paid)
+        else:
+            waits, payment = "free_option", None
+        return dataclasses.replace(
+            after,
+            waits_on=waits,
+            what=(payment.what,) if payment is not None else (),
+            supply=(payment.supply,) if payment is not None else (),
+        )
+
+    @staticmethod
+    def _chain_root(root: object, owner: object) -> object:
+        """Where the clause chain holding ``owner`` starts, for the "if you
+        do" reads that walk it from its start (``reads.choice_before``,
+        :meth:`_referent`): ``root`` where its own chain (its ``execute``,
+        else itself, down the ``sub_ability`` links) reaches ``owner``; else
+        the first clause of ``owner``'s own chain, which no chain from the
+        root reaches: a delayed trigger's ("At the beginning of your next
+        upkeep, pay {3}{U}{U}. If you don't, you lose the game." — Pact of
+        Negation), a chosen mode's (a Saga's chapter: Teachings of the
+        Kirin)."""
+        w = getattr(root, "execute", None) or root
+        while isinstance(w, TypedMirrorNode):
+            if w is owner:
+                return root
+            w = getattr(w, "sub_ability", None)
+        parents = {
+            id(sub): n
+            for n in r.iter_typed_nodes(root)
+            if isinstance(sub := getattr(n, "sub_ability", None), TypedMirrorNode)
+        }
+        head = owner
+        while id(head) in parents:
+            head = parents[id(head)]
+        return head
 
     @staticmethod
     def _referent(root: object, owner: object) -> tuple[object | None, WaitsOn]:
