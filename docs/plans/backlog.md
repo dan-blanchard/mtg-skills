@@ -333,6 +333,32 @@ phase-rs issue.
   checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
   (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
   never checked.
+- **A spend-the-card ability's uses: the two readings compared, nothing decided** (E42,
+  2026-12-02; `~/mtg/tuner-work/cause-graph/e42-one-shot-abilities.md`, plan and check
+  `drafts/plan-e42-one-shot-abilities.md` / `plan-check-e42.md`, re-derived independently in
+  `drafts/rederive-e42.md`; the owner's ruling "check both, keep the closer", with the answer
+  rule fixed before the run). An activated ability that spends its own card counts ONE use
+  wherever the card is cast and the ability's mana is reached (R1, as built); the alternative
+  is the use-rate table's chance of at least one use (R2). On 115 non-land card-sets with a
+  mana cost (63 / 52 by half; tuner at 56851164), players used the ability on about 38% of
+  seen copies; R1 reads 1.94 times measured at the median, R2 0.75 times. R2 has the lower
+  mean absolute log error in both halves (0.732 against 0.761; 0.575 against 0.921), but the
+  paired difference's interval includes 0 in one half (+0.029 [-0.17, +0.24]; the other
+  +0.346 [+0.15, +0.52]), so by the rule NOTHING IS DECIDED and R1 stays. R2 is clearly closer
+  at a cost of 1 to 3 and for creatures; R1's edge at a cost of 4 or more disappears without
+  one cycle (TDM's Monuments) and sits inside the table's known low reading at that cost
+  (E38's lead), so it is no evidence R1 is right there. Neither reading orders the card-sets
+  (rank agreement at most 0.53): what was compared is a level. Don't re-run this comparison
+  on the same data; what would settle it is the use-rate table re-measured for abilities
+  costing four or more (E38's lead), after which R2 could be tested again. NOT supportable
+  from this run: a split rule by cost, any per-card figure, and the graveyard band's "1.40
+  times" (uses by milled copies were credited to seen ones; 21 of its 38 card-sets have no
+  number reading the graveyard link). *Misreads it turned up*: Survey Mechan's "{10}" ability
+  "costs {X} less, where X is the number of differently named lands you control" is priced at
+  a flat ten, which no board's mana reaches, so its use reads 0 (the self-reducing costs,
+  CR 601.2f by 602.2b; the work list's A7); Dragon Whelp is misread (the plan check's change
+  7 list); the mana number reads a land's spend-the-card ability on curve at 1.0 where the
+  shared use read gives less (10 of 27 mana links agree with it).
 - **What the second fix round's verification left** (2026-12-02,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
   Cosima, God of the
