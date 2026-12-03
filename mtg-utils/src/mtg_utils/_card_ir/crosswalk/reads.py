@@ -27,6 +27,7 @@ from typing import (
     Literal,
     NamedTuple,
     Protocol,
+    TypedDict,
     cast,
     get_args,
 )
@@ -3999,7 +4000,12 @@ def random_mode_count(node: object) -> int:
 
 
 def exclusive_arms(
-    root: object, node: object, field: str, index: int | None
+    root: object,
+    node: object,
+    field: str,
+    index: int | None,
+    *,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> tuple[ExclusiveArm, ...]:
     """The exclusive outcomes a walk over ``root``'s effects
     (:func:`effect_child_items`) enters going from ``node`` down ``field``
@@ -4018,7 +4024,8 @@ def exclusive_arms(
     most votes happens (``TopVotes``: will of the council); a vote whose every
     vote has its effect (council's dilemma, ``PerVote``) has none. The modes
     of an ability that chooses at random are arms (:func:`random_mode_count`).
-    The controller's own choices (modes, "or") are no arms here."""
+    The controller's own choices (modes, "or") are no arms here.
+    ``chosen_zones``: :func:`counted_cast_zones`, for an arm's ``cast``."""
     out: list[ExclusiveArm] = []
     tag = tag_of(node)
     if tag == "RollDie" and field == BRANCH_LISTS["RollDie"] and index is not None:
@@ -4057,7 +4064,7 @@ def exclusive_arms(
         cond = getattr(wrapper, "condition", None)
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
-        cast = _cast_held(root, cond)
+        cast = _cast_held(root, cond, chosen_zones)
         return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast)
 
     kind = _instead_kind(node)
@@ -6994,13 +7001,51 @@ def _scope_condition(wrapper: object) -> object | None:
     return scope if tag_of(scope) == "ControlsCount" else None
 
 
-#: The reading the per-card numbers ask of :func:`effect_conditional`,
-#: :func:`effect_gated` and :func:`effect_condition_owned`: a condition where
-#: the text puts it, for the cast they count (ADR-0070's amendment "a
-#: condition is read where the text puts it").
-COUNTED_READ: Mapping[str, bool] = MappingProxyType(
-    {"as_written": True, "cast_from_hand": True}
-)
+#: The card's own alternative casts (``AltCost.kind``) that cast the very
+#: copy the per-card numbers count from a zone other than the hand, by its
+#: controller's choice, with the zone phase's ``WasCast`` names: foretell
+#: (CR 702.143a: the card is exiled from its owner's hand face down, and cast
+#: from exile on a later turn "by paying any foretell cost it has rather than
+#: paying that spell's mana cost"). Flashback is not one: it casts from a
+#: graveyard a card already cast (CR 702.34a), a second cast no number counts.
+_SAME_COPY_CASTS: Mapping[str, str] = MappingProxyType({"foretell": "Exile"})
+
+
+def counted_cast_zones(tree: ConceptTree) -> frozenset[str]:
+    """The zones besides the hand the copy the per-card numbers count may be
+    cast from by its controller's choice of the card's own alternative cast
+    (:data:`_SAME_COPY_CASTS`, read off ``ConceptTree.card_alt_costs``): a
+    condition on one of them ("If this spell was cast from exile" on a card
+    with foretell — Delayed Blast Fireball) is that choice, read as a
+    condition, as a kicker's is (:func:`cast_zone_holds`; the owner's ruling
+    of 2026-12-02)."""
+    return frozenset(
+        zone
+        for alt in tree.card_alt_costs
+        if (zone := _SAME_COPY_CASTS.get(alt.kind)) is not None
+    )
+
+
+class CountedRead(TypedDict):
+    """The reading the per-card numbers ask of :func:`effect_conditional`,
+    :func:`effect_gated` and :func:`effect_condition_owned` for one card
+    (:func:`counted_read`)."""
+
+    as_written: bool
+    cast_from_hand: bool
+    chosen_zones: frozenset[str]
+
+
+def counted_read(tree: ConceptTree) -> CountedRead:
+    """The reading the per-card numbers ask of the condition reads for one
+    card: a condition where the text puts it, for the cast they count, from
+    the hand (ADR-0070's amendment "a condition is read where the text puts
+    it"), or from a zone its own foretell casts it from
+    (:func:`counted_cast_zones`). A fresh mapping each call, spread as
+    keyword arguments at each call site: no default caller can take it."""
+    return CountedRead(
+        as_written=True, cast_from_hand=True, chosen_zones=counted_cast_zones(tree)
+    )
 
 
 def effect_conditional(
@@ -7010,6 +7055,7 @@ def effect_conditional(
     as_written: bool = False,
     otherwise: bool = True,
     cast_from_hand: bool = False,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
@@ -7034,7 +7080,10 @@ def effect_conditional(
     outcomes (:func:`exclusive_arms`: the card-draw number).
     ``cast_from_hand``: read for the cast the per-card numbers count, from
     its owner's hand: a condition every such cast meets is none
-    (:func:`cast_zone_holds`: "if you cast it from your hand")."""
+    (:func:`cast_zone_holds`: "if you cast it from your hand").
+    ``chosen_zones``: the zones the counted copy may also be cast from by its
+    controller's choice (:func:`counted_cast_zones`), a condition on which
+    is read as a condition."""
     # A trigger's own intervening "if" sits on its ``execute`` and holds for
     # every instruction of the ability ("At the beginning of your upkeep, if
     # there are four or more creatures on the battlefield, sacrifice this
@@ -7055,6 +7104,7 @@ def effect_conditional(
         as_written=as_written,
         otherwise=otherwise,
         cast_from_hand=cast_from_hand,
+        chosen_zones=chosen_zones,
     ) or _a_flip_outcome(root, effect_node)
 
 
@@ -7065,6 +7115,7 @@ def effect_gated(
     as_written: bool = False,
     otherwise: bool = True,
     cast_from_hand: bool = False,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
     less a coin flip's outcome: a walk that weighs the flip by its chance,
@@ -7076,6 +7127,7 @@ def effect_gated(
             as_written=as_written,
             otherwise=otherwise,
             cast_from_hand=cast_from_hand,
+            chosen_zones=chosen_zones,
         )
     )
 
@@ -7087,6 +7139,7 @@ def _gating_pairs(
     as_written: bool = False,
     otherwise: bool = True,
     cast_from_hand: bool = False,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> list[tuple[object, object]]:
     """The conditions :func:`effect_conditional` reads for ``effect_node`` —
     its owner wrapper's, its ability's and the trigger's ``execute``'s, less a
@@ -7096,7 +7149,7 @@ def _gating_pairs(
     trigger's; a clause's own effect for a condition carried down to
     ``effect_node``), the node :func:`condition_owned` reads it for.
     ``cast_from_hand``: less a condition every cast from the hand meets
-    (:func:`cast_zone_holds`)."""
+    (:func:`cast_zone_holds`, with ``chosen_zones``)."""
     return [
         (subject, cond)
         for subject, cond, held in _gating_reads(
@@ -7104,13 +7157,19 @@ def _gating_pairs(
             effect_node,
             as_written=as_written,
             otherwise=otherwise,
+            chosen_zones=chosen_zones,
         )
         if not (cast_from_hand and held is True)
     ]
 
 
 def _gating_reads(
-    root: object, effect_node: object, *, as_written: bool, otherwise: bool
+    root: object,
+    effect_node: object,
+    *,
+    as_written: bool,
+    otherwise: bool,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> list[tuple[object, object, bool | None]]:
     """:func:`_gating_pairs`' conditions, each with whether a cast from the
     hand meets it (:func:`cast_zone_holds`; an "otherwise" reached from its
@@ -7152,7 +7211,7 @@ def _gating_reads(
             # only from there: the zone fact, no condition
             and not ((node is root or node is head) and is_zone_fact(root, cond))
         ):
-            held = _cast_held(root, cond)
+            held = _cast_held(root, cond, chosen_zones)
             if held is not None and id(node) in flipped:
                 held = not held
             out.append((subject, cond, held))
@@ -7162,26 +7221,36 @@ def _gating_reads(
 
 
 def effect_cast_elsewhere(
-    root: object, effect_node: object, *, otherwise: bool = True
+    root: object,
+    effect_node: object,
+    *,
+    otherwise: bool = True,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether a condition gating ``effect_node`` where the text puts it asks
     for a cast from another zone than the hand ("If this spell was cast from
     a graveyard, draw two cards instead" — Plunder the Trollshaws: a
     flashback cast, CR 702.34a), which the cast the per-card numbers count, a
-    cast from the hand, never is (:func:`cast_zone_holds`). ``otherwise``:
-    :func:`effect_conditional`'s."""
+    cast from the hand, never is (:func:`cast_zone_holds`). ``otherwise`` and
+    ``chosen_zones``: :func:`effect_conditional`'s."""
     return any(
         held is False
         for _subject, _cond, held in _gating_reads(
-            root, effect_node, as_written=True, otherwise=otherwise
+            root,
+            effect_node,
+            as_written=True,
+            otherwise=otherwise,
+            chosen_zones=chosen_zones,
         )
     )
 
 
-def _cast_held(root: object, condition: object) -> bool | None:
+def _cast_held(
+    root: object, condition: object, chosen_zones: frozenset[str] = frozenset()
+) -> bool | None:
     """:func:`cast_zone_holds` where the condition asks about the card's own
     cast (:func:`casts_its_card`), else ``None``."""
-    return cast_zone_holds(condition) if casts_its_card(root) else None
+    return cast_zone_holds(condition, chosen_zones) if casts_its_card(root) else None
 
 
 def casts_its_card(root: object) -> bool:
@@ -7196,7 +7265,9 @@ def casts_its_card(root: object) -> bool:
     return tag_of(getattr(root, "valid_card", None)) == "SelfRef"
 
 
-def cast_zone_holds(condition: object) -> bool | None:
+def cast_zone_holds(
+    condition: object, chosen_zones: frozenset[str] = frozenset()
+) -> bool | None:
     """Whether a condition on the zone the card was cast from holds on a cast
     from its owner's hand (CR 601.2: a spell is cast from "where it is
     (usually the hand)"), the cast the per-card numbers count: ``True`` for
@@ -7204,18 +7275,28 @@ def cast_zone_holds(condition: object) -> bool | None:
     with no zone or ``Hand`` — Coal Stoker), ``False`` for a cast from
     another zone ("If this spell was cast from a graveyard" — ``WasCast``
     ``Graveyard``: From Father to Son's flashback), through a ``Not``, an
-    "instead", an "and" or an "or"; ``None`` for any other condition."""
+    "instead", an "and" or an "or"; ``None`` for any other condition, and for
+    a cast from one of ``chosen_zones``, where the counted copy may be cast
+    by its controller's choice of its own alternative cast
+    (:func:`counted_cast_zones`: "If this spell was cast from exile" on a
+    card with foretell — Delayed Blast Fireball — a condition, as a
+    kicker's)."""
     tag = tag_of(condition)
     if tag in ("WasCast", "CastFromZone"):
         zone = getattr(condition, "zone", MISSING)
+        if zone in chosen_zones:
+            return None
         return not _present(zone) or zone is None or zone == "Hand"
     if tag == "ConditionInstead":
-        return cast_zone_holds(getattr(condition, "inner", None))
+        return cast_zone_holds(getattr(condition, "inner", None), chosen_zones)
     if tag == "Not":
-        inner = cast_zone_holds(getattr(condition, "condition", None))
+        inner = cast_zone_holds(getattr(condition, "condition", None), chosen_zones)
         return None if inner is None else not inner
     if tag in ("And", "Or"):
-        parts = [cast_zone_holds(p) for p in list_field(condition, "conditions")]
+        parts = [
+            cast_zone_holds(p, chosen_zones)
+            for p in list_field(condition, "conditions")
+        ]
         if not parts:
             return None
         decisive = tag == "Or"  # an "or" holds by one part, an "and" fails by one
@@ -7411,11 +7492,12 @@ def effect_condition_owned(
     as_written: bool = False,
     otherwise: bool = True,
     cast_from_hand: bool = False,
+    chosen_zones: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
     every condition gating it is its controller's own to meet
     (:func:`condition_owned`); a coin flip's outcome is not (CR 705.2).
-    ``as_written``, ``otherwise`` and ``cast_from_hand``:
+    ``as_written``, ``otherwise``, ``cast_from_hand`` and ``chosen_zones``:
     :func:`effect_conditional`'s."""
     pairs = _gating_pairs(
         root,
@@ -7423,6 +7505,7 @@ def effect_condition_owned(
         as_written=as_written,
         otherwise=otherwise,
         cast_from_hand=cast_from_hand,
+        chosen_zones=chosen_zones,
     )
     if not pairs or _a_flip_outcome(root, effect_node):
         return False

@@ -48,7 +48,6 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
-    COUNTED_READ,
     OPPONENT_WRAPPER_ACTORS,
     SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
@@ -56,6 +55,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     AbilityCost,
     ability_cost,
     activation_restriction_conditions,
+    counted_cast_zones,
+    counted_read,
     drawing_players,
     effect_cast_elsewhere,
     effect_condition_owned,
@@ -914,11 +915,13 @@ def _mana_link(
         lasts=_lasts(node),
         colors=_colors(node),
         verb="Mana",
-        conditional=effect_conditional(root, node, **COUNTED_READ)
+        conditional=effect_conditional(root, node, **counted_read(tree))
         or (way.ability is not None and _gated(way.ability)),
-        own_condition=effect_condition_owned(root, node, **COUNTED_READ)
+        own_condition=effect_condition_owned(root, node, **counted_read(tree))
         and not (way.ability is not None and _gated(way.ability)),
-        cast_elsewhere=effect_cast_elsewhere(root, node),
+        cast_elsewhere=effect_cast_elsewhere(
+            root, node, chosen_zones=counted_cast_zones(tree)
+        ),
         land_source=tree.is_type("Land"),
         creature=tree.is_type("Creature"),
         counts=_produced_counts(getattr(node, "produced", None)),
@@ -1282,9 +1285,11 @@ def _token_links(
             lasts="" if lander else "step",
             colors=colors,
             verb=name or "Token",
-            conditional=effect_conditional(root, token, **COUNTED_READ),
-            own_condition=effect_condition_owned(root, token, **COUNTED_READ),
-            cast_elsewhere=effect_cast_elsewhere(root, token),
+            conditional=effect_conditional(root, token, **counted_read(tree)),
+            own_condition=effect_condition_owned(root, token, **counted_read(tree)),
+            cast_elsewhere=effect_cast_elsewhere(
+                root, token, chosen_zones=counted_cast_zones(tree)
+            ),
             from_zone="Library" if lander else "",
             tapped=getattr(token, "tapped", False) is True,
             basic=lander,
@@ -1445,9 +1450,11 @@ def _land_put(
         amount=amount,
         counted=amount is None,
         verb=tag or "",
-        conditional=effect_conditional(root, node, **COUNTED_READ),
-        own_condition=effect_condition_owned(root, node, **COUNTED_READ),
-        cast_elsewhere=effect_cast_elsewhere(root, node),
+        conditional=effect_conditional(root, node, **counted_read(tree)),
+        own_condition=effect_condition_owned(root, node, **counted_read(tree)),
+        cast_elsewhere=effect_cast_elsewhere(
+            root, node, chosen_zones=counted_cast_zones(tree)
+        ),
         from_zone=origin if isinstance(origin, str) else "",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1476,9 +1483,11 @@ def _revealed_land(
         amount=amount if isinstance(amount, int) else None,
         counted=not isinstance(amount, int),
         verb="RevealUntil",
-        conditional=effect_conditional(root, node, **COUNTED_READ),
-        own_condition=effect_condition_owned(root, node, **COUNTED_READ),
-        cast_elsewhere=effect_cast_elsewhere(root, node),
+        conditional=effect_conditional(root, node, **counted_read(tree)),
+        own_condition=effect_condition_owned(root, node, **counted_read(tree)),
+        cast_elsewhere=effect_cast_elsewhere(
+            root, node, chosen_zones=counted_cast_zones(tree)
+        ),
         from_zone="Library",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1527,10 +1536,13 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | 
         counted=search.counted,
         verb="SearchLibrary",
         conditional=node is not None
-        and effect_conditional(unit.node, node, **COUNTED_READ),
+        and effect_conditional(unit.node, node, **counted_read(tree)),
         own_condition=node is not None
-        and effect_condition_owned(unit.node, node, **COUNTED_READ),
-        cast_elsewhere=node is not None and effect_cast_elsewhere(unit.node, node),
+        and effect_condition_owned(unit.node, node, **counted_read(tree)),
+        cast_elsewhere=node is not None
+        and effect_cast_elsewhere(
+            unit.node, node, chosen_zones=counted_cast_zones(tree)
+        ),
         from_zone="Library",
         tapped=search.enters_tapped,
         basic=search.colors != "any",
@@ -1572,9 +1584,11 @@ def _others_search_link(
             amount=None if counted else search_count(node),
             counted=counted,
             verb="SearchLibrary",
-            conditional=effect_conditional(unit.node, node, **COUNTED_READ),
-            own_condition=effect_condition_owned(unit.node, node, **COUNTED_READ),
-            cast_elsewhere=effect_cast_elsewhere(unit.node, node),
+            conditional=effect_conditional(unit.node, node, **counted_read(tree)),
+            own_condition=effect_condition_owned(unit.node, node, **counted_read(tree)),
+            cast_elsewhere=effect_cast_elsewhere(
+                unit.node, node, chosen_zones=counted_cast_zones(tree)
+            ),
             from_zone="Library",
             tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
             basic=colors != "any",

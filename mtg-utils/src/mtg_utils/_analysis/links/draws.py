@@ -52,11 +52,12 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
-    COUNTED_READ,
     SEARCH_COUNT_CAP,
     ability_cost,
     cast_trigger_breadth,
     controller_paid_cost_leaves,
+    counted_cast_zones,
+    counted_read,
     drawing_players,
     effect_cast_elsewhere,
     effect_child_items,
@@ -976,7 +977,7 @@ class _Step:
     branch: tuple[Branch, ...] = ()
 
 
-def _steps(root: object) -> list[_Step]:
+def _steps(root: object, chosen_zones: frozenset[str] = frozenset()) -> list[_Step]:
     """Every instruction under ``root`` in the order it resolves, over the
     shared effect walk (``reads.effect_child_items``), each with the
     exclusive outcomes it sits in (``reads.exclusive_arms``). A one-shot draw
@@ -1005,7 +1006,7 @@ def _steps(root: object) -> list[_Step]:
         for field, index, child in effect_child_items(node):
             if not isinstance(child, TypedMirrorNode):
                 continue
-            arms = exclusive_arms(root, node, field, index)
+            arms = exclusive_arms(root, node, field, index, chosen_zones=chosen_zones)
             # a new sentence ends an "instead"'s replacement or an "if you
             # don't"'s chain: what follows resolves in either arm
             path = open_arms(branch, field, child) + tuple(
@@ -1331,11 +1332,11 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
     # a condition read where the text puts it, for the cast counted; an
     # "otherwise" is weighed against its "if" (:class:`Branch`), not read as
     # a condition of its own
-    written = {**COUNTED_READ, "otherwise": False}
+    written = counted_read(read.tree)
     conditional = (
-        effect_gated(read.root, node, **written)
+        effect_gated(read.root, node, **written, otherwise=False)
         if weighed
-        else effect_conditional(read.root, node, **written)
+        else effect_conditional(read.root, node, **written, otherwise=False)
     )
     return {
         "card": read.tree.name,
@@ -1345,9 +1346,16 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
         "delivery": delivery,
         "repeatable": way.repeatable and not step.delayed,
         "conditional": conditional or gated,
-        "own_condition": effect_condition_owned(read.root, node, **written)
+        "own_condition": effect_condition_owned(
+            read.root, node, **written, otherwise=False
+        )
         and not gated,
-        "cast_elsewhere": effect_cast_elsewhere(read.root, node, otherwise=False),
+        "cast_elsewhere": effect_cast_elsewhere(
+            read.root,
+            node,
+            otherwise=False,
+            chosen_zones=counted_cast_zones(read.tree),
+        ),
         "optional": optional,
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
@@ -2228,7 +2236,7 @@ def _set_aside_owner(read: _Read, at: int) -> str:
             s.node
             for unit in read.tree.units
             if unit is not read.unit
-            for s in _steps(unit.node)
+            for s in _steps(unit.node, counted_cast_zones(read.tree))
             if tag_of(s.node) in _SETS_ASIDE
             and getattr(s.node, "destination", "Exile") in ("Exile", None)
         ]
@@ -2623,7 +2631,9 @@ def _unit_links(
     way = _unit_way(tree, unit)
     if unit.origin == "replacement":
         way = _Way("replacement", repeatable=True)
-    read = _Read(tree, unit, unit.node, way, _steps(unit.node), mode)
+    read = _Read(
+        tree, unit, unit.node, way, _steps(unit.node, counted_cast_zones(tree)), mode
+    )
     paid_costs = _cost_facts(unit)
     facts = _cost_link_facts(tree, unit, way, paid_costs)
     _costs, _life, cost_discards, cost_random = paid_costs
@@ -2743,7 +2753,9 @@ def _granted_links(
                 )
             if not isinstance(root, TypedMirrorNode):
                 continue
-            read = _Read(tree, unit, root, body_way, _steps(root), mode)
+            read = _Read(
+                tree, unit, root, body_way, _steps(root, counted_cast_zones(tree)), mode
+            )
             paid = (
                 ability_cost(getattr(body_way.ability, "cost", None))
                 if body_way.ability is not None

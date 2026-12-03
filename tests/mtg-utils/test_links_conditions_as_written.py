@@ -366,6 +366,58 @@ def test_a_clue_maker_investigates_once_on_a_cast_from_the_hand(board):
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
+@pytest.mark.parametrize(
+    ("board", "plain", "foretold_at_one"),
+    [
+        # the 2-damage sweep whole; the 5-damage sweep with the value at 1
+        (LIMITED, 0.9501, 1.7242),
+        (BRAWL, 0.8940, 1.2653),
+        (COMMANDER, 2.3851, 5.2356),
+    ],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_foretold_arm_reads_the_value_as_a_kicker(board, plain, foretold_at_one):
+    """Delayed Blast Fireball ({1}{R}{R}, foretell {4}{R}{R}): "deals 2
+    damage to each opponent and each creature they control. If this spell
+    was cast from exile, it deals 5 damage to each opponent and each
+    creature they control instead." Foretell exiles the card from the hand
+    and casts that same card from exile (CR 702.143a): the caster's choice
+    of how to cast the copy counted, read at the one value as a kicker's
+    arms are (the owner's ruling of 2026-12-02, "Like kicker: 0.70"). The
+    two arms are one ability's links, the better counted: the 5-damage arm
+    0.70 x 1.7242 = 1.2069 on limited (it read 0.9501, the arm 0 as a
+    graveyard cast's), 0.70 x 5.2356 = 3.6649 on Commander; on Brawl the
+    plain arm, 0.8940, is the better and does not move."""
+    card = test_card("Delayed Blast Fireball")
+    two, five = sorted(counted_links(card), key=lambda link: link.amount or 0)
+    assert (two.amount, five.amount) == (2, 5)
+    assert not two.conditional
+    assert five.conditional and five.own_condition and not five.cast_elsewhere
+    one = _at_one(board)
+    assert impact(card, one, "theirs", accepts=lambda link: link.amount == 2)[
+        0
+    ] == pytest.approx(plain, rel=WITHIN)
+    assert impact(card, one, "theirs", accepts=lambda link: link.amount == 5)[
+        0
+    ] == pytest.approx(foretold_at_one, rel=WITHIN)
+    hand = max(plain, COND * foretold_at_one)
+    assert _theirs(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_flashback_arm_stays_none_beside_a_foretold_one(board):
+    """Plunder the Trollshaws (flashback {2}{U}): its "If this spell was cast
+    from a graveyard" arm is a second cast of a card already cast (CR
+    702.34a), never the cast counted, so it stays 0 where a foretold arm
+    reads the value: the two-card arm reads no cards, and the link says it
+    asks for another zone."""
+    card = test_card("Plunder the Trollshaws")
+    assert any(link.cast_elsewhere for link in draw_links(card))
+    assert cards_gained(card, board) == pytest.approx(
+        DELIVERED * _cast(card, board), rel=WITHIN
+    )
+
+
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_kicked_draw_is_still_a_condition(board):
     """Into the Roil ({1}{U}, kicker {1}{U}): "Return target nonland

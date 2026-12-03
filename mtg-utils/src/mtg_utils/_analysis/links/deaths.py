@@ -35,7 +35,6 @@ from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chai
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
     BLINK_RETURNS,
-    COUNTED_READ,
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     amount_factor,
@@ -44,6 +43,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_zone_holds,
     corrected_scope,
     cost_mana_value,
+    counted_cast_zones,
+    counted_read,
     counter_kind_any,
     delayed_trigger_conditions,
     effect_cast_elsewhere,
@@ -1847,11 +1848,12 @@ def _link(
         amount=amount,
         mana=mana,
         conditional=root is not None
-        and _conditional(root, node, unit)
+        and _conditional(tree, root, node, unit)
         and not (hit and _holds_for_a_creature(root, node)),
         own_condition=root is not None
-        and effect_condition_owned(root, node, **COUNTED_READ),
-        cast_elsewhere=root is not None and effect_cast_elsewhere(root, node),
+        and effect_condition_owned(root, node, **counted_read(tree)),
+        cast_elsewhere=root is not None
+        and effect_cast_elsewhere(root, node, chosen_zones=counted_cast_zones(tree)),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
@@ -2076,7 +2078,9 @@ def _target_check(root: object, node: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
-def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
+def _conditional(
+    tree: ConceptTree, root: object, node: object, unit: AbilityUnit | None
+) -> bool:
     """Whether an instruction happens only under a condition
     (``reads.effect_conditional``), less two conditions that hold whenever the
     ability resolves: a reflexive "When you do" after an instruction that is
@@ -2095,7 +2099,7 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
     its power to target creature you don't control" — Wolf Strike), and one
     carried down from a clause before the instruction in its sentence is read
     as that clause's own (:func:`_carried_gate`)."""
-    if not effect_conditional(root, node, **COUNTED_READ):
+    if not effect_conditional(root, node, **counted_read(tree)):
         return False
     if _x_needed(root, node):
         # "If X is 5 or more" (Martial Coup): the X its caster pays
@@ -2773,10 +2777,12 @@ def _made_link(
         creature=made.creature,
         amount=_amount(node),
         mana=mana,
-        conditional=root is not None and effect_conditional(root, node, **COUNTED_READ),
+        conditional=root is not None
+        and effect_conditional(root, node, **counted_read(tree)),
         own_condition=root is not None
-        and effect_condition_owned(root, node, **COUNTED_READ),
-        cast_elsewhere=root is not None and effect_cast_elsewhere(root, node),
+        and effect_condition_owned(root, node, **counted_read(tree)),
+        cast_elsewhere=root is not None
+        and effect_cast_elsewhere(root, node, chosen_zones=counted_cast_zones(tree)),
     )
 
 
@@ -3007,10 +3013,13 @@ def _counter_damage_links(
             amount=_amount(node),
             mana=mana,
             conditional=unit is not None
-            and effect_conditional(unit.node, node, **COUNTED_READ),
+            and effect_conditional(unit.node, node, **counted_read(tree)),
             own_condition=unit is not None
-            and effect_condition_owned(unit.node, node, **COUNTED_READ),
-            cast_elsewhere=unit is not None and effect_cast_elsewhere(unit.node, node),
+            and effect_condition_owned(unit.node, node, **counted_read(tree)),
+            cast_elsewhere=unit is not None
+            and effect_cast_elsewhere(
+                unit.node, node, chosen_zones=counted_cast_zones(tree)
+            ),
         )
 
 
