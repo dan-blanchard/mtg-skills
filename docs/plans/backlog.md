@@ -252,6 +252,15 @@ phase-rs issue.
   Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
   `review-slice-2c/ozai.py`); Ozai is the one card.
+  *Seen in the second fix round and left* (its verification,
+  `~/mtg/tuner-work/cause-graph/drafts/verify-slice-sickness-fix1.md`, "Follow-up"): the tap
+  grouping (`deaths._attacks_and_taps`, the key that makes a card's {T} uses alternatives)
+  leaves out mobilize's trigger (no number moves today: none of the 13 Mobilize cards has a
+  {T} ability); a creature that cannot block still gets a block share on the turn it arrives
+  (Dripping Dead reads slightly high, 0.3696 on Commander; since the slice's first commit);
+  and the stay of a waiting one-off use is read at the END of the turn the use happens in,
+  a convention nobody has ruled on (it reads a combat use a little low, since the creature
+  only has to live until its attack).
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
