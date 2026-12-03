@@ -499,7 +499,11 @@ phase-rs issue.
   not, 1,366 cards with an unpriced cost; votes; free declines and "otherwise"; an optional trigger no
   count-once reason, 37 card-draw cards rising, with Oath of Ghouls's every-upkeep misread
   fixed first; another player's choice between two outcomes; a mode chosen as a card
-  enters; token makers and mana reading conditions and exclusive outcomes). The drafted slice
+  enters; token makers and mana reading conditions and exclusive outcomes). Slice 1, the record read
+  by nothing, is built (`_analysis/links/terms.py`; ADR-0070, "the record, slice 1"): its departure
+  census files every difference from today's link facts under a named flag (L1 to L44,
+  `~/mtg/tuner-work/cause-graph/impact/terms-1/`); next, card draw reads it (the design check's
+  slice 2), then mana, then removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three

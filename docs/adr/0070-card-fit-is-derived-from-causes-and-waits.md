@@ -3298,6 +3298,63 @@ floor and line); then the card-draw row.
 conditional timed kills about 5% low; a typed dig read as a certain hit until the deck's hit
 rate is read (queued); exact order on the pages until every number is read by the tuner.
 
+### The record, slice 1 (2026-12-03): built, read by nothing
+
+**What exists.** `mtg-utils/src/mtg_utils/_analysis/links/terms.py`: `terms(tree)` returns, once
+per parsed tree (an in-memory `_xw_terms` memo, never persisted), one frozen `Terms` record per
+instruction (an effect node, a cost leaf, a static definition, the ability root, the card's own
+cast, a keyword whose links have no node), keyed by POSITION (`TermsKey`: the face, the unit's
+origin and index, the field path from the unit's node; a cost `("costs", i, j)`), never by
+`id()`. The fields are the design's after its check (`drafts/design-proviso-record.md` §8):
+`decides`, `gives_up` (keys into `TreeTerms.payments`, each `Payment` held once with its
+`what`, `when`, `surface`, `count` and the count-once whitelist's own `supply` standing and
+`pool`), `conditions` (what each asks, whose, where the text puts it, settled always / never /
+open, and which of the shared readings reaches it), `after` (what an "if you do" waits on: a
+free option, a payment, an action, a mandatory instruction, another player's option), `outcome`
+(with `held`, `own`, `voters`, `tie_rule`), `choice` and `unplaced`. It differs from the design in
+four places, each because one record has to say more than one thing: `decides`, `outcome` and
+`choice` are tuples (Rhystic Study's "you may" and its opponent's "unless" on one instruction);
+`Condition.read_by` says whether the per-card numbers' reading (`as_written`), the lanes'
+default, both or neither reaches a condition (Plan the Heist's draw: the default only); `After`
+tells a payment by a "pay" instruction from an action that gives something up; `Payment.pool`
+names the supply. It is built over every root the link modules walk (the units, granted
+definitions and triggers, tokens' and `GenericEffect`'s statics, emblems, delayed bodies, the
+arms the shared walk prunes, kept as `unplaced`, and `decline` / `on_decline`); a nested ability
+carries the conditions of what grants it (`placed: granting`). It calls the shared reads as they
+are and changes none; it reads no oracle text and states no number.
+
+**Nothing reads it.** No lane, `card_classify`, `theme_presets`, `roles`, tuner or link module
+imports it, directly or through another module (`test_nothing_reads_the_record`, the parsed
+import closures); it sits in none of the tree store's, the signals index's or the card-reads
+sidecar's code keys.
+
+**The gates and tests** (`tests/mtg-utils/test_links_terms.py`): roster gates over the mirror
+schema (every condition, quantity, cost leaf, wrapper / trigger / replacement field, player
+reference and outcome container has a place or a stated reason it has none; a payment's
+standing is the whitelist's reading of the same leaf); every raw gating feature of the scout's
+census, regenerated at this base (1,006, `tests/fixtures/terms_raw_features.json`), has a place;
+every link and wait the four families make on the testkit's cards has a record at its key;
+65 golden records on 61 real cards, each the whole record of one instruction worked from its oracle
+text; two loads of a card give equal keys and records.
+
+**The departure census** (`~/mtg/tuner-work/cause-graph/impact/terms-1/census.py`,
+`derive.py`, `flags.py`): every link of every Commander-legal card in the four families,
+26,920, each found its record (no loose link). Each condition, option, decider, cost and outcome
+fact was derived from the record by the design's §4.3 rules and compared with the link's own;
+every one of the 1,526 differences sits under a named legacy flag, none under no flag. L1 to L21
+are the design's and its check's; L22 to L44 (L38 unused) are this census's, each a site in a link module
+with a predicate that reproduces the link's value there. Differences (cards): L1 533 (452); L2 210 (210); L22 209 (130); L3 98 (70); L25 97 (60); L8 42 (35); L27 39 (39); L14 37 (17); L19 31 (29); L12 27 (12); L7 22 (20); L4 20 (19); L15 15 (9); L43 14 (14); L6 13 (9); L32 13 (13); L16 11 (9); L31 11 (9); L40 11 (5); L34 10 (5); L20 7 (7); L23 7 (4); L24 7 (7); L39 6 (5); L17 5 (5); L33 5 (5); L35 4 (3); L26 3 (3); L30 3 (3); L42 3 (3); L28 2 (1); L29 2 (2); L36 2 (1); L37 2 (2); L9 1 (1); L13 1 (1); L21 1 (1); L41 1 (1); L44 1 (1).
+(L5, L10, L11 and L18 file none: the census compares link facts, and those readings live in the
+numbers' weighting, in `unpriced` words, or match the derivation by construction.) The
+census's derivation, its readings and the per-fact counts are in `census-<commit>.txt` beside
+the script.
+
+**Open, both facts recorded and the cards listed:** whether a carried "you may" reaches a
+"then shuffle" tail; whether a class level, level counters, a counter threshold and "solved"
+are restrictions or a payment made before (L31's 9 cards); whether the "otherwise" of an "if you
+do" on an own option is an own condition, as the shared read takes it, where its "if you don't"
+twin is not (L36: Fraying Line).
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on
