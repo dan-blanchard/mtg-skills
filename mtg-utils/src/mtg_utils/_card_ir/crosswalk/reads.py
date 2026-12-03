@@ -76,9 +76,13 @@ SUSPENDED_CARD = "suspended card"
 # ── scalar/typed-node helpers ─────────────────────────────────────────────────
 
 
-def _present(v: object) -> bool:
+def present(v: object) -> bool:
     """A built optional field that is neither absent (MISSING) nor JSON-null."""
     return v is not MISSING and v is not None
+
+
+#: The old name, kept (:func:`present`).
+_present = present
 
 
 def tag_of(node: object) -> str | None:
@@ -3807,7 +3811,9 @@ _EFFECT_CHILD_FIELDS = (
 # untyped ``{min, max, effect}`` struct whose ``effect`` is the row's ability).
 _EFFECT_LIST_FIELDS = ("mode_abilities", *BRANCH_LISTS.values())
 # Every field a walk over an ability's effects descends, single and list alike.
-_EFFECT_WALK_FIELDS = (*_EFFECT_CHILD_FIELDS, *_EFFECT_LIST_FIELDS)
+EFFECT_WALK_FIELDS = (*_EFFECT_CHILD_FIELDS, *_EFFECT_LIST_FIELDS)
+#: The old name, kept (:data:`EFFECT_WALK_FIELDS`).
+_EFFECT_WALK_FIELDS = EFFECT_WALK_FIELDS
 
 
 def effect_child_items(
@@ -3910,7 +3916,7 @@ class ExclusiveArm(NamedTuple):
     held: bool | None = None
 
 
-def _instead_kind(wrapper: object) -> str:
+def instead_kind(wrapper: object) -> str:
     """``instead`` for a sub-ability under an "instead" condition
     (:data:`INSTEAD_CONDITIONS`), ``if_not`` for one under an "if you don't"
     (phase's ``Not`` of ``EffectOutcome``: "If you didn't put a card into your
@@ -3922,6 +3928,10 @@ def _instead_kind(wrapper: object) -> str:
     if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "EffectOutcome":
         return "if_not"
     return ""
+
+
+#: The old name, kept (:func:`instead_kind`).
+_instead_kind = instead_kind
 
 
 def starts_sentence(wrapper: object) -> bool:
@@ -4998,7 +5008,7 @@ def double_triggers_cause_core_types(
     return ()
 
 
-def _is_static_def(node: object) -> bool:
+def is_static_def(node: object) -> bool:
     """Whether a typed node is a static-ability DEF (carries the ``affected`` +
     ``modifications`` field pair — a trigger/ability wrapper carries neither)."""
     return (
@@ -5007,6 +5017,9 @@ def _is_static_def(node: object) -> bool:
         and getattr(node, "modifications", MISSING) is not MISSING
     )
 
+
+#: The old name, kept (:func:`is_static_def`).
+_is_static_def = is_static_def
 
 _STATIC_DEFS_CACHE_ATTR = "_xw_static_defs"
 _EMBLEM_STATIC_DEFS_CACHE_ATTR = "_xw_emblem_static_defs"
@@ -5343,8 +5356,12 @@ def has_nested_extra_turn(node: object) -> bool:
 # Soulbond with NO node at all (Thundering Mightmare's soulbond-paired
 # grant — ``modifications: []``) stays a no-residue synthesis case, not a
 # structural one; see ``tree_synthesis.has_structural_opponent_cast_matters``.
-_GRANTED_TRIGGER_TAGS = frozenset({"GrantTrigger"})
-_GRANTED_ABILITY_TAGS = frozenset({"GrantAbility", "GrantStaticAbility"})
+GRANTED_TRIGGER_TAGS = frozenset({"GrantTrigger"})
+#: The old name, kept (:data:`GRANTED_TRIGGER_TAGS`).
+_GRANTED_TRIGGER_TAGS = GRANTED_TRIGGER_TAGS
+GRANTED_ABILITY_TAGS = frozenset({"GrantAbility", "GrantStaticAbility"})
+#: The old name, kept (:data:`GRANTED_ABILITY_TAGS`).
+_GRANTED_ABILITY_TAGS = GRANTED_ABILITY_TAGS
 
 
 def iter_nested_granted_bodies(
@@ -6432,7 +6449,7 @@ def _option_actor(holder: object, scope: object) -> object:
     return scope
 
 
-def _owner_index(root: object) -> _OwnerIndex:
+def owner_index(root: object) -> _OwnerIndex:
     """One walk over ``root``'s effects (:func:`effect_child_items` — the same
     branches and champion skip as every other effect walk), noting for each
     effect node the wrapper that owns it (the one whose ``.effect`` IS it) with
@@ -6556,6 +6573,9 @@ def _owner_index(root: object) -> _OwnerIndex:
     return out
 
 
+#: The old name, kept (:func:`owner_index`).
+_owner_index = owner_index
+
 # Friend-or-foe's two labels (``Vote.choices`` under ``voter_scope:
 # ControllerLabels``) and the side each lands on. The controller labels every
 # player, themselves included — "You make this choice for yourself as well as each
@@ -6583,10 +6603,14 @@ def _friend_or_foe_actor(vote: object, scope: object) -> object:
     return _FRIEND_OR_FOE_ACTORS.get(label, scope) if isinstance(label, str) else scope
 
 
-def _find_owner_wrapper(root: object, target: object) -> TypedMirrorNode | None:
+def find_owner_wrapper(root: object, target: object) -> TypedMirrorNode | None:
     """The ability wrapper whose ``.effect`` IS ``target``, or ``None``."""
     found = _owner_index(root).owners.get(id(target))
     return found[0] if found is not None else None
+
+
+#: The old name, kept (:func:`find_owner_wrapper`).
+_find_owner_wrapper = find_owner_wrapper
 
 
 def effect_wrapper_field(root: object, effect_node: object, name: str) -> object:
@@ -7000,13 +7024,16 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
     return GatingChain(tuple(out), frozenset(otherwise), crossed=crossed)
 
 
-def _scope_condition(wrapper: object) -> object | None:
+def scope_condition(wrapper: object) -> object | None:
     """A wrapper's ``player_scope`` that is a condition on each player's share
     ("Each player who controls a multicolored creature draws a card" —
     Depopulate: ``ControlsCount``), else ``None``."""
     scope = getattr(wrapper, "player_scope", MISSING)
     return scope if tag_of(scope) == "ControlsCount" else None
 
+
+#: The old name, kept (:func:`scope_condition`).
+_scope_condition = scope_condition
 
 #: The card's own alternative casts (``AltCost.kind``) that cast the very
 #: copy the per-card numbers count from a zone other than the hand, by its
@@ -7239,7 +7266,7 @@ def _gating_pairs(
     ]
 
 
-def _gating_reads(
+def gating_reads(
     root: object,
     effect_node: object,
     *,
@@ -7308,6 +7335,10 @@ def _gating_reads(
         ):
             out.append((subject, scope, None))
     return out
+
+
+#: The old name, kept (:func:`gating_reads`).
+_gating_reads = gating_reads
 
 
 def effect_cast_elsewhere(
@@ -7439,7 +7470,9 @@ _PAID_CONDITIONS: frozenset[str] = frozenset(
 
 #: The conditions on an earlier instruction of the same ability having
 #: happened ("If you do, …"; a reflexive "When you do, …", CR 603.12).
-_DONE_CONDITIONS: frozenset[str] = frozenset({"EffectOutcome", "WhenYouDo"})
+DONE_CONDITIONS: frozenset[str] = frozenset({"EffectOutcome", "WhenYouDo"})
+#: The old name, kept (:data:`DONE_CONDITIONS`).
+_DONE_CONDITIONS = DONE_CONDITIONS
 
 
 def condition_owned(root: object, effect_node: object, cond: object) -> bool:
@@ -7571,7 +7604,7 @@ def free_decline(root: object, wrapper: object) -> bool:
     )
 
 
-def _choice_before(root: object, owner: object) -> object | None:
+def choice_before(root: object, owner: object) -> object | None:
     """:func:`_after_your_choice` for the wrapper ``owner``: phase's "if you
     do" (``EffectOutcome``'s ``OptionalEffectPerformed``) and "when you do"
     refer to the last optional instruction before them in the chain, past
@@ -7607,6 +7640,10 @@ def _choice_before(root: object, owner: object) -> object | None:
         )
         return effect if mine else None
     return None
+
+
+#: The old name, kept (:func:`choice_before`).
+_choice_before = choice_before
 
 
 def plain_creatures(filt: object) -> bool:

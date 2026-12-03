@@ -30,6 +30,39 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import punisher_choice, sacrificing_side
+
+# The count-once whitelist's cost reads and supplies live in ``links.supplies``
+# (shared with the terms record); their old names here are kept.
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    BASIC_LAND_TYPES as _BASIC_LAND_TYPES,
+)
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    COST_WORDS as _COST_WORDS,
+)
+from mtg_utils._analysis.links.supplies import (
+    SUPPLIES,  # noqa: F401
+    cost_spends,
+)
+from mtg_utils._analysis.links.supplies import (
+    UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
+)
+from mtg_utils._analysis.links.supplies import cost_blockers as _cost_blockers
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    cost_count as _fixed_count,
+)
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    cost_spend as _cost_spend,
+)
+from mtg_utils._analysis.links.supplies import (
+    counted_counter_uses as _counted_counter_uses,
+)
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    entering_counters as _entering_counters,
+)
+from mtg_utils._analysis.links.supplies import (  # noqa: F401
+    lands_only as _lands_only,
+)
+from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chain
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -1373,26 +1406,6 @@ class AbilityCost(NamedTuple):
     #: Whether it can be activated only in a turn its card attacked (boast,
     #: CR 702.142a: "Activate only if this creature attacked this turn").
     attacked: bool = False
-
-
-#: The count phase writes for a number the cost leaves open (an X: u32's
-#: largest value).
-_UNBOUNDED_COUNT = 2**32 - 1
-
-
-def _loyalty_cost(leaf: object) -> int | None:
-    """A cost leaf's loyalty cost (CR 606.4), or ``None`` for another cost.
-    phase writes a -X as removing X loyalty counters (``RemoveCounter`` of the
-    ``loyalty`` kind), read as -1: a minus the walker can pay as it arrives."""
-    if tag_of(leaf) == "Loyalty":
-        amount = getattr(leaf, "amount", None)
-        return amount if isinstance(amount, int) else -1
-    kind = getattr(getattr(leaf, "counter_type", None), "data", None)
-    if tag_of(leaf) == "RemoveCounter" and kind == "loyalty":
-        count = getattr(leaf, "count", None)
-        fixed = isinstance(count, int) and 0 < count < _UNBOUNDED_COUNT
-        return -count if fixed else -1
-    return None
 
 
 def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
@@ -3734,30 +3747,6 @@ def _spent_counter(unit: AbilityUnit) -> object | None:
     return None
 
 
-def _entering_counters(tree: ConceptTree, kind: str | None) -> int | None:
-    """How many counters of ``kind`` the card enters with, by its own
-    replacement ("This creature enters with X +1/+1 counters on it": -1 for
-    the X; Triskelion's three: 3), or ``None`` where it shows none. ``kind``
-    ``None`` is a counter of any kind ("Remove two counters" — Gnarlbark
-    Elm)."""
-    for unit in tree.iter_units("replacement"):
-        for cnode in unit.effects:
-            node = cnode.node
-            if (
-                tag_of(node) != "PutCounter"
-                or tag_of(getattr(node, "target", None)) != "SelfRef"
-                or (kind is not None and getattr(node, "counter_type", None) != kind)
-            ):
-                continue
-            count = getattr(node, "count", None)
-            if tag_of(count) == "Fixed" and isinstance(
-                value := getattr(count, "value", None), int
-            ):
-                return value
-            return -1
-    return None
-
-
 # ---------------------------------------------------------------------------
 # The conservative rule as a whitelist (Dan's decision, 2026-11-29: "an
 # ability counts every turn only where every cost and limit of it is read
@@ -3824,184 +3813,6 @@ _PRICED_RESTRICTIONS: frozenset[str] = frozenset(
 #: the end of combat step"): once a turn, as the number counts it. An attack
 #: condition (:data:`_ATTACK_CONDITIONS`) is priced at the attack rate.
 _TIMING_CONDITIONS: frozenset[str] = frozenset({"IsOpponentsTurn", "CurrentPhaseIs"})
-
-#: A cost leaf the number cannot price, in a plain word.
-_COST_WORDS: dict[str, str] = {
-    "PayLife": "life",
-    "Discard": "a discard",
-    "Exile": "an exile from a graveyard or hand",
-    "PayEnergy": "energy",
-    "TapCreatures": "tapping other permanents",
-    "Tap": "tapping other permanents",
-    "ReturnToHand": "a return to hand",
-    "Untap": "an untap",
-    "Sacrifice": "a sacrifice that names a type or quality",
-    "RemoveCounter": "counters it cannot count",
-}
-
-#: The supplies an activation cost spends that the number caps its uses by
-#: (``DeathLink.spends``, ``impact.Board.supply``): cards put into your
-#: graveyard, cards you can spare from your hand, life you can spare, lands
-#: you can spare, and other untapped creatures of yours.
-SUPPLIES: frozenset[str] = frozenset(
-    {"graveyard", "discard", "life", "lands", "tapped"}
-)
-
-
-#: The basic land types (CR 205.3i).
-_BASIC_LAND_TYPES: frozenset[str] = frozenset(
-    {"Plains", "Island", "Swamp", "Mountain", "Forest"}
-)
-
-
-def _lands_only(filt: object, *, any_land_type: bool = False) -> bool:
-    """Whether a filter names lands and nothing narrower than one basic land
-    type ("Sacrifice a land" — Magma Vein; "Sacrifice a Mountain" —
-    Valleymaker, read as any land of a deck that runs the card). With
-    ``any_land_type`` (the mana number's read of a land given up), any land
-    type names a land (CR 205.3i: "Lands have their own unique set of
-    subtypes; these subtypes are called land types"; ``_subtypes.
-    LAND_SUBTYPES``) and so does a choice of them ("Sacrifice a Forest or
-    Plains" — Knight of the Reliquary); the death whitelist keeps the
-    narrower read."""
-    if any_land_type and tag_of(filt) == "Or":
-        arms = list_field(filt, "filters")
-        return bool(arms) and all(_lands_only(arm, any_land_type=True) for arm in arms)
-    if tag_of(filt) != "Typed" or set(filter_predicates(filt)) - {"Another"}:
-        return False
-    words = list_field(filt, "type_filters")
-    return bool(words) and all(
-        (isinstance(w, str) and w == "Land")
-        or (
-            isinstance(w, MirrorVariant)
-            and w.key == "Subtype"
-            and isinstance(w.inner, str)
-            and (
-                w.inner in _BASIC_LAND_TYPES
-                or (any_land_type and w.inner.lower() in LAND_SUBTYPES)
-            )
-        )
-        for w in words
-    )
-
-
-def _fixed_count(value: object) -> int | None:
-    """A cost's count as a number: a plain int or phase's ``Fixed``."""
-    if tag_of(value) == "Fixed":
-        value = getattr(value, "value", None)
-    if isinstance(value, int) and 0 < value < _UNBOUNDED_COUNT:
-        return value
-    return None
-
-
-def _cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] | None:
-    """What a cost leaf spends of a supply the number counts (:data:`SUPPLIES`),
-    or ``None``: a fixed amount of life (CR 118.3: a player can't pay a cost
-    without the resources to pay it fully), a fixed number of any cards from
-    your hand or your graveyard, lands with nothing narrower named than a basic
-    land type, other untapped creatures you control. With ``any_land_type``
-    (the mana number's read), lands of any land type, and lands returned to
-    your hand as well as sacrificed (:func:`_lands_only`)."""
-    tag = tag_of(leaf)
-    if tag == "PayLife":
-        life = _fixed_count(getattr(leaf, "amount", None))
-        return ("life", life) if life is not None else None
-    if tag == "Discard" and getattr(leaf, "self_ref", None) is not True:
-        count = _fixed_count(getattr(leaf, "count", None))
-        if getattr(leaf, "filter", None) is None and count is not None:
-            return ("discard", count)
-        return None
-    if tag == "Exile" and getattr(leaf, "zone", None) == "Graveyard":
-        count = _fixed_count(getattr(leaf, "count", None))
-        if getattr(leaf, "filter", None) is None and count is not None:
-            return ("graveyard", count)
-        return None
-    gives_up = ("Sacrifice", "ReturnToHand") if any_land_type else ("Sacrifice",)
-    if tag in gives_up and _lands_only(
-        getattr(leaf, "target", None), any_land_type=any_land_type
-    ):
-        return ("lands", _fixed_count(getattr(leaf, "count", 1)) or 1)
-    if tag == "TapCreatures":
-        filt = getattr(leaf, "filter", None)
-        requirement = getattr(leaf, "requirement", None)
-        count = _fixed_count(getattr(requirement, "count", None))
-        if (
-            plain_creatures(filt)
-            and filter_controller(filt) == "You"
-            and getattr(requirement, "requirement", None) == "count"
-            and count is not None
-        ):
-            return ("tapped", count)
-    return None
-
-
-def cost_spends(
-    cost: object, *, any_land_type: bool = False
-) -> tuple[tuple[str, int], ...]:
-    """The supplies an activation cost spends each use (``DeathLink.spends``;
-    ``any_land_type``: :func:`_cost_spend`)."""
-    out: dict[str, int] = {}
-    for leaf in iter_cost_leaves(cost):
-        spend = _cost_spend(leaf, any_land_type=any_land_type)
-        if spend is not None:
-            out[spend[0]] = out.get(spend[0], 0) + spend[1]
-    return tuple(sorted(out.items()))
-
-
-def _counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
-    """How many times a cost that removes counters from the card itself can
-    be paid out of the counters the card enters with: those counters over
-    the number each use removes ("Remove two counters": two). ``-1`` where
-    it enters with X of them and each use removes one (read as
-    ``costs.X_COST_VALUE`` uses); ``None`` where the read counts none (it
-    enters with none, or gets them later: Karlov, Fire Nation Turret)."""
-    data = getattr(getattr(leaf, "counter_type", None), "data", None)
-    kind = data if isinstance(data, str) else None
-    entering = _entering_counters(tree, kind)
-    if entering is None:
-        return None
-    count = getattr(leaf, "count", 1)
-    each = count if isinstance(count, int) and 0 < count < _UNBOUNDED_COUNT else 1
-    if entering < 0:
-        return -1 if each == 1 else int(X_COST_VALUE) // each
-    return entering // each
-
-
-def _cost_blockers(
-    tree: ConceptTree, cost: object, *, any_land_type: bool = False
-) -> tuple[str, ...]:
-    """The cost leaves of an activated ability the number does not price.
-    It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
-    loyalty, the card's own sacrifice, exile or discard (it then goes off
-    once), a sacrifice of your own creatures with no further type or quality
-    named (capped by the creatures you have: ``DeathLink.sacrifices``),
-    counters removed from the card itself where the counters it enters with
-    bound the uses (:func:`_counted_counter_uses`), and a supply it caps the
-    uses by (:func:`_cost_spend`: life, cards, lands, other creatures)."""
-    out: list[str] = []
-    for leaf in iter_cost_leaves(cost):
-        tag = tag_of(leaf) or ""
-        target = getattr(leaf, "target", None)
-        named = target if target is not None else getattr(leaf, "filter", None)
-        if tag in ("Mana", "Loyalty"):
-            continue
-        if tag == "Tap" and tag_of(target) in (None, "SelfRef"):
-            continue
-        if tag in ("Sacrifice", "Exile") and tag_of(named) == "SelfRef":
-            continue
-        if tag == "Discard" and getattr(leaf, "self_ref", None) is True:
-            continue
-        if tag == "Sacrifice" and plain_creatures(named):
-            continue
-        if _cost_spend(leaf, any_land_type=any_land_type) is not None:
-            continue
-        if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
-            if _loyalty_cost(leaf) is not None:
-                continue
-            if _counted_counter_uses(tree, leaf) is not None:
-                continue
-        out.append(_COST_WORDS.get(tag, tag.lower()))
-    return tuple(dict.fromkeys(out))
 
 
 def _restriction_blockers(node: object) -> tuple[str, ...]:

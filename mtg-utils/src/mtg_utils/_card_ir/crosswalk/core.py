@@ -1215,12 +1215,19 @@ def walk_effect_chain(
     you cast, the walk knows its triggering spell is yours
     (``reads.is_own_drawback`` — Krark, the Thumbless).
     """
-    cast_by_you = (
+    yield from _walk_effects(
+        ability_like, 0, set(), cast_by_you=watches_your_casts(trigger)
+    )
+
+
+def watches_your_casts(trigger: object) -> bool:
+    """Whether a trigger def watches spells you cast (the triggering spell of
+    :func:`walk_effect_chain`'s ``trigger`` is yours)."""
+    return (
         isinstance(trigger, TypedMirrorNode)
         and getattr(trigger, "mode", None) == "SpellCast"
         and trigger_caster_scope(trigger) == "you"
     )
-    yield from _walk_effects(ability_like, 0, set(), cast_by_you=cast_by_you)
 
 
 def _walk_effects(

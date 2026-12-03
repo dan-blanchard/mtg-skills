@@ -20,8 +20,9 @@ from the unit's node), never by ``id()``, and live in a memo on the tree only
 
 The builder reads the parse through the shared reads in
 ``_card_ir/crosswalk/reads.py`` as they are (the gating chain, the condition
-reads, the exclusive arms, the choice before an "if you do"), and the cost
-whitelist of ``links.deaths`` for whether a cost's supply is measured. It reads
+reads, the exclusive arms, the choice before an "if you do", the player an
+instruction names), and the count-once whitelist of ``links.supplies`` for
+whether a cost's supply is measured. It reads
 no oracle text and types in no number. A value it does not know goes to
 ``unplaced``, never dropped. It decides no card ruling: where the parse admits
 two readings, both facts are recorded.
@@ -30,17 +31,19 @@ two readings, both facts are recorded.
 from __future__ import annotations
 
 import dataclasses
+import functools
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, cast
 
 from mtg_utils._analysis.lanes._shared import TARGETED_PLAYERS, sacrifice_actor
-from mtg_utils._analysis.links import deaths
+from mtg_utils._analysis.links import supplies
 from mtg_utils._card_ir.crosswalk import reads as r
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
     walk_effect_chain,
+    watches_your_casts,
 )
 from mtg_utils._card_ir.crosswalk.reads import MISSING, TypedMirrorNode, tag_of
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
@@ -194,7 +197,7 @@ class Decider:
 class Payment:
     """One thing given up: a cost leaf, a resolving option's action, a
     keyword's cost. ``supply`` is the count-once whitelist's own standing
-    (``deaths._cost_blockers`` empty: measured); a keyword's own payment,
+    (``supplies.cost_blockers`` empty: measured); a keyword's own payment,
     with no leaf for the whitelist to read, is unmeasured."""
 
     what: What
@@ -204,7 +207,7 @@ class Payment:
     surface: Surface
     leaf: str
     #: The supply the count-once whitelist caps the uses by (one of
-    #: ``deaths.SUPPLIES``, from ``deaths._cost_spend``), else "".
+    #: ``supplies.SUPPLIES``, from ``supplies.cost_spend``), else "".
     pool: str = ""
 
 
@@ -988,10 +991,6 @@ OUTCOME_SELECTORS: Mapping[str, str] = {
 #: sacrifice (CR 704.5s, a state-based action: no terms).
 RULE_RECORDS: frozenset[str] = frozenset({"Saga"})
 
-#: ``EffectOutcome`` signals that ask whether a "you may" was taken: an "if
-#: you do" (an :class:`After`).
-_OPTION_SIGNALS: frozenset[str] = frozenset({"OptionalEffectPerformed"})
-
 #: The side of the player an instruction names (``reads.instruction_player``'s
 #: ``side``) -> who decides: the shared read resolves a trigger's "that
 #: player" (``reads.triggering_actor_side``, ``reads.step_player``: "each
@@ -1034,7 +1033,7 @@ _SETTLED_BY: Mapping[str, SettledBy] = {
 }
 #: The fields an effect walk descends (the shared walk's own list): a child
 #: one of them holds that the shared walk skips is a pruned arm.
-_WALK_FIELDS: tuple[str, ...] = r._EFFECT_WALK_FIELDS  # noqa: SLF001
+_WALK_FIELDS: tuple[str, ...] = r.EFFECT_WALK_FIELDS
 
 
 # ── the numbers' own conditions ────────────────────────────────────────────────
@@ -1271,19 +1270,18 @@ def _asks(cond: object) -> tuple[str | None, list[str]]:
 
 def _done_part(cond: object) -> tuple[Relation, object] | None:
     """An "if you do" / "if you don't" / "when you do" a condition is (or one
-    part of an ``And`` is)."""
+    part of an ``And`` is): the shared reads' conditions on an earlier
+    instruction having happened (``reads.DONE_CONDITIONS``, the set
+    ``reads.condition_owned``, ``choice_before`` and ``creatures_given_up``
+    read) and their ``Not`` (``reads.instead_kind``'s "if you don't"); a
+    guessed outcome is none (``unplaced``)."""
+    if _guessed(cond) is not None:
+        return None
     tag = tag_of(cond)
-    if tag == "WhenYouDo":
-        return "when_did", cond
-    if tag == "EffectOutcome" and getattr(cond, "signal", None) in _OPTION_SIGNALS:
-        return "did", cond
-    if tag == "Not":
-        inner = getattr(cond, "condition", None)
-        if (
-            tag_of(inner) == "EffectOutcome"
-            and getattr(inner, "signal", None) in _OPTION_SIGNALS
-        ):
-            return "did_not", cond
+    if tag in r.DONE_CONDITIONS:
+        return ("when_did" if tag == "WhenYouDo" else "did"), cond
+    if tag == "Not" and tag_of(getattr(cond, "condition", None)) in r.DONE_CONDITIONS:
+        return "did_not", cond
     if tag == "And":
         for part in r.list_field(cond, "conditions"):
             found = _done_part(part)
@@ -1347,7 +1345,7 @@ def _what(leaf: object) -> What | None:
     if tag == "Sacrifice":
         if r.plain_creatures(named):
             return "plain_creature"
-        if deaths._lands_only(named, any_land_type=True):  # noqa: SLF001
+        if supplies.lands_only(named, any_land_type=True):
             return "land"
         if "Token" in r.filter_predicates(named):
             return "token"
@@ -1355,7 +1353,7 @@ def _what(leaf: object) -> What | None:
     if tag == "Exile" and getattr(leaf, "zone", None) == "Graveyard":
         return "graveyard_cards"
     if tag == "RemoveCounter":
-        if deaths._loyalty_cost(leaf) is not None:  # noqa: SLF001
+        if supplies.loyalty_cost(leaf) is not None:
             return "loyalty"
         return (
             "own_counters"
@@ -1432,11 +1430,16 @@ class _Ctx:
     unit: AbilityUnit | None = None
 
 
+@functools.cache
+def _field_names(cls: type) -> tuple[str, ...]:
+    return tuple(f.name for f in dataclasses.fields(cls))
+
+
 def _children(node: object) -> Iterator[tuple[str | int, object]]:
     """Each child a generic walk descends: a typed node's fields in order, a
     list's items, a variant's payload (``~key``)."""
     if isinstance(node, TypedMirrorNode):
-        for f in r._field_names(type(node)):  # noqa: SLF001
+        for f in _field_names(type(node)):
             value = getattr(node, f)
             if isinstance(value, (TypedMirrorNode, MirrorVariant, list)):
                 yield f, value
@@ -1464,16 +1467,6 @@ def _actor_slot(effect: object, wrapper: object = None) -> object:
         if isinstance(slot, TypedMirrorNode):
             return slot
     return None
-
-
-def _casts_by_you(trigger: object) -> bool:
-    """Whether a trigger watches spells you cast (the shared walk's own
-    reading, ``core.walk_effect_chain``)."""
-    return (
-        getattr(trigger, "mode", None) == "SpellCast"
-        and isinstance(trigger, TypedMirrorNode)
-        and r.trigger_caster_scope(trigger) == "you"
-    )
 
 
 class _Builder:
@@ -1531,16 +1524,16 @@ class _Builder:
         if what == "loyalty":
             # CR 606.4: a loyalty cost puts loyalty counters on the permanent
             # or removes them; a plus (or zero) ability gives up nothing, a
-            # minus one gives up its count (``deaths._loyalty_cost``: the
+            # minus one gives up its count (``supplies.loyalty_cost``: the
             # signed cost; an X its count, none fixed)
-            signed = deaths._loyalty_cost(leaf)  # noqa: SLF001
+            signed = supplies.loyalty_cost(leaf)
             amount = getattr(leaf, "amount", None)
             if isinstance(amount, int) and signed is not None and signed >= 0:
                 return ""
             if isinstance(amount, int) and signed is not None:
                 count = -signed
-        blocked = deaths._cost_blockers(self.tree, leaf)  # noqa: SLF001
-        spend = deaths._cost_spend(leaf)  # noqa: SLF001
+        blocked = supplies.cost_blockers(self.tree, leaf)
+        spend = supplies.cost_spend(leaf)
         self.payments[key] = Payment(
             what=what,
             when=when,
@@ -1592,7 +1585,7 @@ class _Builder:
         where phase writes one (encore's "Exile this card from your
         graveyard" — Angel of Indemnity; casualty's and bargain's additional
         sacrifice), so the keyword's record and the leaf's are one payment,
-        its supply the count-once whitelist's (``deaths._cost_blockers`` on
+        its supply the count-once whitelist's (``supplies.cost_blockers`` on
         that leaf); else one payment of the keyword's own (one per keyword
         and face), "unmeasured": the whitelist reads a cost leaf, and a
         keyword phase leaves to its engine has none for it to read
@@ -1656,7 +1649,7 @@ class _Builder:
                 unit.node,
                 base,
                 kind,
-                cast_by_you=unit.origin == "trigger" and _casts_by_you(unit.node),
+                cast_by_you=unit.origin == "trigger" and watches_your_casts(unit.node),
                 holder=base if kind == "static" else None,
                 unit=unit,
             )
@@ -1721,13 +1714,13 @@ class _Builder:
         ptag = tag_of(parent)
         nested = ""
         if node is not ctx.root:
-            if ptag in r._GRANTED_ABILITY_TAGS and field == "definition":  # noqa: SLF001
-                nested = "static" if r._is_static_def(node) else "granted_ability"  # noqa: SLF001
-            elif ptag in r._GRANTED_TRIGGER_TAGS and field == "trigger":  # noqa: SLF001
+            if ptag in r.GRANTED_ABILITY_TAGS and field == "definition":
+                nested = "static" if r.is_static_def(node) else "granted_ability"
+            elif ptag in r.GRANTED_TRIGGER_TAGS and field == "trigger":
                 nested = "granted_trigger"
             elif ptag == "CreateEmblem" and field == "triggers":
                 nested = "emblem_trigger"
-            elif r._is_static_def(node):  # noqa: SLF001
+            elif r.is_static_def(node):
                 nested = "static"
         if nested:
             granted_by = ctx.holder
@@ -1735,7 +1728,7 @@ class _Builder:
                 node,
                 key,
                 nested,
-                cast_by_you=nested in _TRIGGER_KINDS and _casts_by_you(node),
+                cast_by_you=nested in _TRIGGER_KINDS and watches_your_casts(node),
                 pruned=ctx.pruned,
                 holder=key if nested == "static" else None,
                 unit=ctx.unit,
@@ -1965,7 +1958,7 @@ class _Builder:
             placed = "static"
         if is_trigger and _trigger_event(cond):
             placed = None  # the trigger's event, not an intervening "if"
-        if placed is not None and r._present(cond) and not _is_not_terms(cond):  # noqa: SLF001
+        if placed is not None and r.present(cond) and not _is_not_terms(cond):
             got, more = self._condition(root, root, cond, placed)
             conditions.extend(got)
             unplaced.extend(more)
@@ -2166,7 +2159,7 @@ class _Builder:
                         gives_up,
                         unplaced,
                     )
-            if r._present(getattr(wrapper, "target_chooser", MISSING)):  # noqa: SLF001
+            if r.present(getattr(wrapper, "target_chooser", MISSING)):
                 unplaced.append(
                     "another player chooses the target (no field until a number"
                     " reads it)"
@@ -2248,7 +2241,7 @@ class _Builder:
             who: Who = "any_player" if offered == r.ANY_PLAYER_SCOPE else "another"
             return _dec(who, "may", "taken", "offered")
         named = getattr(wrapper, "optional_player", MISSING)
-        if r._present(named):  # noqa: SLF001
+        if r.present(named):
             return _dec(self._who(ctx, effect, named), "may", "taken", "named_player")
         return _dec(
             self._who(ctx, effect, _actor_slot(effect, wrapper)),
@@ -2369,7 +2362,7 @@ class _Builder:
         counted = self.counted
         written = {
             id(cond)
-            for _s, cond, _h in r._gating_reads(  # noqa: SLF001
+            for _s, cond, _h in r.gating_reads(
                 root,
                 node,
                 as_written=True,
@@ -2401,7 +2394,7 @@ class _Builder:
             seen.add(id(holder))
             cond = getattr(holder, "condition", MISSING)
             if (
-                r._present(cond)  # noqa: SLF001
+                r.present(cond)
                 and not _is_not_terms(cond)
                 and self._reaches(root, node, holder, placed, cond, written)
             ):
@@ -2421,7 +2414,7 @@ class _Builder:
                     won.append(cond)
             if placed not in ("clause", "carried", "otherwise_of"):
                 continue  # a scope reaches only its own sentence
-            scope = r._scope_condition(holder)  # noqa: SLF001
+            scope = r.scope_condition(holder)
             if scope is not None:
                 settled: Settled = (
                     "always" if id(scope) in counted["met_scopes"] else "open"
@@ -2540,7 +2533,7 @@ class _Builder:
         """What an "if you do" waits on."""
         root = ctx.root
         wrapper, relation = found
-        option = r._choice_before(root, wrapper)  # noqa: SLF001
+        option = r.choice_before(root, wrapper)
         waits: WaitsOn = "free_option"
         if option is None:
             option, waits = self._referent(root, wrapper)
@@ -2555,7 +2548,7 @@ class _Builder:
                 "mandatory",
             )
         ):
-            owner = r._find_owner_wrapper(root, option)  # noqa: SLF001
+            owner = r.find_owner_wrapper(root, option)
             pkey = self._resolving_payment(okey, option, owner, root)
             payment = self.payments.get(pkey) if pkey is not None else None
         if payment is not None and waits == "free_option":
@@ -2592,10 +2585,10 @@ class _Builder:
         for before in reversed(chain):
             cond = getattr(before, "condition", MISSING)
             if getattr(before, "optional", None) is not True:
-                if r._present(cond) and _done_part(cond) is None:  # noqa: SLF001
+                if r.present(cond) and _done_part(cond) is None:
                     return getattr(before, "effect", None), "conditional_option"
                 continue
-            if r._present(cond):  # noqa: SLF001
+            if r.present(cond):
                 return getattr(before, "effect", None), "conditional_option"
             return getattr(before, "effect", None), "another_option"
         return getattr(chain[-1], "effect", None), "mandatory"
@@ -2656,47 +2649,63 @@ class _Builder:
 
     def _branch_choices(self, ctx: _Ctx) -> dict[int, Choice]:
         """Each node under a chosen mode or an "or" branch of the root, with
-        the choice: one walk a root."""
+        the choice, off the shared owner walk (``reads.owner_index``): a mode
+        is a wrapper its ``mode_parents`` names (the clause choosing it, whose
+        ``modal`` says who chooses; one chosen at random is chance, an
+        outcome); an "or" is a ``ChooseOneOf`` its ``paths`` name, chosen at
+        random where phase says so and by another player where the walk
+        names who faces the choice (``reads.effect_facing_player``)."""
         root = ctx.root
         cached = self.branch_cache.get(id(root))
         if cached is not None:
             return cached
         out: dict[int, Choice] = {}
-
-        def mark(sub: object, choice: Choice) -> None:
-            for n in r.iter_typed_nodes(sub):
-                out.setdefault(id(n), choice)
-
-        for n in r.iter_typed_nodes(root):
-            modal = getattr(n, "modal", None)
-            modes = r.list_field(n, "mode_abilities")
-            if isinstance(modal, TypedMirrorNode) and modes:
-                if tag_of(getattr(modal, "selection", None)) == "Random":
-                    continue  # chance, an outcome
-                chooser_tag = tag_of(getattr(modal, "chooser", None)) or ""
-                chooser: Chooser = (
-                    "you" if chooser_tag in ("", "Controller") else "another"
-                )
-                kind: ChoiceKind = (
-                    "trigger_mode"
-                    if ctx.kind in _TRIGGER_KINDS
-                    else "spell_mode"
-                    if ctx.kind == "Spell"
-                    else "ability_mode"
-                )
-                for m in modes:
-                    mark(m, Choice(kind, chooser))
-            if tag_of(n) == "ChooseOneOf":
-                chooser_tag = tag_of(getattr(n, "chooser", None)) or ""
-                chooser = (
-                    "you"
-                    if chooser_tag in ("", "Controller")
-                    else "random"
-                    if chooser_tag == "Random"
-                    else "another"
-                )
-                for b in r.list_field(n, "branches"):
-                    mark(b, Choice("or_branch", chooser))
+        index = r.owner_index(root)
+        kind: ChoiceKind = (
+            "trigger_mode"
+            if ctx.kind in _TRIGGER_KINDS
+            else "spell_mode"
+            if ctx.kind == "Spell"
+            else "ability_mode"
+        )
+        nodes = {id(n): n for n in r.iter_typed_nodes(root)}
+        for mode_id, parent in index.mode_parents.items():
+            modal = getattr(parent, "modal", None)
+            if tag_of(getattr(modal, "selection", None)) == "Random":
+                continue  # chance, an outcome
+            chooser_tag = tag_of(getattr(modal, "chooser", None)) or ""
+            chooser: Chooser = "you" if chooser_tag in ("", "Controller") else "another"
+            for n in r.iter_typed_nodes(nodes.get(mode_id)):
+                out.setdefault(id(n), Choice(kind, chooser))
+        for node_id, path in index.paths.items():
+            for choosing in path:
+                branching = nodes.get(choosing)
+                if tag_of(branching) != "ChooseOneOf":
+                    continue
+                if tag_of(getattr(branching, "chooser", None)) == "Random":
+                    who: Chooser = "random"
+                elif r.effect_facing_player(root, nodes.get(node_id)) is not None:
+                    who = "another"
+                else:
+                    who = "you"
+                out.setdefault(node_id, Choice("or_branch", who))
+        for branching in nodes.values():
+            # an "or" in an arm the shared walk prunes (champion's "sacrifice
+            # it unless you exile another …"), which the record walks too
+            if tag_of(branching) != "ChooseOneOf":
+                continue
+            chooser_tag = tag_of(getattr(branching, "chooser", None)) or ""
+            pruned: Chooser = (
+                "you"
+                if chooser_tag in ("", "Controller")
+                else "random"
+                if chooser_tag == "Random"
+                else "another"
+            )
+            for b in r.list_field(branching, "branches"):
+                for n in r.iter_typed_nodes(b):
+                    if id(n) not in index.paths:
+                        out.setdefault(id(n), Choice("or_branch", pruned))
         self.branch_cache[id(root)] = out
         return out
 
