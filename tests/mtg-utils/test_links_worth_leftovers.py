@@ -4,8 +4,10 @@ Real cards (ADR-0056) through the public entries on the real boards, each
 worked by hand from its oracle text and the board's inputs (data/arrival.json's
 rows, data/stay.json's per-copy stay on limited, the board's reaches, curves
 and combat shares; ``~/mtg/tuner-work/cause-graph/impact/slice-worth-leftovers/
-handwork.py``, which calls no library timing or worth function) within a
-two-sided range.
+handwork.py``, which calls no library timing or worth function, and fix round
+1's ``slice-worth-leftovers-fix1/handwork.py``, which calls only a land's own
+use profile, ``mana_impact.uses``) within a two-sided range narrower than the
+move each test guards.
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ from mtg_utils._analysis.links.mana_impact import (
 )
 from mtg_utils.testkit import test_card
 
-#: A two-sided range around a value worked by hand.
-WITHIN = 0.005
+#: A two-sided range around a value worked by hand: narrower than the
+#: smallest move a test here guards (Wayfarer's Bauble on Commander, +0.36%).
+WITHIN = 0.001
 
 
 def _ids(x: object) -> str:
@@ -88,6 +91,95 @@ def test_a_may_before_the_mana_is_the_controllers_choice():
     assert chooses(ozai)
     (wayfarer,) = counted_links(test_card("Galactic Wayfarer"))
     assert not wayfarer.optional
+
+
+# ── fix round 1: what declining a chosen use leaves ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.6217), (BRAWL, 5.9012), (COMMANDER, 9.0657)],
+    ids=_ids,
+)
+def test_a_land_whose_one_ability_is_declined_makes_nothing(board, hand):
+    """Cabal Coffers (a land): "{2}, {T}: Add {B} for each Swamp you
+    control." Its Swamps are 0.6 of your lands (the stated share of a deck's
+    lands with a basic land type, one colour of identity). A use nets the
+    Swamps less {2}, past the land drop's one mana; declined, the land makes
+    nothing, minus the drop: each turn it is used, max(S - 2, 0) - 1. On
+    Commander S is 1.794 on turn 3, 2.352 on 4, 2.904 on 5 (worth -1.000,
+    -0.648, -0.096), 3.432 on 6 (+0.432), 3.960 on 7 (+0.960): 9.0657 mana
+    (limited 1.6217, Brawl 5.9012). Floored at 0 rather than at what
+    declining leaves it read 3.4830 / 7.5118 / 10.8036."""
+    card = test_card("Cabal Coffers")
+    (link,) = counted_links(card)
+    assert chooses(link)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.2965), (BRAWL, 4.3034), (COMMANDER, 6.4147)],
+    ids=_ids,
+)
+def test_a_land_declined_for_its_free_mana_keeps_the_drop(board, hand):
+    """Nykthos, Shrine to Nyx: "{T}: Add {C}. {2}, {T}: Choose a color. Add
+    an amount of mana of that color equal to your devotion to that color."
+    Devotion is the stated 0.5 a land, all to one colour (colourless
+    identity). Declined, the land taps for its {C}, worth 0 past the drop:
+    each turn max(D - 2, 1) - 1, so the early turns (D 1.495 on Commander's
+    turn 3) count 0, not less: 6.4147 mana on Commander (limited 1.2965,
+    Brawl 4.3034), unchanged by fix round 1."""
+    card = test_card("Nykthos, Shrine to Nyx")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.0660), (BRAWL, 0.0), (COMMANDER, 0.7969)],
+    ids=_ids,
+)
+def test_a_token_a_land_makes_by_tapping_spends_the_lands_mana(board, hand):
+    """The Great Mound (a land): "{T}: Add {C}. {3}, {T}: Create a tapped
+    Vibranium token. (It's an artifact with indestructible and '{T}: Add
+    {C}. …')" The token gives a mana each turn from the next by a
+    noncreature token's stay, less the {3} and the {C} the land's tap would
+    have made; declined, the land taps for that {C}, worth 0 past the drop.
+    Each turn it is used, max(token - 4, 0): on Commander the token's mana
+    is 4.653 made on turn 3, 4.145 on 4, 3.595 on 5 (worth 0.653, 0.145,
+    0): 0.7969 mana (limited 0.0660, from turn 3's 4.066; Brawl 0, from
+    3.909). With the tap's {C} not taken off it read 1.3776 / 1.2691 /
+    3.4699."""
+    card = test_card("The Great Mound")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN, abs=1e-4)
+
+
+def test_hall_of_tagsins_token_does_not_pay_for_its_tap():
+    """Hall of Tagsin: "{T}: Add {C}. {1}, {T}: Add one mana of any color.
+    {4}, {T}: Create a tapped Powerstone token." The Powerstone's mana less
+    {4} and the land's {C} is worth less than tapping for {C} on every turn
+    of the Commander board: 0 (it read 0.1444)."""
+    assert mana_made(test_card("Hall of Tagsin"), COMMANDER) == pytest.approx(
+        0.0, abs=1e-4
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.9877), (BRAWL, 2.0817), (COMMANDER, 2.3891)],
+    ids=_ids,
+)
+def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
+    """Dora Milaje Elite ({1}{W}): "When this creature enters, if an opponent
+    controls more lands than you, create a tapped Vibranium token." The token
+    is made on each copy's arrival turn (the creature row of mana value 2:
+    0.2862 on limited's turn 2, 0.0907 on 3, 0.0941 on 4, …), gives a mana
+    each turn from the next by a noncreature token's stay, and nothing of the
+    card's text takes it back; its condition is the one condition value,
+    0.70: 1.9877 mana on limited (2.0817 Brawl, 2.3891 Commander)."""
+    card = test_card("Dora Milaje Elite")
+    assert not any(link.leaves_with_maker for link in counted_links(card))
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
 # ── 2. a token that leaves with its maker lasts as long as its maker ──────────
