@@ -3273,8 +3273,13 @@ so; the order of work is at the end.
   under it (3.7 and 47 with the upgrade guides' swaps applied), so the floor had become much
   stricter with no change in evidence.
 - *A stopgap until then*: Commander's floor sits where it sat among the printed precons, the
-  level 22 of the 55 fall under on today's number (its own amendment, with the value, when
-  the slice merges). The two-player floor of 2 waits for the re-derivation.
+  level 22 of the 55 fall under on today's number: 3.76 (the next amendment). Scoring run
+  N90 against N89: swaps made for the interaction floor 42 to 22 over the 55 tunes;
+  plan-consistent adds 494 / 391 / 153 to 505 / 411 / 162 and guide adds 109 / 105 / 49 to
+  114 / 113 / 51 on the 25, the held-out twenty and the fresh ten (reported, never a gate).
+  The two-player floor of 2 waits for the re-derivation. Left: the row shows a deck's
+  removals rounded down to a tenth, so one deck of 110 (Blood Rites, 3.760028) displays
+  "3.7 removals a game, floor 3.76 ok" (`drafts/review-floor-stopgap.md`).
 - *Commander's carried rates stay carried, and say so.* Of the Commander board's 91 inputs 22
   are measured on engine games, 48 carried from limited, 13 stated. The removal row is
   sensitive to two of the carried ones (when a card is cast: a quarter either way moves the
@@ -3292,6 +3297,7 @@ floor and line); then the card-draw row.
 **Left as decided, and no longer raised:** kicker at 0.70 until its kind is measured;
 conditional timed kills about 5% low; a typed dig read as a certain hit until the deck's hit
 rate is read (queued); exact order on the pages until every number is read by the tuner.
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on
