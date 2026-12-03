@@ -12,6 +12,7 @@ the table exhaustive against the literal views) are saved scripts:
 
 from __future__ import annotations
 
+import dataclasses
 import re
 
 import pytest
@@ -57,7 +58,10 @@ def test_the_table_is_well_formed():
         )
         assert sum(does) == 1
         assert isinstance(dep.blocked_by, str)
-    assert len({dep.flag for dep in legacy.DRAW}) == len(legacy.DRAW)
+        assert dep.flag not in dep.delete_with
+    flags = [dep.flag for dep in legacy.DRAW]
+    assert len(set(flags)) == len(flags)
+    assert {f for dep in legacy.DRAW for f in dep.delete_with} <= set(flags)
 
 
 def test_the_rows_a_gap_blocks():
@@ -178,7 +182,9 @@ def test_an_empty_table_reads_the_record_alone():
         ("L20", "Compulsive Research", "Draw", "opponent_decides", True, False),
         # "When this enchantment enters, target opponent may have you draw a card.
         # If they don't, they lose 4 life and you surveil 1.": the shared player
-        # read gives the draw to the opponent's decision
+        # read gives the draw to the opponent's decision. False is L25's reading
+        # (the clause's "may" the controller's), which L20b undoes: the record's
+        # is True, as with the table (``delete_with``; the test below)
         ("L20b", "Tell Me What You See", "Draw", "opponent_decides", True, False),
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
@@ -190,7 +196,8 @@ def test_an_empty_table_reads_the_record_alone():
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     """The row alone turns the fact: with the table it is card draw's reading
-    before slice 2, with the row removed the record's."""
+    before slice 2, with the row removed the record's (L20b's, the reading of
+    the row it undoes: :attr:`legacy.Departure.delete_with`)."""
     rest = tuple(dep for dep in legacy.DRAW if dep.flag != flag)
     full = [
         getattr(link, field) for link in _links(name, legacy.DRAW) if link.verb == verb
@@ -199,6 +206,118 @@ def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     assert with_row in full
     assert full != alone
     assert without in alone
+
+
+def _atoms(links: list[draws.DrawLink], words: set[str]) -> list[dict]:
+    """Each link's facts, one per field, and one per count-once word: the
+    words of ``unpriced`` are each added by their own reader of their own fact
+    (``draws._tree_links``, ``draws._number_words``), so each word's presence
+    is a fact apart."""
+    out = []
+    for link in links:
+        facts = {
+            f.name: getattr(link, f.name)
+            for f in dataclasses.fields(link)
+            if f.name != "unpriced"
+        }
+        facts |= {f"unpriced: {w}": w in link.unpriced for w in words}
+        out.append(facts)
+    return out
+
+
+def _neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
+    """The facts of a card's card-draw links that, with the rows ``deleted``,
+    are neither card draw's reading (the whole table) nor the record's (an
+    empty table): (verb, fact)."""
+    full = _links(name, legacy.DRAW)
+    empty = _links(name, ())
+    gone = _links(name, tuple(d for d in legacy.DRAW if d.flag not in deleted))
+    assert len(full) == len(empty) == len(gone)
+    words = {w for links in (full, empty, gone) for k in links for w in k.unpriced}
+    return [
+        (link.verb, fact)
+        for link, a, b, c in zip(
+            full,
+            _atoms(full, words),
+            _atoms(empty, words),
+            _atoms(gone, words),
+            strict=True,
+        )
+        for fact in a
+        if c[fact] not in (a[fact], b[fact])
+    ]
+
+
+def test_the_rows_each_row_is_deleted_with():
+    """Six rows must be deleted with or after others: each undoes a row it
+    names on some card, or a row it names (L2) reads the fact it turns."""
+    assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
+        "L48": ("L27",),
+        "L10": ("L2",),
+        "L10c": ("L2",),
+        "L45": ("L10", "L10c"),
+        "L20": ("L43",),
+        "L20b": ("L25",),
+    }
+    assert legacy.deleted_with("L45") == {"L45", "L10", "L10c", "L2"}
+    assert legacy.deleted_with("L2") == {"L2"}
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "fact"),
+    [
+        # (row, card, the link's verb, the fact that row alone gives neither
+        # reading's value). Each card's text is its oracle text
+        # (``scryfall-lookup``).
+        # "Whenever H.M.S. Bounty deals combat damage to a player, draw a
+        # card." on the "8+" station line: L48 reads the event as the
+        # condition L27 drops
+        ("L48", "H.M.S. Bounty, Unlikely Timeship", "Draw", "conditional"),
+        # "Whenever Weatherlight deals combat damage to a player, look at the
+        # top five cards of your library. You may reveal a historic card from
+        # among them and put it into your hand.": with L10 gone, the "up to"
+        # makes the dig optional, and L2 words it
+        (
+            "L10",
+            "Weatherlight",
+            "Dig",
+            "unpriced: an optional trigger (plan E35 R6)",
+        ),
+        # "You may exert this creature as it attacks. When you do, draw a
+        # card.": with L10c gone, exert's "may" makes the draw optional, and
+        # L2 words it
+        (
+            "L10c",
+            "Watchful Naga",
+            "Draw",
+            "unpriced: an optional trigger (plan E35 R6)",
+        ),
+        # "Whenever you sacrifice a Food, you may pay {1}. If you do, look at
+        # the top two cards of your library. You may reveal a permanent card
+        # from among them and put it into your hand.": L45 puts back the
+        # option L10 drops
+        ("L45", "Trail of Crumbs", "Dig", "optional"),
+        # "Whenever you exert a creature, you may discard a card. If you do,
+        # draw a card.": L45 puts back the option L10c drops
+        ("L45", "Battlefield Scavenger", "Draw", "optional"),
+        # "Whenever a creature deals combat damage to one of your opponents,
+        # its controller may pay 1 life. If they do, they draw a card.": L20
+        # gives back the decision L43 takes away
+        ("L20", "Gix, Yawgmoth Praetor", "Draw", "opponent_decides"),
+        # "target opponent may have you draw a card": L20b gives back the
+        # decision L25 takes away
+        ("L20b", "Tell Me What You See", "Draw", "opponent_decides"),
+    ],
+)
+def test_a_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
+    """Deleting the row alone gives a fact that is neither card draw's reading
+    nor the record's; deleting it with the rows it names
+    (:func:`legacy.deleted_with`) gives none, and neither does deleting any
+    other row so on the same card: each row can be deleted with its named rows
+    as one visible change."""
+    assert (verb, fact) in _neither(name, frozenset({flag}))
+    for dep in legacy.DRAW:
+        assert _neither(name, legacy.deleted_with(dep.flag)) == [], dep.flag
 
 
 def test_l9_an_if_you_win_is_an_outcome_of_the_record():

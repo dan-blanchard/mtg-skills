@@ -3592,6 +3592,21 @@ Champion of Freedom; Gollum, Scheming Guide; Call of the Ring), none fixed here.
 `sacrifice_actor` code cites annihilator as CR 702.86a and the edict actors as CR 701.21a
 alone. No link fact, number or lane value moved.
 
+**Fix round 2** (2026-12-03; the verification `drafts/verify-terms-2-fix1.md`). A row can be
+deleted alone as a visible change only where no other row hangs on it. A pair scan over every
+two rows (`impact/terms-2-fix2/pairscan.py`: each row deleted alone, and where that gives a
+fact that is neither card draw's reading nor the record's, every other row deleted with it; a
+count-once word of `unpriced` is a fact apart, each added by its own reader) finds six rows
+that cannot be: L20b undoes L25 on all four of its cards (Tell Me What You See, Palantír of
+Orthanc, Combustible Gearhulk, Bane, Lord of Darkness), L20 undoes L43 on two (Gix, Yawgmoth
+Praetor; Unifying Theory), L48 undoes L27 on four Station cards (Starship Enterprise), L45
+undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger), and L10 (15 cards) and L10c
+(3) turn the `optional` L2 reads, so either deleted alone gives L2's count-once word to
+triggers neither reading words (Weatherlight, Watchful Naga). Each names those rows in
+`delete_with`; deleted with them, closed (`legacy.deleted_with`: L45 takes L10, L10c and L2),
+no row gives such a fact on any Commander-legal card, and a test states it on a witness card
+of each pair. Every row's count is unchanged.
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on

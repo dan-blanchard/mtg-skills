@@ -16,8 +16,11 @@ L25b, L45b; L9b is the design's L9 activation-restriction gate, L5 its
 exclusive outcomes), the facts it turns, its predicate (``applies``, code
 here, one shape), a one-line reason, the Commander-legal cards whose links
 it changes (``cards``: removing the row alone changes a fact of a link of
-theirs, measured by ``impact/terms-2-fix1/shadow.py``) and what blocks its
-deletion (``blocked_by``: a gap in the record or the link's key, six rows).
+theirs, measured by ``impact/terms-2-fix1/shadow.py``), what blocks its
+deletion (``blocked_by``: a gap in the record or the link's key, six rows)
+and the rows it must be deleted with or after (``delete_with``, six rows:
+deleting it alone would give a fact that is neither card draw's reading nor
+the record's; :func:`deleted_with`).
 A row says what card draw read in place of the record for its facts
 (``reads``: the record rewritten), or a value it set (``sets``), or (L2) a
 count-once word it adds to a finished link (``words``). :func:`draw_facts`
@@ -92,7 +95,14 @@ class Departure:
     unasked). ``blocked_by`` names what must be fixed before the row can be
     deleted without a wrong answer by the card's text (a gap in the record
     or in the link's key), empty where the row can simply be deleted once it
-    is ruled on."""
+    is ruled on. ``delete_with`` names the rows this one must be deleted with
+    or after: on some card, deleting this row alone gives a fact that is
+    neither card draw's reading (the whole table) nor the record's (no
+    table), because the row undoes a named row there or a named row reads
+    the fact it turns (L2 reads the finished link's ``optional``). Deleted
+    with them (closed, :func:`deleted_with`), no row gives such a fact on any
+    Commander-legal card (``impact/terms-2-fix2/pairscan.py``, which tries
+    every pair of rows)."""
 
     flag: str
     facts: tuple[str, ...]
@@ -103,6 +113,7 @@ class Departure:
     sets: object = UNSET
     words: Callable[[DrawLink], tuple[str, ...]] | None = None
     blocked_by: str = ""
+    delete_with: tuple[str, ...] = ()
 
 
 #: Each card-draw fact the record derives, by the link field it fills; the
@@ -613,6 +624,12 @@ DRAW: tuple[Departure, ...] = (
         39,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
+        # undoes L27 on four Station cards (H.M.S. Bounty, Unlikely Timeship;
+        # Starship Enterprise): L27 drops the condition of the static that
+        # grants the trigger, L48 reads the trigger's event as one; L48
+        # deleted alone, the draw is unconditional where both readings say
+        # conditional
+        delete_with=("L27",),
     ),
     Departure(
         "L53",
@@ -671,6 +688,10 @@ DRAW: tuple[Departure, ...] = (
         178,
         lambda d: any(_your_up_to(x) for x in d.site.record.decides),
         reads=_dropping(_your_up_to),
+        # L2 reads the finished link's optional: deleted alone, L10 hands L2's
+        # count-once word to fifteen "up to" digs on a rated trigger that
+        # neither reading words (Weatherlight)
+        delete_with=("L2",),
     ),
     Departure(
         "L10b",
@@ -697,6 +718,10 @@ DRAW: tuple[Departure, ...] = (
             and any(_your_keyword_may(x) for x in d.site.record.decides)
         ),
         reads=_dropping(_your_keyword_may),
+        # L2 reads the finished link's optional: deleted alone, L10c hands L2's
+        # count-once word to three exert triggers neither reading words
+        # (Anep, Vizier of Hazoret; Clockwork Droid; Watchful Naga)
+        delete_with=("L2",),
     ),
     Departure(
         "L10d",
@@ -715,6 +740,11 @@ DRAW: tuple[Departure, ...] = (
         237,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
+        # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger): each
+        # drops the record's "you may" on the instruction, L45 adds the
+        # trigger's; L45 deleted alone, the link is not optional where
+        # both readings say optional
+        delete_with=("L10", "L10c"),
     ),
     Departure(
         "L45b",
@@ -780,6 +810,11 @@ DRAW: tuple[Departure, ...] = (
         _another_pays,
         sets=True,
         blocked_by=_HORN,
+        # undoes L43 on Gix, Yawgmoth Praetor and Unifying Theory: L43 makes
+        # the draw after another player's payment no one else's decision, L20
+        # sets it back; L20 deleted alone, it is no other player's decision
+        # where both readings say it is
+        delete_with=("L43",),
     ),
     Departure(
         "L20b",
@@ -789,6 +824,12 @@ DRAW: tuple[Departure, ...] = (
         4,
         _another_draws,
         sets=True,
+        # undoes L25 on all four of its cards (Tell Me What You See, Palantír
+        # of Orthanc, Combustible Gearhulk, Bane, Lord of Darkness): L25 reads
+        # the clause's other-player "may" as the controller's, L20b sets the
+        # decision back to the other player's, as the record has it; alone on
+        # an empty table it changes nothing
+        delete_with=("L25",),
     ),
     Departure(
         "L2",
@@ -800,6 +841,20 @@ DRAW: tuple[Departure, ...] = (
         words=lambda link: (R6,) if link.optional else (),
     ),
 )
+
+
+def deleted_with(flag: str) -> frozenset[str]:
+    """The rows deleted together when row ``flag`` is: the row and the rows
+    its ``delete_with`` names, closed (L45 takes L10 and L10c, and they L2)."""
+    rows = {dep.flag: dep for dep in DRAW}
+    out: set[str] = set()
+    todo = [flag]
+    while todo:
+        f = todo.pop()
+        if f not in out:
+            out.add(f)
+            todo += rows[f].delete_with
+    return frozenset(out)
 
 
 def draw_facts(d: DrawRead) -> dict[str, Any]:
