@@ -1505,22 +1505,30 @@ def _children(node: object) -> Iterator[tuple[str | int, object]]:
                 yield i, item
 
 
-def _actor_slot(effect: object, wrapper: object = None) -> object:
-    """The player slot naming who performs an option's action: the actor its
-    clause names (``player_scope``: "The first player may discard their
-    hand" — Oath of Scholars; "defending player may pay {U}" — Mtenda Lion,
-    whose payment phase writes as the scoped player's ``Controller``), else a
-    payment's payer, else the effect's ``player`` (a dig's, a search's);
-    ``None`` (its controller) where none is named."""
-    for holder, name in (
-        (wrapper, "player_scope"),
-        (effect, "payer"),
-        (effect, "player"),
-    ):
+def _offer_slot(effect: object, wrapper: object = None) -> object:
+    """The player slot naming who an option is OFFERED to where its clause
+    gives it to a player it names: the clause's own actor (``player_scope``:
+    "The first player may discard their hand" — Oath of Scholars; "defending
+    player may pay {U}" — Mtenda Lion, whose payment phase writes as the
+    scoped player's ``Controller``), else a payment's payer ("that player may
+    pay {2}" — Smothering Tithe: a payment is its payer's to make); ``None``
+    where the clause names none, a "you may" of its controller. The player
+    an effect acts on or for (a dig's ``player``, whose library it looks at)
+    is no offer: "you may look at the top card of target opponent's library"
+    is yours (Precognition)."""
+    for holder, name in ((wrapper, "player_scope"), (effect, "payer")):
         slot = getattr(holder, name, MISSING)
         if isinstance(slot, TypedMirrorNode):
             return slot
     return None
+
+
+#: The sacrificed filter's controllers that are a player the clause itself
+#: targets, chosen by the ability's controller as it is cast or put on the
+#: stack (CR 601.2c, 603.3d): "you may have target opponent sacrifice a
+#: creature of their choice" (Predatory Nightstalker) is the controller's
+#: option, the opponent only the one who sacrifices (CR 701.21a).
+_TARGETED_SACRIFICERS: frozenset[str] = frozenset({"TargetOpponent", "TargetPlayer"})
 
 
 class _Builder:
@@ -1847,7 +1855,7 @@ class _Builder:
                 ctx, arm=(_dec("you", "may", "declined", "replacement"),)
             )
         if name == "on_decline":
-            who = self._who(ctx, node, _actor_slot(node))
+            who = self._offered(ctx, node)
             return dataclasses.replace(
                 ctx, arm=(_dec(who, "may", "declined", "on_decline"),)
             )
@@ -2080,6 +2088,31 @@ class _Builder:
         player = r.instruction_player(ctx.unit, ctx.root, node, slot, self.tree)
         return "another" if player.opponent_decides else _SIDE_WHO[player.side]
 
+    def _offered(self, ctx: _Ctx, node: object, wrapper: object = None) -> Who:
+        """Who a "may" on ``node`` is offered to, which is who decides it (not
+        always who performs it): the player its clause names as its own
+        (:func:`_offer_slot`: "that player may pay {2}", "defending player
+        may", "The first player may"), read by the shared player read
+        (:meth:`_who`); a sacrifice's player where the text gives the option
+        to the player who sacrifices, named back ("that player may sacrifice
+        a creature" — Pillar Tombs of Aku; "that permanent's controller may
+        sacrifice a land" — Chain of Vapor: CR 701.21a, a player sacrifices
+        only what they control); else the controller's, whoever acts: "you
+        may look at the top card of target opponent's library" (Precognition),
+        "you may have target opponent sacrifice a creature"
+        (:data:`_TARGETED_SACRIFICERS`: Predatory Nightstalker). An "any
+        player may" and a named player's "may" are read where the wrapper
+        writes them (:meth:`_option_decider`)."""
+        slot = _offer_slot(node, wrapper)
+        if (
+            slot is None
+            and tag_of(node) == "Sacrifice"
+            and r.filter_controller(getattr(node, "target", None))
+            in _TARGETED_SACRIFICERS
+        ):
+            return "you"
+        return self._who(ctx, node, slot)
+
     def _payer(self, ctx: _Ctx, effect: object, tax: object) -> Who:
         """Who pays an "unless" on ``effect``'s clause or ability: the payer
         slot, read by the shared player read (Rhystic Study's "that player"
@@ -2175,13 +2208,13 @@ class _Builder:
             # an effect's own "you may" (phase's effect-level ``optional``, or
             # an option whose decline has an arm: "you may reveal … If you
             # don't" — Port Town)
-            who = self._who(ctx, node, _actor_slot(node, wrapper))
+            who = self._offered(ctx, node, wrapper)
             decides.append(_dec(who, "may", "taken", "instruction"))
         if getattr(node, "up_to", None) is True:
             # "You may reveal an artifact card from among them and put it into
             # your hand" (Faerie Mechanist): phase's effect-level ``up_to``, a
             # choice of how many of the cards to take, none among them
-            who = self._who(ctx, node, _actor_slot(node, wrapper))
+            who = self._offered(ctx, node, wrapper)
             decides.append(_dec(who, "may", "taken", "up_to"))
         if wrapper is not None:
             if getattr(wrapper, "optional", None) is True or isinstance(
@@ -2286,9 +2319,11 @@ class _Builder:
 
     def _option_decider(self, ctx: _Ctx, wrapper: object) -> Decider:
         """Who decides the "you may" on ``wrapper``: the players it is offered
-        to (``reads.effect_offered_to``: "any player may", "any opponent
-        may"), else the player who acts (:meth:`_who`: a named player's "that
-        player may", a wrapper's actor, a payment's payer)."""
+        to, where the wrapper writes the offer (``reads.effect_offered_to``:
+        "any player may", "any opponent may"; ``optional_player``: a named
+        player's "that player may"), else where its clause names the player
+        (:meth:`_offered`: the clause's actor, a payment's payer, the player
+        who sacrifices named back), else the controller's."""
         effect = getattr(wrapper, "effect", None)
         offered = (
             r.effect_offered_to(ctx.root, effect)
@@ -2302,7 +2337,7 @@ class _Builder:
         if r.present(named):
             return _dec(self._who(ctx, effect, named), "may", "taken", "named_player")
         return _dec(
-            self._who(ctx, effect, _actor_slot(effect, wrapper)),
+            self._offered(ctx, effect, wrapper),
             "may",
             "taken",
             "instruction",

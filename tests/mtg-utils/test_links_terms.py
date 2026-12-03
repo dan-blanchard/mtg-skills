@@ -2510,6 +2510,52 @@ GOLDEN = [
         Terms(role="instruction", ability=K("trigger", 0, ())),
         {},
     ),
+    # "At the beginning of your upkeep, you may look at the top card of
+    # target opponent's library. If you do, you may put that card on the
+    # bottom of that player's library." (Precognition). The "may" is offered
+    # to you, whose library it is notwithstanding: who decides is who the
+    # option is offered to, not the player the dig names.
+    (
+        "Precognition",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    # "When this creature enters, you may have target opponent sacrifice a
+    # creature of their choice." (Predatory Nightstalker). The option is
+    # yours; the opponent only sacrifices (CR 701.21a: "To sacrifice a
+    # permanent, its controller moves it …"), a target you choose (CR
+    # 601.2c, 603.3d). Nothing of yours is given up.
+    (
+        "Predatory Nightstalker",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
     # "Station / 8+ | Flying / Whenever H.M.S. Bounty deals combat damage to a
     # player, draw a card. …" (H.M.S. Bounty, Unlikely Timeship). CR 721.2a:
     # "'{N+}[abilities]' means 'As long as this permanent has N or more charge
@@ -2862,6 +2908,8 @@ GOLDEN_CARDS = (
     "Angel of Indemnity",
     "Silumgar Butcher",
     "H.M.S. Bounty, Unlikely Timeship",
+    "Precognition",
+    "Predatory Nightstalker",
 )
 
 
@@ -2934,5 +2982,7 @@ def test_golden_cards_are_in_the_snapshot():
         "Pearl Lake Ancient",
         "Zulaport Cutthroat",
         "H.M.S. Bounty, Unlikely Timeship",
+        "Precognition",
+        "Predatory Nightstalker",
     ):
         assert trees_for(test_card(name))
