@@ -251,6 +251,26 @@ phase-rs issue.
   Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
   `review-slice-2c/ozai.py`); Ozai is the one card.
+  *What the one-off timing slice's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-one-off-timing.md`;
+  none blocks; each older than the slice or outside it): (Q1) the mana number gives an
+  OPTIONAL activation a negative worth late in the game (`mana_impact._each_use`: Oashra
+  Cultivator's tapped basic less its {2}{G} is worth 2.884 mana on turn 3 and -0.331 on turn
+  7), which a player would simply not make; floored at 0 a use, Oashra's number would have
+  FALLEN with the slice (1.0953 to 1.0916) where it rose (0.8756 to 0.9656). (Q2) the turn an
+  ability's mana is there (`once_after`'s `ready`) is "N mana on turn N", the stated rule of
+  2026-11-29, not the board's measured mana: measured, limited reaches eight mana only on turn
+  11, where Shore Keeper and Fire Shrine Keeper would read 0.0901 uses for 0.2842; the right
+  input is the SPREAD of mana by turn the costly-ability measurement plans to read (plan E43's
+  second reading), so it is settled there. (Q3) every made token that is no mana creature
+  reads the stay of a noncreature card, which under-reads land tokens and an indestructible
+  one. Horned Stoneseeker's rise (2.0786 to 2.8396 mana, +37%) is WRONG by its text: its
+  Powerstone is sacrificed when the creature leaves, so the token should take the creature's
+  stay; Urza, Powerstone Prodigy (+21%), The Mana Rig (+13.5%), Slagstone Refinery and Wreck
+  Hunter rise on an older stand-in that counts their trigger on the card's arrival turn, which
+  their text does not support (Urza's own loot is summoning-sick that turn; The Mana Rig needs
+  a second, multicolored spell; Slagstone's token comes only when an artifact leaves; Wreck
+  Hunter counts cards put into a graveyard that turn): the fix belongs to the use's turn, not
+  to the token's lasting, and the slice makes those early tokens worth more.
   *Seen in the second fix round and left* (its verification,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-sickness-fix1.md`, "Follow-up"): the tap
   grouping (`deaths._attacks_and_taps`, the key that makes a card's {T} uses alternatives)

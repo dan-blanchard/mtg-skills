@@ -3612,11 +3612,14 @@ verification). A one-off held back by a wait whose ability asks at least one man
 card (`asked >= mana_value + wait`) read `once(asked)`. It now goes off on the first own turn
 after each copy arrives that its wait is over and its own mana is there (`once_after`'s `ready`,
 `board.arrival.first(asked)`: the stated rule of 2026-11-29, the later of the card's mana value
-and the ability's mana), by reach and the copy's stay to that turn. The 83 cards' 138 rows a
-board all count fewer uses (`census-p1.json`: none above its no-wait share). Against 4014d9d3
+and the ability's mana), by reach and the copy's stay to that turn. Of the 83 cards' 138 rows a
+board every one counts fewer uses but one, and none is above its no-wait share
+(`census-p1.json`): Kaleidostone's mana use on limited rises from 0.6687 to 0.6836 (its
+no-wait share is 0.8300; its mana number is 0 before and after, five mana in and five out, so
+a comparison of the numbers does not show it; the slice's review, finding F1). Against 4014d9d3
 (`compare-p1.txt`) 31 cards move: removal theirs 8 / 8 / 8, yours 25 / 25 / 25, cards 6 / 6 / 6,
 bodies 3 / 3 / 3, mana 5 / 4 / 5 (limited / Brawl / Commander), every one through such a use
-(read off the call's own arguments on both trees), every use count down. Dismissive Pyromancer
+(read off the call's own arguments on both trees), every mover's use count down. Dismissive Pyromancer
 ("{2}{R}, {T}, Sacrifice this creature: It deals 4 damage to target creature") 0.7475 to 0.5286
 creatures on limited, exactly the same card with an {R} ability (0.5286 at 4014d9d3; the
 verification's 0.5079 does not reproduce there); Fire Shrine Keeper ({7}{R}) 0.7896 to 0.3649;
