@@ -3685,10 +3685,28 @@ Horned Stoneseeker and Wreck Hunter (as each enters) 2.0786 to 2.8396; Dora Mila
 to 1.9877; Stone Retrieval Unit 1.7372 to 1.8496; The Mana Rig (on a multicolored cast, read
 once) 1.7937 to 2.0365; Ashnod, Flesh Mechanist (on its attack) 2.7816 to 2.8201; and Shuri's
 Fabricator, The Brothers' War, Slagstone Refinery, Static Net and Vibranium Mining Mech (four-mana
-cards, up 0.2% or less: their early gain all but matched by the late tail they lose). On Brawl and Commander, whose games run longer, the lost tail outweighs the gain on
-all but Dora Milaje Elite, Horned Stoneseeker and Wreck Hunter (each up 1.2% or less). The rows do
-not move. Horned Stoneseeker's "When this creature leaves the battlefield, sacrifice a
-Powerstone" is not read by the number (as before).
+cards, up 0.2% or less: their early gain all but matched by the late tail they lose). On Brawl
+and Commander the lost late tail outweighs the gain on all but Dora Milaje Elite, Horned
+Stoneseeker and Wreck Hunter (each up 1.2% or less). The rows do not move. Horned Stoneseeker's
+"When this creature leaves the battlefield, sacrifice a Powerstone" is not read by the number (as
+before).
+
+**The whole slice** (4014d9d3 to the simplify pass, `compare-slice.txt`): 287 cards move, each
+through one of the three reads (tagged off the call's own arguments on both trees). Removal
+theirs 32 / 32 / 33 and yours 123 / 123 / 124, bodies 6 / 6 / 6 and cards 93 / 92 / 93, all down;
+mana 76 / 77 / 78, up only on Oashra Cultivator (limited) and part 3's 17 / 3 / 3. The removal
+row loses Raka Sanctuary on limited, Guild Feud and Raka Sanctuary on Brawl, and Biting Tether,
+Glistening Oil, Goblin Kaboomist, Guild Feud, Innocent Traveler // Malicious Invader and
+Lightning-Core Excavator on Commander; it gains none, and the wipe row does not move. No number
+outside the movers differs from 4014d9d3, to the last bit. Production `extract_signals`, the
+leave, mana and draw labels, `card_classify`'s answers and `roles.is_ramp` differ on none of the
+287 and 2,000 more (seed 1205, `guard-diff.txt`); the tuner's reads of the removal number
+(`roles.removals_a_game`, `labels.creature_removals`, `removes_for_a_row`,
+`issues._sacrifices_made`, `issues._own_deaths_made`) change on movers only. No function the
+slice changed is called outside `_analysis/links/`; they reach `roles`, `need_reads` and
+`_tuner.issues` only through `impact`, `bodies` and the labels. The standing checks pass
+(`standing-checks-1a67c12a.txt`); the draw check's rank agreement is 0.469 before and 0.470 after,
+its median 0.909 and 0.908.
 
 ## Consequences
 
