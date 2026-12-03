@@ -254,7 +254,7 @@ def uses(
         return leave_turns(
             mana_value, board, "creature" if token else stays, token=token
         )
-    repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
+    repeatable = _repeats(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     # the mana a use asks, as ``_activation_mana`` reads it: an activated or
     # loyalty ability, not a granted one (narrower than ``ACTIVATIONS``)
@@ -319,6 +319,13 @@ def uses(
         profile=profile,
     )
     return tuple((turn, count * bounded / total) for turn, count in profile)
+
+
+def _repeats(link: ManaLink, board: Board) -> bool:
+    """Whether :func:`uses` counts ``link`` each turn rather than once:
+    repeatable, every cost and limit read (``unpriced`` empty), and what it
+    watches read by the board."""
+    return link.repeatable and not link.unpriced and board.reads(link.watched)
 
 
 def _lasting(
@@ -557,7 +564,9 @@ def _each_use(
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
         # taken as used the turn it is made. That use is the token's activated
         # ability, its controller's choice however the token was made (CR
-        # 117.1b), so it is worth no less than leaving the token unused: 0
+        # 117.1b), so it is worth no less than leaving the token unused: 0.
+        # (fix round 1 of the worth-leftovers review floors the Lander's own
+        # use only; another token's own use is read as the slice left it)
         return lambda turn: (
             max(
                 0.0,
@@ -604,9 +613,8 @@ def _land_drop(link: ManaLink, card: dict) -> float:
     only by transforming was never a land drop."""
     if not link.land_source or (link.back_face and not _front_is_land(card)):
         return 0.0
-    if link.kind == "mana" or (link.kind == "token" and _of_the_tap(link)):
-        return LAND_DROP
-    return 0.0
+    spends_the_tap = link.kind == "token" and _of_the_tap(link)
+    return LAND_DROP if link.kind == "mana" or spends_the_tap else 0.0
 
 
 def _of_the_tap(link: ManaLink) -> bool:
@@ -614,7 +622,7 @@ def _of_the_tap(link: ManaLink) -> bool:
     turn between them (``deaths.ability_key``'s ``tap``; CR 107.5: "A
     permanent that's already tapped can't be tapped again to pay the
     cost")."""
-    return link.ability.rpartition("|")[2] == "tap"
+    return link.ability.partition("|")[2] == "tap"
 
 
 def _declined(
@@ -650,7 +658,9 @@ def _declined(
         and _land_drop(other, card)
         and _every_turn(other, board)
     ]
-    return lambda turn: max([-drop, *(each(turn) for each in others)])
+    if not others:
+        return lambda _turn: -drop
+    return lambda turn: max(-drop, *(each(turn) for each in others))
 
 
 def _every_turn(link: ManaLink, board: Board) -> bool:
@@ -662,9 +672,7 @@ def _every_turn(link: ManaLink, board: Board) -> bool:
     other face, no cast from another zone, no counters it runs out of, no
     count to wait for."""
     return (
-        link.repeatable
-        and not link.unpriced
-        and board.reads(link.watched)
+        _repeats(link, board)
         and link.mana_in == 0
         and not (
             link.x
@@ -748,12 +756,14 @@ def link_mana(
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     each_use = _each_use(link, card, board, gross=gross, deck=deck)
-    declined = _declined(link, card, board, gross=gross, deck=deck)
-    worth = (
-        (lambda turn: max(declined(turn), each_use(turn)))
-        if chooses(link)
-        else each_use
-    )
+    worth: Callable[[int], float] = each_use
+    if chooses(link):
+        declined = _declined(link, card, board, gross=gross, deck=deck)
+
+        def floored(turn: int) -> float:
+            return max(declined(turn), each_use(turn))
+
+        worth = floored
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one

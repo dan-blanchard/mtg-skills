@@ -7627,13 +7627,9 @@ def choice_before(root: object, owner: object) -> object | None:
                 return None  # a condition of another kind on the way
             continue
         effect = getattr(before, "effect", None)
-        optional_for = getattr(before, "optional_for", None)
         mine = (
             effect is not None
-            and (
-                not isinstance(optional_for, str)
-                or optional_for in ("You", "Controller")
-            )
+            and offered_to_controller(before)
             and not _present(condition)
             and effect_owner_player_scope(root, effect) in YOUR_ACTORS
             and not effect_decided_by_another(root, effect)
@@ -7644,6 +7640,14 @@ def choice_before(root: object, owner: object) -> object | None:
 
 #: The old name, kept (:func:`choice_before`).
 _choice_before = choice_before
+
+
+def offered_to_controller(holder: object) -> bool:
+    """Whether an option phase writes on ``holder`` (its ``optional_for``) is
+    offered to no other player: none named, or the controller ("any opponent
+    may" is ``AnyOpponent``, :data:`_OPTION_ACTORS`)."""
+    offered = getattr(holder, "optional_for", None)
+    return not isinstance(offered, str) or offered in _CONTROLLER_PAYERS
 
 
 def plain_creatures(filt: object) -> bool:

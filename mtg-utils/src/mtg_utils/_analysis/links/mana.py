@@ -88,6 +88,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_replacement_multiplier,
     mana_restriction_kinds,
     memo_on,
+    offered_to_controller,
     produced_amount,
     produced_colors,
     reflexive_holds,
@@ -2595,7 +2596,7 @@ def _chooses(unit: AbilityUnit) -> bool:
     if unit.origin != "trigger":
         return False
     root = unit.node
-    if getattr(root, "optional", False) is True and _offered_to_you(root):
+    if getattr(root, "optional", False) is True and offered_to_controller(root):
         return True
     for wrapper in _chain(unit):
         effect = getattr(wrapper, "effect", None)
@@ -2604,14 +2605,6 @@ def _chooses(unit: AbilityUnit) -> bool:
         if tag_of(effect) in _MANA_INSTRUCTIONS:
             break
     return False
-
-
-def _offered_to_you(holder: object) -> bool:
-    """Whether an option phase writes on ``holder`` is offered to no other
-    player: no ``optional_for``, or the controller's ("any opponent may" is
-    ``AnyOpponent``, ``reads.effect_decided_by_another``'s read)."""
-    offered = getattr(holder, "optional_for", None)
-    return not isinstance(offered, str) or offered in ("You", "Controller")
 
 
 def _controllers_option(root: object, effect: object) -> bool:
@@ -2623,7 +2616,9 @@ def _controllers_option(root: object, effect: object) -> bool:
     (``reads.effect_decided_by_another``: "any opponent may", an "unless"
     another player pays), and phase's ``actor`` names no other player to do
     it ("Its controller may …", ``deaths.may_by_its_controller``; "That
-    player …", ``reads.effect_doer``)."""
+    player …", ``reads.effect_doer``). Not ``reads._choice_before``'s test of
+    an option an "if you don't" follows: that one also asks for no condition
+    on the option and admits "you and target opponent" as the actor."""
     return (
         effect_owner_optional(root, effect)
         and effect_owner_player_scope(root, effect) is None
