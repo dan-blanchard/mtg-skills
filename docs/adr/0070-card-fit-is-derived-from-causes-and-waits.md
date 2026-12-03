@@ -3909,6 +3909,24 @@ Sacrifice this token: …": Galactic Wayfarer reads 1.7129 on limited, 1.7379 wi
 use floored; 19 such cards, each within 0.06 of its floored reading), since the use counted is
 the maker's and a mandatory one keeps its sign.
 
+**A token that leaves with its maker lasts as long as its maker.** The one-off slice gave every
+lasting mana token a noncreature token's stay from the turn it is made, which Horned
+Stoneseeker's text does not support: "When this creature enters, create a tapped Powerstone
+token. … When this creature leaves the battlefield, sacrifice a Powerstone." Where the card's
+own text removes the token it made as the card leaves, read off the tree through the shared
+leave walk (`deaths.leave_links`: a trigger on the card's own leaving, of a permanent of yours,
+as an effect that does not bring it back, whose types and narrowing the token meets), the new
+link fact `ManaLink.leaves_with_maker` says so and the token's lasting mana reads the card's own
+stay from the turn it is made (`mana_impact._lasting`'s `mana_value`: on limited the per-copy
+stay of a card of that class and mana value cast on that turn). Horned Stoneseeker is the one
+card with the structure among lasting mana tokens: 2.8396 / 2.9738 / 3.4130 to 1.9390 / 2.3376 /
+1.9255 (down: a creature leaves sooner than an artifact token). In any number three cards have
+it: Day of the Dragons ("sacrifice all Dragons you control") and Greed's Gambit ("sacrifice three
+creatures", which names no token) make creature tokens, whose stay no number reads (`bodies`
+counts the tokens made). Nothing else moves. Left: a token made later than the card arrives
+would read the stay of a card cast on that turn, not the rest of the card's own stay (no card
+has the structure today).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

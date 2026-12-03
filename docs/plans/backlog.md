@@ -263,9 +263,9 @@ phase-rs issue.
   input is the SPREAD of mana by turn the costly-ability measurement plans to read (plan E43's
   second reading), so it is settled there. (Q3) every made token that is no mana creature
   reads the stay of a noncreature card, which under-reads land tokens and an indestructible
-  one. Horned Stoneseeker's rise (2.0786 to 2.8396 mana, +37%) is WRONG by its text: its
-  Powerstone is sacrificed when the creature leaves, so the token should take the creature's
-  stay; Urza, Powerstone Prodigy (+21%), The Mana Rig (+13.5%), Slagstone Refinery and Wreck
+  one (Horned Stoneseeker, whose text sacrifices its Powerstone as it leaves, takes the
+  creature's stay since ADR-0070's amendment "what a use is worth, four leftovers"); Urza,
+  Powerstone Prodigy (+21%), The Mana Rig (+13.5%), Slagstone Refinery and Wreck
   Hunter rise on an older stand-in that counts their trigger on the card's arrival turn, which
   their text does not support (Urza's own loot is summoning-sick that turn; The Mana Rig needs
   a second, multicolored spell; Slagstone's token comes only when an artifact leaves; Wreck

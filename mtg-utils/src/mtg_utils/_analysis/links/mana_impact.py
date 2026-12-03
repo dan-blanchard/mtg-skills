@@ -308,7 +308,12 @@ def uses(
 
 
 def _lasting(
-    turn: int, board: Board, wait: int, stays: Stays, turns: int | None = None
+    turn: int,
+    board: Board,
+    wait: int,
+    stays: Stays,
+    turns: int | None = None,
+    mana_value: float | None = None,
 ) -> float:
     """Your turns, from ``turn`` (``wait`` turns later: a land or token that
     enters tapped), that something put onto the battlefield on ``turn`` is
@@ -320,10 +325,11 @@ def _lasting(
     for a noncreature token where it has a cell, else ``survives_other``, and
     ``survives_mana_creature`` for a mana creature token; not the per-copy
     stay, which is a seen card's); with ``turns``, no more than that many of
-    them."""
+    them; with ``mana_value``, the stay of a card of that mana value cast on
+    ``turn`` (a token that goes when its maker does: the maker's own stay)."""
     if turn >= len(board.reaches) or board.reaches[turn] <= 0:
         return 0.0
-    weights = from_turn(turn, board, stays, wait)
+    weights = from_turn(turn, board, stays, wait, mana_value)
     if turns is not None:
         weights = weights[:turns]
     return sum(weight for _, weight in weights) / board.reaches[turn]
@@ -552,9 +558,15 @@ def _each_use(
             _amount(link, board, turn, card, deck) - own_in - asked - taken(turn)
         )
     wait = 1 if link.tapped or (link.creature and link.tap) else 0
+    kind: Stays = "mana_creature" if link.creature else "other"
+    maker: float | None = None
+    if link.leaves_with_maker:
+        # the card's own text removes the token as it leaves: the token lasts
+        # as long as the card, read from the turn it is made
+        kind, maker = stays_as(card), printed_value(card)
     return lambda turn: (
         (_amount(link, board, turn, card, deck) - own_in)
-        * _lasting(turn, board, wait, "mana_creature" if link.creature else "other")
+        * _lasting(turn, board, wait, kind, mana_value=maker)
         - asked
         - taken(turn)
     )

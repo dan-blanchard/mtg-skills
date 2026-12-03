@@ -95,3 +95,45 @@ def test_a_may_before_the_mana_is_the_controllers_choice():
     assert chooses(ozai)
     (wayfarer,) = counted_links(test_card("Galactic Wayfarer"))
     assert not wayfarer.optional
+
+
+# ── 2. a token that leaves with its maker lasts as long as its maker ──────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.9390), (BRAWL, 2.3376), (COMMANDER, 1.9255)],
+    ids=_ids,
+)
+def test_a_token_its_maker_sacrifices_as_it_leaves_lasts_as_the_maker(board, hand):
+    """Horned Stoneseeker ({1}{R}): "When this creature enters, create a
+    tapped Powerstone token. (It's an artifact with '{T}: Add {C}. …') When
+    this creature leaves the battlefield, sacrifice a Powerstone." The
+    Powerstone is made on each copy's arrival turn (the creature row of mana
+    value 2: 0.8713 casts on limited), taps from the next turn, and goes when
+    the creature does: each later turn by the board's reach and the
+    creature's own stay from that turn (on limited the per-copy stay of a
+    two-drop creature), 1.9390 mana on limited (2.3376 Brawl, 1.9255
+    Commander). Read with a noncreature token's own stay it was 2.8396
+    (2.9738, 3.4130)."""
+    card = test_card("Horned Stoneseeker")
+    (link,) = counted_links(card)
+    assert link.leaves_with_maker
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 2.2941), (BRAWL, 2.6471), (COMMANDER, 3.1366)],
+    ids=_ids,
+)
+def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
+    """Thran Spider ({3}): "When this creature enters, you and target opponent
+    each create a tapped Powerstone token." Nothing of its text removes the
+    Powerstone as it leaves, so the token keeps a noncreature token's own
+    stay: over the creature row of mana value 3 (0.8372 casts on limited),
+    4.066 mana for one made on turn 3, 3.315 on 4: 2.2941 mana on limited
+    (2.6471 Brawl, 3.1366 Commander), only its own Powerstone counted."""
+    card = test_card("Thran Spider")
+    assert not any(link.leaves_with_maker for link in counted_links(card))
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)

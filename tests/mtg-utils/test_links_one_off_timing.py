@@ -226,22 +226,21 @@ def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value)
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.8396), (BRAWL, 2.9738), (COMMANDER, 3.4130)],
+    [(LIMITED, 2.2941), (BRAWL, 2.6471), (COMMANDER, 3.1366)],
     ids=_ids,
 )
 def test_a_token_made_on_arrival_lasts_from_that_turn(board, hand):
-    """Horned Stoneseeker ({1}{R}): "When this creature enters, create a
+    """Argothian Opportunist ({2}{G}): "When this creature enters, create a
     tapped Powerstone token. (It's an artifact with '{T}: Add {C}. …')" The
     Powerstone is in play from the turn it is made and taps from the next:
     each later turn by the board's reach and the noncreature token's stay
     (E29's stay by class and cast turn on limited, ``survives_other``
-    elsewhere), 4.952 mana for one made on turn 2 on limited, 4.066 on 3,
-    3.315 on 4; over the card's 0.8713 casts (0.2862 of them on turn 2),
-    2.8396 mana. It RISES (2.0786 before): the old read priced a token made
-    on turn t over the arrival row of a card of mana value t, a share of
-    whose seen copies are never cast and the rest cast later (2.411 mana for
-    one made on turn 2)."""
-    assert mana_made(test_card("Horned Stoneseeker"), board) == pytest.approx(
+    elsewhere), 4.066 mana for one made on turn 3 on limited, 3.315 on 4;
+    over the card's 0.8372 casts (0.2557 of them on turn 3), 2.2941 mana.
+    (Horned Stoneseeker, this test's card before ADR-0070's amendment "what a
+    use is worth, four leftovers", sacrifices its Powerstone as it leaves:
+    its token takes the card's stay, ``test_links_worth_leftovers``.)"""
+    assert mana_made(test_card("Argothian Opportunist"), board) == pytest.approx(
         hand, rel=WITHIN
     )
 

@@ -42,6 +42,7 @@ from mtg_utils._analysis.links.deaths import (
     event_facts,
     host_side,
     keyword_trigger_sick,
+    leave_links,
     plain_creatures,
     unit_delivery,
     untapped_by,
@@ -788,6 +789,12 @@ class ManaLink:
     #: creature. If you do, add …" — Fire Lord Ozai). An activated ability is
     #: always its controller's choice (CR 117.1b), read off its delivery.
     optional: bool = False
+    #: For a ``token`` the card's own ability makes: whether the card's own
+    #: text removes it when the card leaves the battlefield
+    #: (:func:`_leaves_with_maker`: "When this creature leaves the
+    #: battlefield, sacrifice a Powerstone" — Horned Stoneseeker), so it lasts
+    #: no longer than the card.
+    leaves_with_maker: bool = False
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -1309,11 +1316,42 @@ def _token_links(
             counts="" if made is not None else _counts(count),
             chosen=chosen,
             own_death=way.own_death,
+            leaves_with_maker=not way.delivery.startswith("granted:")
+            and _leaves_with_maker(tree, types),
         )
     for inner_token, inner_way in nested:
         yield from _token_links(
             tree, unit, inner_token, inner_way, root=root, outer=whose
         )
+
+
+def _leaves_with_maker(tree: ConceptTree, types: list[str]) -> bool:
+    """Whether the card's own text removes a token of ``types`` (its card
+    types and subtypes, as phase lists them) when the card leaves the
+    battlefield (:attr:`ManaLink.leaves_with_maker`): a leave link
+    (``deaths.leave_links``, the shared walk) of a trigger on the card's own
+    leaving, of a permanent of yours, as an effect that does not bring it
+    back, whose types and narrowing the token meets ("When this creature
+    leaves the battlefield, sacrifice a Powerstone" — Horned Stoneseeker:
+    ``Artifact``, ``Subtype:Powerstone``). A link of no known type (an "it"
+    the tree can't type) or with any other narrowing is not read as the
+    token."""
+    held = set(types)
+
+    def meets(narrowing: str) -> bool:
+        kind, _, value = narrowing.partition(":")
+        return narrowing == "Token" or (kind == "Subtype" and value in held)
+
+    return any(
+        link.own_death
+        and link.whose == "yours"
+        and link.role == "effect"
+        and not link.back
+        and link.types
+        and set(link.types) <= held
+        and all(meets(n) for n in link.narrowed)
+        for link in leave_links(tree)
+    )
 
 
 def _gift_link(tree: ConceptTree, node: object, way: _Way) -> ManaLink | None:
