@@ -213,23 +213,26 @@ phase-rs issue.
   Emperor (slice 2b's down-mover) is read since the fix round: an untyped controller of a
   sacrifice the controller performs is theirs (CR 701.21a), 0.768 / 1.087 / 1.029 cards.
   (f) *What the one summoning-sickness read left* (2026-12-03, ADR-0070's amendment "one
-  summoning-sickness read"; `~/mtg/tuner-work/cause-graph/impact/slice-sickness/`). The removal
-  and card-draw numbers and `bodies` read `deaths.summoning_sick` through `impact.sick_wait`; the
-  mana number still keeps its own (`mana_impact._waits`, `_ATTACKING_EVENTS`): read through the
-  one read it would move on 44 cards (`mana-unified-would-move.txt`), up on 29 (a {T} ability a
-  creature card grants to other permanents, which the mana number waits for: Gemhide Sliver,
-  Goldspan Dragon's Treasures; a static's ability on the card itself whose link carries no unit
-  facts: Orochi Merge-Keeper 5.197 to 6.939, Mul Daya Channelers, Honored Hierarch; Ozai, the
-  Phoenix King's firebending with haste 1.927 to 2.924) and down on 14 (a creature's {T} that
-  makes a mana token: Black Market Tycoon 2.771 to 1.939, Glittermonger, Kibo, Svella; a
-  Vehicle's own combat trigger: Aerial Surveyor 2.115 to 1.601, Careening Mine Cart, The
-  Belligerent), Rok-Tahk mixed: the owner's ruling, then delete the duplicate. A one-shot that
-  waits is read as a card one mana dearer (`use_turns`' `once(mana_value + wait)`), not its own
-  arrival a turn later: on limited a 7-drop is cast in more games than a 6-drop, so Mordant
-  Dragon's once-counted damage reads 0.4162 to 0.4310 (the one cell up). Left as before: "enters
-  or attacks" (its enters half needs no attack; the trigger takes the stated event rate, which
-  the rules do not split); a granted {T} on an Aura's or Equipment's creature
-  (`deaths._granted_use`). (g) *The mana number multiplies a trigger's own rate by "half the arriving
+  summoning-sickness read" and its fix round; `~/mtg/tuner-work/cause-graph/impact/slice-sickness/`,
+  `slice-sickness-fix1/`). All three numbers and `bodies` read `deaths.summoning_sick` through
+  `impact.sick_wait` (the mana number's duplicate is deleted); a one-shot that waits goes off the
+  turn after each copy arrives (`impact.once_after`). Left: Llanowar Mentor's mana RISES when its
+  {T} waits (2.008 to 2.076 on limited), since `mana_impact._lasting` counts a token made on own
+  turn t over the arrival rows of a card of mana value t (a late token is credited turns before
+  it was made, divided by the reach of t); read at its root 47 cards move, 17 up on limited
+  (`slice-sickness-fix1/compare-f6x.txt`), so its own slice. Tokens a card makes itself are
+  read as able to tap at once under its own group grant that leaves the card out (Thranduil the
+  Strategist's Elves, Brightcap Badger's Saprolings). Rishkar, Peema Renegade's "each creature
+  you control with a counter on it" is read as taking Rishkar in (a counter is no filter fact
+  the shared read checks), so its own copy waits. `bodies` applies the flat event rate, not the
+  combat rate, to a combat trigger's block share (Koma, World-Eater 58.7% above the review's
+  hand value). Ainok Strike Leader's "Whenever you attack with this creature and/or your
+  commander" (an `Or` of the card and another) does not wait: its other arm can attack the turn
+  the card arrives. "Enters or attacks" keeps the stated event rate (its enters half needs no
+  attack; the rules do not split it); a "deals damage" trigger of the card itself that is not
+  combat damage does not wait; a granted {T} on an Aura's or Equipment's creature is as before
+  (`deaths._granted_use`). Yennett, Cryptic Sovereign's two arms add to 1.75 cards a use where
+  they look exclusive (ruling R13). (g) *The mana number multiplies a trigger's own rate by "half the arriving
   creatures"* on a sacrifice for mana (`mana_impact.uses`, a use rate meant for an activation):
   Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
@@ -455,7 +458,7 @@ phase-rs issue.
   fixed first; another player's choice between two outcomes; a mode chosen as a card
   enters; token makers and mana reading conditions and exclusive outcomes). The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
-  it*: the mana number on the one summoning-sickness read (slice 2c's row (f)); who gains (less what the same card takes from a chosen
+  it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
   measurements*, each planned, checked, run and re-derived: the use-rate table for abilities
   costing four or more, then E42 again; conditions by what they ask, with a repeating

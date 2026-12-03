@@ -3413,12 +3413,24 @@ keeps attacking from tapping it (CR 702.20b: "Attacking doesn't cause creatures 
 to tap."). Haste is the exception (CR 702.10b, 702.10c).
 
 **The read.** `deaths.summoning_sick` is the one read, and `impact.sick_wait` turns it into
-`use_turns`' wait for the removal number, the card-draw number and `bodies` (which already read
-it). A use waits a turn when the card is a creature without haste and the use is a {T} or {Q}
-ability of its own (as before) or needs its own attack (`deaths.needs_its_attack`): a trigger
-on its own attack, vigilance or not; on an event of its own combat that its attack sets off
-(becomes blocked, exerted, combat damage to a player); or a boast ("Activate only if this
-creature attacked this turn", CR 702.142a; "while it is attacking" alike). A Vehicle waits for
+`use_turns`' wait for all three numbers and `bodies` (the mana number since the fix round, on
+the unit each link is read from: `ManaLink.sick`). A use waits a turn when the card is a
+creature without haste and the use is a {T} or {Q} ability of its own, one a static of its own
+gives it (the card alone, or a group the card is in: "All Slivers have '{T}: …'" on a Sliver,
+`crosswalk.filter_takes_in_card`; CR 113.10: an effect that adds an ability states that the
+object "has" it), or needs its own attack (`deaths.needs_its_attack`): a trigger on its own
+attack, vigilance or not, narrowed or not ("attacks while saddled", CR 702.171b); on another
+event of its own attack ("attacks and isn't blocked", CR 509.3g; afflict's "becomes blocked",
+702.130a; enlist, 702.154a; becoming renowned, 702.112a); on an event of its own combat that its
+attack sets off (becomes blocked, exerted, combat damage to a player); or a boast ("Activate
+only if this creature attacked this turn", CR 702.142a; "while it is attacking" alike). A
+keyword's own attack trigger read as a link with no unit (mobilize, CR 702.181a; decayed;
+firebending, 702.189a) waits the same way (`deaths.keyword_trigger_sick`). Combat damage to a
+player does not wait on a card with ninjutsu or sneak (CR 702.49a, 702.190b): put onto the
+battlefield attacking it is unblocked (CR 508.4, 508.4d) and can deal that damage the turn it
+arrives; its controller picks the route and a free choice reads the outcome best for the thing
+counted (the standing ruling). It never "attacked" (CR 508.4), so its attack trigger still
+waits (`deaths._enters_attacking`, read off `ConceptTree.card_alt_costs`). A Vehicle waits for
 the same uses, since crewed it becomes an artifact creature (CR 301.7, 702.122a), as before for
 its attack trigger. An event its block sets off as well (attacks or blocks, blocks or becomes
 blocked, combat damage to a creature) waits only as far as its attack goes: a blocker asks no
@@ -3429,24 +3441,40 @@ not wait: the creature it is on need not have arrived with it (the review's what
 touched Laccolith Rig and Trailblazer's Torch). Nothing outside the shared walks is read; no
 number is typed.
 
-**The mana number keeps its own reading for now** (`mana_impact._waits`). The brief held that
-it already waits and must not move. Read through the one read it would move on 44 cards (65
-links, 21 of them with no number change; `slice-sickness/mana-unified-would-move.txt`):
-- **up on 29:** a {T} ability a creature card grants to other permanents, which the mana number
-  waits for and the one read, reading only the card's own uses, does not (a group it is in:
-  Gemhide Sliver 0.837 to 0.871 on limited, Enduring Vitality; its Treasures: Goldspan Dragon
-  1.865 to 2.137); an ability a static gives the
-  card itself, whose link carries no unit facts (Orochi Merge-Keeper 5.197 to 6.939, Mul Daya
-  Channelers 4.439 to 6.114, Honored Hierarch 2.945 to 3.847); Ozai, the Phoenix King's
-  firebending, which has haste (1.927 to 2.924);
-- **down on 14:** a creature's {T} that makes a mana token, which the mana number does not wait
-  for (Black Market Tycoon 2.771 to 1.939, Glittermonger, Kibo, Uktabi Prince, Svella, Ice
-  Shaper); a Vehicle's own attack or combat-damage trigger (Aerial Surveyor 2.115 to 1.601,
-  Careening Mine Cart, Colossal Plow, Rocketeer Boostbuggy, The Belligerent, Hoard Hauler, RMS
-  Titanic);
-- **mixed on 1:** Rok-Tahk, Budding Scientist.
+**A one-shot that waits** goes off the turn after each copy arrives (`impact.once_after`): the
+copy's arrival share times the board's reach of that turn and, where the number reads what the
+card is, the share of such copies still out by then (the repeating path's first weight; the
+loyalty ultimate's reading). It is never above the use with no wait. It replaced a card one mana
+dearer (`once(mana_value + wait)`), which read above the no-wait share for every limited six-drop
+and not at all past mana value six, where the arrival rows stop. A one-shot whose own mana is
+asked later still waits for that mana.
 
-So the duplicate stays until the owner rules on those; the backlog lists them.
+**The mana number on the one read** (the fix round). The first commit kept the mana number's
+own wait (`mana_impact._waits`, `_ATTACKING_EVENTS`), reporting that the one read would move it
+on 44 cards. The independent review (`drafts/review-slice-sickness.md`, section "The mana
+number's 44 cards, adjudicated") found that account wrong on 3 and adjudicated the rest by CR
+302.6 (it binds a creature's {T} ability, a granted one included, and nothing binds a
+noncreature): read on the unit, not on the link's applied facts, Orochi Merge-Keeper, Mul Daya
+Channelers and Honored Hierarch were no disagreement (the one read waits for them too). The
+duplicate is deleted: each link carries the one read on its unit (`ManaLink.sick`) and
+`mana_impact._wait` keeps only the waits that are no sickness (an activation of a card that
+enters tapped, CR 614.1d; one asking mana, stated). The mana number moved, against the commit
+before, on 30 cards:
+- **down on 15:** a creature's {T} that makes a mana token, whose token link described the
+  token's own {T} (Black Market Tycoon 2.771 to 1.939 on limited, Glittermonger, Kibo, Svella,
+  Fain, Sanar, Undercity Scrounger); a Vehicle's own combat (Aerial Surveyor 2.115 to 1.400,
+  Careening Mine Cart, Colossal Plow, Rocketeer Boostbuggy, The Belligerent, Hoard Hauler, RMS
+  Titanic); Gilded Ghoda's saddled attack;
+- **up on 15:** the holder is no creature or the card has haste (Goldspan Dragon 1.694 to 2.137,
+  Galazeth Prismari, Mm'menon, Nexos, Old-Growth Troll, Harold and Bob, Hydro-Man, Princess Yue,
+  Ozai, the Phoenix King 1.927 to 2.924, Emrakul, the Exigent Doom's land); the grant leaves
+  the card out, so holders already there tap at once (Esika, Thranduil the Strategist, Jaheira,
+  Brightcap Badger); Llanowar Mentor (below);
+- **not moved:** the group grants the card is in (Gemhide and Manaweft Sliver, Citanul
+  Hierophants, Enduring Vitality, Inga and Esika, Battery Bearer, Ambulatory Reactor, Clement,
+  Sachi, Joraga Treespeaker, Rok-Tahk), Orochi Merge-Keeper, Mul Daya Channelers, Honored
+  Hierarch, and Rishkar, Peema Renegade, whose "each creature you control with a counter on it"
+  the shared filter read takes in Rishkar (its own enters trigger can put the counter on it).
 
 **What moved** (`~/mtg/tuner-work/cause-graph/impact/slice-sickness/`: `pool.py`,
 `pool-base.json`, `pool-new.json`, `sickunits.py`, `compare.py`, `compare.txt`). Over the
@@ -3469,11 +3497,10 @@ Dromar, the Banisher 0.4554 to 0.2556 (2.4150 to 1.5185) creatures; Oros, the Av
 cards, where the review's what-if (1.426) waited only the held-back reading and Yennett's draw
 is not held back.
 
-**The one cell up:** Mordant Dragon on limited, opponents' side, 0.4162 to 0.4310 (down on Brawl
-and Commander). Its damage is counted once ("an amount counted off the board"), and a one-shot
-that waits is read as a card one mana dearer (`use_turns`' `once(mana_value + wait)`); on
-limited's measured arrival a 7-drop is cast in more games than a 6-drop (`cast_by` 0.6149
-against 0.5937). The same proxy the {T} one-shots already took; left as it is (backlog).
+**The one cell up** in the first commit, Mordant Dragon on limited (0.4162 to 0.4310), came
+from the dearer-card proxy; the fix round's `once_after` reads it 0.2184 / 0.2539 / 0.5095
+(limited / Brawl / Commander). The review's 0.3357 / 0.3059 / 0.6793 left out the copy's stay
+to the next turn.
 
 **Rows.** The removal row loses 8 cards on limited (Ashmouth Hound, Evil Eye of Urborg, Laccolith
 Warrior, Ornery Goblin, Shockmaw Dragon, Skewer Slinger, Swathcutter Giant, Sylvan Basilisk), 6
@@ -3494,6 +3521,43 @@ Engulfing Slagwurm and Tuskeri Firewalker move, worked by hand; Glorybringer (ha
 Torch (an Equipment) and Dark Confidant (an upkeep trigger) do not. Saprazzan Heir's test in
 `test_links_count_once_ceiling.py` now pins the wait. With the old read in place, 26 of them fail
 (`tests-oldread.txt`).
+
+**The fix round** (`~/mtg/tuner-work/cause-graph/impact/slice-sickness-fix1/`, one commit a
+finding, each pool run against the commit before: `compare-f1.txt`, `compare-f4.txt`,
+`compare-f2.txt`, `compare-f3.txt`). F1, the missed own-attack shapes: 20 cards down (Ophidian
+0.795 to 0.749 cards on limited, Bridled Bighorn 0.809 to 0.493 bodies). F4, the one-shot that
+waits: 528 cards down, the removal row losing 8 / 4 / 26 more. F2, the mana number: the 30
+above. F3, ninjutsu and sneak: 26 cards' damage triggers stop waiting; the 14 carrying one in a
+number go back to their value before the slice exactly (Ninja of the Deep Hours 0.351 to 0.576
+cards, Throat Slitter 0.240 to 0.413). The whole slice against be502fcf (`compare-slice.txt`):
+
+| number | movers (limited / Brawl / Commander) | direction |
+|---|---|---|
+| removal, opponents' side | 213 / 197 / 235 | down |
+| removal, your side | 228 / 262 / 237 | down |
+| mana | 137 / 142 / 139 | down, but 14 up |
+| bodies | 38 / 39 / 39 | down |
+| cards | 242 / 285 / 262 | down |
+
+779 cards move. The 14 above their value before the slice are the mana number's: the nine whose
+holder is no creature or which have haste, the four whose grant leaves them out, and Llanowar
+Mentor. The removal row loses 16 / 10 / 35 cards and gains none; the wipe row does not move.
+Production `extract_signals`, the leave, mana and draw labels and `card_classify`'s card-only
+answers differ on none of the 779 movers and 2,000 more (seed 1203; `guard-diff.txt`); the
+tuner's reads of the removal number change on movers only.
+
+**Left as limits.** Llanowar Mentor's mana still RISES when its {T} waits (2.008 to 2.076 on
+limited): `mana_impact._lasting` counts a token made on own turn t over the arrival rows of a
+card of mana value t, so a token made late is credited turns before it was made, divided by
+the reach of t; read at its root (the token arrives on t) 47 cards move, 17 up on limited
+(`compare-f6x.txt`, an experiment), its own slice. Tokens a card makes itself are read as able
+to tap at once under its own group grant (Thranduil the Strategist's Elves, Brightcap Badger's
+Saprolings): the grant leaves the card out, and holders already there can. `bodies` applies the
+flat event rate, not the combat rate, to a combat trigger's block share (Koma, World-Eater reads
+58.7% above the review's hand value; older than the slice). "Enters or attacks" keeps the stated
+event rate (its enters half needs no attack). Yennett, Cryptic Sovereign's two arms ("cast it",
+"draw a card if you don't") add to 1.75 cards a use where they look exclusive (ruling R13); older
+than the slice.
 
 ## Consequences
 
