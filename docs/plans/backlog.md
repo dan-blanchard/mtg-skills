@@ -594,8 +594,9 @@ phase-rs issue.
   _departs`: an "unless" payer, a sacrifice by another permanent's controller; `_reaches`: a first
   clause's condition carried to its own sentence) belong in the shared reads as their own answer
   once no link module depends on the old one. Slice 2 is built: card draw reads it (ADR-0070,
-  "the record, slice 2"), every link fact unchanged, its 17 departures the rows of
-  `legacy.DRAW` (`_analysis/links/legacy.py`; proofs `~/mtg/tuner-work/cause-graph/impact/terms-2/`),
+  "the record, slice 2" and its fix round 1), every link fact unchanged, the views literal and
+  family-neutral, its 29 departures the rows of `legacy.DRAW` (`_analysis/links/legacy.py`;
+  proofs `~/mtg/tuner-work/cause-graph/impact/terms-2/` and `terms-2-fix1/`),
   `chooser` still computed apart (no term says who splits a search's cards). Next mana, then
   removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside

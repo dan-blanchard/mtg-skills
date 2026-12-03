@@ -6,7 +6,8 @@ record is one named row of ``legacy.DRAW``. These tests pin the table's shape,
 that every card-draw link is read at a record, and, for each row, a real card
 whose link the row alone turns (the row removed, the fact is the record's).
 The pool-wide proofs (every fact byte-identical to the reading before slice 2,
-the table exhaustive) are saved scripts: ``impact/terms-2/shadow.py``.
+the table exhaustive against the literal views) are saved scripts:
+``impact/terms-2-fix1/shadow.py``.
 """
 
 from __future__ import annotations

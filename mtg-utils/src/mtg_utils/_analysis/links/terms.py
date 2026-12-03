@@ -3289,10 +3289,13 @@ def optional(s: Site) -> bool:
     record writes it (the instruction, its trigger, a named player, an "up
     to", a keyword, a replacement), not carried from an earlier instruction,
     and no creature given up for it priced as a cost."""
-    return any(
-        d.who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
-        for d in s.record.decides
-    ) and not creatures_given(s)
+    return any(map(your_option, s.record.decides)) and not creatures_given(s)
+
+
+def your_option(d: Decider) -> bool:
+    """Whether a decider is a "you may" of the controller's taken for the
+    instruction and not carried from an earlier one (:func:`optional`)."""
+    return d.who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
 
 
 def creatures_given(s: Site) -> int:

@@ -797,9 +797,20 @@ def test_records_are_keyed_by_position_not_identity():
 
 def test_only_card_draw_reads_the_record():
     """In slice 2 the card-draw links read the record (``links.draws``,
-    through ``links.legacy``) and no other module imports it; the trees
-    store's key (``_card_ir.trees``' import closure) still holds none of it."""
-    from mtg_utils._import_closure import _parse_mtg_imports, source_files
+    through ``links.legacy``) and no other module imports it. By the import
+    graph (module-level and lazy imports, type-checking ones too), removal
+    (``deaths``, ``impact``), mana (``mana``, ``mana_impact``) and ``bodies``
+    reach ``terms`` and ``legacy`` only through ``draws``: the card-draw
+    views of ``links.labels`` (``card_reads`` -> ``write_back`` ->
+    ``signals_index`` -> ``theme_presets`` -> ``labels``) and the numbers'
+    type hints of ``DrawLink``. The trees store's key (``_card_ir.trees``'
+    import closure) holds none of it."""
+    from mtg_utils._import_closure import (
+        _imported_mtg_modules,
+        _module_file,
+        _parse_mtg_imports,
+        source_files,
+    )
 
     src = Path(tm.__file__).parents[2]
     readers = {
@@ -809,6 +820,28 @@ def test_only_card_draw_reads_the_record():
         in _parse_mtg_imports(path.read_bytes(), str(path))
     }
     assert readers == {"_analysis/links/draws.py", "_analysis/links/legacy.py"}
+
+    links = "mtg_utils._analysis.links"
+    draws_file = _module_file(f"{links}.draws")
+
+    def reached_past_draws(root: str) -> set[str]:
+        seen, queue, files = {root}, [root], set()
+        while queue:
+            path = _module_file(queue.pop())
+            if path is None or path == draws_file:
+                continue
+            files.add(path.name)
+            read = _imported_mtg_modules(path)
+            for dep in read[1] if read else ():
+                if dep not in seen:
+                    seen.add(dep)
+                    queue.append(dep)
+        return files
+
+    for module in ("deaths", "impact", "mana", "mana_impact", "bodies"):
+        reached = reached_past_draws(f"{links}.{module}")
+        assert "terms.py" not in reached, module
+        assert "legacy.py" not in reached, module
     closure = {p.name for p in source_files("mtg_utils._card_ir.trees")}
     assert "terms.py" not in closure
     assert "legacy.py" not in closure

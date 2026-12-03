@@ -1296,7 +1296,13 @@ def _record_facts(
     """An instruction's condition, option, decider and resolving-cost facts
     (a keyword's own link: its keyword's): the terms record's (``links.terms``'
     views, the design's §4.3), with the legacy departures of ``links.legacy``
-    (:func:`legacy.draw_facts`)."""
+    (:func:`legacy.draw_facts`). A link with no record at its key raises: it
+    is a root the record's builder does not walk (the design check's change 8:
+    every link has a record, no legacy path), and any default would be a fact
+    read from nothing. No card of the whole pool hits it (0 of 35,454 cards,
+    8,075 card-draw links, ``impact/terms-2-fix1/loose.py``), and nothing
+    outside ``_analysis/links/`` builds card-draw links yet, so a new phase
+    shape that hit it would stop a tool or a test, never a tune."""
     found = terms.keyword_site(tree, keyword) if keyword else terms.site(tree, node)
     if found is None:
         msg = f"{tree.name}: a card-draw link ({verb}) with no terms record"

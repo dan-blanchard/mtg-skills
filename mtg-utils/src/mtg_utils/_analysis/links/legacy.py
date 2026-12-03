@@ -2,22 +2,31 @@
 terms record, kept by name until the table step deletes them one by one.
 
 Slice 2: card draw. The card-draw links (``links.draws``) read their
-condition, option, decider and resolving-cost facts off the record
-(``links.terms``' views: :func:`terms.conditional`, :func:`terms.own_condition`,
-:func:`terms.cast_elsewhere`, :func:`terms.optional`, :func:`terms.decided`,
-:func:`terms.creatures_given`; the design's §4.3). Each place card draw's
-reading before slice 2 departed from those views is ONE row of :data:`DRAW`:
-its flag (the departure census's, ``~/mtg/tuner-work/cause-graph/impact/
-terms-1/flags.py``), the facts it turns, its predicate (``applies``, code
-here), a one-line reason, and the Commander-legal cards whose links it changes
-(``cards``: removing the row alone changes a fact of a link of theirs,
-measured by ``impact/terms-2/shadow.py``). A row says what card draw read in
-place of the record for its facts (``reads``: the record rewritten), or a
-value it set (``sets``), or (L2) a count-once word it adds to a finished link
-(``words``). :func:`draw_facts` derives each fact from the record as every
-row whose predicate holds and that names the fact rewrites it, then applies
-the rows' values in table order. No departure lives anywhere else: with
-:data:`DRAW` empty, the facts are the record's alone.
+condition, option, decider, resolving-cost and exclusive-outcome facts off
+the record through ``links.terms``' views (:func:`terms.conditional`,
+:func:`terms.own_condition`, :func:`terms.cast_elsewhere`,
+:func:`terms.optional`, :func:`terms.decided`, :func:`terms.creatures_given`,
+:func:`terms.outcomes`; the design's §4.3). Those views are literal and
+family-neutral: each says what the record says and holds no card-draw rule.
+Each place card draw's reading before slice 2 departed from them is ONE row
+of :data:`DRAW` (29 rows): its flag (the departure census's,
+``~/mtg/tuner-work/cause-graph/impact/terms-1/flags.py``, a letter added
+where one census flag is several shapes: L10 to L10d, L12b, L19b, L20b,
+L25b, L45b; L9b is the design's L9 activation-restriction gate, L5 its
+exclusive outcomes), the facts it turns, its predicate (``applies``, code
+here, one shape), a one-line reason, the Commander-legal cards whose links
+it changes (``cards``: removing the row alone changes a fact of a link of
+theirs, measured by ``impact/terms-2-fix1/shadow.py``) and what blocks its
+deletion (``blocked_by``: a gap in the record or the link's key, six rows).
+A row says what card draw read in place of the record for its facts
+(``reads``: the record rewritten), or a value it set (``sets``), or (L2) a
+count-once word it adds to a finished link (``words``). :func:`draw_facts`
+derives each fact from the record as every row whose predicate holds and
+that names the fact rewrites it, then applies the rows' values in table
+order; :func:`draw_outcomes` reads ``branch`` the same way. No departure
+lives anywhere else: with :data:`DRAW` empty, the facts are the literal
+views' alone (on the Commander-legal pool, 1,055 field differences from
+the table's on 771 cards, every one named by a row).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", section "slice 2: card draw reads the record".
@@ -218,20 +227,24 @@ def _mode_condition(
     return read
 
 
+def _otherwise_condition(c: tm.Condition) -> bool:
+    return c.placed == "otherwise_of"
+
+
+def _otherwise_after(rec: tm.Terms) -> bool:
+    return rec.after is not None and rec.after.relation == "otherwise_of"
+
+
 def _otherwise_of(d: DrawRead) -> bool:
     rec = d.site.record
-    return any(c.placed == "otherwise_of" for c in rec.conditions) or (
-        rec.after is not None and rec.after.relation == "otherwise_of"
-    )
+    return any(map(_otherwise_condition, rec.conditions)) or _otherwise_after(rec)
 
 
 def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     """The record without an "otherwise" arm's flipped "if", and without the
     "if you do" an "otherwise" arm is the rest of."""
-    rec = _without(rec, lambda c: c.placed == "otherwise_of")
-    if rec.after is not None and rec.after.relation == "otherwise_of":
-        rec = dataclasses.replace(rec, after=None)
-    return rec
+    rec = _without(rec, _otherwise_condition)
+    return dataclasses.replace(rec, after=None) if _otherwise_after(rec) else rec
 
 
 def _granting(d: DrawRead) -> bool:
@@ -344,7 +357,7 @@ def _mode_chain_unread(d: DrawRead) -> bool:
     return wrapper is not None and choice_before(d.root, wrapper) is None
 
 
-def _may_of_another(written: frozenset[str]) -> Callable[[tm.Decider], bool]:
+def _may_of_another(*written: str) -> Callable[[tm.Decider], bool]:
     """Another player's "may", where the record writes it ``written``."""
 
     def test(x: tm.Decider) -> bool:
@@ -353,9 +366,9 @@ def _may_of_another(written: frozenset[str]) -> Callable[[tm.Decider], bool]:
     return test
 
 
-_wrapper_may_of_another = _may_of_another(OWN_WRAPPER)
-_carried_may_of_another = _may_of_another(frozenset({"carried"}))
-_up_to_of_another = _may_of_another(frozenset({"up_to"}))
+_wrapper_may_of_another = _may_of_another(*OWN_WRAPPER)
+_carried_may_of_another = _may_of_another("carried")
+_up_to_of_another = _may_of_another("up_to")
 
 
 def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
@@ -386,18 +399,12 @@ def _after_another(d: DrawRead) -> bool:
     return a is not None and a.decider not in (None, "you")
 
 
-def _your_may(written: str) -> Callable[[tm.Decider], bool]:
+def _your_may(*written: str) -> Callable[[tm.Decider], bool]:
     """A "you may" of the controller's the record writes ``written``, as
-    :func:`terms.optional` counts it."""
+    :func:`terms.optional` counts it (:func:`terms.your_option`)."""
 
     def test(x: tm.Decider) -> bool:
-        return (
-            x.who == "you"
-            and x.how == "may"
-            and x.arm == "taken"
-            and not x.carried
-            and x.written == written
-        )
+        return tm.your_option(x) and x.written in written
 
     return test
 
@@ -800,14 +807,9 @@ def draw_facts(d: DrawRead) -> dict[str, Any]:
     the record as every row of :data:`DRAW` whose predicate holds and that
     names the fact reads it, then the rows' values in table order."""
     rows = [dep for dep in DRAW if dep.words is None and dep.applies(d)]
-    facts: dict[str, Any] = {}
-    for name, derive in DERIVED.items():
-        rec = d.site.record
-        for dep in rows:
-            if dep.reads is not None and name in dep.facts:
-                rec = dep.reads(rec, d)
-        s = d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
-        facts[name] = derive(s)
+    facts: dict[str, Any] = {
+        name: derive(_read_for(name, rows, d)) for name, derive in DERIVED.items()
+    }
     for dep in rows:
         if dep.sets is not UNSET:
             facts.update(dict.fromkeys(dep.facts, dep.sets))
@@ -821,11 +823,18 @@ def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, .
     ``branch`` reads it. Such a row's predicate reads the record, the root and
     the instruction only."""
     d = DrawRead(s, s.unit, root, node, tag_of(node) or "", own_unit=True)
-    rec = s.record
-    for dep in DRAW:
-        if dep.reads is not None and "branch" in dep.facts and dep.applies(d):
+    rows = [dep for dep in DRAW if "branch" in dep.facts and dep.applies(d)]
+    return tm.outcomes(_read_for("branch", rows, d))
+
+
+def _read_for(fact: str, rows: list[Departure], d: DrawRead) -> tm.Site:
+    """The link's site with its record as ``rows`` (each holding on the link)
+    that name ``fact`` rewrite it, in table order."""
+    rec = d.site.record
+    for dep in rows:
+        if dep.reads is not None and fact in dep.facts:
             rec = dep.reads(rec, d)
-    return tm.outcomes(s if rec is s.record else dataclasses.replace(s, record=rec))
+    return d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
 
 
 def draw_words(link: DrawLink) -> list[str]:
