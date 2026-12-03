@@ -11,8 +11,9 @@ from dataclasses import replace
 
 import pytest
 
+from mtg_utils._analysis.card_reads import makes_tokens_repeatedly
 from mtg_utils._analysis.links.bodies import card_body_links
-from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
+from mtg_utils._analysis.links.draw_impact import cards_gained, inputs, link_draws
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -24,11 +25,20 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
     leave_turns,
+    per_use,
     turn_weights,
     uses,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import link_mana, mana_made
+from mtg_utils._card_ir.crosswalk.reads import (
+    is_zone_fact,
+    removes_its_card,
+    unit_repeats,
+)
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._tuner.metrics import limited_closer_reason
+from mtg_utils.formats import get_format
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -396,3 +406,204 @@ def test_a_sagas_removal_chapter_goes_off_in_the_games_that_reach_it(
         assert uses(link, mana_value, board, stays="other") == pytest.approx(
             hand, rel=WITHIN
         )
+
+
+# ── the review's first fix round ──────────────────────────────────────────────
+# An ability that works only from the graveyard is weighed by its card having
+# left, in every number (finding 1); a removal that does not always happen
+# leaves its ability repeating (finding 3); a condition that only names the
+# ability's own zone is no condition (finding 6); a graveyard ability is used
+# after the card's stay, not instead of it (finding 7).
+
+
+def _leave(mana_value: float, board, stays: str) -> float:
+    """The share of games in which a permanent of ``mana_value`` cast on curve
+    leaves play (``impact.leave_turns``, the measured stays)."""
+    return sum(share for _t, share in leave_turns(mana_value, board, stays))
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_ability_in_the_removal_number_waits_for_its_card_to_leave(
+    board,
+):
+    """Necrosavant ({3}{B}{B}{B} creature): "{3}{B}{B}, Sacrifice a creature:
+    Return this card from your graveyard to the battlefield. Activate only
+    during your upkeep." Its sacrifice takes one creature of yours, once, in
+    the share of games in which Necrosavant leaves play: 1 x 0.2638 on
+    limited (slice 2a 0.5937, the share of seen copies cast, as if every
+    cast copy reached the graveyard)."""
+    card = test_card("Necrosavant")
+    (link,) = counted_links(card)
+    assert link.graveyard
+    hand = _leave(6, board, "creature")
+    assert impact(card, board, "yours")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_token_maker_waits_for_its_card_to_leave(board):
+    """Mother Bear ({1}{G} creature): "{3}{G}{G}, Exile this card from your
+    graveyard: Create two 2/2 green Bear creature tokens. Activate only as a
+    sorcery." Two Bears, once, in the share of games in which the Bear
+    leaves play: 2 x 0.4632 = 0.926 on limited (slice 2a 1.460, two in the
+    share of seen copies cast by the ability's fifth mana)."""
+    card = test_card("Mother Bear")
+    (body,) = card_body_links(card)
+    assert (body.count, body.graveyard) == (2, True)
+    hand = 2 * _leave(2, board, "creature")
+    assert bodies(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_removal_in_the_other_arm_leaves_the_ability_repeating(board):
+    """Mistbreath Elder ({G} creature): "At the beginning of your upkeep,
+    return another creature you control to its owner's hand. If you do, put
+    a +1/+1 counter on this creature. Otherwise, you may return this
+    creature to its owner's hand." Its own return is in the "otherwise"
+    arm, so the trigger goes off again: another creature of yours each of
+    your upkeeps from the turn after the cast (its upkeep has passed), 2.529
+    on limited, plus its own return once, 0.871: 3.401 (slice 2a 1.743,
+    both once)."""
+    card = test_card("Mistbreath Elder")
+    assert {(link.whose, link.repeatable) for link in counted_links(card)} == {
+        ("yours", True),
+        ("self", False),
+    }
+    hand = _out(1, board, "creature", 1) + cast_by(2, board, "creature")
+    assert impact(card, board, "yours")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [
+        # "At the beginning of your upkeep, sacrifice this enchantment unless
+        # any player pays {3}."
+        ("Icy Prison", 1),
+        # "If that player doesn't, they lose 5 life and you sacrifice this
+        # enchantment."
+        ("Pillar Tombs of Aku", 0),
+        # "If carnage gets more votes, sacrifice this artifact and destroy all
+        # nonland permanents. If homage gets more votes or the vote is tied,
+        # draw a card."
+        ("Coercive Portal", 0),
+    ],
+)
+def test_an_unless_or_an_arm_removal_is_conditional_and_repeats(name, unit):
+    """A removal under an "unless" or in one exclusive outcome does not
+    always happen (``reads.removes_its_card`` ``True``), so the trigger goes
+    off again (``reads.unit_repeats``); slice 2a read each as always, so
+    once."""
+    (tree,) = trees_for(test_card(name))
+    the_unit = tree.units[unit]
+    assert removes_its_card(the_unit) is True
+    assert unit_repeats(the_unit, tree)
+
+
+def test_coercive_portals_sweep_stays_once_with_its_sacrifice():
+    """Coercive Portal's "destroy all nonland permanents" happens only with
+    the carnage sacrifice of the Portal (``reads.with_its_removal``): once,
+    though its homage draw repeats. Its removal number does not move: every
+    death link stays one-shot."""
+    card = test_card("Coercive Portal")
+    assert all(not link.repeatable for link in counted_links(card))
+
+
+def test_a_cost_exile_the_ability_undoes_is_no_spending_of_the_card():
+    """Tatsumasa, the Dragon's Fang: "{6}, Exile Tatsumasa: Create a 5/5 blue
+    Dragon Spirit creature token with flying. Return Tatsumasa to the
+    battlefield under its owner's control when that token dies." The
+    ability returns its card: not a removal, so it can be used again."""
+    (tree,) = trees_for(test_card("Tatsumasa, the Dragon's Fang"))
+    assert removes_its_card(tree.units[0]) is None
+    (body,) = card_body_links(test_card("Tatsumasa, the Dragon's Fang"))
+    assert body.repeatable
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_zone_fact_is_no_condition(board):
+    """Vengeful Pharaoh ({2}{B}{B}{B} creature): "Whenever combat damage is
+    dealt to you or a planeswalker you control, if this card is in your
+    graveyard, destroy target attacking creature, then put this card on top
+    of your library." The "if" only names the zone the trigger works from
+    (``reads.is_zone_fact``): no 0.70. One attacker destroyed (the board's
+    take of an attacking creature on the opponents' side, ``per_use``: 1.0
+    on limited and Commander, 0.938 on Brawl), in the share of games in
+    which it leaves play: 0.3499 on limited (0.2449 with the condition
+    read)."""
+    card = test_card("Vengeful Pharaoh")
+    (link,) = [link for link in counted_links(card) if link.whose != "self"]
+    assert not link.conditional
+    hand = _leave(5, board, "creature") * per_use(link, board, "theirs", "creature")
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_genesis_keeps_its_if_you_do_and_drops_its_zone(board):
+    """Genesis ({4}{G} creature): "At the beginning of your upkeep, if this
+    creature is in your graveyard, you may pay {2}{G}. If you do, return
+    target creature card from your graveyard to your hand." Its "if this
+    creature is in your graveyard" is the zone fact (no condition); its "If
+    you do" after the controller's own "you may pay" is a condition (the
+    owner's ruling of 2026-12-02): one card at 0.95 x 0.70, once, in the
+    share of games in which it leaves play: 0.95 x 0.70 x 0.3499 = 0.233 on
+    limited. It goes off each upkeep while it stays there: counted once
+    (backlog)."""
+    card = test_card("Genesis")
+    (tree,) = trees_for(card)
+    (unit,) = [u for u in tree.units if u.origin == "trigger"]
+    assert is_zone_fact(unit.node, unit.node.condition)
+    hand = DELIVERED * COND * _leave(5, board, "creature")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_ability_adds_to_the_battlefield_one(board):
+    """Soul of Innistrad ({4}{B}{B} creature): "{3}{B}{B}: Return up to three
+    target creature cards from your graveyard to your hand. {3}{B}{B}, Exile
+    this card from your graveyard: Return up to three …". The graveyard
+    return comes after the stay, so it is added to the battlefield one:
+    0.346 + 3 x 0.95 x 0.2638 = 1.098 on limited (slice 2a 0.752, the
+    better of the two)."""
+    card = test_card("Soul of Innistrad")
+    links = draw_links(card)
+    (graveyard,) = [link for link in links if link.graveyard]
+    (field,) = [link for link in links if not link.graveyard]
+    assert graveyard.ability.endswith("|graveyard:ends")
+    hand = link_draws(field, card, board).worth + 3 * DELIVERED * _leave(
+        6, board, "creature"
+    )
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "repeatedly"),
+    [
+        # once: the trigger sacrifices its card ("sacrifice this enchantment.
+        # If you do, create four 1/1 …")
+        ("Promise of Bunrei", False),
+        # once: embalm-like "Exile this card from your graveyard"
+        ("Dauntless Cathar", False),
+        # once: "you may sacrifice The Fantasticar. If you do, create four …"
+        ("The Fantasticar", False),
+        # a look-alike that repeats: "At the beginning of your upkeep, you
+        # lose 1 life and create a 1/1 black Faerie Rogue …"
+        ("Bitterblossom", True),
+    ],
+)
+def test_the_tuner_reads_tokens_made_again_by_the_shared_repeat_read(name, repeatedly):
+    """``card_reads.makes_tokens_repeatedly`` (polymorph fodder) reads
+    ``reads.unit_repeats``: three abilities that spend their card make their
+    tokens once."""
+    assert makes_tokens_repeatedly(test_card(name)) is repeatedly
+
+
+def test_pillar_tombs_of_aku_is_a_repeatable_reach_for_the_closer_read():
+    """Pillar Tombs of Aku: "At the beginning of each player's upkeep, that
+    player may sacrifice a creature of their choice. If that player doesn't,
+    they lose 5 life and you sacrifice this enchantment." Its own sacrifice
+    is in the "If that player doesn't" arm, so the 5 life comes again: the
+    limited closer read's repeatable reach (slice 2a read none)."""
+    game = get_format("sealed").game()
+    assert (
+        limited_closer_reason(test_card("Pillar Tombs of Aku"), game=game)
+        == "repeat_reach"
+    )
