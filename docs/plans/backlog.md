@@ -442,7 +442,7 @@ phase-rs issue.
   to something and of today's readings of each (`drafts/design-proviso-record.md`, the scout's
   working file name), then a pure refactor reproducing today's numbers on every card, then the
   rulings as one table (a cost priced by supply where measured and a 0.70 condition where
-  not, about 620 abilities; votes; free declines and "otherwise"; an optional trigger no
+  not, 1,307 cards with an unpriced cost; votes; free declines and "otherwise"; an optional trigger no
   count-once reason, 37 card-draw cards rising, with Oath of Ghouls's every-upkeep misread
   fixed first; another player's choice between two outcomes; a mode chosen as a card
   enters; token makers and mana reading conditions and exclusive outcomes). The drafted slice

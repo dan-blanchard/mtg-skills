@@ -541,8 +541,9 @@ it counts.
 Something given up for an effect, wherever the card writes it: before the colon of an
 activated ability, as "you may [give it up]. If you do, …" or "When you do, …", or as
 "unless you [pay]". Where the board measures the player's supply of the thing given up
-(mana, creatures, lands), the effect is priced by that supply. Where it does not, the
-cost is a condition.
+(mana, creatures, lands, cards to discard, life, cards in a graveyard), the effect is
+priced by that supply. Where it does not (energy, a sacrifice of a named kind of
+permanent), the cost is a condition.
 _Avoid_: "cost paid on resolution" as a separate kind (it is the same cost in another
 sentence).
 

@@ -3224,11 +3224,17 @@ so; the order of work is at the end.
 
 - *A cost is priced by supply where the board measures it, and is a condition where it does
   not*, wherever the card writes it and whether the ability is one-shot or repeating. Measured
-  supplies: mana (the use-rate table), creatures, lands. Everything else (an artifact, a
-  discard, energy, a sacrifice naming a type or quality, tapping other permanents, life) reads
-  the one condition value. Reason: the rules call an optional payment made as an effect
+  supplies (the count-once whitelist's, `deaths.SUPPLIES`): mana (the use-rate table), plain
+  creatures, lands, spare cards to discard, life above the winners' lower quartile, untapped
+  creatures to tap, cards in the graveyard. Everything else (an artifact, energy, a sacrifice
+  naming a type or quality, counters the read cannot count, tapping other kinds of permanent,
+  an exile from a hand) reads the one condition value. (The question put to the owner listed a
+  discard and life among the unpriced; that was the coordinator's error, corrected by the
+  census of `drafts/design-proviso-record.md` §1.2: the ruling's principle is unchanged, the
+  measured list is longer.) Reason: the rules call an optional payment made as an effect
   resolves a cost (CR 118.12), so it is the same cost in another sentence; and a cost nobody
-  prices was being read as free (about 620 abilities at one full use: Aetherflux Conduit's
+  prices was being read as free (1,307 cards carry one, 1,092 as an activation cost and 215
+  as an additional cost to cast; about 620 links held to one full use: Aetherflux Conduit's
   fifty energy) while a mere condition took 0.70. Springbloom Druid's "you may sacrifice a
   land. If you do" reads by the supply of lands again (about 3.4 mana on limited, from 2.37).
 - *A vote reads its smaller outcome in every number when there is more than one opponent; on a
