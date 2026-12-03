@@ -32,7 +32,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, NamedTuple, cast
+from typing import Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import deaths
 from mtg_utils._card_ir.crosswalk import reads as r
@@ -51,7 +51,6 @@ Who = Literal[
     "another",
     "each_player",
     "any_player",
-    "its_controller",
     "target_controller",
     "triggering_player",
 ]
@@ -949,15 +948,19 @@ OUTCOME_CONTAINERS: Mapping[str, str] = {
     "SeparateIntoPiles": "decides: splits_pile, choice: pile",
 }
 #: Each vote's and mode's selection fields, by tag.
+#: A vote's tie, by its ``tally_mode`` tie tag -> ``Outcome.tie_rule``.
+_TIES: Mapping[str, TieRule] = {"AllTied": "each_tied", "Breaker": "arm"}
+_VOTERS: Mapping[str, Voters] = {
+    "AllPlayers": "each_player",
+    "EachOpponent": "opponents",
+    "ControllerLabels": "controller",
+}
 OUTCOME_SELECTORS: Mapping[str, str] = {
     "Random": "outcome: random (a mode chosen at random)",
     "TopVotes": "outcome: vote (the choice with the most votes)",
     "PerVote": "no arms: every vote has its effect",
-    "AllTied": "Outcome.tie_rule each_tied",
-    "Breaker": "Outcome.tie_rule arm",
-    "AllPlayers": "Outcome.voters each_player",
-    "EachOpponent": "Outcome.voters opponents",
-    "ControllerLabels": "outcome: labels (friend or foe)",
+    **{tag: f"Outcome.tie_rule {rule}" for tag, rule in _TIES.items()},
+    **{tag: f"Outcome.voters {who}" for tag, who in _VOTERS.items()},
 }
 
 #: The rule rows a link carries with no node and no keyword: the Saga's
@@ -994,7 +997,6 @@ PLAYERS: Mapping[str, Who] = {
     "DeclaredPlayer": "another",
     "Typed": "another",
 }
-_NAMED = PLAYERS
 #: The actor a wrapper's ``player_scope`` names (``reads.
 #: effect_owner_player_scope``) -> who decides its "may".
 _SCOPED: Mapping[str | None, Who] = {
@@ -1002,11 +1004,6 @@ _SCOPED: Mapping[str | None, Who] = {
     "TriggeringPlayer": "triggering_player",
     "ParentTargetController": "target_controller",
     "ParentObjectTargetController": "target_controller",
-}
-_VOTERS: Mapping[str, Voters] = {
-    "AllPlayers": "each_player",
-    "EachOpponent": "opponents",
-    "ControllerLabels": "controller",
 }
 _SETTLED_BY: Mapping[str, SettledBy] = {
     "die": "chance",
@@ -1322,22 +1319,11 @@ class _Ctx:
     holder: TermsKey | None = None
 
 
-@dataclass(frozen=True)
-class _RootTerms:
-    """What an ability root's every instruction is subject to."""
-
-    decides: tuple[Decider, ...]
-    conditions: tuple[Condition, ...]
-    payments: tuple[TermsKey, ...]
-    choices: tuple[Choice, ...] = ()
-    outcomes: tuple[Outcome, ...] = ()
-
-
 def _children(node: object) -> Iterator[tuple[str | int, object]]:
     """Each child a generic walk descends: a typed node's fields in order, a
     list's items, a variant's payload (``~key``)."""
     if isinstance(node, TypedMirrorNode):
-        for f in _fields(type(node)):
+        for f in r._field_names(type(node)):  # noqa: SLF001
             value = getattr(node, f)
             if isinstance(value, (TypedMirrorNode, MirrorVariant, list)):
                 yield f, value
@@ -1347,18 +1333,6 @@ def _children(node: object) -> Iterator[tuple[str | int, object]]:
         for i, item in enumerate(node):
             if isinstance(item, (TypedMirrorNode, MirrorVariant, list)):
                 yield i, item
-
-
-_FIELDS: dict[type, tuple[str, ...]] = {}
-
-
-def _fields(cls: type) -> tuple[str, ...]:
-    names = _FIELDS.get(cls)
-    if names is None:
-        names = _FIELDS[cls] = tuple(
-            f.name for f in dataclasses.fields(cast("Any", cls))
-        )
-    return names
 
 
 def _casts_by_you(trigger: object) -> bool:
@@ -1378,7 +1352,6 @@ class _Builder:
         self.payments: dict[TermsKey, Payment] = {}
         self.index: dict[int, TermsKey] = {}
         self.nodes: list[object] = []
-        self.roots: dict[TermsKey, _RootTerms] = {}
         self.jobs: list[tuple] = []
         self.counted = r.counted_read(tree)
         self.zones = self.counted["chosen_zones"]
@@ -1394,6 +1367,9 @@ class _Builder:
             for n in r.iter_typed_nodes(unit.node)
         )
         self.optional_cast: tuple[TermsKey, ...] = ()
+        self.spell_units = [
+            u for u in tree.units if u.origin == "ability" and u.kind == "Spell"
+        ]
         self.branch_cache: dict[int, dict[int, Choice]] = {}
 
     # ── keys ──
@@ -1446,13 +1422,40 @@ class _Builder:
             )
         return out
 
+    def _give(
+        self,
+        cost: object,
+        prefix: TermsKey,
+        how: tuple[When, Surface],
+        gives: list[TermsKey],
+        unplaced: list[str],
+    ) -> dict[TermsKey, str]:
+        """Gives up one cost: its leaves' keys onto ``gives``, the reasons it
+        cannot place onto ``unplaced``; the reasons by key."""
+        reasons: dict[TermsKey, str] = {}
+        for key, reason in self._cost(cost, prefix, *how):
+            gives.append(key)
+            if reason:
+                unplaced.append(reason)
+                reasons[key] = reason
+        return reasons
+
+    def _keyword_payment(
+        self, keyword: str, what: What, when: When, surface: Surface
+    ) -> TermsKey:
+        """The key of a keyword's payment (one per keyword and face)."""
+        key = TermsKey(self.tree.name, "keyword", -1, (keyword, "payment"))
+        self.payments.setdefault(
+            key, Payment(what, when, _keyword_supply(what), None, surface, keyword)
+        )
+        return key
+
     # ── pass 1: keys and jobs ──
     def build(self) -> TreeTerms:
         tree = self.tree
         self.optional_cast = tuple(
             key
-            for unit in tree.units
-            if unit.origin == "ability" and unit.kind == "Spell" and self.optional_paid
+            for unit in (self.spell_units if self.optional_paid else ())
             for i, cnode in enumerate(unit.costs)
             if cnode.cost_surface == ""
             for key, _ in self._cost(
@@ -1570,12 +1573,16 @@ class _Builder:
         ctx: _Ctx,
         unit: AbilityUnit,
     ) -> None:
-        walked = {
-            id(child)
-            for _f, _i, child in r.effect_child_items(node, cast_by_you=ctx.cast_by_you)
-        }
+        walked: set[int] | None = None
         for name, child in _children(node):
-            sub = self._child_ctx(node, name, child, ctx, walked)
+            if walked is None and name in _WALK_FIELDS and not ctx.pruned:
+                walked = {
+                    id(item)
+                    for _f, _i, item in r.effect_child_items(
+                        node, cast_by_you=ctx.cast_by_you
+                    )
+                }
+            sub = self._child_ctx(node, name, child, ctx, walked or set())
             if sub is not None:
                 self._walk(child, (*path, name), sub, unit, parent=node, field=name)
 
@@ -1661,7 +1668,7 @@ class _Builder:
             if k.path[:1] == ("costs",)
             and (k.face, k.origin, k.unit) == (tree.name, unit.origin, unit.index)
         ]:
-            gives = root.payments if key in root.payments else (*root.payments, key)
+            gives = root.gives_up if key in root.gives_up else (*root.gives_up, key)
             self.records[key] = Terms(
                 role="cost",
                 ability=ctx.key,
@@ -1678,7 +1685,7 @@ class _Builder:
         *,
         unit: AbilityUnit | None = None,
         payments: tuple[TermsKey, ...] | None = None,
-    ) -> _RootTerms:
+    ) -> Terms:
         """The ability's own decisions, conditions and payments, and its
         record. A nested ability (granted, a token's, an emblem's) is also
         subject to the conditions of what grants it (``granting``): it exists
@@ -1703,13 +1710,13 @@ class _Builder:
             # a nested root's own cost (a granted activated ability's)
             cost = getattr(root, "cost", None)
             if isinstance(cost, TypedMirrorNode):
-                for key, reason in self._cost(
-                    cost, self._sub(ctx.key, "cost"), "activation", "mandatory"
-                ):
-                    gives.append(key)
-                    if reason:
-                        unplaced.append(reason)
-                        cost_unplaced[key] = reason
+                cost_unplaced = self._give(
+                    cost,
+                    self._sub(ctx.key, "cost"),
+                    ("activation", "mandatory"),
+                    gives,
+                    unplaced,
+                )
         is_trigger = ctx.kind in _TRIGGER_KINDS
         if is_trigger and getattr(root, "optional", None) is True:
             decides.append(_dec("you", "may", "taken", "trigger"))
@@ -1720,26 +1727,25 @@ class _Builder:
             who = self._payer(tax)
             decides.append(_dec(who, "unless", "declined", "unless_trigger"))
             if who == "you":
-                for key, reason in self._cost(
+                self._give(
                     getattr(tax, "cost", None),
                     self._sub(ctx.key, "unless_pay", "cost"),
-                    "resolution",
-                    "optional",
-                ):
-                    gives.append(key)
-                    if reason:
-                        unplaced.append(reason)
+                    ("resolution", "optional"),
+                    gives,
+                    unplaced,
+                )
         mode = getattr(root, "mode", None)
         if ctx.kind == "replacement" and tag_of(mode) in ("Optional", "MayCost"):
             decides.append(_dec("you", "may", "taken", "replacement"))
             cost = getattr(mode, "cost", None)
             if isinstance(cost, TypedMirrorNode):
-                for key, reason in self._cost(
-                    cost, self._sub(ctx.key, "mode", "cost"), "resolution", "optional"
-                ):
-                    gives.append(key)
-                    if reason:
-                        unplaced.append(reason)
+                self._give(
+                    cost,
+                    self._sub(ctx.key, "mode", "cost"),
+                    ("resolution", "optional"),
+                    gives,
+                    unplaced,
+                )
         event = unit.trigger_event if unit is not None else None
         if is_trigger and event is None:
             event = (
@@ -1752,14 +1758,7 @@ class _Builder:
         ):
             keyword, what = KEYWORD_ACTION_EVENTS[str(event)]
             decides.append(_dec("you", "may", "taken", "keyword"))
-            pkey = TermsKey(ctx.key.face, "keyword", -1, (keyword, "payment"))
-            self.payments.setdefault(
-                pkey,
-                Payment(
-                    what, "resolution", _keyword_supply(what), None, "optional", keyword
-                ),
-            )
-            gives.append(pkey)
+            gives.append(self._keyword_payment(keyword, what, "resolution", "optional"))
         cond = getattr(root, "condition", MISSING)
         placed: Placed | None = None
         if is_trigger:
@@ -1791,22 +1790,14 @@ class _Builder:
             got, more = self._condition(root, root, inner, "restriction", "neither")
             conditions.extend(got)
             unplaced.extend(more)
-        out = _RootTerms(
-            tuple(decides),
-            tuple(conditions),
-            tuple(gives),
-            tuple(dict.fromkeys(choices)),
-            tuple(outcomes),
-        )
-        self.roots[ctx.key] = out
-        self.records[ctx.key] = Terms(
+        out = self.records[ctx.key] = Terms(
             role="static" if ctx.kind == "static" else "ability",
             ability=ctx.key,
-            decides=out.decides,
-            gives_up=out.payments,
-            conditions=out.conditions,
-            outcome=out.outcomes,
-            choice=out.choices,
+            decides=tuple(decides),
+            gives_up=tuple(gives),
+            conditions=tuple(conditions),
+            outcome=tuple(outcomes),
+            choice=tuple(dict.fromkeys(choices)),
             unplaced=tuple(dict.fromkeys(unplaced)),
         )
         if payments is None:
@@ -1815,14 +1806,14 @@ class _Builder:
                     self.records[key] = Terms(
                         role="cost",
                         ability=ctx.key,
-                        gives_up=out.payments,
+                        gives_up=out.gives_up,
                         conditions=out.conditions,
                         unplaced=(cost_unplaced[key],) if key in cost_unplaced else (),
                     )
         return out
 
     def _payer(self, tax: object) -> Who:
-        return _NAMED.get(tag_of(getattr(tax, "payer", None)) or "", "another")
+        return PLAYERS.get(tag_of(getattr(tax, "payer", None)) or "", "another")
 
     # ── one instruction ──
     def _job_instruction(
@@ -1834,7 +1825,8 @@ class _Builder:
         owner: object,
     ) -> None:
         root = ctx.root
-        held = self.roots.get(ctx.key, _RootTerms((), (), ()))
+        # the ability root's own record (its job runs before its instructions')
+        held = self.records[ctx.key]
         declined = {d.written for d in ctx.arm if d.arm == "declined"}
         # a declined arm is the option not taken: not its "you may" taken,
         # nor what taking it gives up (a replacement's MayCost)
@@ -1845,14 +1837,14 @@ class _Builder:
         conditions: list[Condition] = list(held.conditions)
         gives_up: list[TermsKey] = [
             k
-            for k in held.payments
+            for k in held.gives_up
             if not (
                 "replacement" in declined
                 and k.path[: len(ctx.key.path) + 2] == (*ctx.key.path, "mode", "cost")
             )
         ]
         unplaced: list[str] = [ctx.pruned] if ctx.pruned else []
-        choice: list[Choice] = [*held.choices]
+        choice: list[Choice] = [*held.choice]
         if ctx.pile is not None:
             choice.append(ctx.pile)
         wrapper = (
@@ -1895,15 +1887,13 @@ class _Builder:
                 who = self._payer(tax)
                 decides.append(_dec(who, "unless", "declined", "unless_instruction"))
                 if who == "you":
-                    for pkey, reason in self._cost(
+                    self._give(
                         getattr(tax, "cost", None),
                         self._sub(self.index[id(wrapper)], "unless_pay", "cost"),
-                        "resolution",
-                        "optional",
-                    ):
-                        gives_up.append(pkey)
-                        if reason:
-                            unplaced.append(reason)
+                        ("resolution", "optional"),
+                        gives_up,
+                        unplaced,
+                    )
             if r._present(getattr(wrapper, "target_chooser", MISSING)):  # noqa: SLF001
                 unplaced.append(
                     "another player chooses the target (no field until a number"
@@ -1937,7 +1927,7 @@ class _Builder:
                 Condition("unread", mark, "game", "unread", "open", "neither")
             )
         after = self._after(ctx, done) if done is not None else None
-        outcome = [*held.outcomes, *self._outcomes(root, node)]
+        outcome = [*held.outcome, *self._outcomes(root, node)]
         outcome.extend(_WON for _ in won)
         choice.extend(self._modes(ctx, node, unit))
         self.records[key] = Terms(
@@ -1963,7 +1953,7 @@ class _Builder:
         named = getattr(wrapper, "optional_player", MISSING)
         if r._present(named):  # noqa: SLF001
             tag = named if isinstance(named, str) else tag_of(named) or ""
-            return _dec(_NAMED.get(tag, "another"), "may", "taken", "named_player")
+            return _dec(PLAYERS.get(tag, "another"), "may", "taken", "named_player")
         effect = getattr(wrapper, "effect", None)
         scope = (
             r.effect_owner_player_scope(ctx.root, effect)
@@ -2317,11 +2307,8 @@ class _Builder:
                 )
                 tally = getattr(arm.group, "tally_mode", None)
                 tie = getattr(getattr(tally, "data", None), "inner", None)
-                tie_rule = "none"
-                if tag_of(tie) == "AllTied":
-                    tie_rule = "each_tied"
-                elif tag_of(tie) == "Breaker":
-                    tie_rule = "arm"
+                tie_rule = _TIES.get(tag_of(tie) or "", "none")
+                if tie_rule == "arm":
                     index = getattr(tie, "data", None)
                     tie_arm = str(index) if isinstance(index, int) else None
             yield Outcome(
@@ -2344,10 +2331,10 @@ class _Builder:
         types each as a spell unit, CR 700.2), a mode of a modal ability or
         trigger, an "X or Y" branch."""
         tree = self.tree
-        spells = [u for u in tree.units if u.origin == "ability" and u.kind == "Spell"]
+        spells = self.spell_units
         if (
             ctx.root is unit.node
-            and unit in spells
+            and any(u is unit for u in spells)
             and len(spells) > 1
             and len(tree.card_modal_mode_descriptions) == len(spells)
         ):
@@ -2463,12 +2450,7 @@ class _Builder:
             _rule, how, what, when, surface = row
             gives_up: tuple[TermsKey, ...] = ()
             if what:
-                pkey = TermsKey(tree.name, "keyword", -1, (keyword, "payment"))
-                self.payments.setdefault(
-                    pkey,
-                    Payment(what, when, _keyword_supply(what), None, surface, keyword),
-                )
-                gives_up = (pkey,)
+                gives_up = (self._keyword_payment(keyword, what, when, surface),)
             decides: tuple[Decider, ...] = ()
             if how:
                 arm: DecidedArm = "declined" if how == "unless" else "taken"

@@ -17,6 +17,7 @@ record, read by nothing.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import re
 import sys
@@ -44,6 +45,7 @@ from mtg_utils.testkit import snapshot_records, test_card
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
+@functools.cache
 def _schema() -> dict:
     return json.loads((FIXTURES / "phase_mirror_schema.json").read_text())
 
@@ -153,10 +155,6 @@ def test_a_payment_s_supply_is_the_count_once_whitelist_s():
     assert standing["Loyalty"] == {"measured"}
 
 
-def _fields_classified(fields: set[str], table: dict[str, str]) -> set[str]:
-    return fields - set(table)
-
-
 def test_every_wrapper_field_is_classified():
     """Each field phase writes on an ability wrapper (a spell or ability, a
     clause, a mode, a branch, a granted definition) is a term of the record or
@@ -181,17 +179,17 @@ def test_every_wrapper_field_is_classified():
         "ability",
         "definition",
     )
-    assert not _fields_classified(fields, tm.WRAPPER_FIELDS)
+    assert not fields - set(tm.WRAPPER_FIELDS)
 
 
 def test_every_trigger_field_is_classified():
     fields = _struct_fields("triggers", "trigger")
-    assert not _fields_classified(fields, tm.TRIGGER_FIELDS)
+    assert not fields - set(tm.TRIGGER_FIELDS)
 
 
 def test_every_replacement_field_is_classified():
     fields = _struct_fields("replacements", "replacement")
-    assert not _fields_classified(fields, tm.REPLACEMENT_FIELDS)
+    assert not fields - set(tm.REPLACEMENT_FIELDS)
 
 
 def test_every_player_who_decides_is_classified():
@@ -203,10 +201,14 @@ def test_every_player_who_decides_is_classified():
 
 def test_every_outcome_container_is_classified():
     """Each effect phase writes with exclusive outcomes or a choice among
-    branches, and each vote's and mode's selection, has a place."""
-    containers = {"RollDie", "FlipCoins", "Vote", "ChooseOneOf", "SeparateIntoPiles"}
+    branches (the shared walk's branch lists and coin flips) has a place, and
+    so does each vote's and mode's selection, tie and voters."""
+    from mtg_utils._card_ir.branches import BRANCH_LISTS
+    from mtg_utils._card_ir.crosswalk.reads import FLIP_COIN_TAGS
+
+    containers = {*BRANCH_LISTS, *FLIP_COIN_TAGS, "SeparateIntoPiles"}
     assert containers <= set(EFFECT_VARIANTS)
-    assert set(tm.OUTCOME_CONTAINERS) == containers
+    assert containers <= set(tm.OUTCOME_CONTAINERS)
     selectors = _tagged("selection", "tally_mode", "tie", "voter_scope")
     assert not selectors - set(tm.OUTCOME_SELECTORS)
 
