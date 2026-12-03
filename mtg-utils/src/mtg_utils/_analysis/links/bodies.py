@@ -68,12 +68,10 @@ class BodyLink:
     #: ``impact.bodies`` weighs it by the card having left
     #: (``impact.on_its_leaving``).
     graveyard: bool = False
-
-    @property
-    def own_death(self) -> bool:
-        """``bodies`` reads no trigger on the card's own leaving apart: such a
-        token maker counts at the cast (``impact.on_its_leaving``)."""
-        return False
+    #: Never set: ``bodies`` reads no trigger on the card's own leaving apart,
+    #: and such a token maker counts at the cast (``impact.on_its_leaving``
+    #: reads the field every link family carries).
+    own_death: bool = False
 
 
 @card_read("body_links")

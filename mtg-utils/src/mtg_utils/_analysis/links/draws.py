@@ -54,7 +54,6 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
-    activation_restriction_conditions,
     cast_trigger_breadth,
     controller_paid_cost_leaves,
     drawing_players,
@@ -72,7 +71,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     instruction_player,
     is_self_cast_trigger,
-    is_zone_fact,
     iter_cost_leaves,
     iter_nested_granted_bodies,
     iter_static_defs,
@@ -81,6 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     open_arms,
     replacement_event_tag,
+    restricting_conditions,
     static_mode_tag,
     tag_of,
     token_creator_side,
@@ -1274,10 +1273,7 @@ def _opponent_pays(unit: AbilityUnit) -> bool:
 def _gated(ability: object) -> bool:
     """Whether an ability may be activated only while a condition holds (CR
     602.1b)."""
-    return any(
-        cond is None or not is_zone_fact(ability, cond)
-        for cond in activation_restriction_conditions(ability)
-    )
+    return next(restricting_conditions(ability), MISSING) is not MISSING
 
 
 def _modes(tree: ConceptTree) -> dict[int, int]:

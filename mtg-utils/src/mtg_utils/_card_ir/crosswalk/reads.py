@@ -4129,7 +4129,14 @@ def effect_arms(root: object) -> dict[int, tuple[ExclusiveArm, ...]]:
     """Each node under ``root``'s effects (:func:`effect_child_items`), by
     ``id``, with the exclusive outcomes it sits in (:func:`exclusive_arms`,
     kept by :func:`open_arms`): ``()`` for one that happens whichever outcome
-    comes."""
+    comes. Memoized on ``root``."""
+    if isinstance(root, TypedMirrorNode):
+        return memo_on(root, "_xw_effect_arms", _effect_arms)
+    return _effect_arms(root)
+
+
+def _effect_arms(root: object) -> dict[int, tuple[ExclusiveArm, ...]]:
+    """:func:`effect_arms`' walk."""
     out: dict[int, tuple[ExclusiveArm, ...]] = {}
 
     def walk(node: object, path: tuple[ExclusiveArm, ...], depth: int) -> None:
@@ -7766,6 +7773,17 @@ def activation_restriction_conditions(node: object) -> Iterator[object | None]:
             yield requires_condition_inner(ar)
 
 
+def restricting_conditions(node: object) -> Iterator[object | None]:
+    """The conditions of an ability's activation restrictions
+    (:func:`activation_restriction_conditions`) less a zone fact
+    (:func:`is_zone_fact`: "Activate only if this card is in your graveyard"
+    on an ability that works only from there): the conditions that gate it
+    (CR 602.1b)."""
+    for cond in activation_restriction_conditions(node):
+        if not is_zone_fact(node, cond):
+            yield cond
+
+
 def hand_size_scopes(root: object) -> tuple[str, ...]:
     """The player scope of every ``HandSize`` / ``HandSizeExact`` /
     ``HandSizeOneOf`` QTY operand under one unit node (Maro's dynamic-P/T
@@ -8388,14 +8406,14 @@ def with_its_removal(unit: AbilityUnit) -> frozenset[int]:
         return frozenset()
     root = unit.node
     nodes = [c.node for c in unit.effects]
-    if any(_present(getattr(h, "unless_pay", None)) for h in _ability_heads(root)):
+    if _held_by_unless(root):
         return frozenset(map(id, nodes))
     arms = effect_arms(root)
     taken = {(id(a.group), a.arm) for node in removals for a in arms.get(id(node), ())}
     owners = {
         id(_find_owner_wrapper(root, node))
         for node in removals
-        if _present(effect_wrapper_field(root, node, "unless_pay"))
+        if effect_wrapper_field(root, node, "unless_pay") is not None
     }
     return frozenset(
         id(node)
@@ -8412,6 +8430,12 @@ def _ability_heads(root: object) -> tuple[object, ...]:
     return (root,) if head is None else (root, head)
 
 
+def _held_by_unless(root: object) -> bool:
+    """Whether an "unless" holds back every instruction of an ability (an
+    ``unless_pay`` on it or its trigger's ``execute``)."""
+    return any(_present(getattr(h, "unless_pay", None)) for h in _ability_heads(root))
+
+
 def _unless_paid(root: object, node: object) -> bool:
     """Whether ``node`` happens only unless a player pays (an ``unless_pay``
     on its own wrapper or on the ability: Icy Prison's "sacrifice this
@@ -8420,7 +8444,7 @@ def _unless_paid(root: object, node: object) -> bool:
     return (
         effect_wrapper_field(root, node, "unless_pay") is not None
         or _present(getattr(node, "unless_filter", None))
-        or any(_present(getattr(h, "unless_pay", None)) for h in _ability_heads(root))
+        or _held_by_unless(root)
     )
 
 

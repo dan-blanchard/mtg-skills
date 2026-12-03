@@ -468,9 +468,7 @@ def _own_step(link: DrawLink) -> str:
     phase or step trigger"), so a card cast after that step has begun waits
     for the next one. One read as another player's (Tenuous Truce's enchanted
     opponent) comes round after the cast and does not wait."""
-    if link.turns == "each" and link.whose == "each":
-        return link.step
-    if link.turns == "one" and link.whose == "chosen":
+    if (link.turns, link.whose) in (("each", "each"), ("one", "chosen")):
         return link.step
     return own_turn_step(link)
 

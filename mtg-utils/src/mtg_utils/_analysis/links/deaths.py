@@ -5236,10 +5236,10 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                     not gone
                     or link.conditional
                     or link.whose == "self"
-                    or id(node) in together
+                    or id(source) in together
                 )
                 else link
-                for link, node in zip(unit_links, link_nodes, strict=True)
+                for link, source in zip(unit_links, link_nodes, strict=True)
             ]
         times = _mode_times(tree, unit)
         if times > 1:
