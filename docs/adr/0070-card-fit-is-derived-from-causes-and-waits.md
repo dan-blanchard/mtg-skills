@@ -3453,6 +3453,23 @@ dearer (`once(mana_value + wait)`), which read above the no-wait share for every
 and not at all past mana value six, where the arrival rows stop. A one-shot whose own mana is
 asked later still waits for that mana.
 
+The stand-in survives in two branches of `use_turns`, both counted by the fix round's
+verification (`drafts/verify-slice-sickness-fix1.md`, findings V2 and V3;
+`verify-slice-sickness-fix1/oneshot-b2eb78b2.txt`):
+- **An ability that asks at least one mana more than its card** (`asked >= mana_value + wait`)
+  still reads `once(asked)`, with no stay: 83 cards, 138 rows a board (Akki Scrapchomper, Cruel
+  Sadist, Denethor, Draconic Disciple). It is a cliff: Dismissive Pyromancer ({1}{R}), "{2}{R},
+  {T}, Sacrifice this creature: It deals 4 damage to target creature", reads 0.7475 on limited,
+  where the same card with an {R} ability would read 0.5079 by `once_after`.
+- **A one-shot at a step the cast turn has passed, and a landfall one-shot** (no sickness, `wait`
+  0) keep `once(mana_value + passed)`: 219 cards, 332 rows a board. Ten limited rows on six
+  six-drops read above their own no-wait value (Child of Gaea, Cosmic Horror, Drifting Djinn,
+  Thopter Assembly, Ratcatcher, Aesi, Tyrant of Gyre Strait: 0.6149 against 0.5937); seven-drops
+  and up never wait.
+
+Both are consistency fixes the rules support, for a later slice ("a one-off use is counted where
+its card is still out", the backlog), not rulings.
+
 **The mana number on the one read** (the fix round). The first commit kept the mana number's
 own wait (`mana_impact._waits`, `_ATTACKING_EVENTS`), reporting that the one read would move it
 on 44 cards. The independent review (`drafts/review-slice-sickness.md`, section "The mana

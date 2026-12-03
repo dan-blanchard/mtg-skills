@@ -3305,7 +3305,9 @@ def at_chapter(
     that turn: each use scaled by the board's reach of the later turn over
     its reach of the turn the Saga came (a turn past the board's last,
     none); chapter I (and any other link, 0) as given. Nothing else is read
-    of the Saga staying (no number reads a stay for a one-shot)."""
+    of the Saga staying: a chapter is not scaled by the Saga's stay, though
+    other one-shots read their card's (one held back by summoning sickness,
+    :func:`once_after`; a loyalty ultimate)."""
     if chapter <= 1 or not profile:
         return profile
     reaches = board.reaches

@@ -232,7 +232,22 @@ phase-rs issue.
   attack; the rules do not split it); a "deals damage" trigger of the card itself that is not
   combat damage does not wait; a granted {T} on an Aura's or Equipment's creature is as before
   (`deaths._granted_use`). Yennett, Cryptic Sovereign's two arms add to 1.75 cards a use where
-  they look exclusive (ruling R13). (g) *The mana number multiplies a trigger's own rate by "half the arriving
+  they look exclusive (ruling R13). A planned slice, *a one-off use is counted where its card is
+  still out*: the one-mana-dearer stand-in (`once(mana_value + …)`, no stay) survives in two
+  branches of `impact.use_turns` (the fix round's verification, `drafts/verify-slice-sickness-
+  fix1.md`, V2 and V3; `verify-slice-sickness-fix1/oneshot-b2eb78b2.txt`): an ability asking at
+  least one mana more than its card (`asked >= mana_value + wait`) reads `once(asked)`, a cliff,
+  83 cards (Dismissive Pyromancer's {2}{R} ability 0.7475 on limited, where an {R} one would read
+  0.5079 by `once_after`); and a one-shot at a step the cast turn has passed, or a landfall
+  one-shot, reads `once(mana_value + passed)`, 219 cards (ten limited rows on six six-drops read
+  above their no-wait value: Child of Gaea, Thopter Assembly, Aesi, Tyrant of Gyre Strait 0.6149
+  against 0.5937; seven-drops and up never wait). Both are rules-true consistency fixes for that
+  slice, not rulings. Two cards the verification left as questions for the owner (the mana
+  number, limited): Rishkar, Peema Renegade, whose enters trigger can put its counters on two
+  creatures already in play, which can tap at once under the free-choice ruling (0.6224 waiting
+  against 0.8372 not); Great Divide Guide ("Each land and Ally you control has '{T}: Add one mana
+  of any color'"), which now waits as a whole though its lands can tap at once (0.6609 against
+  0.8713). (g) *The mana number multiplies a trigger's own rate by "half the arriving
   creatures"* on a sacrifice for mana (`mana_impact.uses`, a use rate meant for an activation):
   Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
