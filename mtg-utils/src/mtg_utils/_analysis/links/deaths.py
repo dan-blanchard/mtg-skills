@@ -5045,7 +5045,7 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
     (``mana_impact._waits``, which answers otherwise on some links: the
     backlog)."""
     creature = tree.is_type("Creature")
-    if has_haste(tree) or not (creature or "Vehicle" in tree.card_subtypes):
+    if not _can_be_sick(tree):
         return False
     if needs_its_attack(tree, unit):
         # a Vehicle crewed becomes an artifact creature (CR 301.7, 702.122a),
@@ -5060,21 +5060,55 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _can_be_sick(tree: ConceptTree) -> bool:
+    """Whether summoning sickness can hold the card back at all: a creature,
+    or a Vehicle (a creature once crewed, CR 301.7, 702.122a), without haste
+    (CR 702.10b, 702.10c)."""
+    if has_haste(tree):
+        return False
+    return tree.is_type("Creature") or "Vehicle" in tree.card_subtypes
+
+
+def keyword_trigger_sick(tree: ConceptTree, delivery: str) -> bool:
+    """Whether a use of a trigger a keyword's own rule defines (a link read
+    off the keyword, with no unit of its own: :data:`KEYWORD_SACRIFICES`,
+    ``mana.KEYWORD_MANA``) waits out summoning sickness: one on the card's
+    own attack (``triggered:attacks``: mobilize, CR 702.181a "Whenever this
+    creature attacks, create N 1/1 red Warrior creature tokens"; firebending,
+    CR 702.189a), as :func:`summoning_sick` reads a printed one."""
+    return delivery == "triggered:attacks" and _can_be_sick(tree)
+
+
+#: The events of the card's own attack phase types apart from ``attacks``
+#: and :data:`COMBAT_EVENTS`, none of which can happen before the card has
+#: attacked: "attacks and isn't blocked" (CR 509.3g: it "triggers if no
+#: creatures are declared as blockers for that creature"), afflict's "becomes
+#: blocked" (CR 702.130a: "Whenever this creature becomes blocked"), enlist
+#: (CR 702.154a: "As this creature attacks, you may tap …"), and becoming
+#: renowned (CR 702.112a: "When this creature deals combat damage to a
+#: player, if it isn't renowned, … it becomes renowned").
+_OWN_ATTACK_EVENTS: frozenset[str] = frozenset(
+    {"attackerunblocked", "attackerblocked", "enlisted", "becomerenowned"}
+)
+
+
 def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a use of ``unit`` can come from the card's own attack and from
     nothing but its attack or its block: a trigger on its own attack
-    ("Whenever this creature attacks"), on an event of its own combat other
-    than its block (:data:`COMBAT_EVENTS`: it becomes blocked, it is exerted,
-    it deals combat damage to a player; and, set off by its block as well, it
-    attacks or blocks, it blocks or becomes blocked, it deals combat damage
-    to a creature: ``impact.Board.combat_rate``'s ``attacking`` keeps their
-    block's share on the turn it arrives, CR 509.1a asking no time under its
-    controller's control of a blocker), or an ability it can activate only in
-    a turn it attacked or while it is attacking (boast, CR 702.142a:
-    "Activate only if this creature attacked this turn";
-    ``AbilityCost.attacked``). Not a trigger on the attack of the creature an
-    Aura or Equipment is attached to, nor on any other creature's or
-    player's attack."""
+    ("Whenever this creature attacks", narrowed or not: "attacks while
+    saddled"), on another event of its own attack (:data:`_OWN_ATTACK_EVENTS`:
+    it attacks and isn't blocked, afflict, enlist, renown), on an event of its
+    own combat other than its block (:data:`COMBAT_EVENTS`: it becomes
+    blocked, it is exerted, it deals combat damage to a player; and, set off
+    by its block as well, it attacks or blocks, it blocks or becomes blocked,
+    it deals combat damage to a creature: ``impact.Board.combat_rate``'s
+    ``attacking`` keeps their block's share on the turn it arrives, CR 509.1a
+    asking no time under its controller's control of a blocker), or an
+    ability it can activate only in a turn it attacked or while it is
+    attacking (boast, CR 702.142a: "Activate only if this creature attacked
+    this turn"; ``AbilityCost.attacked``). Not a trigger on the attack of the
+    creature an Aura or Equipment is attached to, nor on any other
+    creature's or player's attack."""
     if unit.origin == "ability" and unit.kind == "Activated":
         return ability_cost(tree, unit).attacked
     if unit.trigger_event == "attacks":
@@ -5082,16 +5116,30 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     # an Aura's or Equipment's creature (``AttachedTo``) is not the card
     if unit.origin != "trigger" or tag_of(_watched(unit)) not in (None, "SelfRef"):
         return False
+    if unit.trigger_event in _OWN_ATTACK_EVENTS:
+        return True
     return _combat_event(tree, unit) not in ("", "blocks")
+
+
+def _watches_itself(unit: AbilityUnit) -> bool:
+    """Whether a trigger watches the card itself: ``SelfRef``, or the card
+    narrowed further (an ``And`` with a ``SelfRef`` arm: "Whenever this
+    creature attacks while saddled", CR 702.171b)."""
+    watched = _watched(unit)
+    if tag_of(watched) == "And":
+        return any(
+            tag_of(arm) == "SelfRef" for arm in getattr(watched, "filters", ()) or ()
+        )
+    return tag_of(watched) == "SelfRef"
 
 
 def _own_attack_trigger(unit: AbilityUnit) -> bool:
     """Whether a trigger waits for the card itself to attack ("Whenever this
-    creature attacks")."""
+    creature attacks", or "attacks while saddled")."""
     return (
         unit.origin == "trigger"
         and unit.trigger_event == "attacks"
-        and tag_of(_watched(unit)) == "SelfRef"
+        and _watches_itself(unit)
     )
 
 
@@ -5372,7 +5420,10 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             continue  # the permanent sacrificed is no creature
         link = _keyword_link(tree, keyword)
         if link.creature or leaves:
-            links.append(replace(link, ability=f"{tree.name}|kw:{keyword}"))
+            # a keyword's own trigger on the card's attack waits as a printed
+            # one does (mobilize, decayed)
+            sick = keyword_trigger_sick(tree, link.delivery)
+            links.append(replace(link, ability=f"{tree.name}|kw:{keyword}", sick=sick))
     for unit in tree.iter_units("static"):
         # A keyword the card gives spells you cast ("The first instant or
         # sorcery spell you cast each turn has casualty 2" — Anhelo, the
