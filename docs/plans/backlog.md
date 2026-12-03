@@ -334,7 +334,13 @@ phase-rs issue.
   route, the card comes to hand: that reading is about 0.4414 / 0.6331 / 0.5447 (the review's
   reading B, `~/mtg/tuner-work/cause-graph/drafts/review-ninjutsu-routes.md`), a read fix of
   its own: a condition on a cost paid "this turn" on a repeating trigger holds on the arrival
-  turn of that route only (count the cards with the shape first). (d)
+  turn of that route only. Counted (2026-12-03,
+  `~/mtg/tuner-work/cause-graph/impact/cost-paid-this-turn/scout.py`): the record holds this
+  condition (`CastVariantPaidInstead`) on three Commander-legal cards, and Karai is the only
+  one where it sits on a repeating trigger; Rix Maadi Reveler's and Turncoat Kunoichi's are
+  on their enters triggers, where the cast settles it as a kicker's. One card is under the
+  bar for a reading of its own (a kind, never a card), so it stays as built until a second
+  card shows the shape. (d)
   `DrawLink` has no `skip_wait` field (`draws.py` was being changed on another branch):
   `draw_impact._skip_wait` reads it off the link's unit; move it onto the link with the other
   use facts once `draws.py` is free.
