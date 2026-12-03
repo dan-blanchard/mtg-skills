@@ -179,7 +179,11 @@ phase-rs issue.
   clause; Oath of Lieges, whose target restriction it reads as a condition). (d) *A condition that
   always holds for you*: "Each player who controls a permanent named Bonder's Ornament draws a
   card" reads 0.70 (and once, by the count-once rule: 0.398 to 0.458 on limited), though the
-  player who activates it controls one.
+  player who activates it controls one. (e) *A "when you do" after an instruction that is no
+  choice* (Back for More's fight) holds whenever the ability resolves in the removal and mana
+  numbers (`reads.reflexive_holds`, CR 603.12) and reads as a condition in the card-draw
+  number: no ruling covers it; the owner's ruling covers only the one after the controller's
+  own "you may".
 - **What slice 2a's reads of an ability spending its card, and of one from the graveyard,
   left** (2026-12-02, ADR-0070's
   amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
@@ -301,7 +305,11 @@ phase-rs issue.
   chained after "When you do, put a +1/+1 counter …", is gated as Buzzard-Wasp Colony's since
   ADR-0070's amendment "a condition is read where the text puts it"), Hired Hexblade (read another's; "if
   mana from a Treasure was spent to cast it" is a `_PAID_CONDITIONS` kind), Cornered Crook,
-  General Traag and Lithobraking (read as giving up a creature; each sacrifices an ARTIFACT);
+  General Traag and Lithobraking (read as giving up a creature, each sacrificing an ARTIFACT:
+  since slice D that type-blind read, `deaths._gives_up_a_creature`, changes no condition's
+  value, every condition reading the one 0.70; it still sets `DeathLink.gives_up`, a fact
+  nothing prices, and picks which power a counted amount reads, a sacrificed creature's mean
+  rather than your greatest);
   Grisly Sigil (its "otherwise" between 3 and 1 damage is an "instead" the tree read does not
   mark, and its casualty copy can meet its own condition, CR 702.153a) and Miasma Demon (its
   targets counted by the cards discarded, a counted amount) should have been out of E39's

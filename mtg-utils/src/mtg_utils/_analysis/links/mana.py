@@ -79,6 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     produced_amount,
     produced_colors,
+    reflexive_holds,
     replacement_event_tag,
     restricting_conditions,
     root_target_filter,
@@ -2011,9 +2012,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     elif gate == "opponent":
         # another player's choice, priced at the board's share for it
         facts.update(conditional=True, opponent_pays=True, own_condition=False)
-    elif gate == "choice" and not _gated(unit.node):
-        # "you may sacrifice a land. If you do, search …" (Springbloom Druid):
-        # the condition is a choice the controller takes, not a chance
+    elif gate == "holds" and not _gated(unit.node):
+        # a reflexive "when you do" after an instruction that is no choice
+        # holds whenever the ability resolves (CR 603.12)
         facts["conditional"] = False
     elif gate.startswith("delay:"):
         # the condition read as the turns until the card's counters reach it
@@ -2126,23 +2127,26 @@ def _chain(unit: AbilityUnit) -> list[TypedMirrorNode]:
 
 
 def _condition_kind(wrapper: object, previous: object) -> str:
-    """What a wrapper's condition is: ``""`` none; ``choice`` "if you do" after
-    an instruction the controller may choose to take ("you may sacrifice a
-    land. If you do, …" — Springbloom Druid), or a reflexive "when you do";
-    ``opponent`` "if the player doesn't" after a payment another player
+    """What a wrapper's condition is: ``""`` none; ``holds`` a reflexive "when
+    you do" after an instruction that is no choice, which holds whenever the
+    ability resolves (``reads.reflexive_holds``, as the removal link reads
+    it); ``opponent`` "if the player doesn't" after a payment another player
     makes (Smothering Tithe); ``counters:<kind>:<n>`` the card's own counters
     reaching a number ("Then if it has eight or more night counters on it" —
-    Replicating Ring); ``other`` any other."""
+    Replicating Ring); ``other`` any other, an "if you do" or "when you do"
+    after the controller's own "you may" included ("you may sacrifice a land.
+    If you do, …" — Springbloom Druid: the owner's ruling of 2026-12-02, the
+    thing has to be there to give up)."""
     cond = getattr(wrapper, "condition", None)
     if not isinstance(cond, TypedMirrorNode):
         return ""
     tag = tag_of(cond)
     effect = getattr(previous, "effect", None)
     payer = tag_of(getattr(effect, "payer", None))
-    if tag == "WhenYouDo":
-        return "choice"
+    if reflexive_holds(cond, previous):
+        return "holds"
     if tag == "EffectOutcome" and getattr(previous, "optional", False) is True:
-        return "opponent" if payer not in (None, "Controller") else "choice"
+        return "opponent" if payer not in (None, "Controller") else "other"
     if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "EffectOutcome":
         return "opponent" if payer not in (None, "Controller") else "other"
     if tag == "QuantityCheck" and getattr(cond, "comparator", None) == "GE":
@@ -2154,14 +2158,28 @@ def _condition_kind(wrapper: object, previous: object) -> str:
     return "other"
 
 
+def _waits_on(later: object, wrapper: object) -> bool:
+    """Whether the clause ``later`` is an "if you do" or "when you do" of the
+    controller's on the instruction of ``wrapper`` ("you may sacrifice a
+    land. If you do, …"; a reflexive "when you do" after any instruction):
+    what it buys is paid for with that instruction."""
+    tag = tag_of(getattr(later, "condition", None))
+    if tag == "EffectOutcome" and getattr(wrapper, "optional", False) is not True:
+        return False
+    return tag in ("EffectOutcome", "WhenYouDo") and _condition_kind(
+        later, wrapper
+    ) not in ("opponent", "")
+
+
 def _chain_gate(unit: AbilityUnit) -> str:
     """How the unit's mana instructions are gated by a condition on a wrapper
     at or above them (a condition gates the instructions nested under it, as
-    phase chains them): ``""`` none; ``choice`` only choices the controller
-    takes; ``delay:<n>`` the card's own step trigger putting counters on it
-    until the number its condition waits for (``ManaLink.delay``); ``other``
-    any other condition, or a target only some games hold ("target player who
-    controls more lands than they do" — Oath of Lieges)."""
+    phase chains them): ``""`` none; ``holds`` only reflexive "when you do"s
+    that hold whenever the ability resolves; ``delay:<n>`` the card's own
+    step trigger putting counters on it until the number its condition waits
+    for (``ManaLink.delay``); ``other`` any other condition, or a target only
+    some games hold ("target player who controls more lands than they do" —
+    Oath of Lieges)."""
     kinds: set[str] = set()
     previous: object = None
     for wrapper in _chain(unit):
@@ -2183,9 +2201,9 @@ def _chain_gate(unit: AbilityUnit) -> str:
             break
         previous = wrapper
     counted = [k for k in kinds if k.startswith("counters:")]
-    if "opponent" in kinds and not kinds - {"choice", "opponent"}:
+    if "opponent" in kinds and not kinds - {"holds", "opponent"}:
         return "opponent"
-    if kinds - {"choice", *counted}:
+    if kinds - {"holds", *counted}:
         return "other"
     if counted:
         _c, kind, need = counted[0].split(":")
@@ -2202,7 +2220,7 @@ def _chain_gate(unit: AbilityUnit) -> str:
         if unit.trigger_event == "phase" and isinstance(each, int) and each > 0:
             return f"delay:{-(-int(need) // each)}"
         return "other"
-    return "choice" if "choice" in kinds else ""
+    return "holds" if "holds" in kinds else ""
 
 
 def _fixed(value: object) -> int | None:
@@ -2324,9 +2342,7 @@ def unit_lands_lost(
         )
         if not lost:
             continue
-        paired = (
-            i + 1 < len(chain) and _condition_kind(chain[i + 1], wrapper) == "choice"
-        )
+        paired = i + 1 < len(chain) and _waits_on(chain[i + 1], wrapper)
         if getattr(wrapper, "optional", False) is not True or paired:
             total += lost
     return total
@@ -2371,7 +2387,7 @@ def _creatures_given(unit: AbilityUnit) -> int:
         ):
             continue
         later = chain[i + 1] if i + 1 < len(chain) else None
-        if later is not None and _condition_kind(later, wrapper) == "choice":
+        if later is not None and _waits_on(later, wrapper):
             total += _fixed(getattr(effect, "count", None)) or 1
     return total
 

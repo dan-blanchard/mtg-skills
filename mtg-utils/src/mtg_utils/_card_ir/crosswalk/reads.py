@@ -6372,6 +6372,8 @@ class _OwnerIndex(NamedTuple):
     #: id(an ``else_ability`` wrapper) → the conditional clause it is the
     #: "otherwise" of.
     else_parents: dict[int, TypedMirrorNode]
+    #: id(a mode's wrapper, ``mode_abilities``) → the clause that chooses it.
+    mode_parents: dict[int, TypedMirrorNode]
 
 
 # The player facing a choice another player makes — a ``ChooseOneOf``'s
@@ -6438,6 +6440,7 @@ def _owner_index(root: object) -> _OwnerIndex:
     facing: dict[int, str] = {}
     sub_parents: dict[int, TypedMirrorNode] = {}
     else_parents: dict[int, TypedMirrorNode] = {}
+    mode_parents: dict[int, TypedMirrorNode] = {}
     seen: set[int] = set()
 
     def walk(
@@ -6485,6 +6488,8 @@ def _owner_index(root: object) -> _OwnerIndex:
                 sub_parents.setdefault(id(child), node)
             if fname == "else_ability" and isinstance(child, TypedMirrorNode):
                 else_parents.setdefault(id(child), node)
+            if fname == "mode_abilities" and isinstance(child, TypedMirrorNode):
+                mode_parents.setdefault(id(child), node)
             if fname == "effect":
                 # a d20 row's ``effect`` is the row's ability wrapper
                 keep = row or tag_of(child) in _BRANCHING_EFFECT_TAGS
@@ -6523,7 +6528,9 @@ def _owner_index(root: object) -> _OwnerIndex:
             )
 
     walk(root, None, {}, 0, row=False)
-    out = _OwnerIndex(owners, paths, uncertain, facing, sub_parents, else_parents)
+    out = _OwnerIndex(
+        owners, paths, uncertain, facing, sub_parents, else_parents, mode_parents
+    )
     if isinstance(root, TypedMirrorNode):
         object.__setattr__(root, _OWNER_INDEX_CACHE_ATTR, out)
     return out
@@ -6937,10 +6944,13 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
     — Stillness in Motion's put), and from an "otherwise" (``else_ability``)
     to the conditional clause it is the other arm of ("If they do, they put a
     rope counter …. Otherwise, exile ~ and each creature without a rope
-    counter" — Fraying Line). An "instead"'s ``else_ability`` is the replaced
-    instruction's continuation (:func:`exclusive_arms`' ``rest``), not gated
-    by it: the walk ends there, as at a clause with no parent (a mode, a
-    delayed trigger's body). Empty where no wrapper owns the node."""
+    counter" — Fraying Line), and from a mode to the clause that chooses it
+    ("you may sacrifice it. When you do, choose one — • Draw a card. • Create
+    a Treasure token." — Gorbag of Minas Morgul). An "instead"'s
+    ``else_ability`` is the replaced instruction's continuation
+    (:func:`exclusive_arms`' ``rest``), not gated by it: the walk ends there,
+    as at a clause with no parent (a delayed trigger's body). Empty where no
+    wrapper owns the node."""
     index = _owner_index(root)
     found = index.owners.get(id(effect_node))
     if found is None:
@@ -6955,7 +6965,7 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
             if starts_sentence(wrapper):
                 crossed = True
                 break
-        else:
+        elif (parent := index.mode_parents.get(id(wrapper))) is None:
             parent = index.else_parents.get(id(wrapper))
             if parent is None or _instead_kind(parent) == "instead":
                 break
@@ -7212,6 +7222,26 @@ def _after_your_choice(root: object, effect_node: object) -> object | None:
     ("if it shares a creature type with this creature, you may reveal it. If
     you do" — Pyroclast Consul)."""
     return _choice_before(root, _find_owner_wrapper(root, effect_node))
+
+
+def reflexive_holds(condition: object, before: object) -> bool:
+    """Whether a condition is a reflexive "When you do" that holds whenever
+    its ability resolves: one after an instruction that is no choice and under
+    no condition of its own ("Return target creature card from your graveyard
+    to the battlefield. When you do, it fights …" — Back for More). A
+    reflexive trigger "trigger[s] based on whether the trigger event or events
+    occurred earlier during the resolution" (CR 603.12), and a mandatory
+    instruction occurs. After a "you may" of the controller's (Cornered
+    Crook's "you may sacrifice an artifact. When you do, …") it is a
+    condition, read as the "if you do" of the same structure (the owner's
+    ruling of 2026-12-02: the thing has to be there to give up). ``before`` is
+    the wrapper the reflexive's clause continues."""
+    return (
+        tag_of(condition) == "WhenYouDo"
+        and before is not None
+        and getattr(before, "optional", False) is not True
+        and not isinstance(getattr(before, "condition", None), TypedMirrorNode)
+    )
 
 
 def _choice_before(root: object, owner: object) -> object | None:

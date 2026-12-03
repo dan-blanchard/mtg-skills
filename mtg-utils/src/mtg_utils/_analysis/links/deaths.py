@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     or_arms,
     pt_mod_signs,
     random_mode_count,
+    reflexive_holds,
     removes_its_card,
     sacrifices_every_match,
     static_affected,
@@ -2133,16 +2134,11 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
     if tag == "TargetMatchesFilter" and _target_check(root, node) is not None:
         return False  # read as a narrowing of the target (``_target_check``)
     if tag == "WhenYouDo":
-        before = _wrapper_before(root, clause)
         # a "when you do" after an instruction under a condition of its own
         # ("Then if it has three or more doom counters on it, sacrifice it.
         # When you do, it deals 6 damage to each creature" — Lavabrink
         # Floodgates) holds only when that one does
-        return (
-            before is None
-            or getattr(before, "optional", False) is True
-            or isinstance(getattr(before, "condition", None), TypedMirrorNode)
-        )
+        return not reflexive_holds(condition, _wrapper_before(root, clause))
     if tag.endswith("Instead") and unit is not None:
         return sum(tag_of(c.node) == tag_of(clause) for c in unit.effects) > 1
     return True

@@ -2746,6 +2746,34 @@ conditions, not those of the instruction that took its cards (reading those too 
 more cards, not all rightly: Burning Curiosity plays from either arm of its kicker; a limit,
 in the backlog).
 
+**A reflexive "when you do" after the controller's own option** (the backlog's (d) and (g)).
+"These reflexive triggered abilities … trigger based on whether the trigger event or events
+occurred earlier during the resolution of the spell or ability that created them" (CR 603.12),
+and an "if you do" "checks whether the player chose to pay an optional cost" (CR 118.12): after
+the controller's own "you may" both ask the same thing, and the owner's ruling reads the "if you
+do" as a condition (the thing has to be there to give up). One structure, one read, in every
+family: the shared `reads.reflexive_holds` is the one exception, a "when you do" after an
+instruction that is no choice and under no condition of its own, which holds whenever the
+ability resolves (Back for More's fight; the removal number's reading, moved there from
+`deaths._conditional`). The mana family read an "if you do" or "when you do" after a "you may"
+as a choice and no condition (`mana._condition_kind`'s `choice`, Springbloom Druid's own
+example, the second review's reading of 2026-11-30, which the owner's ruling of 2026-12-02
+supersedes); it now reads them as the other families do, the land or creature given up still
+taken with what it buys (`mana._waits_on`). The walk of cause 1 also goes from a
+mode to the clause that chooses it, so a reflexive "When you do, choose one —" gates each mode
+(Gorbag of Minas Morgul's draw read 0.8277 with its Treasure already gated in the mana walk).
+17 cards move in the mana number (Springbloom Druid 3.387 / 4.017 / 4.857 to 2.371 / 2.812 /
+3.400, Neheb, Dreadhorde Champion 0.789 to 0.552, Larval Scoutlander, Ashnod, Flesh
+Mechanist; Ziatora, the Incinerator 3.848 / 6.465 / 6.678 to 1.247 / 1.545 / 1.735 and
+Scuzzback Scrounger 1.939 to 0.586, repeatable triggers now gated and counted once by the
+count-once rule; Purestrain Genestealer up on limited, 1.819 to 1.937, by the same rule), 4 in
+the card-draw number (Gorbag 0.8277 to 0.5794, Caesar, Legion's Emperor, Hylda of the Icy
+Crown, Hawkeye, Master Marksman), none in the removal number (Cornered Crook read so already)
+or `bodies`; no row crossing, no top-40 change. Selfcraft Mechan's draw moved with cause 1, its
+"when you do" reaching the chained draw. Left: a "when you do" after an instruction that is no
+choice reads as no condition in the removal and mana numbers and as a condition in the
+card-draw number (no ruling covers it; in the backlog).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

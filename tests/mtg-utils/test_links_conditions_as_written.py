@@ -193,3 +193,102 @@ def test_each_player_who_controls_fewer_lands_is_a_condition(board):
     at_one = {"limited": 2.7675, "brawl": 3.4722, "commander": 4.2983}[board.name]
     assert mana_made(card, _at_one(board)) == pytest.approx(at_one, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(COND * at_one, rel=WITHIN)
+
+
+# ── 2. a reflexive "when you do" after the controller's own option ────────────
+# A reflexive trigger "trigger[s] based on whether the trigger event or events
+# occurred earlier during the resolution" (CR 603.12): after the controller's
+# own "you may" it is a condition, read as the "if you do" of the same
+# structure, in every family (the owner's ruling of 2026-12-02). The mana
+# family read both as no condition; a "when you do" after an instruction that
+# is no choice still holds whenever the ability resolves.
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_reflexive_choice_gates_both_of_its_modes(board):
+    """Gorbag of Minas Morgul ({1}{B}): "Whenever a Goblin or Orc you control
+    deals combat damage to a player, you may sacrifice it. When you do,
+    choose one — • Draw a card. • Create a Treasure token." Each mode is the
+    reflexive's: counted once (a gated trigger), at the cast: the card
+    0.95 x 0.70 x 0.8713 = 0.5794 (it read 0.8277), the Treasure's mana
+    0.70 x 1 x 0.8713 = 0.6099 (it read 0.8713)."""
+    card = test_card("Gorbag of Minas Morgul")
+    out = cast_by(2, board, "creature")
+    assert cards_gained(card, board) == pytest.approx(
+        DELIVERED * COND * out, rel=WITHIN
+    )
+    assert mana_made(card, board) == pytest.approx(COND * out, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_mana_after_if_you_do_reads_the_value(board):
+    """Neheb, Dreadhorde Champion ({2}{R}{R}): "Whenever Neheb deals combat
+    damage to a player or planeswalker, you may discard any number of cards.
+    If you do, draw that many cards and add that much {R}." The mana, chained
+    after the "if you do", is gated: counted once (a gated trigger), its
+    amount counted off what no board carries (the stated one), at the value:
+    0.70 x 1 x 0.7885 = 0.5520 (it read 0.7885)."""
+    hand = COND * cast_by(4, board, "creature")
+    got = mana_made(test_card("Neheb, Dreadhorde Champion"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "at_one"),
+    [
+        # "When this creature enters, you may sacrifice a land. If you do,
+        # search your library for up to two basic land cards, put them onto
+        # the battlefield tapped": the lands, less the one given up
+        (
+            "Springbloom Druid",
+            {"limited": 3.3873, "brawl": 4.0173, "commander": 4.8567},
+        ),
+        # "At the beginning of your first main phase, you may blight 1. If you
+        # do, create a Treasure token.": one Treasure, counted once
+        (
+            "Scuzzback Scrounger",
+            {"limited": 0.8372, "brawl": 0.8760, "commander": 0.9013},
+        ),
+    ],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_mana_bought_with_an_option_reads_the_value(board, name, at_one):
+    """The mana an "if you do" after the controller's own "you may" buys is
+    gated: the one value times the number with the condition at 1, which
+    this slice leaves as it was: Springbloom Druid 0.70 x 3.3873 = 2.3711 on
+    limited (it read 3.3873)."""
+    card = test_card(name)
+    assert all(link.conditional for link in mana_links(card))
+    assert mana_made(card, _at_one(board)) == pytest.approx(
+        at_one[board.name], rel=WITHIN
+    )
+    assert mana_made(card, board) == pytest.approx(
+        COND * at_one[board.name], rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_plain_you_may_draw_is_no_condition(board):
+    """Sage of the Falls: "Whenever this creature or another non-Human
+    creature you control enters, you may draw a card. If you do, discard a
+    card." The draw is the option itself, not gated: it reads as before
+    (0.1733 on limited, the 791b54ac value), only its discard is the "if you
+    do"'s."""
+    card = test_card("Sage of the Falls")
+    (link,) = draw_links(card)
+    assert link.optional
+    assert not link.conditional
+    pinned = {"limited": 0.17333, "brawl": 0.18996, "commander": 0.20421}
+    assert cards_gained(card, board) == pytest.approx(pinned[board.name], rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_the_removal_reflexive_reads_as_before(board):
+    """Cornered Crook: "When this creature enters, you may sacrifice an
+    artifact. When you do, this creature deals 3 damage to any target." The
+    removal number read the reflexive as a condition already: the value
+    times the number at 1, as before (0.70 x 0.6077 = 0.4254 on limited)."""
+    card = test_card("Cornered Crook")
+    at_one = {"limited": 0.6077, "brawl": 0.6552, "commander": 0.7230}[board.name]
+    assert _theirs(card, _at_one(board)) == pytest.approx(at_one, rel=WITHIN)
+    assert _theirs(card, board) == pytest.approx(COND * at_one, rel=WITHIN)
