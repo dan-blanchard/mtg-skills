@@ -171,12 +171,26 @@ phase-rs issue.
   loss); an activated ability with no use-rate kind (Alquist Proft, Master Sleuth 1.692 / 1.088
   cards); a trigger at the stated `Board.event_rate` (Mishra, Lost to Phyrexia 1.713 / 1.231 and
   Savra, Queen of the Golgari 1.092 / 0.462 on Commander). For the owner: whether a stated rate
-  is a rate the board can read. (b) *A restriction "Activate only if …" is read with no
-  condition value* in the repeat reading (43 links bind): it is a held-back reason, not a
-  condition word. (c) *Links whose use loses cards* (a counted amount read as one card against a
-  whole hand given up: Chandra, Flamecaller's 0, Jaya Ballard, Duplicity and eight more) read the
-  smaller, more negative; every such card's number is 0 (a card's total is never below 0), so no
-  card moves. (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
+  is a rate the board can read. (b) *A restriction "Activate only if …" is a condition in the
+  card-draw family and not in the removal family*: the card-draw links mark it `conditional`
+  (Arch of Orazca, Endless Atlas, Magus of the Library …), so both readings take 0.70; the
+  removal links only hold it back (`deaths._restriction_blockers`), so neither reading takes it.
+  Read as a condition, 21 removal cards would move (Bloodshot Trainee 0.677 to 0.474 on
+  Commander, Chainflinger 0.204 to 0.143 on limited, Skarrgan Hellkite 0.540 to 0.378 on
+  Commander, Keldon Megaliths, Sawback Manticore, Heidar, Rimewind Master, Tomb Tyrant, Greater
+  Gargadon …; `review-slice-2c/probe3-summary.txt`, A) and three row changes follow (Chainflinger
+  leaves the limited and Commander removal rows, Skarrgan Hellkite Commander's). The next
+  slice's, under "one value for every condition". (c) *The ceiling compares uses only in the
+  card-draw number* (the fix round, `impact.count_once_ceiling`: the 16 links that lose cards —
+  Narset, Jeskai Waymaster, Vaultguard Trooper, Duplicity … — now take the reading with fewer
+  uses; no card moved). In the removal and mana numbers a use's worth differs between the two
+  readings (a timed kill against the board where a creature is; mana made early worth more), so
+  fewer uses would RAISE 152 removal cards (231 card-board cells: Murderous Betrayal 0.531 to
+  0.764, Sparksmith 0.583 to 0.802 on Brawl) and 2 mana cards (Erinis, Gloom Stalker 3.928 to
+  4.316, Purestrain Genestealer 2.128 to 2.431 on Brawl; `impact/slice-2c-fix1/
+  cmp-uses-everywhere.txt`); they keep the smaller value, safe today (no removal worth is
+  negative; the mana links that lose mana are mana abilities, with no repeat reading). For the
+  owner: which "smaller" those two numbers take. (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
   put the card into your hand"* and is weighed by the rest of the value (0.30), as before the
   slice. (e) *The second ruling's edges, listed for the owner*: Thomil, the Destroyer's "[0]:
   You may sacrifice a creature. If you do, add {B}{B}{B}" is a loyalty ability, not a trigger
@@ -185,7 +199,25 @@ phase-rs issue.
   as a cost); the costed links still counted once by a word not from the cost (a sacrificed
   creature's power as the amount: Ziatora's and Surtland Flinger's damage, Fire Lord Ozai's mana,
   Greven, Predator Captain's cards) read at the first ruling's ceiling. The cap by your supply
-  binds on none of the 26 cards with the clause.
+  binds on none of the 26 cards with the clause. The other loyalty edges, each a "you may
+  sacrifice a creature" of an ability, not a trigger: Vivien on the Hunt's [+2] (no number link
+  today), Grist, the Hunger Tide's [−2], Way of the Deathbringer's granted [−2]. Caesar, Legion's
+  Emperor (slice 2b's down-mover) is read since the fix round: an untyped controller of a
+  sacrifice the controller performs is theirs (CR 701.21a), 0.768 / 1.087 / 1.029 cards.
+  (f) *The removal and card-draw numbers do not wait out summoning sickness for a creature's own
+  attacking-combat triggers* (becomes blocked, combat damage to a player) and skip the wait for a
+  vigilance creature's attack trigger (vigilance stops the tap, CR 702.20b, not the sickness,
+  CR 302.6), where the mana number waits (`mana_impact._waits`, `_ATTACKING_EVENTS`, against
+  `deaths.summoning_sick`'s `_attacks_and_taps`). The ceiling makes that reading the operative
+  number for 80 of its movers, which read 15 to 45% high (Saprazzan Heir 0.829 to 0.580 cards on
+  limited, Dromar, the Banisher 2.415 to 1.518 and Oros, the Avenger 1.168 to 0.734 on Commander,
+  Yennett, Cryptic Sovereign 1.575 to 1.426; `review-slice-2c/probe3-summary.txt`, B; Electryte
+  would leave the Brawl and Commander removal rows). One sickness read for all three numbers is
+  the next slice's. (g) *The mana number multiplies a trigger's own rate by "half the arriving
+  creatures"* on a sacrifice for mana (`mana_impact.uses`, a use rate meant for an activation):
+  Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
+  the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
+  `review-slice-2c/ozai.py`); Ozai is the one card.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
