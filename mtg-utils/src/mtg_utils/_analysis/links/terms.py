@@ -34,7 +34,7 @@ import dataclasses
 import functools
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Literal, NamedTuple, cast
+from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.lanes._shared import TARGETED_PLAYERS, sacrifice_actor
 from mtg_utils._analysis.links import supplies
@@ -1435,7 +1435,7 @@ class _Ctx:
 
 @functools.cache
 def _field_names(cls: type) -> tuple[str, ...]:
-    return tuple(f.name for f in dataclasses.fields(cls))
+    return tuple(f.name for f in dataclasses.fields(cast("Any", cls)))
 
 
 def _children(node: object) -> Iterator[tuple[str | int, object]]:
