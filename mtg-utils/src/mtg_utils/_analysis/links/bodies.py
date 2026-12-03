@@ -62,6 +62,18 @@ class BodyLink:
     #: Which measured use rate an activated ability takes
     #: (``deaths.ability_use_kind``).
     use_kind: str = ""
+    #: Whether its ability works only from the graveyard
+    #: (``deaths.event_facts``' ``graveyard``: embalm, "exile this card from
+    #: your graveyard", Bridge from Below's trigger): on a permanent,
+    #: ``impact.bodies`` weighs it by the card having left
+    #: (``impact.on_its_leaving``).
+    graveyard: bool = False
+
+    @property
+    def own_death(self) -> bool:
+        """``bodies`` reads no trigger on the card's own leaving apart: such a
+        token maker counts at the cast (``impact.on_its_leaving``)."""
+        return False
 
 
 @card_read("body_links")
@@ -103,6 +115,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         rate_event=str(event.get("rate_event", "")),
                         sick=bool(event.get("sick", False)),
                         use_kind=str(event.get("use_kind", "")),
+                        graveyard=bool(event.get("graveyard", False)),
                     )
                 )
     return tuple(out)

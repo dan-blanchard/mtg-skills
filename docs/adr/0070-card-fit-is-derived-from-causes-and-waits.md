@@ -2553,12 +2553,15 @@ used on the turns its card is out. The shared read `reads.works_only_from_gravey
 unit's zones, `reads.unit_zones`, the graveyard alone, less a trigger on the card's own arrival
 there: its death, cycling or discard, read as those events are) makes `reads.unit_repeats`
 false, and `deaths.event_facts` carries it as a use fact, `graveyard` (`DeathLink`, `DrawLink`
-and `ManaLink.graveyard`). Each number then counts the use once, and on a permanent
-(`impact.on_its_leaving`: a creature or another permanent) on the turns the card leaves play,
-the path each already has for a trigger on the card's own leaving: the removal number keeps
-the count and reads the board of those turns (`impact.uses_by_turn`, `_turn_known`), the
-card-draw and mana numbers take `impact.leave_turns`. An instant or sorcery is in the graveyard
-as it resolves (CR 608.2n) and keeps its once at the cast; `bodies`, a sum, counts the once.
+and `ManaLink.graveyard`, and since the review's first fix round `BodyLink.graveyard`). Each
+number then counts the use once, and on a permanent (`impact.on_its_leaving`: a creature or
+another permanent) in the share of games in which the card leaves play, on those turns
+(`impact.leave_turns`, the measured stay): the card-draw and mana numbers from the slice, the
+removal number (`impact.uses_by_turn`, reading the board of those turns through `_turn_known`)
+and `bodies` since the fix round. The removal number's older reading of a trigger on the
+card's own death or leaving is not this one and is kept: its count at the cast, re-timed to
+the turns the card leaves, as if every cast copy left (backlog). An instant or sorcery is in
+the graveyard as it resolves (CR 608.2n) and keeps its once at the cast.
 Out of scope, said so: a use from a graveyard the card reached by being discarded or milled,
 never cast, is not read; nor is one that goes off again while the card stays there (Bridge from
 Below's Zombie for each creature of yours dying counts once). 439 cards have such an ability;
@@ -2570,7 +2573,14 @@ Devourer, Tymaret, the Murder King and Gollum, Patient Plotter: a sacrifice of y
 in the cost, once), Colossal Rattlewurm's mana (1.19 to 0.28 on limited) and Bridge from
 Below's `bodies` (1.17 to 0.81). Dauntless Cathar, Fanatic of Rhonas and Honored Hydra moved
 with A3 (their graveyard cost exiles the card) and do not move again; Vengeful Pharaoh's
-removal moves to the turns it leaves, its count kept and its taking no different there.
+removal moves to the turns it leaves, its count kept and its taking no different there. Those
+counts were each cast copy's; the review's first fix round weighs them by the card having left
+(its finding 1): 46 cards move in `bodies` (Mother Bear 1.46 to 0.93 on limited, Champion of
+Wits 0.61 to 0.44, Glyph Keeper 0.61 to 0.35, Suspicious Shambler 1.19 to 0.80, Bridge from
+Below 0.81 to 0.20, Dauntless Cathar 0.84 to 0.44), 24 in the removal number on your side
+(Necrosavant 0.59 to 0.26) and three on the opponents' (Vengeful Pharaoh 0.51 to 0.24, Soul of
+Shandalar, Carrionette), which leave Commander's removal row (0.60 / 0.69 / 0.57 to 0.36 / 0.39
+/ 0.41, under its line); the card-draw and mana numbers do not move.
 
 **A Saga's later chapter** (D1). Chapter N goes off N - 1 of your turns after the Saga enters
 (CR 714.3c: "As a player's precombat main phase begins, that player puts a lore counter on each

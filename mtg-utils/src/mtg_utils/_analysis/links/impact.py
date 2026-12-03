@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
-from mtg_utils._analysis.links.bodies import card_body_links
+from mtg_utils._analysis.links.bodies import BodyLink, card_body_links
 from mtg_utils._analysis.links.deaths import (
     ROUTES,
     CounterPlacement,
@@ -3219,12 +3219,17 @@ def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float]
     return ((turn, share),) if share else ()
 
 
-def on_its_leaving(link: DeathLink | DrawLink | ManaLink, stays: Stays) -> bool:
+def on_its_leaving(
+    link: DeathLink | DrawLink | ManaLink | BodyLink, stays: Stays
+) -> bool:
     """Whether a link goes off once the card leaves play (each number reads
     :func:`leave_turns` for it): a trigger on the card's own leaving
     (``own_death``), or an ability that works only from the graveyard
     (``graveyard``) of a permanent (a creature or another permanent; an
-    instant or sorcery is in the graveyard as it resolves, CR 608.2n)."""
+    instant or sorcery is in the graveyard as it resolves, CR 608.2n). The
+    graveyard ability is weighed by the share of games in which the card
+    leaves, in every number; the removal number keeps its older reading of an
+    own-leave trigger (:func:`uses_by_turn`)."""
     return link.own_death or (
         link.graveyard and arrival_class(stays) in ("creature", "other permanent")
     )
@@ -3376,16 +3381,22 @@ def uses_by_turn(
         # main: backlog)
         profile = tuple((turn, used * board.event_rate) for turn, used in profile)
     profile = at_chapter(profile, link.chapter, board)
-    if on_its_leaving(link, stays) and not repeatable and profile and stays:
-        # a trigger on the card's own leaving goes off on the turn it leaves,
-        # whose board the use reads (``leave_turns``, the measured stay), the
-        # count kept as the delivery gives it; so does an ability of a
-        # permanent that works only from the graveyard, once it is there
+    if on_its_leaving(link, stays) and not repeatable and stays:
         gone = leave_turns(start, board, stays)
-        total = sum(share for _turn, share in gone)
-        kept = sum(count for _turn, count in profile)
-        if total > 0:
-            profile = tuple((turn, kept * share / total) for turn, share in gone)
+        if not link.own_death:
+            # an ability of a permanent that works only from the graveyard:
+            # once, in the share of games in which the card leaves, on those
+            # turns, as the card-draw and mana numbers read it
+            profile = gone
+        elif profile:
+            # a trigger on the card's own leaving goes off on the turn it
+            # leaves, whose board the use reads (``leave_turns``, the measured
+            # stay), the count kept as the delivery gives it (backlog: as if
+            # every cast copy leaves)
+            total = sum(share for _turn, share in gone)
+            kept = sum(count for _turn, count in profile)
+            if total > 0:
+                profile = tuple((turn, kept * share / total) for turn, share in gone)
     raw = sum(count for _turn, count in profile)
     count = paced(
         raw,
@@ -3581,30 +3592,36 @@ def _turns(link: DeathLink, board: Board, side: Side) -> float:
 def bodies(card: dict, board: Board) -> float:
     """How many creature tokens of yours the card is expected to make over a
     game (``links.bodies``): each one more creature of yours that can die. A
-    count that is X or counted off the board is taken as one."""
+    count that is X or counted off the board is taken as one. An ability of a
+    permanent that works only from the graveyard makes its tokens once, in the
+    share of games in which the card leaves play (:func:`on_its_leaving`, as
+    the other numbers read it)."""
     mana_value = float(card.get("cmc") or 0)
+    stays = stays_as(card)
+
+    def made(body: BodyLink) -> float:
+        if on_its_leaving(body, stays):
+            return sum(share for _turn, share in leave_turns(mana_value, board, stays))
+        return times(
+            body.delivery,
+            mana_value,
+            board,
+            repeatable=body.repeatable,
+            mana=body.mana,
+            loyalty=body.loyalty,
+            loyalty_wait=body.loyalty_wait,
+            x=body.x,
+            stays=stays,
+            attacked=body.attacked,
+            step=own_turn_step(body),
+            landfall=body.landfall,
+            event=body.rate_event,
+            wait=int(body.sick),
+            use_kind=body.use_kind,
+        )
+
     return max(
-        (
-            (body.count or 1)
-            * times(
-                body.delivery,
-                mana_value,
-                board,
-                repeatable=body.repeatable,
-                mana=body.mana,
-                loyalty=body.loyalty,
-                loyalty_wait=body.loyalty_wait,
-                x=body.x,
-                stays=stays_as(card),
-                attacked=body.attacked,
-                step=own_turn_step(body),
-                landfall=body.landfall,
-                event=body.rate_event,
-                wait=int(body.sick),
-                use_kind=body.use_kind,
-            )
-            for body in card_body_links(card)
-        ),
+        ((body.count or 1) * made(body) for body in card_body_links(card)),
         default=0.0,
     )
 

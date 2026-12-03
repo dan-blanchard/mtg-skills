@@ -256,39 +256,44 @@ def test_a_removal_that_may_not_happen_does_not_end_the_ability():
 
 
 @pytest.mark.parametrize(
-    ("name", "turn"),
+    ("name", "mana_value"),
     [
         # "{1}{W}, Exile this card from your graveyard: Create a 1/1 white
-        # Spirit creature token with flying." ({2}{W}: its own turn, 3)
+        # Spirit creature token with flying." ({2}{W})
         ("Dauntless Cathar", 3),
-        # "Embalm {3}{G}" ({5}{G}: 6)
+        # "Embalm {3}{G}" ({5}{G})
         ("Honored Hydra", 6),
-        # "Eternalize {2}{G}{G}" ({1}{G}: the later of its own 2 and the
-        # ability's 4 mana)
-        ("Fanatic of Rhonas", 4),
+        # "Eternalize {2}{G}{G}" ({1}{G})
+        ("Fanatic of Rhonas", 2),
     ],
 )
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_graveyard_token_maker_makes_its_token_once(board, name, turn):
-    """One token, once, in the share of seen copies cast by the turn its
-    mana is there: Dauntless Cathar 0.8372, Honored Hydra 0.5937, Fanatic
-    of Rhonas 0.7885 (main read 0.50, 0.16 and 0.32: a battlefield
-    ability's use rate each turn)."""
+def test_a_graveyard_token_maker_makes_its_token_once(board, name, mana_value):
+    """One token, once, in the share of games in which the card leaves play
+    (``impact.leave_turns``, the measured stay of a creature of its mana
+    value), as the card-draw and mana numbers read a graveyard ability:
+    Dauntless Cathar 0.4399, Honored Hydra 0.2638, Fanatic of Rhonas 0.4632
+    on limited (main read 0.50, 0.16 and 0.32, a battlefield ability's use
+    rate each turn; slice 2a 0.8372, 0.5937 and 0.7885, every cast copy)."""
     card = test_card(name)
     (body,) = card_body_links(card)
     assert not body.repeatable
-    hand = cast_by(turn, board, "creature")
+    assert body.graveyard
+    hand = sum(share for _t, share in leave_turns(mana_value, board, "creature"))
     assert bodies(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_graveyard_trigger_counts_once(board):
-    """Bridge from Below ({B}{B}{B}): "Whenever a nontoken creature is put into
-    your graveyard from the battlefield, if this card is in your graveyard,
-    create a 2/2 black Zombie creature token." Not a battlefield trigger:
-    once, 1 x 0.8057 (it read 1.17, a creature of yours leaving each turn it
-    is out)."""
-    hand = cast_by(3, board, "other")
+    """Bridge from Below ({B}{B}{B} enchantment): "Whenever a nontoken
+    creature is put into your graveyard from the battlefield, if this card is
+    in your graveyard, create a 2/2 black Zombie creature token." Not a
+    battlefield trigger: once, in the share of games in which the
+    enchantment leaves play, 1 x 0.2045 on limited (main read 1.17, a
+    creature of yours leaving each turn it is out; slice 2a 0.8057, every
+    cast copy). It goes off again while it stays there: counted once
+    (backlog)."""
+    hand = sum(share for _t, share in leave_turns(3, board, "other"))
     assert bodies(test_card("Bridge from Below"), board) == pytest.approx(
         hand, rel=WITHIN
     )
