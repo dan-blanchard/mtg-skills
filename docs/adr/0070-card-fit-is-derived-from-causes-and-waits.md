@@ -3910,9 +3910,16 @@ trigger. The mana number rises on 46 / 46 / 47 of them and moves nothing else; o
 up), and in 4 another way of the same ability or card is the larger (Pyramid of the Pantheon,
 Genesis Device, Savvy Profiteer, Careful Cultivation). Oashra Cultivator reads 1.0916 / 1.1834 /
 1.5053 (signed 0.9656 / 1.1165 / 1.4177): the review's positive part after the one-off slice,
-whose 1.0953 before it means the slice, floored, lowers it. The largest risers are counted
-abilities whose early uses cost more than they made: Nykthos, Shrine to Nyx (3.165 to 6.415 on
-Commander), Cabal Coffers (8.860 to 10.804), The Great Mound (0 to 3.470). A Lander's own use
+whose 1.0953 before it means the slice, floored, lowers it. The largest riser is Nykthos,
+Shrine to Nyx (3.165 to 6.415 on Commander), a counted ability whose early uses cost more than
+they made and are declined for its free {C}. As first built the slice also raised Cabal Coffers
+(8.860 to 10.804) and The Great Mound (0 to 3.470), which was overstatement, not value (the
+review's finding 1): the floor at 0 sat past the land drop, so it read Coffers declined as a
+land as good as a basic, and The Great Mound's token use took off none of the {C} its tap gives
+up. Since fix round 1 (`~/mtg/tuner-work/cause-graph/impact/slice-worth-leftovers-fix1/`) they
+rise only to 9.066 and 0.797, the review's hand values; against the commit before the slice the
+floor now moves 41 / 40 / 41 cards (the five depletion lands, The Great Mound on Brawl and Hall
+of Tagsin on Commander back where they were). A Lander's own use
 ("{2}, {T}, Sacrifice this token: …", the text CR 111.10u gives the token) is an activated
 ability, its controller's choice (CR 117.1b) even where the trigger that made the token is
 mandatory, so it too is worth no less than leaving the token unused, 0 (fix round 1): Galactic
@@ -3933,7 +3940,9 @@ card with the structure among lasting mana tokens: 2.8396 / 2.9738 / 3.4130 to 1
 1.9255 (down: a creature leaves sooner than an artifact token). In any number three cards have
 it: Day of the Dragons ("sacrifice all Dragons you control") and Greed's Gambit ("sacrifice three
 creatures", which names no token) make creature tokens, whose stay no number reads (`bodies`
-counts the tokens made). Nothing else moves. Left: a token made later than the card arrives
+counts the tokens made); so does Shaun, Father of Synths ("When Shaun leaves the battlefield,
+exile all Synth tokens you control"), on which the check, run in fix round 1, reads a Synth
+artifact creature token as leaving with it. Nothing else moves. Left: a token made later than the card arrives
 would read the stay of a card cast on that turn, not the rest of the card's own stay (no card
 has the structure today).
 

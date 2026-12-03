@@ -250,9 +250,7 @@ phase-rs issue.
   *What the one-off timing slice's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-one-off-timing.md`;
   none blocks; each older than the slice or outside it): (Q1, done: ADR-0070's amendment
   "what a use is worth, four leftovers") an activation or optional trigger is worth no less
-  than nothing a use; left, a mandatory token maker whose token's own activation loses mana
-  late keeps its sign (a Lander: Galactic Wayfarer 1.7129 against 1.7379 floored on limited,
-  19 cards, each within 0.06). (Q2) the turn an
+  than what declining it leaves, a Lander's own use included (fix round 1). (Q2) the turn an
   ability's mana is there (`once_after`'s `ready`) is "N mana on turn N", the stated rule of
   2026-11-29, not the board's measured mana: measured, limited reaches eight mana only on turn
   11, where Shore Keeper and Fire Shrine Keeper would read 0.0901 uses for 0.2842; the right
@@ -276,6 +274,35 @@ phase-rs issue.
   and the stay of a waiting one-off use is read at the END of the turn the use happens in,
   a convention nobody has ruled on (it reads a combat use a little low, since the creature
   only has to live until its attack).
+  *What the worth-leftovers slice and its review left* (`~/mtg/tuner-work/cause-graph/drafts/review-worth-leftovers.md`;
+  fix round 1's outputs `impact/slice-worth-leftovers-fix1/`; each older than the slice): (a)
+  `bodies` counts a trigger "At the beginning of each upkeep" once a round, but every turn has
+  an upkeep (CR 500.1: "Each of these phases takes place every turn"), so it goes off on each
+  player's upkeep, once a turn: Koma, Cosmos Serpent ("At the beginning of each upkeep, create
+  a 3/3 blue Serpent creature token named Koma's Coil") is pinned at once a round (1.3102 /
+  1.9289 / 2.1305 in `test_links_worth_leftovers.py`), a value that is wrong. (b) Temporal
+  Conqueror ("mill three cards. Then return a land card from your graveyard to your hand. If
+  you can't, create a Treasure token"): its Treasure link reads the land returned to your hand
+  as a land the use takes (`lands_lost` 1.0); the number reads 0 either way today. (c) Kathari
+  Bomber ("When this creature deals combat damage to a player, create two 1/1 red Goblin
+  creature tokens and sacrifice this creature"): a one-off trigger on the card's own combat is
+  counted once in the games that reach its turn, with no combat rate for whether its event
+  comes at all. (d) Shaun, Father of Synths ("When Shaun leaves the battlefield, exile all
+  Synth tokens you control"): the slice's check (`mana._leaves_with_maker`, on its leave link
+  of a `Creature` narrowed to `Subtype:Synth` and `Token`) reads a Synth artifact creature
+  token as leaving with it; Shaun makes no mana token and no number reads a creature token's
+  stay, so nothing moves. (e) A land whose ability both taps and sacrifices it to make a token
+  (the five Anomalies — "{3}{B}, {T}, Sacrifice this land: … Create a tapped Planet land token"
+  —, Treasure Vault, Volatile Fault; key `ends`, not the land's `tap`) loses its mana through
+  `lands_lost`, from the turn of use where the token is a Treasure (the `now` test in
+  `mana_impact._each_use` reads a token link's `tap` / `spends_itself`, which are the token's,
+  not the land's) and from the next turn otherwise; every such card reads 0 either way today.
+  (f) Dragon-Cursed Halls' "{1}, {T}: Until end of turn, target creature gains 'Whenever this
+  creature deals combat damage to a player, create a Treasure token'" reads no {1} on its
+  granted Treasure link. (g) Savvy Profiteer ("{T}: Add {R}. {3}, {T}: Create a Treasure
+  token"), the one nonland whose token ability spends a tap its own mana ability uses: its
+  token use loses mana netted or not (0 either way), so it is left; a nonland's alternatives on
+  one tap are weighed by `sum_by_ability`'s best total, not turn by turn.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
