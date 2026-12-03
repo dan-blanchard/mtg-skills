@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links.deaths import summoning_sick
+from mtg_utils._analysis.links.deaths import card_leave_links, summoning_sick
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
@@ -39,7 +39,9 @@ from mtg_utils._analysis.links.impact import (
     COMMANDER,
     LIMITED,
     arrival_profiles,
+    bodies,
     card_per_use,
+    cast_by,
     counted_links,
     impact,
     once_after,
@@ -50,6 +52,9 @@ from mtg_utils._analysis.links.impact import (
     turns_out,
     uses,
 )
+from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
+from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._analysis.links.mana_impact import uses as mana_uses
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -306,3 +311,315 @@ def test_an_upkeep_trigger_does_not_wait_out_sickness(board):
     assert all(not link.sick for link in draw_links(card))
     hand = DELIVERED * turns_out(2, board, "creature", wait=1)
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# ── the hand values, literal (the review's F7) ────────────────────────────────
+
+
+#: Each case's public value on limited, Brawl and Commander, worked by hand in
+#: its own test's docstring above (the review's ``handwork.py`` rebuilt every
+#: one from the arrival rows, the reach and the stay tables; the once readings
+#: that F4 changed, from ``impact.once_after``'s share rebuilt the same way:
+#: a 3-drop creature 0.5180 / 0.6582 / 0.6258, a 5-drop 0.3899 / 0.5704 /
+#: 0.5820). Pinned as numbers, so a fault in a helper both sides share fails.
+HAND = [
+    # 0.95 x 3 x 0.42 x 0.25 x T2(1)
+    ("Saprazzan Heir", cards_gained, (0.5802, 0.6995, 0.5762)),
+    # 0.95 x 0.42 x 0.75 x T3(1); on Brawl once, 0.95 x 0.6582
+    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6253, 0.5447)),
+    # 0.95 x (0.42 x T5(1) + 0.75 x min(0.42 x T5(1), once))
+    ("Yennett, Cryptic Sovereign", cards_gained, (0.6449, 1.0658, 1.0337)),
+    # 0.42 x 0.75 x each turn's weight from the next x that turn's take
+    ("Dromar, the Banisher", "theirs", (0.2556, 0.4256, 1.5185)),
+    ("Oros, the Avenger", "theirs", (0.1595, 0.2623, 0.7343)),
+    # 0.10 x T7's arrival weight + 0.205 x T7(1)
+    ("Engulfing Slagwurm", "theirs", (0.2077, 0.3234, 0.3501)),
+    # 0.95 x 0.70 x 0.50 x the boast's uses from the turn after
+    ("Tuskeri Firewalker", cards_gained, (0.0788, 0.1152, 0.0989)),
+    # not moved: haste, an Equipment's creature, an upkeep
+    ("Glorybringer", "theirs", (0.2877, 0.3072, 0.4940)),
+    ("Trailblazer's Torch", "theirs", (0.0456, 0.0446, 0.0666)),
+    ("Dark Confidant", cards_gained, (1.8420, 2.2208, 1.8292)),
+]
+
+
+def _public(name: str, number, board) -> float:
+    card = test_card(name)
+    if number == "theirs":
+        return impact(card, board, "theirs")[0]
+    return number(card, board)
+
+
+@pytest.mark.parametrize(("name", "number", "values"), HAND, ids=[c[0] for c in HAND])
+def test_the_hand_values_as_numbers(name, number, values):
+    for board, value in zip(ALL, values, strict=True):
+        assert _public(name, number, board) == pytest.approx(value, rel=WITHIN)
+
+
+# ── the own-attack shapes the first read missed (the review's F1) ──────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Whenever this creature attacks and isn't blocked" (CR 509.3g)
+        "Ophidian",
+        # "Whenever this creature attacks while saddled" (CR 702.171b)
+        "Bridled Bighorn",
+        # "Whenever this creature enlists a creature" (CR 702.154a)
+        "Guardian of New Benalia",
+        # "When this creature becomes renowned" (CR 702.112a)
+        "Relic Seeker",
+        # afflict: "Whenever this creature becomes blocked" (CR 702.130a)
+        "Khenra Eternal",
+    ],
+)
+def test_every_own_attack_shape_waits(name):
+    assert any(_sick(name))
+
+
+def test_a_keywords_own_attack_trigger_waits():
+    """Voice of Victory's mobilize 2: "Whenever this creature attacks, create
+    two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them
+    at the beginning of the next end step" (CR 702.181a). The keyword's own
+    sacrifice is a link with no unit; it waits as a printed attack trigger
+    does (``deaths.keyword_trigger_sick``)."""
+    links = [
+        link
+        for link in card_leave_links(test_card("Voice of Victory"))
+        if link.verb == "Mobilize"
+    ]
+    assert links
+    assert all(link.sick for link in links)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.4921), (BRAWL, 0.6253), (COMMANDER, 0.5945)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_draw_when_unblocked_waits(board, hand):
+    """Ophidian ({2}{U}): "Whenever this creature attacks and isn't blocked,
+    you may draw a card." No measured rate for its event, so counted once
+    (plan E35's R6), and it can't attack the turn it arrives (CR 302.6): the
+    turn after each copy's cast, in the games that reach it, the copy still
+    out: 0.95 x 0.5180 = 0.4921 cards on limited, not 0.95 x 0.8372 =
+    0.7954."""
+    assert cards_gained(test_card("Ophidian"), board) == pytest.approx(hand, rel=WITHIN)
+    assert hand == pytest.approx(DELIVERED * _late(3, board, "creature"), abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.4927), (BRAWL, 0.7904), (COMMANDER, 0.7118)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_saddled_attack_waits(board, hand):
+    """Bridled Bighorn ({3}{W}): "Whenever this creature attacks while
+    saddled, create a 1/1 white Sheep creature token." Each attack from the
+    turn after the cast: 0.42 x T4(1) = 0.42 x 1.1731 = 0.4927 bodies on
+    limited, not 0.42 x 1.9252 = 0.8086."""
+    assert bodies(test_card("Bridled Bighorn"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "each", "hand"),
+    [
+        # "scry 2": two filtered cards at the stated quarter
+        ("Guardian of New Benalia", 0.5, (0.2812, 0.3268, 0.3048)),
+        # "you may search your library for an Equipment card … into your hand"
+        ("Relic Seeker", 1.0, (0.5625, 0.6536, 0.6096)),
+    ],
+)
+def test_enlist_and_renown_wait(name, each, hand):
+    """Guardian of New Benalia ({1}{W}): "Whenever this creature enlists a
+    creature, scry 2"; Relic Seeker ({1}{W}): "When this creature becomes
+    renowned, you may search your library for an Equipment card, reveal it,
+    put it into your hand". Neither event has a measured rate, so each counts
+    once, and neither can happen before the creature attacks (CR 702.154a,
+    702.112a): the turn after the cast, 0.95 x 0.5921 = 0.5625 a card on
+    limited (Guardian: 0.95 x 2 x 0.25 x 0.5921 = 0.2812)."""
+    for board, value in zip(ALL, hand, strict=True):
+        assert cards_gained(test_card(name), board) == pytest.approx(value, rel=WITHIN)
+        assert value == pytest.approx(
+            DELIVERED * each * _late(2, board, "creature"), abs=1e-4
+        )
+
+
+# ── a one-shot that waits goes off a turn later (the review's F4) ──────────────
+
+
+def _late(mana_value: int, board, stays: str) -> float:
+    """A one-shot use that waits a turn: each copy's arrival share times the
+    share of games that reach the next turn, the copy still out by then
+    (``impact.once_after``)."""
+    return sum(w for _t, w in once_after(mana_value, board, stays, 1))
+
+
+@pytest.mark.parametrize(
+    ("board", "hand", "nowait"),
+    [(LIMITED, 0.2184, 0.4162), (BRAWL, 0.2539, 0.3681), (COMMANDER, 0.5095, 0.7689)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowait):
+    """Mordant Dragon ({3}{R}{R}{R}): "Whenever this creature deals combat
+    damage to a player, you may have it deal that much damage to target
+    creature that player controls." Its amount is counted off the board, so
+    the use counts once, the turn after each copy's cast (CR 302.6): 0.3116
+    of the games on limited (0.5937 with no wait; 0.6149 as the card one mana
+    dearer it read before, above the no-wait share), times one use's take
+    0.7010: 0.2184 creatures (0.2539 on Brawl, 0.5095 in Commander)."""
+    card = test_card("Mordant Dragon")
+    (link,) = counted_links(card)
+    got = impact(card, board, "theirs")[0]
+    assert got == pytest.approx(hand, rel=WITHIN)
+    assert got == pytest.approx(
+        _late(6, board, "creature") * card_per_use(card, link, board, "theirs"),
+        rel=WITHIN,
+    )
+    assert got < nowait
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.4231), (BRAWL, 0.5088), (COMMANDER, 0.7137)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_seven_drop_waits_too(board, hand):
+    """Balefire Dragon ({5}{R}{R}): "Whenever this creature deals combat
+    damage to a player, it deals that much damage to each creature that
+    player controls." Counted once (an amount counted off the board): the
+    arrival rows stop at seven, so a card one mana dearer never waited; the
+    turn after each copy's cast it does: 0.3217 of the games on limited (not
+    0.6149) times one use's take 1.3154 = 0.4231 creatures."""
+    card = test_card("Balefire Dragon")
+    (link,) = counted_links(card)
+    got = impact(card, board, "theirs")[0]
+    assert got == pytest.approx(hand, rel=WITHIN)
+    per = card_per_use(card, link, board, "theirs")
+    assert got < 0.8 * cast_by(7, board, "creature") * per
+
+
+# ── ninjutsu and sneak (the review's F3) ───────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.5761), (BRAWL, 0.8011), (COMMANDER, 0.7714)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_ninja_can_deal_damage_the_turn_it_arrives(board, hand):
+    """Ninja of the Deep Hours ({3}{U}): "Ninjutsu {1}{U} … Put this card
+    onto the battlefield from your hand tapped and attacking. Whenever this
+    creature deals combat damage to a player, you may draw a card." Put onto
+    the battlefield attacking it is unblocked (CR 508.4d), so it can deal
+    combat damage the turn it arrives; the controller picks the route, read
+    at its best: no wait. 0.95 x 0.42 x 0.75 x T4(0) = 0.95 x 0.315 x 1.9252
+    = 0.5761 cards on limited; on Brawl once, 0.95 x 0.8433 = 0.8011, is
+    fewer."""
+    assert not any(_sick("Ninja of the Deep Hours"))
+    got = cards_gained(test_card("Ninja of the Deep Hours"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+# ── the mana number reads the one read (the review's F2) ───────────────────────
+
+
+def _mana_link(name: str, delivery: str):
+    (link,) = [ln for ln in mana_links(test_card(name)) if ln.delivery == delivery]
+    return link
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.9390), (BRAWL, 2.3376), (COMMANDER, 1.9255)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_creatures_tap_for_a_treasure_waits(board, hand):
+    """Black Market Tycoon ({R}{G}): "{T}: Create a Treasure token." The
+    creature's own {T} waits out summoning sickness (CR 302.6), whatever the
+    token's own {T} is: a mana each turn out from the turn after the cast,
+    T2(1) = 1.9390 on limited (it read 2.7708, T2(0))."""
+    assert _mana_link("Black Market Tycoon", "activated").sick
+    got = mana_made(test_card("Black Market Tycoon"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "uses_", "hand"),
+    [(LIMITED, 0.6777, 2.1374), (BRAWL, 1.0300, 2.6297), (COMMANDER, 1.0127, 2.7324)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_haste_and_artifact_holders_do_not_wait(board, uses_, hand):
+    """Goldspan Dragon ({3}{R}{R}): "Flying, haste. Whenever this creature
+    attacks or becomes the target of a spell, create a Treasure token.
+    Treasures you control have '{T}, Sacrifice this artifact: Add two mana
+    of any one color.'" Haste lets it attack the turn it arrives (CR
+    702.10b), and a Treasure is an artifact, no creature: nothing waits. Its
+    attack Treasure from the cast turn, 0.42 x T5(0) = 0.42 x 1.6136 =
+    0.6777 uses on limited."""
+    card = test_card("Goldspan Dragon")
+    assert not any(link.sick for link in mana_links(card))
+    attack = _mana_link("Goldspan Dragon", "triggered:attacks")
+    used = sum(n for _t, n in mana_uses(attack, 5, board, "creature"))
+    assert used == pytest.approx(uses_, rel=WITHIN)
+    assert used == pytest.approx(board.attack_rate * turns_out(5, board, "creature"))
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.6609), (BRAWL, 0.6905), (COMMANDER, 0.7127)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_grant_to_a_group_the_card_is_in_waits(board, hand):
+    """Gemhide Sliver ({1}{G}): "All Slivers have '{T}: Add one mana of any
+    color.'" Gemhide is a Sliver, so it has the ability too (CR 113.10), and
+    its copy is a creature's {T} ability (CR 302.6). Counted once (an ability
+    on other permanents), the turn after the cast on the mana-creature
+    curve: 0.6609 of the games on limited (0.8713 with no wait)."""
+    assert _mana_link("Gemhide Sliver", "granted:activated").sick
+    got = mana_made(test_card("Gemhide Sliver"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+    assert hand == pytest.approx(_late(2, board, "mana_creature"), abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.4000), (BRAWL, 1.7069), (COMMANDER, 2.1463)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_vehicles_attack_waits(board, hand):
+    """Aerial Surveyor ({2}{W}, Vehicle, crew 2): "Whenever this Vehicle
+    attacks, if defending player controls more lands than you, search your
+    library for a basic Plains card, put it onto the battlefield tapped."
+    Crewed it is a creature that has not been yours since the turn began
+    (CR 302.6, 702.122a). A condition (0.70), counted once, the turn after
+    the cast, the Plains a mana each later turn: 1.4000 on limited (2.1152
+    from the cast turn)."""
+    assert _mana_link("Aerial Surveyor", "triggered:attacks").sick
+    card = test_card("Aerial Surveyor")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 2.0763), (BRAWL, 2.9762), (COMMANDER, 2.6182)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_creatures_tap_for_a_mana_creature_token_waits(board, hand):
+    """Llanowar Mentor ({G}): "{G}, {T}, Discard a card: Create a 1/1 green
+    Elf Druid creature token named Llanowar Elves. It has '{T}: Add {G}.'"
+    Its {T} waits (CR 302.6): the first use comes the turn after the cast.
+    The number still RISES under the wait (2.0078 to 2.0763 on limited): a
+    token made on a late turn is counted over the arrival rows of a card of
+    that mana value (``mana_impact._lasting``), a listed limit (ADR-0070's
+    amendment, the backlog); pinned here so its fix shows."""
+    card = test_card("Llanowar Mentor")
+    link = _mana_link("Llanowar Mentor", "activated")
+    assert link.sick
+    profile = mana_uses(link, 1, board, "creature")
+    assert profile[0][0] == 2
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
