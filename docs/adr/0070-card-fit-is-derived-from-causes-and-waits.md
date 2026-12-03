@@ -2514,6 +2514,14 @@ three; limited and Brawl, one opponent, unchanged). The one-shot Auras on a crea
 (Aggression, Lingering Death, Slow Motion and the rest) do not move: one player's step and
 every player's both come round after the cast without waiting. Asylum Visitor's "each
 player's upkeep" (phase's `Player`), Howling Mine and a "your upkeep" trigger read as before.
+Since the review's first fix round (its finding 4), a `chosen` step trigger, whose gain the
+card-draw number reads as yours, is timed as yours too (`draw_impact._own_step`): your own step,
+which has passed on the turn the card is cast (CR 603.2b: "When a phase or step begins, all
+abilities that trigger 'at the beginning of' that phase or step trigger"), so it first goes off
+the turn after, as Phyrexian Arena's upkeep does. Curse of Obsession 3.37 / 5.08 / 6.12 to 2.19
+/ 3.62 / 4.54, Super Intelligence 2.86 to 2.12 and Righteous Authority 1.69 to 1.10 on limited;
+a trigger read as another player's (Cruel Reality's removal, Tenuous Truce's enchanted
+opponent) comes round after the cast and does not move.
 
 **An ability that spends its own card** (A3). An ability whose every use removes its card from
 the battlefield (CR 701.21a: "To sacrifice a permanent, its controller moves it from the

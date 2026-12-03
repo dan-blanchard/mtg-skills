@@ -74,13 +74,17 @@ def test_an_enchanted_players_draw_step_is_once_a_round(board):
     """Curse of Obsession ({4}{R}, Enchant player): "At the beginning of
     enchanted player's draw step, that player draws two additional cards."
     The player is one the controller picks (``chosen``, in the gaining label
-    by the owner's ruling of 2026-12-01), once a round: 2 x 0.95 x 1.77 =
-    3.370 (it read 6.74, every player's draw step). Its end-step "discards
+    by the owner's ruling of 2026-12-01), once a round, and, read as yours,
+    on your own draw step, which has passed on the turn it is cast (CR
+    603.2b: "When a phase or step begins, all abilities that trigger 'at the
+    beginning of' that phase or step trigger"), as Phyrexian Arena's upkeep
+    has: from the turn after, 2 x 0.95 x 1.152 = 2.189 (it read 6.74, every
+    player's draw step; slice 2a 3.370, not waiting). Its end-step "discards
     their hand" is another ability's, not netted (backlog)."""
     card = test_card("Curse of Obsession")
     (link,) = draw_links(card)
     assert (link.turns, link.whose) == ("one", "chosen")
-    hand = 2 * DELIVERED * _out(5, board, "other")
+    hand = 2 * DELIVERED * _out(5, board, "other", 1)
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -96,12 +100,14 @@ def test_an_enchanted_creatures_controllers_step_is_once_a_round(
     upkeep of enchanted creature's controller, that player draws a card";
     Righteous Authority ({3}{W}{U}): the same at that player's draw step.
     The creature is any the controller picks, so its controller is
-    ``chosen``, once a round: 0.95 x 3.01 = 2.855 and 0.95 x 1.77 = 1.685
-    (they read 5.71 and 3.37)."""
+    ``chosen``, once a round, read as yours on your own step, which has
+    passed on the turn it is cast (CR 603.2b): from the turn after, 0.95 x
+    2.236 = 2.124 and 0.95 x 1.152 = 1.095 (they read 5.71 and 3.37; slice
+    2a 2.855 and 1.685, not waiting)."""
     card = test_card(name)
     (link,) = draw_links(card)
     assert (link.turns, link.whose) == ("one", "chosen")
-    hand = DELIVERED * _out(mana_value, board, "other")
+    hand = DELIVERED * _out(mana_value, board, "other", 1)
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

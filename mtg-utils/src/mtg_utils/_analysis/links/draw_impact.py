@@ -455,11 +455,22 @@ def _step_rate(link: DrawLink, board: Board) -> float:
 
 def _own_step(link: DrawLink) -> str:
     """The step a trigger waits for on your own turns (``impact.own_turn_
-    step``), and the step of one on every player's turn where only the active
+    step``), the step of one on every player's turn where only the active
     player gains (:func:`_step_rate`: yours on your own turn only, so the cast
     turn's passed step is no use, as ``impact.PASSED_STEPS`` reads for the
-    other numbers — Howling Mine)."""
+    other numbers — Howling Mine), and the step of one player's turn where
+    that player is one the controller picks and the gain is read as yours
+    (``whose`` ``chosen``: Curse of Obsession's "enchanted player's draw
+    step", Super Intelligence's "the upkeep of enchanted creature's
+    controller"): your own step, timed as Phyrexian Arena's. A trigger at the
+    beginning of a step goes off as the step begins (CR 603.2b: "When a phase
+    or step begins, all abilities that trigger 'at the beginning of' that
+    phase or step trigger"), so a card cast after that step has begun waits
+    for the next one. One read as another player's (Tenuous Truce's enchanted
+    opponent) comes round after the cast and does not wait."""
     if link.turns == "each" and link.whose == "each":
+        return link.step
+    if link.turns == "one" and link.whose == "chosen":
         return link.step
     return own_turn_step(link)
 
