@@ -146,10 +146,11 @@ def chooses(link: ManaLink) -> bool:
     """Whether a use of ``link`` is its controller's choice: an activated
     ability (:data:`ACTIVATIONS`) or a trigger they may decline
     (``ManaLink.optional``). A player does not make a use that loses mana, so
-    such a use is worth no less than nothing on any turn (the owner's ruling
-    G12 of 2026-12-02: a free choice reads the outcome best for the thing
-    counted); a use they do not choose (a mandatory trigger, a spell's own
-    cost) keeps its sign."""
+    such a use is worth no less on any turn than declining it leaves
+    (:func:`_declined`: nothing, or a land's other use of its tap; the
+    owner's ruling G12 of 2026-12-02: a free choice reads the outcome best
+    for the thing counted); a use they do not choose (a mandatory trigger, a
+    spell's own cost) keeps its sign."""
     return link.delivery in ACTIVATIONS or link.optional
 
 
@@ -524,14 +525,7 @@ def _each_use(
 
     if link.kind == "mana":
         cost = 0.0 if gross else float(link.mana_in or 0)
-        # a land's own mana is what it adds past the one mana its land drop
-        # gives that turn; a land reached only by transforming was never a
-        # land drop
-        drop = (
-            LAND_DROP
-            if link.land_source and (not link.back_face or _front_is_land(card))
-            else 0.0
-        )
+        drop = _land_drop(link, card)
         if link.on_land and link.tap:
             # the land it is handed to taps for one mana of its own already
             drop += 1.0
@@ -592,6 +586,89 @@ def _front_is_land(card: dict) -> bool:
     return "Land" in str(faces[0].get("type_line") or "").partition("//")[0]
 
 
+def _land_drop(link: ManaLink, card: dict) -> float:
+    """The land drop a use's worth (:func:`_each_use`) takes off: a land's own
+    mana is what it adds past the one mana its land drop gives that turn
+    (:data:`LAND_DROP`); a land reached only by transforming was never a land
+    drop."""
+    if not link.land_source or (link.back_face and not _front_is_land(card)):
+        return 0.0
+    return LAND_DROP if link.kind == "mana" else 0.0
+
+
+def _of_the_tap(link: ManaLink) -> bool:
+    """Whether ``link`` is one of the card's abilities that tap it, one use a
+    turn between them (``deaths.ability_key``'s ``tap``; CR 107.5: "A
+    permanent that's already tapped can't be tapped again to pay the
+    cost")."""
+    return link.ability.rpartition("|")[2] == "tap"
+
+
+def _declined(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    *,
+    gross: bool = False,
+    deck: ManaDeck | None = None,
+) -> Callable[[int], float]:
+    """What declining a use its controller chooses (:func:`chooses`) leaves on
+    a turn, on :func:`_each_use`'s footing. A land's own ability that taps it
+    (:func:`_of_the_tap`) is worth what it adds past the land drop
+    (:func:`_land_drop`), so declining it leaves the land's best other use
+    of the same tap whose worth is past the drop too ("{T}: Add {C}", worth
+    0 — Nykthos, Shrine to Nyx), or, where it has none, a land that makes
+    nothing: minus the drop (Cabal Coffers, whose one ability is "{2}, {T}:
+    Add {B} for each Swamp you control"). The other use is one there to be
+    made on every turn the land is (:func:`_every_turn`): not one a
+    condition gates or that counts once (Urza's Tower's "add {C}{C}{C}
+    instead"), nor one asking more than the tap, which :func:`uses` makes
+    only as often as what it asks is there (Phyrexian Tower's "{T},
+    Sacrifice a creature: Add {B}{B}", Castle Garenbrig's "{2}{G}{G}, {T}:
+    Add six {G}"). Anything else leaves nothing: 0."""
+    drop = _land_drop(link, card)
+    if not drop or not _of_the_tap(link):
+        return lambda _turn: 0.0
+    others = [
+        _each_use(other, card, board, gross=gross, deck=deck)
+        for other in counted_links(card)
+        if other != link
+        and other.ability == link.ability
+        and _land_drop(other, card)
+        and _every_turn(other, board)
+    ]
+    return lambda turn: max([-drop, *(each(turn) for each in others)])
+
+
+def _every_turn(link: ManaLink, board: Board) -> bool:
+    """Whether ``link`` can be used each of your turns its card is out, as
+    :func:`uses` counts it: repeatable, every cost and limit read
+    (``unpriced`` empty), what it watches read by the board, asking nothing
+    past its tap (no mana, no X, no creature, land or other supply given
+    up), and nothing gating it — no condition, no second copy to discard, no
+    other face, no cast from another zone, no counters it runs out of, no
+    count to wait for."""
+    return (
+        link.repeatable
+        and not link.unpriced
+        and board.reads(link.watched)
+        and link.mana_in == 0
+        and not (
+            link.x
+            or link.sacrifices
+            or link.spends
+            or link.lands_lost
+            or link.conditional
+            or link.needs_copy
+            or link.back_face
+            or link.cast_elsewhere
+            or link.opponent_pays
+            or link.delay
+        )
+        and link.counter_uses is None
+    )
+
+
 def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> float:
     """The mana the card's own text costs its controller over a game by taking
     their lands apart from any one use (``links.mana.card_land_costs``): on
@@ -635,7 +712,8 @@ def link_mana(
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
     a game: each use (:func:`uses`) at what it is worth from its turn on (no
-    less than nothing where its controller chooses it, :func:`chooses`),
+    less than what declining it leaves where its controller chooses it,
+    :func:`chooses`, :func:`_declined`),
     times the one condition value ``Board.conditional`` where a stated
     condition gates it, whoever's it is (as a removal link's ``_chance``),
     none where it waits on a cast from another zone than the hand
@@ -657,7 +735,12 @@ def link_mana(
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     each_use = _each_use(link, card, board, gross=gross, deck=deck)
-    worth = (lambda turn: max(0.0, each_use(turn))) if chooses(link) else each_use
+    declined = _declined(link, card, board, gross=gross, deck=deck)
+    worth = (
+        (lambda turn: max(declined(turn), each_use(turn)))
+        if chooses(link)
+        else each_use
+    )
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one

@@ -3893,7 +3893,12 @@ thing counted: a player does not make a use that loses mana. So a use its contro
 activated or loyalty ability, a granted one, or a trigger they may decline: the new link fact
 `ManaLink.optional`, an optional trigger or an optional instruction of theirs at or before the
 mana instruction, "you may sacrifice another creature. If you do, add …" — Fire Lord Ozai) is
-worth at least 0 a use, turn by turn (`mana_impact.chooses`); a use they do not choose (a
+worth at least what declining it leaves, turn by turn (`mana_impact.chooses`, `_declined`): 0,
+save for a land's ability that taps it, whose worth is already past the land drop, so declining
+leaves the land's best other use of the same tap that asks nothing more and is there every turn
+("{T}: Add {C}", 0 — Nykthos, Shrine to Nyx), or a land that makes nothing, minus the drop, where
+it has none (Cabal Coffers: "{2}, {T}: Add {B} for each Swamp you control"; fix round 1 of the
+review, `drafts/review-worth-leftovers.md` finding 1); a use they do not choose (a
 mandatory trigger, a spell's own cost: Culling Ritual) keeps its sign. 208 / 208 / 207 cards
 (limited / Brawl / Commander) carry a chosen use on a turn it would lose mana, none an optional
 trigger. The mana number rises on 46 / 46 / 47 of them and moves nothing else; of the rest, 158 /
