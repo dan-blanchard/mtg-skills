@@ -22,6 +22,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import mana_impact
+from mtg_utils._analysis.links.deaths import delivery_blockers
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
@@ -33,6 +34,7 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    repeat_rated,
     turn_weights,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
@@ -238,3 +240,183 @@ def test_an_ability_that_spends_its_card_is_untouched(board):
     card = test_card("Pinnacle Starcage")
     assert not any(link.repeatable for link in counted_links(card))
     assert bodies(card, board) == pytest.approx(cast_by(8, board, "other"), rel=WITHIN)
+
+
+# ── an optional creature cost is a cost ──────────────────────────────────────
+# "[A player] may [do something]. If [that player] [does …], [effect]." — "The
+# action [do something] is a cost, paid when the spell or ability resolves"
+# (CR 118.12). The owner's ruling of 2026-12-02: where that cost is a plain
+# creature of yours given up as a REPEATING trigger resolves, the trigger
+# repeats at its delivery's rate, capped by your supply of creatures as the
+# same sacrifice in an activation cost is, with no condition value and no
+# count-once word from it. Anything else given up, and a one-shot, as before.
+
+
+def _supply(mana_value: float, board) -> float:
+    """The creatures you can give up over a game (``impact.paced``): those
+    you hold and those that arrive over the card's turns out."""
+    return board.your_creatures + board.arrivals * _out(mana_value, board, "creature")
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_end_step_creature_cost_repeats_for_treasures(board):
+    """Ziatora, the Incinerator ({3}{B}{R}{G}): "At the beginning of your end
+    step, you may sacrifice another creature. When you do, Ziatora deals
+    damage equal to that creature's power to any target and you create three
+    Treasure tokens." Each end step it is out, from its cast turn (the end
+    step is still to come): 3 x 1.2828 = 3.8484 mana, one creature a use
+    against a supply of 2.1 + 0.56 x 1.2828 = 2.8184, not reached (it read
+    0.70 x 3 x 0.5937 = 1.2468, a condition counted once)."""
+    card = test_card("Ziatora, the Incinerator")
+    uses = _out(6, board, "creature")
+    assert uses < _supply(6, board)
+    assert all(link.sacrifices == 1 for link in mana_links(card))
+    assert not any(link.conditional for link in mana_links(card))
+    assert mana_made(card, board) == pytest.approx(3 * uses, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_end_step_creature_cost_takes_no_condition_on_its_damage(board):
+    """Ziatora's damage, equal to the sacrificed creature's power, to any
+    target: no condition now, but the amount is one the whitelist does not
+    price ("an amount counted off the board", a word not from the cost), so
+    the link still counts once, at the cast, its damage the board's mean
+    power (2.22) killing a creature of that toughness or less (0.5972) when
+    an opponent has one: 0.5937 x 0.5506 = 0.3269 (it read 0.70 x that =
+    0.2288)."""
+    card = test_card("Ziatora, the Incinerator")
+    (damage,) = [link for link in counted_links(card) if link.route == "damage"]
+    assert damage.sacrifices == 1
+    assert not damage.conditional
+    assert damage.unpriced == ("an amount counted off the board",)
+    hit = 1 - board.none_named(
+        "theirs", board.killable(board.mean_power()), board.players("theirs")
+    )
+    hand = cast_by(6, board, "creature") * hit
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_attack_creature_cost_repeats_for_a_powerstone(board):
+    """Ashnod, Flesh Mechanist ({B}): "Whenever Ashnod attacks, you may
+    sacrifice another creature. If you do, create a tapped Powerstone
+    token." Each attack from the turn after its cast, each Powerstone a mana
+    each of your later turns from the next while it stays: the sum of 0.42 x
+    a turn's weight x the token's turns there = 2.7816 (it read 1.4549, at
+    the condition value)."""
+    hand = sum(
+        weight * board.attack_rate * mana_impact._lasting(turn, board, 1, "other")
+        for turn, weight in turn_weights(1, board, "creature", wait=1)
+    )
+    card = test_card("Ashnod, Flesh Mechanist")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_attack_creature_cost_repeats_a_kill(board):
+    """Terror Ballista ({7}): "Whenever this creature attacks, you may
+    sacrifice another creature. When you do, destroy target creature an
+    opponent controls." Each attack from the turn after
+    its cast, taking an opposing creature when there is one that turn: 0.2735
+    (it read 0.70 x that, 0.1914)."""
+    rep = sum(
+        weight
+        * board.attack_rate
+        * (1 - board.none_named("theirs", 1.0, board.players("theirs"), turn=turn))
+        for _cast, weights in arrival_profiles(7, board, "creature", 1)
+        for turn, weight in weights
+    )
+    card = test_card("Terror Ballista")
+    assert impact(card, board, "theirs")[0] == pytest.approx(rep, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_creature_cost_on_attacking_repeats_a_draw(board):
+    """Kor, Cause of Vengeance ({1}{R}{W}{B}): "Whenever you attack, you may
+    sacrifice another creature. If you do, draw a card, then Klingons and
+    Warriors you control get +2/+2 until end of turn." The "you may" is the
+    cost's, no option of the draw's own (plan E35's R6 holds it back no
+    more): 0.95 x 0.42 x 1.9252 = 0.7682 (it read 0.95 x 0.70 x 0.7885 =
+    0.5243)."""
+    card = test_card("Kor, Cause of Vengeance")
+    (link,) = draw_links(card)
+    assert link.sacrifices == 1
+    assert not link.optional
+    assert not link.conditional
+    assert not link.unpriced
+    hand = DELIVERED * board.attack_rate * _out(4, board, "creature")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_loyalty_ability_and_a_blight_are_not_this_ruling(board):
+    """Not covered as worded, so read as before (and listed for the owner):
+    Thomil, the Destroyer's "[0]: You may sacrifice a creature. If you do,
+    add {B}{B}{B}" is a loyalty ability, not a trigger (counting once is a
+    ceiling reads it, above); Scuzzback Scrounger's "you may blight 1. If you
+    do, create a Treasure token" puts a -1/-1 counter on a creature, it gives
+    none up: 0.70 x 0.8372 = 0.5861, once (its rate is above it)."""
+    thomil = test_card("Thomil, the Destroyer")
+    assert all(link.conditional for link in mana_links(thomil))
+    once = COND * 3 * cast_by(5, board, "planeswalker")
+    rep = COND * 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
+    assert mana_made(thomil, board) == pytest.approx(min(once, rep), rel=WITHIN)
+    scuzzback = test_card("Scuzzback Scrounger")
+    assert all(link.conditional for link in mana_links(scuzzback))
+    once = COND * cast_by(3, board, "creature")
+    assert mana_made(scuzzback, board) == pytest.approx(once, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_mana_payment_stays_a_condition(board):
+    """Mind's Eye ({5}): "Whenever an opponent draws a card, you may pay {1}.
+    If you do, draw a card." A payment of mana stays a condition counted
+    once: 0.95 x 0.70 x 0.6687 = 0.4447."""
+    hand = DELIVERED * COND * cast_by(5, board, "other")
+    card = test_card("Mind's Eye")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_creature_or_artifact_given_up_stays_a_condition(board):
+    """Beetle-Headed Merchants ({4}{B}): "Whenever this creature attacks, you
+    may sacrifice another creature or artifact. If you do, draw a card and
+    put a +1/+1 counter on this creature." Not a plain creature: a condition,
+    held back, read at the smaller of once and its attack rate, each times
+    0.70: 0.95 x 0.70 x min(0.5937, 0.42 x the turns it can attack)."""
+    card = test_card("Beetle-Headed Merchants")
+    (link,) = draw_links(card)
+    assert link.conditional
+    assert link.sacrifices == 0
+    rep = board.attack_rate * _out(5, board, "creature", 1)
+    hand = DELIVERED * COND * min(cast_by(6, board, "creature"), rep)
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_one_shot_creature_cost_stays_a_condition(board):
+    """Cavalier of Night ({2}{B}{B}{B}): "When this creature enters, you may
+    sacrifice another creature. When you do, destroy target creature an
+    opponent controls." An enters trigger is a one-shot: its kill stays a
+    condition, timed at the measured level: 0.70 x 0.915 x the timed take x
+    0.7298 = 0.4675."""
+    card = test_card("Cavalier of Night")
+    takes = board.timed_takes((("theirs", board.players("theirs")),), 1.0, 1, out=True)
+    hand = COND * board.kill_level * takes * cast_by(5, board, "creature")
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+def test_the_no_rate_words_match_what_the_blockers_say():
+    """Each word the death family's delivery test emits for a delivery with
+    no rate (an ability on another permanent, a delayed trigger, a delivery
+    the number has no rate for) is one ``impact.repeat_rated`` reads as no
+    rate, so a reworded blocker fails here, not silently."""
+    words = [
+        *delivery_blockers("granted:triggered:attacks", repeatable=True),
+        *delivery_blockers("delayed", repeatable=True),
+        *delivery_blockers("on_resolution", repeatable=True),
+    ]
+    assert len(words) == 3
+    for word in words:
+        assert not repeat_rated("triggered:phase", (word,))
+    assert repeat_rated("triggered:phase", ())

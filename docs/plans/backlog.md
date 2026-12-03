@@ -178,7 +178,14 @@ phase-rs issue.
   smaller, more negative; every such card's number is 0 (a card's total is never below 0), so no
   card moves. (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
   put the card into your hand"* and is weighed by the rest of the value (0.30), as before the
-  slice.
+  slice. (e) *The second ruling's edges, listed for the owner*: Thomil, the Destroyer's "[0]:
+  You may sacrifice a creature. If you do, add {B}{B}{B}" is a loyalty ability, not a trigger
+  (1.056 / 1.337 / 1.751 mana, 1.509 / 1.911 / 4.403 if read as a cost); Scuzzback Scrounger's
+  "you may blight 1" gives no creature up (0.586 / 0.613 / 0.631, 1.939 / 2.338 / 1.926 if read
+  as a cost); the costed links still counted once by a word not from the cost (a sacrificed
+  creature's power as the amount: Ziatora's and Surtland Flinger's damage, Fire Lord Ozai's mana,
+  Greven, Predator Captain's cards) read at the first ruling's ceiling. The cap by your supply
+  binds on none of the 26 cards with the clause.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
@@ -214,9 +221,12 @@ phase-rs issue.
   newly read conditions both ways*: the up-movers (Bill Ferny, Bree Swindler, Vivien's Grizzly,
   Purestrain Genestealer) are fixed by slice 2c's first ruling, counting once is a ceiling
   (ADR-0070's amendment "counting once is a ceiling; an optional creature cost is a cost"); the
-  down-movers stay as the count-once rule reads them unless the second ruling covers them.
-  (ADR-0070's amendment "a condition is read where the text puts it", "The count-once rule,
-  as it stands", lists every one with its values).
+  down-movers stay as the count-once rule reads them unless the second ruling, an optional
+  creature cost is a cost, covers them: Ziatora, the Incinerator and Ashnod, Flesh Mechanist
+  read their pre-slice-2b mana again; Thomil, the Destroyer (a loyalty ability) and Scuzzback
+  Scrounger (a blight) are not covered as worded (slice 2c's entry, (e)); ADR-0070's
+  amendment "a condition is read where the text puts it", "The count-once rule, as it
+  stands", lists every down-mover with its values.
   (f) *A commander cast from the command zone never meets "if you cast it from your
   hand"* (the Myojin cycle, Dread Cacodemon, Wakening Sun's Avatar): the numbers rate a card
   for the 99, so no reader is affected today; a limit. (g) *Three misreads seen and not the

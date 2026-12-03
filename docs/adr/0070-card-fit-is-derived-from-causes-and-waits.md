@@ -3022,7 +3022,73 @@ ability with no use-rate kind (Alquist Proft, Master Sleuth's cards 1.692 / 1.08
 the stated `Board.event_rate` (Mishra, Lost to Phyrexia's "enters or attacks" 1.713 / 1.231 and
 Savra, Queen of the Golgari's sacrifice trigger 1.092 / 0.462 on Commander). A restriction
 "Activate only if …" is a held-back reason, not a condition word: its links (43) read their rate
-with no condition value.
+with no condition value. By the first ruling, Commander's top 100 on your side (not compared
+when its commit was written) swaps Aethersquall Ancient for Bearer of the Heavens.
+
+**Ruling 2, an optional cost paid as a repeating trigger resolves is read as the cost it is,
+where that cost is a creature given up** (the owner's words): "'At the beginning of your end
+step, you may sacrifice another creature. When you do, ...' (Ziatora, the Incinerator; CR 118.12
+calls the '[do something]' a cost): the trigger repeats at its delivery's rate, capped by your
+supply of creatures exactly as the whitelist caps the same sacrifice written as an activation
+cost, with NO condition value on top and no count-once blocker from it. Only a plain creature
+('a creature', 'another creature'): a sacrifice that names a type or quality, an 'artifact or
+creature', a payment of mana, a discard, life or anything else stays a condition counted once,
+as today. Only REPEATING triggers: a one-shot (a spell, an enters trigger) keeps today's reading.
+In every number." CR 118.12: "[A player] may [do something]. If [that player] [does, doesn't, or
+can't], [effect]." … "The action [do something] is a cost, paid when the spell or ability
+resolves." A player sacrifices only a permanent they control (CR 701.21a).
+
+*Built.* One shared read in the crosswalk, `reads.paid_on_resolution(tree)`: the clauses of the
+card's own repeating triggers (`reads.unit_repeats`) whose "if you do" or "when you do"
+(`reads.creatures_given_up`) is on the controller's own option (`reads._choice_before`, the walk
+`free_decline` and the condition reads share) to sacrifice plain creatures of theirs
+(`reads.plain_creatures`, moved from `deaths` to the crosswalk: `Creature` with at most
+"another"), each with the creatures it gives up. The links' read (`reads.counted_read`'s new
+`paid_clauses`) drops that clause's condition where the text puts it (`reads._gating_reads`, as
+it drops a free decline), so no condition value and no "a condition" word; the mana number's
+own chain walk drops it too (`mana._chain_gate`); and each link the clause pays for, and the
+sacrifice itself, carries the creatures as `sacrifices` (`reads.creatures_paid_for`: the removal
+links in `deaths.death_links`, the card-draw links in `draws._base`, where the "you may" is the
+cost's and no option of the gain's own, so plan E35's R6 "an optional trigger" no longer holds
+it back; the mana number read the creature given up so already, `mana._creatures_given`). The
+same caps as an activation cost's then apply: the removal and card-draw numbers no more uses than
+the creatures you hold and those that arrive over the card's turns out (`impact.paced`), the
+mana number a sacrifice for mana or a land at half the arriving creatures, any other mana link
+by the same supply. The default reads (signals, `card_classify`, `_arena_crosscheck`) pass no
+clauses and are unchanged.
+
+*Sizes* (the first ruling's commit against this one, `cmp-c2.txt`, `cover2-c2.json`). 26
+Commander-legal cards carry such a clause (Ashnod, Flesh Mechanist, Birthing Ritual, Cabal
+Therapist, Crovax the Cursed, Kor, Cause of Vengeance, Terror Ballista, Ziatora, the
+Incinerator …); 12 move, every one of them a card with the clause, all up, the condition value
+gone, limited / Brawl / Commander. The removal number on the opponents' side: Ziatora 0.229 /
+0.214 / 0.455 to 0.327 / 0.305 / 0.650, Terror Ballista 0.191 / 0.239 / 0.382 to 0.273 / 0.342 /
+0.546 (a kill each attack; it enters Commander's removal row, the slice's only row crossing by
+this ruling), Surtland Flinger 0.241 / 0.258 / 0.454 to 0.290 / 0.305 / 0.612; on yours none.
+The mana number: Ziatora 1.247 / 1.545 / 1.735 to 3.848 / 6.465 / 6.678 (three Treasures each
+end step, its reading before slice 2b), Ashnod 1.455 / 2.056 / 2.347 to 2.782 / 4.067 / 3.353,
+Fire Lord Ozai 0.153 / 0.233 / 0.437 to 0.218 / 0.332 / 0.624. The card-draw number: Kor 0.524 /
+0.561 / 0.587 to 0.768 / 1.087 / 1.029, Vampire Gourmand 0.542 / 0.583 / 0.538 to 0.774 / 0.933
+/ 0.768, Greven, Predator Captain 0.258 / 0.462 / 0.433 to 0.368 / 0.659 / 0.619, Tribute to
+Horobi // Echo of Death's Wail 0.664 to 0.949, Sephiroth, Fabled SOLDIER 0.661 to 0.944, Eddie
+Brock // Venom, Lethal Protector 0.557 / 0.583 / 0.599 to 0.795 / 0.832 / 0.856. The cap is
+one creature a use against the creatures you hold and those arriving over the turns out
+(limited: 2.1 + 0.56 a turn out, Ziatora 2.818 against 1.283 uses); it binds on none of the 26
+on any board. Some still count once by a word not from the cost, as the ruling leaves them:
+the amount of a sacrificed creature's power, which the whitelist does not price (Ziatora's and
+Surtland Flinger's damage, Fire Lord Ozai's mana, Greven's cards: read at the first ruling's
+ceiling), a back face (Echo of Death's Wail, Venom), "enters or attacks", which has no measured
+rate (Sephiroth). The other 14 have no number link the clause pays for (a pump, a discard, a
+counter). `bodies` reads no condition and no supply and does not move; no top 40 or top 100
+changes. Not moved, as the ruling says: a payment of mana (Mind's Eye 0.445), an "artifact or
+creature" (Beetle-Headed Merchants 0.258), a one-shot (Cavalier of Night 0.467).
+
+*Not covered as worded, listed for the owner.* Thomil, the Destroyer's "[0]: You may sacrifice a
+creature. If you do, add {B}{B}{B}" is a loyalty ability, not a trigger: it reads the first
+ruling's ceiling, 1.056 / 1.337 / 1.751, where read as a cost it would read 1.509 / 1.911 / 4.403
+(its reading before slice 2b). Scuzzback Scrounger's "you may blight 1" puts a -1/-1 counter on
+a creature of yours and gives none up: 0.586 / 0.613 / 0.631, where read as a cost 1.939 / 2.338
+/ 1.926.
 
 ## Consequences
 

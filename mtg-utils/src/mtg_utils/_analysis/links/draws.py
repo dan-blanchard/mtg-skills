@@ -58,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     controller_paid_cost_leaves,
     counted_cast_zones,
     counted_read,
+    creatures_paid_for,
     drawing_players,
     effect_cast_elsewhere,
     effect_child_items,
@@ -1334,6 +1335,11 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
     # "otherwise" is weighed against its "if" (:class:`Branch`), not read as
     # a condition of its own
     written = counted_read(read.tree)
+    # a creature of yours given up as a repeating trigger resolves: a cost,
+    # capped by your supply as an activation cost's, and no option of the
+    # gain's own (no count-once word from it; the owner's ruling of
+    # 2026-12-02, ``reads.creatures_paid_for``)
+    paid = creatures_paid_for(read.tree, read.root, node)
     conditional = (
         effect_gated(read.root, node, **written, otherwise=False)
         if weighed
@@ -1357,9 +1363,10 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
             otherwise=False,
             chosen_zones=counted_cast_zones(read.tree),
         ),
-        "optional": optional,
+        "optional": optional and not paid,
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
+        "sacrifices": paid,
     }
 
 

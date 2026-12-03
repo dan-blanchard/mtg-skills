@@ -7047,6 +7047,7 @@ class CountedRead(TypedDict):
     cast_from_hand: bool
     chosen_zones: frozenset[str]
     met_scopes: frozenset[int]
+    paid_clauses: frozenset[int]
 
 
 def counted_read(tree: ConceptTree) -> CountedRead:
@@ -7054,8 +7055,10 @@ def counted_read(tree: ConceptTree) -> CountedRead:
     card: a condition where the text puts it, for the cast they count, from
     the hand (ADR-0070's amendment "a condition is read where the text puts
     it"), or from a zone its own foretell casts it from
-    (:func:`counted_cast_zones`), and an "each player who controls …" its
-    controller always meets (:func:`scopes_you_meet`). Spread as keyword
+    (:func:`counted_cast_zones`), an "each player who controls …" its
+    controller always meets (:func:`scopes_you_meet`), and an "if you do" /
+    "when you do" on a creature of yours given up as a repeating trigger
+    resolves, a cost and no condition (:func:`paid_on_resolution`). Spread as keyword
     arguments at each link call site (never mutated), so no default caller
     takes it. Memoized on ``tree``."""
     return memo_on(tree, "_xw_counted_read", _counted_read)
@@ -7068,6 +7071,7 @@ def _counted_read(tree: ConceptTree) -> CountedRead:
         cast_from_hand=True,
         chosen_zones=counted_cast_zones(tree),
         met_scopes=scopes_you_meet(tree),
+        paid_clauses=frozenset(paid_on_resolution(tree)),
     )
 
 
@@ -7117,6 +7121,7 @@ def effect_conditional(
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
     met_scopes: frozenset[int] = frozenset(),
+    paid_clauses: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
@@ -7167,6 +7172,7 @@ def effect_conditional(
         cast_from_hand=cast_from_hand,
         chosen_zones=chosen_zones,
         met_scopes=met_scopes,
+        paid_clauses=paid_clauses,
     ) or _a_flip_outcome(root, effect_node)
 
 
@@ -7179,6 +7185,7 @@ def effect_gated(
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
     met_scopes: frozenset[int] = frozenset(),
+    paid_clauses: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
     less a coin flip's outcome: a walk that weighs the flip by its chance,
@@ -7192,6 +7199,7 @@ def effect_gated(
             cast_from_hand=cast_from_hand,
             chosen_zones=chosen_zones,
             met_scopes=met_scopes,
+            paid_clauses=paid_clauses,
         )
     )
 
@@ -7205,6 +7213,7 @@ def _gating_pairs(
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
     met_scopes: frozenset[int] = frozenset(),
+    paid_clauses: frozenset[int] = frozenset(),
 ) -> list[tuple[object, object]]:
     """The conditions :func:`effect_conditional` reads for ``effect_node`` —
     its owner wrapper's, its ability's and the trigger's ``execute``'s, less a
@@ -7224,6 +7233,7 @@ def _gating_pairs(
             otherwise=otherwise,
             chosen_zones=chosen_zones,
             met_scopes=met_scopes,
+            paid_clauses=paid_clauses,
         )
         if not (cast_from_hand and held is True)
     ]
@@ -7237,6 +7247,7 @@ def _gating_reads(
     otherwise: bool,
     chosen_zones: frozenset[str] = frozenset(),
     met_scopes: frozenset[int] = frozenset(),
+    paid_clauses: frozenset[int] = frozenset(),
 ) -> list[tuple[object, object, bool | None]]:
     """:func:`_gating_pairs`' conditions, each with whether a cast from the
     hand meets it (:func:`cast_zone_holds`; an "otherwise" reached from its
@@ -7282,6 +7293,9 @@ def _gating_reads(
             and not (
                 as_written and id(node) not in flipped and free_decline(root, node)
             )
+            # "if you do" / "when you do" on a creature of yours given up as a
+            # repeating trigger resolves: a cost, no condition (the links' read)
+            and not (id(node) in paid_clauses and id(node) not in flipped)
         ):
             held = cast_held(root, cond, chosen_zones)
             if held is not None and id(node) in flipped:
@@ -7595,6 +7609,107 @@ def _choice_before(root: object, owner: object) -> object | None:
     return None
 
 
+def plain_creatures(filt: object) -> bool:
+    """Whether a filter names creatures and nothing narrower the number would
+    have to read: ``Creature`` (or no type) with at most "another", whoever
+    controls them. "An Angel you control", "a creature with deathtouch", "a
+    nontoken creature" are narrower."""
+    if tag_of(filt) != "Typed":
+        return False
+    words = list_field(filt, "type_filters")
+    if not all(isinstance(w, str) and w == "Creature" for w in words):
+        return False
+    return set(filter_predicates(filt)) <= {"Another"}
+
+
+class PaidClause(NamedTuple):
+    """An "if you do" / "when you do" whose doing is a creature of yours given
+    up (:func:`paid_on_resolution`): how many creatures, and the ``id`` of
+    the sacrifice that gives them up."""
+
+    creatures: int
+    option: int
+
+
+def creatures_given_up(root: object, wrapper: object) -> PaidClause | None:
+    """Whether ``wrapper``'s condition is an "if you do" or a "when you do"
+    (:data:`_DONE_CONDITIONS`) on the controller's own option
+    (:func:`_choice_before`: a "you may" of theirs under no condition of its
+    own) to sacrifice plain creatures of theirs ("you may sacrifice another
+    creature. When you do, …" — Ziatora, the Incinerator;
+    :func:`plain_creatures`): that option is a cost paid as the ability
+    resolves (CR 118.12: "The action [do something] is a cost, paid when the
+    spell or ability resolves"). ``None`` for any other option: a sacrifice
+    that names a type or quality, an "artifact or creature", a payment of
+    mana, a discard, life."""
+    if tag_of(getattr(wrapper, "condition", None)) not in _DONE_CONDITIONS:
+        return None
+    option = _choice_before(root, wrapper)
+    target = getattr(option, "target", None)
+    if not (
+        tag_of(option) == "Sacrifice"
+        and plain_creatures(target)
+        and filter_controller(target) == "You"
+    ):
+        return None
+    count = getattr(option, "count", 1)
+    if tag_of(count) == "Fixed":
+        count = getattr(count, "value", None)
+    # a fixed count, else one (an "up to N" read as one, where the mana
+    # number's ``mana._creatures_given`` reads N: no such clause in the pool)
+    fixed = isinstance(count, int) and 0 < count < SEARCH_COUNT_CAP
+    return PaidClause(count if fixed else 1, id(option))
+
+
+def paid_on_resolution(tree: ConceptTree) -> Mapping[int, PaidClause]:
+    """The clauses of the card's own repeating triggers (:func:`unit_repeats`)
+    whose "if you do" / "when you do" asks for a creature of yours given up
+    as the trigger resolves (:func:`creatures_given_up`), by the clause's
+    ``id``: the owner's ruling of 2026-12-02, "an optional cost paid as a
+    repeating trigger resolves is read as the cost it is, where that cost is
+    a creature given up" — no condition, the trigger capped by your supply
+    of creatures as the same sacrifice in an activation cost is. A one-shot
+    (a spell, an enters trigger) and an activated ability are not read.
+    Memoized on ``tree``."""
+    return memo_on(tree, "_xw_paid_on_resolution", _paid_on_resolution)
+
+
+def _paid_on_resolution(tree: ConceptTree) -> Mapping[int, PaidClause]:
+    """:func:`paid_on_resolution`'s walk."""
+    out: dict[int, PaidClause] = {}
+    for unit in tree.iter_units("trigger"):
+        if not unit_repeats(unit, tree, attacks_again=True):
+            continue
+        for node in iter_typed_nodes(unit.node):
+            paid = creatures_given_up(unit.node, node)
+            if paid is not None:
+                out[id(node)] = paid
+    return MappingProxyType(out)
+
+
+def creatures_paid_for(tree: ConceptTree, root: object, effect_node: object) -> int:
+    """The creatures of yours given up for ``effect_node`` as a repeating
+    trigger resolves (:func:`paid_on_resolution`): the sacrifice itself, or
+    an instruction an "if you do" / "when you do" on that sacrifice gates
+    where the text puts it (:func:`gating_wrappers`, not its "otherwise");
+    0 for any other."""
+    paid = paid_on_resolution(tree)
+    if not paid:
+        return 0
+    for clause in paid.values():
+        if clause.option == id(effect_node):
+            return clause.creatures
+    chain = gating_wrappers(root, effect_node)
+    return next(
+        (
+            paid[id(wrapper)].creatures
+            for wrapper in chain.wrappers
+            if id(wrapper) in paid and id(wrapper) not in chain.otherwise_of
+        ),
+        0,
+    )
+
+
 def effect_condition_owned(
     root: object,
     effect_node: object,
@@ -7604,6 +7719,7 @@ def effect_condition_owned(
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
     met_scopes: frozenset[int] = frozenset(),
+    paid_clauses: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
     every condition gating it is its controller's own to meet
@@ -7618,6 +7734,7 @@ def effect_condition_owned(
         cast_from_hand=cast_from_hand,
         chosen_zones=chosen_zones,
         met_scopes=met_scopes,
+        paid_clauses=paid_clauses,
     )
     if not pairs or _a_flip_outcome(root, effect_node):
         return False

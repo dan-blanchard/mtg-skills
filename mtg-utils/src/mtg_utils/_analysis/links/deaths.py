@@ -46,6 +46,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     counted_cast_zones,
     counted_read,
     counter_kind_any,
+    creatures_paid_for,
     delayed_trigger_conditions,
     effect_cast_elsewhere,
     effect_condition_owned,
@@ -78,6 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     negative_pt_field,
     or_arms,
+    plain_creatures,
     pt_mod_signs,
     random_mode_count,
     reflexive_holds,
@@ -3846,19 +3848,6 @@ SUPPLIES: frozenset[str] = frozenset(
 )
 
 
-def plain_creatures(filt: object) -> bool:
-    """Whether a filter names creatures and nothing narrower the number would
-    have to read: ``Creature`` (or no type) with at most "another", whoever
-    controls them. "An Angel you control", "a creature with deathtouch", "a
-    nontoken creature" are narrower."""
-    if tag_of(filt) != "Typed":
-        return False
-    words = list_field(filt, "type_filters")
-    if not all(isinstance(w, str) and w == "Creature" for w in words):
-        return False
-    return set(filter_predicates(filt)) <= {"Another"}
-
-
 #: The basic land types (CR 205.3i).
 _BASIC_LAND_TYPES: frozenset[str] = frozenset(
     {"Plains", "Island", "Swamp", "Mountain", "Forest"}
@@ -5229,14 +5218,19 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
         unit_links = [
             replace(
                 _with_unpriced(link, words),
-                sacrifices=sacrificed if activated else link.sacrifices,
+                # a creature of yours given up as a repeating trigger resolves
+                # is a cost, as one in an activation cost is (the owner's
+                # ruling of 2026-12-02; ``reads.creatures_paid_for``)
+                sacrifices=sacrificed
+                if activated
+                else link.sacrifices or creatures_paid_for(tree, unit.node, source),
                 spends=spends if activated else link.spends,
                 needs_copy=namesake or link.needs_copy,
                 **(facts if link.delivery == delivery else {}),
             )
             if link.delivery in own
             else link
-            for link in unit_links
+            for link, source in zip(unit_links, link_nodes, strict=True)
         ]
         if paid is not None and paid != AbilityCost():
             # a delayed link the ability sets up is paid for by it too (Jaya,

@@ -2031,7 +2031,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if _stated_condition(unit):
         # a condition the text states and no node carries: of no kind read
         facts.update(conditional=True, own_condition=False)
-    gate = _chain_gate(unit)
+    gate = _chain_gate(unit, counted_read(tree)["paid_clauses"])
     if gate == "other":
         # a condition on a wrapper above the instruction: whose to meet is the
         # link's own read (``reads.effect_condition_owned``, as the removal
@@ -2200,7 +2200,7 @@ def _waits_on(later: object, wrapper: object) -> bool:
     )
 
 
-def _chain_gate(unit: AbilityUnit) -> str:
+def _chain_gate(unit: AbilityUnit, paid: frozenset[int] = frozenset()) -> str:
     """How the unit's mana instructions are gated by a condition on a wrapper
     at or above them (a condition gates the instructions nested under it, as
     phase chains them): ``""`` none; ``holds`` only reflexive "when you do"s
@@ -2208,11 +2208,13 @@ def _chain_gate(unit: AbilityUnit) -> str:
     step trigger putting counters on it until the number its condition waits
     for (``ManaLink.delay``); ``other`` any other condition, or a target only
     some games hold ("target player who controls more lands than they do" —
-    Oath of Lieges)."""
+    Oath of Lieges). A clause in ``paid`` (``reads.paid_on_resolution``: an
+    "if you do" / "when you do" on a creature of yours given up as a
+    repeating trigger resolves) is a cost, no condition."""
     kinds: set[str] = set()
     previous: object = None
     for wrapper in _chain(unit):
-        kind = _condition_kind(wrapper, previous)
+        kind = "" if id(wrapper) in paid else _condition_kind(wrapper, previous)
         if kind:
             kinds.add(kind)
         effect = getattr(wrapper, "effect", None)
