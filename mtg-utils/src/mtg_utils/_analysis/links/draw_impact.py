@@ -376,13 +376,13 @@ def _taken(link: DrawLink) -> Branch | None:
     return None
 
 
-def _arm_value(branch: Branch, note: Note = None) -> float:
+def _arm_value(branch: Branch) -> float:
     """The chance of the arm an "instead" or "otherwise" condition gives: the
     one condition value (:func:`_condition`), or where the condition is on
     the zone the card was cast from (``Branch.cast``) the cast the number
     counts, from the hand, which meets it always or never (1 or 0)."""
     if branch.cast is None:
-        return _condition(note)
+        return _condition(None)
     return 1.0 if branch.cast else 0.0
 
 

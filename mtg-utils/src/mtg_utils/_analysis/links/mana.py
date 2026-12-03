@@ -2180,9 +2180,10 @@ def _waits_on(later: object, wrapper: object) -> bool:
     tag = tag_of(getattr(later, "condition", None))
     if tag == "EffectOutcome" and getattr(wrapper, "optional", False) is not True:
         return False
-    return tag in ("EffectOutcome", "WhenYouDo") and _condition_kind(
-        later, wrapper
-    ) not in ("opponent", "")
+    return (
+        tag in ("EffectOutcome", "WhenYouDo")
+        and _condition_kind(later, wrapper) != "opponent"
+    )
 
 
 def _chain_gate(unit: AbilityUnit) -> str:

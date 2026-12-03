@@ -17,9 +17,10 @@ three classes are inert strings under ``from __future__ import annotations``
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import fields
 from functools import cache, partial
+from types import MappingProxyType
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -4056,7 +4057,7 @@ def exclusive_arms(
         cond = getattr(wrapper, "condition", None)
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
-        cast = cast_zone_holds(cond) if casts_its_card(root) else None
+        cast = _cast_held(root, cond)
         return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast)
 
     kind = _instead_kind(node)
@@ -6926,6 +6927,11 @@ def replaces_mana_on_land_drop(root: object, effect_node: object) -> bool:
     return any(tag_of(n) == "LandsPlayedThisTurn" for n in iter_typed_nodes(cond))
 
 
+#: A bound on the clauses one walk climbs, a guard only: the parent maps
+#: come from one walk of the tree and hold no cycle.
+_MAX_CLAUSES = 64
+
+
 class GatingChain(NamedTuple):
     """The clauses whose condition reaches an instruction where the text puts
     it (:func:`gating_wrappers`)."""
@@ -6964,7 +6970,7 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
     out: list[object] = [wrapper]
     otherwise: set[int] = set()
     crossed = False
-    while len(out) < 64:
+    while len(out) < _MAX_CLAUSES:
         parent = index.sub_parents.get(id(wrapper))
         if parent is not None:
             if starts_sentence(wrapper):
@@ -6992,7 +6998,9 @@ def _scope_condition(wrapper: object) -> object | None:
 #: :func:`effect_gated` and :func:`effect_condition_owned`: a condition where
 #: the text puts it, for the cast they count (ADR-0070's amendment "a
 #: condition is read where the text puts it").
-COUNTED_READ: dict[str, bool] = {"as_written": True, "cast_from_hand": True}
+COUNTED_READ: Mapping[str, bool] = MappingProxyType(
+    {"as_written": True, "cast_from_hand": True}
+)
 
 
 def effect_conditional(
@@ -7041,14 +7049,12 @@ def effect_conditional(
     # or greater. Then …" — Ent's Fury), or a clause phase left unparsed (a
     # cost reduction: "This spell costs {1} less … Destroy target creature or
     # planeswalker" — Assassin's Ink; CR 601.2f).
-    return bool(
-        _gating_pairs(
-            root,
-            effect_node,
-            as_written=as_written,
-            otherwise=otherwise,
-            cast_from_hand=cast_from_hand,
-        )
+    return effect_gated(
+        root,
+        effect_node,
+        as_written=as_written,
+        otherwise=otherwise,
+        cast_from_hand=cast_from_hand,
     ) or _a_flip_outcome(root, effect_node)
 
 
@@ -7132,7 +7138,6 @@ def _gating_reads(
         flipped = chain.otherwise_of
     out: list[tuple[object, object, bool | None]] = []
     seen: set[int] = set()
-    own_cast = casts_its_card(root)
     for node in holders:
         if node is None or id(node) in seen or (node is root and own_check):
             continue
@@ -7147,7 +7152,7 @@ def _gating_reads(
             # only from there: the zone fact, no condition
             and not ((node is root or node is head) and is_zone_fact(root, cond))
         ):
-            held = cast_zone_holds(cond) if own_cast else None
+            held = _cast_held(root, cond)
             if held is not None and id(node) in flipped:
                 held = not held
             out.append((subject, cond, held))
@@ -7171,6 +7176,12 @@ def effect_cast_elsewhere(
             root, effect_node, as_written=True, otherwise=otherwise
         )
     )
+
+
+def _cast_held(root: object, condition: object) -> bool | None:
+    """:func:`cast_zone_holds` where the condition asks about the card's own
+    cast (:func:`casts_its_card`), else ``None``."""
+    return cast_zone_holds(condition) if casts_its_card(root) else None
 
 
 def casts_its_card(root: object) -> bool:

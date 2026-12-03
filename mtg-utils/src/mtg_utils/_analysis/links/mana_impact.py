@@ -608,7 +608,9 @@ def link_mana(
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
     what is known of the deck the card is in (:class:`ManaDeck`)."""
-    if not counts_as_yours(link):
+    if not counts_as_yours(link) or link.cast_elsewhere:
+        # another player's, or gated on a cast from another zone than the
+        # hand, which the cast counted never is
         return 0.0
     sunburst = link.counter_uses is not None and link.counter_uses < 0
     if sunburst and "{X}" not in (card.get("mana_cost") or ""):
@@ -623,10 +625,6 @@ def link_mana(
     chance = board.second_copy() if link.needs_copy else 1.0
     if link.conditional:
         chance *= board.conditional
-    if link.cast_elsewhere:
-        # gated on a cast from another zone than the hand, which the cast
-        # counted never is
-        return 0.0
     return chance * sum(count * worth(turn) for turn, count in profile)
 
 
