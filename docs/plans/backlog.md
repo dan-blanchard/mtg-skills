@@ -504,8 +504,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   yours (a player you pick, ruling 2). (a1) *Exclusive outcomes phase leaves unstructured,
   still added* (the verification's finding 2; a `misparsed_shapes` row with a canary each
   where fixable, and these cards kept out of the yardstick): Advice from the Fae (its
-  "otherwise" is `Unimplemented`: two cards and one added, 2.39 on limited), Reclaim the
-  Wastes ("instead of one" typed as an extra search: one land and two), The Five Doctors (the
+  "otherwise" is `Unimplemented`: two cards and one added, 2.39 on limited), The Five Doctors (the
   kicked "onto the battlefield instead" an extra move: its five to the hand never weighed),
   Sorcerer's Strongbox (the draw outside the flip's win, the sacrifice dropped: three cards a
   use, repeatable), Mutalith Vortex Beast ("flip a coin for each opponent you have. For each

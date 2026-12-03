@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
+from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
 from mtg_utils._analysis.roles import is_board_wipe, role_of
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
@@ -2123,3 +2126,68 @@ def test_a_search_by_target_players_keeps_its_top_stack_keys():
     keys = {(s.key, s.scope, s.subject) for s in test_signals("Scheming Symmetry")}
     assert ("topdeck_stack", "you", "") in keys
     assert ("topdeck_stack", "you", "library") in keys
+
+
+@pytest.mark.retirement_canary
+def test_kicked_reissue_canary():
+    """Reclaim the Wastes's "If this spell was kicked, search your library for
+    two basic land cards instead of one": phase types the kicked search as a
+    second ``SearchLibrary`` after the first's move and shuffle, under plain
+    ``AdditionalCostPaid``. The stage moves it right after the first search as
+    an ``AdditionalCostPaidInstead``, the first's move and shuffle its
+    ``else_ability``, in Grow from the Ashes' form."""
+    (rec,) = test_phase_records("Reclaim the Wastes")
+    head = rec["abilities"][0]
+    kicked = head["sub_ability"]["sub_ability"]["sub_ability"]
+    assert kicked["condition"] == {"type": "AdditionalCostPaid"}, (
+        "misparsed_shapes kicked re-issue: RETIRE-READY — phase types Reclaim the "
+        "Wastes's kicked search as an instead. Delete the kicked-re-issue row of "
+        "misparsed_shapes and this canary."
+    )
+    assert kicked["effect"]["type"] == "SearchLibrary"
+    assert kicked["effect"]["count"] == {"type": "Fixed", "value": 2}
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]
+    instead = fixed["sub_ability"]
+    assert instead["condition"] == {"type": "AdditionalCostPaidInstead"}
+    assert instead["effect"]["count"] == {"type": "Fixed", "value": 2}
+    taken = [instead["effect"]["type"]]
+    node = instead["sub_ability"]
+    while node:
+        taken.append(node["effect"]["type"])
+        node = node["sub_ability"]
+    assert taken == ["SearchLibrary", "ChangeZone", "Shuffle"]
+    rest = instead["else_ability"]
+    assert rest["effect"]["destination"] == "Hand"
+    assert rest["sub_ability"]["effect"]["type"] == "Shuffle"
+    assert rest["sub_ability"]["sub_ability"] is None
+    # the input is untouched
+    assert head["sub_ability"]["sub_ability"]["sub_ability"] is kicked
+
+
+def test_an_instead_phase_types_is_left():
+    """Grow from the Ashes's kicked search is phase's own "instead"
+    (``AdditionalCostPaidInstead``), the form the row writes: no rewrite."""
+    (rec,) = test_phase_records("Grow from the Ashes")
+    assert correct_misparsed_shapes(rec) is rec
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)
+def test_a_kicked_instead_of_one_is_weighed_not_added(board):
+    """Reclaim the Wastes ({G}, kicker {3}): one land to the hand, or two when
+    kicked "instead of one". The kicked arm at the one condition value and the
+    unkicked at the rest (the owner's ruling R13): 0.95 x (2 x 0.70 + 1 x
+    0.30) x 0.7807 = 1.2608 on limited (it read 1.7804, one land and two more
+    added), as its sibling Aang's Journey reads."""
+    links = draw_links(test_card("Reclaim the Wastes"))
+    assert sorted((link.amount, link.branch[0].arm) for link in links) == [
+        (1, "rest"),
+        (2, "taken"),
+    ]
+    cond = inputs()["condition"]["value"]
+    hand = (
+        inputs()["delivered_share"]["value"]
+        * (2 * cond + 1 * (1 - cond))
+        * cast_by(1, board, "spell")
+    )
+    got = cards_gained(test_card("Reclaim the Wastes"), board)
+    assert got == pytest.approx(hand, rel=0.005)

@@ -41,6 +41,33 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   the same way. ``test_split_coin_flip_canary`` and
   ``test_split_delayed_coin_flip_canary`` fail once phase types the one flip.
 
+* **A kicked "instead of one" typed as a second search.** "Search your library
+  for a basic land card, reveal it, put it into your hand, then shuffle. If
+  this spell was kicked, search your library for two basic land cards instead
+  of one" (Reclaim the Wastes) is parsed as the whole first instruction, then,
+  as a new sentence under phase's plain kicker condition
+  (``AdditionalCostPaid``), the same ``SearchLibrary`` again with the larger
+  count and its move to the hand: one land and then two more when kicked. An
+  effect that uses "instead" is a replacement effect (CR 614.1a): the kicked
+  search replaces the first, so a kicked cast finds two lands, not three.
+  Phase types every other re-issue of an ability's first instruction with only
+  its count changed under an "instead" condition placed right after that
+  instruction, the continuation of the unkicked arm on its ``else_ability``
+  (Grow from the Ashes, Primal Growth, Sadistic Sacrament:
+  ``AdditionalCostPaidInstead``; Farsight Ritual, Increasing Ambition, Far
+  Wanderings), and its own parse warning names the swallowed "instead"
+  (``Replacement_Instead``). The re-issue — the same instruction type and
+  ``filter`` as the ability's first, another ``count``, later in its chain
+  under plain ``AdditionalCostPaid`` — is moved there in Grow from the Ashes'
+  form: the condition becomes ``AdditionalCostPaidInstead``, the instructions
+  between the two become its ``else_ability``, and the unkicked arm's last
+  instructions the re-issue's own chain lacks (the shuffle) are copied after
+  it. One card at v0.133.0, the one true match (Reclaim the Wastes); of the
+  seven other instructions re-issued with another count, the six under an
+  "instead" condition are phase's own form and Preferred Selection's is under
+  an "if you do" (``EffectOutcome``), no kicker: both are left.
+  ``test_kicked_reissue_canary`` fails once phase types the "instead".
+
 * **A chosen card type read as a creature type.** "Choose artifact or
   enchantment. Destroy all permanents of the chosen type" (Season of
   Gathering's second mode) is parsed as a ``Choose`` among ``Labeled``
@@ -482,6 +509,63 @@ def _is_split_flip(body: dict) -> bool:
         and bool(second.get("lose_effect"))
         and not second.get("win_effect")
     )
+
+
+def _kicked_reissues(rec: dict) -> list[tuple[dict, dict, dict]]:
+    """``(head, before, reissue)`` for each ability whose first instruction is
+    issued again later in its chain under phase's plain kicker condition
+    (``AdditionalCostPaid``) with the same type and ``filter`` and another
+    ``count``; ``before`` is the body the re-issue follows."""
+    out: list[tuple[dict, dict, dict]] = []
+    for head in _head_bodies(rec):
+        first = head.get("effect") or {}
+        before = head
+        body = head.get("sub_ability")
+        while isinstance(body, dict):
+            effect = body.get("effect") or {}
+            if (
+                (body.get("condition") or {}).get("type") == "AdditionalCostPaid"
+                and effect.get("type") == first.get("type")
+                and first.get("filter") is not None
+                and effect.get("filter") == first.get("filter")
+                and effect.get("count") != first.get("count")
+            ):
+                out.append((head, before, body))
+                break
+            before, body = body, body.get("sub_ability")
+    return out
+
+
+def _as_instead(head: dict, before: dict, reissue: dict) -> None:
+    """Rewrite one :func:`_kicked_reissues` hit in place, in Grow from the
+    Ashes' form."""
+    kept = _chain_list(head.get("sub_ability"), stop=reissue)
+    before["sub_ability"] = None
+    own = _chain_list(reissue)
+    own_types = {_effect_type(b) for b in own}
+    last = max(
+        (i for i, b in enumerate(kept) if _effect_type(b) in own_types), default=-1
+    )
+    if last + 1 < len(kept):
+        own[-1]["sub_ability"] = copy.deepcopy(kept[last + 1])
+    reissue["condition"] = {"type": "AdditionalCostPaidInstead"}
+    reissue.pop("sub_link", None)
+    reissue["else_ability"] = head.get("sub_ability") if kept else None
+    head["sub_ability"] = reissue
+
+
+def _effect_type(body: dict) -> object:
+    """The ``type`` of a body's effect."""
+    return (body.get("effect") or {}).get("type")
+
+
+def _chain_list(body: object, *, stop: object = None) -> list[dict]:
+    """The bodies of a ``sub_ability`` chain from ``body``, up to ``stop``."""
+    out: list[dict] = []
+    while isinstance(body, dict) and body is not stop:
+        out.append(body)
+        body = body.get("sub_ability")
+    return out
 
 
 #: The card types a ``Labeled`` choice may name for a chosen-type sweep
@@ -2093,7 +2177,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     double_teams = _double_team_bodies(rec)
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
+    reissues = _kicked_reissues(rec)
     found = (
+        reissues,
         moved_reveals,
         searchers,
         sweeps,
@@ -2268,6 +2354,12 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target_player"] = {"type": "DeclaredPlayer", "group": group}
+    for bodies_ in reissues:
+        head, before, reissue = (memo[id(b)] for b in bodies_)
+        assert isinstance(head, dict)
+        assert isinstance(before, dict)
+        assert isinstance(reissue, dict)
+        _as_instead(head, before, reissue)
     if static_lines:
         out["static_abilities"] = [
             *(out.get("static_abilities") or ()),

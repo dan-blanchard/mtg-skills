@@ -2247,7 +2247,9 @@ as a selection by its put of the card itself into the library (its found card go
 battlefield). **Exclusive outcomes phase leaves unstructured are still added** (the
 verification's finding 2; a `misparsed_shapes` row each where fixable): Advice from the
 Fae's "otherwise" is `Unimplemented`, so two cards and one are added; Reclaim the Wastes'
-"instead of one" is an extra search, so one land and two; The Five Doctors' kicked "onto the
+"instead of one" was an extra search, so one land and two (a `misparsed_shapes` row since
+2026-12-02 writes it as phase's kicked "instead", weighed by R13: 1.26 on limited, not 1.78);
+The Five Doctors' kicked "onto the
 battlefield instead" is an extra move, its five to the hand never weighed; Sorcerer's
 Strongbox's draw sits outside the flip's win and its sacrifice is dropped (three cards a
 use, repeatable); Mutalith Vortex Beast's "flip a coin for each opponent you have. For each
