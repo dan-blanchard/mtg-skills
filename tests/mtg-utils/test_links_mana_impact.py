@@ -1050,10 +1050,11 @@ def test_an_upkeep_count_waits_once():
 def test_any_players_attack_needs_no_summoning_sickness_wait():
     """Avatar Roku, Firebender's "Whenever a player attacks" needs no attack
     of its own (CR 302.6 binds only the creature's own {T} abilities and its
-    own attacks); Captain Lannery Storm's own attack waits a turn."""
-    roku = _link("Avatar Roku, Firebender")
-    assert not roku.own_attack
-    assert _link("Captain Lannery Storm").own_attack
+    own attacks); Zhentarim Bandit's "Whenever this creature attacks" waits a
+    turn, and Captain Lannery Storm's does not: it has haste (CR 702.10b)."""
+    assert not _link("Avatar Roku, Firebender").sick
+    assert _link("Zhentarim Bandit").sick
+    assert not _link("Captain Lannery Storm").sick
 
 
 # ── a land given up named by its land type (2026-11-30) ────────────────────────

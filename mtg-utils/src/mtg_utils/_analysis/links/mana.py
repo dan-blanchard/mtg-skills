@@ -41,7 +41,9 @@ from mtg_utils._analysis.links.deaths import (
     discards_its_namesake,
     event_facts,
     host_side,
+    keyword_trigger_sick,
     plain_creatures,
+    summoning_sick,
     unit_delivery,
     untapped_by,
 )
@@ -642,9 +644,13 @@ class ManaLink:
     #: "can't be activated unless the creature has been under its controller's
     #: control continuously since their most recent turn began".
     creature: bool = False
-    #: Whether the card has haste (``deaths.has_haste``, CR 702.10c): its {T}
-    #: abilities and attacks do not wait out summoning sickness.
-    haste: bool = False
+    #: Whether a use waits out summoning sickness: the one read
+    #: (``deaths.summoning_sick``) on the ability the link is read from,
+    #: whatever its delivery (a token a creature's {T} makes, a {T} ability a
+    #: static grants a group the card is in), or ``deaths.keyword_trigger_sick``
+    #: for a keyword's own trigger (firebending). ``impact.sick_wait`` turns
+    #: it into the wait, as for the removal and card-draw numbers.
+    sick: bool = False
     #: For a counted amount, what it counts where a board carries it:
     #: ``creatures`` for the creatures you control with nothing narrower named
     #: ("Add {G} for each creature you control" — Gaea's Cradle), else ``""``
@@ -766,10 +772,6 @@ class ManaLink:
     #: more (``deaths.watches_your_land_entering``: Lotus Cobra): it goes off
     #: at the measured land-drop rate (``impact.Board.land_drop``).
     landfall: bool = False
-    #: Whether the trigger waits for the card itself to attack ("Whenever
-    #: this creature attacks"), not for any attack ("Whenever a player
-    #: attacks" — Avatar Roku, Firebender).
-    own_attack: bool = False
     #: ``deaths.DeathLink.ability``: which ability of the card it comes from.
     ability: str = ""
     #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
@@ -2004,7 +2006,7 @@ def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
             verb=keyword,
             creature=True,
             # "Whenever this creature attacks"
-            own_attack=delivery == "triggered:attacks",
+            sick=keyword_trigger_sick(tree, delivery),
         )
 
 
@@ -2017,8 +2019,6 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     what its trigger waits for (``deaths.event_facts``)."""
     rated = _rated_by(tree, unit)
     facts: dict[str, object] = {
-        "own_attack": unit.trigger_event == "attacks"
-        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef",
         "unpriced": tuple(
             word
             for word in ability_blockers(tree, unit, any_land_type=True)
@@ -2116,7 +2116,6 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "step",
         "landfall",
         "rate_event",
-        "haste",
         "graveyard",
     ):
         if key in event:
@@ -2586,12 +2585,15 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         read.update(repr(n) for n in produced)
         own = _unit_way(tree, unit).delivery
         facts = _unit_facts(tree, unit)
+        # the wait is the ability's own, whatever of its facts the link takes
+        sick = summoning_sick(tree, unit)
         links.extend(
             replace(
                 replace(link, **facts)  # type: ignore[arg-type]
                 if link.delivery == own and not link.unpriced
                 else link,
                 ability=ability_key(tree, place[id(unit)], unit),
+                sick=sick,
             )
             for link in _unit_links(tree, unit, claimed)
         )

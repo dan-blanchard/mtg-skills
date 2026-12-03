@@ -66,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_names_creatures,
     filter_predicates,
     filter_subtypes,
+    filter_takes_in_card,
     gating_wrappers,
     has_fixed_count,
     has_structural_legend_rule_off,
@@ -4919,7 +4920,7 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
         return f"{name}|loyalty"
     if (
         (unit.origin == "ability" and unit.kind == "Activated" and _taps_itself(unit))
-        or _grants_itself_a_tap(unit)
+        or _grants_itself_a_tap(tree, unit, only_itself=True)
         or _attacks_and_taps(tree, unit)
     ):
         # "A permanent that's already tapped can't be tapped again to pay the
@@ -5040,10 +5041,9 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
     tapping the creature (CR 702.20b). A noncreature permanent's {T} ability
     does not wait, nor does an Aura's or Equipment's trigger on the attack of
     the creature it is attached to (that creature need not have arrived with
-    the card). The one read the removal and card-draw numbers and ``bodies``
-    take (``impact.sick_wait``); the mana number still keeps its own
-    (``mana_impact._waits``, which answers otherwise on some links: the
-    backlog)."""
+    the card). The one read all three numbers and ``bodies`` take
+    (``impact.sick_wait``), on the unit a link is read from; a keyword's own
+    trigger is read by :func:`keyword_trigger_sick`."""
     creature = tree.is_type("Creature")
     if not _can_be_sick(tree):
         return False
@@ -5056,7 +5056,7 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
         return False
     activated = unit.origin == "ability" and unit.kind == "Activated"
     return (activated and (_taps_itself(unit) or _untaps_itself(unit))) or (
-        _grants_itself_a_tap(unit)
+        _grants_itself_a_tap(tree, unit)
     )
 
 
@@ -5154,16 +5154,30 @@ def _untaps_itself(unit: AbilityUnit) -> bool:
     )
 
 
-def _grants_itself_a_tap(unit: AbilityUnit) -> bool:
+def _grants_itself_a_tap(
+    tree: ConceptTree, unit: AbilityUnit, *, only_itself: bool = False
+) -> bool:
     """Whether a static of the card gives the card itself an ability with
-    {T} in its cost ("it has '{T}: …'")."""
+    {T} in its cost: "it has '{T}: …'", or a grant to a group the card is
+    in ("All Slivers have '{T}: Add one mana of any color'" on a Sliver —
+    Gemhide Sliver; ``crosswalk.filter_takes_in_card``), never one that
+    leaves the card out ("Other Elves you control have …"). The card's own
+    copy is the creature's activated ability with the tap symbol in its cost
+    that CR 302.6 holds back: an effect that adds an ability states that the
+    object "has" it (CR 113.10). With ``only_itself``, the card alone
+    ("it has"): the tap its own abilities share (:func:`ability_key`), since
+    the group's other holders each tap their own."""
     if unit.origin != "static":
         return False
-    return any(
-        tag_of(static_affected(sdef, unit)) == "SelfRef"
-        and any(tag_of(n) == "Tap" for n in iter_typed_nodes(sdef))
-        for sdef in iter_static_defs(unit.node)
-    )
+    for sdef in iter_static_defs(unit.node):
+        affected = static_affected(sdef, unit)
+        if only_itself or isinstance(affected, str):
+            own = tag_of(affected) == "SelfRef" or affected == "SelfRef"
+        else:
+            own = filter_takes_in_card(affected, tree)
+        if own and any(tag_of(n) == "Tap" for n in iter_typed_nodes(sdef)):
+            return True
+    return False
 
 
 def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:

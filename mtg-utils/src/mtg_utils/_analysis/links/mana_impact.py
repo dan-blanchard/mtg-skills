@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.impact import (
     paced,
     printed_value,
     repeat_reading,
+    sick_wait,
     stays_as,
     sum_by_ability,
     transformed_once,
@@ -118,13 +119,6 @@ def counts_as_yours(link: ManaLink) -> bool:
     return link.whose in YOURS or (link.whose == "either" and link.chosen)
 
 
-#: The combat events that need the card to attack first (``deaths.COMBAT_EVENTS``):
-#: a creature can't attack until it has been yours since your turn began (CR 302.6).
-_ATTACKING_EVENTS: frozenset[str] = frozenset(
-    {"becomes_blocked", "exerted", "damage_player", "attacksorblocks"}
-)
-
-
 def counted_links(
     card: dict, *, accepts: Callable[[ManaLink], bool] | None = None
 ) -> list[ManaLink]:
@@ -174,28 +168,21 @@ def _activation_mana(link: ManaLink) -> float:
     return float(link.mana_in or 0) + link.x * (X_COST_VALUE - 1)
 
 
-def _waits(link: ManaLink, stays: Stays) -> int:
-    """The turns after the cast before a repeatable link can first be used: a
-    creature's own {T} ability, and any trigger of a creature that needs it to
-    attack (its own combat, whatever it makes: Ragavan, Nimble Pilferer's
-    Treasure; not another creature's attack — Avatar Roku, Firebender's
-    "Whenever a player attacks"), wait out summoning sickness (CR 302.6: a
-    creature's activated ability with the tap symbol "can't be activated
-    unless the creature has been under its controller's control continuously
-    since their most recent turn began"; "A creature can't attack unless …");
-    an activated ability of a card that enters tapped (CR 614.1d: Worn
+def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
+    """How a link's first use is held back after the cast, as
+    ``(wait, arrival_share)`` for ``impact.use_turns``: summoning sickness
+    by the one read (``ManaLink.sick``, ``impact.sick_wait``: a creature's
+    {T} ability, a trigger on its own attack or combat — Ragavan, Nimble
+    Pilferer's Treasure; not another creature's attack — Avatar Roku,
+    Firebender's "Whenever a player attacks"); and, whatever the card is, an
+    activated ability of a card that enters tapped (CR 614.1d: Worn
     Powerstone) waits for its next untap step, and one that asks mana for a
     turn whose mana the cast did not spend (stated)."""
-    attacks = link.own_attack or link.attacked or link.combat in _ATTACKING_EVENTS
-    if stays in ("creature", "mana_creature") and attacks and not link.haste:
-        return 1
-    if link.kind != "token" and link.creature and link.tap and not link.haste:
-        return 1
-    if link.delivery == "activated" and link.enters_tapped:
-        return 1
-    if link.kind == "mana" and _activation_mana(link) > 0:
-        return 1
-    return 0
+    if (link.delivery == "activated" and link.enters_tapped) or (
+        link.kind == "mana" and _activation_mana(link) > 0
+    ):
+        return 1, None
+    return sick_wait(link, board)
 
 
 def rules_rate(link: ManaLink | DrawLink, board: Board) -> float | None:
@@ -223,7 +210,7 @@ def uses(
     that the conservative rule holds back (``unpriced``; a watched narrowing
     the board has no share for), once, in the share of games that reach its
     turn; a repeatable one each of your turns the card is out and able
-    (:func:`_waits`), at its trigger's rate, no more often than the counters,
+    (:func:`_wait`), at its trigger's rate, no more often than the counters,
     creatures and supplies its cost spends allow. An ability that adds mana
     pays for itself, so it gets no share of your mana (``spare=False``). A
     trigger on the card's own death goes off once, in the share of games the
@@ -254,7 +241,7 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
-    wait = _waits(link, stays)
+    wait, arrival_share = _wait(link, board)
     profile = use_turns(
         link.delivery,
         start,
@@ -269,6 +256,7 @@ def uses(
         rate=rate,
         stays=stays,
         wait=wait,
+        arrival_share=arrival_share,
         spare=False,
         # an upkeep count's delay already starts the turn after the cast
         # (Replicating Ring): the step's wait is in it
