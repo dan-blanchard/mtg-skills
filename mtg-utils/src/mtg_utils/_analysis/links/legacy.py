@@ -26,10 +26,18 @@ A row says what card draw read in place of the record for its facts
 count-once word it adds to a finished link (``words``). :func:`draw_facts`
 derives each fact from the record as every row whose predicate holds and
 that names the fact rewrites it, then applies the rows' values in table
-order; :func:`draw_outcomes` reads ``branch`` the same way. No departure
-lives anywhere else: with :data:`DRAW` empty, the facts are the literal
-views' alone (on the Commander-legal pool, 1,055 field differences from
-the table's on 771 cards, every one named by a row).
+order; :func:`draw_outcomes` reads ``branch`` the same way. With
+:data:`DRAW` empty, the facts the views derive are the literal views' alone
+(on the Commander-legal pool, 1,055 field differences from the table's on
+771 cards, every one named by a row). Two departures from the record live
+outside the table, by design until their own slices (measured by patching
+each away, ``impact/terms-2-fix2/outside.py``): a search's ``branch`` taken
+from the put that decides where its card goes
+(``draws._deciding_put_branch``, the census's L35: 2 links' ``branch`` and
+1 card's link count, on Distant Memories, Loyal Inventor and Scholar of New
+Horizons), and an activation cost's creature in ``sacrifices``, the use
+facts' (``deaths.unit_use_facts``, the removal slice's: 65 links on 63
+cards). Every other departure is a row.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", section "slice 2: card draw reads the record".

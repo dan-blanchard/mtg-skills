@@ -3610,7 +3610,14 @@ the record's decider of Snort's "Each player may discard their hand and draw fiv
 Wheel of Potential's "Each player may exile their hand and draw …" is `each_player` (Oath of
 Scholars' `either_player`), never resolved against the link's own player, so with L25b deleted
 the views give the controller's own draw `opponent_decides` True and `optional` False. L19b's
-gap also loses Mosswort Bridge's "You may play the exiled card" option.
+gap also loses Mosswort Bridge's "You may play the exiled card" option. The table is not
+the only place card draw departs from the record: the two departures this section names as
+outside the slice stay outside the table, and the legacy docstring and CLAUDE.md now say so
+with their counts on the Commander-legal pool, measured by patching each away
+(`impact/terms-2-fix2/outside.py`): the search's `branch` from its deciding put
+(`_deciding_put_branch`, L35) on 2 links and 1 card's link count (Distant Memories, Loyal
+Inventor, Scholar of New Horizons), and the activation cost's `sacrifices` from the use facts
+(`deaths.unit_use_facts`) on 65 links of 63 cards.
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
