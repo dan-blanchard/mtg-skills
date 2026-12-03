@@ -1,0 +1,2432 @@
+"""The terms of an instruction (``_analysis.links.terms``, ADR-0070's amendment
+"a ruling reaches its reason, and the terms of an instruction"), slice 1: the
+record, read by nothing.
+
+* the roster gates: every phase condition, quantity, cost leaf, wrapper /
+  trigger / replacement field, player reference and outcome container has a
+  place in the record or a reason it has none, so a new phase shape fails here
+  until classified;
+* coverage: every raw gating feature the scout's census found has a place, and
+  every link and wait the four link families make on the testkit's cards has a
+  record at its key;
+* golden records: the whole record of one instruction of a real card, worked
+  from its oracle text;
+* the record is positional and read by nothing.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from mtg_utils._analysis.links import bodies, deaths, draws, mana
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.terms import (
+    After,
+    Choice,
+    Condition,
+    Decider,
+    Outcome,
+    Payment,
+    Terms,
+    TermsKey,
+)
+from mtg_utils._card_ir.crosswalk.reads import TypedMirrorNode, iter_cost_leaves
+from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import snapshot_records, test_card
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _schema() -> dict:
+    return json.loads((FIXTURES / "phase_mirror_schema.json").read_text())
+
+
+def _tagged(*ckeys: str) -> set[str]:
+    return {x["tag"] for x in _schema()["tagged"] if x["ckey"] in ckeys}
+
+
+def _struct_fields(*ckeys: str) -> set[str]:
+    out: set[str] = set()
+    for x in _schema()["structs"]:
+        if x["ckey"] in ckeys:
+            out |= set(x["fields"])
+    return out
+
+
+# ── the roster gates ───────────────────────────────────────────────────────────
+
+
+def test_every_phase_condition_has_a_place():
+    """Each condition phase writes (an ability's, a trigger's, a static's, a
+    replacement's, an ``And`` / ``Or`` part, a per-player one) is a combinator,
+    a condition of one of the record's groups, a mode chosen as the permanent
+    entered (a free choice), a delayed trigger's when (no term) or a leaf the
+    record cannot place, with its reason. A new phase condition fails here."""
+    known = (
+        tm.CONDITION_COMBINATORS
+        | set(tm.CONDITION_GROUPS)
+        | tm.MODE_AS_ENTERED
+        | set(tm.NOT_TERMS_CONDITIONS)
+        | set(tm.UNPLACED_CONDITIONS)
+    )
+    missing = _tagged("condition", "conditions", "per_player_condition") - known
+    assert not missing, f"conditions with no place in the record: {sorted(missing)}"
+
+
+def test_the_condition_tables_name_phase_conditions():
+    """No table names a condition phase does not write (a stale row)."""
+    written = _tagged(
+        "condition", "conditions", "per_player_condition", "activation_restrictions"
+    )
+    rows = (
+        set(tm.CONDITION_GROUPS)
+        | tm.MODE_AS_ENTERED
+        | set(tm.NOT_TERMS_CONDITIONS)
+        | set(tm.UNPLACED_CONDITIONS)
+    )
+    assert rows - written == set()
+
+
+def test_every_quantity_a_condition_compares_has_a_group():
+    """A ``QuantityComparison`` / ``QuantityCheck`` asks what its quantity
+    counts: each ``qty`` phase writes has a group."""
+    missing = _tagged("qty") - set(tm.QUANTITY_GROUPS)
+    assert not missing, f"quantities with no group: {sorted(missing)}"
+
+
+def test_every_restriction_condition_is_phase_s():
+    assert _tagged("activation_restrictions") >= tm.RESTRICTION_CONDITIONS
+
+
+def test_every_cost_leaf_has_a_payment():
+    """Each cost leaf phase writes says what it gives up (``Payment.what``) or
+    is a leaf the record cannot place, with its reason."""
+    missing = (
+        _tagged("cost", "costs")
+        - tm.COST_COMBINATORS
+        - set(tm.COST_WHAT)
+        - set(tm.UNPLACED_COSTS)
+    )
+    assert not missing, f"cost leaves with no payment: {sorted(missing)}"
+
+
+def _snapshot_trees():
+    for rec in snapshot_records():
+        yield from trees_for(test_card(rec["name"]))
+
+
+def test_a_payment_s_supply_is_the_count_once_whitelist_s():
+    """A payment's supply standing is the count-once whitelist's own reading
+    of the same leaf (``deaths._cost_blockers`` empty: measured), its pool the
+    supply the whitelist caps the uses by (``deaths._cost_spend``, one of
+    ``deaths.SUPPLIES``): never a list restated here. Over every cost leaf of
+    the testkit's cards, and every kind keeps one standing or is read leaf by
+    leaf."""
+    standing: dict[str, set[str]] = {}
+    seen = 0
+    for tree in _snapshot_trees():
+        tt = tm.terms(tree)
+        for unit in tree.units:
+            for cnode in unit.costs:
+                for leaf in iter_cost_leaves(cnode.node):
+                    key = tt.key_of(leaf)
+                    payment = tt.payments.get(key) if key is not None else None
+                    if payment is None:
+                        continue
+                    seen += 1
+                    blocked = deaths._cost_blockers(tree, leaf)
+                    assert payment.supply == ("unmeasured" if blocked else "measured")
+                    spend = deaths._cost_spend(leaf)
+                    assert payment.pool == (spend[0] if spend else "")
+                    assert payment.pool in {*deaths.SUPPLIES, ""}
+                    standing.setdefault(payment.leaf, set()).add(payment.supply)
+    assert seen > 1000
+    # mana, a tap of the card and loyalty are always priced
+    assert standing["Mana"] == {"measured"}
+    assert standing["Loyalty"] == {"measured"}
+
+
+def _fields_classified(fields: set[str], table: dict[str, str]) -> set[str]:
+    return fields - set(table)
+
+
+def test_every_wrapper_field_is_classified():
+    """Each field phase writes on an ability wrapper (a spell or ability, a
+    clause, a mode, a branch, a granted definition) is a term of the record or
+    a stated reason it is none (``decline`` and ``on_decline`` were once
+    fields no walk knew)."""
+    fields = _struct_fields(
+        "abilities",
+        "sub_ability",
+        "execute",
+        "else_ability",
+        "mode_abilities",
+        "branches",
+        "per_choice_effect",
+        "effect",
+        "chosen_pile_effect",
+        "unchosen_pile_effect",
+        "decline",
+        "on_decline",
+        "replacement_effect",
+        "win_effect",
+        "lose_effect",
+        "ability",
+        "definition",
+    )
+    assert not _fields_classified(fields, tm.WRAPPER_FIELDS)
+
+
+def test_every_trigger_field_is_classified():
+    fields = _struct_fields("triggers", "trigger")
+    assert not _fields_classified(fields, tm.TRIGGER_FIELDS)
+
+
+def test_every_replacement_field_is_classified():
+    fields = _struct_fields("replacements", "replacement")
+    assert not _fields_classified(fields, tm.REPLACEMENT_FIELDS)
+
+
+def test_every_player_who_decides_is_classified():
+    """A payer of an "unless", a named player who may, another player who
+    chooses the target: each phase reference says who decides."""
+    missing = _tagged("payer", "optional_player", "target_chooser") - set(tm.PLAYERS)
+    assert not missing, f"player references with no decider: {sorted(missing)}"
+
+
+def test_every_outcome_container_is_classified():
+    """Each effect phase writes with exclusive outcomes or a choice among
+    branches, and each vote's and mode's selection, has a place."""
+    containers = {"RollDie", "FlipCoins", "Vote", "ChooseOneOf", "SeparateIntoPiles"}
+    assert containers <= set(EFFECT_VARIANTS)
+    assert set(tm.OUTCOME_CONTAINERS) == containers
+    selectors = _tagged("selection", "tally_mode", "tie", "voter_scope")
+    assert not selectors - set(tm.OUTCOME_SELECTORS)
+
+
+# ── coverage ───────────────────────────────────────────────────────────────────
+
+#: Where a raw feature of the scout's census goes (``raw-shapes.txt``, its
+#: third column): a record field, ``unplaced``, ``use fact`` (how often and
+#: when: the design check's change 2), ``excluded`` (a field the check dropped
+#: until a number reads it, change 6) or ``not terms`` (a role, an actor, the
+#: trigger's event).
+_LEAF = re.compile(r"QuantityC\w+\[\w+\]|EffectOutcome\[[^\]]*\]|[A-Za-z_]+")
+_COMBINATORS = {"Not", "And", "Or", "Instead", "Req", "before"}
+
+
+def _leaf_place(leaf: str) -> str | None:
+    if leaf.startswith("QuantityC"):
+        qty = leaf.split("[", 1)[1].rstrip("]")
+        known = qty in tm.QUANTITY_GROUPS or qty in tm.QUANTITY_COMBINATORS
+        return "conditions" if known else None
+    if leaf.startswith("EffectOutcome["):
+        signal = leaf[len("EffectOutcome[") : -1]
+        if signal == "OptionalEffectPerformed":
+            return "after"
+        return "unplaced" if "Guess" in signal else "conditions"
+    if leaf == "WhenYouDo":
+        return "after"
+    if leaf in tm.MODE_AS_ENTERED:
+        return "choice"
+    if leaf == "EventOutcomeWon":
+        return "outcome"
+    if leaf in tm.NOT_TERMS_CONDITIONS:
+        return "use fact"
+    if leaf in tm.UNPLACED_CONDITIONS:
+        return "unplaced"
+    if leaf in tm.CONDITION_GROUPS:
+        return "conditions"
+    return None
+
+
+def _condition_place(sig: str) -> str | None:
+    """Every leaf of a condition signature has a place, or ``None``."""
+    sig = sig.split("[before:", maxsplit=1)[0]
+    leaves = [t for t in _LEAF.findall(sig) if t not in _COMBINATORS]
+    if leaves and all(_leaf_place(leaf) is not None for leaf in leaves):
+        return _leaf_place(leaves[0])
+    return None
+
+
+_PREFIX_PLACES = {
+    "role": "not terms",
+    "W.player_scope~": "not terms",
+    "T.constraint~": "use fact",
+    "in:CreateDelayedTrigger.effect": "use fact",
+    "in:CreateDrawReplacement.replacement_effect": "use fact",
+    "in:RollDie.results": "outcome",
+    "in:FlipCoins.": "outcome",
+    "in:Vote.per_choice_effect": "outcome",
+    "in:mode[Random": "outcome",
+    "in:mode[chosen": "choice",
+    "in:ChooseOneOf.branches": "choice",
+    "in:SeparateIntoPiles.": "decides",
+    "in:?.else_ability": "outcome",
+    "in:?.UNWALKED:mode.decline": "decides",
+    "in:RevealFromHand.UNWALKED:on_decline": "decides",
+    "W.player_scope[ControlsCount]": "conditions",
+    "W.optional": "decides",
+    "W.optional_player": "decides",
+    "W.unless_pay": "decides",
+    "T.unless_pay": "decides",
+    "T.optional": "decides",
+    "R.mode": "decides",
+    "E.optional": "decides",
+    "E.on_decline": "decides",
+    "carried-optional": "decides",
+    "W.target_chooser": "unplaced",
+    "W.repeat_for": "use fact",
+    "W.repeat_until": "use fact",
+    "W.starting_with": "not terms",
+    "W.instruction_join": "not terms",
+    "W.distribute": "not terms",
+    "W.has_else": "outcome",
+    "W.sibling_condition": "not terms",
+    "W.multi_target_min0": "excluded",
+    "W.optional_targeting": "excluded",
+    "E.up_to": "excluded",
+    "E.is:PayCost": "gives_up",
+    "E.is:FlipCoins": "outcome",
+    "E.is:RollDie": "outcome",
+    "E.is:Vote": "outcome",
+    "E.is:ChooseOneOf": "choice",
+    "E.is:Clash": "outcome",
+    "cost:": "gives_up",
+    "spellcost:": "gives_up",
+    "costword:": "gives_up",
+    "spend:": "gives_up",
+    "card:modal": "choice",
+    "card:cast_condition": "conditions",
+    "unread:": "conditions",
+}
+#: The trigger's own event fields (a result trigger is the event, not terms).
+_TRIGGER_EVENT = {
+    f"T.{name}"
+    for name, place in tm.TRIGGER_FIELDS.items()
+    if place.startswith("not terms")
+}
+_CONDITION_PREFIXES = (
+    "W.cond:",
+    "T.cond:",
+    "S.cond:",
+    "R.cond:",
+    "A.cond:",
+    "carried:",
+    "carried-else:",
+)
+
+
+def raw_feature_place(feature: str) -> str | None:
+    """Where one raw feature of the scout's census goes, or ``None``."""
+    for prefix in _CONDITION_PREFIXES:
+        if feature.startswith(prefix):
+            return _condition_place(feature[len(prefix) :])
+    if feature in _TRIGGER_EVENT:
+        return "not terms"
+    if feature.startswith("act:"):
+        rest = feature[len("act:") :]
+        if rest.startswith("Req("):
+            return _condition_place(rest)
+        if rest in tm.RESTRICTION_CONDITIONS:
+            return "conditions"
+        return "use fact"  # a timing or count limit (CR 602.5b)
+    if feature.startswith("E.is:"):
+        return _PREFIX_PLACES.get(feature)
+    for prefix, place in _PREFIX_PLACES.items():
+        if feature.startswith(prefix):
+            return place
+    return None
+
+
+def test_every_raw_gating_feature_has_a_place():
+    """Each raw feature the scout's census found on an instruction (1,006,
+    regenerated at this slice's base: ``terms_raw_features.json``) goes to a
+    record field, to ``unplaced``, or is a use fact, an excluded field or no
+    term, by the record's own tables: a new condition leaf, quantity or cost
+    kind fails here."""
+    features = json.loads((FIXTURES / "terms_raw_features.json").read_text())[
+        "features"
+    ]
+    assert len(features) > 900
+    homeless = [f for f in features if raw_feature_place(f) is None]
+    assert not homeless, f"raw features with no place: {homeless}"
+
+
+class _Hook:
+    """Ties each link to the node it was built from: the constructing frame's
+    node (the census hook, ``impact/terms-1/linkhook.py``)."""
+
+    KEYS = ("node", "token", "leaf", "effect", "sdef", "static", "definition")
+    STOP = frozenset({"death_links", "_tree_links", "_held_links"})
+    LINKS = (deaths.DeathLink, draws.DrawLink, mana.ManaLink, bodies.BodyLink)
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        for cls in self.LINKS:
+            monkeypatch.setattr(cls, "__init__", self._wrap(cls.__init__))
+
+    @staticmethod
+    def node(link: object) -> object:
+        return getattr(link, "__dict__", {}).get("_terms_node")
+
+    @staticmethod
+    def _tie(link: object, node: object) -> None:
+        object.__setattr__(link, "_terms_node", node)
+
+    def _wrap(self, orig):
+        hook = self
+
+        def __init__(link, *a, **k):  # noqa: N807
+            orig(link, *a, **k)
+            frame = sys._getframe(1)
+            depth = 0
+            while frame is not None and depth < 12:
+                depth += 1
+                if frame.f_code.co_filename.endswith("dataclasses.py"):
+                    src = frame.f_locals.get("obj")
+                    if src is not link and hook.node(src) is not None:
+                        hook._tie(link, hook.node(src))
+                        return
+                    frame = frame.f_back
+                    continue
+                if depth >= 2 and frame.f_code.co_name in hook.STOP:
+                    return
+                for key in hook.KEYS:
+                    value = frame.f_locals.get(key)
+                    if isinstance(value, TypedMirrorNode):
+                        hook._tie(link, value)
+                        return
+                cnode = frame.f_locals.get("cnode")
+                if isinstance(getattr(cnode, "node", None), TypedMirrorNode):
+                    hook._tie(link, cnode.node)
+                    return
+                frame = frame.f_back
+
+        return __init__
+
+
+def _keyword_key(tree, link) -> TermsKey | None:
+    ability = getattr(link, "ability", "") or ""
+    names = [getattr(link, "verb", "")]
+    if "|kw:" in ability:
+        names.insert(0, ability.split("|kw:")[-1])
+    if "|granted:" in ability:
+        names.insert(0, ability.split("|granted:")[-1])
+    if ability.endswith("|saga"):
+        names.insert(0, "Saga")
+    tt = tm.terms(tree)
+    for name in names:
+        for key in (tm.keyword_key(tree, name), tm.rule_key(tree, name)):
+            if key in tt:
+                return key
+    return None
+
+
+def test_every_link_and_wait_has_a_record(monkeypatch):
+    """Every link the four families make on the testkit's cards, and every
+    wait, has a record at its key: the node it was built from belongs to a
+    record (``TreeTerms.key_of``), or, a keyword's or a rule's link with no
+    node, the keyword's or the rule's record. The record covers every root the
+    link modules walk (granted definitions and triggers, tokens' and
+    emblems' abilities, delayed bodies)."""
+    hook = _Hook(monkeypatch)
+    missing: list[str] = []
+    links = waits = 0
+    for rec in snapshot_records():
+        card = test_card(rec["name"])
+        for tree in trees_for(card):
+            tt = tm.terms(tree)
+            made = [
+                *deaths.death_links(tree, leaves=True),
+                *draws._tree_links(tree),
+                *mana._held_links(tree),
+            ]
+            for link in made:
+                links += 1
+                node = hook.node(link)
+                key = tt.key_of(node) if node is not None else None
+                if key is None and node is None:
+                    key = _keyword_key(tree, link)
+                if key is None or key not in tt:
+                    missing.append(f"{tree.name}: {type(link).__name__} {link.verb}")
+            for unit in tree.units:
+                if deaths.unit_death_waits(tree, unit) or deaths.unit_leave_waits(
+                    tree, unit
+                ):
+                    waits += 1
+                    if TermsKey(tree.name, unit.origin, unit.index, ()) not in tt:
+                        missing.append(f"{tree.name}: wait of {unit.origin}")
+        for link in bodies.card_body_links.__wrapped__(card):
+            links += 1
+            node = hook.node(link)
+            if not any(t.key_of(node) for t in map(tm.terms, trees_for(card))):
+                missing.append(f"{card['name']}: BodyLink")
+    assert links > 5000
+    assert waits > 300
+    assert not missing, missing[:40]
+
+
+# ── positional, and read by nothing ──────────────────────────────────────────
+
+
+def test_records_are_keyed_by_position_not_identity():
+    """Two separate loads of a card (new node objects) give the same keys and
+    records: no key is an ``id()``."""
+    from mtg_utils._card_ir.trees import build_trees
+    from mtg_utils.testkit import test_phase_records
+
+    for name in ("Springbloom Druid", "Tyrant's Choice", "Godless Shrine"):
+        card = test_card(name)
+        again = build_trees(card["oracle_id"], test_phase_records(name))
+        first = trees_for(card)
+        assert [dict(tm.terms(t)) for t in first] == [dict(tm.terms(t)) for t in again]
+        assert [dict(tm.terms(t).payments) for t in first] == [
+            dict(tm.terms(t).payments) for t in again
+        ]
+        for tt in map(tm.terms, again):
+            for key in tt:
+                assert all(isinstance(p, (str, int)) for p in key.path)
+
+
+def test_nothing_reads_the_record():
+    """In this slice no lane, ``card_classify``, ``theme_presets``, ``roles``,
+    tuner or link module imports the record, directly or through another
+    module (the import closures, parsed, never imported)."""
+    from mtg_utils._import_closure import source_files
+
+    roots = (
+        "mtg_utils._analysis.signals",
+        "mtg_utils.theme_presets",
+        "mtg_utils.card_classify",
+        "mtg_utils._analysis.roles",
+        "mtg_utils._tuner",
+        "mtg_utils._analysis.links",
+        "mtg_utils._analysis.links.impact",
+        "mtg_utils._analysis.links.draw_impact",
+        "mtg_utils._analysis.links.mana_impact",
+        "mtg_utils._card_ir.trees",
+    )
+    closure = {p.name for p in source_files(*roots)}
+    assert "terms.py" not in closure
+
+
+# ── golden records ─────────────────────────────────────────────────────────────
+
+
+def K(origin: str, unit: int, path: tuple) -> TermsKey:  # noqa: N802
+    """A key of the card under test (its face is filled in by ``_faceless``)."""
+    return TermsKey("~", origin, unit, path)
+
+
+def _faceless(value: object) -> object:
+    """``value`` with every key's face written ``~``."""
+    if isinstance(value, TermsKey):
+        return value._replace(face="~")
+    if isinstance(value, tuple):
+        return tuple(_faceless(v) for v in value)
+    if isinstance(value, (Terms, After, Outcome)):
+        return dataclasses.replace(
+            value,
+            **{
+                f.name: _faceless(getattr(value, f.name))
+                for f in dataclasses.fields(value)
+                if isinstance(getattr(value, f.name), (TermsKey, tuple, After))
+            },
+        )
+    return value
+
+
+#: (card, the instruction's key, its whole record, the payments it refers
+#: to): each worked from the card's oracle text (``scryfall-lookup``) and the
+#: parse. Read each as a sentence of the card's text.
+GOLDEN = [
+    (
+        "Ziatora, the Incinerator",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="when_did",
+                waits_on="action",
+                what=("plain_creature",),
+                supply=("measured",),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="plain_creature",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Thomil, the Destroyer",
+        K("ability", 1, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 1, ()),
+            gives_up=(K("ability", 1, ("costs", 0, 0)),),
+            after=After(
+                on=K("ability", 1, ("effect",)),
+                relation="did",
+                waits_on="action",
+                what=("plain_creature",),
+                supply=("measured",),
+            ),
+        ),
+        {
+            K("ability", 1, ("costs", 0, 0)): Payment(
+                what="loyalty",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Loyalty",
+                pool="",
+            ),
+            K("ability", 1, ("effect",)): Payment(
+                what="plain_creature",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="",
+            ),
+        },
+    ),
+    (
+        "Springbloom Druid",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="action",
+                what=("land",),
+                supply=("measured",),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="land",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="lands",
+            )
+        },
+    ),
+    (
+        "Buzzard-Wasp Colony",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="action",
+                what=("named_sacrifice",),
+                supply=("unmeasured",),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="named_sacrifice",
+                when="resolution",
+                supply="unmeasured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Selfcraft Mechan",
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="when_did",
+                waits_on="action",
+                what=("named_sacrifice",),
+                supply=("unmeasured",),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="named_sacrifice",
+                when="resolution",
+                supply="unmeasured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Magmasaur",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did_not",
+                waits_on="action",
+                what=("own_counters",),
+                supply=("measured",),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "sub_ability")),
+                    kind="if_not",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=True,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="own_counters",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="RemoveCounter",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Petals of Insight",
+        K("ability", 0, ("sub_ability", "sub_ability", "else_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            after=After(
+                on=K("ability", 0, ("sub_ability", "effect")),
+                relation="otherwise_of",
+                waits_on="free_option",
+                what=(),
+                supply=(),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability", "sub_ability")),
+                    kind="otherwise",
+                    arm="rest",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=True,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Delayed Blast Fireball",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            conditions=(
+                Condition(
+                    asks="paid_or_cast",
+                    leaf="Instead(WasCast)",
+                    whose="yours",
+                    placed="clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="instead",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=True,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Plea for Power",
+        K("ability", 0, ("effect", "per_choice_effect", 1, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("effect",)),
+                    kind="vote",
+                    arm="1",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="each_player",
+                    tie_rule="arm",
+                    tie_arm="1",
+                    settled_by="vote",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Magister of Worth",
+        K("trigger", 0, ("execute", "effect", "per_choice_effect", 1, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "effect")),
+                    kind="vote",
+                    arm="1",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="each_player",
+                    tie_rule="arm",
+                    tie_arm="1",
+                    settled_by="vote",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Tell Me What You See",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did_not",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "sub_ability")),
+                    kind="if_not",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Blazing Salvo",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="target_controller",
+                    how="unless",
+                    arm="declined",
+                    carried=False,
+                    written="unless_instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Frontier Siege",
+        K("trigger", 1, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 1, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+            choice=(Choice(kind="mode_as_entered", chooser="you"),),
+        ),
+        {},
+    ),
+    (
+        "General Kudro of Drannith",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(
+                K("ability", 0, ("costs", 0, 0)),
+                K("ability", 0, ("costs", 0, 1)),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="mana",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Mana",
+                pool="",
+            ),
+            K("ability", 0, ("costs", 0, 1)): Payment(
+                what="named_sacrifice",
+                when="activation",
+                supply="unmeasured",
+                count=2,
+                surface="mandatory",
+                leaf="Sacrifice",
+                pool="",
+            ),
+        },
+    ),
+    (
+        "Aetherflux Conduit",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+            gives_up=(
+                K("ability", 0, ("costs", 0, 0)),
+                K("ability", 0, ("costs", 0, 1)),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="tap_self",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Tap",
+                pool="",
+            ),
+            K("ability", 0, ("costs", 0, 1)): Payment(
+                what="energy",
+                when="activation",
+                supply="unmeasured",
+                count=50,
+                surface="mandatory",
+                leaf="PayEnergy",
+                pool="",
+            ),
+        },
+    ),
+    (
+        "Conqueror's Pledge",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+            conditions=(
+                Condition(
+                    asks="paid_or_cast",
+                    leaf="AdditionalCostPaidInstead",
+                    whose="yours",
+                    placed="clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="instead",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=True,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="mana",
+                when="cast",
+                supply="measured",
+                count=None,
+                surface="optional",
+                leaf="Mana",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Georgiou, Terran Emperor",
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="QuantityCheck[LifeTotal]",
+                    whose="game",
+                    placed="clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Stillness in Motion",
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="QuantityCheck[ZoneCardCount]",
+                    whose="game",
+                    placed="carried",
+                    settled="open",
+                    read_by="as_written",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Plan the Heist",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="QuantityCheck[HandSize]",
+                    whose="game",
+                    placed="first_clause",
+                    settled="open",
+                    read_by="default",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Pillar Tombs of Aku",
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did_not",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "sub_ability")),
+                    kind="if_not",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Aerie Worshippers",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="payment",
+                what=("mana",),
+                supply=("measured",),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Angelic Purge",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="named_sacrifice",
+                when="cast",
+                supply="unmeasured",
+                count=1,
+                surface="mandatory",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Fling",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="plain_creature",
+                when="cast",
+                supply="measured",
+                count=1,
+                surface="mandatory",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Cavalier of Night",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="when_did",
+                waits_on="action",
+                what=("plain_creature",),
+                supply=("measured",),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="plain_creature",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="Sacrifice",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Abomination of Gudul",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Arch of Orazca",
+        K("ability", 1, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 1, ()),
+            gives_up=(
+                K("ability", 1, ("costs", 0, 0)),
+                K("ability", 1, ("costs", 0, 1)),
+            ),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="HasCityBlessing",
+                    whose="game",
+                    placed="restriction",
+                    settled="open",
+                    read_by="neither",
+                ),
+            ),
+        ),
+        {
+            K("ability", 1, ("costs", 0, 0)): Payment(
+                what="mana",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Mana",
+                pool="",
+            ),
+            K("ability", 1, ("costs", 0, 1)): Payment(
+                what="tap_self",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Tap",
+                pool="",
+            ),
+        },
+    ),
+    (
+        "Cabal Ritual",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="Instead(QuantityCheck[GraveyardSize])",
+                    whose="game",
+                    placed="clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="instead",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Domri Rade",
+        K("ability", 0, ("sub_ability", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=True, written="carried"
+                ),
+            ),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+            conditions=(
+                Condition(
+                    asks="random_or_revealed",
+                    leaf="RevealedHasCardType",
+                    whose="game",
+                    placed="carried",
+                    settled="open",
+                    read_by="as_written",
+                ),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="loyalty",
+                when="activation",
+                supply="measured",
+                count=1,
+                surface="mandatory",
+                leaf="Loyalty",
+                pool="",
+            )
+        },
+    ),
+    (
+        "The First Eruption",
+        K("trigger", 2, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 2, ()),
+            after=After(
+                on=K("trigger", 2, ("execute", "effect")),
+                relation="did",
+                waits_on="mandatory",
+                what=("land",),
+                supply=("measured",),
+            ),
+        ),
+        {
+            K("trigger", 2, ("execute", "effect")): Payment(
+                what="land",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="mandatory",
+                leaf="Sacrifice",
+                pool="lands",
+            )
+        },
+    ),
+    (
+        "Back for More",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            after=After(
+                on=K("ability", 0, ("effect",)),
+                relation="when_did",
+                waits_on="mandatory",
+                what=(),
+                supply=(),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Rhystic Study",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+                Decider(
+                    who="triggering_player",
+                    how="unless",
+                    arm="declined",
+                    carried=False,
+                    written="unless_trigger",
+                ),
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Smothering Tithe",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did_not",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "sub_ability")),
+                    kind="if_not",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Argothian Wurm",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Browbeat",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            after=After(
+                on=K("ability", 0, ("effect",)),
+                relation="did_not",
+                waits_on="another_option",
+                what=(),
+                supply=(),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="if_not",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Creepy Doll",
+        K("trigger", 0, ("execute", "effect", "win_effect", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "effect")),
+                    kind="flip",
+                    arm="win_effect",
+                    arms=2,
+                    share=0.5,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="chance",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Fiery Gambit",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            outcome=(
+                Outcome(
+                    group=None,
+                    kind="won",
+                    arm="won",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="chance",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Journey to the Lost City",
+        K(
+            "trigger",
+            0,
+            ("execute", "sub_ability", "effect", "results", 1, "effect", "effect"),
+        ),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute", "sub_ability", "effect")),
+                    kind="die",
+                    arm="1",
+                    arms=3,
+                    share=0.5,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="chance",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Tyrant's Choice",
+        K("ability", 0, ("effect", "per_choice_effect", 0, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("effect",)),
+                    kind="vote",
+                    arm="0",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="each_player",
+                    tie_rule="arm",
+                    tie_arm="1",
+                    settled_by="vote",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Outlaws' Merriment",
+        K("trigger", 0, ("execute", "mode_abilities", 2, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("trigger", 0, ("execute",)),
+                    kind="random",
+                    arm="2",
+                    arms=3,
+                    share=0.3333333333333333,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="chance",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Abundance",
+        K("replacement", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("replacement", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="replacement",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Godless Shrine",
+        K("replacement", 0, ("mode", "decline", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("replacement", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="declined",
+                    carried=False,
+                    written="replacement",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Mystic Remora",
+        K("trigger", 1, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 1, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="unless",
+                    arm="declined",
+                    carried=False,
+                    written="unless_instruction",
+                ),
+            ),
+            gives_up=(
+                K("trigger", 1, ("execute", "sub_ability", "unless_pay", "cost")),
+            ),
+            conditions=(
+                Condition(
+                    asks="zone_fact",
+                    leaf="SourceInZone",
+                    whose="game",
+                    placed="intervening",
+                    settled="always",
+                    read_by="both",
+                ),
+            ),
+        ),
+        {
+            K("trigger", 1, ("execute", "sub_ability", "unless_pay", "cost")): Payment(
+                what="mana",
+                when="resolution",
+                supply="unmeasured",
+                count=None,
+                surface="optional",
+                leaf="PerCounter",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Fade from History",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_board",
+                    leaf="ControlsCount",
+                    whose="game",
+                    placed="scope",
+                    settled="open",
+                    read_by="as_written",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Oath of Lieges",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="triggering_player",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Rakshasa Gravecaller",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="keyword"
+                ),
+            ),
+            gives_up=(K("keyword", -1, ("Exploit", "payment")),),
+        ),
+        {
+            K("keyword", -1, ("Exploit", "payment")): Payment(
+                what="plain_creature",
+                when="resolution",
+                supply="measured",
+                count=None,
+                surface="optional",
+                leaf="Exploit",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Fact or Fiction",
+        K("ability", 0, ("effect", "unchosen_pile_effect", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="another",
+                    how="splits_pile",
+                    arm="declined",
+                    carried=False,
+                    written="pile",
+                ),
+            ),
+            choice=(Choice(kind="pile", chooser="you"),),
+        ),
+        {},
+    ),
+    (
+        "Champions of the Perfect",
+        K("card", 0, ()),
+        Terms(role="card", ability=None, gives_up=(K("ability", 0, ("costs", 0, 0)),)),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="reveal_behold",
+                when="cast",
+                supply="unmeasured",
+                count=1,
+                surface="mandatory",
+                leaf="Behold",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Mana Vault",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+            after=After(
+                on=K("trigger", 0, ("execute", "effect")),
+                relation="did",
+                waits_on="payment",
+                what=("mana",),
+                supply=("measured",),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Spirit Water Revival",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="instead",
+                    arm="rest",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=True,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Spirit Water Revival",
+        K("ability", 0, ("sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+            conditions=(
+                Condition(
+                    asks="paid_or_cast",
+                    leaf="AdditionalCostPaidInstead",
+                    whose="yours",
+                    placed="clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("sub_ability",)),
+                    kind="instead",
+                    arm="taken",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=True,
+                    held=None,
+                    voters="",
+                    tie_rule="",
+                    tie_arm=None,
+                    settled_by="condition",
+                ),
+            ),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="other",
+                when="cast",
+                supply="unmeasured",
+                count=None,
+                surface="optional",
+                leaf="Waterbend",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Abrade",
+        K("ability", 1, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 1, ()),
+            choice=(Choice(kind="spell_mode", chooser="you"),),
+        ),
+        {},
+    ),
+    (
+        "Abiding Grace",
+        K("trigger", 0, ("execute", "mode_abilities", 1, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            choice=(Choice(kind="trigger_mode", chooser="you"),),
+        ),
+        {},
+    ),
+    (
+        "Accomplished Automaton",
+        K("trigger", 0, ("execute", "effect", "branches", 1, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            choice=(Choice(kind="or_branch", chooser="you"),),
+        ),
+        {},
+    ),
+    (
+        "Damocles Base, Sword of Kang",
+        K("trigger", 0, ("execute", "effect", "branches", 1, "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            choice=(Choice(kind="or_branch", chooser="another"),),
+        ),
+        {},
+    ),
+    (
+        "Khorvath's Fury",
+        K("ability", 0, ("effect", "per_choice_effect", 1, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            outcome=(
+                Outcome(
+                    group=K("ability", 0, ("effect",)),
+                    kind="labels",
+                    arm="1",
+                    arms=2,
+                    share=None,
+                    times=1,
+                    own=False,
+                    held=None,
+                    voters="controller",
+                    tie_rule="none",
+                    tie_arm=None,
+                    settled_by="decider",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Bladeback Sliver",
+        K("static", 0, ("modifications", 0, "definition", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("static", 0, ("modifications", 0, "definition")),
+            gives_up=(K("static", 0, ("modifications", 0, "definition", "cost", 0)),),
+            conditions=(
+                Condition(
+                    asks="your_resources",
+                    leaf="QuantityComparison[HandSize]",
+                    whose="game",
+                    placed="granting",
+                    settled="open",
+                    read_by="neither",
+                ),
+            ),
+        ),
+        {
+            K("static", 0, ("modifications", 0, "definition", "cost", 0)): Payment(
+                what="tap_self",
+                when="activation",
+                supply="measured",
+                count=None,
+                surface="mandatory",
+                leaf="Tap",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Antagonism",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            conditions=(
+                Condition(
+                    asks="unread",
+                    leaf="a condition",
+                    whose="game",
+                    placed="unread",
+                    settled="open",
+                    read_by="neither",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Agna Qel'a",
+        K("replacement", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("replacement", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_board",
+                    leaf="UnlessControlsMatching",
+                    whose="game",
+                    placed="replacement",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Port Town",
+        K("replacement", 0, ("execute", "effect", "on_decline", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("replacement", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="declined",
+                    carried=False,
+                    written="on_decline",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Agitator Ant",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="each_player",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Aboroth",
+        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="unless",
+                    arm="declined",
+                    carried=False,
+                    written="unless_instruction",
+                ),
+            ),
+            gives_up=(
+                K("trigger", 0, ("execute", "sub_ability", "unless_pay", "cost")),
+            ),
+            conditions=(
+                Condition(
+                    asks="zone_fact",
+                    leaf="SourceInZone",
+                    whose="game",
+                    placed="intervening",
+                    settled="always",
+                    read_by="both",
+                ),
+            ),
+        ),
+        {
+            K("trigger", 0, ("execute", "sub_ability", "unless_pay", "cost")): Payment(
+                what="effect_cost",
+                when="resolution",
+                supply="unmeasured",
+                count=None,
+                surface="optional",
+                leaf="PerCounter",
+                pool="",
+            )
+        },
+    ),
+    (
+        "Changeling Hero",
+        K("trigger", 0, ("execute", "effect", "branches", 0, "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            conditions=(
+                Condition(
+                    asks="your_board",
+                    leaf="QuantityCheck[ObjectCount]",
+                    whose="game",
+                    placed="first_clause",
+                    settled="open",
+                    read_by="both",
+                ),
+            ),
+            choice=(Choice(kind="or_branch", chooser="you"),),
+            unplaced=("an arm the shared effect walk prunes (branches)",),
+        ),
+        {},
+    ),
+    (
+        "Oath of Lieges",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            unplaced=(
+                "another player chooses the target (no field until a number reads it)",
+            ),
+        ),
+        {},
+    ),
+    (
+        "Port Town",
+        K("replacement", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("replacement", 0, ()),
+            decides=(
+                Decider(
+                    who="you",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    (
+        "Argothian Wurm",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="any_player",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="offered",
+                ),
+            ),
+        ),
+        {},
+    ),
+]
+
+
+@pytest.mark.parametrize(("name", "key", "terms", "payments"), GOLDEN)
+def test_golden_record(name, key, terms, payments):
+    tree = trees_for(test_card(name))[0]
+    tt = tm.terms(tree)
+    actual = tt[key._replace(face=tree.name)]
+    assert _faceless(actual) == terms
+    referred = [*actual.gives_up]
+    if actual.after is not None and actual.after.on in tt.payments:
+        referred.append(actual.after.on)
+    assert {_faceless(k): tt.payments[k] for k in referred} == payments
+
+
+def test_the_golden_records_cover_every_field_and_shape():
+    """Between them the golden records hold every field of the record and
+    every shape family of the design's §1.1 (an option, a done clause, a
+    condition by placement, an exclusive outcome by kind, a free choice by
+    kind, an unless, a cost by where it is written)."""
+    seen: set[str] = set()
+    for _name, _key, terms, payments in GOLDEN:
+        for d in terms.decides:
+            seen |= {
+                f"who:{d.who}",
+                f"how:{d.how}",
+                f"arm:{d.arm}",
+                f"written:{d.written}",
+            }
+        for c in terms.conditions:
+            seen |= {
+                f"placed:{c.placed}",
+                f"settled:{c.settled}",
+                f"read_by:{c.read_by}",
+            }
+        if terms.after is not None:
+            seen |= {
+                f"relation:{terms.after.relation}",
+                f"waits:{terms.after.waits_on}",
+            }
+        for o in terms.outcome:
+            seen.add(f"outcome:{o.kind}")
+        for c in terms.choice:
+            seen.add(f"choice:{c.kind}")
+        for p in payments.values():
+            seen |= {f"when:{p.when}", f"surface:{p.surface}", f"supply:{p.supply}"}
+        if terms.unplaced:
+            seen.add("unplaced")
+        seen.add(f"role:{terms.role}")
+    wanted = {
+        *(f"how:{h}" for h in ("may", "unless", "splits_pile")),
+        *(f"arm:{a}" for a in ("taken", "declined")),
+        *(
+            f"written:{w}"
+            for w in (
+                "instruction",
+                "trigger",
+                "carried",
+                "replacement",
+                "offered",
+                "unless_instruction",
+                "unless_trigger",
+                "on_decline",
+                "pile",
+                "keyword",
+            )
+        ),
+        *(
+            f"placed:{p}"
+            for p in (
+                "clause",
+                "carried",
+                "first_clause",
+                "intervening",
+                "replacement",
+                "restriction",
+                "scope",
+                "unread",
+                "granting",
+            )
+        ),
+        *(f"settled:{s}" for s in ("always", "open")),
+        *(f"read_by:{r}" for r in ("both", "as_written", "default", "neither")),
+        *(f"relation:{r}" for r in ("did", "did_not", "when_did", "otherwise_of")),
+        *(
+            f"waits:{w}"
+            for w in ("free_option", "payment", "action", "mandatory", "another_option")
+        ),
+        *(
+            f"outcome:{k}"
+            for k in (
+                "die",
+                "flip",
+                "vote",
+                "labels",
+                "random",
+                "instead",
+                "otherwise",
+                "if_not",
+                "won",
+            )
+        ),
+        *(
+            f"choice:{c}"
+            for c in (
+                "spell_mode",
+                "trigger_mode",
+                "or_branch",
+                "mode_as_entered",
+                "pile",
+            )
+        ),
+        *(f"when:{w}" for w in ("activation", "cast", "resolution")),
+        *(f"surface:{s}" for s in ("mandatory", "optional")),
+        *(f"supply:{s}" for s in ("measured", "unmeasured")),
+        "unplaced",
+        "role:card",
+        "role:instruction",
+    }
+    assert wanted <= seen, sorted(wanted - seen)
+
+
+#: The cards of the golden records: the brief's list, one for each twin of the
+#: design's §2, and one for each shape family of its §1.1.
+GOLDEN_CARDS = (
+    "Ziatora, the Incinerator",
+    "Thomil, the Destroyer",
+    "Springbloom Druid",
+    "Buzzard-Wasp Colony",
+    "Selfcraft Mechan",
+    "Magmasaur",
+    "Petals of Insight",
+    "Delayed Blast Fireball",
+    "Plea for Power",
+    "Magister of Worth",
+    "Tell Me What You See",
+    "Blazing Salvo",
+    "Frontier Siege",
+    "General Kudro of Drannith",
+    "Aetherflux Conduit",
+    "Conqueror's Pledge",
+    "Georgiou, Terran Emperor",
+    "Stillness in Motion",
+    "Plan the Heist",
+    "Pillar Tombs of Aku",
+    "Aerie Worshippers",
+    "Angelic Purge",
+    "Fling",
+    "Cavalier of Night",
+    "Abomination of Gudul",
+    "Arch of Orazca",
+    "Cabal Ritual",
+    "Domri Rade",
+    "The First Eruption",
+    "Back for More",
+    "Rhystic Study",
+    "Smothering Tithe",
+    "Argothian Wurm",
+    "Browbeat",
+    "Creepy Doll",
+    "Fiery Gambit",
+    "Journey to the Lost City",
+    "Tyrant's Choice",
+    "Outlaws' Merriment",
+    "Abundance",
+    "Godless Shrine",
+    "Mystic Remora",
+    "Fade from History",
+    "Oath of Lieges",
+    "Rakshasa Gravecaller",
+    "Fact or Fiction",
+    "Champions of the Perfect",
+    "Mana Vault",
+    "Spirit Water Revival",
+)
+
+
+def test_golden_cards_are_in_the_snapshot():
+    for name in (
+        "Ziatora, the Incinerator",
+        "Thomil, the Destroyer",
+        "Springbloom Druid",
+        "Buzzard-Wasp Colony",
+        "Selfcraft Mechan",
+        "Magmasaur",
+        "Petals of Insight",
+        "Delayed Blast Fireball",
+        "Plea for Power",
+        "Magister of Worth",
+        "Tell Me What You See",
+        "Blazing Salvo",
+        "Frontier Siege",
+        "General Kudro of Drannith",
+        "Aetherflux Conduit",
+        "Conqueror's Pledge",
+        "Georgiou, Terran Emperor",
+        "Stillness in Motion",
+        "Plan the Heist",
+        "Pillar Tombs of Aku",
+        "Aerie Worshippers",
+        "Angelic Purge",
+        "Fling",
+        "Cavalier of Night",
+        "Abomination of Gudul",
+        "Arch of Orazca",
+        "Cabal Ritual",
+        "Domri Rade",
+        "The First Eruption",
+        "Back for More",
+        "Rhystic Study",
+        "Smothering Tithe",
+        "Argothian Wurm",
+        "Browbeat",
+        "Creepy Doll",
+        "Fiery Gambit",
+        "Journey to the Lost City",
+        "Tyrant's Choice",
+        "Outlaws' Merriment",
+        "Abundance",
+        "Godless Shrine",
+        "Mystic Remora",
+        "Fade from History",
+        "Oath of Lieges",
+        "Rakshasa Gravecaller",
+        "Fact or Fiction",
+        "Champions of the Perfect",
+        "Mana Vault",
+        "Spirit Water Revival",
+    ):
+        assert trees_for(test_card(name))

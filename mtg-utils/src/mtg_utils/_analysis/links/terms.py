@@ -32,7 +32,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import deaths
 from mtg_utils._card_ir.crosswalk import reads as r
@@ -123,7 +123,6 @@ Placed = Literal[
     "replacement",
     "restriction",
     "scope",
-    "sibling",
     "cast_restriction",
     "alt_cost",
     "modal",
@@ -665,6 +664,10 @@ QUANTITY_GROUPS: Mapping[str, str] = {
     ),
 }
 
+#: A quantity that combines others (``lhs: Sum`` / ``Difference``): it asks
+#: what its parts count.
+QUANTITY_COMBINATORS: frozenset[str] = frozenset({"Sum", "Difference"})
+
 #: The activation restrictions that are a condition on the game or the card
 #: (CR 602.5: "Activate only if"), each read as a :class:`Condition` placed
 #: ``restriction``; the rest are timing and count limits, a use fact.
@@ -698,7 +701,7 @@ COST_WHAT: Mapping[str, What] = {
     "PayEnergy": "energy",
     "PaySpeed": "other",
     "RemoveCounter": "other_counters",
-    "PerCounter": "own_counters",
+    "PerCounter": "other",
     "ReturnToHand": "return",
     "Exile": "exile_other",
     "ExileWithAggregate": "exile_other",
@@ -717,6 +720,11 @@ COST_WHAT: Mapping[str, What] = {
     "UnattachFrom": "other",
 }
 
+#: The cost combinators ``reads.iter_cost_leaves`` opens into their leaves: a
+#: ``Composite`` (each paid), a ``OneOf`` (one paid: its leaves' surface
+#: ``one_of``).
+COST_COMBINATORS: frozenset[str] = frozenset({"Composite", "OneOf"})
+
 #: Cost leaf kinds the record cannot say what they give up.
 UNPLACED_COSTS: Mapping[str, str] = {
     "Unimplemented": "a cost phase could not parse",
@@ -728,10 +736,10 @@ UNPLACED_COSTS: Mapping[str, str] = {
 #: ("" when the rule gives up nothing). Each row quotes its rule.
 KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] = {
     # 702.110a: "When this creature enters, you may sacrifice a creature."
-    "Exploit": ("CR 702.110a", "may", "named_sacrifice", "resolution", "optional"),
+    "Exploit": ("CR 702.110a", "may", "plain_creature", "resolution", "optional"),
     # 702.82a: "As this object enters, you may sacrifice any number of
     # creatures."
-    "Devour": ("CR 702.82a", "may", "named_sacrifice", "resolution", "optional"),
+    "Devour": ("CR 702.82a", "may", "plain_creature", "resolution", "optional"),
     # 702.153a: "As an additional cost to cast this spell, you may sacrifice a
     # creature with power N or greater."
     "Casualty": ("CR 702.153a", "may", "named_sacrifice", "cast", "optional"),
@@ -740,7 +748,7 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
     "Bargain": ("CR 702.166a", "may", "named_sacrifice", "cast", "optional"),
     # 702.119a: "You may cast this spell by paying [cost] and sacrificing a
     # creature rather than paying its mana cost."
-    "Emerge": ("CR 702.119a", "may", "named_sacrifice", "cast", "alternative"),
+    "Emerge": ("CR 702.119a", "may", "plain_creature", "cast", "alternative"),
     # 702.48a: "As an additional cost to cast this spell, you may sacrifice a
     # [quality] permanent."
     "Offering": ("CR 702.48a", "may", "named_sacrifice", "cast", "optional"),
@@ -768,7 +776,7 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
 #: instructions the action buys: exploit (CR 702.110a, "you may sacrifice a
 #: creature") and exert (CR 701.43a: "you choose to have it not untap").
 KEYWORD_ACTION_EVENTS: Mapping[str, tuple[str, What]] = {
-    "exploited": ("Exploit", "named_sacrifice"),
+    "exploited": ("Exploit", "plain_creature"),
     "exerted": ("Exert", "exert"),
 }
 
@@ -779,7 +787,10 @@ KEYWORD_ACTION_EVENTS: Mapping[str, tuple[str, What]] = {
 #: design check dropped until a number reads it, change 6).
 WRAPPER_FIELDS: Mapping[str, str] = {
     "condition": "conditions",
-    "sibling_condition": "conditions",
+    "sibling_condition": (
+        "not terms: a mark that the clause's condition is its sibling's"
+        " (ReplicatedOrBranch); the condition itself is read"
+    ),
     "activation_restrictions": "conditions",
     "cost": "gives_up",
     "unless_pay": "decides",
@@ -900,6 +911,8 @@ REPLACEMENT_FIELDS: Mapping[str, str] = {
             "active_zones",
             "additional_token_spec",
             "combat_scope",
+            "consume_on_apply",
+            "token_owner_redirect",
             "counter_match",
             "counter_replacement_subject",
             "damage_modification",
@@ -1125,11 +1138,22 @@ def condition_leaves(cond: object) -> Iterator[object]:
 
 def leaf_group(leaf: object) -> str | None:
     """What one condition leaf asks (:data:`CONDITION_GROUPS`,
-    :data:`QUANTITY_GROUPS`), ``None`` for a leaf no table names."""
+    :data:`QUANTITY_GROUPS`), ``None`` for a leaf no table names. A quantity
+    that sums or subtracts others asks what they count."""
     tag = tag_of(leaf) or ""
-    if tag in ("QuantityComparison", "QuantityCheck"):
-        return QUANTITY_GROUPS.get(_quantity_tag(leaf))
-    return CONDITION_GROUPS.get(tag)
+    if tag not in ("QuantityComparison", "QuantityCheck"):
+        return CONDITION_GROUPS.get(tag)
+    qty = _quantity_tag(leaf)
+    if qty not in QUANTITY_COMBINATORS:
+        return QUANTITY_GROUPS.get(qty)
+    parts = {
+        QUANTITY_GROUPS.get(tag_of(getattr(ref, "qty", None)) or "")
+        for ref in r.iter_typed_nodes(leaf)
+        if tag_of(ref) == "Ref"
+    }
+    if not parts or None in parts:
+        return None
+    return parts.pop() if len(parts) == 1 else "mixed"
 
 
 def _asks(cond: object) -> tuple[str | None, list[str]]:
@@ -1203,6 +1227,9 @@ def _what(leaf: object) -> What | None:
     tag = tag_of(leaf) or ""
     if tag not in COST_WHAT:
         return None
+    if tag == "PerCounter":
+        # "{1} for each age counter" (cumulative upkeep): what its base gives up
+        return _what(getattr(leaf, "base", None)) or COST_WHAT[tag]
     target = getattr(leaf, "target", None)
     named = target if target is not None else getattr(leaf, "filter", None)
     if tag == "Tap":
@@ -1234,6 +1261,14 @@ def _what(leaf: object) -> What | None:
             else ("other_counters")
         )
     return COST_WHAT[tag]
+
+
+def _keyword_supply(what: str) -> Supply:
+    """The standing of a keyword's payment, which has no cost leaf to ask:
+    the count-once whitelist prices a sacrifice of plain creatures (capped by
+    the creatures you have, ``deaths._cost_blockers``' plain-creature row) and
+    no other keyword payment."""
+    return "measured" if what == "plain_creature" else "unmeasured"
 
 
 def _count(leaf: object) -> int | None:
@@ -1320,7 +1355,9 @@ _FIELDS: dict[type, tuple[str, ...]] = {}
 def _fields(cls: type) -> tuple[str, ...]:
     names = _FIELDS.get(cls)
     if names is None:
-        names = _FIELDS[cls] = tuple(f.name for f in dataclasses.fields(cls))  # type: ignore[arg-type]
+        names = _FIELDS[cls] = tuple(
+            f.name for f in dataclasses.fields(cast("Any", cls))
+        )
     return names
 
 
@@ -1329,7 +1366,8 @@ def _casts_by_you(trigger: object) -> bool:
     reading, ``core.walk_effect_chain``)."""
     return (
         getattr(trigger, "mode", None) == "SpellCast"
-        and r.trigger_caster_scope(trigger) == "you"  # type: ignore[arg-type]
+        and isinstance(trigger, TypedMirrorNode)
+        and r.trigger_caster_scope(trigger) == "you"
     )
 
 
@@ -1704,18 +1742,22 @@ class _Builder:
                         unplaced.append(reason)
         event = unit.trigger_event if unit is not None else None
         if is_trigger and event is None:
-            event = r.trigger_def_event(root)  # type: ignore[arg-type]
+            event = (
+                r.trigger_def_event(root) if isinstance(root, TypedMirrorNode) else None
+            )
         if (
             is_trigger
             and event in KEYWORD_ACTION_EVENTS
             and tag_of(getattr(root, "valid_source", None)) in ("SelfRef", None)
         ):
-            keyword, what = KEYWORD_ACTION_EVENTS[event]
+            keyword, what = KEYWORD_ACTION_EVENTS[str(event)]
             decides.append(_dec("you", "may", "taken", "keyword"))
             pkey = TermsKey(ctx.key.face, "keyword", -1, (keyword, "payment"))
             self.payments.setdefault(
                 pkey,
-                Payment(what, "resolution", "unmeasured", None, "optional", keyword),
+                Payment(
+                    what, "resolution", _keyword_supply(what), None, "optional", keyword
+                ),
             )
             gives.append(pkey)
         cond = getattr(root, "condition", MISSING)
@@ -1804,7 +1846,10 @@ class _Builder:
         gives_up: list[TermsKey] = [
             k
             for k in held.payments
-            if not ("replacement" in declined and k.path[-3:-1] == ("mode", "cost"))
+            if not (
+                "replacement" in declined
+                and k.path[: len(ctx.key.path) + 2] == (*ctx.key.path, "mode", "cost")
+            )
         ]
         unplaced: list[str] = [ctx.pruned] if ctx.pruned else []
         choice: list[Choice] = [*held.choices]
@@ -1818,8 +1863,12 @@ class _Builder:
         chain = r.gating_wrappers(root, node)
         done = self._done_wrapper(wrapper, chain)
         # who decides
-        if getattr(node, "optional", None) is True:
-            # an effect's own "you may" (phase's effect-level ``optional``)
+        if getattr(node, "optional", None) is True or isinstance(
+            getattr(node, "on_decline", None), TypedMirrorNode
+        ):
+            # an effect's own "you may" (phase's effect-level ``optional``, or
+            # an option whose decline has an arm: "you may reveal … If you
+            # don't" — Port Town)
             decides.append(_dec("you", "may", "taken", "instruction"))
         if wrapper is not None:
             if getattr(wrapper, "optional", None) is True or isinstance(
@@ -1922,7 +1971,24 @@ class _Builder:
             else None
         )
         who: Who = "you" if scope in r.YOUR_ACTORS else _SCOPED.get(scope, "another")
+        if who == "you":
+            who = self._actor(effect)
         return _dec(who, "may", "taken", "instruction")
+
+    @staticmethod
+    def _actor(effect: object) -> Who:
+        """Who performs an option the wrapper names no actor for: a payment's
+        payer ("that player may pay {2}" — Smothering Tithe), a sacrifice's
+        player, the controller of what it sacrifices (CR 701.21a: "that player
+        may sacrifice a creature of their choice" — Pillar Tombs of Aku)."""
+        tag = tag_of(effect)
+        if tag == "PayCost":
+            return PLAYERS.get(tag_of(getattr(effect, "payer", None)) or "", "you")
+        if tag == "Sacrifice":
+            controller = r.filter_controller(getattr(effect, "target", None))
+            if controller not in (None, "You"):
+                return PLAYERS.get(str(controller), "another")
+        return "you"
 
     def _carried(
         self, ctx: _Ctx, wrapper: object, chain: r.GatingChain
@@ -2088,6 +2154,8 @@ class _Builder:
                     choices.append(Choice("mode_as_entered", "you"))
                 if _won(cond):
                     won.append(cond)
+            if placed not in ("clause", "carried", "otherwise_of"):
+                continue  # a scope reaches only its own sentence
             scope = r._scope_condition(holder)  # noqa: SLF001
             if scope is not None:
                 settled: Settled = (
@@ -2103,13 +2171,6 @@ class _Builder:
                         "as_written" if id(scope) in written else "neither",
                     )
                 )
-            sibling = getattr(holder, "sibling_condition", MISSING)
-            if r._present(sibling):  # noqa: SLF001
-                got, more = self._condition(
-                    root, holder, sibling, "sibling", "neither", subject=node
-                )
-                out.extend(got)
-                unplaced.extend(more)
         return out, unplaced, choices, won
 
     def _condition(
@@ -2163,7 +2224,14 @@ class _Builder:
                 )
             whose: Whose = "yours" if r.condition_owned(root, effect, part) else "game"
             out.append(
-                Condition(asks, condition_leaf(part), whose, placed, settled, read_by)  # type: ignore[arg-type]
+                Condition(
+                    cast("Asks", asks),
+                    condition_leaf(part),
+                    whose,
+                    placed,
+                    settled,
+                    read_by,
+                )
             )
         return out, unplaced
 
@@ -2258,7 +2326,7 @@ class _Builder:
                     tie_arm = str(index) if isinstance(index, int) else None
             yield Outcome(
                 self.index.get(id(arm.group)),
-                arm.kind,  # type: ignore[arg-type]
+                cast("OutcomeKind", arm.kind),
                 arm.arm,
                 arm.arms,
                 arm.share,
@@ -2353,13 +2421,13 @@ class _Builder:
                 if asks is not None:
                     conditions.append(
                         Condition(
-                            asks,
+                            cast("Asks", asks),
                             condition_leaf(cond),
                             "game",
                             placed,
                             "open",
                             "neither",
-                        )  # type: ignore[arg-type]
+                        )
                     )
         self.records[card_key(tree)] = Terms(
             role="card",
@@ -2397,13 +2465,14 @@ class _Builder:
             if what:
                 pkey = TermsKey(tree.name, "keyword", -1, (keyword, "payment"))
                 self.payments.setdefault(
-                    pkey, Payment(what, when, "unmeasured", None, surface, keyword)
+                    pkey,
+                    Payment(what, when, _keyword_supply(what), None, surface, keyword),
                 )
                 gives_up = (pkey,)
             decides: tuple[Decider, ...] = ()
             if how:
                 arm: DecidedArm = "declined" if how == "unless" else "taken"
-                decides = (_dec("you", how, arm, "keyword"),)  # type: ignore[arg-type]
+                decides = (_dec("you", cast("How", how), arm, "keyword"),)
             self.records[keyword_key(tree, keyword)] = Terms(
                 role="keyword", ability=None, decides=decides, gives_up=gives_up
             )
