@@ -252,11 +252,11 @@ phase-rs issue.
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
   `review-slice-2c/ozai.py`); Ozai is the one card.
   *What the one-off timing slice's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-one-off-timing.md`;
-  none blocks; each older than the slice or outside it): (Q1) the mana number gives an
-  OPTIONAL activation a negative worth late in the game (`mana_impact._each_use`: Oashra
-  Cultivator's tapped basic less its {2}{G} is worth 2.884 mana on turn 3 and -0.331 on turn
-  7), which a player would simply not make; floored at 0 a use, Oashra's number would have
-  FALLEN with the slice (1.0953 to 1.0916) where it rose (0.8756 to 0.9656). (Q2) the turn an
+  none blocks; each older than the slice or outside it): (Q1, done: ADR-0070's amendment
+  "what a use is worth, four leftovers") an activation or optional trigger is worth no less
+  than nothing a use; left, a mandatory token maker whose token's own activation loses mana
+  late keeps its sign (a Lander: Galactic Wayfarer 1.7129 against 1.7379 floored on limited,
+  19 cards, each within 0.06). (Q2) the turn an
   ability's mana is there (`once_after`'s `ready`) is "N mana on turn N", the stated rule of
   2026-11-29, not the board's measured mana: measured, limited reaches eight mana only on turn
   11, where Shore Keeper and Fire Shrine Keeper would read 0.0901 uses for 0.2842; the right

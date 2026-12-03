@@ -3872,6 +3872,43 @@ slice changed is called outside `_analysis/links/`; they reach `roles`, `need_re
 (`standing-checks-1a67c12a.txt`); the draw check's rank agreement is 0.469 before and 0.470 after,
 its median 0.909 and 0.908.
 
+## Amendment, 2026-12-03: what a use is worth, four leftovers
+
+Four small causes the last three reviews left (`drafts/review-one-off-timing.md` Q1 and Q3,
+`drafts/review-slice-sickness.md` F5, `drafts/review-slice-2c.md` finding 7), one commit each,
+none a ruling: each follows from the rules, the card's text or a standing ruling. Scripts and
+outputs: `~/mtg/tuner-work/cause-graph/impact/slice-worth-leftovers/` (`pool.py` and
+`compare.py`: every Commander-legal card on the three boards against the commit before, each
+mover checked against its cause's structural tag; `handwork.py`: the tests' hand values from the
+inputs alone).
+
+**An optional activation is never worth less than nothing.** The mana number nets what a use
+spends against what it makes over the turns left (`mana_impact._each_use`), so a late use of
+Oashra Cultivator ("{2}{G}, {T}, Sacrifice this creature: Search your library for a basic land
+card, put it onto the battlefield tapped") was worth 2.884 mana on turn 3 and -0.331 on turn 7.
+Activating is its controller's choice (CR 117.1b: "A player may activate an activated ability
+any time they have priority"), as is an optional trigger's (CR 603.5: "The choice is made when
+the ability resolves"), and the standing ruling reads a free choice at the outcome best for the
+thing counted: a player does not make a use that loses mana. So a use its controller chooses (an
+activated or loyalty ability, a granted one, or a trigger they may decline: the new link fact
+`ManaLink.optional`, an optional trigger or an optional instruction of theirs at or before the
+mana instruction, "you may sacrifice another creature. If you do, add …" — Fire Lord Ozai) is
+worth at least 0 a use, turn by turn (`mana_impact.chooses`); a use they do not choose (a
+mandatory trigger, a spell's own cost: Culling Ritual) keeps its sign. 208 / 208 / 207 cards
+(limited / Brawl / Commander) carry a chosen use on a turn it would lose mana, none an optional
+trigger. The mana number rises on 46 / 46 / 47 of them and moves nothing else; of the rest, 158 /
+158 / 156 read 0 either way (a fetch land's tapped land is worth less than the land it gives
+up), and in 4 another way of the same ability or card is the larger (Pyramid of the Pantheon,
+Genesis Device, Savvy Profiteer, Careful Cultivation). Oashra Cultivator reads 1.0916 / 1.1834 /
+1.5053 (signed 0.9656 / 1.1165 / 1.4177): the review's positive part after the one-off slice,
+whose 1.0953 before it means the slice, floored, lowers it. The largest risers are counted
+abilities whose early uses cost more than they made: Nykthos, Shrine to Nyx (3.165 to 6.415 on
+Commander), Cabal Coffers (8.860 to 10.804), The Great Mound (0 to 3.470). Left as worded: a
+mandatory token maker whose token's own activation is what loses mana late (a Lander, "{2}, {T},
+Sacrifice this token: …": Galactic Wayfarer reads 1.7129 on limited, 1.7379 with the token's
+use floored; 19 such cards, each within 0.06 of its floored reading), since the use counted is
+the maker's and a mandatory one keeps its sign.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

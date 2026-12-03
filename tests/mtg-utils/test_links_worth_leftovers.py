@@ -1,0 +1,97 @@
+"""What a use is worth, four leftovers (ADR-0070's amendment of that name).
+
+Real cards (ADR-0056) through the public entries on the real boards, each
+worked by hand from its oracle text and the board's inputs (data/arrival.json's
+rows, data/stay.json's per-copy stay on limited, the board's reaches, curves
+and combat shares; ``~/mtg/tuner-work/cause-graph/impact/slice-worth-leftovers/
+handwork.py``, which calls no library timing or worth function) within a
+two-sided range.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.mana_impact import (
+    chooses,
+    counted_links,
+    link_mana,
+    mana_made,
+)
+from mtg_utils.testkit import test_card
+
+#: A two-sided range around a value worked by hand.
+WITHIN = 0.005
+
+
+def _ids(x: object) -> str:
+    return getattr(x, "name", str(x))
+
+
+# ── 1. an optional activation is never worth less than nothing ────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.8729), (BRAWL, 2.4460), (COMMANDER, 3.1609)],
+    ids=_ids,
+)
+def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
+    """Wayfarer's Bauble ({1}): "{2}, {T}, Sacrifice this artifact: Search
+    your library for a basic land card, put that card onto the battlefield
+    tapped, then shuffle." Used once, on the turn its two mana is there (the
+    other-permanent row of mana value 2: 0.8300 uses on limited). A use is
+    worth the tapped land's mana over the turns left less the {2}: 0.669 on
+    limited's turn 7, 0.271 on 8, 0.007 on 9, then -0.168 on 10, -0.279 on 11,
+    less after. Activating is its controller's choice (CR 117.1b), so those
+    late uses count 0, not less: 1.8729 mana on limited (2.4460 Brawl, 3.1609
+    Commander; signed 1.8489 / 2.4362 / 3.1496)."""
+    card = test_card("Wayfarer's Bauble")
+    (link,) = counted_links(card)
+    assert chooses(link)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand", "floored"),
+    [
+        (LIMITED, 1.7129, 1.7379),
+        (BRAWL, 2.2653, 2.2751),
+        (COMMANDER, 3.0542, 3.0655),
+    ],
+    ids=_ids,
+)
+def test_a_mandatory_trigger_keeps_a_use_that_loses_mana(board, hand, floored):
+    """Galactic Wayfarer ({2}{G}): "When this creature enters, create a Lander
+    token. (It's an artifact with '{2}, {T}, Sacrifice this token: Search your
+    library for a basic land card, put it onto the battlefield tapped, then
+    shuffle.')" The trigger is no choice of its controller's, so its use keeps
+    its sign: on each turn the creature row of mana value 3 casts it, the
+    tapped land's mana over the turns left less the Lander's {2} (0.007 on
+    limited's turn 9, -0.168 on 10, less after): 1.7129 mana on limited
+    (2.2653 Brawl, 3.0542 Commander). Were the same trigger one its controller
+    may decline (``ManaLink.optional``), its late uses would count 0: 1.7379
+    (2.2751, 3.0655)."""
+    card = test_card("Galactic Wayfarer")
+    (link,) = counted_links(card)
+    assert not chooses(link)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+    declinable = replace(link, optional=True)
+    assert chooses(declinable)
+    assert link_mana(declinable, card, board) == pytest.approx(floored, rel=WITHIN)
+
+
+def test_a_may_before_the_mana_is_the_controllers_choice():
+    """Fire Lord Ozai: "Whenever Fire Lord Ozai attacks, you may sacrifice
+    another creature. If you do, add an amount of {R} equal to the sacrificed
+    creature's power." The "you may" before the mana is its controller's
+    (CR 603.5: the choice is made when the ability resolves); Galactic
+    Wayfarer's enters trigger has none."""
+    (ozai,) = counted_links(test_card("Fire Lord Ozai"))
+    assert ozai.optional
+    assert chooses(ozai)
+    (wayfarer,) = counted_links(test_card("Galactic Wayfarer"))
+    assert not wayfarer.optional

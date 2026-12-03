@@ -780,6 +780,14 @@ class ManaLink:
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
     needs_copy: bool = False
+    #: Whether its controller may decline a use of the card's own trigger as
+    #: it resolves (:func:`_chooses`): an optional trigger (CR 603.5: "Some
+    #: triggered abilities' effects are optional (they contain 'may' …) … The
+    #: choice is made when the ability resolves"), or an optional instruction
+    #: of theirs at or before its mana instruction ("you may sacrifice another
+    #: creature. If you do, add …" — Fire Lord Ozai). An activated ability is
+    #: always its controller's choice (CR 117.1b), read off its delivery.
+    optional: bool = False
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -2532,6 +2540,28 @@ def _rated_by(tree: ConceptTree, unit: AbilityUnit) -> str:
     return ""
 
 
+def _chooses(unit: AbilityUnit) -> bool:
+    """Whether a trigger's controller may decline its mana as it resolves
+    (:attr:`ManaLink.optional`): the trigger is optional, or an instruction at
+    or before its mana instruction is optional with no other player named to
+    make the choice ("you may sacrifice another creature. If you do, add …"
+    — Fire Lord Ozai; not "target opponent may have you create …" — Terrapact
+    Intimidator)."""
+    if unit.origin != "trigger":
+        return False
+    if getattr(unit.node, "optional", False) is True:
+        return True
+    for wrapper in _chain(unit):
+        if (
+            getattr(wrapper, "optional", False) is True
+            and tag_of(getattr(wrapper, "player_scope", None)) is None
+        ):
+            return True
+        if tag_of(getattr(wrapper, "effect", None)) in _MANA_INSTRUCTIONS:
+            break
+    return False
+
+
 def _opponent_pays(unit: AbilityUnit) -> bool:
     """Whether the ability lets another player pay to keep it from you: a
     ``PayCost`` the triggering player makes, the rest of the ability gated on
@@ -2587,6 +2617,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         facts = _unit_facts(tree, unit)
         # the wait is the ability's own, whatever of its facts the link takes
         sick = bool(facts.pop("sick", False))
+        chooses = _chooses(unit)
         links.extend(
             replace(
                 replace(link, **facts)  # type: ignore[arg-type]
@@ -2594,6 +2625,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                 else link,
                 ability=ability_key(tree, place[id(unit)], unit),
                 sick=sick,
+                optional=chooses and link.delivery == own,
             )
             for link in _unit_links(tree, unit, claimed)
         )

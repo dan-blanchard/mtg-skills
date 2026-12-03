@@ -104,7 +104,7 @@ def test_a_one_drop_with_an_eight_mana_ability_needs_its_stay(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.9656), (BRAWL, 1.1165), (COMMANDER, 1.4177)],
+    [(LIMITED, 1.0916), (BRAWL, 1.1834), (COMMANDER, 1.5053)],
     ids=_ids,
 )
 def test_a_land_fetch_that_waits_counts_fewer_but_earlier_uses(board, hand):
@@ -114,14 +114,15 @@ def test_a_land_fetch_that_waits_counts_fewer_but_earlier_uses(board, hand):
     turn after), by reach and the copy's stay: 0.6409 uses on limited, 0.3128
     of them on turn 3. A use is worth the tapped land's mana over the turns
     left, less the {2}{G} it spends: 2.884 on turn 3, 1.920 on 4, 1.016 on 5,
-    0.248 on 6, -0.331 on 7, less after. Summed: 0.9656 mana on limited
-    (1.1165 Brawl, 1.4177 Commander).
+    0.248 on 6, -0.331 on 7, less after, and an activation is never worth
+    less than nothing (ADR-0070's amendment "what a use is worth, four
+    leftovers"): the turns from 7 count 0. Summed: 1.0916 mana on limited
+    (1.1834 Brawl, 1.5053 Commander; signed, as before that amendment, 0.9656
+    / 1.1165 / 1.4177).
 
-    It RISES on limited (0.8756 as a card of mana value 3, 0.8372 uses): the
-    uses it loses are late ones (the three-drop row's casts on turns 7 and
-    up), each worth less than nothing in a number that nets the mana spent,
-    and the use that remains comes earlier (the coordinator's ruling,
-    2026-12-03: the use count goes down; the number may rise only so)."""
+    With the floor it no longer rises on limited (1.0953 as a card of mana
+    value 3, floored the same way): the uses the wait drops were the late,
+    worthless ones."""
     assert mana_made(test_card("Oashra Cultivator"), board) == pytest.approx(
         hand, rel=WITHIN
     )

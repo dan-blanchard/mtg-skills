@@ -136,6 +136,23 @@ def counted_links(
     ]
 
 
+#: The deliveries of an activated ability: its controller chooses whether to
+#: activate it (CR 117.1b: "A player may activate an activated ability any
+#: time they have priority").
+ACTIVATIONS: frozenset[str] = frozenset({"activated", "loyalty", "granted:activated"})
+
+
+def chooses(link: ManaLink) -> bool:
+    """Whether a use of ``link`` is its controller's choice: an activated
+    ability (:data:`ACTIVATIONS`) or a trigger they may decline
+    (``ManaLink.optional``). A player does not make a use that loses mana, so
+    such a use is worth no less than nothing on any turn (the owner's ruling
+    G12 of 2026-12-02: a free choice reads the outcome best for the thing
+    counted); a use they do not choose (a mandatory trigger, a spell's own
+    cost) keeps its sign."""
+    return link.delivery in ACTIVATIONS or link.optional
+
+
 def _stays(card: dict, link: ManaLink | None = None) -> Stays:
     """How long the card stays once it is out, on its kind's own measured
     curve (Dan's decision, 2026-11-30: "Each kind's own measured curve"): a
@@ -592,7 +609,8 @@ def link_mana(
     deck: ManaDeck | None = None,
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
-    a game: each use (:func:`uses`) at what it is worth from its turn on,
+    a game: each use (:func:`uses`) at what it is worth from its turn on (no
+    less than nothing where its controller chooses it, :func:`chooses`),
     times the one condition value ``Board.conditional`` where a stated
     condition gates it, whoever's it is (as a removal link's ``_chance``),
     none where it waits on a cast from another zone than the hand
@@ -613,7 +631,8 @@ def link_mana(
         link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
-    worth = _each_use(link, card, board, gross=gross, deck=deck)
+    each_use = _each_use(link, card, board, gross=gross, deck=deck)
+    worth = (lambda turn: max(0.0, each_use(turn))) if chooses(link) else each_use
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one
