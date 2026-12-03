@@ -3359,11 +3359,18 @@ record. After the fix round:
   decline arm no longer carries the option taken). The arm another player takes in an "unless"
   has its decider (CR 118.12a: Blazing Salvo's 5 damage). A tap of N creatures has its count
   (Heritage Druid). An effect's "up to" is its actor's option (Faerie Mechanist's "you may
-  reveal"). A trigger's event written as a condition (`EventTime`, battalion's
-  `MinCoAttackers`, `ExceptFirstDrawInDrawStep`) is no condition (CR 603.4: Boros
-  Strike-Captain). Who decides is the shared player reads' (`reads.instruction_player`,
-  `lanes._shared.sacrifice_actor`, `reads.effect_offered_to`): Peace in Our Time's "that player
-  may draw" is each player's, you on your turn; a player tag that read leaves with no side is
+  reveal"). A trigger's EVENT written as a condition is no condition (CR 603.4: battalion's
+  `MinCoAttackers`, Boros Strike-Captain; `ExceptFirstDrawInDrawStep`; an `EventTime` "while" or
+  "during", an event count, a state trigger's state, CR 603.8), but a STATE written on a trigger
+  is one: phase writes a station tier in the same `EventTime` ("As long as this permanent has N
+  or more charge counters on it, it has [abilities]", CR 721.2a), and the record keeps it, as the
+  condition of what grants the trigger (fix round 2). Who ACTS is what the shared player reads
+  name (`reads.instruction_player`, `lanes._shared.sacrifice_actor`); the record's decider is who
+  is OFFERED the option (fix round 2): the offer phase writes (`reads.effect_offered_to`, a
+  named player, the clause's own actor, a payment's payer), the player who sacrifices only where
+  the text names that player back, else the controller ("you may look at the top card of target
+  opponent's library" is yours: Precognition). Peace in Our Time's "that player may draw" is
+  each player's, you on your turn; a player tag the shared read leaves with no side is
   `either_player` (`terms.UNSIDED_PLAYERS`).
 - **`read_by` is gone.** A condition is in the record only where it reaches the instruction by
   the text: its own clause's; another clause's where the as-written read reaches it (Admiral's
@@ -3375,8 +3382,10 @@ record. After the fix round:
 - **Keyword payments** take their standing from the count-once whitelist: a keyword's record
   gives up the cost leaves phase writes for it (Encore, Casualty, Bargain: one payment with the
   leaf); a keyword with no leaf (exploit, devour, emerge, blitz, offering, champion, gift, exert)
-  has its own payment, unmeasured, the whitelist having nothing to read. Whether the table step
-  prices those by what they give up is open.
+  has its own payment, "unread" since fix round 2 (the record cannot say: phase writes no cost
+  for it; not "unmeasured", since a creature and mana are supplies the board measures), with
+  what it gives up by its defining rule quoted in `terms.UNREAD_KEYWORD_PAYMENTS` for the table
+  step to price.
 - **The numbers' own conditions** (the design check's change 9) are listed beside the record as
   data, `terms.NUMBERS_OWN_CONDITIONS` (site, link fact, what it asks): `x-targets`, a delayed
   amount's later event, `declined`, a held-back use's condition word, another player stopping
@@ -3413,6 +3422,40 @@ words), is in the census's `README.md`.
 are restrictions or a payment made before (L31's 9 cards); whether the "otherwise" of an "if you
 do" on an own option is an own condition, as the shared read takes it, where its "if you don't"
 twin is not (L36: Fraying Line).
+
+### The record, slice 1, fix round 2 (2026-12-03): four record fixes
+
+The fix round's verification (`drafts/review-terms-1.md`, "Follow-up: the fix round") found
+three of its changes wrong by the text, and one standing wrong. After fix round 2:
+
+- **A station tier stays a condition** (CR 721.2a): `terms.TRIGGER_EVENT_CONDITIONS` is a table
+  by tag of the event qualifiers, each with why and a card; a station tier, the same
+  `EventTime(HasCounters)` as Bristlebane Battler's "while" and Darksteel Reactor's state
+  trigger, is told by the card's station keyword (CR 702.184a) and the charge counter its rule
+  counts (`terms._station_tier`), and kept as a `granting` condition: 16 triggers on 15 cards
+  (H.M.S. Bounty, D-7 Battle Cruiser).
+- **Who decides is who is offered the option** (above): 3 deciders change, all to you
+  (Precognition, Predatory Nightstalker, Xanathar, Guild Kingpin).
+- **An arm follows its decider.** An optional trigger's "may" is whoever's the "may" phase also
+  writes on its first clause (6 trigger records: Horn of Plenty, Jace, Multiverse Architect).
+  Once every record is built, each `After` says whose option it waits on as that option's
+  record does (`terms.option_deciders`, `terms.AFTER_DECIDER`): 21 arms now wait on another
+  player's option (Chain Lightning, Horn of Plenty, Peace in Our Time, Charismatic Conqueror),
+  5 on one of yours (Slicer, Hired Muscle; Superior Spider-Man). The "if you do" reads walk the
+  chain the arm is in: 25 of the 26 arms that pointed at no instruction now point at theirs (a
+  delayed trigger's "pay … If you don't": Pact of Negation); Lukka, Wayward Bonder's "otherwise"
+  arm says why in `unplaced` (`terms.UNPLACED_AFTER`). A test over every testkit card holds that
+  no record contradicts its own option.
+- **A keyword payment with no cost leaf is "unread"** (above): exploit 23, devour 23, emerge 15,
+  blitz 18, exert 28, gift 25, champion 12, offering 6, a handed-out casualty 3.
+
+Nothing moves (the whole-pool identity) and nothing imports the record. The census
+(`impact/terms-1-fix2/census-compare.txt`): 1,895 differences on 26,920 links (1,898 before),
+none loose; 5 under no flag, each a link read the corrected record now shows: card draw reads an
+"if the player does" after another player's payment as an own condition (`reads.condition_owned`
+through `reads.choice_before`, which reads the offer by `player_scope` and `optional_for` only:
+Curse of Chaos, Gix, Yawgmoth Praetor, Unifying Theory), and none after a mode's own option (the
+same read walks the chain from the ability's `execute` only: Lord Skitter's Butcher, twice).
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

@@ -112,7 +112,7 @@ When = Literal["activation", "cast", "resolution"]
 #: measures its supply), unmeasured (the whitelist's reading of the cost
 #: leaf finds a cost it does not price), or unread (a keyword's own payment,
 #: for which phase writes no cost leaf, so the record cannot say: what it
-#: gives up by its rule is :data:`UNREAD_KEYWORD_PAYMENTS`').
+#: gives up by its rule is in :data:`UNREAD_KEYWORD_PAYMENTS`).
 Supply = Literal["measured", "unmeasured", "unread"]
 Surface = Literal["mandatory", "optional", "alternative", "one_of"]
 Asks = Literal[

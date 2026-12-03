@@ -506,8 +506,27 @@ phase-rs issue.
   from today's link facts under a named flag (L1 to L52, script
   `~/mtg/tuner-work/cause-graph/impact/terms-1/`, output `impact/terms-1-fix1/census-<commit>/`),
   and its README says what it compares and what is outside the record ("you pick the player" is a
-  link fact, not a term). Open for the table step: whether keyword payments with no cost leaf
-  (exploit, devour, emerge, blitz) are priced by what they give up. Open for the slices that fold
+  link fact, not a term). Fix round 2 (ADR-0070, "the record, slice 1, fix round 2"; census
+  `impact/terms-1-fix2/census-compare.txt`) kept the station tier, read the decider as who is
+  offered the option, made each "if you do" follow its option's decider and recorded a keyword
+  payment with no cost leaf as "unread", its rule's words in `terms.UNREAD_KEYWORD_PAYMENTS` for
+  the table step to price. Smaller items the verification found, left for later: (a) 6 "up to N
+  target" instructions carry an option decider (Bilbo, Sepulchral Primordial, Ancient Brass
+  Dragon, Yawgmoth's Vile Offering) where Armaggon's "up to three target creatures" carries none,
+  and the design's change 6 dropped up-to targets; (b) 14 "if you don't" arms after an "up to"
+  put wait on a "mandatory" instruction (Fallaji Archaeologist, Blanchwood Prowler, Airlift
+  Chaplain; `terms.option_deciders` leaves the "up to" out), and the mill before the put is
+  recorded as a mandatory resolving payment; (c) 72 payment references point at cost leaves the
+  record could not place (bargain and gift spells), and gift's promise is recorded twice (an
+  optional cast payment and the keyword's), its `GiftDelivery` with no decider; (d) Warehouse
+  Thief's "you may play that card" (`GrantCastingPermission`) carries no option, where Boros
+  Strike-Captain's `CastFromZone` does. For the next slices: mana's `ManaLink.lands_lost` holds
+  the same land the record holds as a payment (Springbloom Druid's sacrificed land), so the mana
+  slice prices it by supply in the record or subtracts it in `mana_impact`, never both; and
+  `terms` imports `lanes._shared` (`sacrifice_actor`, who sacrifices by CR 701.21a, and the
+  `TARGETED_PLAYERS` value it returns), a cycle once a lane reads the record: that read belongs
+  in `_card_ir/crosswalk/reads.py` beside `instruction_player`, re-exported from
+  `lanes._shared`. Open for the slices that fold
   the reads into the record: the record's two departures from shared reads (`terms._Builder.
   _departs`: an "unless" payer, a sacrifice by another permanent's controller; `_reaches`: a first
   clause's condition carried to its own sentence) belong in the shared reads as their own answer
