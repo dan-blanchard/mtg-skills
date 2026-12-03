@@ -653,27 +653,39 @@ def link_draws(
             share * delivered_share(link, note=note)
         )
     once = _over_a_game(link, card, board, deck=deck, note=note)
+    repeating = _at_its_rate(link, board, stays_as(card))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the
     # reading with fewer uses, whatever a use is worth — a use that loses
     # cards takes no more uses for it (``impact.count_once_ceiling``)
     read = count_once_ceiling(
-        link,
-        _at_its_rate(link, board, stays_as(card)),
-        lambda one: _uses_over_a_game(one, card, board),
+        link, repeating, lambda one: _uses_over_a_game(one, card, board)
     )
-    if read is link:
+    if repeating is None or read is not repeating:
         return once
     # the repeat reading stands: note what it reads too
-    return _over_a_game(read, card, board, deck=deck, note=note)
+    return _over_a_game(repeating, card, board, deck=deck, note=note)
+
+
+def _use_profile(
+    link: DrawLink, card: dict, board: Board, *, note: Note = None
+) -> tuple[tuple[int, float], ...]:
+    """When one reading of a link is used over a game, ``(turn, uses)``
+    (:func:`uses`, at the card's printed mana value and arrival class)."""
+    return uses(link, printed_value(card), board, stays_as(card), note=note)
+
+
+def _delivered(link: DrawLink, board: Board, *, note: Note = None) -> float:
+    """The share of a use's cards one reading delivers: a second copy's
+    chance where it discards one, times :func:`delivered_share`."""
+    chance = board.second_copy() if link.needs_copy else 1.0
+    return chance * delivered_share(link, note=note)
 
 
 def _uses_over_a_game(link: DrawLink, card: dict, board: Board) -> float:
     """How many times one reading of a link is expected to deliver over a
-    game (:func:`uses`, a second copy's chance, :func:`delivered_share`):
-    what :func:`_over_a_game` multiplies a use's cards by."""
-    profile = uses(link, printed_value(card), board, stays_as(card))
-    chance = board.second_copy() if link.needs_copy else 1.0
-    return sum(count for _turn, count in profile) * chance * delivered_share(link)
+    game: what :func:`_over_a_game` multiplies a use's cards by."""
+    profile = _use_profile(link, card, board)
+    return sum(count for _turn, count in profile) * _delivered(link, board)
 
 
 def _over_a_game(
@@ -686,12 +698,10 @@ def _over_a_game(
 ) -> Cards:
     """:func:`link_draws` for one reading of a link that does not ride on
     cycling."""
-    profile = uses(link, printed_value(card), board, stays_as(card), note=note)
     total = Cards()
-    for turn, count in profile:
+    for turn, count in _use_profile(link, card, board, note=note):
         total += link_cards(link, turn, deck=deck, note=note).times(count)
-    chance = board.second_copy() if link.needs_copy else 1.0
-    return total.times(chance * delivered_share(link, note=note))
+    return total.times(_delivered(link, board, note=note))
 
 
 def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:

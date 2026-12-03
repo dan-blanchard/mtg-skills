@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller_side,
     filter_core_types,
     filter_predicates,
+    fixed_count,
     is_self_enters_trigger,
     is_self_leaves_trigger,
     iter_cost_leaves,
@@ -2255,17 +2256,6 @@ def _chain_gate(unit: AbilityUnit, paid: frozenset[int] = frozenset()) -> str:
     return "holds" if "holds" in kinds else ""
 
 
-def _fixed(value: object) -> int | None:
-    """A count as a number: an int, ``Fixed`` or ``UpTo``'s fixed max."""
-    if tag_of(value) == "UpTo":
-        value = getattr(value, "max", None)
-    if tag_of(value) == "Fixed":
-        value = getattr(value, "value", None)
-    if isinstance(value, int) and 0 < value < SEARCH_COUNT_CAP:
-        return value
-    return None
-
-
 def _lands_taken(
     node: object, *, itself: bool = False, untapped: bool = False
 ) -> float:
@@ -2315,7 +2305,7 @@ def _lands_taken(
         return 0.0
     if getattr(target, "controller", None) not in (None, "You"):
         return 0.0
-    return float(_fixed(getattr(node, "count", None)) or 1)
+    return float(fixed_count(getattr(node, "count", None)) or 1)
 
 
 def _names_lands(target: object) -> bool:

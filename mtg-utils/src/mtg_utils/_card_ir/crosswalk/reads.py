@@ -7666,13 +7666,21 @@ def creatures_given_up(
         and filter_controller(target) in ("You", None)
     ):
         return None
-    count = getattr(option, "count", 1)
-    if up_to and tag_of(count) == "UpTo":
-        count = getattr(count, "max", None)
-    if tag_of(count) == "Fixed":
-        count = getattr(count, "value", None)
-    fixed = isinstance(count, int) and 0 < count < SEARCH_COUNT_CAP
-    return PaidClause(count if fixed else 1, id(option))
+    return PaidClause(
+        fixed_count(getattr(option, "count", 1), up_to=up_to) or 1, id(option)
+    )
+
+
+def fixed_count(value: object, *, up_to: bool = True) -> int | None:
+    """A count as a number: an int or ``Fixed``, and with ``up_to``
+    ``UpTo``'s fixed max, below :data:`SEARCH_COUNT_CAP`; else ``None``."""
+    if up_to and tag_of(value) == "UpTo":
+        value = getattr(value, "max", None)
+    if tag_of(value) == "Fixed":
+        value = getattr(value, "value", None)
+    if isinstance(value, int) and 0 < value < SEARCH_COUNT_CAP:
+        return value
+    return None
 
 
 def paid_on_resolution(tree: ConceptTree) -> Mapping[int, PaidClause]:
