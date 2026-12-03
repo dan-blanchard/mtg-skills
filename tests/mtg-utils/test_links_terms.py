@@ -2510,6 +2510,31 @@ GOLDEN = [
         Terms(role="instruction", ability=K("trigger", 0, ())),
         {},
     ),
+    # "Station / 8+ | Flying / Whenever H.M.S. Bounty deals combat damage to a
+    # player, draw a card. …" (H.M.S. Bounty, Unlikely Timeship). CR 721.2a:
+    # "'{N+}[abilities]' means 'As long as this permanent has N or more charge
+    # counters on it, it has [abilities].'" The tier is a static ability the
+    # trigger exists under (CR 721.2), a state, not the trigger's event:
+    # phase writes it on the trigger as ``EventTime(HasCounters)``, and the
+    # draw is subject to it, as the condition of what grants it.
+    (
+        "H.M.S. Bounty, Unlikely Timeship",
+        K("trigger", 1, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 1, ()),
+            conditions=(
+                Condition(
+                    asks="the_card",
+                    leaf="HasCounters",
+                    whose="game",
+                    placed="granting",
+                    settled="open",
+                ),
+            ),
+        ),
+        {},
+    ),
     # "At the beginning of your end step, you may sacrifice another
     # creature." The trigger's own record holds its "you may" (CR 603.5:
     # "Some triggered abilities' effects are optional (they contain 'may'
@@ -2836,6 +2861,7 @@ GOLDEN_CARDS = (
     "A Killer Among Us",
     "Angel of Indemnity",
     "Silumgar Butcher",
+    "H.M.S. Bounty, Unlikely Timeship",
 )
 
 
@@ -2907,5 +2933,6 @@ def test_golden_cards_are_in_the_snapshot():
         "Bound by Moonsilver",
         "Pearl Lake Ancient",
         "Zulaport Cutthroat",
+        "H.M.S. Bounty, Unlikely Timeship",
     ):
         assert trees_for(test_card(name))

@@ -538,20 +538,41 @@ NOT_TERMS_CONDITIONS: Mapping[str, str] = {
     ),
 }
 
-#: Conditions phase writes on a trigger that are its trigger event, not an
-#: intervening "if" (CR 603.4: the intervening "if" rule "only applies to an
-#: 'if' that immediately follows a trigger condition"): a condition phase
-#: checks only as the event happens (``EventTime``: "When you control no
-#: Islands, sacrifice this creature" — Bog Serpent; "Whenever you attack with
-#: three or more creatures" — Armasaur Guide), the other attackers
-#: (``MinCoAttackers``: battalion's "Whenever this creature and at least two
-#: other creatures attack" — Boros Strike-Captain; its ``Not``, "attacks
-#: alone"), a draw but the draw step's first (``ExceptFirstDrawInDrawStep``:
-#: Orcish Bowmasters). On a trigger's own ``condition`` they are no terms;
-#: anywhere else they are read by :data:`CONDITION_GROUPS`.
-TRIGGER_EVENT_CONDITIONS: frozenset[str] = frozenset(
-    {"EventTime", "MinCoAttackers", "ExceptFirstDrawInDrawStep"}
-)
+#: The tags phase writes on a trigger's own ``condition`` that describe its
+#: EVENT, not a state the instruction is subject to: no intervening "if" (CR
+#: 603.4: the intervening "if" rule "only applies to an 'if' that immediately
+#: follows a trigger condition") and no terms, by tag, each with why and a
+#: card. Anywhere else these tags are read by :data:`CONDITION_GROUPS`. A
+#: station tier phase writes in the same ``EventTime`` is a state, not the
+#: event (:func:`_station_tier`).
+TRIGGER_EVENT_CONDITIONS: Mapping[str, str] = {
+    "EventTime": (
+        "phase's mark of a condition checked only as the event happens, part"
+        " of the trigger condition: a 'while' or 'during' of the event"
+        " ('Whenever you attack while creatures you control have total power"
+        " 8 or greater' — Kirk, Commanding Officer; 'When this creature"
+        " enters during the declare attackers step' — Portal Mage), an"
+        " event's count ('Whenever you attack with three or more creatures'"
+        " — Armasaur Guide), a state trigger's state (CR 603.8: 'When you"
+        " control no Swamps, sacrifice this creature' — Bog Serpent; Dark"
+        " Depths)"
+    ),
+    "MinCoAttackers": (
+        "the other attackers of an attack trigger: battalion's 'Whenever this"
+        " creature and at least two other creatures attack' — Boros"
+        " Strike-Captain; its Not, 'attacks alone'"
+    ),
+    "ExceptFirstDrawInDrawStep": (
+        "which draws a draw trigger watches: 'Whenever an opponent draws a"
+        " card except the first one they draw in each of their draw steps' —"
+        " Orcish Bowmasters"
+    ),
+}
+
+#: The counter a station tier counts (CR 721.2a: "'{N+}[abilities]' means 'As
+#: long as this permanent has N or more charge counters on it, it has
+#: [abilities].'"), on a card with station (CR 702.184a).
+STATION_COUNTER = "charge"
 
 #: Condition tags the record cannot place, with why: kept in ``unplaced``.
 UNPLACED_CONDITIONS: Mapping[str, str] = {
@@ -1304,6 +1325,36 @@ def _trigger_event(cond: object) -> bool:
     return tag_of(cond) in TRIGGER_EVENT_CONDITIONS
 
 
+def _station_tier(tree: ConceptTree, cond: object) -> object | None:
+    """The state a station tier puts its trigger under, where the trigger's
+    own condition is one: CR 721.2a, "'{N+}[abilities]' means 'As long as this
+    permanent has N or more charge counters on it, it has [abilities]'", a
+    static ability of the card (CR 721.2) the trigger exists under, not its
+    event. phase writes the tier on the trigger as ``EventTime`` over a
+    ``HasCounters`` of charge counters with a minimum ("8+ | … Whenever H.M.S.
+    Bounty deals combat damage to a player, draw a card" — H.M.S. Bounty,
+    Unlikely Timeship; D-7 Battle Cruiser's "3+ | At the beginning of combat
+    on your turn"), the same tags it writes for a "while" of the event
+    ("Whenever another creature you control enters while this creature has a
+    -1/-1 counter on it" — Bristlebane Battler; Pyromancer Ascension's quest
+    counters) and a state trigger ("When this artifact has twenty or more
+    charge counters on it, you win the game" — Darksteel Reactor), so the
+    tier is told by the card's station keyword (CR 702.184a) and the charge
+    counter its rule counts. The ``HasCounters``, else ``None``."""
+    if "Station" not in tree.card_keywords or tag_of(cond) != "EventTime":
+        return None
+    state = getattr(cond, "condition", None)
+    counters = getattr(state, "counters", None)
+    if (
+        tag_of(state) == "HasCounters"
+        and tag_of(counters) == "OfType"
+        and getattr(counters, "data", None) == STATION_COUNTER
+        and isinstance(getattr(state, "minimum", None), int)
+    ):
+        return state
+    return None
+
+
 def _won(cond: object) -> bool:
     return any(tag_of(leaf) == "EventOutcomeWon" for leaf in condition_leaves(cond))
 
@@ -1959,7 +2010,11 @@ class _Builder:
             placed = "replacement"
         elif ctx.kind == "static":
             placed = "static"
-        if is_trigger and _trigger_event(cond):
+        tier = _station_tier(self.tree, cond) if ctx.kind == "trigger" else None
+        if tier is not None:
+            # the station static the trigger exists under (CR 721.2a)
+            cond, placed = tier, "granting"
+        elif is_trigger and _trigger_event(cond):
             placed = None  # the trigger's event, not an intervening "if"
         if placed is not None and r.present(cond) and not _is_not_terms(cond):
             got, more = self._condition(root, root, cond, placed)
