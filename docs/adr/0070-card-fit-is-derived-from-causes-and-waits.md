@@ -2697,11 +2697,12 @@ continues in the same sentence (up a `sub_ability` that does not start a new sen
 `else_ability` is the replaced instruction's continuation and is not gated). The links read
 it through `reads.effect_conditional` / `effect_gated` / `effect_condition_owned` with
 `as_written=True`; the default, which the signal lanes, `card_classify` and
-`_arena_crosscheck` call, is unchanged (the lane guard below). (i) A condition reaches the
+`_arena_crosscheck` call, is unchanged (the lane guard at the end of this amendment). (i) A condition reaches the
 instructions chained after it: Invoke Despair's "If they can't, they lose 2 life and you draw
 a card", Domri Rade's "If it's a creature card, you may reveal it and put it into your hand",
 Stillness in Motion's "Then if your library has no cards in it, exile this enchantment and put
-five cards …", Magmasaur's sweep after "If you don't, sacrifice this creature", Itzquinth,
+five cards …", Magmasaur's sweep after "If you don't, sacrifice this creature" (since the fix
+round no condition: a free decline of its controller's own, below), Itzquinth,
 Firstborn of Gishath's bite chained after its reflexive target, and Selfcraft Mechan's draw
 after "When you do, put a +1/+1 counter on target creature", now read as Buzzard-Wasp
 Colony's "If you do, draw a card" (the backlog's (g), second half). A conditional repeatable
@@ -2723,17 +2724,18 @@ spell's first-instruction "if … Otherwise" read the condition as well as the r
 Behold the Unspeakable, Flow State, Follow the Lumarets, Regal Sliver). Over the 32,573
 Commander-legal cards, 728 have an instruction the read changes; 42 move in the card-draw
 number, 5 in the removal number on each side (Fraying Line 0.887 / 0.852 / 3.283 to 0.621 /
-0.596 / 2.298, Magmasaur 0.664 to 0.465, Itzquinth 0.871 to 0.610, Searing Blaze's and Rancid
+0.596 / 2.298, Magmasaur 0.664 to 0.465 and back to 0.664 in the fix round, Itzquinth 0.871 to 0.610, Searing Blaze's and Rancid
 Earth's "instead" chains), 4 in the mana number (Scholarship Sponsor 2.767 to 1.937, Natural
 Balance, Mari, the Killing Quill's Treasure after "If you do, you draw a card", Bill Ferny,
 Bree Swindler's three Treasures, 0.611 to 1.758: gated, its link now counts once in the games
 that reach it, more than its blocked trigger's rate gave), none in `bodies`; Replicating
 Ring's tokens, chained after "Then if it has eight or more night counters on it", keep that
 condition read once, as the turns its counters take (`ManaLink.delay`), not again as the value.
-Magmasaur leaves
-the Brawl wipe row; no card crosses the removal line. Up by the count-once rule, as the
+Magmasaur left
+the Brawl wipe row here and is back on it after the fix round; no card crosses the removal line. Up by the count-once rule, as the
 backlog's ablation found of it: Bonder's Ornament (0.398 to 0.458; "each player who controls
-a permanent named Bonder's Ornament" always holds for the player who activated it, a limit),
+a permanent named Bonder's Ornament" always holds for the player who activated it: fixed in
+the fix round, 0.398 again),
 Vivien's Grizzly. Not moved, each explained: Neheb, Dreadhorde Champion's mana (the mana
 family's own walk read "if you do" after a "you may" as no condition, the next cause);
 Pillar Tombs of Aku (the chained sacrifice is of the card itself, read by no number); Veil of
@@ -2784,23 +2786,29 @@ flashback cast, CR 702.34a; exile; a library) as met on none, through a "not", a
 an "and" or an "or", and only where the condition asks about the card's own cast
 (`reads.casts_its_card`: a spell, or a trigger watching the card; Breathless Knight's "another
 creature … you cast it from a graveyard" keeps reading as a condition). The links ask
-`effect_conditional` for it with `cast_from_hand=True` (`reads.COUNTED_READ`, the reading the
-numbers ask for), so a met condition is none, and read a never-met one through
+`effect_conditional` for it with `cast_from_hand=True` (`reads.counted_read(tree)`, the reading
+the numbers ask for), so a met condition is none, and read a never-met one through
 `reads.effect_cast_elsewhere` as a link fact, `cast_elsewhere` (`DeathLink`, `DrawLink`,
 `ManaLink`): the removal number's `_chance` and the mana number give it 0, the card-draw
 number's delivered share 0; and an "instead" or "otherwise" on such a condition
-(`ExclusiveArm.cast`, `Branch.cast`) gives its arm 1 or 0 and the other arm the rest, 0 or 1,
+(`ExclusiveArm.held`, `Branch.held`) gives its arm 1 or 0 and the other arm the rest, 0 or 1,
 in place of the one value (`draw_impact._arm_value`). The removal number's own exemption,
 `deaths._holds_when_cast`, which took any `WasCast` as met, graveyard casts included, is now
-the shared read's. 96 Commander-legal cards have such a condition on an instruction: 67 met on
-a cast from the hand, 29 never met. 14 move: Coal Stoker's mana 1.656 / 1.771 / 1.855 to 2.366
+the shared read's (since the fix round through `reads.cast_held`, below). 96 Commander-legal
+cards have such a condition on an instruction; as the code settles them after the fix round, 63
+are met on a cast from the hand (64 with The Tarrasque's static "as long as it was cast"), 22
+never, 4 read as a condition (the foretold arms, below), and 7 watch another object and keep
+their condition (Wild Pair, Light-Paws, Emperor's Voice, Mirror of Life Trapping, The Sibsig
+Ceremony, Chainer, Nightmare Adept, Preston, the Vanisher, Rapid Augmenter; the first count
+here, 67 and 29, took `cast_zone_holds` alone). 14 move: Coal Stoker's mana 1.656 / 1.771 / 1.855 to 2.366
 / 2.530 / 2.649 and Iridescent Tiger's, and the card-draw number's "if you cast it" triggers
 (Tiamat 2.045 to 2.921, Marina Vendrell's Grimoire, Weftwalking, Geological Appraiser,
 Retriever Phoenix) whole; Plunder the Trollshaws 1.263 to 0.743, Increasing Ambition 1.089 to
 0.641 and Secrets of the Key 0.881 to 0.518 (one arm), From Father to Son 0.223 to 0.743 (the
 tutor to the hand, now the whole arm), Ruthless Negotiation 0.519 and Nibelheim Aflame 0.472 to
 0 (their draws only on a graveyard cast); Delayed Blast Fireball's removal 1.207 / 3.665 to 0.950
-/ 2.385 on limited and Commander (its 5-damage sweep only when cast from exile). No row crossing;
+/ 2.385 on limited and Commander (its 5-damage sweep only when cast from exile; undone by the
+fix round, a foretold arm reading the one value). No row crossing;
 Tiamat and Marina Vendrell's Grimoire enter the card-draw top 40. The flashback cast itself (a
 second use of the card from the graveyard) is not read: the numbers count the cast from the
 hand only (in the backlog).
@@ -2825,6 +2833,94 @@ out. The unit gap of the slice-D amendment (the value measured against the kill 
 cast's timing, multiplied by the flat level) is stated in `data/general_inputs.json`'s
 `condition` `reads_rule` (written by `impact/general_inputs.py`, regenerated; the pinned digest
 updated) and in `Board.conditional`'s comment. The pool is unchanged by this commit.
+
+**The rebase onto slice 2a's fix round, and the first fix round** (2026-12-02; the independent
+review `~/mtg/tuner-work/cause-graph/drafts/review-slice-2b.md`, the owner's rulings of
+2026-12-02; scripts and outputs `~/mtg/tuner-work/cause-graph/impact/slice-2b-fix1/`). The slice
+was rebased onto main 56851164 with `reads.is_zone_fact` kept in `_gating_reads` on both paths:
+over the 32,573 Commander-legal cards on the three boards, the 290 (card, board, number) movers
+from main to the rebased head are the slice's own movers from 791b54ac, each at the same ratio,
+no card moved by both, and all 264 of main's fix-round movers keep their values
+(`rebase-proof.txt`). Then four fixes, each moving only the cards it covers:
+
+- *A foretold arm reads the one value, as a kicker's* (the owner's ruling, "Like kicker: 0.70").
+  Foretell casts the same card from exile for its foretell cost (CR 702.143a), a choice of how to
+  cast the copy counted, where flashback is a second cast from a graveyard (CR 702.34a), still
+  never on a counted cast. `reads.counted_cast_zones` reads the zone off the card's own
+  alternative casts (`ConceptTree.card_alt_costs`: foretell, Exile), carried with the rest of
+  the links' read by `reads.counted_read(tree)`; `cast_zone_holds` reads a condition on it as a
+  condition. Delayed Blast Fireball's removal is 1.207 / 0.894 / 3.665 again (0.70 x its
+  5-damage arm; Brawl keeps its plain arm); Lifestream's Blessing and Ultimate Magic: Holy and
+  Meteor carry it in no number. No other route to a cast from exile (plot, suspend, an
+  adventure, madness) has such a condition in the pool.
+- *An "if you don't" after the controller's own free option is no condition* (the owner's
+  ruling, "No condition: a free choice"). `reads.free_decline`: phase's `Not` of
+  `EffectOutcome` after the option `reads._choice_before` finds (the controller's own "you may",
+  under no condition), that option no payment (phase's `PayCost`: CR 118.1 calls a cost "an
+  action or payment"), and not a trigger acting for "that player" on other players' turns. The
+  links' read drops it, in every number, so it holds back no repeating use, and the card-draw
+  number reads its arm whole (`ExclusiveArm.held`, the field a cast from the hand settles too).
+  Another player's (Fraying Line; Pillar Tombs of Aku, Web of Inertia, Slicer, Hired Muscle) or
+  one after a payment (Smothering Tithe, Mind Whip and 12 more) stays a condition.
+  36 cards carry one; 15 move: Magmasaur's sweep (0.664 /
+  0.695 / 2.824, back on Brawl's wipe row; yours 1.200 to 1.459 on limited) and 14 in the
+  card-draw number (In Search of Greatness 0.134 to 0.554, its scry repeating again; Lim-Dûl's
+  Paladin 0.485 to 0.693, Yennett, Cryptic Sovereign, Synth Eradicator, Cosima, God of the
+  Voyage, Ziatora's Envoy, Break Out, Hakbal of the Surging Soul, Discover the Impossible,
+  Origin of the Avengers, Black Widow, Super Spy, Dakra Mystic, Rashmi, Eternities Crafter
+  (down on limited, 1.086 to 1.044, its rate below the one use), Spark of Creativity). An option
+  that is a discard or a sacrifice is read as free (Lim-Dûl's Paladin moves; the six sacrifice
+  options move no number), a reading of the ruling's "payment" for the owner to confirm. Where
+  the option is a play (Rashmi, Yennett, Discover the Impossible), the play keeps its own
+  window's share beside the whole "if you don't" arm, more than one card a use (in the backlog).
+- *The removal number asks the one shared cast read*: `deaths._holds_when_cast` asks
+  `reads.cast_held`, so a trigger watching another object keeps its "if you cast it". The review
+  expected no mover; one moves by it: The Sibsig Ceremony ("Whenever a creature you control
+  enters, if you cast it, destroy that creature …"), now conditional and counted once, yours
+  1.358 / 1.158 / 1.669 to 0.460 / 0.350 / 0.440.
+- *"Each player who controls a permanent named [the card]" holds for its controller*
+  (`reads.scopes_you_meet`, through `reads.named_permanent_refs` and `filter_takes_in_card`): of
+  the 11 cards with a `ControlsCount` scope only Bonder's Ornament names itself; it reads 0.398 /
+  0.599 / 0.769 again.
+
+*The count-once rule, as it stands.* The newly read conditions meet the count-once rule (a
+conditional repeatable link counts once) both ways; main 56851164 to this slice, limited /
+Brawl / Commander: down, Ziatora, the Incinerator's mana 3.848 / 6.465 / 6.678 to 1.247 /
+1.545 / 1.735, Thomil, the Destroyer's 1.509 / 1.911 / 4.403 to 1.404 / 1.612 / 1.751,
+Scuzzback Scrounger's 1.939 / 2.338 / 1.926 to 0.586 / 0.613 / 0.631, Ashnod, Flesh
+Mechanist's 2.782 / 4.067 / 3.353 to 1.455 / 2.056 / 2.384, Domri Rade's cards 2.307 / 1.989 /
+2.904 to 0.536 / 0.555 / 0.578, Herald's Horn's 2.012 / 2.327 / 2.785 to 0.458 / 0.521 / 0.555,
+Vraska, Golgari Queen's 1.857 / 1.793 / 2.647 to 0.458 / 0.521 / 0.555, Stillness in Motion's
+2.772 / 3.209 / 3.726 to 0.670 / 0.694 / 0.722, Zhentarim Bandit's mana 0.814 / 0.982 / 0.809
+to 0.586 / 0.613 / 0.631, and The Sibsig Ceremony's (above); up, Bill Ferny, Bree Swindler's
+mana 0.611 / 0.736 / 0.607 to 1.758 / 1.840 / 1.893, Vivien's Grizzly's cards 0.143 / 0.277 /
+0.257 to 0.222 / 0.294 / 0.293, Purestrain Genestealer's mana 1.819 to 1.937 on limited (3.040
+/ 3.076 to 2.431 / 3.009 on the others). The owner's two rulings of 2026-12-02 that the next
+slice builds, not built here: counting once is a ceiling (a held-back ability reads the smaller
+of one use and what it would read repeating at its own rate times the condition value), and an
+optional cost paid on resolution reads as the cost it is where that cost is a creature given up
+(it repeats, capped by your supply of creatures, with no condition value), any other optional
+payment still counting once.
+
+*No tuner read through the mana number.* Nothing outside `_analysis/links/` calls `mana_made`,
+`card_mana_links` or `ramp_links`, so this slice's mana movers move no tuner read; the removal
+number's movers (Fraying Line, Itzquinth, Searing Blaze, Rancid Earth, The Sibsig Ceremony on
+yours) are the ones the tuner reads.
+
+*The lane guard.* Production `extract_signals` (27,810 served signals) and `card_classify`'s
+`own_land_colors(strict=True)`, `mana_source` and `color_sources` on 4,269 cards (the review's
+2,418 covered and moving cards, every card the fixes cover, and 2,000 seeded Commander-legal
+cards): 0 signal and 0 `card_classify` differences from main 56851164 to this slice, and 0 and
+0 with `effect_conditional` / `effect_gated` / `effect_condition_owned` defaulted to the
+corrected reading (`as_written`, `cast_from_hand`), so no card's lanes would differ if they took
+it (`lane-guard.txt`).
+
+*The whole slice against main.* Movers on each board: 4 in the removal number on the opponents'
+side, 5 on yours, 23 in the mana number, 76 in the card-draw number, none in `bodies`; no card
+crosses `Board.removal_line` or `Board.wipe_line`; the card-draw top 40 gains Tiamat (every
+board) and Marina Vendrell's Grimoire (Brawl) and loses Blood for the Blood God! (limited),
+Calix, Destiny's Hand and Stillness in Motion (Brawl) and The Five Doctors (Commander); the mana
+top 40 and Commander's top 100 on either side do not change.
 
 ## Consequences
 

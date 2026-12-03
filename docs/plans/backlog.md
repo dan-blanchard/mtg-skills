@@ -160,30 +160,72 @@ phase-rs issue.
   measurement per kind of effect, a per-card measured input, or an arrival-turn or
   use-rate-by-kind table.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
-  read where the text puts it"; scripts and outputs `~/mtg/tuner-work/cause-graph/impact/slice-2b/`).
+  read where the text puts it", with its rebase and first fix round; scripts and outputs
+  `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
+  found no card whose lanes would differ on the corrected reading (0 signal, 0 `card_classify`
+  differences on 4,269 cards, `slice-2b-fix1/lane-guard.txt`): nothing to decide there.
   (a) *A play whose cards a gated instruction took* reads only its own clause's conditions:
   Impossible Inferno's "If there are four or more card types among cards in your graveyard,
   exile the top card of your library. You may play it …" reads the play unconditional since
   the first instruction's condition stops at the new sentence (0.336 to 0.481 on limited),
-  though "it" is the card the gated exile took. Reading the earlier instruction's conditions
-  too would move 12 more cards (Amped Raptor, Ardent Dustspeaker, Burning Curiosity, Doom
-  Reigns Supreme, Elemental Mascot, Flameskull, Glorious Purpose, Intet, the Dreamer, Neera,
-  Wild Mage, Outlaws' Fury, Ral and the Implicit Maze, Rotisserie Elemental), not all rightly
-  (Burning Curiosity plays from either arm of its kicker): a read of the play's source with
-  its arm, not a blanket carry. (b) *A trigger's first instruction keeps gating the whole
-  ability* across a new sentence: phase writes an intervening "if" on the trigger's `execute`
-  too (Planar Collapse), and the tree does not tell the two apart. (c) *The mana family's own
+  though "it" is the card the gated exile took. The review's structural probe finds 26 cards of
+  the shape (a play or cast permission in a later sentence after a gated exile: Amped Raptor,
+  Burning Curiosity, Doom Reigns Supreme, Outlaws' Fury, Ral and the Implicit Maze, Outpost
+  Siege, Strongbox Raider …; `review-slice-2b/probe4.json`, B); only Impossible Inferno moved.
+  Not all would rightly be gated (Burning Curiosity plays from either arm of its kicker): the
+  fix reads the play's source with its arm, not a blanket carry. Its play link also carries
+  `unpriced: ('a condition',)` beside `conditional` False: `deaths._condition_blockers` reads
+  the unit's root condition as gating the whole ability while the as-written read stops it at
+  the sentence. A one-shot reads the same either way; a repeatable activated ability with a
+  first-instruction condition and a later sentence would count once with no condition value
+  (no such mover found). (b) *A trigger's first instruction keeps gating the whole ability*
+  across a new sentence: phase writes an intervening "if" on the trigger's `execute` too
+  (Planar Collapse), and the tree does not tell the two apart. (c) *The mana family's own
   chain walk* (`mana._chain_gate`) still carries a condition across a new sentence: 10 units
   where it and the shared read disagree, two with a mana link (Canoptek Wraith's "If you do,
   choose a land you control. Then search …", whose "the chosen land" depends on the gated
-  clause; Oath of Lieges, whose target restriction it reads as a condition). (d) *A condition that
-  always holds for you*: "Each player who controls a permanent named Bonder's Ornament draws a
-  card" reads 0.70 (and once, by the count-once rule: 0.398 to 0.458 on limited), though the
-  player who activates it controls one. (e) *A "when you do" after an instruction that is no
-  choice* (Back for More's fight) holds whenever the ability resolves in the removal and mana
-  numbers (`reads.reflexive_holds`, CR 603.12) and reads as a condition in the card-draw
-  number: no ruling covers it; the owner's ruling covers only the one after the controller's
-  own "you may".
+  clause; Oath of Lieges, whose target restriction it reads as a condition). (d) *A "when you
+  do" after a mandatory step* (Back for More's fight) holds whenever the ability resolves in
+  the removal and mana numbers (`reads.reflexive_holds`, CR 603.12) and reads as a condition
+  in the card-draw number, 30% lower: 63 cards have the shape (`review-slice-2b/probe4.json`,
+  A), six with a card-draw number (Rewrite History 1.072 against 1.531 without the value,
+  Minsc & Boo, Timeless Heroes 0.458 / 0.654, U.S.S. Farragut 0.366 / 0.523, The Last Ronin,
+  Glissa's Retriever, Rubble Rouser); no ruling covers it. (e) *The count-once rule meets the
+  newly read conditions both ways* (ADR-0070's amendment, "The count-once rule, as it stands",
+  lists every mover with its values): down, Ziatora, the Incinerator, Thomil, the Destroyer,
+  Scuzzback Scrounger, Ashnod, Flesh Mechanist, Domri Rade, Herald's Horn, Vraska, Golgari
+  Queen, Stillness in Motion, Zhentarim Bandit, The Sibsig Ceremony; up, Bill Ferny, Bree
+  Swindler (mana 0.611 to 1.758 on limited), Vivien's Grizzly, Purestrain Genestealer (limited).
+  The next slice builds the owner's two rulings of 2026-12-02: counting once is a ceiling (the
+  smaller of one use and the repeat at its own rate times the condition value), and an
+  optional cost paid on resolution that is a creature given up reads as that cost (repeating,
+  capped by your supply of creatures, no condition value), any other optional payment still
+  once. (f) *A commander cast from the command zone never meets "if you cast it from your
+  hand"* (the Myojin cycle, Dread Cacodemon, Wakening Sun's Avatar): the numbers rate a card
+  for the 99, so no reader is affected today; a limit. (g) *Three misreads seen and not the
+  slice's*: Invoke Despair's "Then repeat this process for an enchantment and a planeswalker"
+  allows up to three draws and is read as one; Accumulate Wisdom's "instead" arm "Put each of
+  those cards into your hand" reads one card (amount `None`), the text says three; Apex of
+  Power's "If this spell was cast from your hand, add ten mana" reads 0 mana (a gap in the
+  mana link; its condition is read as met). (h) *The free decline's edges* (the fix round,
+  `reads.free_decline`): only phase's `PayCost` is read as a payment, so an option that is a
+  discard (Lim-Dûl's Paladin, 0.485 to 0.693 cards) or a sacrifice (Crovax the Cursed,
+  Ravenous Vampire, Star Athlete, Yawgmoth Demon, Devouring Sugarmaw, Preferred Selection: no
+  number moves) is free, though the player may be unable to make it (CR 608.2d's example):
+  for the owner to confirm. An "Otherwise" after an "if you do" of the controller's own free
+  option is not read as an "if you don't" (Petals of Insight's draw stays a condition): the
+  ruling names only "if you don't". Where the option is a play (Rashmi, Eternities Crafter,
+  Yennett, Cryptic Sovereign, Discover the Impossible, Ziatora's Envoy), the card-draw number
+  reads the play at its own window's share beside the whole "if you don't" arm (`_weighed`
+  keeps a play out of the weighing), more than one card a use for one card. (i)
+  *`reads._choice_before` takes "that player may …" on an each-player trigger as the
+  controller's* (Pillar Tombs of Aku, Fraying Line): `free_decline` guards it with
+  `refers_to_scoped_player`, but `condition_owned`'s "if you do" goes through the same walk
+  unguarded; the guard belongs in `_choice_before` (it changes `own_condition` for those cards:
+  its own slice). (j) *Each link builds conditional / own_condition / cast_elsewhere from three
+  walks* of `_gating_reads` (`gating_wrappers` and `_find_owner_wrapper`, unmemoized): one
+  `reads` call over the per-tree `counted_read` returning all three would halve the work and
+  the parameter threading (the fix round's /simplify pass; no number moves).
 - **What slice 2a's reads of an ability spending its card, and of one from the graveyard,
   left** (2026-12-02, ADR-0070's
   amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
