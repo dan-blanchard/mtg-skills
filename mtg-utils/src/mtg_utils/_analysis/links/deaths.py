@@ -37,6 +37,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     BLINK_RETURNS,
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
+    affected_tag,
     amount_factor,
     attack_trigger_side,
     cast_held,
@@ -964,8 +965,6 @@ class DeathLink:
     #: Whether a use waits out summoning sickness (:func:`summoning_sick`):
     #: the number holds it back a turn after the cast (``impact.use_turns``).
     sick: bool = False
-    #: Whether the card has haste (:func:`has_haste`).
-    haste: bool = False
     #: Which measured use rate an activated ability takes
     #: (:func:`ability_use_kind`; ``impact.use_turns``).
     use_kind: str = ""
@@ -4363,8 +4362,6 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     modes = _random_modes(unit)
     if modes:
         out["random_modes"] = modes
-    if has_haste(tree):
-        out["haste"] = True
     if summoning_sick(tree, unit):
         out["sick"] = True
     kind = ability_use_kind(tree, unit)
@@ -5044,9 +5041,9 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
     the card). The one read all three numbers and ``bodies`` take
     (``impact.sick_wait``), on the unit a link is read from; a keyword's own
     trigger is read by :func:`keyword_trigger_sick`."""
-    creature = tree.is_type("Creature")
     if not _can_be_sick(tree):
         return False
+    creature = tree.is_type("Creature")
     if needs_its_attack(tree, unit):
         # a Vehicle crewed becomes an artifact creature (CR 301.7, 702.122a),
         # so a use that needs its own attack waits too
@@ -5161,9 +5158,7 @@ def _watches_itself(unit: AbilityUnit) -> bool:
     creature attacks while saddled", CR 702.171b)."""
     watched = _watched(unit)
     if tag_of(watched) == "And":
-        return any(
-            tag_of(arm) == "SelfRef" for arm in getattr(watched, "filters", ()) or ()
-        )
+        return any(tag_of(arm) == "SelfRef" for arm in list_field(watched, "filters"))
     return tag_of(watched) == "SelfRef"
 
 
@@ -5204,12 +5199,13 @@ def _grants_itself_a_tap(
     if unit.origin != "static":
         return False
     for sdef in iter_static_defs(unit.node):
+        if not any(tag_of(n) == "Tap" for n in iter_typed_nodes(sdef)):
+            continue
         affected = static_affected(sdef, unit)
         if only_itself or isinstance(affected, str):
-            own = tag_of(affected) == "SelfRef" or affected == "SelfRef"
-        else:
-            own = filter_takes_in_card(affected, tree)
-        if own and any(tag_of(n) == "Tap" for n in iter_typed_nodes(sdef)):
+            if affected_tag(sdef, unit) == "SelfRef":
+                return True
+        elif filter_takes_in_card(affected, tree):
             return True
     return False
 

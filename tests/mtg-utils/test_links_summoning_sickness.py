@@ -178,7 +178,7 @@ def test_a_vigilance_creature_still_waits_to_attack(board):
     held back: it reads the fewer of its rate's uses and once, the turn after
     the cast (0.5704 on Brawl, under its rate's 0.6941: 1.0658 cards)."""
     attacks = board.attack_rate * turns_out(5, board, "creature", wait=1)
-    late = sum(w for _t, w in once_after(5, board, "creature", 1))
+    late = _late(5, board, "creature")
     hand = DELIVERED * (attacks + FREE_PLAY * min(attacks, late))
     card = test_card("Yennett, Cryptic Sovereign")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
@@ -196,7 +196,7 @@ def test_a_draw_on_combat_damage_to_a_player_waits(board):
     0.6796; or once, the turn after the cast, where that is fewer (0.95 x
     0.6582 = 0.6253 on Brawl)."""
     rate = board.attack_rate * (1 - board.blocked)
-    late = sum(w for _t, w in once_after(3, board, "creature", 1))
+    late = _late(3, board, "creature")
     hand = DELIVERED * min(rate * turns_out(3, board, "creature", wait=1), late)
     card = test_card("Shadowmage Infiltrator")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)

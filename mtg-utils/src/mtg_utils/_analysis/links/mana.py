@@ -43,7 +43,6 @@ from mtg_utils._analysis.links.deaths import (
     host_side,
     keyword_trigger_sick,
     plain_creatures,
-    summoning_sick,
     unit_delivery,
     untapped_by,
 )
@@ -2117,6 +2116,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "landfall",
         "rate_event",
         "graveyard",
+        "sick",
     ):
         if key in event:
             facts[key] = event[key]
@@ -2586,7 +2586,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         own = _unit_way(tree, unit).delivery
         facts = _unit_facts(tree, unit)
         # the wait is the ability's own, whatever of its facts the link takes
-        sick = summoning_sick(tree, unit)
+        sick = bool(facts.pop("sick", False))
         links.extend(
             replace(
                 replace(link, **facts)  # type: ignore[arg-type]
