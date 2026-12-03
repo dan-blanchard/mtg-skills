@@ -33,7 +33,11 @@ edit terms inside it.
 - [mtg-utils](./mtg-utils/CONTEXT.md) — the shared `mtg_utils`
   package. Owns the Card IR vocabulary (Concept overlay / Substrate
   purity / Recovery stage / Re-decoration / Clause grammar / Token
-  allowlist / Reference arm).
+  allowlist / Reference arm), and the derived-number vocabulary of
+  ADR-0070 (Link / Label / Per-card number / Board / measured,
+  carried, stated / Held back / Terms / Condition / Cost / Free choice /
+  Floor / Row
+  line / Ruling and its reason).
 
 ## Architecture decisions
 

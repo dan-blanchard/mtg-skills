@@ -3182,6 +3182,107 @@ and outputs `~/mtg/tuner-work/cause-graph/impact/slice-2c-fix1/`).
   Rune-Brand Juggler can suspect itself, Skarrgan Hellkite's riot can meet its own restriction
   (Skirsdag 0.808 to 0.389 on Commander). No ruling covers that; for the owner.
 
+## Amendment, 2026-12-03: a ruling reaches its reason, and the terms of an instruction (the seventh grilling)
+
+The owner asked to be questioned on everything that had been reported as reading wrongly and
+kept because a decision already covered it. Fourteen such items were listed; the facts are in
+`~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `grill-facts-2026-12-03.md`.
+His rulings, each with its reason. NOTHING in this amendment is built yet except where it says
+so; the order of work is at the end.
+
+**How rulings and tests are applied from now on.**
+
+- *A ruling reaches every case that shares its reason.* Each ruling is recorded with one
+  sentence saying why, applied to every card that reason covers, and the cards that moved are
+  listed afterwards; anything that crosses a row line or changes a swap is still flagged.
+  Reason: three rulings of 2026-12-02 had each been built on one sentence shape and left its
+  twin (an optional creature sacrifice on a trigger but not on a loyalty ability; "if you
+  don't" but not "otherwise"; "you may" no condition, yet an optional trigger a count-once
+  reason).
+- *On a near-tie, the general formula's reading holds.* When a test compares two readings
+  that both exist and adds no input, the reading the one formula gives is the default; a
+  special reading has to earn its place at the owner's bar (about 1.5 times, 20 cards, both
+  halves of the sets), even when it is what the code does today. Reason: the rule fixed
+  before E42 kept "one certain use" for a one-shot ability on a near-tie, though the
+  use-rate table is what the formula gives an activated ability.
+- *The terms of an instruction are normalized once.* The owner asked why readings key on a
+  sentence's wording at all. They key on phase's shapes, which mirror the sentence: a cost
+  before the colon; "you may … If you do" as an optional effect and a condition on its
+  outcome; "When you do" as a reflexive trigger; "unless" as a wrapper mark; "if you don't" as
+  a negated condition; "otherwise" as an else branch. About twenty shared reads and about
+  eighty sites in the four link modules each work out part of it. Ruling: ONE record per
+  instruction in our own meaning layer over the parse, its **terms** (who decides; what it
+  takes: nothing, a cost and the thing given up, a condition and what it asks about; which of
+  several exclusive outcomes and what sets its chance), read first by the per-card numbers
+  only; the signal lanes move later, as their own step with a scoring run. Step 1 is a pure
+  refactor that reproduces today's numbers exactly on every Commander-legal card; step 2
+  applies the rulings as changes to one table from the terms' kinds to values. The remaining
+  read slices on conditions, choices and outcomes fold into it. The vocabulary is in
+  `mtg-utils/CONTEXT.md`, "Derived links and per-card numbers".
+
+**What the table will say (rulings on values).**
+
+- *A cost is priced by supply where the board measures it, and is a condition where it does
+  not*, wherever the card writes it and whether the ability is one-shot or repeating. Measured
+  supplies: mana (the use-rate table), creatures, lands. Everything else (an artifact, a
+  discard, energy, a sacrifice naming a type or quality, tapping other permanents, life) reads
+  the one condition value. Reason: the rules call an optional payment made as an effect
+  resolves a cost (CR 118.12), so it is the same cost in another sentence; and a cost nobody
+  prices was being read as free (about 620 abilities at one full use: Aetherflux Conduit's
+  fifty energy) while a mere condition took 0.70. Springbloom Druid's "you may sacrifice a
+  land. If you do" reads by the supply of lands again (about 3.4 mana on limited, from 2.37).
+- *A vote reads its smaller outcome in every number when there is more than one opponent; on a
+  two-player board it reads the outcome the controller can force with their own vote and the
+  card's stated tie rule*, and the smaller outcome where the card states none. Reason: the
+  card-draw number took the smaller outcome and the removal, mana and token numbers counted
+  every outcome in full (Magister of Worth 6.8 removals on Commander); and the rules define no
+  tie (CR 701.38), so a card's own tie rule is what decides between two players (Plea for
+  Power: 0 to about 2.1 cards there).
+- *"You pick the player" stays your gain, less what the same card takes from that player.*
+  Reason: you can pick yourself, so the gain is real; what was wrong is that Curse of
+  Obsession's end-step discard of that player's hand was not subtracted.
+- *One-shot abilities wait for a measurement.* The use-rate table's rows for abilities costing
+  four or more are re-measured first, then E42's comparison is run again; until then a
+  spend-the-card ability keeps one certain use. Reason: the table reading is the general one
+  and was closer overall, but it is suspected of reading costly abilities low, which is
+  exactly where the two readings disagree most.
+- *Conditions are measured by what they ask.* One measurement splitting conditions into kinds
+  (an added cost such as kicker, a count or type, an action this turn or this resolution, the
+  target or a revealed card, and a condition on a repeating trigger per turn out), with token
+  makers added to reach 20 cards a kind; a kind earns its own value only at the owner's bar,
+  and reads 0.70 otherwise. Reason: four places lean away from 0.70 and only one had the cards
+  to test.
+
+**Row targets.**
+
+- *The removal floor is re-derived once the reads settle*: the limited curve re-read at its
+  knee on the corrected number, what the printed precons hold, and the row's line (half a
+  plain kill spell in Commander, a fifth on two-player boards) re-read with it; the ten
+  removal cards the count-once ceiling took out of the row are its test cards, and they leave
+  the row meanwhile. Reason: the floor of 5 was set when the 55 printed precons held a median
+  of 5.6 expected removals a game with 22 under it; on today's number they hold 4.2 with 42
+  under it (3.7 and 47 with the upgrade guides' swaps applied), so the floor had become much
+  stricter with no change in evidence.
+- *A stopgap until then*: Commander's floor sits where it sat among the printed precons, the
+  level 22 of the 55 fall under on today's number (its own amendment, with the value, when
+  the slice merges). The two-player floor of 2 waits for the re-derivation.
+- *Commander's carried rates stay carried, and say so.* Of the Commander board's 91 inputs 22
+  are measured on engine games, 48 carried from limited, 13 stated. The removal row is
+  sensitive to two of the carried ones (when a card is cast: a quarter either way moves the
+  precons' median by about 0.22; what a timed sweep takes: about 0.6) and hardly at all to
+  attack rates, combat shares or use rates. One check of those two against Playgroup's
+  published figures is planned after the measurements above; the rest are no longer raised as
+  defects.
+
+**Order.** The terms record (scouted, then the pure refactor, then the table); the remaining
+reads outside it (one summoning-sickness read for all three numbers, who gains the cards and
+the card-draw shapes, costs that reduce themselves and keyword copies); then the three
+measurements (costly ability rates and E42 again; conditions by what they ask; the removal
+floor and line); then the card-draw row.
+
+**Left as decided, and no longer raised:** kicker at 0.70 until its kind is measured;
+conditional timed kills about 5% low; a typed dig read as a certain hit until the deck's hit
+rate is read (queued); exact order on the pages until every number is read by the tuner.
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on

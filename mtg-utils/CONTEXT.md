@@ -456,3 +456,120 @@ from every deck CLI through `deck_cli.acquire_for_cli` (the shared `--bulk-data`
 a `NoBulkError` turned into an actionable exit, dropped names warned once). A CLI that
 works on names alone (combo-search, export-deck) enters with records optional.
 _Avoid_: "the preamble" (what the twelve CLIs used to re-plumb), "from_paths" (retired).
+
+### Derived links and per-card numbers
+
+The vocabulary of ADR-0070: what a card's own text can make happen, counted. Terms
+settled in the owner's grillings of 28 November to 3 December 2026.
+
+**Link**:
+One way a card's own text can make an event happen, or put something at a player's
+disposal, recorded as facts and never as a verdict: what happens, to whose object, how
+it is delivered, whether it can happen again, what it asks.
+_Avoid_: "lane" (a lane is a named list of cards), "signal" (a fact for matching cards
+to a plan, not a count of anything).
+
+**Wait**:
+What a card's trigger waits for. A link feeds a wait when the event the link makes is
+the event the trigger watches.
+
+**Label**:
+A named view over links: one condition on their facts, with membership by the rules
+alone. "Removal" and "sacrifice outlet" are labels.
+_Avoid_: "role" for this (a role is a template job a deck needs filled).
+
+**Per-card number**:
+The count of one kind of event a card is expected to cause over a game, per copy of
+it a player sees, on one board: creatures removed, mana made, cards gained, creature
+tokens made. Every number is the uses of a link, times the share of its text a use
+delivers, times the amount, times the chance of a condition or branch.
+_Avoid_: "score", "rating", "power" (it counts events; it does not say how good a card
+is), "impact" for the family (the impact number is the removal one).
+
+**Board**:
+The inputs a per-card number is worked on for one format: how long games run, what
+sits on the battlefield, how often things are used.
+
+**Measured, carried, stated**:
+The three standings an input can have. Measured: taken from games, and used only on
+the kind of card and format it was taken from. Carried: measured somewhere else and
+applied outside that population. Stated: chosen by a person. Every input says which.
+_Avoid_: "calibrated", "tuned", "fitted" for a stated or carried value.
+
+**Use**:
+One time a link goes off.
+
+**One-shot**:
+An ability that, by its own text, a copy can use at most once: a spell, an enters
+trigger, an ability that spends its own card.
+_Avoid_: "counted once" (that is a reading of a repeating ability, below).
+
+**Repeating**:
+An ability that can go off again while its card stays where it works.
+
+**Held back** (also "counts once"):
+A repeating ability with a cost or limit the read cannot price. Its number is the
+smaller of one use and what it would read repeating at its own rate: a ceiling, so an
+unread limit can lower a number and never raise it.
+_Avoid_: "one-shot" for these; "conservative rule" without saying which way it errs.
+
+**Terms** (of an instruction):
+What one instruction of a card is subject to, worked out once and read by every
+per-card number: who decides whether it happens (nobody, the controller, another
+player); what it takes (nothing, a cost and the thing given up, a condition and what
+the condition asks about); and, where only one of several outcomes happens, which
+outcome it is and what sets its chance. The same idea reads as the same terms however
+the card words it.
+_Avoid_: "gate" (a gate decides whether a correction applies to a parse), "condition"
+for the whole record (a condition is one kind of terms), "glossary terms".
+
+**Condition**:
+Something the game has to satisfy for an effect to happen, which the acting player
+cannot simply decide; also a cost the board cannot price. It multiplies the number by
+the condition value.
+_Avoid_: calling an option, a free choice or a priced cost a condition.
+
+**Option**:
+A "you may" of the controller's with nothing to give up. No condition.
+
+**Free choice**:
+The controller picks between outcomes at no cost: a mode, a mode chosen as the card
+enters, declining an option. The number reads the outcome that is best for the thing
+it counts.
+
+**Cost**:
+Something given up for an effect, wherever the card writes it: before the colon of an
+activated ability, as "you may [give it up]. If you do, …" or "When you do, …", or as
+"unless you [pay]". Where the board measures the player's supply of the thing given up
+(mana, creatures, lands), the effect is priced by that supply. Where it does not, the
+cost is a condition.
+_Avoid_: "cost paid on resolution" as a separate kind (it is the same cost in another
+sentence).
+
+**Exclusive outcomes**:
+Outcomes of one ability of which only one happens (a die's rows, a coin's sides,
+"instead", "otherwise", a vote). They are weighed by their chances and never added. A
+vote among more than two players reads its smaller outcome; between two players it
+reads what the controller's own vote and the card's tie rule can force.
+
+**Floor**:
+The level of expected events a deck's cards should add up to for a template row,
+with no ceiling. A floor is stated or measured, and says which.
+_Avoid_: "target count" (a floor is in events, not in cards).
+
+**Row line**:
+The per-card number at which a card with a label counts as a member of a template
+row.
+
+**Yardstick**:
+A measured outcome the tuner never reads, kept to check a number or a tune against.
+_Avoid_: "target", "gate" (a yardstick is reported, never optimised toward).
+
+**Ruling** and its **reason**:
+A decision of the owner's, recorded with one sentence saying why. A ruling reaches
+every case that shares its reason, not only the wording it was made on.
+
+**General reading** and **special reading**:
+The general reading is what the one formula gives a link from how it is delivered.
+A special reading is one built for a kind of card. The general reading holds by
+default; a special one has to earn its place against measured play.

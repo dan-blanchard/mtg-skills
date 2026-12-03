@@ -435,6 +435,27 @@ phase-rs issue.
   checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
   (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
   never checked.
+- **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
+  its reason, and the terms of an instruction"; facts in
+  `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
+  (1) *the terms record*: a census of every shape phase uses to say an instruction is subject
+  to something and of today's readings of each (`drafts/design-proviso-record.md`, the scout's
+  working file name), then a pure refactor reproducing today's numbers on every card, then the
+  rulings as one table (a cost priced by supply where measured and a 0.70 condition where
+  not, about 620 abilities; votes; free declines and "otherwise"; an optional trigger no
+  count-once reason, 37 card-draw cards rising, with Oath of Ghouls's every-upkeep misread
+  fixed first; another player's choice between two outcomes; a mode chosen as a card
+  enters; token makers and mana reading conditions and exclusive outcomes). The drafted slice
+  brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
+  it*: one summoning-sickness read; who gains (less what the same card takes from a chosen
+  player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
+  measurements*, each planned, checked, run and re-derived: the use-rate table for abilities
+  costing four or more, then E42 again; conditions by what they ask, with a repeating
+  trigger's condition per turn out; the removal floor at the curve's knee with the row's line.
+  (4) *One check* of Commander's two sensitive carried inputs (cast timing, a timed sweep's
+  take) against Playgroup's figures. (5) The card-draw row (plan E41). Don't re-raise: the
+  other carried Commander rates; kicker at 0.70 before its kind is measured; conditional kills
+  5% low.
 - **A spend-the-card ability's uses: the two readings compared, nothing decided** (E42,
   2026-12-02; `~/mtg/tuner-work/cause-graph/e42-one-shot-abilities.md`, plan and check
   `drafts/plan-e42-one-shot-abilities.md` / `plan-check-e42.md`, re-derived independently in
