@@ -71,6 +71,7 @@ from mtg_utils._analysis.links.impact import (
     transformed_once,
     turn_weights,
     use_turns,
+    wait_routes,
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import ManaLink, card_land_costs, card_mana_links
@@ -739,7 +740,9 @@ def link_mana(
     condition gates it, whoever's it is (as a removal link's ``_chance``),
     none where it waits on a cast from another zone than the hand
     (``ManaLink.cast_elsewhere``), less the lands the card's own text takes
-    (:func:`land_losses`). None where the mana is another player's.
+    (:func:`land_losses`), each route of a use that waits out summoning
+    sickness at its weight (``impact.wait_routes``). None where the mana is
+    another player's.
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
@@ -773,10 +776,17 @@ def link_mana(
         profile = uses(read, when, board, stays)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
-    once = made(link)
-    repeating = _at_its_rate(link, board, stays)
-    # counting once is a ceiling (the owner's ruling of 2026-12-02)
-    return once if repeating is None else min(once, made(repeating))
+    def ceilinged(route: ManaLink) -> float:
+        once = made(route)
+        repeating = _at_its_rate(route, board, stays)
+        # counting once is a ceiling (the owner's ruling of 2026-12-02)
+        return once if repeating is None else min(once, made(repeating))
+
+    # each route of a use that waits out summoning sickness at its weight
+    return sum(
+        weight * ceilinged(read)
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
 
 
 def _at_its_rate(link: ManaLink, board: Board, stays: Stays) -> ManaLink | None:

@@ -29,7 +29,7 @@ import functools
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
@@ -2989,7 +2989,10 @@ def own_turn_step(link: _Stepped) -> str:
 
 class _Sick(Protocol):
     """A link's summoning-sickness facts (``deaths.summoning_sick``,
-    ``deaths.event_facts``): a removal, card-draw or body link."""
+    ``deaths.event_facts``): a removal, card-draw, mana or body link, each a
+    dataclass (:func:`wait_routes` reads it with no wait)."""
+
+    __dataclass_fields__: ClassVar[dict[str, Any]]
 
     @property
     def sick(self) -> bool: ...
@@ -3013,6 +3016,28 @@ def sick_wait(link: _Sick, board: Board) -> tuple[int, float | None]:
         if blocking > 0:
             return 0, blocking / board.combat_rate(link.combat)
     return 1, None
+
+
+def wait_routes[L: _Sick](
+    link: L, board: Board, skip: str
+) -> tuple[tuple[float, L], ...]:
+    """The routes by which a use of ``link`` can come, each as ``(weight,
+    reading)``; a number reads the link as the sum of its readings' values,
+    each times its weight. A use that waits out summoning sickness
+    (``link.sick``) on a card with another route onto the battlefield that
+    skips the wait at a cost ``skip`` names (``deaths.wait_skipped_by``:
+    ninjutsu, commander ninjutsu or sneak, which return an unblocked
+    attacker of yours to its owner's hand, CR 702.49a, 702.49d, 702.190a)
+    has two: that route, a cost the board does not price, at the board's one
+    condition value (:attr:`Board.conditional`), read with no wait; and the
+    hard cast at the rest, read with its wait (the owner's ruling of
+    2026-12-03: the two routes weighed as a kicker is). Both keep the card's
+    own arrival, the hard cast's (carried: the route's own cost and its
+    timing are unread). Any other link has one route, itself, at 1."""
+    if not (skip and link.sick):
+        return ((1.0, link),)
+    taken = board.conditional
+    return ((taken, replace(link, sick=False)), (1.0 - taken, link))
 
 
 def use_turns(
@@ -3720,7 +3745,7 @@ def bodies(card: dict, board: Board) -> float:
     share of games in which the card leaves play (:func:`on_its_leaving`, as
     the other numbers read it). A trigger on the card's own combat goes off at
     the measured combat rate (:meth:`Board.combat_rate`), as in the other
-    numbers."""
+    numbers, by each of its routes at its weight (:func:`wait_routes`)."""
     mana_value = float(card.get("cmc") or 0)
     stays = stays_as(card)
 
@@ -3751,7 +3776,14 @@ def bodies(card: dict, board: Board) -> float:
         )
 
     return max(
-        ((body.count or 1) * made(body) for body in card_body_links(card)),
+        (
+            (body.count or 1)
+            * sum(
+                weight * made(read)
+                for weight, read in wait_routes(body, board, body.skip_wait)
+            )
+            for body in card_body_links(card)
+        ),
         default=0.0,
     )
 
@@ -4007,7 +4039,18 @@ def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> f
     once is a ceiling (the owner's ruling of 2026-12-02): a link the
     conservative rule holds back reads the smaller of once and what it
     would read repeating at its own rate (:func:`_at_its_rate`), so a
-    condition or an unread limit never raises the number."""
+    condition or an unread limit never raises the number. A use with two
+    routes, one of which skips its summoning-sickness wait, reads each
+    route's value at its weight (:func:`wait_routes`)."""
+    return sum(
+        weight * _ceilinged(card, read, board, side)
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
+
+
+def _ceilinged(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """:func:`card_link_impact` for one route of the link: counting once a
+    ceiling on what it reads repeating at its own rate."""
     once = _card_link_impact(card, link, board, side)
     repeating = _at_its_rate(link, board)
     if repeating is None:

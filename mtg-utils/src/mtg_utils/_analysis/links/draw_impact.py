@@ -60,6 +60,7 @@ from functools import cache
 from typing import Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.deaths import wait_skipped_by
 from mtg_utils._analysis.links.draws import Branch, DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -79,9 +80,11 @@ from mtg_utils._analysis.links.impact import (
     sum_by_ability,
     transformed_once,
     use_turns,
+    wait_routes,
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
 
@@ -637,7 +640,9 @@ def link_draws(
     card, how often a game sees one. A cycling link: one card at the card's
     measured cycled share a seen copy (``cycled``), and a trigger on cycling
     the card as often. A link in an outcome
-    of exclusive ones is weighed against the others in :func:`_by_unit`."""
+    of exclusive ones is weighed against the others in :func:`_by_unit`. A
+    use with two routes, one of which skips its summoning-sickness wait,
+    reads each route's cards at its weight (``impact.wait_routes``)."""
     for branch in link.branch:
         if branch.kind in _CONDITIONED and branch.arm != "taken":
             if _weighed(link, branch) and branch.held is None:
@@ -655,6 +660,44 @@ def link_draws(
         return link_cards(link, deck=deck, note=note).times(
             share * delivered_share(link, note=note)
         )
+    routes = wait_routes(link, board, _skip_wait(link, card))
+    if len(routes) > 1:
+        _note(note, "condition")
+    return sum(
+        (
+            _ceilinged(read, card, board, deck=deck, note=note).times(weight)
+            for weight, read in routes
+        ),
+        Cards(),
+    )
+
+
+def _skip_wait(link: DrawLink, card: dict) -> str:
+    """``deaths.wait_skipped_by`` of the ability unit a link's use facts come
+    from (``DrawLink.unit``: its face's name and the unit's index), which
+    the card-draw link does not carry as a field (the removal, mana and body
+    links do: ``skip_wait``); ``""`` for a use that does not wait."""
+    if not link.sick:
+        return ""
+    face, _, index = link.unit.rpartition("|")
+    if not index.isdigit():
+        return ""
+    for tree in trees_for(card):
+        if tree.name == face and int(index) < len(tree.units):
+            return wait_skipped_by(tree, tree.units[int(index)])
+    return ""
+
+
+def _ceilinged(
+    link: DrawLink,
+    card: dict,
+    board: Board,
+    *,
+    deck: DrawDeck | None = None,
+    note: Note = None,
+) -> Cards:
+    """:func:`link_draws` for one route of the link: counting once a ceiling
+    on what it reads repeating at its own rate."""
     once = _over_a_game(link, card, board, deck=deck, note=note)
     repeating = _at_its_rate(link, board, stays_as(card))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the

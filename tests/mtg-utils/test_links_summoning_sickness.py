@@ -31,7 +31,12 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links.deaths import card_leave_links, summoning_sick
+from mtg_utils._analysis.links.deaths import (
+    RETURNS_AN_UNBLOCKED_ATTACKER,
+    card_leave_links,
+    summoning_sick,
+    wait_skipped_by,
+)
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
@@ -51,6 +56,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     turns_out,
     uses,
+    wait_routes,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -550,26 +556,132 @@ def test_a_seven_drop_waits_too(board, hand):
     assert got < 0.8 * cast_by(7, board, "creature") * per
 
 
-# ── ninjutsu and sneak (the review's F3) ───────────────────────────────────────
+# ── ninjutsu and sneak: two routes, weighed (the rules audit of 2026-12-03) ─────
+#
+# CR 702.49a: "'Ninjutsu [cost]' means '[Cost], Reveal this card from your
+# hand, Return an unblocked attacking creature you control to its owner's hand:
+# Put this card onto the battlefield from your hand tapped and attacking.'"
+# (702.49d, commander ninjutsu, the same from the command zone); CR 702.190a,
+# sneak: "by paying [cost] and returning an unblocked creature you control to
+# its owner's hand rather than paying this spell's mana cost". Put onto the
+# battlefield attacking in the declare blockers step it is unblocked (CR
+# 508.4d) and can deal combat damage the turn it arrives; but returning an
+# unblocked attacker is part of the route's cost, which the board does not
+# price. The owner's ruling of 2026-12-03 weighs the two routes as a kicker:
+# the route at the one condition value (0.70) read with no wait, the hard
+# cast at the rest (0.30) read with its wait (CR 302.6), both at the card's
+# own arrival. The combat damage of an unblocked attack, 0.42 x 0.75 = 0.315
+# a turn; a creature's turns out (T_mv(0)) and from the turn after (T_mv(1)):
+# limited T3 2.2711 (1.4751), T4 1.9252 (1.1731), T5 1.6136 (0.9235); Brawl
+# T3 2.9915 (2.1155), T4 2.7252 (1.8819), T5 2.4525 (1.6526); Commander T3
+# 2.7216 (1.8203), T4 2.5778 (1.6947), T5 2.4113 (1.5514).
+
+
+def _routes(name: str) -> list[tuple[bool, str]]:
+    """Each unit's wait and the cost of the route that skips it."""
+    return [
+        (summoning_sick(tree, unit), wait_skipped_by(tree, unit))
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+    ]
+
+
+def test_a_ninjas_damage_trigger_waits_on_the_hard_cast_and_has_a_route():
+    """The use waits on the hard cast and names its other route's cost; a
+    trigger on another Ninja's damage (Yuriko) has neither."""
+    assert (True, RETURNS_AN_UNBLOCKED_ATTACKER) in _routes("Ninja of the Deep Hours")
+    assert (True, RETURNS_AN_UNBLOCKED_ATTACKER) in _routes(
+        "Oroku Saki, Shredder Rising"
+    )
+    assert all(skip == "" for _sick_, skip in _routes("Yuriko, the Tiger's Shadow"))
+    assert all(skip == "" for _sick_, skip in _routes("Shadowmage Infiltrator"))
 
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5761), (BRAWL, 0.8011), (COMMANDER, 0.7714)],
+    [(LIMITED, 0.5086), (BRAWL, 0.7297), (COMMANDER, 0.6921)],
     ids=lambda x: getattr(x, "name", str(x)),
 )
-def test_a_ninja_can_deal_damage_the_turn_it_arrives(board, hand):
-    """Ninja of the Deep Hours ({3}{U}): "Ninjutsu {1}{U} … Put this card
-    onto the battlefield from your hand tapped and attacking. Whenever this
-    creature deals combat damage to a player, you may draw a card." Put onto
-    the battlefield attacking it is unblocked (CR 508.4d), so it can deal
-    combat damage the turn it arrives; the controller picks the route, read
-    at its best: no wait. 0.95 x 0.42 x 0.75 x T4(0) = 0.95 x 0.315 x 1.9252
-    = 0.5761 cards on limited; on Brawl once, 0.95 x 0.8433 = 0.8011, is
-    fewer."""
-    assert not any(_sick("Ninja of the Deep Hours"))
+def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
+    """Ninja of the Deep Hours ({3}{U}): "Ninjutsu {1}{U} … Whenever this
+    creature deals combat damage to a player, you may draw a card." An
+    optional trigger, held back: the fewer of its rate's uses and once, each
+    route on its own. Limited: no wait 0.95 x 0.315 x 1.9252 = 0.5761 (once,
+    0.95 x 0.7885, is more); waiting 0.95 x 0.315 x 1.1731 = 0.3510 (once a
+    turn later, 0.95 x 0.4571, is more); 0.70 x 0.5761 + 0.30 x 0.3510 =
+    0.5086 cards, not 0.5761. Brawl: no wait once, 0.95 x 0.8433 = 0.8011
+    (under 0.95 x 0.315 x 2.7252 = 0.8155); waiting 0.95 x 0.315 x 1.8819 =
+    0.5632; 0.5608 + 0.1689 = 0.7297. Commander: 0.95 x 0.315 x 2.5778 =
+    0.7714 and 0.95 x 0.315 x 1.6947 = 0.5071; 0.5400 + 0.1521 = 0.6921."""
     got = cards_gained(test_card("Ninja of the Deep Hours"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
+    (link,) = draw_links(test_card("Ninja of the Deep Hours"))
+    assert link.sick
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.3611), (BRAWL, 0.4112), (COMMANDER, 0.6643)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_ninjas_removal_weighs_its_two_routes(board, hand):
+    """Throat Slitter ({4}{B}): "Ninjutsu {2}{B} … Whenever this creature
+    deals combat damage to a player, destroy target nonblack creature that
+    player controls." At its rate, 0.315 uses a turn out, each taking that
+    turn's nonblack creature: limited, no wait 0.315 x 1.6136 = 0.5083 uses x
+    0.8121 = 0.4128; waiting 0.315 x 0.9235 = 0.2909 x 0.8263 = 0.2404;
+    0.70 x 0.4128 + 0.30 x 0.2404 = 0.3611 creatures, not 0.4128. Brawl
+    0.7725 x 0.5876 = 0.4539 and 0.5206 x 0.5984 = 0.3115: 0.4112. Commander
+    0.7596 x 0.9774 = 0.7424 and 0.4887 x 0.9863 = 0.4820: 0.6643."""
+    card = test_card("Throat Slitter")
+    (link,) = counted_links(card)
+    assert link.skip_wait == RETURNS_AN_UNBLOCKED_ATTACKER
+    weighed = sum(
+        weight
+        * card_per_use(card, read, board, "theirs")
+        * uses(read, 5, board, "theirs", "creature")
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
+    assert weighed == pytest.approx(hand, rel=WITHIN)
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.6082), (BRAWL, 0.8166), (COMMANDER, 0.7335)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_a_sneak_draw_weighs_its_two_routes(board, hand):
+    """Oroku Saki, Shredder Rising ({2}{B}): "Sneak {1}{B} … Whenever Oroku
+    Saki deals combat damage to a player, you draw a card and lose 1 life."
+    No choice, so at its rate: limited 0.95 x 0.315 x 2.2711 = 0.6796 and
+    0.95 x 0.315 x 1.4751 = 0.4414; 0.4757 + 0.1324 = 0.6082 cards, not
+    0.6796. Brawl 0.8952 and 0.6331: 0.8166. Commander 0.8144 and 0.5447:
+    0.7335."""
+    got = cards_gained(test_card("Oroku Saki, Shredder Rising"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+#: What must not move, on limited, Brawl and Commander: a commander-ninjutsu
+#: card whose trigger is on another creature's damage, a plain creature with a
+#: combat-damage trigger (it waits), a creature with haste.
+STILL = [
+    # "Whenever a Ninja you control deals combat damage to a player, reveal
+    # the top card of your library and put that card into your hand": no
+    # measured rate for the event, once at the cast: 0.95 x 0.8372 / 0.8760 /
+    # 0.9013 (no wait to weigh)
+    ("Yuriko, the Tiger's Shadow", cards_gained, (0.7954, 0.8322, 0.8562)),
+    # waits on its one route (above)
+    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6253, 0.5447)),
+    # haste (CR 702.10b): no wait
+    ("Glorybringer", "theirs", (0.2877, 0.3072, 0.4940)),
+]
+
+
+@pytest.mark.parametrize(("name", "number", "values"), STILL, ids=[c[0] for c in STILL])
+def test_cards_with_one_route_do_not_move(name, number, values):
+    for board, value in zip(ALL, values, strict=True):
+        assert _public(name, number, board) == pytest.approx(value, rel=WITHIN)
 
 
 # ── the mana number reads the one read (the review's F2) ───────────────────────

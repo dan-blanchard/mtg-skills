@@ -981,6 +981,10 @@ class DeathLink:
     #: Whether a use waits out summoning sickness (:func:`summoning_sick`):
     #: the number holds it back a turn after the cast (``impact.use_turns``).
     sick: bool = False
+    #: Of a use that waits, the cost of the card's other route onto the
+    #: battlefield, which skips the wait (:func:`wait_skipped_by`), or ``""``:
+    #: the numbers weigh the two routes (``impact.wait_routes``).
+    skip_wait: str = ""
     #: Which measured use rate an activated ability takes
     #: (:func:`ability_use_kind`; ``impact.use_turns``).
     use_kind: str = ""
@@ -4146,7 +4150,9 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     """The facts of a trigger's event the number rates its links by: whether
     the ability works only from the graveyard (``graveyard``,
     ``reads.works_only_from_graveyard``: used once, after the card has left
-    the battlefield), whose
+    the battlefield), whether a use waits out summoning sickness (``sick``,
+    :func:`summoning_sick`) and the cost of the card's route that skips that
+    wait (``skip_wait``, :func:`wait_skipped_by`), whose
     turns a step trigger goes off on (``turns``: phase's trigger with no turn
     constraint goes off on every player's), the card's own combat event
     (``combat``), what a watched dying permanent has to be (``watched``), and
@@ -4158,6 +4164,11 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         out["random_modes"] = modes
     if summoning_sick(tree, unit):
         out["sick"] = True
+        skip = wait_skipped_by(tree, unit)
+        if skip:
+            # not a use fact (:data:`USE_FACTS`): the card-draw link reads it
+            # off its unit (``draw_impact``)
+            out["skip_wait"] = skip
     kind = ability_use_kind(tree, unit)
     if kind:
         out["use_kind"] = kind
@@ -4898,6 +4909,15 @@ _ENTERS_ATTACKING: frozenset[str] = frozenset(
     {"ninjutsu", "commander ninjutsu", "sneak"}
 )
 
+#: What each of those routes costs past its mana (:func:`wait_skipped_by`):
+#: CR 702.49a, "[Cost], Reveal this card from your hand, Return an unblocked
+#: attacking creature you control to its owner's hand: Put this card onto the
+#: battlefield from your hand tapped and attacking" (702.49d the same from the
+#: command zone); CR 702.190a, sneak, "by paying [cost] and returning an
+#: unblocked creature you control to its owner's hand rather than paying this
+#: spell's mana cost". A cost the board does not price.
+RETURNS_AN_UNBLOCKED_ATTACKER = "return:unblocked_attacker"
+
 
 def _enters_attacking(tree: ConceptTree) -> bool:
     """Whether the card can be put onto the battlefield attacking by its own
@@ -4906,10 +4926,49 @@ def _enters_attacking(tree: ConceptTree) -> bool:
     508.4d: it "enters the battlefield as an unblocked creature"), so it can
     deal combat damage to a player the turn it arrives; it never attacked
     (CR 508.4: "for the purposes of trigger events and effects, they never
-    'attacked'"), so a trigger on its attack still waits. Its controller
-    picks the route, and a free choice reads the outcome best for the thing
-    counted (the standing ruling)."""
+    'attacked'"), so a trigger on its attack still waits (CR 508.3a: such
+    abilities "won't trigger if a creature is put onto the battlefield
+    attacking"). The route is not free: returning an unblocked attacker of
+    yours is part of its cost (:data:`RETURNS_AN_UNBLOCKED_ATTACKER`), so it
+    is a second route, weighed (:func:`wait_skipped_by`)."""
     return any(alt.kind in _ENTERS_ATTACKING for alt in tree.card_alt_costs)
+
+
+def wait_skipped_by(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The cost of the card's other route onto the battlefield that lets a use
+    of ``unit`` skip the summoning-sickness wait, or ``""``: a trigger on the
+    card's own combat damage to a player (:data:`_DAMAGE_TO_A_PLAYER`) of a
+    card that can enter attacking by its own ability (:func:`_enters_attacking`:
+    ninjutsu, commander ninjutsu, sneak) can go off the turn it arrives that
+    way, at the cost of an unblocked attacker of yours returned to its
+    owner's hand (:data:`RETURNS_AN_UNBLOCKED_ATTACKER`). The use still waits
+    on the hard cast (:func:`summoning_sick`); the owner's ruling of
+    2026-12-03 weighs the two routes as a kicker, the one the board does not
+    price at its one condition value (``impact.wait_routes``). Nothing else
+    of the route is read: its arrival is the card's own, the hard cast's
+    (carried)."""
+    if (
+        _enters_attacking(tree)
+        and _watches_its_own_combat(unit)
+        and _own_combat_event(tree, unit) in _DAMAGE_TO_A_PLAYER
+    ):
+        return RETURNS_AN_UNBLOCKED_ATTACKER
+    return ""
+
+
+def _watches_its_own_combat(unit: AbilityUnit) -> bool:
+    """Whether a unit is a trigger that watches the card itself (no watched
+    object, or ``SelfRef``): not an Aura's or Equipment's creature
+    (``AttachedTo``), nor another creature or player."""
+    return unit.origin == "trigger" and tag_of(_watched(unit)) in (None, "SelfRef")
+
+
+def _own_combat_event(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The event of the card's own attack or combat a trigger watching the
+    card waits for (:data:`_OWN_ATTACK_EVENTS`, else :func:`_combat_event`),
+    or ``""``."""
+    event = unit.trigger_event or ""
+    return event if event in _OWN_ATTACK_EVENTS else _combat_event(tree, unit)
 
 
 def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
@@ -4929,22 +4988,17 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     attacking (boast, CR 702.142a: "Activate only if this creature attacked
     this turn"; ``AbilityCost.attacked``). Not a trigger on the attack of the
     creature an Aura or Equipment is attached to, nor on any other
-    creature's or player's attack; nor combat damage to a player on a card
-    that can enter attacking by its own ability (:func:`_enters_attacking`:
-    ninjutsu, sneak)."""
+    creature's or player's attack. Combat damage to a player on a card that
+    can enter attacking by its own ability (ninjutsu, sneak) needs its
+    attack on the hard cast; its other route is :func:`wait_skipped_by`."""
     if unit.origin == "ability" and unit.kind == "Activated":
         return ability_cost(tree, unit).attacked
     if unit.trigger_event == "attacks":
         return _own_attack_trigger(unit) or _mobilize_trigger(tree, unit)
     # an Aura's or Equipment's creature (``AttachedTo``) is not the card
-    if unit.origin != "trigger" or tag_of(_watched(unit)) not in (None, "SelfRef"):
+    if not _watches_its_own_combat(unit):
         return False
-    event = unit.trigger_event or ""
-    if event not in _OWN_ATTACK_EVENTS:
-        event = _combat_event(tree, unit)
-        if event in ("", "blocks"):
-            return False
-    return not (event in _DAMAGE_TO_A_PLAYER and _enters_attacking(tree))
+    return _own_combat_event(tree, unit) not in ("", "blocks")
 
 
 def _watches_itself(unit: AbilityUnit) -> bool:

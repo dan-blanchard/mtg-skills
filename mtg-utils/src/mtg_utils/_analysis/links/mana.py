@@ -656,6 +656,8 @@ class ManaLink:
     #: for a keyword's own trigger (firebending). ``impact.sick_wait`` turns
     #: it into the wait, as for the removal and card-draw numbers.
     sick: bool = False
+    #: ``deaths.DeathLink.skip_wait``.
+    skip_wait: str = ""
     #: For a counted amount, what it counts where a board carries it:
     #: ``creatures`` for the creatures you control with nothing narrower named
     #: ("Add {G} for each creature you control" — Gaea's Cradle), else ``""``
@@ -2170,6 +2172,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         "rate_event",
         "graveyard",
         "sick",
+        "skip_wait",
     ):
         if key in event:
             facts[key] = event[key]
@@ -2683,6 +2686,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         facts = _unit_facts(tree, unit)
         # the wait is the ability's own, whatever of its facts the link takes
         sick = bool(facts.pop("sick", False))
+        skip = str(facts.pop("skip_wait", ""))
         chooses = _chooses(unit)
         links.extend(
             replace(
@@ -2691,6 +2695,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                 else link,
                 ability=ability_key(tree, place[id(unit)], unit),
                 sick=sick,
+                skip_wait=skip,
                 optional=chooses and link.delivery == own,
             )
             for link in _unit_links(tree, unit, claimed)

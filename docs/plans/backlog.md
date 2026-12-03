@@ -315,6 +315,22 @@ phase-rs issue.
   rise to a costed, conditional or sacrifice use's worth on every turn, and no land in the
   pool is understated by it. (j) A depletion land's sacrifice is charged on each counter use,
   not once (0 either way: the card total is floored).
+- **What the ninjutsu-routes slice left** (2026-12-03, ADR-0070's amendment "a card that can
+  enter attacking has two routes, weighed"; outputs `~/mtg/tuner-work/cause-graph/impact/slice-ninjutsu-routes/`).
+  (a) The route's cost, an unblocked attacker of yours returned to hand (CR 702.49a, 702.190a),
+  is paid at the board's one condition value; whether the board's combat shares (an attack on
+  0.42 of a creature's turns, blocked 0.25 of the time) could price "an unblocked attacker" as a
+  supply instead is open. (b) The route's own arrival (cast for its ninjutsu or sneak cost, on a
+  turn with an unblocked attacker) is carried from the hard cast's. (c) Karai, Future of the
+  Foot ("Whenever Karai deals combat damage to a player, return target creature card from your
+  graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the
+  battlefield"): the "instead" is conditioned on the route itself, and the card-draw number
+  weighs its arms at the condition value (the hand arm at 0.30) on either route and on every
+  turn; not settled by the ruling, left as is (cards 0.1824 / 0.2450 / 0.2201, its pure
+  readings 0.2039 / 0.2686 / 0.2443 with no wait and 0.1324 / 0.1899 / 0.1634 waiting). (d)
+  `DrawLink` has no `skip_wait` field (`draws.py` was being changed on another branch):
+  `draw_impact._skip_wait` reads it off the link's unit; move it onto the link with the other
+  use facts once `draws.py` is free.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard

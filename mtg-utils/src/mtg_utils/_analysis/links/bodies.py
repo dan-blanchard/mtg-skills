@@ -62,6 +62,8 @@ class BodyLink:
     #: (``deaths.event_facts``): read together by ``impact.sick_wait``.
     sick: bool = False
     combat: str = ""
+    #: ``deaths.DeathLink.skip_wait``.
+    skip_wait: str = ""
     #: Which measured use rate an activated ability takes
     #: (``deaths.ability_use_kind``).
     use_kind: str = ""
@@ -115,6 +117,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         landfall=bool(event.get("landfall", False)),
                         rate_event=str(event.get("rate_event", "")),
                         sick=bool(event.get("sick", False)),
+                        skip_wait=str(event.get("skip_wait", "")),
                         combat=str(event.get("combat", "")),
                         use_kind=str(event.get("use_kind", "")),
                         graveyard=bool(event.get("graveyard", False)),
