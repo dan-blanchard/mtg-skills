@@ -339,6 +339,27 @@ def _after_another(d: DrawRead) -> bool:
     return a is not None and a.decider not in (None, "you")
 
 
+def _your_may(written: str) -> Callable[[tm.Decider], bool]:
+    """A "you may" of the controller's the record writes ``written``, as
+    :func:`terms.optional` counts it."""
+
+    def test(x: tm.Decider) -> bool:
+        return (
+            x.who == "you"
+            and x.how == "may"
+            and x.arm == "taken"
+            and not x.carried
+            and x.written == written
+        )
+
+    return test
+
+
+_your_up_to = _your_may("up_to")
+_your_keyword_may = _your_may("keyword")
+_your_replacement_may = _your_may("replacement")
+
+
 def _trigger_may(d: DrawRead) -> bool:
     return (
         d.unit is not None
@@ -543,6 +564,52 @@ DRAW: tuple[Departure, ...] = (
         13,
         _after_another,
         reads=_after_decider(None),
+    ),
+    Departure(
+        "L10",
+        ("optional",),
+        "an 'up to' of the controller's ('You may reveal a land card from among"
+        " them and put it into your hand' — Contagious Vorrac) is no option of"
+        " the link's: card draw's optional reads the instruction's own 'may'"
+        " and the trigger's only",
+        178,
+        lambda d: any(_your_up_to(x) for x in d.site.record.decides),
+        reads=_dropping(_your_up_to),
+    ),
+    Departure(
+        "L10b",
+        ("optional",),
+        "cascade's 'You may cast that card' (CR 702.85a), the keyword's own"
+        " record, is no option of the link's",
+        37,
+        lambda d: (
+            d.site.record.role == "keyword"
+            and any(_your_keyword_may(x) for x in d.site.record.decides)
+        ),
+        reads=_dropping(_your_keyword_may),
+    ),
+    Departure(
+        "L10c",
+        ("optional",),
+        "the 'you may' of the card's own optional keyword action (exploit, CR"
+        " 702.110a: 'you may sacrifice a creature'; exert, CR 701.43a: 'you"
+        " choose to have it not untap'), which the record puts on the"
+        " instructions its trigger buys, is no option of the link's",
+        8,
+        lambda d: (
+            d.site.record.role != "keyword"
+            and any(_your_keyword_may(x) for x in d.site.record.decides)
+        ),
+        reads=_dropping(_your_keyword_may),
+    ),
+    Departure(
+        "L10d",
+        ("optional",),
+        "a replacement's 'you may … instead' (dredge, CR 702.52a: 'you may"
+        " instead mill N cards'; Abundance) is no option of the link's",
+        17,
+        lambda d: any(_your_replacement_may(x) for x in d.site.record.decides),
+        reads=_dropping(_your_replacement_may),
     ),
     Departure(
         "L45",

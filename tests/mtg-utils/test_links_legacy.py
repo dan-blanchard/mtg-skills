@@ -121,6 +121,18 @@ def test_an_empty_table_reads_the_record_alone():
         # a card. If you do, draw a card.": the trigger's "you may" read on the
         # draw too
         ("L45", "Academy Raider", "Draw", "optional", True, False),
+        # "… You may reveal a land card from among them and put it into your
+        # hand.": the record's "up to", which card draw's optional never read
+        ("L10", "Contagious Vorrac", "Dig", "optional", False, True),
+        # "Cascade (… You may cast it without paying its mana cost. …)"
+        ("L10b", "Bloodbraid Elf", "Cascade", "optional", False, True),
+        # "Exploit (When this creature enters, you may sacrifice a creature.) When
+        # this creature exploits a creature, you draw two cards and you lose 2
+        # life."
+        ("L10c", "Vulturous Aven", "Draw", "optional", False, True),
+        # "Dredge 3 (If you would draw a card, you may mill three cards instead.
+        # If you do, return this card from your graveyard to your hand.)"
+        ("L10d", "Life from the Loam", "ChangeZone", "optional", False, True),
         # "Whenever a player casts a spell, they may pay {1}. If the player does,
         # they draw a card at the beginning of the next end step.": the casting
         # player's "may" read as the controller's on the draw

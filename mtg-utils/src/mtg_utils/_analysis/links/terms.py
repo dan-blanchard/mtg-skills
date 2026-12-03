@@ -3287,15 +3287,14 @@ def decided(s: Site) -> bool:
 
 
 def optional(s: Site) -> bool:
-    """Whether the controller may decline it (§4.3): a "you may" of theirs
-    on the instruction, its named player or its trigger, not carried from an
-    earlier instruction, and no creature given up for it priced as a cost."""
+    """Whether the controller may decline it (§4.3: ``decides.who=you,
+    how=may``, not carried, no ``gives_up`` it pays for): a "you may" of
+    theirs taken for it (not one whose declined arm it is), wherever the
+    record writes it (the instruction, its trigger, a named player, an "up
+    to", a keyword, a replacement), not carried from an earlier instruction,
+    and no creature given up for it priced as a cost."""
     return any(
-        d.who == "you"
-        and d.how == "may"
-        and d.arm == "taken"
-        and not d.carried
-        and d.written in ("instruction", "trigger", "named_player")
+        d.who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
         for d in s.record.decides
     ) and not creatures_given(s)
 
