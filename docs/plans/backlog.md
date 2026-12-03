@@ -619,6 +619,22 @@ phase-rs issue.
   Lightning's and Chain of Plasma's "they may copy" still reads as your option (older).
   (iv) Phase drops H.M.S. Bounty's "if you control a Whale" condition; Basalt Golem's
   opponent sacrifice is recorded as your payment (older).
+  *What slice 2's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-terms-2.md`):
+  each a record change, its own slice with its own check against the text; none moves a
+  fact today. Gaps that block deleting a row of `legacy.DRAW` (its `blocked_by`): the gift
+  delivery's record has no "if its gift cost was paid" (CR 702.174b; Peerless Recycling,
+  Dawn's Truce; L19); a hideaway's link is keyed at its trigger's `HideawayConceal`, so the
+  play ability's condition is never read (Mosswort Bridge's "if creatures you control have
+  total power 10 or greater"; L19b); The Toymaker's Trap's "If they guessed wrong … you draw
+  a card" is unplaced (L28); Horn of Plenty's "If the player does" does not reach into the
+  delayed trigger's body, whose draw has no `After` (L45b, L20); a Ring-bearer chosen is
+  filed as `Choice(mode_as_entered)` with no condition, so Galadriel of Lothlórien's and
+  Gandalf, Friend of the Shire's intervening "if you chose a creature other than ~ as your
+  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b). Record errors
+  of the blind sample: Trynn, Champion of Freedom's partner "target player may put Silvar
+  into their hand" (CR 702.124j: "target player may search their library …") is recorded
+  as your option (`Decider(who='you')`); Gollum, Scheming Guide's "An opponent guesses" has
+  no decider in the record.
 - **A spend-the-card ability's uses: the two readings compared, nothing decided** (E42,
   2026-12-02; `~/mtg/tuner-work/cause-graph/e42-one-shot-abilities.md`, plan and check
   `drafts/plan-e42-one-shot-abilities.md` / `plan-check-e42.md`, re-derived independently in

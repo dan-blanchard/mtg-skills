@@ -55,7 +55,22 @@ def test_the_table_is_well_formed():
             dep.words is not None,
         )
         assert sum(does) == 1
+        assert isinstance(dep.blocked_by, str)
     assert len({dep.flag for dep in legacy.DRAW}) == len(legacy.DRAW)
+
+
+def test_the_rows_a_gap_blocks():
+    """Six rows cannot be deleted without a wrong answer by the card's text
+    until a gap in the record or the link's key is fixed (each names it); the
+    rest can be deleted once they are ruled on."""
+    assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
+        "L12b",
+        "L19",
+        "L19b",
+        "L20",
+        "L28",
+        "L45b",
+    }
 
 
 def test_an_empty_table_reads_the_record_alone():
@@ -145,7 +160,7 @@ def test_an_empty_table_reads_the_record_alone():
         ("L19", "Peerless Recycling", "GiftDelivery", "conditional", True, False),
         # "{G}, {T}: You may play the exiled card without paying its mana cost if
         # creatures you control have total power 10 or greater."
-        ("L19", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
+        ("L19b", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
         # "You may play cards exiled with this enchantment as long as you
         # attacked this turn."
         (

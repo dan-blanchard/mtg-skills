@@ -80,7 +80,10 @@ class Departure:
     draw read it for ``facts`` (``reads``), the value it set each of
     ``facts`` to after the derivation (``sets``), or the count-once words it
     adds to a finished link (``words``; read on every link, ``applies``
-    unasked)."""
+    unasked). ``blocked_by`` names what must be fixed before the row can be
+    deleted without a wrong answer by the card's text (a gap in the record
+    or in the link's key), empty where the row can simply be deleted once it
+    is ruled on."""
 
     flag: str
     facts: tuple[str, ...]
@@ -90,6 +93,7 @@ class Departure:
     reads: Callable[[tm.Terms, DrawRead], tm.Terms] | None = None
     sets: object = UNSET
     words: Callable[[DrawLink], tuple[str, ...]] | None = None
+    blocked_by: str = ""
 
 
 #: Each card-draw fact the record derives, by the link field it fills; the
@@ -474,6 +478,15 @@ def _another_draws(d: DrawRead) -> bool:
 
 # ── the table ──────────────────────────────────────────────────────────────────
 
+#: What blocks deleting L45b, and L20 on that card.
+_HORN = (
+    "Horn of Plenty: 'If the player does, they draw a card at the beginning of"
+    " the next end step' — the record's \"if the player does\" does not reach"
+    " into the delayed trigger's body (the draw's record has no After), so"
+    " with L45b and L20 deleted the draw would be certain and no one's"
+    " decision"
+)
+
 #: Every departure of card draw's reading from the record: the rewrites of
 #: what it read (each on the facts it names), then the values it set, then the
 #: words it adds.
@@ -512,11 +525,16 @@ DRAW: tuple[Departure, ...] = (
         "L12b",
         ("conditional", "own_condition"),
         "a Ring-bearer chosen, which the record files as a mode chosen as the"
-        " permanent entered (it is the trigger's event: Call of the Ring), is"
-        " a condition of the game's (reads.condition_owned)",
+        " permanent entered, is a condition of the game's"
+        " (reads.condition_owned)",
         3,
         lambda d: bool(_entered_modes(d, RING_BEARER)),
         reads=_mode_condition(RING_BEARER),
+        blocked_by="the record files a Ring-bearer chosen as a mode chosen as the"
+        " permanent entered (a Choice) and no Condition: Galadriel of"
+        " Lothlórien's and Gandalf, Friend of the Shire's intervening 'if you"
+        " chose a creature other than ~ as your Ring-bearer' would be no"
+        " condition (Call of the Ring's is the trigger's event)",
     ),
     Departure(
         "L27",
@@ -535,6 +553,9 @@ DRAW: tuple[Departure, ...] = (
         1,
         _unplaced_condition,
         reads=_unplaced_as_condition,
+        blocked_by="The Toymaker's Trap's 'If they guessed wrong … you draw a"
+        " card' is unplaced (a guessed outcome): the record holds no condition"
+        " or outcome for it, so the draw would be certain",
     ),
     Departure(
         "L31",
@@ -696,16 +717,32 @@ DRAW: tuple[Departure, ...] = (
         1,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) != "you",
         reads=_trigger_may_here,
+        blocked_by=_HORN,
     ),
     Departure(
         "L19",
         ("conditional",),
-        "a gift's card (CR 702.174b: 'if its gift cost was paid') and a"
-        " hideaway's play are conditional by their verb; the record's keyword"
-        " option is no condition",
-        27,
-        lambda d: d.verb in ("GiftDelivery", "HideawayConceal"),
+        "a gift's delivery is conditional by its verb (CR 702.174b: 'If this"
+        " spell's gift cost was paid, [effect]'); the record's keyword option"
+        " is no condition",
+        11,
+        lambda d: d.verb == "GiftDelivery",
         sets=True,
+        blocked_by="the gift delivery's record holds no 'if its gift cost was"
+        " paid' (Peerless Recycling, Dawn's Truce), though the same card's"
+        " 'instead' arm carries the payment (AdditionalCostPaidInstead)",
+    ),
+    Departure(
+        "L19b",
+        ("conditional",),
+        "a hideaway's link (keyed at its trigger's exile) is conditional by its verb",
+        16,
+        lambda d: d.verb == "HideawayConceal",
+        sets=True,
+        blocked_by="the link is keyed at the hideaway trigger's"
+        " HideawayConceal, not at the play ability whose condition the record"
+        " holds (Mosswort Bridge's 'if creatures you control have total power"
+        " 10 or greater'), so the link's key never reads it",
     ),
     Departure(
         "L41",
@@ -735,6 +772,7 @@ DRAW: tuple[Departure, ...] = (
         7,
         _another_pays,
         sets=True,
+        blocked_by=_HORN,
     ),
     Departure(
         "L20b",
