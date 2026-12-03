@@ -32,13 +32,8 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import punisher_choice, sacrificing_side
 
 # The count-once whitelist's cost reads and supplies live in ``links.supplies``
-# (shared with the terms record); their old names here are kept.
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    BASIC_LAND_TYPES as _BASIC_LAND_TYPES,
-)
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    COST_WORDS as _COST_WORDS,
-)
+# (shared with the terms record); the names this module and its readers use
+# are kept here.
 from mtg_utils._analysis.links.supplies import (
     SUPPLIES,  # noqa: F401
     cost_spends,
@@ -47,20 +42,8 @@ from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
 )
 from mtg_utils._analysis.links.supplies import cost_blockers as _cost_blockers
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    cost_count as _fixed_count,
-)
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    cost_spend as _cost_spend,
-)
 from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
-)
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    entering_counters as _entering_counters,
-)
-from mtg_utils._analysis.links.supplies import (  # noqa: F401
-    lands_only as _lands_only,
 )
 from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
@@ -853,7 +836,7 @@ class DeathLink:
     #: number counts no more uses than you have creatures to give.
     sacrifices: int = 0
     #: What else its activation cost spends each use, each a supply the
-    #: number caps the uses by (:data:`SUPPLIES`): ``("graveyard", 2)`` for
+    #: number caps the uses by (:data:`supplies.SUPPLIES`): ``("graveyard", 2)`` for
     #: "Exile two cards from your graveyard" (Grim Lavamancer), ``("discard",
     #: 1)``, ``("life", 7)`` for "Pay 7 life" (Vona, Butcher of Magan),
     #: ``("lands", 1)`` for "Sacrifice a land" (Magma Vein), and ``("tapped",
@@ -4090,7 +4073,7 @@ def ability_blockers(
     a condition, a narrowing, a parked "Activate no more times each turn than
     the number of snow Swamps you control" — Withering Wisps).
     ``any_land_type``: the mana number's read of a land given up
-    (:func:`_lands_only`); ``rated``: trigger events the asking number has a
+    (``supplies.lands_only``); ``rated``: trigger events the asking number has a
     rate of its own for (the card-draw number's cast triggers)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":

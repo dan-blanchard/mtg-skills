@@ -507,7 +507,11 @@ phase-rs issue.
   `~/mtg/tuner-work/cause-graph/impact/terms-1/`, output `impact/terms-1-fix1/census-<commit>/`),
   and its README says what it compares and what is outside the record ("you pick the player" is a
   link fact, not a term). Open for the table step: whether keyword payments with no cost leaf
-  (exploit, devour, emerge, blitz) are priced by what they give up. Next, card draw reads it (the
+  (exploit, devour, emerge, blitz) are priced by what they give up. Open for the slices that fold
+  the reads into the record: the record's two departures from shared reads (`terms._Builder.
+  _departs`: an "unless" payer, a sacrifice by another permanent's controller; `_reaches`: a first
+  clause's condition carried to its own sentence) belong in the shared reads as their own answer
+  once no link module depends on the old one. Next, card draw reads it (the
   design check's slice 2), then mana, then removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen

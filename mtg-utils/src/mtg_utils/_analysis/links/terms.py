@@ -971,14 +971,15 @@ OUTCOME_CONTAINERS: Mapping[str, str] = {
     "ChooseOneOf": "choice: or_branch",
     "SeparateIntoPiles": "decides: splits_pile, choice: pile",
 }
-#: Each vote's and mode's selection fields, by tag.
 #: A vote's tie, by its ``tally_mode`` tie tag -> ``Outcome.tie_rule``.
 _TIES: Mapping[str, TieRule] = {"AllTied": "each_tied", "Breaker": "arm"}
+#: A vote's voters, by its ``voter_scope`` tag -> ``Outcome.voters``.
 _VOTERS: Mapping[str, Voters] = {
     "AllPlayers": "each_player",
     "EachOpponent": "opponents",
     "ControllerLabels": "controller",
 }
+#: Each vote's and mode's selection fields, by tag.
 OUTCOME_SELECTORS: Mapping[str, str] = {
     "Random": "outcome: random (a mode chosen at random)",
     "TopVotes": "outcome: vote (the choice with the most votes)",
@@ -1031,9 +1032,6 @@ _SETTLED_BY: Mapping[str, SettledBy] = {
     "otherwise": "condition",
     "if_not": "condition",
 }
-#: The fields an effect walk descends (the shared walk's own list): a child
-#: one of them holds that the shared walk skips is a pruned arm.
-_WALK_FIELDS: tuple[str, ...] = r.EFFECT_WALK_FIELDS
 
 
 # ── the numbers' own conditions ────────────────────────────────────────────────
@@ -1112,7 +1110,7 @@ NUMBERS_OWN_CONDITIONS: Mapping[str, NumbersOwnCondition] = {
         "mana_impact.link_mana",
         "ManaLink.needs_copy (and DeathLink / DrawLink alike)",
         "a cost discarding a second copy of the card: as often as a game sees"
-        " one (Board.second_copy)",
+        " one (Board.second_copy_seen)",
     ),
 }
 
@@ -1410,6 +1408,11 @@ _TRIGGER_KINDS: frozenset[str] = frozenset(
 )
 
 
+#: Root kinds whose own condition the root's record holds (an intervening
+#: "if", a replacement's, a static's), never an instruction's first clause.
+_FIRST_CLAUSE_HELD: frozenset[str] = _TRIGGER_KINDS | {"replacement", "static"}
+
+
 @dataclass(frozen=True)
 class _Ctx:
     """The ability root a walk is under, and the arm it is in."""
@@ -1478,7 +1481,6 @@ class _Builder:
         self.nodes: list[object] = []
         self.jobs: list[tuple] = []
         self.counted = r.counted_read(tree)
-        self.zones = self.counted["chosen_zones"]
         self.unread: dict[int, tuple[str, ...]] = {
             id(c.node): c.unread
             for unit in tree.units
@@ -1527,10 +1529,9 @@ class _Builder:
             # minus one gives up its count (``supplies.loyalty_cost``: the
             # signed cost; an X its count, none fixed)
             signed = supplies.loyalty_cost(leaf)
-            amount = getattr(leaf, "amount", None)
-            if isinstance(amount, int) and signed is not None and signed >= 0:
-                return ""
-            if isinstance(amount, int) and signed is not None:
+            if isinstance(getattr(leaf, "amount", None), int) and signed is not None:
+                if signed >= 0:
+                    return ""
                 count = -signed
         blocked = supplies.cost_blockers(self.tree, leaf)
         spend = supplies.cost_spend(leaf)
@@ -1751,7 +1752,9 @@ class _Builder:
     ) -> None:
         walked: set[int] | None = None
         for name, child in _children(node):
-            if walked is None and name in _WALK_FIELDS and not ctx.pruned:
+            # a child of a field the shared effect walk descends
+            # (``reads.EFFECT_WALK_FIELDS``) that it skips is a pruned arm
+            if walked is None and name in r.EFFECT_WALK_FIELDS and not ctx.pruned:
                 walked = {
                     id(item)
                     for _f, _i, item in r.effect_child_items(
@@ -1812,7 +1815,7 @@ class _Builder:
                     "pile", "you" if chooser in ("Controller", "") else "another"
                 ),
             )
-        if ctx.pruned or name not in _WALK_FIELDS:
+        if ctx.pruned or name not in r.EFFECT_WALK_FIELDS:
             return ctx
         items = child if isinstance(child, list) else [child]
         typed = [item for item in items if isinstance(item, TypedMirrorNode)]
@@ -2381,7 +2384,7 @@ class _Builder:
             )
         if isinstance(head, TypedMirrorNode):
             holders.append((head, "first_clause"))
-        elif ctx.kind not in _TRIGGER_KINDS | {"replacement", "static"}:
+        elif ctx.kind not in _FIRST_CLAUSE_HELD:
             holders.append((root, "first_clause"))
         out: list[Condition] = []
         unplaced: list[str] = []
@@ -2511,7 +2514,7 @@ class _Builder:
             if (holder is root or holder is head) and r.is_zone_fact(root, part):
                 settled = "always"
             else:
-                held = r.cast_held(root, part, self.zones)
+                held = r.cast_held(root, part, self.counted["chosen_zones"])
                 if held is not None and flipped:
                     held = not held
                 settled = (
@@ -2600,7 +2603,9 @@ class _Builder:
             held = arm.held
             if arm.kind in ("instead", "otherwise"):
                 held = r.cast_held(
-                    root, getattr(arm.group, "condition", None), self.zones
+                    root,
+                    getattr(arm.group, "condition", None),
+                    self.counted["chosen_zones"],
                 )
             voters: Voters = ""
             tie_rule: TieRule = ""
@@ -2777,8 +2782,9 @@ class _Builder:
             self.records[keyword_key(tree, keyword)] = Terms(
                 role="keyword", ability=None, decides=decides, gives_up=gives_up
             )
-        if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
-            self.records[rule_key(tree, "Saga")] = Terms(role="keyword", ability=None)
+        if tree.is_type("Creature"):
+            for rule in RULE_RECORDS & set(tree.card_subtypes):
+                self.records[rule_key(tree, rule)] = Terms(role="keyword", ability=None)
 
 
 def _build(tree: ConceptTree) -> TreeTerms:
