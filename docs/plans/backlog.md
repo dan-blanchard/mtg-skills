@@ -89,7 +89,7 @@ phase-rs issue.
   "instead"s — Arcane Investigator, Aberrant Mind Sorcerer, Zuko's Conviction, Shepherd of
   the Clouds — are weighed since slice B's fix round 1, the owner's ruling R13.) (e) *An unmarked mode, chance or condition*: Gollum Riddle Master, Silent
   Hallcreeper, Kastral, Insidious Fungus, Farideh, Nibelheim Aflame ("if cast from a
-  graveyard"), Errand-Rider, Lethal Throwdown, Depopulate, In the Presence of Ages, Planar
+  graveyard"), Errand-Rider, Depopulate, In the Presence of Ages, Planar
   Genesis, Sazacap's Brew, Vision of Love, Part in Friendship, Thrasios. (f) *Rooms*: a door's
   draw holds only once the door is unlocked, and the door amounts (Meat Locker, Defiled
   Crypt) read wrong; Meat Locker // Drowned Diner's ability id sits on the wrong door. (g) *Abilities that work from the graveyard* filed with

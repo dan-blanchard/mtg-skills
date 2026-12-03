@@ -3229,3 +3229,67 @@ def saga_chapter_text(description: str, oracle: str) -> str:
         if found and numeral in [p.strip() for p in found.group(1).split(",")]:
             return found.group(2)
     return description
+
+
+# ── A condition on the object a cost sacrificed ───────────────────────────────
+
+
+@dataclass(frozen=True)
+class SacrificedGuard:
+    """What a dropped "if the sacrificed X was Y" asks of the object a cost
+    sacrificed: its card type (``"Creature"`` / ``"Artifact"`` /
+    ``"Permanent"``) and the quality it must have (``("supertype",
+    "Legendary")``, ``("property", "Modified")``)."""
+
+    card_type: str
+    quality: tuple[str, str]
+
+
+_SACRIFICED_NOUN = comb.alt(
+    comb.value("Creature", comb.keyword({"creature"})),
+    comb.value("Artifact", comb.keyword({"artifact"})),
+    comb.value("Permanent", comb.keyword({"permanent"})),
+)
+_SACRIFICED_QUALITY = comb.alt(
+    comb.value(("supertype", "Legendary"), comb.keyword({"legendary"})),
+    comb.value(("property", "Modified"), comb.keyword({"modified"})),
+)
+_SACRIFICED_GUARD = comb.alt(
+    comb.seq(
+        comb.value("after", comb.phrase({"the"}, {"sacrificed"})),
+        _SACRIFICED_NOUN,
+        comb.keyword({"was"}),
+        _SACRIFICED_QUALITY,
+    ),
+    comb.seq(
+        comb.value("before", comb.keyword({"the"})),
+        _SACRIFICED_QUALITY,
+        _SACRIFICED_NOUN,
+        comb.phrase({"was"}, {"sacrificed"}),
+    ),
+)
+
+
+def sacrificed_guard(text: str) -> SacrificedGuard | None:
+    """What a condition phase could not parse asks of the object a cost
+    sacrificed, and nothing more: "the sacrificed creature was legendary"
+    (Gríma Wormtongue), "the modified creature was sacrificed" (Lethal
+    Throwdown). ``None`` for anything else."""
+    read = _SACRIFICED_GUARD.run(text)
+    if read is None or read[1].strip(" ."):
+        return None
+    parts = read[0]
+    if parts[0] == "after":
+        return SacrificedGuard(card_type=parts[1], quality=parts[3])
+    return SacrificedGuard(card_type=parts[2], quality=parts[1])
+
+
+def guard_sentence(effect_text: str, guard: str) -> int | None:
+    """The index of the sentence of ``effect_text`` (an ability's text after
+    its cost) that opens on "If ``guard``,", or ``None`` when no sentence
+    does: where the instruction a dropped condition gates begins."""
+    want = f"if {guard.strip().lower()},"
+    for i, m in enumerate(_SENTENCE_RX.finditer(effect_text)):
+        if m.group(0).strip().lower().startswith(want):
+            return i
+    return None

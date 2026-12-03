@@ -9,6 +9,7 @@ from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
 from mtg_utils._analysis.roles import is_board_wipe, role_of
+from mtg_utils._card_ir.clause_grammar import sacrificed_guard
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
@@ -2191,3 +2192,95 @@ def test_a_kicked_instead_of_one_is_weighed_not_added(board):
     )
     got = cards_gained(test_card("Reclaim the Wastes"), board)
     assert got == pytest.approx(hand, rel=0.005)
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "sentence", "prop"),
+    [
+        # "If the modified creature was sacrificed, draw a card."
+        ("Lethal Throwdown", ("abilities", 0, "sub_ability"), {"type": "Modified"}),
+        # "If the sacrificed creature was legendary, amass Orcs 2."
+        (
+            "Gríma Wormtongue",
+            ("abilities", 0, "sub_ability"),
+            {"type": "HasSupertype", "value": "Legendary"},
+        ),
+        # "If the sacrificed artifact was legendary, draw a card."
+        (
+            "Splitting the Powerstone",
+            ("abilities", 0, "sub_ability"),
+            {"type": "HasSupertype", "value": "Legendary"},
+        ),
+    ],
+)
+def test_sacrificed_guard_canary(name, sentence, prop):
+    """A condition on the object a cost sacrificed, which phase leaves as an
+    ``unparsed_condition`` parse warning and types nowhere: the sentence it
+    gates is an unconditional new sentence. The stage writes Hellish
+    Sideswipe's ``CostPaidObjectMatchesFilter`` on that sentence's body."""
+    (rec,) = test_phase_records(name)
+
+    def body(r: dict) -> dict:
+        node: object = r
+        for step in sentence:
+            node = node[step]  # type: ignore[index]
+        assert isinstance(node, dict)
+        return node
+
+    assert body(rec)["condition"] is None, (
+        f"misparsed_shapes sacrificed guard: RETIRE-READY — phase types {name}'s "
+        "condition on the sacrificed object. Delete the sacrificed-guard row of "
+        "misparsed_shapes (and clause_grammar.sacrificed_guard / guard_sentence "
+        "if nothing else reads them) and this canary."
+    )
+    assert body(rec)["sub_link"] == "SequentialSibling"
+    condition = body(correct_misparsed_shapes(rec))["condition"]
+    assert condition["type"] == "CostPaidObjectMatchesFilter"
+    assert condition["filter"]["properties"] == [prop]
+    assert body(rec)["condition"] is None  # the input is untouched
+
+
+def test_the_sacrificed_guard_reads_as_its_sibling_phase_types():
+    """Lethal Throwdown's corrected draw is Hellish Sideswipe's ("If the
+    sacrificed permanent was a Vehicle, draw a card"): both conditional,
+    neither condition the walk sees a source of."""
+    (fixed,) = draw_links(test_card("Lethal Throwdown"))
+    (sibling,) = draw_links(test_card("Hellish Sideswipe"))
+    assert fixed.conditional
+    assert sibling.conditional
+    assert fixed.own_condition == sibling.own_condition
+
+
+@pytest.mark.parametrize(
+    ("text", "read"),
+    [
+        ("the sacrificed creature was legendary", ("Creature", "Legendary")),
+        ("the modified creature was sacrificed", ("Creature", "Modified")),
+        ("the sacrificed artifact was legendary", ("Artifact", "Legendary")),
+        ("that land was legendary", None),
+        ("it has mana value less than the sacrificed permanent's mana value", None),
+        ("the sacrificed creature was legendary and red", None),
+    ],
+)
+def test_sacrificed_guard_grammar(text, read):
+    got = sacrificed_guard(text)
+    assert (None if got is None else (got.card_type, got.quality[1])) == read
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)
+def test_a_draw_on_the_sacrificed_creatures_quality_reads_its_condition(board):
+    """Lethal Throwdown ({B}): "If the modified creature was sacrificed, draw a
+    card", the draw at the one condition value: 0.95 x 0.70 x 0.7807 = 0.5192
+    on limited (it read 0.7417, no condition), as Hellish Sideswipe reads."""
+    hand = (
+        inputs()["delivered_share"]["value"]
+        * inputs()["condition"]["value"]
+        * cast_by(1, board, "spell")
+    )
+    assert cards_gained(test_card("Lethal Throwdown"), board) == pytest.approx(
+        hand, rel=0.005
+    )
+    assert cards_gained(test_card("Hellish Sideswipe"), board) == pytest.approx(
+        hand, rel=0.005
+    )
