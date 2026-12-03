@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     trigger_zone_changes,
     unit_repeats,
+    with_its_removal,
     works_only_from_graveyard,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
@@ -5061,6 +5062,8 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
         instead = exiles_what_it_hits_instead(unit)
         delayed = delayed_trigger_conditions(unit.node)
         unit_links: list[DeathLink] = []
+        # the instruction each of ``unit_links`` comes from, in step with it
+        link_nodes: list[object] = []
         for role, nodes in (("effect", unit.effects), ("cost", unit.costs)):
             made: _Made | None = None
             for cnode, node in instructions(nodes):
@@ -5155,6 +5158,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 if condition is not None:
                     node_links = [_as_delayed(link, condition) for link in node_links]
                 unit_links.extend(node_links)
+                link_nodes.extend([node] * len(node_links))
         words = ability_blockers(tree, unit)
         sacrificed = (
             creatures_sacrificed(getattr(unit.node, "cost", None))
@@ -5205,13 +5209,21 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             # "Sacrifice Planar Collapse and destroy all creatures"; "{5},
             # {T}, Exile Perilous Vault: Exile all nonland permanents": the
             # card is gone after one use, so nothing else the ability does
-            # comes again (unless that is in a branch the removal isn't)
+            # comes again (unless that is in a branch the removal isn't:
+            # Coercive Portal's "destroy all nonland permanents" is in its
+            # carnage sacrifice's, ``reads.with_its_removal``)
+            together = with_its_removal(unit) if gone else frozenset()
             unit_links = [
                 replace(link, repeatable=False)
                 if link.repeatable
-                and (not gone or link.conditional or link.whose == "self")
+                and (
+                    not gone
+                    or link.conditional
+                    or link.whose == "self"
+                    or id(node) in together
+                )
                 else link
-                for link in unit_links
+                for link, node in zip(unit_links, link_nodes, strict=True)
             ]
         times = _mode_times(tree, unit)
         if times > 1:

@@ -78,8 +78,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     list_field,
     memo_on,
+    open_arms,
     replacement_event_tag,
-    starts_sentence,
     static_mode_tag,
     tag_of,
     token_creator_side,
@@ -996,16 +996,9 @@ def _steps(root: object) -> list[_Step]:
             if not isinstance(child, TypedMirrorNode):
                 continue
             arms = exclusive_arms(root, node, field, index)
-            kept = branch
-            if field == "sub_ability" and starts_sentence(child):
-                # a new sentence ends an "instead"'s replacement or an "if you
-                # don't"'s chain: what follows resolves in either arm
-                kept = tuple(
-                    b
-                    for b in branch
-                    if not (b.kind in ("instead", "if_not") and b.arm == "taken")
-                )
-            path = kept + tuple(
+            # a new sentence ends an "instead"'s replacement or an "if you
+            # don't"'s chain: what follows resolves in either arm
+            path = open_arms(branch, field, child) + tuple(
                 Branch(
                     groups.setdefault(id(a.group), len(groups)),
                     a.kind,

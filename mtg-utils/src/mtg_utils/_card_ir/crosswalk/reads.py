@@ -20,7 +20,15 @@ import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import fields
 from functools import cache, partial
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast, get_args
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    NamedTuple,
+    Protocol,
+    cast,
+    get_args,
+)
 
 from mtg_utils._card_ir.branches import (
     BRANCH_LISTS,
@@ -4090,6 +4098,54 @@ def _asks_this_way(wrapper: object) -> bool:
         return False
     inner = getattr(cond, "inner", None) if tag_of(cond) == "ConditionInstead" else cond
     return tag_of(inner) in _THIS_WAY_CONDITIONS
+
+
+class _Arm(Protocol):
+    """An exclusive outcome as a walk carries it: :class:`ExclusiveArm`, or a
+    lane's own record of one with the same ``kind`` and ``arm``."""
+
+    @property
+    def kind(self) -> str: ...
+    @property
+    def arm(self) -> str: ...
+
+
+def open_arms[A: _Arm](path: tuple[A, ...], field: str, child: object) -> tuple[A, ...]:
+    """The exclusive outcomes of ``path`` a walk over an ability's effects
+    (:func:`effect_child_items`) is still inside as it enters ``child`` down
+    ``field``: a new sentence (:func:`starts_sentence`) ends an "instead"'s
+    replacement or an "if you don't"'s chain, so what follows resolves in
+    either arm (:func:`exclusive_arms`)."""
+    if field == "sub_ability" and starts_sentence(child):
+        return tuple(
+            a
+            for a in path
+            if not (a.kind in ("instead", "if_not") and a.arm == "taken")
+        )
+    return path
+
+
+def effect_arms(root: object) -> dict[int, tuple[ExclusiveArm, ...]]:
+    """Each node under ``root``'s effects (:func:`effect_child_items`), by
+    ``id``, with the exclusive outcomes it sits in (:func:`exclusive_arms`,
+    kept by :func:`open_arms`): ``()`` for one that happens whichever outcome
+    comes."""
+    out: dict[int, tuple[ExclusiveArm, ...]] = {}
+
+    def walk(node: object, path: tuple[ExclusiveArm, ...], depth: int) -> None:
+        if depth > 40:
+            return
+        for field, index, child in effect_child_items(node):
+            if not isinstance(child, TypedMirrorNode):
+                continue
+            here = open_arms(path, field, child) + exclusive_arms(
+                root, node, field, index
+            )
+            out.setdefault(id(child), here)
+            walk(child, here, depth + 1)
+
+    walk(root, (), 0)
+    return out
 
 
 def effect_children(node: object, *, cast_by_you: bool = False) -> Iterator[object]:
@@ -8274,9 +8330,21 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
     Perilous Vault"), or one of its instructions sacrifices, destroys, exiles
     or returns it ("sacrifice Planar Collapse and destroy all creatures";
     "If you don't, sacrifice Magmasaur and it deals damage …"). ``False``:
-    always; ``True``: under a condition the ability states; ``None``: it
-    doesn't (or puts the card straight back: a blink of itself)."""
-    found: bool | None = None
+    always; ``True``: under a condition the ability states, in one of its
+    exclusive outcomes (:func:`effect_arms`: a vote's choice — Coercive
+    Portal's carnage; an "if that player doesn't" — Pillar Tombs of Aku) or
+    unless a player pays (``unless_pay`` — Icy Prison's "sacrifice this
+    enchantment unless any player pays {3}"); ``None``: it doesn't, or puts
+    the card straight back: a blink of itself, or an exile paid as its cost
+    that the same ability returns to the battlefield ("{6}, Exile Tatsumasa:
+    … Return Tatsumasa to the battlefield under its owner's control when
+    that token dies")."""
+    back = [
+        tag_of(getattr(c.node, "target", None))
+        for c in unit.effects
+        if tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
+        and getattr(c.node, "destination", None) == "Battlefield"
+    ]
     for cnode in unit.costs:
         for leaf in iter_cost_leaves(cnode.node):
             if _removes_self(leaf) or (
@@ -8287,19 +8355,70 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
                 and ATTACHED_OBJECT_PREDICATES
                 & set(filter_predicates(getattr(leaf, "target", None)))
             ):
-                return False
-    if any(
-        tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
-        and getattr(c.node, "destination", None) == "Battlefield"
-        and tag_of(getattr(c.node, "target", None)) in ("SelfRef", *BLINK_RETURNS)
-        for c in unit.effects
-    ):
+                return None if "SelfRef" in back else False
+    if any(tag in ("SelfRef", *BLINK_RETURNS) for tag in back):
         return None  # it comes back (a blink of itself)
+    found: bool | None = None
+    arms: dict[int, tuple[ExclusiveArm, ...]] | None = None
     for cnode in unit.effects:
         if _removes_self(cnode.node):
-            conditional = effect_conditional(unit.node, cnode.node)
+            if arms is None:
+                arms = effect_arms(unit.node)
+            conditional = (
+                effect_conditional(unit.node, cnode.node)
+                or bool(arms.get(id(cnode.node)))
+                or _unless_paid(unit.node, cnode.node)
+            )
             found = conditional if found is None else found and conditional
     return found
+
+
+def with_its_removal(unit: AbilityUnit) -> frozenset[int]:
+    """The ``id`` of each instruction of an ability that happens only as the
+    ability removes its own card (:func:`removes_its_card` ``True``): the
+    instructions of the exclusive outcome its removal is in (Coercive Portal's
+    "destroy all nonland permanents" beside its carnage sacrifice), every one
+    where an "unless" holds the whole ability back, and those of the wrapper
+    the "unless" is on otherwise. They go off once, as the removal does."""
+    removals = [c.node for c in unit.effects if _removes_self(c.node)]
+    if not removals:
+        return frozenset()
+    root = unit.node
+    nodes = [c.node for c in unit.effects]
+    if any(_present(getattr(h, "unless_pay", None)) for h in _ability_heads(root)):
+        return frozenset(map(id, nodes))
+    arms = effect_arms(root)
+    taken = {(id(a.group), a.arm) for node in removals for a in arms.get(id(node), ())}
+    owners = {
+        id(_find_owner_wrapper(root, node))
+        for node in removals
+        if _present(effect_wrapper_field(root, node, "unless_pay"))
+    }
+    return frozenset(
+        id(node)
+        for node in nodes
+        if any((id(a.group), a.arm) in taken for a in arms.get(id(node), ()))
+        or id(_find_owner_wrapper(root, node)) in owners
+    )
+
+
+def _ability_heads(root: object) -> tuple[object, ...]:
+    """An ability's own wrapper and, for a trigger, its ``execute``: where a
+    condition or an "unless" holds back every instruction of it."""
+    head = getattr(root, "execute", None)
+    return (root,) if head is None else (root, head)
+
+
+def _unless_paid(root: object, node: object) -> bool:
+    """Whether ``node`` happens only unless a player pays (an ``unless_pay``
+    on its own wrapper or on the ability: Icy Prison's "sacrifice this
+    enchantment unless any player pays {3}"), or unless its player discards
+    what it names (``unless_filter``)."""
+    return (
+        effect_wrapper_field(root, node, "unless_pay") is not None
+        or _present(getattr(node, "unless_filter", None))
+        or any(_present(getattr(h, "unless_pay", None)) for h in _ability_heads(root))
+    )
 
 
 def _removes_self(node: object) -> bool:

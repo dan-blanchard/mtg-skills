@@ -163,10 +163,11 @@ phase-rs issue.
   left** (2026-12-02, ADR-0070's
   amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
   no condition as always (Demonic Covenant's dropped "If two cards that share all their card
-  types were milled this way": its Demon read once; a parse row with a canary would restore
-  it) and a vote's arm as no condition (Coercive Portal's carnage sacrifice makes its upkeep
-  one-shot; the removal number's links were so before); a card that comes back (Tatsumasa,
-  the Dragon's Fang) or returns to its owner's hand (Nurgle's Rot) counts once. A "you may"
+  types were milled this way", Diviner's Lockbox's "If that card has the chosen name",
+  Farrelite Priest's "four or more times": each read once; a parse row with a canary would
+  restore them, a later slice); a card returned by its token's own ability (Sengir
+  Nosferatu: the return names the card in a granted ability of the token, past a small
+  extension of the walk) or to its owner's hand (Nurgle's Rot) counts once. A "you may"
   removal is one-shot only when nothing else of the ability happens without it. An ability
   that works only from the graveyard counts once, after the card has left the battlefield;
   a use from a graveyard the card reached by being discarded or milled, never cast, is not

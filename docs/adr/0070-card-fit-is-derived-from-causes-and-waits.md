@@ -2541,10 +2541,21 @@ Gravestone, Mtenda Griffin and Hithlain Rope. Unlucky Cabbage Merchant's land no
 and its `mana_made` does not move: the conservative rule counted it once already (its watched
 Food has no rate). Left, each a limit of the walk: phase drops Demonic Covenant's "If two cards
 that share all their card types were milled this way", so its sacrifice reads unconditional and
-its Demon once (`bodies` 1.45 to 0.55 on limited; its death links were so already); a vote's
-arm is no condition to the walk (Coercive Portal's carnage sacrifice; its draw reads nothing by
-R15 either way); a card that comes back (Tatsumasa, the Dragon's Fang's token dying) or returns
-to its owner's hand to be cast again (Nurgle's Rot) counts once.
+its Demon once (`bodies` 1.45 to 0.55 on limited; its death links were so already); a card
+returned by a token's own ability (Sengir Nosferatu's Bat) or to its owner's hand to be cast
+again (Nurgle's Rot) counts once. Since the review's first fix round (its finding 3) the walk
+reads a removal that does not always happen as conditional: one in an exclusive outcome
+(`reads.effect_arms`, the arms `reads.exclusive_arms` gives along the shared effect walk, a new
+sentence closing an "instead" or "if you don't" as the card-draw walk closes it,
+`reads.open_arms`: Coercive Portal's carnage, Pillar Tombs of Aku's "If that player doesn't",
+Mistbreath Elder's "Otherwise") or under an "unless" (`unless_pay`: Icy Prison), so the
+ability repeats; the instructions that happen only with that removal (`reads.with_its_removal`:
+Coercive Portal's "destroy all nonland permanents") stay once in the removal number. An exile
+paid as the cost that the same ability returns to the battlefield is no removal (Tatsumasa, the
+Dragon's Fang; Shifty Doppelganger; the craft artifacts, which come back transformed, CR
+702.167a). 163 cards change their read; two numbers move: Mistbreath Elder's return of another
+creature each upkeep (1.74 to 3.40 on your side, limited) and Tatsumasa's Dragon (0.55 to 0.12
+in `bodies`: a {6} ability at the use rate, finding 5's question).
 
 **An ability that works only from the graveyard** (A4). An ability that states the zone it
 works in works only there (CR 113.6b), and embalm and eternalize work "while the card … is in a
