@@ -247,6 +247,33 @@ phase-rs issue.
   walks* of `_gating_reads` (`gating_wrappers` and `_find_owner_wrapper`, unmemoized): one
   `reads` call over the per-tree `counted_read` returning all three would halve the work and
   the parameter threading (the fix round's /simplify pass; no number moves).
+- **What slice 2e's parse rows left** (2026-12-02; branch `overhaul/parse-rows-arms`, rows for
+  Reclaim the Wastes and the sacrificed-object guard; work files
+  `~/mtg/tuner-work/cause-graph/impact/slice-2e/`). *Held behind a shared read* (the row is
+  written and checked, not committed): a flip's same-sentence run moved into its one outcome
+  (`held-flip-outcome-run.patch`: Sorcerer's Strongbox, Goblin Archaeologist, Invert Polarity,
+  Game of Chaos, Frenetic Sliver, Mijae Djinn, Ydwen Efreet; ruling "If you lose the flip,
+  nothing happens") waits on `reads.is_own_drawback`, which skips a whole outcome whose FIRST
+  instruction sacrifices the card, so Strongbox's corrected draw would read 0; Mutalith Vortex
+  Beast as Goblin Traprunner's form (flips `PlayerCount{Opponent}`, the draw its `win_effect`)
+  waits on `reads.flip_count`, which reads no `PlayerCount` and leaves the arm's share `None`
+  (0 by the smaller-outcome rule). *No form phase types* (left, raw records listed in the
+  slice's hand-back): Advice from the Fae and Peer Pressure ("more creatures than each other
+  player": no condition anywhere), Grisly Sigil ("was dealt noncombat damage this turn": no
+  recipient filter by damage kind), Sab-Sunen ("odd number of counters": `QuantityQuality` is
+  a static condition only), Demonic Covenant ("share all their card types": `SharedQuality`
+  has no "all"), Diviner's Lockbox and the "that card has the chosen name" family (Mise, Cursed
+  Scroll, Magus of the Scroll, Dementia Sliver, Petra Sphinx, Vexing Arcanix: Gathering
+  Stone's `RevealedHasCardType.additional_filter` takes no `HasChosenName` in the mirror),
+  Covenant of Minds (the opponent's "choose to put those cards into your hand" is
+  `unparsed_verb_arguments`, no sibling form), Two-Headed Giant (heads/tails, no winner, CR
+  705.2, typed as a win), The Five Doctors (an unconditional battlefield move before the hand
+  move; Celestial Reunion is the same misparse) and Druid of the Emerald Grove (an
+  unconditional move to the hand before its d20). *Read right by the parse*: Goblin Bomb (one
+  flip with both outcomes) and Farrelite Priest (its `AbilityUseCountThisTurn` is on the
+  delayed sacrifice; `deaths` does not read a condition on a `CreateDelayedTrigger`'s holder).
+  Pain's Reward: a bridge-ledger row serves only signal keys and cannot give the draw a
+  bidder, so no row was written; the owner's call.
 - **What slice 2a's reads of an ability spending its card, and of one from the graveyard,
   left** (2026-12-02, ADR-0070's
   amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
