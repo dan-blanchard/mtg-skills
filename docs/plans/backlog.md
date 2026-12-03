@@ -303,6 +303,18 @@ phase-rs issue.
   token"), the one nonland whose token ability spends a tap its own mana ability uses: its
   token use loses mana netted or not (0 either way), so it is left; a nonland's alternatives on
   one tap are weighed by `sum_by_ability`'s best total, not turn by turn.
+  *What the fix round's verification left* (`~/mtg/tuner-work/cause-graph/drafts/verify-worth-leftovers-fix1.md`:
+  merge; every hand value equal to four decimals): (h) a land's ability that asks mana AND its
+  own tap is timed one land early: the tap symbol means "Tap this permanent" and "a permanent
+  that's already tapped can't be tapped again to pay the cost" (CR 107.5), so The Great Mound's
+  {3} comes from three OTHER lands and its token use starts on four lands, not three; timed so
+  it reads 0 / 0 / 0.1446 where the pinned test value is 0.0660 / 0 / 0.7969 (whether
+  other lands' costed {T} mana abilities are timed the same way is unchecked). (i) The decline's
+  alternative is only a free use that is there every turn (`mana_impact._declined`): a lower
+  bound, stated here because only the docstring said so; without it 14 lands' free {C} would
+  rise to a costed, conditional or sacrifice use's worth on every turn, and no land in the
+  pool is understated by it. (j) A depletion land's sacrifice is charged on each counter use,
+  not once (0 either way: the card total is floored).
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
