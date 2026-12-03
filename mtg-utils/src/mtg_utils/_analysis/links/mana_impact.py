@@ -549,8 +549,10 @@ def _each_use(
         return lambda turn: (
             lands * _lasting(turn, board, wait, "land", last) - asked - taken(turn)
         )
-    # a token
+    # a token; one a land makes by tapping itself spends the land's mana of
+    # that turn (:func:`_land_drop`)
     own_in = 0.0 if gross else _own_mana_in(link, card)
+    asked += _land_drop(link, card)
     if link.net is None and link.basic:
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
         # taken as used the turn it is made
@@ -589,11 +591,16 @@ def _front_is_land(card: dict) -> bool:
 def _land_drop(link: ManaLink, card: dict) -> float:
     """The land drop a use's worth (:func:`_each_use`) takes off: a land's own
     mana is what it adds past the one mana its land drop gives that turn
-    (:data:`LAND_DROP`); a land reached only by transforming was never a land
-    drop."""
+    (:data:`LAND_DROP`), and a token a land's ability makes by tapping it
+    (:func:`_of_the_tap`) spends that tap, so it too is worth what it adds
+    past the mana the land would have made ("{3}, {T}: Create a tapped
+    Vibranium token" beside "{T}: Add {C}" — The Great Mound). A land reached
+    only by transforming was never a land drop."""
     if not link.land_source or (link.back_face and not _front_is_land(card)):
         return 0.0
-    return LAND_DROP if link.kind == "mana" else 0.0
+    if link.kind == "mana" or (link.kind == "token" and _of_the_tap(link)):
+        return LAND_DROP
+    return 0.0
 
 
 def _of_the_tap(link: ManaLink) -> bool:

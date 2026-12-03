@@ -3898,7 +3898,11 @@ save for a land's ability that taps it, whose worth is already past the land dro
 leaves the land's best other use of the same tap that asks nothing more and is there every turn
 ("{T}: Add {C}", 0 — Nykthos, Shrine to Nyx), or a land that makes nothing, minus the drop, where
 it has none (Cabal Coffers: "{2}, {T}: Add {B} for each Swamp you control"; fix round 1 of the
-review, `drafts/review-worth-leftovers.md` finding 1); a use they do not choose (a
+review, `drafts/review-worth-leftovers.md` finding 1). A token a land's ability makes by tapping
+the land spends that tap, so its worth too is past the land drop, as the land's own mana is
+(`mana_impact._land_drop`; older than the floor, which turned the omission into value): The Great
+Mound ("{T}: Add {C}. {3}, {T}: Create a tapped Vibranium token …") reads 0.0660 / 0 / 0.7969 and
+Hall of Tagsin 0 on every board, the review's hand values; a use they do not choose (a
 mandatory trigger, a spell's own cost: Culling Ritual) keeps its sign. 208 / 208 / 207 cards
 (limited / Brawl / Commander) carry a chosen use on a turn it would lose mana, none an optional
 trigger. The mana number rises on 46 / 46 / 47 of them and moves nothing else; of the rest, 158 /
