@@ -1335,7 +1335,9 @@ def _leaves_with_maker(tree: ConceptTree, types: list[str]) -> bool:
     leaves the battlefield, sacrifice a Powerstone" — Horned Stoneseeker:
     ``Artifact``, ``Subtype:Powerstone``). A link of no known type (an "it"
     the tree can't type) or with any other narrowing is not read as the
-    token."""
+    token; a subtype is matched as one exact word of the token's (unlike
+    ``deaths._card_meets``, which reads a card's tree and ``A|B``
+    alternatives)."""
     held = set(types)
 
     def meets(narrowing: str) -> bool:
@@ -2584,7 +2586,9 @@ def _chooses(unit: AbilityUnit) -> bool:
     or before its mana instruction is optional with no other player named to
     make the choice ("you may sacrifice another creature. If you do, add …"
     — Fire Lord Ozai; not "target opponent may have you create …" — Terrapact
-    Intimidator)."""
+    Intimidator). Broader than :func:`_chain_gate`'s "opponent" read on
+    purpose: any player named to choose (an opponent, each player) makes it
+    no free choice of the controller's alone."""
     if unit.origin != "trigger":
         return False
     if getattr(unit.node, "optional", False) is True:

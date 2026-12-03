@@ -255,6 +255,8 @@ def uses(
         )
     repeatable = link.repeatable and not link.unpriced and board.reads(link.watched)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
+    # the mana a use asks, as ``_activation_mana`` reads it: an activated or
+    # loyalty ability, not a granted one (narrower than ``ACTIVATIONS``)
     activated = link.delivery in ("activated", "loyalty")
     rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
     if link.delay:
@@ -272,7 +274,9 @@ def uses(
         if repeatable and link.sacrifices and link.kind in ("mana", "land")
         else None
     )
-    triggered = link.delivery not in ACTIVATIONS
+    # an activation (``ACTIVATIONS``, a granted one too) has no rate of its
+    # own; any other delivery keeps its rate under the cap
+    fed_rate = link.delivery in ACTIVATIONS
     profile = use_turns(
         link.delivery,
         start,
@@ -294,10 +298,10 @@ def uses(
         step="" if link.delay else link.step,
         landfall=link.landfall,
         event=link.rate_event,
-        cap=fed if triggered else None,
+        cap=math.inf if fed is None or fed_rate else fed,
     )
     if fed is not None:
-        if not triggered:
+        if fed_rate:
             profile = tuple((turn, count * fed) for turn, count in profile)
         link = replace(link, sacrifices=0)
     total = sum(count for _turn, count in profile)
@@ -567,15 +571,15 @@ def _each_use(
             _amount(link, board, turn, card, deck) - own_in - asked - taken(turn)
         )
     wait = 1 if link.tapped or (link.creature and link.tap) else 0
-    kind: Stays = "mana_creature" if link.creature else "other"
+    stay: Stays = "mana_creature" if link.creature else "other"
     maker: float | None = None
     if link.leaves_with_maker:
         # the card's own text removes the token as it leaves: the token lasts
         # as long as the card, read from the turn it is made
-        kind, maker = stays_as(card), printed_value(card)
+        stay, maker = stays_as(card), printed_value(card)
     return lambda turn: (
         (_amount(link, board, turn, card, deck) - own_in)
-        * _lasting(turn, board, wait, kind, mana_value=maker)
+        * _lasting(turn, board, wait, stay, mana_value=maker)
         - asked
         - taken(turn)
     )
