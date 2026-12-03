@@ -3231,11 +3231,14 @@ so; the order of work is at the end.
   an exile from a hand) reads the one condition value. (The question put to the owner listed a
   discard and life among the unpriced; that was the coordinator's error, corrected by the
   census of `drafts/design-proviso-record.md` §1.2: the ruling's principle is unchanged, the
-  measured list is longer.) Reason: the rules call an optional payment made as an effect
+  measured list is longer.) The record's design was checked before anything was built
+  (`drafts/design-check-terms.md`: build with changes; twelve adopted, the design's §8), and
+  step 1 is cut into slices: the record and its census with no reader, then card draw, mana
+  and removal reading it one at a time, token makers left to step 2. Reason: the rules call an optional payment made as an effect
   resolves a cost (CR 118.12), so it is the same cost in another sentence; and a cost nobody
-  prices was being read as free (1,307 cards carry one, 1,092 as an activation cost and 215
-  as an additional cost to cast; about 620 links held to one full use: Aetherflux Conduit's
-  fifty energy) while a mere condition took 0.70. Springbloom Druid's "you may sacrifice a
+  prices was being read as free (1,366 cards carry one, 1,092 as an activation cost and 276
+  as an additional cost to cast, by the design check's recount; about 620 links held to one
+  full use: Aetherflux Conduit's fifty energy) while a mere condition took 0.70. Springbloom Druid's "you may sacrifice a
   land. If you do" reads by the supply of lands again (about 3.4 mana on limited, from 2.37).
 - *A vote reads its smaller outcome in every number when there is more than one opponent; on a
   two-player board it reads the outcome the controller can force with their own vote and the
