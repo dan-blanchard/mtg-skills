@@ -7631,17 +7631,27 @@ class PaidClause(NamedTuple):
     option: int
 
 
-def creatures_given_up(root: object, wrapper: object) -> PaidClause | None:
+def creatures_given_up(
+    root: object, wrapper: object, *, up_to: bool = False
+) -> PaidClause | None:
     """Whether ``wrapper``'s condition is an "if you do" or a "when you do"
     (:data:`_DONE_CONDITIONS`) on the controller's own option
     (:func:`_choice_before`: a "you may" of theirs under no condition of its
     own) to sacrifice plain creatures of theirs ("you may sacrifice another
-    creature. When you do, …" — Ziatora, the Incinerator;
+    creature. When you do, …" — Ziatora, the Incinerator; "[0]: You may
+    sacrifice a creature. If you do, add {B}{B}{B}" — Thomil, the Destroyer;
     :func:`plain_creatures`): that option is a cost paid as the ability
     resolves (CR 118.12: "The action [do something] is a cost, paid when the
-    spell or ability resolves"). ``None`` for any other option: a sacrifice
+    spell or ability resolves"). The one walk for a creature of yours given
+    up for what follows: the links' repeating triggers
+    (:func:`paid_on_resolution`) and the mana family's every ability unit
+    (``mana._creatures_given``). ``None`` for any other option: a sacrifice
     that names a type or quality, an "artifact or creature", a payment of
-    mana, a discard, life."""
+    mana, a discard, life, or one another player performs.
+
+    The creatures counted: a fixed count, else one; ``up_to`` reads an "up to
+    N" as N (the mana family's answer) where the links read it as one (none
+    in the pool today)."""
     if tag_of(getattr(wrapper, "condition", None)) not in _DONE_CONDITIONS:
         return None
     option = _choice_before(root, wrapper)
@@ -7649,14 +7659,18 @@ def creatures_given_up(root: object, wrapper: object) -> PaidClause | None:
     if not (
         tag_of(option) == "Sacrifice"
         and plain_creatures(target)
-        and filter_controller(target) == "You"
+        # the option is the controller's own (``_choice_before``), and "to
+        # sacrifice a permanent, its controller moves it" (CR 701.21a): a
+        # target whose controller phase leaves untyped is theirs ("you may
+        # sacrifice another creature" — Caesar, Legion's Emperor)
+        and filter_controller(target) in ("You", None)
     ):
         return None
     count = getattr(option, "count", 1)
+    if up_to and tag_of(count) == "UpTo":
+        count = getattr(count, "max", None)
     if tag_of(count) == "Fixed":
         count = getattr(count, "value", None)
-    # a fixed count, else one (an "up to N" read as one, where the mana
-    # number's ``mana._creatures_given`` reads N: no such clause in the pool)
     fixed = isinstance(count, int) and 0 < count < SEARCH_COUNT_CAP
     return PaidClause(count if fixed else 1, id(option))
 

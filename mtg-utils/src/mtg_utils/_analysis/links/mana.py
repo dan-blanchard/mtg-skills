@@ -57,6 +57,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     activation_restriction_conditions,
     counted_cast_zones,
     counted_read,
+    creatures_given_up,
     drawing_players,
     effect_cast_elsewhere,
     effect_condition_owned,
@@ -2405,22 +2406,16 @@ def _creatures_given(unit: AbilityUnit) -> int:
     """The creatures of yours an ability's instructions sacrifice for what
     follows ("[0]: You may sacrifice a creature. If you do, add {B}{B}{B}" —
     Thomil, the Destroyer): a creature given as a cost is, as an activation
-    cost's (``deaths.creatures_sacrificed``)."""
-    chain = _chain(unit)
-    total = 0
-    for i, wrapper in enumerate(chain):
-        effect = getattr(wrapper, "effect", None)
-        target = getattr(effect, "target", None)
-        if not (
-            tag_of(effect) == "Sacrifice"
-            and plain_creatures(target)
-            and filter_controller(target) == "You"
-        ):
-            continue
-        later = chain[i + 1] if i + 1 < len(chain) else None
-        if later is not None and _waits_on(later, wrapper):
-            total += _fixed(getattr(effect, "count", None)) or 1
-    return total
+    cost's (``deaths.creatures_sacrificed``). The shared walk
+    (``reads.creatures_given_up``) over every wrapper of the unit's chain,
+    any unit (a loyalty ability's included), an "up to N" read as N; each
+    sacrifice counted once, however many clauses wait on it."""
+    given = {
+        clause.option: clause.creatures
+        for wrapper in _chain(unit)
+        if (clause := creatures_given_up(unit.node, wrapper, up_to=True)) is not None
+    }
+    return sum(given.values())
 
 
 @dataclass(frozen=True)
