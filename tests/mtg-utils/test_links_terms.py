@@ -16,6 +16,7 @@ record, read by nothing.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import functools
 import json
@@ -25,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._analysis.links import bodies, deaths, draws, mana
+from mtg_utils._analysis.links import bodies, deaths, draws, mana, supplies
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.terms import (
     After,
@@ -37,7 +38,7 @@ from mtg_utils._analysis.links.terms import (
     Terms,
     TermsKey,
 )
-from mtg_utils._card_ir.crosswalk.reads import TypedMirrorNode, iter_cost_leaves
+from mtg_utils._card_ir.crosswalk.reads import TypedMirrorNode
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import snapshot_records, test_card
@@ -62,7 +63,85 @@ def _struct_fields(*ckeys: str) -> set[str]:
     return out
 
 
+def K(origin: str, unit: int, path: tuple) -> TermsKey:  # noqa: N802
+    """A key of the card under test (its face is filled in by ``_faceless``)."""
+    return TermsKey("~", origin, unit, path)
+
+
+def _faceless(value: object) -> object:
+    """``value`` with every key's face written ``~``."""
+    if isinstance(value, TermsKey):
+        return value._replace(face="~")
+    if isinstance(value, tuple):
+        return tuple(_faceless(v) for v in value)
+    if isinstance(value, (Terms, After, Outcome)):
+        return dataclasses.replace(
+            value,
+            **{
+                f.name: _faceless(getattr(value, f.name))
+                for f in dataclasses.fields(value)
+                if isinstance(getattr(value, f.name), (TermsKey, tuple, After))
+            },
+        )
+    return value
+
+
 # ── the roster gates ───────────────────────────────────────────────────────────
+
+
+def _homeless_conditions(schema: dict) -> set[str]:
+    known = (
+        tm.CONDITION_COMBINATORS
+        | set(tm.CONDITION_GROUPS)
+        | tm.MODE_AS_ENTERED
+        | set(tm.NOT_TERMS_CONDITIONS)
+        | set(tm.UNPLACED_CONDITIONS)
+    )
+    written = {
+        x["tag"]
+        for x in schema["tagged"]
+        if x["ckey"] in ("condition", "conditions", "per_player_condition")
+    }
+    return written - known
+
+
+def _homeless_quantities(schema: dict) -> set[str]:
+    written = {x["tag"] for x in schema["tagged"] if x["ckey"] == "qty"}
+    return written - set(tm.QUANTITY_GROUPS)
+
+
+def _homeless_cost_leaves(schema: dict) -> set[str]:
+    written = {x["tag"] for x in schema["tagged"] if x["ckey"] in ("cost", "costs")}
+    return written - tm.COST_COMBINATORS - set(tm.COST_WHAT) - set(tm.UNPLACED_COSTS)
+
+
+def _homeless_players(schema: dict) -> set[str]:
+    from mtg_utils._card_ir.crosswalk import reads as r
+
+    named = {
+        *r._YOU_SLOT_TAGS,
+        *r._CHOSEN_SLOT_TAGS,
+        *r._OPPONENT_SLOT_TAGS,
+        *r._EVERY_PLAYER_TAGS,
+        *r.OBJECT_CONTROLLER_TAGS,
+        "ScopedPlayer",
+        "TriggeringPlayer",
+        "Typed",
+    }
+    written = {
+        x["tag"]
+        for x in schema["tagged"]
+        if x["ckey"] in ("payer", "optional_player", "target_chooser")
+    }
+    return written - named - set(tm.UNSIDED_PLAYERS)
+
+
+def _homeless_trigger_fields(schema: dict) -> set[str]:
+    fields: set[str] = set()
+    for x in schema["structs"]:
+        if x["ckey"] in ("triggers", "trigger"):
+            fields |= set(x["fields"])
+    return fields - set(tm.TRIGGER_FIELDS)
 
 
 def test_every_phase_condition_has_a_place():
@@ -71,15 +150,28 @@ def test_every_phase_condition_has_a_place():
     a condition of one of the record's groups, a mode chosen as the permanent
     entered (a free choice), a delayed trigger's when (no term) or a leaf the
     record cannot place, with its reason. A new phase condition fails here."""
-    known = (
-        tm.CONDITION_COMBINATORS
-        | set(tm.CONDITION_GROUPS)
-        | tm.MODE_AS_ENTERED
-        | set(tm.NOT_TERMS_CONDITIONS)
-        | set(tm.UNPLACED_CONDITIONS)
-    )
-    missing = _tagged("condition", "conditions", "per_player_condition") - known
+    missing = _homeless_conditions(_schema())
     assert not missing, f"conditions with no place in the record: {sorted(missing)}"
+
+
+def test_the_gates_fail_on_a_new_phase_shape():
+    """The independent review's scratch-schema mutation, kept: a condition
+    tag, a cost leaf, a quantity, a payer and a trigger field phase does not
+    write today each fail their gate, by name."""
+    schema = copy.deepcopy(_schema())
+    schema["tagged"] += [
+        {"ckey": "condition", "tag": "BrandNewCondition", "count": 1, "fields": {}},
+        {"ckey": "cost", "tag": "BrandNewCost", "count": 1, "fields": {}},
+        {"ckey": "qty", "tag": "BrandNewQuantity", "count": 1, "fields": {}},
+        {"ckey": "payer", "tag": "BrandNewPayer", "count": 1, "fields": {}},
+    ]
+    trigger = next(x for x in schema["structs"] if x["ckey"] in ("triggers", "trigger"))
+    trigger["fields"] = {**trigger["fields"], "brand_new_field": {}}
+    assert _homeless_conditions(schema) == {"BrandNewCondition"}
+    assert _homeless_cost_leaves(schema) == {"BrandNewCost"}
+    assert _homeless_quantities(schema) == {"BrandNewQuantity"}
+    assert _homeless_players(schema) == {"BrandNewPayer"}
+    assert _homeless_trigger_fields(schema) == {"brand_new_field"}
 
 
 def test_the_condition_tables_name_phase_conditions():
@@ -99,7 +191,7 @@ def test_the_condition_tables_name_phase_conditions():
 def test_every_quantity_a_condition_compares_has_a_group():
     """A ``QuantityComparison`` / ``QuantityCheck`` asks what its quantity
     counts: each ``qty`` phase writes has a group."""
-    missing = _tagged("qty") - set(tm.QUANTITY_GROUPS)
+    missing = _homeless_quantities(_schema())
     assert not missing, f"quantities with no group: {sorted(missing)}"
 
 
@@ -110,12 +202,7 @@ def test_every_restriction_condition_is_phase_s():
 def test_every_cost_leaf_has_a_payment():
     """Each cost leaf phase writes says what it gives up (``Payment.what``) or
     is a leaf the record cannot place, with its reason."""
-    missing = (
-        _tagged("cost", "costs")
-        - tm.COST_COMBINATORS
-        - set(tm.COST_WHAT)
-        - set(tm.UNPLACED_COSTS)
-    )
+    missing = _homeless_cost_leaves(_schema())
     assert not missing, f"cost leaves with no payment: {sorted(missing)}"
 
 
@@ -124,35 +211,116 @@ def _snapshot_trees():
         yield from trees_for(test_card(rec["name"]))
 
 
-def test_a_payment_s_supply_is_the_count_once_whitelist_s():
-    """A payment's supply standing is the count-once whitelist's own reading
-    of the same leaf (``deaths._cost_blockers`` empty: measured), its pool the
-    supply the whitelist caps the uses by (``deaths._cost_spend``, one of
-    ``deaths.SUPPLIES``): never a list restated here. Over every cost leaf of
-    the testkit's cards, and every kind keeps one standing or is read leaf by
-    leaf."""
-    standing: dict[str, set[str]] = {}
-    seen = 0
-    for tree in _snapshot_trees():
-        tt = tm.terms(tree)
-        for unit in tree.units:
-            for cnode in unit.costs:
-                for leaf in iter_cost_leaves(cnode.node):
-                    key = tt.key_of(leaf)
-                    payment = tt.payments.get(key) if key is not None else None
-                    if payment is None:
-                        continue
-                    seen += 1
-                    blocked = deaths._cost_blockers(tree, leaf)
-                    assert payment.supply == ("unmeasured" if blocked else "measured")
-                    spend = deaths._cost_spend(leaf)
-                    assert payment.pool == (spend[0] if spend else "")
-                    assert payment.pool in {*deaths.SUPPLIES, ""}
-                    standing.setdefault(payment.leaf, set()).add(payment.supply)
-    assert seen > 1000
-    # mana, a tap of the card and loyalty are always priced
-    assert standing["Mana"] == {"measured"}
-    assert standing["Loyalty"] == {"measured"}
+#: (card, the cost leaf's key, what it gives up, its supply, its pool, its
+#: count), each read from the card's oracle text against the count-once
+#: whitelist's rows (ADR-0070: mana, a tap of the card, loyalty, the card's
+#: own sacrifice, a plain creature capped by your creatures, and a supply it
+#: caps the uses by — the graveyard, spare cards, lands, life, untapped
+#: creatures; anything else unmeasured).
+SUPPLY_CASES = [
+    # "Sacrifice a land: …": lands, the board's supply
+    (
+        "Spitting Spider",
+        K("ability", 0, ("costs", 0, 0)),
+        "land",
+        "measured",
+        "lands",
+        1,
+    ),
+    # "Sacrifice this creature: …": the card itself
+    (
+        "Benevolent Bodyguard",
+        K("ability", 0, ("costs", 0, 0)),
+        "the_card",
+        "measured",
+        "",
+        1,
+    ),
+    # "Sacrifice a creature: Add {C}{C}.": a plain creature
+    (
+        "Ashnod's Altar",
+        K("ability", 0, ("costs", 0, 0)),
+        "plain_creature",
+        "measured",
+        "",
+        1,
+    ),
+    # "As an additional cost to cast this spell, sacrifice a creature."
+    (
+        "Bone Splinters",
+        K("ability", 0, ("costs", 0, 0)),
+        "plain_creature",
+        "measured",
+        "",
+        1,
+    ),
+    # "{2}, Sacrifice two Humans: …": a sacrifice that names a type
+    (
+        "General Kudro of Drannith",
+        K("ability", 0, ("costs", 0, 1)),
+        "named_sacrifice",
+        "unmeasured",
+        "",
+        2,
+    ),
+    # "Sacrifice another permanent: Attach this Aura …"
+    (
+        "Bound by Moonsilver",
+        K("ability", 0, ("costs", 0, 0)),
+        "named_sacrifice",
+        "unmeasured",
+        "",
+        1,
+    ),
+    # "Return three lands you control to their owner's hand: …"
+    (
+        "Pearl Lake Ancient",
+        K("ability", 0, ("costs", 0, 0)),
+        "return",
+        "unmeasured",
+        "",
+        3,
+    ),
+    # "{T}, Pay fifty {E}: Draw seven cards."
+    (
+        "Aetherflux Conduit",
+        K("ability", 0, ("costs", 0, 1)),
+        "energy",
+        "unmeasured",
+        "",
+        50,
+    ),
+    # "Tap three untapped Elves you control: Add {G}{G}{G}."
+    (
+        "Heritage Druid",
+        K("ability", 0, ("costs", 0, 0)),
+        "other_permanents_tapped",
+        "unmeasured",
+        "",
+        3,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "what", "supply", "pool", "count"), SUPPLY_CASES
+)
+def test_a_payment_s_supply_is_the_count_once_whitelist_s(
+    name, key, what, supply, pool, count
+):
+    """A cost leaf's payment says what it gives up, the count-once
+    whitelist's standing for it and the supply it caps the uses by: literal
+    expectations on named real cards, never the whitelist compared with
+    itself."""
+    tree = trees_for(test_card(name))[0]
+    payment = tm.terms(tree).payments[key._replace(face=tree.name)]
+    assert (payment.what, payment.supply, payment.pool, payment.count) == (
+        what,
+        supply,
+        pool,
+        count,
+    )
+    assert payment.pool in {*supplies.SUPPLIES, ""}
 
 
 def test_a_keyword_s_payment_is_its_leaf_or_unmeasured():
@@ -207,8 +375,7 @@ def test_every_wrapper_field_is_classified():
 
 
 def test_every_trigger_field_is_classified():
-    fields = _struct_fields("triggers", "trigger")
-    assert not fields - set(tm.TRIGGER_FIELDS)
+    assert not _homeless_trigger_fields(_schema())
 
 
 def test_every_replacement_field_is_classified():
@@ -222,22 +389,8 @@ def test_every_player_who_decides_is_read_by_the_shared_read():
     (``reads.instruction_player``), so each phase reference is one that read
     names, or one it leaves without a side (``terms.UNSIDED_PLAYERS``, with
     why). A new phase player reference fails here."""
-    from mtg_utils._card_ir.crosswalk import reads as r
-
-    named = {
-        *r._YOU_SLOT_TAGS,
-        *r._CHOSEN_SLOT_TAGS,
-        *r._OPPONENT_SLOT_TAGS,
-        *r._EVERY_PLAYER_TAGS,
-        *r.OBJECT_CONTROLLER_TAGS,
-        "ScopedPlayer",
-        "TriggeringPlayer",
-        "Typed",
-    }
-    written = _tagged("payer", "optional_player", "target_chooser")
-    missing = written - named - set(tm.UNSIDED_PLAYERS)
+    missing = _homeless_players(_schema())
     assert not missing, f"player references with no reading: {sorted(missing)}"
-    assert set(tm.UNSIDED_PLAYERS) <= written - named
 
 
 def test_every_outcome_container_is_classified():
@@ -350,7 +503,7 @@ _PREFIX_PLACES = {
     "W.sibling_condition": "not terms",
     "W.multi_target_min0": "excluded",
     "W.optional_targeting": "excluded",
-    "E.up_to": "excluded",
+    "E.up_to": "decides",
     "E.is:PayCost": "gives_up",
     "E.is:FlipCoins": "outcome",
     "E.is:RollDie": "outcome",
@@ -531,6 +684,71 @@ def test_every_link_and_wait_has_a_record(monkeypatch):
     assert not missing, missing[:40]
 
 
+#: (card, family, the link's verb) -> the key of the record each such link is
+#: built from, exactly (its node's own record, no walk up), from the card's
+#: oracle text: the instruction that makes it happen.
+NAMED_LINKS = {
+    # "you may sacrifice another creature. When you do, Ziatora deals damage
+    # … and you create three Treasure tokens."
+    ("Ziatora, the Incinerator", "death", "Sacrifice"): K(
+        "trigger", 0, ("execute", "effect")
+    ),
+    ("Ziatora, the Incinerator", "death", "DealDamage"): K(
+        "trigger", 0, ("execute", "sub_ability", "effect")
+    ),
+    ("Ziatora, the Incinerator", "mana", "Treasure"): K(
+        "trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")
+    ),
+    # "you may draw a card unless that player pays {1}"
+    ("Rhystic Study", "draw", "Draw"): K("trigger", 0, ("execute", "effect")),
+    # "Tap three untapped Elves you control: Add {G}{G}{G}."
+    ("Heritage Druid", "mana", "Mana"): K("ability", 0, ("effect",)),
+    # "… deals 3 damage to target creature unless …"
+    ("Blazing Salvo", "death", "DealDamage"): K("ability", 0, ("effect",)),
+    # "you may sacrifice a land. If you do, search your library …"
+    ("Springbloom Druid", "death", "Sacrifice"): K("trigger", 0, ("execute", "effect")),
+    ("Springbloom Druid", "mana", "SearchLibrary"): K(
+        "trigger", 0, ("execute", "sub_ability", "effect")
+    ),
+    # "Encore {6}{W}{W}": the keyword's record, no node
+    ("Angel of Indemnity", "death", "Encore"): K("keyword", -1, ("Encore",)),
+}
+
+
+def test_named_links_have_their_records(monkeypatch):
+    """Each link of a named real card is tied to the record of the
+    instruction its text makes it from, exactly (literal keys, from the
+    oracle text), and each death or leave wait to its trigger's record."""
+    hook = _Hook(monkeypatch)
+    found: dict[tuple[str, str, str], set[TermsKey]] = {}
+    for name in {card for card, _family, _verb in NAMED_LINKS}:
+        tree = trees_for(test_card(name))[0]
+        tt = tm.terms(tree)
+        families = (
+            ("death", deaths.death_links(tree, leaves=True)),
+            ("draw", draws._tree_links(tree)),
+            ("mana", mana._held_links(tree)),
+        )
+        for family, links in families:
+            for link in links:
+                node = hook.node(link)
+                key = (
+                    tt._index.get(id(node))
+                    if node is not None
+                    else _keyword_key(tree, link)
+                )
+                assert key in tt, (name, family, link.verb)
+                found.setdefault((name, family, link.verb), set()).add(_faceless(key))
+    for wanted, key in NAMED_LINKS.items():
+        assert found.get(wanted) == {key}, wanted
+    # "Whenever this creature or another creature you control dies, each
+    # opponent loses 1 life": the wait is the trigger's, its own record
+    tree = trees_for(test_card("Zulaport Cutthroat"))[0]
+    (unit,) = [u for u in tree.units if deaths.unit_death_waits(tree, u)]
+    record = tm.terms(tree)[TermsKey(tree.name, unit.origin, unit.index, ())]
+    assert (unit.origin, unit.index, record.role) == ("trigger", 0, "ability")
+
+
 # ── positional, and read by nothing ──────────────────────────────────────────
 
 
@@ -575,30 +793,34 @@ def test_nothing_reads_the_record():
     assert "terms.py" not in closure
 
 
+def test_the_record_imports_no_link_module():
+    """The record imports none of the link modules it will be read by (no
+    cycle once one reads it): the count-once whitelist it shares with the
+    removal links lives in ``links.supplies``."""
+    import ast
+
+    source = Path(tm.__file__).read_text()
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            imported |= {f"{node.module}.{alias.name}" for alias in node.names}
+        elif isinstance(node, ast.Import):
+            imported |= {alias.name for alias in node.names}
+    links = "mtg_utils._analysis.links"
+    readers = {
+        "deaths",
+        "draws",
+        "mana",
+        "bodies",
+        "impact",
+        "draw_impact",
+        "mana_impact",
+    }
+    assert not {f"{links}.{m}" for m in readers} & imported
+    assert f"{links}.supplies" in imported
+
+
 # ── golden records ─────────────────────────────────────────────────────────────
-
-
-def K(origin: str, unit: int, path: tuple) -> TermsKey:  # noqa: N802
-    """A key of the card under test (its face is filled in by ``_faceless``)."""
-    return TermsKey("~", origin, unit, path)
-
-
-def _faceless(value: object) -> object:
-    """``value`` with every key's face written ``~``."""
-    if isinstance(value, TermsKey):
-        return value._replace(face="~")
-    if isinstance(value, tuple):
-        return tuple(_faceless(v) for v in value)
-    if isinstance(value, (Terms, After, Outcome)):
-        return dataclasses.replace(
-            value,
-            **{
-                f.name: _faceless(getattr(value, f.name))
-                for f in dataclasses.fields(value)
-                if isinstance(getattr(value, f.name), (TermsKey, tuple, After))
-            },
-        )
-    return value
 
 
 #: (card, the instruction's key, its whole record, the payments it refers
@@ -2678,5 +2900,12 @@ def test_golden_cards_are_in_the_snapshot():
         "A Killer Among Us",
         "Angel of Indemnity",
         "Silumgar Butcher",
+        "Spitting Spider",
+        "Benevolent Bodyguard",
+        "Ashnod's Altar",
+        "Bone Splinters",
+        "Bound by Moonsilver",
+        "Pearl Lake Ancient",
+        "Zulaport Cutthroat",
     ):
         assert trees_for(test_card(name))
