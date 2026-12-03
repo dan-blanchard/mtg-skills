@@ -500,10 +500,15 @@ phase-rs issue.
   count-once reason, 37 card-draw cards rising, with Oath of Ghouls's every-upkeep misread
   fixed first; another player's choice between two outcomes; a mode chosen as a card
   enters; token makers and mana reading conditions and exclusive outcomes). Slice 1, the record read
-  by nothing, is built (`_analysis/links/terms.py`; ADR-0070, "the record, slice 1"): its departure
-  census files every difference from today's link facts under a named flag (L1 to L44,
-  `~/mtg/tuner-work/cause-graph/impact/terms-1/`); next, card draw reads it (the design check's
-  slice 2), then mana, then removal, token makers in step 2. The drafted slice
+  by nothing, is built and fixed by the text after its independent review (`_analysis/links/terms.py`;
+  ADR-0070, "the record, slice 1" and its fix round): no `read_by`; the numbers' own conditions
+  listed beside it (`terms.NUMBERS_OWN_CONDITIONS`); its departure census files every difference
+  from today's link facts under a named flag (L1 to L52, script
+  `~/mtg/tuner-work/cause-graph/impact/terms-1/`, output `impact/terms-1-fix1/census-<commit>/`),
+  and its README says what it compares and what is outside the record ("you pick the player" is a
+  link fact, not a term). Open for the table step: whether keyword payments with no cost leaf
+  (exploit, devour, emerge, blitz) are priced by what they give up. Next, card draw reads it (the
+  design check's slice 2), then mana, then removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three

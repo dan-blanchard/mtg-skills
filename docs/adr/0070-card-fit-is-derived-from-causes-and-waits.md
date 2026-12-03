@@ -3309,19 +3309,17 @@ origin and index, the field path from the unit's node; a cost `("costs", i, j)`)
 `decides`, `gives_up` (keys into `TreeTerms.payments`, each `Payment` held once with its
 `what`, `when`, `surface`, `count` and the count-once whitelist's own `supply` standing and
 `pool`), `conditions` (what each asks, whose, where the text puts it, settled always / never /
-open, and which of the shared readings reaches it), `after` (what an "if you do" waits on: a
+open), `after` (what an "if you do" waits on: a
 free option, a payment, an action, a mandatory instruction, another player's option), `outcome`
 (with `held`, `own`, `voters`, `tie_rule`), `choice` and `unplaced`. It differs from the design in
-four places, each because one record has to say more than one thing: `decides`, `outcome` and
+three places, each because one record has to say more than one thing: `decides`, `outcome` and
 `choice` are tuples (Rhystic Study's "you may" and its opponent's "unless" on one instruction);
-`Condition.read_by` says whether the per-card numbers' reading (`as_written`), the lanes'
-default, both or neither reaches a condition (Plan the Heist's draw: the default only); `After`
-tells a payment by a "pay" instruction from an action that gives something up; `Payment.pool`
-names the supply. It is built over every root the link modules walk (the units, granted
+`After` tells a payment by a "pay" instruction from an action that gives something up;
+`Payment.pool` names the supply. It is built over every root the link modules walk (the units, granted
 definitions and triggers, tokens' and `GenericEffect`'s statics, emblems, delayed bodies, the
 arms the shared walk prunes, kept as `unplaced`, and `decline` / `on_decline`); a nested ability
-carries the conditions of what grants it (`placed: granting`). It calls the shared reads as they
-are and changes none; it reads no oracle text and states no number.
+carries the conditions of what grants it (`placed: granting`). It calls the shared reads and
+changes none of their answers; it reads no oracle text and states no number.
 
 **Nothing reads it.** No lane, `card_classify`, `theme_presets`, `roles`, tuner or link module
 imports it, directly or through another module (`test_nothing_reads_the_record`, the parsed
@@ -3341,13 +3339,74 @@ text; two loads of a card give equal keys and records.
 `derive.py`, `flags.py`): every link of every Commander-legal card in the four families,
 26,920, each found its record (no loose link). Each condition, option, decider, cost and outcome
 fact was derived from the record by the design's §4.3 rules and compared with the link's own;
-every one of the 1,526 differences sits under a named legacy flag, none under no flag. L1 to L21
-are the design's and its check's; L22 to L44 (L38 unused) are this census's, each a site in a link module
-with a predicate that reproduces the link's value there. Differences (cards): L1 533 (452); L2 210 (210); L22 209 (130); L3 98 (70); L25 97 (60); L8 42 (35); L27 39 (39); L14 37 (17); L19 31 (29); L12 27 (12); L7 22 (20); L4 20 (19); L15 15 (9); L43 14 (14); L6 13 (9); L32 13 (13); L16 11 (9); L31 11 (9); L40 11 (5); L34 10 (5); L20 7 (7); L23 7 (4); L24 7 (7); L39 6 (5); L17 5 (5); L33 5 (5); L35 4 (3); L26 3 (3); L30 3 (3); L42 3 (3); L28 2 (1); L29 2 (2); L36 2 (1); L37 2 (2); L9 1 (1); L13 1 (1); L21 1 (1); L41 1 (1); L44 1 (1).
-(L5, L10, L11 and L18 file none: the census compares link facts, and those readings live in the
-numbers' weighting, in `unpriced` words, or match the derivation by construction.) The
-census's derivation, its readings and the per-fact counts are in `census-<commit>.txt` beside
-the script.
+every one of the 1,526 differences sat under a named legacy flag, none under no flag (the
+counts as built: `impact/terms-1/census-5f0e5a1b/census.txt`; after the fix round below, the
+census's own section).
+
+### The record, slice 1, fix round 1 (2026-12-03): right by the text
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-terms-1.md`) read 55 cards'
+records against their oracle text and found the record wrong in a few systematic places the
+census could not see, because each sat in a field the census did not compare or behind
+`Condition.read_by`. Agreement with today's link facts is not the record being right: the record
+is checked against the text (golden records, the review's card list), the census against the
+record. After the fix round:
+
+- **By the text.** A plus or zero loyalty ability gives up nothing, a minus one its count (CR
+  606.4: Thomil, the Destroyer). One "you may" is recorded once: the trigger's own "may" (CR
+  603.5) stays on the trigger's record and the clause that writes it, and an "if you do", "if you
+  don't" or "when you do" arm carries no copy (its `After` points at the option; Magmasaur's
+  decline arm no longer carries the option taken). The arm another player takes in an "unless"
+  has its decider (CR 118.12a: Blazing Salvo's 5 damage). A tap of N creatures has its count
+  (Heritage Druid). An effect's "up to" is its actor's option (Faerie Mechanist's "you may
+  reveal"). A trigger's event written as a condition (`EventTime`, battalion's
+  `MinCoAttackers`, `ExceptFirstDrawInDrawStep`) is no condition (CR 603.4: Boros
+  Strike-Captain). Who decides is the shared player reads' (`reads.instruction_player`,
+  `lanes._shared.sacrifice_actor`, `reads.effect_offered_to`): Peace in Our Time's "that player
+  may draw" is each player's, you on your turn; a player tag that read leaves with no side is
+  `either_player` (`terms.UNSIDED_PLAYERS`).
+- **`read_by` is gone.** A condition is in the record only where it reaches the instruction by
+  the text: its own clause's; another clause's where the as-written read reaches it (Admiral's
+  Order's counter, Baleful Mastery's exile, Burnout's draw and Ancient Animus's fight carry none).
+  The two places the record departs from a shared read are one method each, with their cards
+  and a census flag: `_departs` (who: an "unless" payer the player read names as you, a
+  sacrifice the edict read keeps as yours; L46) and `_reaches` (a first clause's condition
+  carried to the rest of its own sentence: A Killer Among Us; L47).
+- **Keyword payments** take their standing from the count-once whitelist: a keyword's record
+  gives up the cost leaves phase writes for it (Encore, Casualty, Bargain: one payment with the
+  leaf); a keyword with no leaf (exploit, devour, emerge, blitz, offering, champion, gift, exert)
+  has its own payment, unmeasured, the whitelist having nothing to read. Whether the table step
+  prices those by what they give up is open.
+- **The numbers' own conditions** (the design check's change 9) are listed beside the record as
+  data, `terms.NUMBERS_OWN_CONDITIONS` (site, link fact, what it asks): `x-targets`, a delayed
+  amount's later event, `declined`, a held-back use's condition word, another player stopping
+  a draw, the other arm, a dig's found keep, the smaller outcome, a second copy.
+- **"You pick the player" is no term.** The player a gain or a loss goes to is a link fact (who
+  receives); the ruling's subtraction of what the card takes from that player is the card-draw
+  links' to make (`DrawLink.compensates`, `target_side`). It is outside the record by design.
+- **Shared reads, no cycle.** The builder calls the shared reads, made public where it needed a
+  private one (the old names kept: `reads.present`, `gating_reads`, `choice_before`,
+  `owner_index`, `instead_kind`, `DONE_CONDITIONS` and others; `core.watches_your_casts`;
+  `lanes._shared.sacrifice_actor`), and imports no link module it will be read by: the count-once
+  whitelist's cost reads and supplies moved unchanged from `links.deaths` to `links.supplies`,
+  which both import (`deaths` keeps every old name). No link fact, number or lane moves (the
+  whole-pool identity).
+
+**The census after the fix round** (`~/mtg/tuner-work/cause-graph/impact/terms-1/`, run on the
+branch; output `impact/terms-1-fix1/census-<commit>/census.txt`, the before/after table
+`impact/terms-1-fix1/census-compare.txt`). Every open condition the record holds is compared
+(no `read_by` filter); new facts compared: `loyalty_given` and the count-once `cost_words`. The
+catch-all flags were tightened to one site and the exact shape each (L1, L6, L15, L16, L19, L25,
+L35). 1,898 differences on 26,920 links, every one under a named flag, none unflagged, no loose
+link. New flags: L45 card draw's trigger-level "you may" on every instruction (243), L48 a
+trigger's event read as an intervening "if" (97), L50 a -X loyalty read as -1 (15), L51 cost
+words read for the card's own activated abilities only (15), L52 a made token's mana link with
+its maker's words (1); L46, L47 and L49 file none. What the census compares, and each reading it
+states as outside the record with the reason and the module that owns it (the removal number's
+`x`, `spares` / `keeps`, `random_target`, `attacked`; card draw's `chooser`, `discards`,
+`costs`, `delivered_share`; mana's `lands_lost`, `restricted`, `delay`, `chosen`; a condition's
+`asks`; a vote's voters and tie; card-level and keyword payments; the use-fact `unpriced`
+words), is in the census's `README.md`.
 
 **Open, both facts recorded and the cards listed:** whether a carried "you may" reaches a
 "then shuffle" tail; whether a class level, level counters, a counter threshold and "solved"
