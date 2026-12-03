@@ -22,6 +22,7 @@ within a two-sided range.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import replace
 
 import pytest
@@ -35,7 +36,7 @@ from mtg_utils._analysis.links.impact import (
     impact,
     use_turns,
 )
-from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._analysis.links.mana_impact import _lasting, mana_made
 from mtg_utils.testkit import test_card
 
 #: A two-sided range around a value worked by hand.
@@ -235,3 +236,72 @@ def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value)
             )
         )
         assert later < arrive
+
+
+# ── a made token's lasting mana, from the turn it is made ─────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 2.8396), (BRAWL, 2.9738), (COMMANDER, 3.4130)],
+    ids=_ids,
+)
+def test_a_token_made_on_arrival_lasts_from_that_turn(board, hand):
+    """Horned Stoneseeker ({1}{R}): "When this creature enters, create a
+    tapped Powerstone token. (It's an artifact with '{T}: Add {C}. …')" The
+    Powerstone is in play from the turn it is made and taps from the next:
+    each later turn by the board's reach and the noncreature token's stay
+    (E29's stay by class and cast turn on limited, ``survives_other``
+    elsewhere), 4.952 mana for one made on turn 2 on limited, 4.066 on 3,
+    3.315 on 4; over the card's 0.8713 casts (0.2862 of them on turn 2),
+    2.8396 mana. It RISES (2.0786 before): the old read priced a token made
+    on turn t over the arrival row of a card of mana value t, a share of
+    whose seen copies are never cast and the rest cast later (2.411 mana for
+    one made on turn 2)."""
+    assert mana_made(test_card("Horned Stoneseeker"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+def test_a_later_token_never_lasts_longer_on_limited():
+    """On limited, a token made later is in play for no more of the game: its
+    lasting mana falls turn by turn (it ROSE past turn 6 while a token was
+    priced as a card of that mana value: 1.032, 1.059, 1.297, 1.715 for a
+    Powerstone made on turns 6 to 9). Brawl's and Commander's reaches are
+    rough in their tails, where the games that last have more turns left."""
+    board = LIMITED
+    lasting = [_lasting(turn, board, 1, "mana_creature") for turn in range(1, 15)]
+    assert all(b <= a + 1e-12 for a, b in itertools.pairwise(lasting))
+    other = [_lasting(turn, board, 1, "other") for turn in range(1, 15)]
+    assert all(b <= a + 1e-12 for a, b in itertools.pairwise(other))
+
+
+# ── what does not move ─────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # "When this creature enters, draw a card.": a one-off on the card's
+        # own arrival turn, 0.95 x the creature|2 row's cast share (0.8713)
+        ("Elvish Visionary", LIMITED, 0.8277),
+        ("Elvish Visionary", BRAWL, 0.8582),
+        ("Elvish Visionary", COMMANDER, 0.8730),
+        # "At the beginning of your upkeep, you draw a card and lose 1 life.":
+        # a repeating step trigger, each turn out from the next, 0.95 x 2.1180
+        ("Phyrexian Arena", LIMITED, 2.0121),
+        ("Phyrexian Arena", BRAWL, 2.3270),
+        ("Phyrexian Arena", COMMANDER, 2.7852),
+        # "Draw two cards.": a sorcery, 2 x 0.95 x the instant-or-sorcery|3
+        # row's cast share (0.7628)
+        ("Divination", LIMITED, 1.4492),
+        ("Divination", BRAWL, 1.5038),
+        ("Divination", COMMANDER, 1.6279),
+    ],
+    ids=_ids,
+)
+def test_arrival_turn_repeating_and_spell_uses_do_not_move(name, board, hand):
+    """A one-off on its card's arrival turn, a repeating ability and a
+    sorcery read as before the slice (``impact.use_turns``' ``once`` and the
+    repeating path)."""
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, rel=WITHIN)

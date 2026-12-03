@@ -216,11 +216,7 @@ phase-rs issue.
   summoning-sickness read" and its fix round; `~/mtg/tuner-work/cause-graph/impact/slice-sickness/`,
   `slice-sickness-fix1/`). All three numbers and `bodies` read `deaths.summoning_sick` through
   `impact.sick_wait` (the mana number's duplicate is deleted); a one-shot that waits goes off the
-  turn after each copy arrives (`impact.once_after`). Left: Llanowar Mentor's mana RISES when its
-  {T} waits (2.008 to 2.076 on limited), since `mana_impact._lasting` counts a token made on own
-  turn t over the arrival rows of a card of mana value t (a late token is credited turns before
-  it was made, divided by the reach of t); read at its root 47 cards move, 17 up on limited
-  (`slice-sickness-fix1/compare-f6x.txt`), so its own slice. Tokens a card makes itself are
+  turn after each copy arrives (`impact.once_after`). Left: tokens a card makes itself are
   read as able to tap at once under its own group grant that leaves the card out (Thranduil the
   Strategist's Elves, Brightcap Badger's Saprolings). Rishkar, Peema Renegade's "each creature
   you control with a counter on it" is read as taking Rishkar in (a counter is no filter fact
@@ -233,9 +229,10 @@ phase-rs issue.
   combat damage does not wait; a granted {T} on an Aura's or Equipment's creature is as before
   (`deaths._granted_use`). Yennett, Cryptic Sovereign's two arms add to 1.75 cards a use where
   they look exclusive (ruling R13). A planned slice, *a one-off use is counted where its card is
-  still out* (ADR-0070's amendment of that name, under way): an ability asking more mana than
-  its card that waits, a one-shot at a step the cast turn has passed and a landfall one-shot
-  are read by `once_after`. Left by that slice for the measurement the owner ruled first (the use-rate table's
+  still out* (ADR-0070's amendment of that name, done 2026-12-03): an ability asking more mana
+  than its card that waits, a one-shot at a step the cast turn has passed and a landfall
+  one-shot are read by `once_after`, and a made token's lasting mana from the turn it is made
+  (Llanowar Mentor 2.0763 to 1.4445 on limited). Left by that slice for the measurement the owner ruled first (the use-rate table's
   rows for abilities costing four or more re-measured, then the one-shot comparison run again;
   the coordinator's ruling of 2026-12-03): a one-off asking more mana than its card with NO wait
   keeps `once(max(mana_value, asked))`, 423 cards, 88 limited rows already above their no-wait

@@ -141,14 +141,18 @@ def test_a_repeatable_ability_moves_with_its_class_and_mana_value(
         ("Kher Keep", "bodies", LIMITED, 0.7251104123100961),
         # "When this creature enters, you and target opponent each create a
         # tapped Powerstone token.": the token's mana keeps the token's stay
-        ("Thran Spider", "mana", LIMITED, 1.8904872123857672),
+        # (1.8905 before the slice; 2.2941 since the token is read in play
+        # from the turn it is made: ADR-0070's amendment "a one-off use is
+        # counted where its card is still out", part 3)
+        ("Thran Spider", "mana", LIMITED, 2.2941084863402144),
         # the Commander board: no stay per copy
         ("Prodigal Pyromancer", "removal", COMMANDER, 0.5316258361933607),
         ("Kiki-Jiki, Mirror Breaker", "bodies", COMMANDER, 0.9828413514973845),
     ],
 )
 def test_what_keeps_its_own_stay_is_unchanged(name, number, board, hand):
-    """Each hand value is the card's number before the slice."""
+    """Each hand value is the card's number before the slice (Thran Spider's
+    as moved since by its token's lasting mana)."""
     card = test_card(name)
     read = {
         "mana": mana_impact.mana_made,

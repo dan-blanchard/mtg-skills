@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
     cast_by,
+    from_turn,
     leave_turns,
     on_its_leaving,
     paced,
@@ -294,14 +295,18 @@ def _lasting(
 ) -> float:
     """Your turns, from ``turn`` (``wait`` turns later: a land or token that
     enters tapped), that something put onto the battlefield on ``turn`` is
-    there to be tapped, in the games that reach ``turn``: each later turn by
-    the share of those games that reach it and, for a token, the share of
-    permanents still in play by class (``impact.turn_weights``' ``token``:
-    not the per-copy stay, which is a seen card's); with ``turns``, no more
-    than that many of them."""
+    there to be tapped, in the games that reach ``turn``: it is in play from
+    that turn, so each later turn by the share of those games that reach it
+    and the share of such permanents still in play that many turns on
+    (``impact.from_turn``, no arrival model: a land by ``Board.survives_land``;
+    a token by the stay the board reads for one, ``Board.stay_by_cast_turn``
+    for a noncreature token where it has a cell, else ``survives_other``, and
+    ``survives_mana_creature`` for a mana creature token; not the per-copy
+    stay, which is a seen card's); with ``turns``, no more than that many of
+    them."""
     if turn >= len(board.reaches) or board.reaches[turn] <= 0:
         return 0.0
-    weights = turn_weights(turn, board, stays, wait=wait, token=True)
+    weights = from_turn(turn, board, stays, wait)
     if turns is not None:
         weights = weights[:turns]
     return sum(weight for _, weight in weights) / board.reaches[turn]

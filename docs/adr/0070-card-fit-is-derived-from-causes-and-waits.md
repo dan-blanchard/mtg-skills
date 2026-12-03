@@ -3660,6 +3660,36 @@ number's `ManaLink.delay` (Replicating Ring: its start shifted by the turns its 
 `transformed_once` (a card one mana dearer, stated) and `at_chapter` (a Saga's later chapter,
 reach only, no stay).
 
+**3. A made token's own lasting mana** (F6 of the sickness slice's review). `mana_impact._lasting`
+priced a token made on own turn t over the arrival rows of a CARD of mana value t: a share of whose
+seen copies are never cast and the rest cast later, so an early token read about half its turns,
+and, the rows stopping at mana value 7, a late token was credited turns before it was made
+(divided by the reach of t), so its lasting mana ROSE past turn 6 and Llanowar Mentor's mana rose
+when its {T} was made to wait. A token made on turn t is in play from turn t: `_lasting` now
+reads `impact.from_turn` (the reach of each later turn times the stay of what arrived that turn,
+no arrival model), on the stay the board reads for a token (`_still_out` with no mana value:
+`Board.stay_by_cast_turn`, E29's stay by class and cast turn, for a noncreature token on limited,
+else `survives_other`; `survives_mana_creature` for a mana creature token). A land put onto the
+battlefield was already read so (no arrival class: on curve) and does not move. `turn_weights`
+and `arrival_profiles` share the same helper; no other number moves. Against part 2's commit
+(`compare-p3.txt`) the mana number moves on 45 / 47 / 47 cards, every one through a made
+token's lasting mana, its use counts unchanged: down on 28 / 44 / 44 (Llanowar Mentor 2.0763 to
+1.4445 on limited, 2.9762 to 1.6434 on Brawl; Replicating Ring 23.84 to 14.36; Dyfed, the Guiding
+Hand 12.92 to 6.02), up on 17 / 3 / 3. Every riser makes its token once and early, its use
+counted on the card's arrival turn or soon after (`risers-p3.txt`, with each card's text and its
+uses' worth by turn), where the new worth is higher: a tapped Powerstone made on turn 2 is 4.952
+mana on limited (it read 2.411), on turn 4 3.315 (1.534). The 17 on limited: Arbalest Engineers,
+Argothian Opportunist, David and Carol Marcus, Creators, Junkyard Genius and Thran Spider (a
+token as each enters) and Urza, Powerstone Prodigy (on a discard, read once), 1.8905 to 2.2941;
+Horned Stoneseeker and Wreck Hunter (as each enters) 2.0786 to 2.8396; Dora Milaje Elite 1.4550
+to 1.9877; Stone Retrieval Unit 1.7372 to 1.8496; The Mana Rig (on a multicolored cast, read
+once) 1.7937 to 2.0365; Ashnod, Flesh Mechanist (on its attack) 2.7816 to 2.8201; and Shuri's
+Fabricator, The Brothers' War, Slagstone Refinery, Static Net and Vibranium Mining Mech (four-mana
+cards, up 0.2% or less: their early gain all but matched by the late tail they lose). On Brawl and Commander, whose games run longer, the lost tail outweighs the gain on
+all but Dora Milaje Elite, Horned Stoneseeker and Wreck Hunter (each up 1.2% or less). The rows do
+not move. Horned Stoneseeker's "When this creature leaves the battlefield, sacrifice a
+Powerstone" is not read by the number (as before).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

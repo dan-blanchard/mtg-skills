@@ -654,17 +654,22 @@ def test_a_vehicles_attack_waits(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.0763), (BRAWL, 2.9762), (COMMANDER, 2.6182)],
+    [(LIMITED, 1.4445), (BRAWL, 1.6434), (COMMANDER, 1.7254)],
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_creatures_tap_for_a_mana_creature_token_waits(board, hand):
     """Llanowar Mentor ({G}): "{G}, {T}, Discard a card: Create a 1/1 green
     Elf Druid creature token named Llanowar Elves. It has '{T}: Add {G}.'"
     Its {T} waits (CR 302.6): the first use comes the turn after the cast.
-    The number still RISES under the wait (2.0078 to 2.0763 on limited): a
-    token made on a late turn is counted over the arrival rows of a card of
-    that mana value (``mana_impact._lasting``), a listed limit (ADR-0070's
-    amendment, the backlog); pinned here so its fix shows."""
+    Each Elves is in play from the turn it is made and taps from the next
+    (``mana_impact._lasting`` by ``impact.from_turn``: the reach of each
+    later turn times the mana-creature stay, less the {G} the use spends):
+    3.159 mana for one made on turn 2 on limited, 2.693 on 3, 2.194 on 4;
+    over its 0.9309 uses, 1.4445. It read 2.0763 while a token made on turn
+    t was priced over the arrival rows of a card of mana value t (late
+    tokens credited turns before they were made: it ROSE under the wait,
+    from 2.0078; ADR-0070's amendment "a one-off use is counted where its
+    card is still out", part 3)."""
     card = test_card("Llanowar Mentor")
     link = _mana_link("Llanowar Mentor", "activated")
     assert link.sick

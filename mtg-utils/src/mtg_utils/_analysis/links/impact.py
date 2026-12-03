@@ -2821,13 +2821,31 @@ def _still_out(
     return table[-1] * step ** (later - len(table) + 1)
 
 
+def from_turn(
+    arrived: int,
+    board: Board,
+    stays: Stays = "",
+    wait: int = 0,
+    mana_value: float | None = None,
+) -> tuple[tuple[int, float], ...]:
+    """Each of your turns from own turn ``arrived`` (``wait`` turns later)
+    that something put onto the battlefield on that turn is still there, with
+    its weight: the share of games that reach the turn and, where ``stays``
+    says what it is, the share of such permanents still in play that many
+    turns on (:func:`_still_out`: a card of ``mana_value`` by its own stay;
+    with none, a made token's, the stay by class and the turn it arrived)."""
+    return tuple(
+        (turn, reach * _still_out(board, stays, turn - arrived, arrived, mana_value))
+        for turn, reach in enumerate(board.reaches)
+        if turn >= arrived + max(0, wait)
+    )
+
+
 def turn_weights(
     mana_value: float,
     board: Board,
     stays: Stays = "",
     wait: int = 0,
-    *,
-    token: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """Each of your turns a card of ``mana_value`` is out, from the one it can
     first be cast (and ``wait`` turns more: a creature's {T} ability waits out
@@ -2835,29 +2853,13 @@ def turn_weights(
     reach it and, where ``stays`` says what the card is, the share of such
     permanents still in play that many turns after the cast (E19: a creature
     is gone half the time within three turns; on limited by its mana value
-    and cast turn, :func:`_still_out`; a ``token`` made on that turn keeps
-    the stay by class alone). :func:`turns_out` is their sum; a resource
-    that lasts counts each from the turn it arrives."""
-    arrivals = board.arrival.turns(mana_value, board.reaches, arrival_class(stays))
-    by_value = None if token else mana_value
-    if len(arrivals) == 1:
-        ((cast, share),) = arrivals
-        first = cast + max(0, wait)
-        return tuple(
-            (
-                turn,
-                share * reach * _still_out(board, stays, turn - cast, cast, by_value),
-            )
-            for turn, reach in enumerate(board.reaches)
-            if turn >= first
-        )
+    and cast turn, :func:`_still_out`), each copy by its own arrival
+    (:func:`from_turn`). :func:`turns_out` is their sum; a resource that
+    lasts counts each from the turn it arrives."""
     out: dict[int, float] = {}
-    for cast, share in arrivals:
-        for turn, reach in enumerate(board.reaches):
-            if turn >= cast + max(0, wait):
-                out[turn] = out.get(turn, 0.0) + share * reach * _still_out(
-                    board, stays, turn - cast, cast, by_value
-                )
+    for _cast, weights in arrival_profiles(mana_value, board, stays, wait):
+        for turn, weight in weights:
+            out[turn] = out.get(turn, 0.0) + weight
     return tuple(sorted(out.items()))
 
 
@@ -2865,29 +2867,21 @@ def arrival_profiles(
     mana_value: float, board: Board, stays: Stays = "", wait: int = 0
 ) -> tuple[tuple[int, tuple[tuple[int, float], ...]], ...]:
     """:func:`turn_weights` kept apart by the turn the card arrives: for each
-    arrival turn, the weights of the turns out from it. A stock a cost
-    spends (life, lands) is counted from each arrival on its own
-    (:func:`supply_over`)."""
-    out = []
-    for cast, share in board.arrival.turns(
-        mana_value, board.reaches, arrival_class(stays)
-    ):
-        out.append(
-            (
-                cast,
-                tuple(
-                    (
-                        turn,
-                        share
-                        * reach
-                        * _still_out(board, stays, turn - cast, cast, mana_value),
-                    )
-                    for turn, reach in enumerate(board.reaches)
-                    if turn >= cast + max(0, wait)
-                ),
-            )
+    arrival turn, the weights of the turns out from it (its share times
+    :func:`from_turn`). A stock a cost spends (life, lands) is counted from
+    each arrival on its own (:func:`supply_over`)."""
+    return tuple(
+        (
+            cast,
+            tuple(
+                (turn, share * weight)
+                for turn, weight in from_turn(cast, board, stays, wait, mana_value)
+            ),
         )
-    return tuple(out)
+        for cast, share in board.arrival.turns(
+            mana_value, board.reaches, arrival_class(stays)
+        )
+    )
 
 
 def once_after(
