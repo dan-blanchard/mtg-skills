@@ -214,6 +214,22 @@ def _mode_condition(
     return read
 
 
+def _otherwise_of(d: DrawRead) -> bool:
+    rec = d.site.record
+    return any(c.placed == "otherwise_of" for c in rec.conditions) or (
+        rec.after is not None and rec.after.relation == "otherwise_of"
+    )
+
+
+def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    """The record without an "otherwise" arm's flipped "if", and without the
+    "if you do" an "otherwise" arm is the rest of."""
+    rec = _without(rec, lambda c: c.placed == "otherwise_of")
+    if rec.after is not None and rec.after.relation == "otherwise_of":
+        rec = dataclasses.replace(rec, after=None)
+    return rec
+
+
 def _granting(d: DrawRead) -> bool:
     return any(c.placed == "granting" for c in d.site.record.conditions)
 
@@ -231,6 +247,26 @@ def _unplaced_as_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 
 def _state_restriction(c: tm.Condition) -> bool:
     return c.placed == "restriction" and _tag(c.leaf) in STATE_RESTRICTIONS
+
+
+def _activation_condition(c: tm.Condition) -> bool:
+    """An open "Activate only if" condition (``RequiresCondition``), not one
+    of the card's own state (:data:`STATE_RESTRICTIONS`)."""
+    return (
+        c.placed == "restriction"
+        and c.settled == "open"
+        and _tag(c.leaf) not in STATE_RESTRICTIONS
+    )
+
+
+def _activation_as_the_games(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    return dataclasses.replace(
+        rec,
+        conditions=tuple(
+            dataclasses.replace(c, whose="game") if _activation_condition(c) else c
+            for c in rec.conditions
+        ),
+    )
 
 
 def _unread_condition(c: tm.Condition) -> bool:
@@ -443,6 +479,17 @@ def _another_draws(d: DrawRead) -> bool:
 #: words it adds.
 DRAW: tuple[Departure, ...] = (
     Departure(
+        "L5",
+        ("conditional", "own_condition", "cast_elsewhere"),
+        "an 'otherwise' arm is weighed against its 'if' as an exclusive outcome"
+        " (its branch), not read as a condition too: its flipped 'if' and the"
+        " 'if you do' it is the rest of are no condition (the design's L5: card"
+        " draw weighs every exclusive outcome)",
+        17,
+        _otherwise_of,
+        reads=_no_otherwise,
+    ),
+    Departure(
         "L9",
         ("conditional", "own_condition", "branch"),
         "a coin flip whose chance the parse does not fix, or an 'if you win', is"
@@ -498,6 +545,19 @@ DRAW: tuple[Departure, ...] = (
         5,
         lambda d: any(_state_restriction(c) for c in d.site.record.conditions),
         reads=lambda rec, _d: _without(rec, _state_restriction),
+    ),
+    Departure(
+        "L9b",
+        ("own_condition",),
+        "an 'Activate only if' condition the record gives the controller"
+        " ('Activate only if you attacked this turn') is never their own: the"
+        " game's state at activation (draws._gated before slice 2)",
+        1,
+        lambda d: any(
+            _activation_condition(c) and c.whose == "yours"
+            for c in d.site.record.conditions
+        ),
+        reads=_activation_as_the_games,
     ),
     Departure(
         "L33",

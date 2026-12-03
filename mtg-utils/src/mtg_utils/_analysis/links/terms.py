@@ -3118,11 +3118,14 @@ def _build(tree: ConceptTree) -> TreeTerms:
 
 # ── the link facts, read off the record (the design's §4.3) ───────────────────
 #
-# Slice 2: card draw (``links.draws``) reads its condition, option, decider and
-# resolving-cost facts here, through ``links.legacy``, which keeps by name every
-# place card draw's reading departs from these views. The views read the record
-# only; what card draw weighs as an exclusive outcome is its own (an
-# "otherwise" arm is an :class:`Outcome` there, never a condition).
+# Family-neutral: each view is the design's §4.3 rule as written, read off the
+# record alone, and says what the record says, literally. An "otherwise" arm's
+# flipped "if" is a condition and its :class:`Outcome` an outcome; an "if you
+# win" is an outcome; a "you may" of yours is an option wherever the record
+# writes it; an activation restriction is a condition like any other. The mana
+# and removal links can read them as they are. Where a family's reading
+# departs from them, the departure is a row of ``links.legacy`` (slice 2: card
+# draw's, ``legacy.DRAW``), never a rule in a view.
 
 
 @dataclass(frozen=True)
@@ -3176,15 +3179,13 @@ UNREAD_CONDITION = "a condition"
 
 def open_conditions(s: Site) -> tuple[Condition, ...]:
     """The conditions gating the instruction that the counted cast leaves
-    open: every one but an "otherwise" arm's (weighed against its "if" as an
-    exclusive outcome, :attr:`Terms.outcome`) and an unread mark that is no
-    condition."""
+    open, wherever the text places them (an "otherwise" arm's flipped "if"
+    and an activation restriction among them): every one but an unread mark
+    that is no condition (a limit, a use fact)."""
     return tuple(
         c
         for c in s.record.conditions
-        if c.settled == "open"
-        and c.placed != "otherwise_of"
-        and (c.placed != "unread" or c.leaf == UNREAD_CONDITION)
+        if c.settled == "open" and (c.placed != "unread" or c.leaf == UNREAD_CONDITION)
     )
 
 
@@ -3227,12 +3228,12 @@ def _given_itself(s: Site) -> bool:
 
 
 def after_is_condition(s: Site) -> bool:
-    """Whether the "if you do" / "if you don't" / "when you do" the
-    instruction waits on gates it: any but a free decline of the
-    controller's own option and a creature priced on a repeating trigger;
-    an "otherwise" arm is weighed (:func:`open_conditions`)."""
+    """Whether the "if you do" / "if you don't" / "when you do", or the
+    "otherwise" of one, that the instruction waits on gates it: any but a
+    free decline of the controller's own option (an "if you don't",
+    ``reads.free_decline``) and a creature priced on a repeating trigger."""
     a = s.record.after
-    if a is None or a.relation == "otherwise_of" or _priced_after(s):
+    if a is None or _priced_after(s):
         return False
     return not (
         a.relation == "did_not"
@@ -3250,13 +3251,11 @@ def conditional(s: Site) -> bool:
 
 def own_condition(s: Site) -> bool:
     """Whether every condition gating it is the controller's own (§4.3):
-    each open condition theirs and none an activation restriction (card
-    draw's reading: "Activate only if" is the game's state at activation,
-    priced as a condition and never an own one), and an "if you do" on an
-    option of the controller's alone."""
+    each open condition theirs, and an "if you do" on an option of the
+    controller's alone."""
     if not conditional(s):
         return False
-    if any(c.whose != "yours" or c.placed == "restriction" for c in open_conditions(s)):
+    if any(c.whose != "yours" for c in open_conditions(s)):
         return False
     a = s.record.after
     return not after_is_condition(s) or (
@@ -3269,11 +3268,8 @@ def own_condition(s: Site) -> bool:
 
 def cast_elsewhere(s: Site) -> bool:
     """Whether a condition gating it is one the counted cast never meets
-    (§4.3: settled ``never``; "if this spell was cast from a graveyard"), an
-    "otherwise" arm's aside."""
-    return any(
-        c.settled == "never" and c.placed != "otherwise_of" for c in s.record.conditions
-    )
+    (§4.3: settled ``never``; "if this spell was cast from a graveyard")."""
+    return any(c.settled == "never" for c in s.record.conditions)
 
 
 def decided(s: Site) -> bool:

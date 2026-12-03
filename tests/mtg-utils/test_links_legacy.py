@@ -92,6 +92,13 @@ def test_an_empty_table_reads_the_record_alone():
         # opponent, draw a card.'": the granted trigger read apart from the "as
         # long as"
         ("L27", "Tandem Lookout", "Draw", "conditional", False, True),
+        # "{4}: Scry 1, then reveal the top card of your library. If it's a land
+        # card, put it onto the battlefield tapped. Otherwise, draw a card.": the
+        # "otherwise" arm is a branch, no condition too
+        ("L5", "Thrasios, Triton Hero", "Draw", "conditional", False, True),
+        # "Raid — {3}{R}{R}: Return this card from your graveyard to your hand.
+        # Activate only if you attacked this turn.": never the controller's own
+        ("L9b", "Repeating Barrage", "ChangeZone", "own_condition", False, True),
         # "2+ | {1}, {T}, Sacrifice a land: Draw two cards.": the station tier is
         # no activation restriction card draw reads
         ("L31", "Hearthhull, the Worldseed", "Draw", "conditional", False, True),
