@@ -2639,6 +2639,29 @@ Genesis of the Daleks 0.84 / 0.89 / 3.67 to 0.36 / 0.46 / 2.23 creatures, Trial 
 2.03 to 1.77 and Vault 11: Voter's Dilemma 1.55 to 1.21 on limited. A chapter I, as the Saga
 enters, does not move (The Eldest Reborn's edict).
 
+**Two tuner reads outside the numbers** (the review's finding 2). `reads.unit_repeats` is read
+by `card_reads.makes_tokens_repeatedly` (the polymorph fodder admission,
+`signal_specs/data_3._polymorph_fodder_body`, and an order in `_tuner/issues.py`) and by
+`_tuner/metrics._engine_reason` (the limited closer read), so A3 and A4 change them. Over the
+whole Commander-legal pool against local main 5cb9fc51, after the fix round
+(`~/mtg/tuner-work/cause-graph/impact/slice-2a-fix1/tokdiff-5cb9fc51-1f294597.txt`; the review
+counted 33 and 11 before it; Tatsumasa, the Dragon's Fang and Pillar Tombs of Aku are restored
+by finding 3's fix, and the fix round flips nothing new; `plays_extra_lands` does not move):
+`makes_tokens_repeatedly` turns false on 32 cards: Awaken the Sky Tyrant, Bridge from Below
+(debatable: it goes off again while it stays in the graveyard), Dauntless Cathar, Defenders of
+Humanity, Demonic Covenant (wrong: phase drops its mill condition), Eternal Student, Expendable
+Lackey, Fairgrounds Patrol, Ghoulcaller's Accomplice, Goldmeadow Nomad, Heron-Blessed Geist,
+Illustrious Historian, Inquisitive Puppet, Kathari Bomber, Leering Onlooker, Mechtitan Core,
+Monkey Cage, Mother Bear, Myriad Construct, Nearheath Chaplain, Nurgle's Rot (debatable: it
+returns to its owner's hand), Parasitic Implant, Photosynthetic Physician, Pinnacle Starcage,
+Promise of Bunrei, Robot Domination, Seasoned Pyromancer, Sengir Nosferatu (debatable: its
+Bat's own ability returns it, which the walk does not read), Spider-Slayer, Hatred Honed, Stoic
+Grove-Guide, Suspicious Shambler and The Fantasticar; the limited closer read loses its reason
+on 9: Bridge from Below (debatable), Defenders of Humanity, Demonic Covenant (wrong), Mechtitan
+Core, Monkey Cage, Nurgle's Rot (debatable), Pinnacle Starcage and The Fantasticar
+(`creature_engine`), and Throwing Knife (`repeat_reach`). The rest are corrections: each
+ability spends its card.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

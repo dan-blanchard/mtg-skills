@@ -171,8 +171,38 @@ phase-rs issue.
   removal is one-shot only when nothing else of the ability happens without it. An ability
   that works only from the graveyard counts once, after the card has left the battlefield;
   a use from a graveyard the card reached by being discarded or milled, never cast, is not
-  read, and one that would go off again while the card stays there (Bridge from Below's
-  Zombie for each creature of yours dying) counts once.
+  read, and one that would go off again while the card stays there counts once (Bridge from
+  Below's Zombie for each creature of yours dying, Genesis's return each upkeep: 22 such
+  units, these two with a number). Also left after the review's first fix round (2026-12-02,
+  `~/mtg/tuner-work/cause-graph/drafts/review-slice-2a.md`; outputs in
+  `impact/slice-2a-fix1/`), none fixed: (a) *A one-shot activated ability counts one use
+  wherever its mana is reached* (`impact.use_turns`' once at `cast_by`), so about 47 cards the
+  slice made one-shot now read above their old use-rate reading (Pinnacle Starcage 0.04 to
+  0.55, Gandalf, Wandering Wizard 0.27 to 1.69 on limited), though by the same use-rate table
+  the chance of ever activating is at most the old sum of rates (0.038, 0.094 uses): the
+  review's finding 5, a question put to the owner (should a one-shot activated ability take
+  the chance of at least one activation from the use-rate table?), nothing built. Tatsumasa,
+  the Dragon's Fang moves the other way since the fix round (repeatable again, its {6} at the
+  use rate: `bodies` 0.55 to 0.12). (b) *`bodies` and `mana_made` read no Saga chapter at all*
+  (70 Sagas with `bodies`, 45 with mana: Rite of Belzenlok's III Demon, Genesis of the Daleks'
+  II and III Daleks at 0.55 where chapter III's reach would give 0.595). (c) *Read ahead*
+  (CR 714.3b, 702.155a) lets the controller start at a later chapter, but `impact.at_chapter`
+  delays every chapter from I: five read-ahead Sagas fall by up to 30% for a delay the player
+  can skip (The Phasing of Zhalfir's III sweep 1.109 to 0.778); a question for the owner. (d)
+  *The removal number's own-leave count*: a trigger on the card's own death or leaving keeps
+  its count at the cast, re-timed to the turns it leaves (`impact.uses_by_turn`), so it
+  assumes every cast copy leaves; the graveyard-only abilities read the leave share since
+  the fix round, the own-leave triggers do not. (e) *Tamiyo Meets the Story Circle's "Discard
+  any number of cards, then investigate twice for each card discarded"* reads about one Clue
+  a use (0.492 against a measured 1.731, the draw check's token-maker row, rank 74 of 74): a
+  count the player chooses, misread on the number's side. (f) *Genesis keeps its 0.70*: the
+  zone fact is no condition since the fix round, but its "If you do" after "you may pay
+  {2}{G}" is one by the owner's ruling (as Master of Death's and Gigapede's), so the review's
+  finding-6 figure (0.233 to 0.333) does not follow; Vengeful Pharaoh, whose only condition
+  was the zone, moves. (g) *The tuner-read flips* (`makes_tokens_repeatedly` 32,
+  `limited_closer_reason` 9, listed in the amendment) still wrong or debatable: Demonic
+  Covenant (wrong: the parse row above), Bridge from Below, Nurgle's Rot and Sengir Nosferatu
+  (debatable: they come again from the graveyard, a hand, a token's ability).
 - **What the second fix round's verification left** (2026-12-02,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
   Cosima, God of the
