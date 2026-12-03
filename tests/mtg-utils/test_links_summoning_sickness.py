@@ -42,6 +42,7 @@ from mtg_utils._analysis.links.impact import (
     card_per_use,
     counted_links,
     impact,
+    once_after,
     per_use,
     repeat_reading,
     sick_wait,
@@ -168,9 +169,12 @@ def test_a_vigilance_creature_still_waits_to_attack(board):
     attack from the turn after the cast, 0.42 x 0.9235 = 0.3879 uses, draws
     a card (0.95) and offers a free cast (the longer play window's stated
     share, 0.75, at 0.95): 0.95 x 0.3879 x 1.75 = 0.6449 cards on limited,
-    not 0.95 x 0.42 x 1.6136 x 1.75 = 1.1267."""
+    not 0.95 x 0.42 x 1.6136 x 1.75 = 1.1267. The free cast is optional, so
+    held back: it reads the fewer of its rate's uses and once, the turn after
+    the cast (0.5704 on Brawl, under its rate's 0.6941: 1.0658 cards)."""
     attacks = board.attack_rate * turns_out(5, board, "creature", wait=1)
-    hand = DELIVERED * attacks * (1 + FREE_PLAY)
+    late = sum(w for _t, w in once_after(5, board, "creature", 1))
+    hand = DELIVERED * (attacks + FREE_PLAY * min(attacks, late))
     card = test_card("Yennett, Cryptic Sovereign")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
     early = board.attack_rate * turns_out(5, board, "creature")
@@ -184,9 +188,11 @@ def test_a_draw_on_combat_damage_to_a_player_waits(board):
     trigger, held back and read at its rate (fewer uses than once): each
     unblocked attack from the turn after the cast, 0.95 x 0.42 x 0.75 x
     1.4751 = 0.4414 cards on limited, not 0.95 x 0.42 x 0.75 x 2.2711 =
-    0.6796."""
+    0.6796; or once, the turn after the cast, where that is fewer (0.95 x
+    0.6582 = 0.6253 on Brawl)."""
     rate = board.attack_rate * (1 - board.blocked)
-    hand = DELIVERED * rate * turns_out(3, board, "creature", wait=1)
+    late = sum(w for _t, w in once_after(3, board, "creature", 1))
+    hand = DELIVERED * min(rate * turns_out(3, board, "creature", wait=1), late)
     card = test_card("Shadowmage Infiltrator")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
     assert hand < 0.8 * DELIVERED * rate * turns_out(3, board, "creature")

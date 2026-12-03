@@ -2890,6 +2890,33 @@ def arrival_profiles(
     return tuple(out)
 
 
+def once_after(
+    mana_value: float, board: Board, stays: Stays, later: int
+) -> tuple[tuple[int, float], ...]:
+    """A one-shot use ``later`` of your turns after each copy of a card of
+    ``mana_value`` arrives (:func:`use_turns`: one held back, as by summoning
+    sickness): the first weight :func:`turn_weights` gives that copy with
+    ``wait``, its arrival share times the share of games that reach that turn
+    and, where ``stays`` says what the card is, the share of such copies
+    still out by then (:func:`_still_out`). Never above the use with no wait
+    (the board's reach does not grow by turn)."""
+    out: dict[int, float] = {}
+    for cast, share in board.arrival.turns(
+        mana_value, board.reaches, arrival_class(stays)
+    ):
+        turn = cast + later
+        if turn >= len(board.reaches):
+            continue
+        weight = (
+            share
+            * board.reaches[turn]
+            * _still_out(board, stays, later, cast, mana_value)
+        )
+        if weight:
+            out[turn] = out.get(turn, 0.0) + weight
+    return tuple(sorted(out.items()))
+
+
 def _arrival_weighted(
     mana_value: float,
     board: Board,
@@ -3030,10 +3057,11 @@ def use_turns(
     (``stays``: its own stay, Dan's decision, 2026-11-30). ``rate`` is how
     often per turn a trigger goes off where its link says more than its
     delivery does (the
-    card's own combat: :meth:`Board.combat_rate`). ``wait`` holds a repeatable
-    ability back that many turns after the cast (summoning sickness, CR
-    302.6), and ``spare=False`` gives an ability that asks mana every turn it
-    can be used, not a share of your mana (one that adds more mana than it
+    card's own combat: :meth:`Board.combat_rate`). ``wait`` holds an ability
+    back that many turns after the cast (summoning sickness, CR 302.6; a
+    one-shot by :func:`once_after`, never sooner than the mana it asks),
+    and ``spare=False`` gives an ability that asks mana every turn it can be
+    used, not a share of your mana (one that adds more mana than it
     asks pays for itself: ``links.mana_impact``). A trigger at a step of your
     own turns that the cast turn has passed (``step`` in
     :data:`PASSED_STEPS`: your upkeep, draw step or first main phase) first
@@ -3088,9 +3116,14 @@ def use_turns(
     # was played first, to pay for the card, so that landfall has passed
     passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
     if not repeatable:
-        # ``wait``: a one-shot {T} ability of a creature waits out summoning
-        # sickness as a repeatable one does (CR 302.6)
-        return once(max(mana_value + wait, asked) + passed)
+        if wait > 0 and asked < mana_value + wait:
+            # a one-shot held back ``wait`` turns (summoning sickness, CR
+            # 302.6: a {T} ability, a trigger on the card's own attack; the
+            # mana number's activation of a card that enters tapped) goes off
+            # as a repeatable one first can: that many turns after each copy
+            # arrives, not as a card that much dearer
+            return once_after(mana_value, board, stays, wait + passed)
+        return once(max(mana_value, asked) + passed)
     if use_kind and delivery in ("activated", "granted:activated"):
         # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each
         # turn the card is out from the one it arrives (a creature's {T}

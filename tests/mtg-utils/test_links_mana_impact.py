@@ -15,6 +15,7 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     cast_by,
     leave_turns,
+    once_after,
     turn_weights,
     turns_out,
 )
@@ -949,12 +950,22 @@ def test_a_sacrifice_to_fetch_a_land_is_fed_by_half_the_arriving_creatures():
 def test_mana_on_an_opponents_turn_is_a_timing_not_a_chance():
     """Lavinia, Foil to Conspiracy's "{T}: Add {C}{C}. Activate only during an
     opponent's turn": no main-phase mana of yours (``lasts``), counted once,
-    not halved as a condition."""
+    not halved as a condition: the turn after its cast, since its {T} waits
+    out summoning sickness (CR 302.6; ``impact.once_after``)."""
     link = _link("Lavinia, Foil to Conspiracy")
     assert (link.lasts, link.conditional) == ("opponent_turn", False)
     assert "mana on an opponent's turn" in link.unpriced
     assert _made("Lavinia, Foil to Conspiracy", COMMANDER) == pytest.approx(
-        2 * cast_by(test_card("Lavinia, Foil to Conspiracy")["cmc"] + 1, COMMANDER)
+        2
+        * sum(
+            w
+            for _t, w in once_after(
+                test_card("Lavinia, Foil to Conspiracy")["cmc"],
+                COMMANDER,
+                "mana_creature",
+                1,
+            )
+        )
     )
 
 

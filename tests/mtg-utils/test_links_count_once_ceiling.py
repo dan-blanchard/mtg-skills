@@ -37,6 +37,7 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    once_after,
     repeat_rated,
     repeat_reading,
     turn_weights,
@@ -65,6 +66,13 @@ def _out(mana_value: float, board, stays: str, wait: int = 0) -> float:
     """Your turns a card is out from the turn it arrives (``wait`` turns
     later: a creature's attack waits out summoning sickness, CR 302.6)."""
     return sum(w for _t, w in turn_weights(mana_value, board, stays, wait=wait))
+
+
+def _late(mana_value: float, board, stays: str) -> float:
+    """A one-shot use that waits out summoning sickness (CR 302.6): the turn
+    after each copy arrives, in the games that reach it, the copy still out
+    (``impact.once_after``)."""
+    return sum(w for _t, w in once_after(mana_value, board, stays, 1))
 
 
 def _used(mana_value: float, board, cost: int, kind: str) -> float:
@@ -105,34 +113,40 @@ def test_a_land_bought_on_attack_reads_its_rate(board):
     """Purestrain Genestealer ({2}{G}): "Whenever this creature attacks, you
     may remove a +1/+1 counter from it. If you do, search your library for a
     basic land card, put it onto the battlefield tapped, then shuffle." The
-    land is gated by the "if you do" (it read 1.9372 on limited, once). At
-    its rate, each attack from the turn after its cast, each land a mana each
-    of your later turns from the next while it stays: 0.70 x the sum of 0.42
-    x a turn's weight x the land's turns there = 1.2732 (the land reading as
-    it did before the condition was read, 1.8189, times 0.70)."""
-    rep = COND * sum(
-        weight * board.attack_rate * mana_impact._lasting(turn, board, 1, "land")
-        for turn, weight in turn_weights(3, board, "creature", wait=1)
-    )
+    land is gated by the "if you do". Once, the turn after its cast (it can't
+    attack sooner, CR 302.6), the land a mana each of your later turns from
+    the next: 0.70 x the sum of the copy's weight that turn x the land's
+    turns there = 1.2962 on limited (1.8760 on Brawl, 2.1145 in Commander).
+    At its rate, each attack from the turn after its cast: 0.70 x the sum of
+    0.42 x a turn's weight x the land's turns there = 1.2732 on limited, the
+    smaller there (2.1277 on Brawl, 2.1531 in Commander, where once stands)."""
+
+    def worth(weights) -> float:
+        return sum(
+            weight * mana_impact._lasting(turn, board, 1, "land")
+            for turn, weight in weights
+        )
+
+    once = COND * worth(once_after(3, board, "creature", 1))
+    rep = COND * board.attack_rate * worth(turn_weights(3, board, "creature", wait=1))
     card = test_card("Purestrain Genestealer")
-    assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(min(once, rep), rel=WITHIN)
+    assert (rep < once) == (board is LIMITED)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_treasure_bought_with_life_on_attack_reads_the_smaller(board):
     """Zhentarim Bandit ({1}{B}): "Whenever this creature attacks, you may pay
-    1 life. If you do, create a Treasure token." Once: 0.70 x 0.8372 =
-    0.5861 (the Treasure a mana). At its rate: 0.70 x 0.42 x 1.9390 =
-    0.5701, the smaller on limited and Commander; on Brawl, where it stays
-    longer, the rate gives 0.6873 against once 0.6132, and once stands."""
-    once = COND * cast_by(3, board, "creature")
+    1 life. If you do, create a Treasure token." Once, the turn after its
+    cast (it can't attack sooner, CR 302.6), in the games that reach it with
+    the copy still out: 0.70 x 0.5921 = 0.4145 (the Treasure a mana). At its
+    rate: 0.70 x 0.42 x 1.9390 = 0.5701. Once is the smaller on every board
+    (0.4816 against 0.6873 on Brawl, 0.4492 against 0.5661 in Commander)."""
+    once = COND * _late(2, board, "creature")
     rep = COND * board.attack_rate * _out(2, board, "creature", 1)
     card = test_card("Zhentarim Bandit")
     assert mana_made(card, board) == pytest.approx(min(once, rep), rel=WITHIN)
-    if board is BRAWL:
-        assert rep > once
-    else:
-        assert rep < once
+    assert once < rep
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -197,8 +211,8 @@ def test_a_kill_with_an_unread_cost_reads_its_use_rate(board):
 def test_an_optional_draw_on_a_combat_event_reads_its_rate(board):
     """Saprazzan Heir ({1}{U}): "Whenever this creature becomes blocked, you
     may draw three cards." An optional trigger counts once by plan E35's R6,
-    read the turn after the cast as a card one mana dearer (0.95 x 3 x
-    0.8372 = 2.3860); an option is no condition, so its rate takes none. It
+    read the turn after the cast (0.95 x 3 x 0.5921 = 1.6874,
+    ``impact.once_after``); an option is no condition, so its rate takes none. It
     becomes blocked only on an attack, and "A creature can't attack unless
     it has been under its controller's control continuously since their most
     recent turn began" (CR 302.6): from the turn after the cast, 0.95 x 3 x
@@ -206,7 +220,7 @@ def test_an_optional_draw_on_a_combat_event_reads_its_rate(board):
     (0.8292 from the cast turn, the reading before the one sickness read)."""
     blocked = DELIVERED * 3 * board.attack_rate * board.blocked
     rep = blocked * _out(2, board, "creature", wait=1)
-    once = DELIVERED * 3 * cast_by(3, board, "creature")
+    once = DELIVERED * 3 * _late(2, board, "creature")
     got = cards_gained(test_card("Saprazzan Heir"), board)
     assert got == pytest.approx(rep, rel=WITHIN)
     assert rep < 0.5 * once
@@ -489,14 +503,15 @@ def test_a_creature_or_artifact_given_up_stays_a_condition(board):
     """Beetle-Headed Merchants ({4}{B}): "Whenever this creature attacks, you
     may sacrifice another creature or artifact. If you do, draw a card and
     put a +1/+1 counter on this creature." Not a plain creature: a condition,
-    held back, read at the smaller of once and its attack rate, each times
-    0.70: 0.95 x 0.70 x min(0.5937, 0.42 x the turns it can attack)."""
+    held back, read at the smaller of once (the turn after its cast, CR
+    302.6) and its attack rate, each times 0.70: 0.95 x 0.70 x min(0.3899,
+    0.42 x the turns it can attack, 0.3879) = 0.2579 on limited."""
     card = test_card("Beetle-Headed Merchants")
     (link,) = draw_links(card)
     assert link.conditional
     assert link.sacrifices == 0
     rep = board.attack_rate * _out(5, board, "creature", 1)
-    hand = DELIVERED * COND * min(cast_by(6, board, "creature"), rep)
+    hand = DELIVERED * COND * min(_late(5, board, "creature"), rep)
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
