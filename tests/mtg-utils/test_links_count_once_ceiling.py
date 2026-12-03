@@ -6,8 +6,11 @@ read, with words in ``unpriced``) reads the smaller of once, as before, and
 what it would read repeating at its own rate — the rate its delivery has on
 the board when nothing holds it back — times the one condition value where a
 condition is among the reasons. Where the delivery has no rate the board can
-read (an event with no measured rate), it reads once, as before. An ability
-that is one-shot by its own text (it spends its card) is not touched.
+read (an event with no measured rate), it reads once, as before. In the
+card-draw number "the smaller" is the reading with fewer uses
+(``impact.count_once_ceiling``), never the more negative worth; the removal
+and mana numbers take the smaller value. An ability that is one-shot by its
+own text (it spends its card) is not touched.
 
 Real cards (ADR-0056) through the public entries (``impact``, ``mana_made``,
 ``cards_gained``, ``bodies``) on the real boards, each worked by hand from its
@@ -23,7 +26,7 @@ import pytest
 
 from mtg_utils._analysis.links import mana_impact
 from mtg_utils._analysis.links.deaths import delivery_blockers
-from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
+from mtg_utils._analysis.links.draw_impact import cards_gained, inputs, link_draws
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -35,10 +38,17 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
     repeat_rated,
+    repeat_reading,
     turn_weights,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._card_ir.crosswalk.reads import (
+    creatures_given_up,
+    iter_typed_nodes,
+    paid_on_resolution,
+)
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -188,12 +198,42 @@ def test_an_optional_draw_on_a_combat_event_reads_its_rate(board):
     """Saprazzan Heir ({1}{U}): "Whenever this creature becomes blocked, you
     may draw three cards." An optional trigger counts once by plan E35's R6
     (0.95 x 3 x 0.8713 = 2.4831); an option is no condition, so its rate
-    takes none: 0.95 x 3 x 0.42 x 0.25 x 2.7708 = 0.8292."""
+    takes none: 0.95 x 3 x 0.42 x 0.25 x 2.7708 = 0.8292.
+
+    That value is the code's reading with NO wait for summoning sickness, a
+    known over-read: it counts blocks from the cast turn (2.7708 turns out),
+    while a creature can't attack until it has been under its controller's
+    control continuously since their most recent turn began (CR 302.6); the
+    mana number waits a turn for the same event (1.9390 turns out: 0.5802).
+    One sickness read for the three numbers is the backlog's."""
     rep = DELIVERED * 3 * board.attack_rate * board.blocked * _out(2, board, "creature")
     once = DELIVERED * 3 * cast_by(2, board, "creature")
     got = cards_gained(test_card("Saprazzan Heir"), board)
     assert got == pytest.approx(rep, rel=WITHIN)
     assert rep < 0.5 * once
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
+    """Narset, Jeskai Waymaster ({U}{R}{W}): "At the beginning of your end
+    step, you may discard your hand. If you do, draw cards equal to the
+    number of spells you've cast this turn." Held back (a condition, an
+    optional trigger, a counted amount read as one card), each use gains one
+    card and gives up a whole hand, so its worth is below 0. Once: 0.95 x
+    0.70 x cast_by(3) = 0.95 x 0.70 x 0.8372 = 0.5568 uses (its end step
+    comes the turn it is cast). Repeating each end step: 0.95 x 0.70 x
+    2.2711 = 1.5103 uses, the more negative worth (-4.861 on limited against
+    -2.152). The ceiling bounds the uses: once, never the reading with more
+    uses for a worse worth. The card totals 0 either way (the floor)."""
+    card = test_card("Narset, Jeskai Waymaster")
+    (link,) = draw_links(card)
+    once = DELIVERED * COND * cast_by(3, board, "creature")
+    rep = DELIVERED * COND * _out(3, board, "creature")
+    assert rep > 2 * once
+    got = link_draws(link, card, board)
+    assert got.gained == pytest.approx(once, rel=WITHIN)
+    assert got.worth < 0
+    assert cards_gained(card, board) == 0.0
 
 
 # ── not moved ────────────────────────────────────────────────────────────────
@@ -236,10 +276,40 @@ def test_an_ability_that_spends_its_card_is_untouched(board):
     way. Sacrifice this artifact." One-shot by its own text: not held back
     by the conservative rule, so not this ruling's; its Robots once, in the
     games that reach eight mana, cast_by(8) = 0.5488 (a separate comparison,
-    plan E42, settles it)."""
+    plan E42, settles it). The three numbers with the ceiling hold no link
+    of that ability: the removal number's one link is the enters exile, a
+    one-shot with no repeat reading, and the mana and card-draw numbers
+    hold none (its numbers equal main's on every board: the whole-pool
+    comparison)."""
     card = test_card("Pinnacle Starcage")
-    assert not any(link.repeatable for link in counted_links(card))
+    (link,) = counted_links(card)
+    assert link.delivery == "triggered:enters"
+    assert repeat_reading(link, ("a condition",)) is None
+    assert mana_links(card) == []
+    assert draw_links(card) == []
     assert bodies(card, board) == pytest.approx(cast_by(8, board, "other"), rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_ability_that_spends_its_card_reads_once_where_the_ceiling_is(board):
+    """Gandalf, Wandering Wizard ({4}{U}): "{6}: Gandalf's owner shuffles him
+    into their library and draws three cards." One-shot by its own text (it
+    spends its card), so no repeat reading in the two numbers with the
+    ceiling that hold its links: once, in the games that reach six mana
+    (cast_by(6) = 0.5937 on limited). The removal number, your side: Gandalf
+    himself leaves once, 0.5937; the card-draw number: 0.95 x 3 x 0.5937 =
+    1.6920. At the use-rate table each turn it would read more."""
+    card = test_card("Gandalf, Wandering Wizard")
+    reached = cast_by(6, board, "creature")
+    for link in (*counted_links(card), *draw_links(card)):
+        assert not link.repeatable
+        assert repeat_reading(link, ("a condition",)) is None
+    assert mana_links(card) == []
+    assert impact(card, board, "yours")[0] == pytest.approx(reached, rel=WITHIN)
+    assert impact(card, board, "theirs")[0] == 0.0
+    assert cards_gained(card, board) == pytest.approx(
+        DELIVERED * 3 * reached, rel=WITHIN
+    )
 
 
 # ── an optional creature cost is a cost ──────────────────────────────────────
@@ -346,6 +416,43 @@ def test_a_creature_cost_on_attacking_repeats_a_draw(board):
     assert not link.unpriced
     hand = DELIVERED * board.attack_rate * _out(4, board, "creature")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_untyped_creature_you_sacrifice_is_yours(board):
+    """Caesar, Legion's Emperor ({1}{R}{W}{B}): "Whenever you attack, you may
+    sacrifice another creature. When you do, choose two — • Create two 1/1
+    … Soldier creature tokens … • You draw a card and you lose 1 life. • …"
+    phase leaves the sacrificed creature's controller untyped; the option is
+    the controller's own, and "To sacrifice a permanent, its controller
+    moves it" (CR 701.21a), so it is a creature of yours given up, a cost
+    (CR 118.12), and the draw mode reads as Kor's draw does: 0.95 x 0.42 x
+    1.9252 = 0.7682 (it read 0.95 x 0.70 x 0.7885 = 0.5244)."""
+    card = test_card("Caesar, Legion's Emperor")
+    (link,) = draw_links(card)
+    assert link.sacrifices == 1
+    assert not link.optional
+    assert not link.conditional
+    assert not link.unpriced
+    hand = DELIVERED * board.attack_rate * _out(4, board, "creature")
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("name", ["Brain Gorgers", "Prowling Pangolin"])
+def test_a_creature_another_player_sacrifices_is_no_cost_of_yours(name):
+    """ "When you cast this spell, any player may sacrifice a creature of their
+    choice. If a player does, counter Brain Gorgers." / "When this creature
+    enters, any player may sacrifice two creatures of their choice. If a
+    player does, sacrifice this creature." (Prowling Pangolin): the
+    sacrifice is another player's to make, its controller untyped too; no
+    creature of yours is given up."""
+    for tree in trees_for(test_card(name)):
+        assert not paid_on_resolution(tree)
+        for unit in tree.units:
+            assert not any(
+                creatures_given_up(unit.node, node, up_to=True)
+                for node in iter_typed_nodes(unit.node)
+            )
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
