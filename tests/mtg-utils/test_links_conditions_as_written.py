@@ -19,6 +19,7 @@ from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
+    arrival_profiles,
     cast_by,
     counted_links,
     impact,
@@ -119,6 +120,27 @@ def test_each_player_who_controls_is_a_condition_on_your_share(board):
     hand = DELIVERED * COND * cast_by(4, board, "spell")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
     assert not any(link.conditional for link in counted_links(card))
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_each_player_who_controls_the_card_itself_is_no_condition(board):
+    """Bonder's Ornament ({3} artifact): "{4}, {T}: Each player who controls
+    a permanent named Bonder's Ornament draws a card." The player who taps it
+    controls it, so their share always holds (``reads.scopes_you_meet``): no
+    condition, and the draw repeats at the use-rate table's four-mana {T}
+    rate by the mana left after paying it (its own three on the turn it
+    arrives), as Jayemdae Tome's: 0.95 x those uses, 0.3985 on limited and
+    0.7695 on Commander (it read 0.95 x 0.70 x 0.6888 = 0.4580 and 0.5549,
+    one use at the value). Depopulate's "each player who controls a
+    multicolored creature" stays a condition (above)."""
+    card = test_card("Bonder's Ornament")
+    assert not any(link.conditional for link in draw_links(card))
+    uses = 0.0
+    for cast, weights in arrival_profiles(3, board, "other"):
+        for turn, weight in weights:
+            left = board.on_turn(board.your_mana, turn) - 4 - (3 if turn == cast else 0)
+            uses += weight * board.use_rate("mana_tap", 4, left)
+    assert cards_gained(card, board) == pytest.approx(DELIVERED * uses, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -580,4 +602,3 @@ def test_a_repeating_scry_after_your_free_decline_is_not_held_back(board):
     hand = DELIVERED * QUARTER * out
     got = cards_gained(test_card("In Search of Greatness"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
-

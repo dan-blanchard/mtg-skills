@@ -7039,6 +7039,7 @@ class CountedRead(TypedDict):
     as_written: bool
     cast_from_hand: bool
     chosen_zones: frozenset[str]
+    met_scopes: frozenset[int]
 
 
 def counted_read(tree: ConceptTree) -> CountedRead:
@@ -7046,11 +7047,58 @@ def counted_read(tree: ConceptTree) -> CountedRead:
     card: a condition where the text puts it, for the cast they count, from
     the hand (ADR-0070's amendment "a condition is read where the text puts
     it"), or from a zone its own foretell casts it from
-    (:func:`counted_cast_zones`). A fresh mapping each call, spread as
-    keyword arguments at each call site: no default caller can take it."""
+    (:func:`counted_cast_zones`), and an "each player who controls …" its
+    controller always meets (:func:`scopes_you_meet`). A fresh mapping each
+    call, spread as keyword arguments at each call site: no default caller
+    can take it."""
     return CountedRead(
-        as_written=True, cast_from_hand=True, chosen_zones=counted_cast_zones(tree)
+        as_written=True,
+        cast_from_hand=True,
+        chosen_zones=counted_cast_zones(tree),
+        met_scopes=scopes_you_meet(tree),
     )
+
+
+def scopes_you_meet(tree: ConceptTree) -> frozenset[int]:
+    """The ``id`` of each "each player who controls a permanent named [the
+    card]" scope (phase's ``ControlsCount`` ``player_scope``, at least one,
+    its filter naming the card itself and taking it in,
+    :func:`filter_takes_in_card`) on an ability of a permanent card that it
+    uses from the battlefield (an activated or triggered ability, not a
+    spell's): its controller controls the card, so the scope holds for
+    their share ("{4}, {T}: Each player who controls a permanent named
+    Bonder's Ornament draws a card"). Memoized on ``tree``."""
+    return memo_on(tree, "_xw_scopes_you_meet", _scopes_you_meet)
+
+
+def _scopes_you_meet(tree: ConceptTree) -> frozenset[int]:
+    """:func:`scopes_you_meet`' walk."""
+    if not PERMANENT_CARD_TYPES & set(tree.card_types):
+        return frozenset()
+    out: set[int] = set()
+    for unit in tree.units:
+        if unit.kind == "Spell" and unit.origin != "trigger":
+            continue
+        for node in iter_typed_nodes(unit.node):
+            scope = _scope_condition(node)
+            if scope is None:
+                continue
+            filt = getattr(scope, "filter", None)
+            count = getattr(scope, "count", None)
+            named = {
+                getattr(prop, "name", None)
+                for prop in list_field(filt, "properties")
+                if tag_of(prop) == "Named"
+            }
+            if (
+                tree.name in named
+                and getattr(scope, "comparator", None) == "GE"
+                and tag_of(count) == "Fixed"
+                and getattr(count, "value", None) == 1
+                and filter_takes_in_card(filt, tree)
+            ):
+                out.add(id(scope))
+    return frozenset(out)
 
 
 def effect_conditional(
@@ -7061,6 +7109,7 @@ def effect_conditional(
     otherwise: bool = True,
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
+    met_scopes: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
@@ -7110,6 +7159,7 @@ def effect_conditional(
         otherwise=otherwise,
         cast_from_hand=cast_from_hand,
         chosen_zones=chosen_zones,
+        met_scopes=met_scopes,
     ) or _a_flip_outcome(root, effect_node)
 
 
@@ -7121,6 +7171,7 @@ def effect_gated(
     otherwise: bool = True,
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
+    met_scopes: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
     less a coin flip's outcome: a walk that weighs the flip by its chance,
@@ -7133,6 +7184,7 @@ def effect_gated(
             otherwise=otherwise,
             cast_from_hand=cast_from_hand,
             chosen_zones=chosen_zones,
+            met_scopes=met_scopes,
         )
     )
 
@@ -7145,6 +7197,7 @@ def _gating_pairs(
     otherwise: bool = True,
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
+    met_scopes: frozenset[int] = frozenset(),
 ) -> list[tuple[object, object]]:
     """The conditions :func:`effect_conditional` reads for ``effect_node`` —
     its owner wrapper's, its ability's and the trigger's ``execute``'s, less a
@@ -7163,6 +7216,7 @@ def _gating_pairs(
             as_written=as_written,
             otherwise=otherwise,
             chosen_zones=chosen_zones,
+            met_scopes=met_scopes,
         )
         if not (cast_from_hand and held is True)
     ]
@@ -7175,6 +7229,7 @@ def _gating_reads(
     as_written: bool,
     otherwise: bool,
     chosen_zones: frozenset[str] = frozenset(),
+    met_scopes: frozenset[int] = frozenset(),
 ) -> list[tuple[object, object, bool | None]]:
     """:func:`_gating_pairs`' conditions, each with whether a cast from the
     hand meets it (:func:`cast_zone_holds`; an "otherwise" reached from its
@@ -7225,7 +7280,11 @@ def _gating_reads(
             if held is not None and id(node) in flipped:
                 held = not held
             out.append((subject, cond, held))
-        if as_written and (scope := _scope_condition(node)) is not None:
+        if (
+            as_written
+            and (scope := _scope_condition(node)) is not None
+            and id(scope) not in met_scopes
+        ):
             out.append((subject, scope, None))
     return out
 
@@ -7537,6 +7596,7 @@ def effect_condition_owned(
     otherwise: bool = True,
     cast_from_hand: bool = False,
     chosen_zones: frozenset[str] = frozenset(),
+    met_scopes: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
     every condition gating it is its controller's own to meet
@@ -7550,6 +7610,7 @@ def effect_condition_owned(
         otherwise=otherwise,
         cast_from_hand=cast_from_hand,
         chosen_zones=chosen_zones,
+        met_scopes=met_scopes,
     )
     if not pairs or _a_flip_outcome(root, effect_node):
         return False
