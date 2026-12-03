@@ -3901,14 +3901,13 @@ class ExclusiveArm(NamedTuple):
     #: flip each (:func:`flip_count`: "For each flip you win, draw a card" —
     #: Yusri, Fortune's Flame); 1 for any other group.
     times: int = 1
-    #: For ``instead`` and ``otherwise``: whether a cast from the hand meets
-    #: its condition (:func:`cast_zone_holds`; ``None`` for any other
-    #: condition): the cast the per-card numbers count decides the arm.
-    cast: bool | None = None
-    #: For ``if_not``: whether the "if you don't" follows a free option of the
-    #: controller's own (:func:`free_decline`), the controller's choice of
-    #: outcome and no condition.
-    free: bool = False
+    #: For ``instead``, ``otherwise`` and ``if_not``: whether the arm its
+    #: condition gives is settled on every use the per-card numbers count —
+    #: ``True`` always, ``False`` never, ``None`` a condition: a cast from the
+    #: hand meets its condition or never does (:func:`cast_held`), and an "if
+    #: you don't" after a free option of the controller's own is their choice
+    #: of outcome, no condition (:func:`free_decline`: ``True``).
+    held: bool | None = None
 
 
 def _instead_kind(wrapper: object) -> str:
@@ -4068,9 +4067,12 @@ def exclusive_arms(
         cond = getattr(wrapper, "condition", None)
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
-        cast = cast_held(root, cond, chosen_zones)
-        free = kind == "if_not" and free_decline(root, wrapper)
-        return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast, free=free)
+        held = (
+            True
+            if kind == "if_not" and free_decline(root, wrapper)
+            else cast_held(root, cond, chosen_zones)
+        )
+        return ExclusiveArm(wrapper, kind, which, 2, None, own, held=held)
 
     kind = _instead_kind(node)
     cond = getattr(node, "condition", MISSING)
@@ -7023,7 +7025,12 @@ def counted_cast_zones(tree: ConceptTree) -> frozenset[str]:
     condition on one of them ("If this spell was cast from exile" on a card
     with foretell — Delayed Blast Fireball) is that choice, read as a
     condition, as a kicker's is (:func:`cast_zone_holds`; the owner's ruling
-    of 2026-12-02)."""
+    of 2026-12-02). Memoized on ``tree``."""
+    return memo_on(tree, "_xw_counted_cast_zones", _counted_cast_zones)
+
+
+def _counted_cast_zones(tree: ConceptTree) -> frozenset[str]:
+    """:func:`counted_cast_zones`' read."""
     return frozenset(
         zone
         for alt in tree.card_alt_costs
@@ -7048,9 +7055,14 @@ def counted_read(tree: ConceptTree) -> CountedRead:
     the hand (ADR-0070's amendment "a condition is read where the text puts
     it"), or from a zone its own foretell casts it from
     (:func:`counted_cast_zones`), and an "each player who controls …" its
-    controller always meets (:func:`scopes_you_meet`). A fresh mapping each
-    call, spread as keyword arguments at each call site: no default caller
-    can take it."""
+    controller always meets (:func:`scopes_you_meet`). Spread as keyword
+    arguments at each link call site (never mutated), so no default caller
+    takes it. Memoized on ``tree``."""
+    return memo_on(tree, "_xw_counted_read", _counted_read)
+
+
+def _counted_read(tree: ConceptTree) -> CountedRead:
+    """:func:`counted_read`'s mapping."""
     return CountedRead(
         as_written=True,
         cast_from_hand=True,
@@ -7085,13 +7097,8 @@ def _scopes_you_meet(tree: ConceptTree) -> frozenset[int]:
                 continue
             filt = getattr(scope, "filter", None)
             count = getattr(scope, "count", None)
-            named = {
-                getattr(prop, "name", None)
-                for prop in list_field(filt, "properties")
-                if tag_of(prop) == "Named"
-            }
             if (
-                tree.name in named
+                tree.name in named_permanent_refs((filt,))
                 and getattr(scope, "comparator", None) == "GE"
                 and tag_of(count) == "Fixed"
                 and getattr(count, "value", None) == 1

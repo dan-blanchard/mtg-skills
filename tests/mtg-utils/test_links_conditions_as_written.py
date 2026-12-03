@@ -413,7 +413,9 @@ def test_a_foretold_arm_reads_the_value_as_a_kicker(board, plain, foretold_at_on
     two, five = sorted(counted_links(card), key=lambda link: link.amount or 0)
     assert (two.amount, five.amount) == (2, 5)
     assert not two.conditional
-    assert five.conditional and five.own_condition and not five.cast_elsewhere
+    assert five.conditional
+    assert five.own_condition
+    assert not five.cast_elsewhere
     one = _at_one(board)
     assert impact(card, one, "theirs", accepts=lambda link: link.amount == 2)[
         0

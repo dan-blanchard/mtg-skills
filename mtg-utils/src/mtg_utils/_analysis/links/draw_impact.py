@@ -372,22 +372,20 @@ def _taken(link: DrawLink) -> Branch | None:
     decide (:func:`_arm_value`), else ``None``."""
     for branch in reversed(link.branch):
         if branch.kind in _CONDITIONED and branch.arm == "taken":
-            return branch if branch.cast is None and not branch.free else None
+            return branch if branch.held is None else None
     return None
 
 
 def _arm_value(branch: Branch) -> float:
     """The chance of the arm an "instead" or "otherwise" condition gives: the
-    one condition value (:func:`_condition`), or where the condition is on
-    the zone the card was cast from (``Branch.cast``) the cast the number
-    counts, from the hand, which meets it always or never (1 or 0); an "if
-    you don't" that is the controller's free choice of outcome
-    (``Branch.free``) no condition value: 1."""
-    if branch.free:
-        return 1.0
-    if branch.cast is None:
+    one condition value (:func:`_condition`), or where the arm is settled on
+    every use counted (``Branch.held``: a condition on the zone the card was
+    cast from, which the cast counted, from the hand, meets always or never;
+    an "if you don't" that is the controller's free choice of outcome) 1 or
+    0."""
+    if branch.held is None:
         return _condition(None)
-    return 1.0 if branch.cast else 0.0
+    return 1.0 if branch.held else 0.0
 
 
 #: The exclusive outcomes a condition picks between (``draws.Branch.kind``).
@@ -637,7 +635,7 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`."""
     for branch in link.branch:
         if branch.kind in _CONDITIONED and branch.arm != "taken":
-            if _weighed(link, branch) and branch.cast is None and not branch.free:
+            if _weighed(link, branch) and branch.held is None:
                 _note(note, "condition")
         elif (
             branch.kind not in _CONDITIONED

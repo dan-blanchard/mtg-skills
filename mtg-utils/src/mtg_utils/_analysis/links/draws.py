@@ -574,13 +574,11 @@ class Branch(NamedTuple):
     #: How many times the outcome is drawn, the arm it gives resolving each
     #: time: several coin flips at once (``reads.flip_count``), else 1.
     times: int = 1
-    #: For ``instead`` / ``otherwise``: whether a cast from the hand meets its
-    #: condition (``reads.ExclusiveArm.cast``): the cast the number counts
-    #: decides the arm; ``None`` for any other condition.
-    cast: bool | None = None
-    #: For ``if_not``: the controller's free choice of outcome, no condition
-    #: (``reads.ExclusiveArm.free``).
-    free: bool = False
+    #: For ``instead`` / ``otherwise`` / ``if_not``: whether the arm its
+    #: condition gives is settled on every use the number counts (``True``
+    #: always, ``False`` never: a cast from the hand, a free decline of your
+    #: own), ``None`` a condition (``reads.ExclusiveArm.held``).
+    held: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -1021,8 +1019,7 @@ def _steps(root: object, chosen_zones: frozenset[str] = frozenset()) -> list[_St
                     a.share,
                     a.own,
                     a.times,
-                    a.cast,
-                    a.free,
+                    a.held,
                 )
                 for a in arms
             )
@@ -2240,7 +2237,7 @@ def _set_aside_owner(read: _Read, at: int) -> str:
             s.node
             for unit in read.tree.units
             if unit is not read.unit
-            for s in _steps(unit.node, counted_cast_zones(read.tree))
+            for s in _steps(unit.node)
             if tag_of(s.node) in _SETS_ASIDE
             and getattr(s.node, "destination", "Exile") in ("Exile", None)
         ]
