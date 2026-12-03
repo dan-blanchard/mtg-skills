@@ -3256,17 +3256,17 @@ _SACRIFICED_QUALITY = comb.alt(
 )
 _SACRIFICED_GUARD = comb.alt(
     comb.seq(
-        comb.value("after", comb.phrase({"the"}, {"sacrificed"})),
+        comb.phrase({"the"}, {"sacrificed"}),
         _SACRIFICED_NOUN,
         comb.keyword({"was"}),
         _SACRIFICED_QUALITY,
-    ),
+    ).map(lambda r: SacrificedGuard(card_type=r[1], quality=r[3])),
     comb.seq(
-        comb.value("before", comb.keyword({"the"})),
+        comb.keyword({"the"}),
         _SACRIFICED_QUALITY,
         _SACRIFICED_NOUN,
         comb.phrase({"was"}, {"sacrificed"}),
-    ),
+    ).map(lambda r: SacrificedGuard(card_type=r[2], quality=r[1])),
 )
 
 
@@ -3276,20 +3276,18 @@ def sacrificed_guard(text: str) -> SacrificedGuard | None:
     (Gríma Wormtongue), "the modified creature was sacrificed" (Lethal
     Throwdown). ``None`` for anything else."""
     read = _SACRIFICED_GUARD.run(text)
-    if read is None or read[1].strip(" ."):
-        return None
-    parts = read[0]
-    if parts[0] == "after":
-        return SacrificedGuard(card_type=parts[1], quality=parts[3])
-    return SacrificedGuard(card_type=parts[2], quality=parts[1])
+    return read[0] if read is not None and not read[1].strip(" .") else None
 
 
-def guard_sentence(effect_text: str, guard: str) -> int | None:
-    """The index of the sentence of ``effect_text`` (an ability's text after
-    its cost) that opens on "If ``guard``,", or ``None`` when no sentence
-    does: where the instruction a dropped condition gates begins."""
+def guard_sentence(description: str, guard: str) -> int | None:
+    """The index of the sentence of an ability's ``description`` (after its
+    cost, where it opens on one) that opens on "If ``guard``,", or ``None``
+    when no sentence does: where the instruction a dropped condition gates
+    begins."""
+    cost, colon, body = description.partition(": ")
+    text = body if colon and "." not in cost else description
     want = f"if {guard.strip().lower()},"
-    for i, m in enumerate(_SENTENCE_RX.finditer(effect_text)):
+    for i, m in enumerate(_SENTENCE_RX.finditer(text)):
         if m.group(0).strip().lower().startswith(want):
             return i
     return None

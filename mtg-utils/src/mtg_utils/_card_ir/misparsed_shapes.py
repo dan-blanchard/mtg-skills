@@ -428,6 +428,7 @@ Pure functions over plain dicts; nothing here reads the mirror or a tree.
 from __future__ import annotations
 
 import copy
+import itertools
 import re
 from collections.abc import Iterable, Iterator
 from typing import NamedTuple
@@ -549,29 +550,29 @@ def _kicked_reissues(rec: dict) -> list[tuple[dict, dict, dict]]:
     out: list[tuple[dict, dict, dict]] = []
     for head in _head_bodies(rec):
         first = head.get("effect") or {}
-        before = head
-        body = head.get("sub_ability")
-        while isinstance(body, dict):
+        if first.get("filter") is None:
+            continue
+        for before, body in itertools.pairwise(_chain(head)):
             effect = body.get("effect") or {}
             if (
                 (body.get("condition") or {}).get("type") == "AdditionalCostPaid"
                 and effect.get("type") == first.get("type")
-                and first.get("filter") is not None
                 and effect.get("filter") == first.get("filter")
                 and effect.get("count") != first.get("count")
             ):
                 out.append((head, before, body))
                 break
-            before, body = body, body.get("sub_ability")
     return out
 
 
 def _as_instead(head: dict, before: dict, reissue: dict) -> None:
     """Rewrite one :func:`_kicked_reissues` hit in place, in Grow from the
     Ashes' form."""
-    kept = _chain_list(head.get("sub_ability"), stop=reissue)
+    kept = list(
+        itertools.takewhile(lambda b: b is not reissue, _chain(head.get("sub_ability")))
+    )
     before["sub_ability"] = None
-    own = _chain_list(reissue)
+    own = list(_chain(reissue))
     own_types = {_effect_type(b) for b in own}
     last = max(
         (i for i, b in enumerate(kept) if _effect_type(b) in own_types), default=-1
@@ -580,22 +581,14 @@ def _as_instead(head: dict, before: dict, reissue: dict) -> None:
         own[-1]["sub_ability"] = copy.deepcopy(kept[last + 1])
     reissue["condition"] = {"type": "AdditionalCostPaidInstead"}
     reissue.pop("sub_link", None)
-    reissue["else_ability"] = head.get("sub_ability") if kept else None
+    # ``head`` itself when nothing came between: its ``sub_ability`` is None now
+    reissue["else_ability"] = head.get("sub_ability")
     head["sub_ability"] = reissue
 
 
 def _effect_type(body: dict) -> object:
     """The ``type`` of a body's effect."""
     return (body.get("effect") or {}).get("type")
-
-
-def _chain_list(body: object, *, stop: object = None) -> list[dict]:
-    """The bodies of a ``sub_ability`` chain from ``body``, up to ``stop``."""
-    out: list[dict] = []
-    while isinstance(body, dict) and body is not stop:
-        out.append(body)
-        body = body.get("sub_ability")
-    return out
 
 
 def _sacrifices(node: object) -> bool:
@@ -627,20 +620,22 @@ def _sacrificed_guards(rec: dict) -> list[tuple[dict, dict]]:
     for head in rec.get("abilities") or ():
         if not isinstance(head, dict) or not (extra or _sacrifices(head.get("cost"))):
             continue
+        # the body each new sentence after the head's own begins with
+        starts = [
+            b
+            for b in _chain(head.get("sub_ability"))
+            if b.get("sub_link") == "SequentialSibling"
+        ]
         text = str(head.get("description") or "")
-        if head.get("cost") is not None and ":" in text:
-            text = text.split(":", 1)[1]
         for guard, read in guards:
             index = guard_sentence(text, guard)
-            if not index:
-                continue
-            sentence, body = 0, head
-            while isinstance(body := body.get("sub_ability"), dict):
-                sentence += body.get("sub_link") == "SequentialSibling"
-                if sentence == index:
-                    if body.get("condition") is None:
-                        out.append((body, _cost_paid_condition(read)))
-                    break
+            # None, or 0: the head's own sentence, which phase gave no condition
+            if (
+                index
+                and index <= len(starts)
+                and starts[index - 1].get("condition") is None
+            ):
+                out.append((starts[index - 1], _cost_paid_condition(read)))
     return out
 
 
