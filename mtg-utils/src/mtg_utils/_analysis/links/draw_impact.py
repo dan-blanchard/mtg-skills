@@ -115,12 +115,17 @@ def _measured_on(name: str, link: DrawLink) -> bool:
     measured at (``measured_on_mana``: {2}); ``token_cracked`` the token it
     was measured on (``measured_on``: a Clue; Blood and Map carried). Any
     other input: yes. ``condition`` its measured population: a one-shot draw
-    or move to hand a cast or the card's enters trigger delivers (E39);
-    carried to a repeatable, by-use or token link."""
+    or library search to the hand a cast or the card's enters trigger
+    delivers (E39); carried to a return, a dig, and a repeatable, by-use or
+    token link (E39 left returns and digs out, their bases failing held-out:
+    ``drafts/review-e39.md``)."""
     if name == "condition":
         return (
             not link.repeatable
-            and link.route in ("draw", "to_hand")
+            and (
+                link.route == "draw"
+                or (link.route == "to_hand" and link.verb == "SearchLibrary")
+            )
             and link.delivery in ("spell", "triggered:enters")
         )
     head, _, rest = name.partition("/")

@@ -98,10 +98,11 @@ def _hand(turn: int) -> float:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     """``data/general_inputs.json`` is the output of
     ``impact/general_inputs.py`` (slice C, over E37's re-derived
-    ``impact/e37/draws.json``), copied unchanged: its digest is pinned."""
+    ``impact/e37/draws.json``; slice 2b stated the condition's unit gap in
+    its ``reads_rule``), copied unchanged: its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "35f72644bbc8dd7c45517f92048b3f293850c893dc4cc72c2e389ac6f50fc043"
+        "68244d7e437a173f0f05120c4e96c8490f9f66d70b470bd5d49116bef3cfa4c1"
     )
 
 

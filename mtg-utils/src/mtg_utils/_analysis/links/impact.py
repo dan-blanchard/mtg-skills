@@ -876,6 +876,12 @@ class Board:
     #: ``data/general_inputs.json`` (``condition``), never typed here. The
     #: removal and mana numbers read it here; the card-draw number reads the
     #: same entry from the file (``draw_impact._condition``), not the board.
+    #: The unit gap: E39 measured it against a kill's level by the cast's
+    #: timing (0.915 on a turn with no attack, 1.000 on an attack turn) and
+    #: the removal number multiplies it by the flat :attr:`kill_level`, so a
+    #: conditional timed kill reads about 5% low and a raid card about 9% low
+    #: (``drafts/review-e39.md`` F4); left so, under the owner's bar for a
+    #: measured input.
     conditional: float = _CONDITION
     #: Stated: the share of your mana an ability may take each turn, read now
     #: only where the measured use rate does not reach (:attr:`use_grid`): an

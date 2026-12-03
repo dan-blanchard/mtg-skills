@@ -13,7 +13,7 @@ from dataclasses import replace
 
 import pytest
 
-from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
+from mtg_utils._analysis.links.draw_impact import cards_gained, input_status, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -432,3 +432,30 @@ def test_an_ungated_play_off_the_top_does_not_move(board):
     out = sum(w for _t, w in turn_weights(5, board, "other", 0))
     got = cards_gained(test_card("Future Sight"), board)
     assert got == pytest.approx(STATED * out, rel=WITHIN)
+
+
+# ── 5. small corrections: no number moves ─────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        # "If this spell was kicked, draw a card": a draw a cast delivers
+        ("Into the Roil", "measured"),
+        # "Search your library for a card and put that card into your hand"
+        ("Increasing Ambition", "measured"),
+        # "Choose up to four target cards in your graveyard. If you control a
+        # Bolas planeswalker, return those cards to your hand. …": a return,
+        # outside E39's population
+        ("Deliver Unto Evil", "carried"),
+        # "Look at the top four cards … Put one of them into your hand": a dig
+        ("Impulse", "carried"),
+    ],
+)
+def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
+    """E39 measured the condition value on one-shot draws, loots and
+    library searches a cast delivers; returns and digs it left out (their
+    bases failed held-out), so the value is carried to them."""
+    links = [link for link in draw_links(test_card(name)) if link.route != "select"]
+    assert links
+    assert {input_status("condition", LIMITED, link) for link in links} == {status}

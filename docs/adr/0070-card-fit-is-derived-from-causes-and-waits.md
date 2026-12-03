@@ -2401,8 +2401,8 @@ casts, the halves read 0.81 against 0.63 by casts (0.77 against 0.74 by card-set
 lies between about 0.68 and 0.81 by which 2 to 14 card-sets are in. Status: measured on
 limited's one-shot cast-delivered draws, loots and tutors. `draw_impact.input_status` marks it
 carried for any other link except a one-shot move to hand a cast or the card's enters trigger
-delivers: it marks every such link measured, a graveyard return included (Deliver Unto Evil),
-though E39 left returns and digs out (a limit, in the backlog). It is **carried** to mana, token makers, repeatable and by-use links, a use on the
+delivers: it marked every such link measured, a graveyard return included (Deliver Unto Evil),
+though E39 left returns and digs out; since slice 2b only draws and library searches. It is **carried** to mana, token makers, repeatable and by-use links, a use on the
 opponent's turn, a declined loss, a delayed amount, another player's choice to stop a draw, and
 to Brawl and Commander. No family or group reached 20 card-sets in a half, so no split passed
 the owner's bar: own against another's read 0.708 against 0.667 by casts (1.06 times), and 0.700
@@ -2423,8 +2423,8 @@ card, whose condition holds only on attack turns, about 9% low. The standing che
 the conditional group reads 0.923 of measured (below), an under-read of that size. It is left
 as it is: a difference under about 1.5 times does not earn an input of its own (the owner's bar
 for a measured input). Whether an attack-gated condition should read E31's attack-turn level of
-1.000 is the owner's question. Neither the file's `reads_rule` nor `Board.conditional`'s
-comment states the gap yet (in the backlog). The mana number's own / other pair is the same one field. The card-draw
+1.000 is the owner's question. The file's `reads_rule` and `Board.conditional`'s comment
+state the gap since slice 2b. The mana number's own / other pair is the same one field. The card-draw
 number read `condition.own` 0.78, `condition.other` 0.498 and `condition.may` 0.90, each IN
 PLACE OF the delivered share. These are now one `condition` entry the delivered share is
 multiplied by (0.95 x 0.70 = 0.665 a card), and `condition.may` is deleted: an optional link
@@ -2816,6 +2816,15 @@ library") 0.344 / 0.391 / 0.417 to 0.241 / 0.274 / 0.292, Verge Rangers, The Rea
 Fortune Teller's Talent, Ranger Class and Summoning Materia likewise (x 0.70: a gated
 repeatable link counted once already), Augur of Autumn 1.554 to 1.429 (only its coven creature
 casts are gated, its lands each turn as before); Future Sight does not move.
+
+**Two corrections that move no number** (the backlog's (l) and (f)).
+`draw_impact.input_status("condition")` marks the value measured only for a one-shot draw or a
+library search to the hand that a cast or the card's enters trigger delivers, E39's
+population: returns (Deliver Unto Evil) and digs (Impulse) read it carried, as E39 left them
+out. The unit gap of the slice-D amendment (the value measured against the kill level by the
+cast's timing, multiplied by the flat level) is stated in `data/general_inputs.json`'s
+`condition` `reads_rule` (written by `impact/general_inputs.py`, regenerated; the pinned digest
+updated) and in `Board.conditional`'s comment. The pool is unchanged by this commit.
 
 ## Consequences
 

@@ -261,7 +261,7 @@
     "commander": "carried"
    },
    "carried_to": "mana; token makers; repeatable and by-use links; a use on the opponent's turn; a loss another player may decline, a delayed amount and another player's choice to stop a draw; the other arm of an 'instead' or 'otherwise' (which reads the rest of it); Brawl and Commander",
-   "reads_rule": "every number reads this one value for every condition, whoever's it is, MULTIPLYING the rest of the number (the card-draw number's delivered_share; the removal number's kill level); the arm an 'instead' or 'otherwise' condition gives reads it and the other arm the rest; a 'you may' of the controller's is no condition and reads as unconditional"
+   "reads_rule": "every number reads this one value for every condition, whoever's it is, MULTIPLYING the rest of the number (the card-draw number's delivered_share; the removal number's kill level); the arm an 'instead' or 'otherwise' condition gives reads it and the other arm the rest; a 'you may' of the controller's is no condition and reads as unconditional. The unit gap: E39 measured the value against a kill's level by the cast's timing (0.915 on a turn with no attack, 1.000 on an attack turn) and the removal number multiplies it by the flat level 0.915, so a conditional timed kill reads about 5% low (1.050 times over E39's 20 levelled removal card-sets) and a raid card about 9% low; left as it is, under the owner's bar for a measured input (drafts/review-e39.md F4)"
   },
   "hand_by_turn": {
    "per": "mean cards in your hand at the start of own turn t after the natural draw",

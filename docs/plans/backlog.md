@@ -335,9 +335,8 @@ phase-rs issue.
   raid card about 9% low; the standing check's conditional group reads 0.923 of measured
   (`impact/standing-checks-f4c25d07.txt`). Left as it is under the owner's bar (under about 1.5
   times). For the owner: whether an attack-gated condition reads E31's attack-turn level,
-  1.000. With the next code change, state the gap in `data/general_inputs.json`'s `condition`
-  `reads_rule` (written by `impact/general_inputs.py`) and in `Board.conditional`'s comment,
-  which say neither. (g) *A choice the controller makes still read as a condition* (finding
+  1.000. The gap is stated in `data/general_inputs.json`'s `condition` `reads_rule` and in
+  `Board.conditional`'s comment since slice 2b. (g) *A choice the controller makes still read as a condition* (finding
   2). The Siege cycle's "As this enchantment enters, choose Khans or Dragons" reads as an own
   condition, 0.70, and its link counts once by the count-once blocker "a condition": Frontier
   Siege drops 18.6% on both its removal and its mana numbers (Dragons: a fight; Khans: {G}{G}
@@ -370,11 +369,8 @@ phase-rs issue.
   none of its arm, the cast the numbers count being from the hand (Plunder the Trollshaws'
   two cards, Delayed Blast Fireball's 5 damage from exile); a cast another object made
   ("Whenever … another creature you control enters, if … you cast it from a graveyard" —
-  Breathless Knight) keeps reading as a condition. (l) *`input_status("condition")` marks returns measured* (finding 7):
-  `draw_impact._measured_on` marks the condition measured for any one-shot draw or move to hand
-  a cast or the card's enters trigger delivers, graveyard returns included (Deliver Unto Evil),
-  though E39 left returns and digs out (their bases failed held-out, `drafts/review-e39.md`).
-  Limit the measured reading to draws and library searches.
+  Breathless Knight) keeps reading as a condition. (l) fixed by slice 2b
+  (`draw_impact._measured_on` marks the condition measured only on draws and library searches).
 - **What slice C's review left** (2026-12-02, `~/mtg/tuner-work/cause-graph/drafts/review-slice-c.md`,
   findings 5 and 6; information, none fixed). (5) The owner's ruling of 2026-12-02 that a count
   the player chooses reads the best for the thing counted is built in the shared
