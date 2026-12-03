@@ -43,6 +43,7 @@ from mtg_utils._analysis.links.deaths import (
     host_side,
     keyword_trigger_sick,
     leave_links,
+    may_by_its_controller,
     plain_creatures,
     unit_delivery,
     untapped_by,
@@ -64,6 +65,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_cast_elsewhere,
     effect_condition_owned,
     effect_conditional,
+    effect_decided_by_another,
+    effect_doer,
+    effect_owner_optional,
     effect_owner_player_scope,
     enters_tapped_itself,
     filter_controller,
@@ -2582,26 +2586,51 @@ def _rated_by(tree: ConceptTree, unit: AbilityUnit) -> str:
 
 def _chooses(unit: AbilityUnit) -> bool:
     """Whether a trigger's controller may decline its mana as it resolves
-    (:attr:`ManaLink.optional`): the trigger is optional, or an instruction at
-    or before its mana instruction is optional with no other player named to
-    make the choice ("you may sacrifice another creature. If you do, add …"
-    — Fire Lord Ozai; not "target opponent may have you create …" — Terrapact
-    Intimidator). Broader than :func:`_chain_gate`'s "opponent" read on
-    purpose: any player named to choose (an opponent, each player) makes it
-    no free choice of the controller's alone."""
+    (:attr:`ManaLink.optional`): the trigger is optional and its option is
+    offered to no other player, or an instruction at or before its mana
+    instruction is an option of the controller's own
+    (:func:`_controllers_option`: "you may sacrifice another creature. If
+    you do, add …" — Fire Lord Ozai; not "target opponent may have you
+    create …" — Terrapact Intimidator)."""
     if unit.origin != "trigger":
         return False
-    if getattr(unit.node, "optional", False) is True:
+    root = unit.node
+    if getattr(root, "optional", False) is True and _offered_to_you(root):
         return True
     for wrapper in _chain(unit):
-        if (
-            getattr(wrapper, "optional", False) is True
-            and tag_of(getattr(wrapper, "player_scope", None)) is None
-        ):
+        effect = getattr(wrapper, "effect", None)
+        if effect is not None and _controllers_option(root, effect):
             return True
-        if tag_of(getattr(wrapper, "effect", None)) in _MANA_INSTRUCTIONS:
+        if tag_of(effect) in _MANA_INSTRUCTIONS:
             break
     return False
+
+
+def _offered_to_you(holder: object) -> bool:
+    """Whether an option phase writes on ``holder`` is offered to no other
+    player: no ``optional_for``, or the controller's ("any opponent may" is
+    ``AnyOpponent``, ``reads.effect_decided_by_another``'s read)."""
+    offered = getattr(holder, "optional_for", None)
+    return not isinstance(offered, str) or offered in ("You", "Controller")
+
+
+def _controllers_option(root: object, effect: object) -> bool:
+    """Whether ``effect`` is an option of the ability's controller's own, by
+    the shared reads: its wrapper is optional (``reads.effect_owner_optional``)
+    and names no player to act (``reads.effect_owner_player_scope``: any
+    player named, an opponent or each player, makes it no free choice of the
+    controller's alone), no other player decides it
+    (``reads.effect_decided_by_another``: "any opponent may", an "unless"
+    another player pays), and phase's ``actor`` names no other player to do
+    it ("Its controller may …", ``deaths.may_by_its_controller``; "That
+    player …", ``reads.effect_doer``)."""
+    return (
+        effect_owner_optional(root, effect)
+        and effect_owner_player_scope(root, effect) is None
+        and not effect_decided_by_another(root, effect)
+        and not may_by_its_controller(root, effect)
+        and effect_doer(effect) in (None, "You")
+    )
 
 
 def _opponent_pays(unit: AbilityUnit) -> bool:

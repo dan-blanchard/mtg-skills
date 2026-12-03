@@ -1751,7 +1751,7 @@ def _link(
         or (
             # "Its controller may exile it" (Livio, Oathsworn Sentinel): the
             # permanent's controller decides
-            role == "effect" and root is not None and _may_by_its_controller(root, node)
+            role == "effect" and root is not None and may_by_its_controller(root, node)
         )
         or (
             # "each opponent may sacrifice a nontoken creature … Each opponent who
@@ -2010,7 +2010,7 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     return value if isinstance(value, int) else 0
 
 
-def _may_by_its_controller(root: object, node: object) -> bool:
+def may_by_its_controller(root: object, node: object) -> bool:
     """Whether an optional instruction is done by the controller of the
     object it names, not the ability's controller ("Its controller may exile
     it": phase's ``actor`` of ``ParentTargetController``)."""

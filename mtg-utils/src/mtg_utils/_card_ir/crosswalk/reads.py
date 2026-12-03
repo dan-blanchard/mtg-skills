@@ -12940,7 +12940,7 @@ _GY_OWNER_SCOPE: dict[str, GraveyardExile] = {
 }
 
 
-def _effect_doer(node: object) -> str | None:
+def effect_doer(node: object) -> str | None:
     """The controller tag of the player an effect names as the one doing it
     ("That player exiles an instant or sorcery card from their graveyard" —
     Wildfire Devils' ``actor``, a ``ChosenPlayer``), or ``None`` when the
@@ -12989,7 +12989,7 @@ def graveyard_exile_kind(
     owners = filter_owners(filt)
     if not any(owners) and scope in _GY_OWNER_SCOPE:
         return _GY_OWNER_SCOPE[scope]
-    if (doer := _effect_doer(node)) is not None and set(owners) == {doer}:
+    if (doer := effect_doer(node)) is not None and set(owners) == {doer}:
         return "own"
     sides = {controller_side(o) for o in owners}
     if "you" in sides:
