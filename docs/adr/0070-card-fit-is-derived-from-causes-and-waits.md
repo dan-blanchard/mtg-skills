@@ -2562,8 +2562,10 @@ Coercive Portal's "destroy all nonland permanents") stay once in the removal num
 paid as the cost that the same ability returns to the battlefield is no removal (Tatsumasa, the
 Dragon's Fang; Shifty Doppelganger; the craft artifacts, which come back transformed, CR
 702.167a). 163 cards change their read; two numbers move: Mistbreath Elder's return of another
-creature each upkeep (1.74 to 3.40 on your side, limited) and Tatsumasa's Dragon (0.55 to 0.12
-in `bodies`: a {6} ability at the use rate, finding 5's question).
+creature each upkeep (1.74 to 3.40 on your side, limited; an over-read, about 2.61 at most by
+its text, which asks for another creature and makes its own return the "otherwise" arm:
+backlog) and Tatsumasa's Dragon (0.55 to 0.12 in `bodies`: a {6} ability at the use rate,
+finding 5's question).
 
 **An ability that works only from the graveyard** (A4). An ability that states the zone it
 works in works only there (CR 113.6b), and embalm and eternalize work "while the card … is in a
@@ -2591,19 +2593,31 @@ numbers' activation gates). 107 cards carry one; five numbers move: Vengeful Pha
 removal (0.24 to 0.35 on limited, entering Commander's removal row at 0.52), Stalking Yeti's
 "if it's on the battlefield" fight (0.46 to 0.66), Animate Dead's and Dance of the Dead's
 return (0.47 to 0.68 on your side) and Braid of Fire's cumulative-upkeep mana (0.58 to 0.83).
-Genesis, Master of Death, Gigapede and the other "you may pay … If you do" graveyard triggers
-do not move: their 0.70 is that "If you do" after the controller's own "you may", a condition
-by the owner's ruling (the amendment "one value for every condition"), not the zone. Such an
-ability is used after the card's stay, never in place of it, so since the fix round (the
-review's finding 7) it keys apart from the card's battlefield abilities (`deaths.ability_key`:
-`graveyard:ends` where it exiles the card, so two that each do are alternatives, else
-`graveyard:N`) and `impact.sum_by_ability` adds it to the better of the stay and an ability
-that ends it (before, its cost's exile gave it the `ends` key, the stay's alternative). Soul of
-Innistrad reads its battlefield return plus its graveyard one, 0.75 to 1.10 cards on limited
+Genesis, Master of Death and the other "you may pay … If you do" graveyard triggers do not
+move: their 0.70 is that "If you do" after the controller's own "you may", a condition by the
+owner's ruling (the amendment "one value for every condition"), not the zone. Gigapede's
+"you may discard a card. If you do, return this card to your hand" has no number that reads
+it: its only number is the removal number's count of that return as one of your creatures
+leaving, the leave share (0.35 on limited) before and after, which is itself a misread
+(backlog, the fix round's verification). Such an ability is used after the card's stay, never
+in place of it, so since the fix round (the review's finding 7) it keys apart from the card's
+battlefield abilities (`deaths.ability_key`: `graveyard:ends` where it exiles the card, so two
+that each do are alternatives, else `graveyard:N`) and `impact.sum_by_ability` adds it to the
+better of the stay and an ability that ends it (before, its cost's exile gave it the `ends`
+key, the stay's alternative). Soul of Innistrad reads its battlefield return plus its graveyard one, 0.75 to 1.10 cards on limited
 (0.35 + 0.75); five other cards move in the card-draw number (Soul of Ravnica, Lochmere
 Serpent, Seasoned Cryomancer, Faerie Dreamthief, Merfolk Pupil), and Tymaret, the Murder King
 and Soul of Shandalar in the removal number (Soul of Shandalar's opponents' side 0.39 to 0.79
-on Commander, back in its removal row).
+on Commander, back in its removal row). The standing check `sum_check.py` (check c, outside the
+repo: `~/mtg/tuner-work/cause-graph/impact/measured-values-tools/sum_check.py`) follows: a
+`graveyard:` key's per-turn resources (your mana each turn, its tap, the tap of the permanent it
+grants to) are compared only with other `graveyard:` keys, since the card is in one zone at a
+time and the number never puts a battlefield use and a graveyard use on the same turn (a
+battlefield turn counts only while the card is still out at its end, the graveyard use on the
+turn it leaves); every other resource (the tokens it makes, a counter it places, its cast) is
+still compared across the two. Before the edit it failed Soul of Shandalar's "your mana each
+turn" alone. Check c reads the opponents' side only, so a sum on your own side (Tymaret) is not
+checked (backlog).
 Out of scope, said so: a use from a graveyard the card reached by being discarded or milled,
 never cast, is not read; nor is one that goes off again while the card stays there (Bridge from
 Below's Zombie for each creature of yours dying counts once). 439 cards have such an ability;

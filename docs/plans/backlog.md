@@ -197,12 +197,54 @@ phase-rs issue.
   a use (0.492 against a measured 1.731, the draw check's token-maker row, rank 74 of 74): a
   count the player chooses, misread on the number's side. (f) *Genesis keeps its 0.70*: the
   zone fact is no condition since the fix round, but its "If you do" after "you may pay
-  {2}{G}" is one by the owner's ruling (as Master of Death's and Gigapede's), so the review's
+  {2}{G}" is one by the owner's ruling (as Master of Death's), so the review's
   finding-6 figure (0.233 to 0.333) does not follow; Vengeful Pharaoh, whose only condition
   was the zone, moves. (g) *The tuner-read flips* (`makes_tokens_repeatedly` 32,
   `limited_closer_reason` 9, listed in the amendment) still wrong or debatable: Demonic
   Covenant (wrong: the parse row above), Bridge from Below, Nurgle's Rot and Sengir Nosferatu
   (debatable: they come again from the graveyard, a hand, a token's ability).
+- **What the verification of slice 2a's fix round left** (2026-12-02,
+  `~/mtg/tuner-work/cause-graph/drafts/verify-slice-2a-fix1.md`; scripts and outputs in
+  `impact/verify-slice-2a-fix1/`, `probe2-71967af4.json` and `handwork.txt`; none fixed). (a)
+  *"Another creature you control" is not read on your own side, and an "otherwise" arm is
+  added as if it always happened*: Mistbreath Elder's upkeep bounce takes one creature a use
+  (`none_named(out=True)` counts the Elder itself as the other creature), its turns out 2.529
+  counted against 1.740 with a second creature of yours on limited (2.029 against 1.231 on
+  Commander), and its "Otherwise, you may return this creature" adds 0.871 as if it happened
+  in every game: 3.40 where the text gives at most about 2.61. Other "another creature you
+  control" links of yours may read the same; how many is not counted. The removal number does
+  not weigh exclusive arms as the card-draw number does; the owner's ruling R13 already says
+  how (the arm its condition gives at the condition's value, the other at the rest). Due with
+  the slice that gives the other numbers the exclusive-outcome read; the test pins 3.40 as the
+  code's read so the fix shows. (b) *A graveyard card's own move is counted as one of your
+  creatures leaving the battlefield* (older than the slice; main shows the same values): a
+  `whose == "self"` link of a graveyard-only ability counts at the leave share in the
+  removal number on your side, though the card moves graveyard to hand, library or exile:
+  Auntie's Snitch, Blood Operative, Infesting Radroach and Pyrewild Shaman 0.440 each (the
+  whole number), Gigapede 0.350, Loathsome Troll 0.350 (its library and hand arms are
+  alternatives, the better taken), Moss-Pit Skeleton 0.463, Carrionette 0.463 of 0.787 and
+  Vengeful Pharaoh 0.350 of 0.700, all on limited. Evershrike's exile is from the battlefield,
+  rightly counted. (c) *A graveyard use is priced by no mana*: once the card has left, Aven
+  Initiate's {6}{U} embalm, Glyph Keeper's {5}{U}{U} and Soul of Shandalar's {3}{R}{R} count
+  as certain (`impact.leave_turns`; before the fix round `bodies` priced the activation by
+  `cast_by` of its mana; the card-draw and mana numbers read it the same way), and Tymaret,
+  the Murder King's graveyard "Sacrifice a creature" reads one creature a use as always paid.
+  The leave share models only the battlefield route into the graveyard, a poor reading for
+  Bridge from Below, rarely cast (0.204 on limited). To be looked at with the comparison of
+  one-shot abilities (plan E42), as is what the tests of this round found in the conservative
+  rule's count-once: Animate Dead's delayed "When this Aura leaves the battlefield, that
+  creature's controller sacrifices it" is counted once at the cast times the chance a creature
+  of yours is there (0.676 on limited), though by the text it happens only in the games the
+  Aura leaves with its creature still there (the Aura leaves in 0.267 of seen copies); Braid
+  of Fire's cumulative-upkeep {R} is counted once (0.830) though it comes each upkeep, one
+  more each time. (d) *A latent gap*: `effect_decided_by_another` does not read an
+  `unless_pay` on the trigger's `execute` above a sub-wrapper's removal (the review's
+  `/simplify` flag, finding 4: of 259 self-removals where it and `removes_its_card` disagree,
+  254 are the controller's own "unless" and 5 an "any player may … If a player does" enters
+  trigger, both rightly read); no card has the shape today. (e) *Check c of the standing
+  checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
+  (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
+  never checked.
 - **What the second fix round's verification left** (2026-12-02,
   `~/mtg/tuner-work/cause-graph/drafts/verify-slice-b-fix2.md`; all low, none fixed):
   Cosima, God of the
