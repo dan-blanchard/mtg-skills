@@ -44,7 +44,7 @@ def test_the_table_is_well_formed():
     rewrites what the derivation reads, sets a value, or adds a word."""
     facts = {*legacy.DERIVED, "unpriced"}
     for dep in legacy.DRAW:
-        assert re.fullmatch(r"L\d+", dep.flag)
+        assert re.fullmatch(r"L\d+[a-z]?", dep.flag)
         assert dep.facts
         assert set(dep.facts) <= facts
         assert dep.reason
@@ -82,10 +82,14 @@ def test_an_empty_table_reads_the_record_alone():
         # "If you win three or more flips, draw nine cards …": the flip is read as
         # a condition
         ("L9", "Fiery Gambit", "Draw", "conditional", True, False),
+        # "As this enchantment enters, choose Khans or Dragons. • Khans — At the
+        # beginning of your upkeep, exile the top card of your library. Until end
+        # of turn, you may play that card.": the label chosen is an own condition
+        ("L12", "Outpost Siege", "GrantCastingPermission", "conditional", True, False),
         # "Whenever you choose a creature as your Ring-bearer, you may pay 2
         # life. If you do, draw a card.": the Ring-bearer chosen is a condition,
         # not the controller's own
-        ("L12", "Call of the Ring", "Draw", "own_condition", False, True),
+        ("L12b", "Call of the Ring", "Draw", "own_condition", False, True),
         # "As long as Tandem Lookout is paired with another creature, each of
         # those creatures has 'Whenever this creature deals damage to an
         # opponent, draw a card.'": the granted trigger read apart from the "as
@@ -103,6 +107,13 @@ def test_an_empty_table_reads_the_record_alone():
         # "that attacking player may discard a card. If the player does, they draw
         # a card."
         ("L53", "Curse of Chaos", "Draw", "own_condition", True, False),
+        # "Each player may discard their hand and draw five cards.": the "may"
+        # carried to the draw is no other player's decision
+        ("L25b", "Snort", "Draw", "opponent_decides", False, True),
+        # "When this creature enters, each player chooses a creature type and
+        # returns any number of cards of that type from their graveyard to their
+        # hand.": each player's "any number" is no other player's decision
+        ("L49", "Grave Sifter", "ChangeZone", "opponent_decides", False, True),
         # "Any player may have Browbeat deal 5 damage to them. If no one does,
         # target player draws three cards."
         ("L43", "Browbeat", "Draw", "opponent_decides", False, True),
@@ -110,6 +121,10 @@ def test_an_empty_table_reads_the_record_alone():
         # a card. If you do, draw a card.": the trigger's "you may" read on the
         # draw too
         ("L45", "Academy Raider", "Draw", "optional", True, False),
+        # "Whenever a player casts a spell, they may pay {1}. If the player does,
+        # they draw a card at the beginning of the next end step.": the casting
+        # player's "may" read as the controller's on the draw
+        ("L45b", "Horn of Plenty", "Draw", "optional", True, False),
         # "Gift a card (… If you do, they draw a card before its other effects.)"
         ("L19", "Peerless Recycling", "GiftDelivery", "conditional", True, False),
         # "{G}, {T}: You may play the exiled card without paying its mana cost if
@@ -126,8 +141,13 @@ def test_an_empty_table_reads_the_record_alone():
             True,
         ),
         # "Target player draws three cards. Then that player discards two cards
-        # unless they discard a land card."
+        # unless they discard a land card.": the unit holds an "unless" another
+        # player pays
         ("L20", "Compulsive Research", "Draw", "opponent_decides", True, False),
+        # "When this enchantment enters, target opponent may have you draw a card.
+        # If they don't, they lose 4 life and you surveil 1.": the shared player
+        # read gives the draw to the opponent's decision
+        ("L20b", "Tell Me What You See", "Draw", "opponent_decides", True, False),
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),

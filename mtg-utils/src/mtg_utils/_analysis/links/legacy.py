@@ -107,11 +107,9 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 MAYBE_YOURS: frozenset[str] = frozenset(
     {"each_player", "chosen_player", "any_player", "either_player", "target_controller"}
 )
-#: Where the record writes a "may" a clause gives for its own instruction
+#: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
-OWN_WRAPPER: frozenset[str] = frozenset(
-    {"instruction", "named_player", "carried", "up_to"}
-)
+OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
 #: The activation restrictions that name the card's own state: every one but
 #: a ``RequiresCondition`` (:data:`terms.RESTRICTION_CONDITIONS`).
 STATE_RESTRICTIONS: frozenset[str] = tm.RESTRICTION_CONDITIONS - {"RequiresCondition"}
@@ -154,17 +152,22 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-def _mode_as_entered(d: DrawRead) -> bool:
-    return any(c.kind == "mode_as_entered" for c in d.site.record.choice)
+#: The mode chosen as the permanent entered that card draw read as a
+#: condition (``reads.condition_owned``'s ``ChosenLabelIs``: "As this Siege
+#: enters, choose Khans or Dragons" — Outpost Siege), and the Ring-bearer
+#: chosen the record files with it (:data:`terms.MODE_AS_ENTERED`).
+CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
+RING_BEARER: frozenset[str] = tm.MODE_AS_ENTERED - CHOSEN_LABEL
 
 
-def _mode_condition(rec: tm.Terms, d: DrawRead) -> tm.Terms:
-    """A mode chosen as the permanent entered, read where it gates the
-    instruction as the shared reads find it (``reads.gating_reads``): the
-    controller's own for a chosen label, the game's for a Ring-bearer chosen
-    (``reads.condition_owned``)."""
+def _entered_modes(d: DrawRead, tags: frozenset[str]) -> list[object]:
+    """The modes chosen as the permanent entered (of ``tags``) that gate the
+    instruction as the shared reads find them (``reads.gating_reads``), on a
+    record that holds such a choice."""
+    if not any(c.kind == "mode_as_entered" for c in d.site.record.choice):
+        return []
     counted = counted_read(d.site.tree)
-    found = [
+    return [
         cond
         for _slot, cond, _held in gating_reads(
             d.root,
@@ -175,21 +178,33 @@ def _mode_condition(rec: tm.Terms, d: DrawRead) -> tm.Terms:
             met_scopes=counted["met_scopes"],
             paid_clauses=counted["paid_clauses"],
         )
-        if _tag(tm.condition_leaf(cond)) in tm.MODE_AS_ENTERED
+        if _tag(tm.condition_leaf(cond)) in tags
     ]
-    return _with(
-        rec,
-        *(
-            tm.Condition(
-                "the_card",
-                tm.condition_leaf(cond),
-                "yours" if condition_owned(d.root, d.node, cond) else "game",
-                "clause",
-                "open",
-            )
-            for cond in found
-        ),
-    )
+
+
+def _mode_condition(
+    tags: frozenset[str],
+) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+    """The modes of ``tags`` read as conditions where they gate the
+    instruction: the controller's own for a chosen label, the game's for a
+    Ring-bearer chosen (``reads.condition_owned``)."""
+
+    def read(rec: tm.Terms, d: DrawRead) -> tm.Terms:
+        return _with(
+            rec,
+            *(
+                tm.Condition(
+                    "the_card",
+                    tm.condition_leaf(cond),
+                    "yours" if condition_owned(d.root, d.node, cond) else "game",
+                    "clause",
+                    "open",
+                )
+                for cond in _entered_modes(d, tags)
+            ),
+        )
+
+    return read
 
 
 def _granting(d: DrawRead) -> bool:
@@ -282,8 +297,18 @@ def _mode_chain_unread(d: DrawRead) -> bool:
     return wrapper is not None and choice_before(d.root, wrapper) is None
 
 
-def _wrapper_may_of_another(x: tm.Decider) -> bool:
-    return x.who != "you" and x.how == "may" and x.written in OWN_WRAPPER
+def _may_of_another(written: frozenset[str]) -> Callable[[tm.Decider], bool]:
+    """Another player's "may", where the record writes it ``written``."""
+
+    def test(x: tm.Decider) -> bool:
+        return x.who != "you" and x.how == "may" and x.written in written
+
+    return test
+
+
+_wrapper_may_of_another = _may_of_another(OWN_WRAPPER)
+_carried_may_of_another = _may_of_another(frozenset({"carried"}))
+_up_to_of_another = _may_of_another(frozenset({"up_to"}))
 
 
 def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
@@ -296,6 +321,19 @@ def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
+def _dropping(
+    test: Callable[[tm.Decider], bool],
+) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+    """The record with no decider ``test`` names: card draw read none."""
+
+    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+        return dataclasses.replace(
+            rec, decides=tuple(x for x in rec.decides if not test(x))
+        )
+
+    return read
+
+
 def _after_another(d: DrawRead) -> bool:
     a = d.site.record.after
     return a is not None and a.decider not in (None, "you")
@@ -306,6 +344,20 @@ def _trigger_may(d: DrawRead) -> bool:
         d.unit is not None
         and d.unit.origin == "trigger"
         and getattr(d.unit.node, "optional", False) is True
+    )
+
+
+def _trigger_may_whose(d: DrawRead) -> str:
+    """Who the record says decides the trigger's own "may" (its unit's
+    record, :attr:`terms.Decider.written` ``trigger``), "you" where it holds
+    none."""
+    assert d.unit is not None
+    rec = d.site.terms.get(
+        tm.TermsKey(d.site.tree.name, d.unit.origin, d.unit.index, ())
+    )
+    return next(
+        (x.who for x in (rec.decides if rec else ()) if x.written == "trigger"),
+        "you",
     )
 
 
@@ -337,18 +389,21 @@ def _units_another_pays(tree: ConceptTree) -> frozenset[tuple[str, int]]:
     return frozenset((u.origin, u.index) for u in tree.units if _opponent_pays(u))
 
 
-def _another_pays_or_draws(d: DrawRead) -> bool:
-    if d.unit is None:
-        return False
-    tree = d.site.tree
-    if d.own_unit and (d.unit.origin, d.unit.index) in memo_on(
-        tree, "_xw_legacy_pays", _units_another_pays
-    ):
-        return True
+def _another_pays(d: DrawRead) -> bool:
     return (
-        d.verb == "Draw"
+        d.unit is not None
+        and d.own_unit
+        and (d.unit.origin, d.unit.index)
+        in memo_on(d.site.tree, "_xw_legacy_pays", _units_another_pays)
+    )
+
+
+def _another_draws(d: DrawRead) -> bool:
+    return (
+        d.unit is not None
+        and d.verb == "Draw"
         and instruction_player(
-            d.unit, d.root, d.node, getattr(d.node, "target", None), tree
+            d.unit, d.root, d.node, getattr(d.node, "target", None), d.site.tree
         ).opponent_decides
     )
 
@@ -371,11 +426,21 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L12",
         ("conditional", "own_condition"),
-        "a mode chosen as the permanent entered is an own condition"
-        " (reads.condition_owned's ChosenLabelIs), not a free choice",
-        10,
-        _mode_as_entered,
-        reads=_mode_condition,
+        "a mode chosen as the permanent entered (a chosen label) is an own"
+        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
+        7,
+        lambda d: bool(_entered_modes(d, CHOSEN_LABEL)),
+        reads=_mode_condition(CHOSEN_LABEL),
+    ),
+    Departure(
+        "L12b",
+        ("conditional", "own_condition"),
+        "a Ring-bearer chosen, which the record files as a mode chosen as the"
+        " permanent entered (it is the trigger's event: Call of the Ring), is"
+        " a condition of the game's (reads.condition_owned)",
+        3,
+        lambda d: bool(_entered_modes(d, RING_BEARER)),
+        reads=_mode_condition(RING_BEARER),
     ),
     Departure(
         "L27",
@@ -445,12 +510,30 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L25",
         ("opponent_decides", "optional"),
-        "another player's 'may' written on the instruction's own clause is the"
-        " controller's 'you may' (the clause's optional flag), no other player's"
-        " decision",
-        49,
+        "another player's 'may' written on the instruction's own clause (its"
+        " own or a named player's) is the controller's 'you may' (the clause's"
+        " optional flag), no other player's decision",
+        39,
         lambda d: any(_wrapper_may_of_another(x) for x in d.site.record.decides),
         reads=_wrapper_may_yours,
+    ),
+    Departure(
+        "L25b",
+        ("opponent_decides",),
+        "another player's 'may' carried from an earlier clause of the sentence"
+        " is no other player's decision",
+        9,
+        lambda d: any(_carried_may_of_another(x) for x in d.site.record.decides),
+        reads=_dropping(_carried_may_of_another),
+    ),
+    Departure(
+        "L49",
+        ("opponent_decides",),
+        "another player's 'up to' (how many of the cards to take) is no other"
+        " player's decision: no link module reads the effect's up_to",
+        1,
+        lambda d: any(_up_to_of_another(x) for x in d.site.record.decides),
+        reads=_dropping(_up_to_of_another),
     ),
     Departure(
         "L43",
@@ -466,8 +549,17 @@ DRAW: tuple[Departure, ...] = (
         ("optional",),
         "a trigger's own 'you may' is read on every instruction of the trigger,"
         " where the record holds it once and an 'if you do' waits on it",
-        238,
-        _trigger_may,
+        237,
+        lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
+        reads=_trigger_may_here,
+    ),
+    Departure(
+        "L45b",
+        ("optional",),
+        "another player's 'may' on a trigger ('they may pay {1}') is read as"
+        " the controller's 'you may' on every instruction of the trigger",
+        1,
+        lambda d: _trigger_may(d) and _trigger_may_whose(d) != "you",
         reads=_trigger_may_here,
     ),
     Departure(
@@ -483,7 +575,9 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L41",
         ("own_condition",),
-        "a static play permission's condition is never the controller's own",
+        "a static play permission's condition is never the controller's own"
+        " (it holds on every static play link, 67 cards, and changes one: on"
+        " the rest it sets the value the record already gives)",
         1,
         lambda d: d.static,
         sets=False,
@@ -500,10 +594,20 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L20",
         ("opponent_decides",),
-        "another player decides wherever the unit holds a payment of another's,"
-        " or the shared player read says another player decides a draw",
-        11,
-        _another_pays_or_draws,
+        "another player decides every instruction of a unit that holds a"
+        " payment of another's anywhere (an 'unless [a player] pays', a payment"
+        " another player makes)",
+        7,
+        _another_pays,
+        sets=True,
+    ),
+    Departure(
+        "L20b",
+        ("opponent_decides",),
+        "another player decides a draw the shared player read"
+        " (reads.instruction_player) says another player decides",
+        4,
+        _another_draws,
         sets=True,
     ),
     Departure(
