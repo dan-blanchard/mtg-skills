@@ -108,7 +108,12 @@ What = Literal[
     "other",
 ]
 When = Literal["activation", "cast", "resolution"]
-Supply = Literal["measured", "unmeasured"]
+#: A payment's standing for the count-once whitelist: measured (the board
+#: measures its supply), unmeasured (the whitelist's reading of the cost
+#: leaf finds a cost it does not price), or unread (a keyword's own payment,
+#: for which phase writes no cost leaf, so the record cannot say: what it
+#: gives up by its rule is :data:`UNREAD_KEYWORD_PAYMENTS`').
+Supply = Literal["measured", "unmeasured", "unread"]
 Surface = Literal["mandatory", "optional", "alternative", "one_of"]
 Asks = Literal[
     "done_this_resolution",
@@ -198,7 +203,7 @@ class Payment:
     """One thing given up: a cost leaf, a resolving option's action, a
     keyword's cost. ``supply`` is the count-once whitelist's own standing
     (``supplies.cost_blockers`` empty: measured); a keyword's own payment,
-    with no leaf for the whitelist to read, is unmeasured."""
+    with no leaf for the whitelist to read, is unread."""
 
     what: What
     when: When
@@ -824,6 +829,55 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
     "Gift": ("CR 702.174a", "may", "other", "cast", "optional"),
     # 702.189a: "Whenever this creature attacks, add N {R}."
     "Firebending": ("CR 702.189a", "", "", "resolution", "mandatory"),
+}
+
+#: What each keyword whose payment phase writes no cost leaf for (a payment
+#: :data:`Supply` "unread") gives up by its defining rule, quoted, so the
+#: table step can price it: the supply and how many its rule names.
+UNREAD_KEYWORD_PAYMENTS: Mapping[str, str] = {
+    "Exploit": (
+        "CR 702.110a: 'When this creature enters, you may sacrifice a"
+        " creature.' A creature of yours, any creature, one"
+    ),
+    "Devour": (
+        "CR 702.82a: 'As this object enters, you may sacrifice any number of"
+        " creatures.' Creatures of yours, any creatures, as many as you choose"
+    ),
+    "Emerge": (
+        "CR 702.119a: 'You may cast this spell by paying [cost] and"
+        " sacrificing a creature rather than paying its mana cost.' A creature"
+        " of yours, any creature, one (the [cost] is mana, read where phase"
+        " writes the alternative cost)"
+    ),
+    "Blitz": (
+        "CR 702.152a: 'You may cast this card by paying [cost] rather than"
+        " its mana cost.' Mana, the blitz cost"
+    ),
+    "Casualty": (
+        "CR 702.153a: 'As an additional cost to cast this spell, you may"
+        " sacrifice a creature with power N or greater.' A creature of yours"
+        " of that power, one (here a casualty a static hands your spells:"
+        " Anhelo, the Painter)"
+    ),
+    "Offering": (
+        "CR 702.48a: 'As an additional cost to cast this spell, you may"
+        " sacrifice a [quality] permanent.' A permanent of yours of that"
+        " quality, one"
+    ),
+    "Champion": (
+        "CR 702.72a: 'When this permanent enters, sacrifice it unless you"
+        " exile another [object] you control.' Another permanent of yours of"
+        " that kind, one, exiled until this one leaves"
+    ),
+    "Gift": (
+        "CR 702.174a: 'As an additional cost to cast this spell, you may"
+        " choose an opponent.' Nothing of yours: the chosen opponent gets the"
+        " gift (CR 702.174b)"
+    ),
+    "Exert": (
+        "CR 701.43a: 'To exert a permanent, you choose to have it not untap"
+        " during your next untap step.' The card's next untap"
+    ),
 }
 
 #: The trigger events on the card's own optional keyword action, whose
@@ -1686,15 +1740,17 @@ class _Builder:
         sacrifice), so the keyword's record and the leaf's are one payment,
         its supply the count-once whitelist's (``supplies.cost_blockers`` on
         that leaf); else one payment of the keyword's own (one per keyword
-        and face), "unmeasured": the whitelist reads a cost leaf, and a
-        keyword phase leaves to its engine has none for it to read
-        (exploit, devour, emerge, blitz, offering, champion, gift, exert)."""
+        and face), "unread": the whitelist reads a cost leaf, and a keyword
+        phase leaves to its engine has none for it to read (exploit, devour,
+        emerge, blitz, offering, champion, gift, exert, a casualty a static
+        hands out). What it gives up by its rule, for the table step to
+        price, is :data:`UNREAD_KEYWORD_PAYMENTS`'s row."""
         leaves = self._keyword_leaves(what, when)
         if leaves:
             return leaves
         key = TermsKey(self.tree.name, "keyword", -1, (keyword, "payment"))
         self.payments.setdefault(
-            key, Payment(what, when, "unmeasured", None, surface, keyword)
+            key, Payment(what, when, "unread", None, surface, keyword)
         )
         return (key,)
 

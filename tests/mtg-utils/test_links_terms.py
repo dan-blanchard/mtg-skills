@@ -323,12 +323,14 @@ def test_a_payment_s_supply_is_the_count_once_whitelist_s(
     assert payment.pool in {*supplies.SUPPLIES, ""}
 
 
-def test_a_keyword_s_payment_is_its_leaf_or_unmeasured():
+def test_a_keyword_s_payment_is_its_leaf_or_unread():
     """A keyword's record gives up the cost leaves phase writes for it where
     it writes one (one payment, the whitelist's standing: Encore's exile of
     the card is measured, as the leaf is), else a payment of its own with no
-    leaf for the whitelist to read: unmeasured. No supply is stated by
-    hand."""
+    leaf for the whitelist to read: unread, never unmeasured (exploit gives
+    up a creature, blitz pays mana: supplies the board measures), with what
+    it gives up by its rule in ``terms.UNREAD_KEYWORD_PAYMENTS``. "unread"
+    is no other payment's standing. No supply is stated by hand."""
     by_keyword: dict[str, set[str]] = {}
     for tree in _snapshot_trees():
         tt = tm.terms(tree)
@@ -338,13 +340,34 @@ def test_a_keyword_s_payment_is_its_leaf_or_unmeasured():
             for paid in record.gives_up:
                 payment = tt.payments[paid]
                 if paid.origin == "keyword":
-                    assert payment.supply == "unmeasured", (tree.name, key)
+                    assert payment.supply == "unread", (tree.name, key)
+                    assert key.path[0] in tm.UNREAD_KEYWORD_PAYMENTS, key
                     by_keyword.setdefault(key.path[0], set()).add("own")
                 else:
                     assert paid.path[:1] == ("costs",)
                     by_keyword.setdefault(key.path[0], set()).add("leaf")
+        for key, payment in tt.payments.items():
+            if payment.supply == "unread":
+                assert key.origin == "keyword", (tree.name, key)
     assert by_keyword["Encore"] == {"leaf"}
     assert by_keyword["Exploit"] == {"own"}
+    assert by_keyword["Blitz"] == {"own"}
+
+
+def test_the_supply_standings_are_closed():
+    """The roster of a payment's standings (``terms.Supply``): measured,
+    unmeasured and unread, a new one fails here; and the keywords whose own
+    payment is unread are keywords whose rule gives something up, each with
+    its rule quoted."""
+    import typing
+
+    assert set(typing.get_args(tm.Supply)) == {"measured", "unmeasured", "unread"}
+    paying = {k for k, row in tm.KEYWORD_TERMS.items() if row[2]} | {
+        keyword for keyword, _what in tm.KEYWORD_ACTION_EVENTS.values()
+    }
+    assert set(tm.UNREAD_KEYWORD_PAYMENTS) <= paying
+    for keyword, rule in tm.UNREAD_KEYWORD_PAYMENTS.items():
+        assert rule.startswith("CR 70"), keyword
 
 
 def test_every_wrapper_field_is_classified():
@@ -1981,7 +2004,7 @@ GOLDEN = [
             K("keyword", -1, ("Exploit", "payment")): Payment(
                 what="plain_creature",
                 when="resolution",
-                supply="unmeasured",
+                supply="unread",
                 count=None,
                 surface="optional",
                 leaf="Exploit",
@@ -2768,8 +2791,11 @@ GOLDEN = [
         },
     ),
     # "Exploit (When this creature enters, you may sacrifice a creature.)"
-    # (CR 702.110a): no cost leaf carries it, so no reading of the count-once
-    # whitelist measures it.
+    # (Silumgar Butcher; CR 702.110a: "'Exploit' means 'When this creature
+    # enters, you may sacrifice a creature.'"). A creature is a supply the
+    # board measures, but phase writes no cost leaf for the whitelist to read:
+    # the record cannot say (unread), and the rule says what it gives up
+    # (terms.UNREAD_KEYWORD_PAYMENTS).
     (
         "Silumgar Butcher",
         K("keyword", -1, ("Exploit",)),
@@ -2787,10 +2813,39 @@ GOLDEN = [
             K("keyword", -1, ("Exploit", "payment")): Payment(
                 what="plain_creature",
                 when="resolution",
-                supply="unmeasured",
+                supply="unread",
                 count=None,
                 surface="optional",
                 leaf="Exploit",
+                pool="",
+            )
+        },
+    ),
+    # "Blitz {3}{G} (If you cast this spell for its blitz cost, it gains haste
+    # …)" (Caldaia Strongarm; CR 702.152a: "'You may cast this card by paying
+    # [cost] rather than its mana cost'"). Mana, which the board measures,
+    # with no cost leaf phase writes for it: unread.
+    (
+        "Caldaia Strongarm",
+        K("keyword", -1, ("Blitz",)),
+        Terms(
+            role="keyword",
+            ability=None,
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="keyword"
+                ),
+            ),
+            gives_up=(K("keyword", -1, ("Blitz", "payment")),),
+        ),
+        {
+            K("keyword", -1, ("Blitz", "payment")): Payment(
+                what="mana",
+                when="cast",
+                supply="unread",
+                count=None,
+                surface="alternative",
+                leaf="Blitz",
                 pool="",
             )
         },
@@ -2972,7 +3027,7 @@ def test_the_golden_records_cover_every_field_and_shape():
         ),
         *(f"when:{w}" for w in ("activation", "cast", "resolution")),
         *(f"surface:{s}" for s in ("mandatory", "optional")),
-        *(f"supply:{s}" for s in ("measured", "unmeasured")),
+        *(f"supply:{s}" for s in ("measured", "unmeasured", "unread")),
         "unplaced",
         "role:card",
         "role:instruction",
@@ -3047,6 +3102,7 @@ GOLDEN_CARDS = (
     "Predatory Nightstalker",
     "Chain Lightning",
     "Horn of Plenty",
+    "Caldaia Strongarm",
 )
 
 
@@ -3123,5 +3179,6 @@ def test_golden_cards_are_in_the_snapshot():
         "Predatory Nightstalker",
         "Chain Lightning",
         "Horn of Plenty",
+        "Caldaia Strongarm",
     ):
         assert trees_for(test_card(name))
