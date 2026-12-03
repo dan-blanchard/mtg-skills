@@ -246,11 +246,9 @@ phase-rs issue.
   creatures already in play, which can tap at once under the free-choice ruling (0.6224 waiting
   against 0.8372 not); Great Divide Guide ("Each land and Ally you control has '{T}: Add one mana
   of any color'"), which now waits as a whole though its lands can tap at once (0.6609 against
-  0.8713). (g) *The mana number multiplies a trigger's own rate by "half the arriving
-  creatures"* on a sacrifice for mana (`mana_impact.uses`, a use rate meant for an activation):
-  Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
-  the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
-  `review-slice-2c/ozai.py`); Ozai is the one card.
+  0.8713). (g, done: ADR-0070's amendment "what a use is worth, four leftovers") a supply
+  caps a trigger's rate for a sacrifice for mana; left, the arrival turn's block share of such
+  a trigger is weighed before the cap (no card has both today).
   *What the one-off timing slice's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-one-off-timing.md`;
   none blocks; each older than the slice or outside it): (Q1, done: ADR-0070's amendment
   "what a use is worth, four leftovers") an activation or optional trigger is worth no less

@@ -3927,6 +3927,23 @@ counts the tokens made). Nothing else moves. Left: a token made later than the c
 would read the stay of a card cast on that turn, not the rest of the card's own stay (no card
 has the structure today).
 
+**A supply caps a trigger's rate; it does not multiply it.** On a sacrifice for mana or for a
+land the mana number used a link at half the rate creatures arrive (Dan's decisions of
+2026-11-30, "Half the arriving creatures"), multiplying whatever `use_turns` gave. For an
+activation that is its rate: it has none of its own (Ashnod's Altar, "Sacrifice a creature: Add
+{C}{C}", unchanged at 1.8916 / 2.7709 / 5.0170). A trigger has one, and multiplying the two read
+Fire Lord Ozai ("Whenever Fire Lord Ozai attacks, you may sacrifice another creature. If you do,
+add …") at the attack rate times the supply, 0.42 × 0.28 a turn on limited. The supply of
+creatures to give up caps a trigger's own rate instead, as it caps the same sacrifice everywhere
+else: `use_turns`' new `cap`, no more than that many uses a turn, which the mana number passes
+for a trigger (`mana_impact.uses`). Ozai's repeating reading is min(0.42, 0.28) a turn, 0.5197
+uses on limited, under its once reading 0.5706; on Brawl and Commander the capped reading
+(0.7912, 1.1347) is above once, which the ceiling keeps. Its mana number rises from 0.2183 /
+0.3323 / 0.6241 to 0.5197 / 0.6220 / 0.6746. Ozai is the one card in the pool with the structure
+(a repeating trigger giving up creatures for mana or a land); nothing else moves. Left: on the
+turn a creature that can't attack yet arrives, a trigger its block sets off as well is weighed by
+that turn's share before the cap, not after (no card has both today).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

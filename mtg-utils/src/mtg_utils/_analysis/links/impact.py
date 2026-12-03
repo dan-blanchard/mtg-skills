@@ -3036,6 +3036,7 @@ def use_turns(
     use_kind: str = "",
     arrival_rate: float | None = None,
     arrival_share: float | None = None,
+    cap: float | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3085,9 +3086,15 @@ def use_turns(
     2026-12-02). With ``arrival_share``, a repeatable use goes off on the
     turn each copy arrives at that share of its rate (:func:`sick_wait`: a
     trigger its block sets off as well as its attack, of a creature that
-    can't attack yet)."""
+    can't attack yet). With ``cap``, a repeatable use goes off no more than
+    that many times a turn on any turn it is out: a supply each use gives up
+    (the mana number's creatures to sacrifice for a trigger,
+    ``links.mana_impact``) caps its own rate rather than multiplying it."""
 
     cls = arrival_class(stays)
+
+    def capped(rate: float) -> float:
+        return rate if cap is None else min(rate, cap)
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
         return tuple(
@@ -3173,7 +3180,7 @@ def use_turns(
     kind = delivery.partition(":")[0]
     if landfall:
         return tuple(
-            (turn, weight * factor * board.land_drop_on(turn))
+            (turn, weight * capped(factor * board.land_drop_on(turn)))
             for turn, weight in weights
         )
     if delivery == "triggered:phase" or kind == "static":
@@ -3183,7 +3190,7 @@ def use_turns(
     elif kind == "triggered" and event and rate is None:
         # a creature of yours dying or leaving: the measured rate by turn
         return tuple(
-            (turn, weight * factor * board.your_creatures_leaving(event, turn))
+            (turn, weight * capped(factor * board.your_creatures_leaving(event, turn)))
             for turn, weight in weights
         )
     elif kind == "triggered":
@@ -3192,7 +3199,7 @@ def use_turns(
         # mana grows a land a turn; the ability gets its share of it
         middle = max(1.0, start) + left / 2
         factor *= min(1.0, middle * board.spare_mana / asked)
-    return tuple((turn, weight * factor) for turn, weight in weights)
+    return tuple((turn, weight * capped(factor)) for turn, weight in weights)
 
 
 def times(

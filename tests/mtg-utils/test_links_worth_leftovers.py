@@ -137,3 +137,47 @@ def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
     card = test_card("Thran Spider")
     assert not any(link.leaves_with_maker for link in counted_links(card))
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# ── 3. a supply caps a trigger's rate; it does not multiply it ────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.5197), (BRAWL, 0.6220), (COMMANDER, 0.6746)],
+    ids=_ids,
+)
+def test_creatures_to_give_up_cap_a_triggers_own_rate(board, hand):
+    """Fire Lord Ozai ({3}{B}): "Whenever Fire Lord Ozai attacks, you may
+    sacrifice another creature. If you do, add an amount of {R} equal to the
+    sacrificed creature's power." The power is an amount counted off the
+    board the number does not carry: 1 mana a use, and the link counts once
+    with its repeating reading as a ceiling. Repeating, its attack goes off
+    on 0.42 of the turns it is out from the turn after it arrives (1.8561
+    such turns on limited, the mana-creature curve), and the creature it
+    gives up comes from half the arriving creatures, 0.28 a turn: no more
+    than min(0.42, 0.28) a turn, 0.5197 uses, under its once reading 0.5706
+    (once, by the copy's stay, the turn after it arrives). Brawl and
+    Commander: 2.2288 x min(0.42, 0.355) = 0.7912 and 2.7017 x min(0.42,
+    0.55) = 1.1347, each above once, 0.6220 and 0.6746. Multiplied, 0.42 x
+    0.28 a turn, it read 0.2183 / 0.3323 / 0.6241."""
+    assert mana_made(test_card("Fire Lord Ozai"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.8916), (BRAWL, 2.7709), (COMMANDER, 5.0170)],
+    ids=_ids,
+)
+def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
+    """Ashnod's Altar ({3}): "Sacrifice a creature: Add {C}{C}." An
+    activation has no rate of its own: it is used at the rate creatures are
+    fed to it, half the arriving creatures (0.28 a turn on limited), each
+    turn it is out (3.3778 turns on a rock's curve): 2 x 3.3778 x 0.28 =
+    1.8916 mana (Brawl 2 x 3.9026 x 0.355 = 2.7709, Commander 2 x 4.5609 x
+    0.55 = 5.0170), as before."""
+    assert mana_made(test_card("Ashnod's Altar"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )

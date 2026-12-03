@@ -260,6 +260,19 @@ def uses(
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
     wait, arrival_share = _wait(link, board)
+    # a sacrifice for mana, or for a land put onto the battlefield (Wight of
+    # the Reliquary), is fed half the creatures that arrive, not the
+    # creatures standing (Dan's decisions, 2026-11-30: "Only the creatures
+    # that arrive, not the standing board"; "Half the arriving creatures":
+    # you feed it spare bodies; ``Board.arrivals``): an activation, which has
+    # no rate of its own, is used at that rate; a trigger keeps its own rate,
+    # no more than that supply a turn
+    fed = (
+        board.arrivals * SACRIFICE_SHARE / link.sacrifices
+        if repeatable and link.sacrifices and link.kind in ("mana", "land")
+        else None
+    )
+    triggered = link.delivery not in ACTIVATIONS
     profile = use_turns(
         link.delivery,
         start,
@@ -281,15 +294,11 @@ def uses(
         step="" if link.delay else link.step,
         landfall=link.landfall,
         event=link.rate_event,
+        cap=fed if triggered else None,
     )
-    if repeatable and link.sacrifices and link.kind in ("mana", "land"):
-        # a sacrifice for mana, or for a land put onto the battlefield (Wight
-        # of the Reliquary), is used at half the rate creatures arrive, not
-        # capped by the creatures standing (Dan's decisions, 2026-11-30: "Only
-        # the creatures that arrive, not the standing board"; "Half the
-        # arriving creatures": you feed it spare bodies; ``Board.arrivals``)
-        each = board.arrivals * SACRIFICE_SHARE / link.sacrifices
-        profile = tuple((turn, count * each) for turn, count in profile)
+    if fed is not None:
+        if not triggered:
+            profile = tuple((turn, count * fed) for turn, count in profile)
         link = replace(link, sacrifices=0)
     total = sum(count for _turn, count in profile)
     if total <= 0:
