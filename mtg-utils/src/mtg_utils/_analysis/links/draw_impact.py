@@ -74,6 +74,7 @@ from mtg_utils._analysis.links.impact import (
     paced,
     printed_value,
     repeat_reading,
+    sick_wait,
     stays_as,
     sum_by_ability,
     transformed_once,
@@ -553,6 +554,7 @@ def uses(
         arrival = float(group["arrival_round"]["value"])
     if repeatable and activated and not link.use_kind and link.loyalty is None:
         _note(note, "Board.spare_mana")
+    wait, arrival_share = sick_wait(link, board)
     profile = use_turns(
         link.delivery,
         start,
@@ -565,7 +567,8 @@ def uses(
         attacked=link.attacked,
         rate=rate,
         stays=stays,
-        wait=int(link.sick),
+        wait=wait,
+        arrival_share=arrival_share,
         step=_own_step(link),
         landfall=link.landfall,
         event=link.rate_event,

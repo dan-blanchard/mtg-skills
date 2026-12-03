@@ -196,21 +196,21 @@ def test_a_kill_with_an_unread_cost_reads_its_use_rate(board):
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_an_optional_draw_on_a_combat_event_reads_its_rate(board):
     """Saprazzan Heir ({1}{U}): "Whenever this creature becomes blocked, you
-    may draw three cards." An optional trigger counts once by plan E35's R6
-    (0.95 x 3 x 0.8713 = 2.4831); an option is no condition, so its rate
-    takes none: 0.95 x 3 x 0.42 x 0.25 x 2.7708 = 0.8292.
-
-    That value is the code's reading with NO wait for summoning sickness, a
-    known over-read: it counts blocks from the cast turn (2.7708 turns out),
-    while a creature can't attack until it has been under its controller's
-    control continuously since their most recent turn began (CR 302.6); the
-    mana number waits a turn for the same event (1.9390 turns out: 0.5802).
-    One sickness read for the three numbers is the backlog's."""
-    rep = DELIVERED * 3 * board.attack_rate * board.blocked * _out(2, board, "creature")
-    once = DELIVERED * 3 * cast_by(2, board, "creature")
+    may draw three cards." An optional trigger counts once by plan E35's R6,
+    read the turn after the cast as a card one mana dearer (0.95 x 3 x
+    0.8372 = 2.3860); an option is no condition, so its rate takes none. It
+    becomes blocked only on an attack, and "A creature can't attack unless
+    it has been under its controller's control continuously since their most
+    recent turn began" (CR 302.6): from the turn after the cast, 0.95 x 3 x
+    0.42 x 0.25 x 1.9390 = 0.5802, as the mana number reads the same event
+    (0.8292 from the cast turn, the reading before the one sickness read)."""
+    blocked = DELIVERED * 3 * board.attack_rate * board.blocked
+    rep = blocked * _out(2, board, "creature", wait=1)
+    once = DELIVERED * 3 * cast_by(3, board, "creature")
     got = cards_gained(test_card("Saprazzan Heir"), board)
     assert got == pytest.approx(rep, rel=WITHIN)
     assert rep < 0.5 * once
+    assert rep < 0.8 * blocked * _out(2, board, "creature")
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

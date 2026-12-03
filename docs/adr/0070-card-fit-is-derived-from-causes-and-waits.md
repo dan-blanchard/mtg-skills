@@ -3401,6 +3401,100 @@ removals do not move.
 - take the ten real-removal cards the count-once ceiling took out of the row as its test cards
   (the slice 2c amendment's "Real removal a player counts on").
 
+## Amendment, 2026-12-03: one summoning-sickness read
+
+**The cause** (the review of slice 2c, finding 1). CR 302.6: "A creature's activated ability
+with the tap symbol or the untap symbol in its activation cost can't be activated unless the
+creature has been under its controller's control continuously since their most recent turn
+began. A creature can't attack unless it has been under its controller's control continuously
+since their most recent turn began." The removal and card-draw numbers waited only for a
+trigger on the card's own attack, and not even that for a creature with vigilance, which only
+keeps attacking from tapping it (CR 702.20b: "Attacking doesn't cause creatures with vigilance
+to tap."). Haste is the exception (CR 702.10b, 702.10c).
+
+**The read.** `deaths.summoning_sick` is the one read, and `impact.sick_wait` turns it into
+`use_turns`' wait for the removal number, the card-draw number and `bodies` (which already read
+it). A use waits a turn when the card is a creature without haste and the use is a {T} or {Q}
+ability of its own (as before) or needs its own attack (`deaths.needs_its_attack`): a trigger
+on its own attack, vigilance or not; on an event of its own combat that its attack sets off
+(becomes blocked, exerted, combat damage to a player); or a boast ("Activate only if this
+creature attacked this turn", CR 702.142a; "while it is attacking" alike). A Vehicle waits for
+the same uses, since crewed it becomes an artifact creature (CR 301.7, 702.122a), as before for
+its attack trigger. An event its block sets off as well (attacks or blocks, blocks or becomes
+blocked, combat damage to a creature) waits only as far as its attack goes: a blocker asks no
+time under its controller's control (CR 509.1a), so on the round the card arrives the use comes
+at its block's share of the round's rate (`Board.combat_rate(event, attacking=False)`,
+`use_turns`' `arrival_share`). An Aura's or Equipment's trigger on its creature's combat does
+not wait: the creature it is on need not have arrived with it (the review's what-if wrongly
+touched Laccolith Rig and Trailblazer's Torch). Nothing outside the shared walks is read; no
+number is typed.
+
+**The mana number keeps its own reading for now** (`mana_impact._waits`). The brief held that
+it already waits and must not move. Read through the one read it would move on 44 cards (65
+links, 21 of them with no number change; `slice-sickness/mana-unified-would-move.txt`):
+- **up on 29:** a {T} ability a creature card grants to other permanents, which the mana number
+  waits for and the one read, reading only the card's own uses, does not (a group it is in:
+  Gemhide Sliver 0.837 to 0.871 on limited, Enduring Vitality; its Treasures: Goldspan Dragon
+  1.865 to 2.137); an ability a static gives the
+  card itself, whose link carries no unit facts (Orochi Merge-Keeper 5.197 to 6.939, Mul Daya
+  Channelers 4.439 to 6.114, Honored Hierarch 2.945 to 3.847); Ozai, the Phoenix King's
+  firebending, which has haste (1.927 to 2.924);
+- **down on 14:** a creature's {T} that makes a mana token, which the mana number does not wait
+  for (Black Market Tycoon 2.771 to 1.939, Glittermonger, Kibo, Uktabi Prince, Svella, Ice
+  Shaper); a Vehicle's own attack or combat-damage trigger (Aerial Surveyor 2.115 to 1.601,
+  Careening Mine Cart, Colossal Plow, Rocketeer Boostbuggy, The Belligerent, Hoard Hauler, RMS
+  Titanic);
+- **mixed on 1:** Rok-Tahk, Budding Scientist.
+
+So the duplicate stays until the owner rules on those; the backlog lists them.
+
+**What moved** (`~/mtg/tuner-work/cause-graph/impact/slice-sickness/`: `pool.py`,
+`pool-base.json`, `pool-new.json`, `sickunits.py`, `compare.py`, `compare.txt`). Over the
+32,573 Commander-legal cards on the three boards (limited / Brawl / Commander):
+
+| number | movers | direction |
+|---|---|---|
+| removal, opponents' side | 99 / 98 / 98 | down, but one cell |
+| removal, your side | 58 / 57 / 57 | down |
+| cards | 155 / 157 / 155 | down |
+| bodies | 37 / 37 / 37 | down |
+| mana | 0 / 0 / 0 | |
+
+306 cards move, every one with a use the read newly holds back: combat damage to a player 186,
+becomes blocked 54, an attack trigger on a vigilance creature 15, boast 11, blocks or becomes
+blocked 10, combat damage to a creature 10, attacks or blocks 8, exert 4, a Vehicle's combat
+damage 3, two of these 5. Examples, limited (Commander): Saprazzan Heir 0.8292 to 0.5802 cards;
+Dromar, the Banisher 0.4554 to 0.2556 (2.4150 to 1.5185) creatures; Oros, the Avenger 0.2842 to
+0.1595 (1.1679 to 0.7343); Yennett, Cryptic Sovereign 1.1267 to 0.6449 (1.5747 to 1.0833)
+cards, where the review's what-if (1.426) waited only the held-back reading and Yennett's draw
+is not held back.
+
+**The one cell up:** Mordant Dragon on limited, opponents' side, 0.4162 to 0.4310 (down on Brawl
+and Commander). Its damage is counted once ("an amount counted off the board"), and a one-shot
+that waits is read as a card one mana dearer (`use_turns`' `once(mana_value + wait)`); on
+limited's measured arrival a 7-drop is cast in more games than a 6-drop (`cast_by` 0.6149
+against 0.5937). The same proxy the {T} one-shots already took; left as it is (backlog).
+
+**Rows.** The removal row loses 8 cards on limited (Ashmouth Hound, Evil Eye of Urborg, Laccolith
+Warrior, Ornery Goblin, Shockmaw Dragon, Skewer Slinger, Swathcutter Giant, Sylvan Basilisk), 6
+on Brawl (Acolyte of the Inferno, Electryte, Knight of the Mists, Laccolith Grunt, Laccolith
+Titan, Laccolith Warrior) and 9 on Commander (Demon of Loathing, Dripping Dead, Electryte,
+Engulfing Slagwurm, Grotesque Hybrid, Hapatra, Vizier of Poisons, Mephitic Ooze, Phage the
+Untouchable, Spark Mage). The wipe row does not move.
+
+**Lanes and tuner reads** (`lanes.py`, `lanediff.py`, `lane-guard.txt`: the 306 movers and 2,000
+seeded with seed 11). Production `extract_signals` and the three labels differ on 0 cards. The
+only link fact that changes is `sick` (143 leave links on 130 cards, 160 draw links, 37 body
+links; no mana link); `BodyLink` gains `combat`. The tuner's reads of the removal number move
+on movers only: `roles.removals_a_game` 265 card-board cells, `labels.creature_removals` 295,
+`removes_for_a_row` 23, `issues._own_deaths_made` 160, `issues._sacrifices_made` 21.
+
+**Tests.** `test_links_summoning_sickness.py`: Dromar, Oros, Yennett, Shadowmage Infiltrator,
+Engulfing Slagwurm and Tuskeri Firewalker move, worked by hand; Glorybringer (haste), Trailblazer's
+Torch (an Equipment) and Dark Confidant (an upkeep trigger) do not. Saprazzan Heir's test in
+`test_links_count_once_ceiling.py` now pins the wait. With the old read in place, 26 of them fail
+(`tests-oldread.txt`).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

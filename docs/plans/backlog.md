@@ -212,16 +212,24 @@ phase-rs issue.
   today), Grist, the Hunger Tide's [−2], Way of the Deathbringer's granted [−2]. Caesar, Legion's
   Emperor (slice 2b's down-mover) is read since the fix round: an untyped controller of a
   sacrifice the controller performs is theirs (CR 701.21a), 0.768 / 1.087 / 1.029 cards.
-  (f) *The removal and card-draw numbers do not wait out summoning sickness for a creature's own
-  attacking-combat triggers* (becomes blocked, combat damage to a player) and skip the wait for a
-  vigilance creature's attack trigger (vigilance stops the tap, CR 702.20b, not the sickness,
-  CR 302.6), where the mana number waits (`mana_impact._waits`, `_ATTACKING_EVENTS`, against
-  `deaths.summoning_sick`'s `_attacks_and_taps`). The ceiling makes that reading the operative
-  number for 80 of its movers, which read 15 to 45% high (Saprazzan Heir 0.829 to 0.580 cards on
-  limited, Dromar, the Banisher 2.415 to 1.518 and Oros, the Avenger 1.168 to 0.734 on Commander,
-  Yennett, Cryptic Sovereign 1.575 to 1.426; `review-slice-2c/probe3-summary.txt`, B; Electryte
-  would leave the Brawl and Commander removal rows). One sickness read for all three numbers is
-  the next slice's. (g) *The mana number multiplies a trigger's own rate by "half the arriving
+  (f) *What the one summoning-sickness read left* (2026-12-03, ADR-0070's amendment "one
+  summoning-sickness read"; `~/mtg/tuner-work/cause-graph/impact/slice-sickness/`). The removal
+  and card-draw numbers and `bodies` read `deaths.summoning_sick` through `impact.sick_wait`; the
+  mana number still keeps its own (`mana_impact._waits`, `_ATTACKING_EVENTS`): read through the
+  one read it would move on 44 cards (`mana-unified-would-move.txt`), up on 29 (a {T} ability a
+  creature card grants to other permanents, which the mana number waits for: Gemhide Sliver,
+  Goldspan Dragon's Treasures; a static's ability on the card itself whose link carries no unit
+  facts: Orochi Merge-Keeper 5.197 to 6.939, Mul Daya Channelers, Honored Hierarch; Ozai, the
+  Phoenix King's firebending with haste 1.927 to 2.924) and down on 14 (a creature's {T} that
+  makes a mana token: Black Market Tycoon 2.771 to 1.939, Glittermonger, Kibo, Svella; a
+  Vehicle's own combat trigger: Aerial Surveyor 2.115 to 1.601, Careening Mine Cart, The
+  Belligerent), Rok-Tahk mixed: the owner's ruling, then delete the duplicate. A one-shot that
+  waits is read as a card one mana dearer (`use_turns`' `once(mana_value + wait)`), not its own
+  arrival a turn later: on limited a 7-drop is cast in more games than a 6-drop, so Mordant
+  Dragon's once-counted damage reads 0.4162 to 0.4310 (the one cell up). Left as before: "enters
+  or attacks" (its enters half needs no attack; the trigger takes the stated event rate, which
+  the rules do not split); a granted {T} on an Aura's or Equipment's creature
+  (`deaths._granted_use`). (g) *The mana number multiplies a trigger's own rate by "half the arriving
   creatures"* on a sacrifice for mana (`mana_impact.uses`, a use rate meant for an activation):
   Fire Lord Ozai's repeat reading is the attack rate times 0.28 a turn, 0.218 on limited, where
   the supply as a cap, min(0.42, 0.28) a turn, would read 0.52 (still below once, 0.73;
@@ -447,7 +455,7 @@ phase-rs issue.
   fixed first; another player's choice between two outcomes; a mode chosen as a card
   enters; token makers and mana reading conditions and exclusive outcomes). The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
-  it*: one summoning-sickness read; who gains (less what the same card takes from a chosen
+  it*: the mana number on the one summoning-sickness read (slice 2c's row (f)); who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
   measurements*, each planned, checked, run and re-derived: the use-rate table for abilities
   costing four or more, then E42 again; conditions by what they ask, with a repeating
@@ -964,8 +972,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Repeatable removal that still counts once, a sacrifice or tap cost naming a type or an
   unpriced shape: Tar Pitcher, Catapult Squad, Ghirapur Aether Grid, Sigil of Sleep, Silumgar,
   Arcbound Condor, Thornbite Staff, Kusari-Gama, Gimli's Reckless Might, Hobgoblin Bandit Lord,
-  Profane Procession, Immard, Dismiss into Dream. Not modelled: summoning sickness (the cast
-  turn counts as a use); Commander's and Brawl's other-permanent survival (limited's, stated:
+  Profane Procession, Immard, Dismiss into Dream. Not modelled: Commander's and Brawl's other-permanent survival (limited's, stated:
   the engine dumps carry no arrivals for them; their creature rate is measured, E20); Wall of Nets, a defender, takes the rate of a
   creature that blocks or is blocked where it only blocks (the link does not say the card has
   defender); the engine's creature leave rate is a range (0.21 to 0.29 in Commander), since the

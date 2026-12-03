@@ -57,8 +57,11 @@ class BodyLink:
     #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
     #: dying or leaving, at the measured rate.
     rate_event: str = ""
-    #: Whether a use waits out summoning sickness (``deaths.summoning_sick``).
+    #: Whether a use waits out summoning sickness (``deaths.summoning_sick``),
+    #: and the event of the card's own combat its trigger waits for
+    #: (``deaths.event_facts``): read together by ``impact.sick_wait``.
     sick: bool = False
+    combat: str = ""
     #: Which measured use rate an activated ability takes
     #: (``deaths.ability_use_kind``).
     use_kind: str = ""
@@ -112,6 +115,7 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         landfall=bool(event.get("landfall", False)),
                         rate_event=str(event.get("rate_event", "")),
                         sick=bool(event.get("sick", False)),
+                        combat=str(event.get("combat", "")),
                         use_kind=str(event.get("use_kind", "")),
                         graveyard=bool(event.get("graveyard", False)),
                     )

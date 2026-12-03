@@ -1675,7 +1675,7 @@ class Board:
             total += share * (mean - kept + short)
         return max(0.0, total)
 
-    def combat_rate(self, event: str) -> float:
+    def combat_rate(self, event: str, *, attacking: bool = True) -> float:
         """How often per round the card's own combat sets off a trigger
         (``deaths.COMBAT_EVENTS``), from the measured combat shares (E20): it
         attacks on :attr:`attack_rate` of your turns, an attacker is blocked
@@ -1687,8 +1687,11 @@ class Board:
         board (Dan's decision, 2026-11-30: the engine's measure its pilot).
         Being exerted as it attacks keeps it
         from untapping in your next untap step (CR 701.43a), so at most every
-        other attack."""
-        attack, blocked, blocks = self.attack_rate, self.blocked, self.blocks
+        other attack. With ``attacking`` ``False``, the round a creature that
+        can't attack yet has (CR 302.6): only its block's share, since a
+        blocker asks no time under its controller's control (CR 509.1a)."""
+        attack = self.attack_rate if attacking else 0.0
+        blocked, blocks = self.blocked, self.blocks
         return {
             "becomes_blocked": attack * blocked,
             "blocks": blocks,
@@ -2887,6 +2890,25 @@ def arrival_profiles(
     return tuple(out)
 
 
+def _arrival_weighted(
+    mana_value: float,
+    board: Board,
+    stays: Stays,
+    wait: int,
+    first: float,
+    later: float = 1.0,
+) -> tuple[tuple[int, float], ...]:
+    """:func:`turn_weights` with the turn each copy arrives weighed at
+    ``first`` and its later turns at ``later`` (:func:`use_turns`'
+    ``arrival_rate`` and ``arrival_share``)."""
+    merged: dict[int, float] = {}
+    for cast, weighed in arrival_profiles(mana_value, board, stays, wait):
+        for turn, weight in weighed:
+            each = first if turn == cast else later
+            merged[turn] = merged.get(turn, 0.0) + weight * each
+    return tuple(sorted(merged.items()))
+
+
 def supply_over(
     board: Board,
     kind: str,
@@ -2938,6 +2960,34 @@ def own_turn_step(link: _Stepped) -> str:
     return link.step if link.turns == "" else ""
 
 
+class _Sick(Protocol):
+    """A link's summoning-sickness facts (``deaths.summoning_sick``,
+    ``deaths.event_facts``): a removal, card-draw or body link."""
+
+    @property
+    def sick(self) -> bool: ...
+    @property
+    def combat(self) -> str: ...
+
+
+def sick_wait(link: _Sick, board: Board) -> tuple[int, float | None]:
+    """How a use waits out summoning sickness (``deaths.summoning_sick``, the
+    one read): ``(wait, arrival_share)`` for :func:`use_turns`. A use that
+    waits goes off from the turn after the card arrives (``wait`` 1), except
+    one of an event its block sets off as well as its attack (it attacks or
+    blocks, it blocks or becomes blocked, it deals combat damage to a
+    creature), which on the round it arrives goes off at its block's share
+    of the round's rate (:meth:`Board.combat_rate`'s ``attacking``): only
+    its attack waits (CR 302.6). ``(0, None)`` for a use that does not wait."""
+    if not link.sick:
+        return 0, None
+    if link.combat:
+        blocking = board.combat_rate(link.combat, attacking=False)
+        if blocking > 0:
+            return 0, blocking / board.combat_rate(link.combat)
+    return 1, None
+
+
 def use_turns(
     delivery: str,
     mana_value: float,
@@ -2958,6 +3008,7 @@ def use_turns(
     event: str = "",
     use_kind: str = "",
     arrival_rate: float | None = None,
+    arrival_share: float | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3001,7 +3052,10 @@ def use_turns(
     ``arrival_rate``, a trigger given its ``rate`` goes off at that rate on
     the turn each copy arrives and at ``rate`` on its later turns (the card-
     draw number's cast triggers: two measured rates, the owner's ruling 11 of
-    2026-12-02)."""
+    2026-12-02). With ``arrival_share``, a repeatable use goes off on the
+    turn each copy arrives at that share of its rate (:func:`sick_wait`: a
+    trigger its block sets off as well as its attack, of a creature that
+    can't attack yet)."""
 
     cls = arrival_class(stays)
 
@@ -3067,13 +3121,12 @@ def use_turns(
         return tuple(sorted(used.items()))
     if arrival_rate is not None and rate is not None:
         # the turn each copy arrives at its own rate, the later turns at ``rate``
-        arrived: dict[int, float] = {}
-        for cast, weighed in arrival_profiles(start, board, stays, wait + passed):
-            for turn, weight in weighed:
-                each = arrival_rate if turn == cast else rate
-                arrived[turn] = arrived.get(turn, 0.0) + weight * each
-        return tuple(sorted(arrived.items()))
-    weights = turn_weights(start, board, stays, wait + passed)
+        return _arrival_weighted(start, board, stays, wait + passed, arrival_rate, rate)
+    weights = (
+        turn_weights(start, board, stays, wait + passed)
+        if arrival_share is None
+        else _arrival_weighted(start, board, stays, wait + passed, arrival_share)
+    )
     left = sum(weight for _turn, weight in weights)
     factor = 1.0
     if attacked:
@@ -3122,6 +3175,7 @@ def times(
     landfall: bool = False,
     event: str = "",
     wait: int = 0,
+    arrival_share: float | None = None,
     use_kind: str = "",
 ) -> float:
     """How many times an ability goes off in a game (:func:`use_turns`,
@@ -3144,6 +3198,7 @@ def times(
             landfall=landfall,
             event=event,
             wait=wait,
+            arrival_share=arrival_share,
             use_kind=use_kind,
         )
     )
@@ -3375,6 +3430,7 @@ def uses_by_turn(
         if reached <= 0:
             return (0.0, ())
         return (reached, ((turn, reached),))
+    wait, arrival_share = sick_wait(link, board)
     profile = use_turns(
         link.via or link.delivery,
         start,
@@ -3390,7 +3446,8 @@ def uses_by_turn(
         step="" if link.via else own_turn_step(link),
         landfall=link.landfall,
         event="" if link.via else link.rate_event,
-        wait=int(link.sick),
+        wait=wait,
+        arrival_share=arrival_share,
         use_kind="" if link.via else link.use_kind,
     )
     if link.back_face and link.chapter and profile:
@@ -3622,6 +3679,7 @@ def bodies(card: dict, board: Board) -> float:
     def made(body: BodyLink) -> float:
         if on_its_leaving(body, stays):
             return sum(share for _turn, share in leave_turns(mana_value, board, stays))
+        wait, arrival_share = sick_wait(body, board)
         return times(
             body.delivery,
             mana_value,
@@ -3636,7 +3694,8 @@ def bodies(card: dict, board: Board) -> float:
             step=own_turn_step(body),
             landfall=body.landfall,
             event=body.rate_event,
-            wait=int(body.sick),
+            wait=wait,
+            arrival_share=arrival_share,
             use_kind=body.use_kind,
         )
 

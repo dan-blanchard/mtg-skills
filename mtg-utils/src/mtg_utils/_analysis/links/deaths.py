@@ -4971,12 +4971,7 @@ def _is_loyalty(unit: AbilityUnit) -> bool:
 def _attacks_and_taps(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a trigger waits for the card itself to attack, which taps it
     (CR 508.1f) unless it has vigilance (CR 702.20b)."""
-    return (
-        unit.origin == "trigger"
-        and unit.trigger_event == "attacks"
-        and tag_of(_watched(unit)) == "SelfRef"
-        and "Vigilance" not in tree.card_keywords
-    )
+    return _own_attack_trigger(unit) and "Vigilance" not in tree.card_keywords
 
 
 def _grants_a_tap(unit: AbilityUnit) -> bool:
@@ -5032,27 +5027,71 @@ def has_haste(tree: ConceptTree) -> bool:
 
 
 def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
-    """Whether a use of ``unit`` waits out summoning sickness: an activated
+    """Whether a use of ``unit`` waits out summoning sickness (CR 302.6: "A
+    creature's activated ability with the tap symbol or the untap symbol in
+    its activation cost can't be activated unless the creature has been
+    under its controller's control continuously since their most recent turn
+    began. A creature can't attack unless it has been under its controller's
+    control continuously since their most recent turn began."): an activated
     ability of a creature card with {T} or {Q} in its cost (CR 107.6), its own
-    or one a static of its own gives it, or a trigger on its own attack, a
-    crewed Vehicle's included (CR 302.6: such an
-    ability "can't be activated unless the creature has been under its
-    controller's control continuously since their most recent turn began",
-    and such a creature can't attack), unless the card has haste (CR 702.10b,
-    702.10c). A noncreature permanent's {T} ability does not wait. The one
-    read both numbers take (``impact.use_turns``' ``wait``)."""
-    if has_haste(tree):
+    or one a static of its own gives it, and every use that needs the card's
+    own attack (:func:`needs_its_attack`), unless the card has haste (CR
+    702.10b, 702.10c). Vigilance lifts no wait: it only keeps attacking from
+    tapping the creature (CR 702.20b). A noncreature permanent's {T} ability
+    does not wait, nor does an Aura's or Equipment's trigger on the attack of
+    the creature it is attached to (that creature need not have arrived with
+    the card). The one read the removal and card-draw numbers and ``bodies``
+    take (``impact.sick_wait``); the mana number still keeps its own
+    (``mana_impact._waits``, which answers otherwise on some links: the
+    backlog)."""
+    creature = tree.is_type("Creature")
+    if has_haste(tree) or not (creature or "Vehicle" in tree.card_subtypes):
         return False
-    if not tree.is_type("Creature"):
+    if needs_its_attack(tree, unit):
         # a Vehicle crewed becomes an artifact creature (CR 301.7, 702.122a),
-        # so a trigger on its own attack waits too; its {T} abilities are
-        # read as a noncreature's
-        return "Vehicle" in tree.card_subtypes and _attacks_and_taps(tree, unit)
+        # so a use that needs its own attack waits too
+        return True
+    if not creature:
+        # a Vehicle's {T} abilities are read as a noncreature's
+        return False
     activated = unit.origin == "ability" and unit.kind == "Activated"
+    return (activated and (_taps_itself(unit) or _untaps_itself(unit))) or (
+        _grants_itself_a_tap(unit)
+    )
+
+
+def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a use of ``unit`` can come from the card's own attack and from
+    nothing but its attack or its block: a trigger on its own attack
+    ("Whenever this creature attacks"), on an event of its own combat other
+    than its block (:data:`COMBAT_EVENTS`: it becomes blocked, it is exerted,
+    it deals combat damage to a player; and, set off by its block as well, it
+    attacks or blocks, it blocks or becomes blocked, it deals combat damage
+    to a creature: ``impact.Board.combat_rate``'s ``attacking`` keeps their
+    block's share on the turn it arrives, CR 509.1a asking no time under its
+    controller's control of a blocker), or an ability it can activate only in
+    a turn it attacked or while it is attacking (boast, CR 702.142a:
+    "Activate only if this creature attacked this turn";
+    ``AbilityCost.attacked``). Not a trigger on the attack of the creature an
+    Aura or Equipment is attached to, nor on any other creature's or
+    player's attack."""
+    if unit.origin == "ability" and unit.kind == "Activated":
+        return ability_cost(tree, unit).attacked
+    if unit.trigger_event == "attacks":
+        return _own_attack_trigger(unit)
+    # an Aura's or Equipment's creature (``AttachedTo``) is not the card
+    if unit.origin != "trigger" or tag_of(_watched(unit)) not in (None, "SelfRef"):
+        return False
+    return _combat_event(tree, unit) not in ("", "blocks")
+
+
+def _own_attack_trigger(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for the card itself to attack ("Whenever this
+    creature attacks")."""
     return (
-        (activated and (_taps_itself(unit) or _untaps_itself(unit)))
-        or _grants_itself_a_tap(unit)
-        or _attacks_and_taps(tree, unit)
+        unit.origin == "trigger"
+        and unit.trigger_event == "attacks"
+        and tag_of(_watched(unit)) == "SelfRef"
     )
 
 
