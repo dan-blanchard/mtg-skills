@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
+    COUNTED_READ,
     OPPONENT_WRAPPER_ACTORS,
     SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
@@ -56,6 +57,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     activation_restriction_conditions,
     drawing_players,
+    effect_cast_elsewhere,
     effect_condition_owned,
     effect_conditional,
     effect_owner_player_scope,
@@ -616,6 +618,10 @@ class ManaLink:
     #: a fact, read for no value (every condition reads the one
     #: ``Board.conditional``).
     own_condition: bool = False
+    #: Whether a condition gating it asks for a cast from another zone than
+    #: the hand (``reads.effect_cast_elsewhere``: a flashback cast), which
+    #: the cast the number counts never is: the number reads none of it.
+    cast_elsewhere: bool = False
     #: For a ``land`` (and a Lander): the zone the land comes from (``Library``,
     #: ``Hand``, ``Graveyard``, ``Exile``; ``""`` unknown).
     from_zone: str = ""
@@ -908,10 +914,11 @@ def _mana_link(
         lasts=_lasts(node),
         colors=_colors(node),
         verb="Mana",
-        conditional=effect_conditional(root, node, as_written=True)
+        conditional=effect_conditional(root, node, **COUNTED_READ)
         or (way.ability is not None and _gated(way.ability)),
-        own_condition=effect_condition_owned(root, node, as_written=True)
+        own_condition=effect_condition_owned(root, node, **COUNTED_READ)
         and not (way.ability is not None and _gated(way.ability)),
+        cast_elsewhere=effect_cast_elsewhere(root, node),
         land_source=tree.is_type("Land"),
         creature=tree.is_type("Creature"),
         counts=_produced_counts(getattr(node, "produced", None)),
@@ -1275,8 +1282,9 @@ def _token_links(
             lasts="" if lander else "step",
             colors=colors,
             verb=name or "Token",
-            conditional=effect_conditional(root, token, as_written=True),
-            own_condition=effect_condition_owned(root, token, as_written=True),
+            conditional=effect_conditional(root, token, **COUNTED_READ),
+            own_condition=effect_condition_owned(root, token, **COUNTED_READ),
+            cast_elsewhere=effect_cast_elsewhere(root, token),
             from_zone="Library" if lander else "",
             tapped=getattr(token, "tapped", False) is True,
             basic=lander,
@@ -1357,6 +1365,7 @@ def _land_link(
     verb: str,
     conditional: bool,
     own_condition: bool = False,
+    cast_elsewhere: bool = False,
     from_zone: str,
     tapped: bool,
     basic: bool,
@@ -1387,6 +1396,7 @@ def _land_link(
         verb=verb,
         conditional=conditional,
         own_condition=conditional and own_condition,
+        cast_elsewhere=cast_elsewhere,
         from_zone=from_zone,
         tapped=tapped,
         basic=basic,
@@ -1435,8 +1445,9 @@ def _land_put(
         amount=amount,
         counted=amount is None,
         verb=tag or "",
-        conditional=effect_conditional(root, node, as_written=True),
-        own_condition=effect_condition_owned(root, node, as_written=True),
+        conditional=effect_conditional(root, node, **COUNTED_READ),
+        own_condition=effect_condition_owned(root, node, **COUNTED_READ),
+        cast_elsewhere=effect_cast_elsewhere(root, node),
         from_zone=origin if isinstance(origin, str) else "",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1465,8 +1476,9 @@ def _revealed_land(
         amount=amount if isinstance(amount, int) else None,
         counted=not isinstance(amount, int),
         verb="RevealUntil",
-        conditional=effect_conditional(root, node, as_written=True),
-        own_condition=effect_condition_owned(root, node, as_written=True),
+        conditional=effect_conditional(root, node, **COUNTED_READ),
+        own_condition=effect_condition_owned(root, node, **COUNTED_READ),
+        cast_elsewhere=effect_cast_elsewhere(root, node),
         from_zone="Library",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1515,9 +1527,10 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | 
         counted=search.counted,
         verb="SearchLibrary",
         conditional=node is not None
-        and effect_conditional(unit.node, node, as_written=True),
+        and effect_conditional(unit.node, node, **COUNTED_READ),
         own_condition=node is not None
-        and effect_condition_owned(unit.node, node, as_written=True),
+        and effect_condition_owned(unit.node, node, **COUNTED_READ),
+        cast_elsewhere=node is not None and effect_cast_elsewhere(unit.node, node),
         from_zone="Library",
         tapped=search.enters_tapped,
         basic=search.colors != "any",
@@ -1559,8 +1572,9 @@ def _others_search_link(
             amount=None if counted else search_count(node),
             counted=counted,
             verb="SearchLibrary",
-            conditional=effect_conditional(unit.node, node, as_written=True),
-            own_condition=effect_condition_owned(unit.node, node, as_written=True),
+            conditional=effect_conditional(unit.node, node, **COUNTED_READ),
+            own_condition=effect_condition_owned(unit.node, node, **COUNTED_READ),
+            cast_elsewhere=effect_cast_elsewhere(unit.node, node),
             from_zone="Library",
             tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
             basic=colors != "any",

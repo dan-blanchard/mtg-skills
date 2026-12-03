@@ -22,6 +22,8 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    printed_value,
+    stays_as,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -292,3 +294,84 @@ def test_the_removal_reflexive_reads_as_before(board):
     at_one = {"limited": 0.6077, "brawl": 0.6552, "commander": 0.7230}[board.name]
     assert _theirs(card, _at_one(board)) == pytest.approx(at_one, rel=WITHIN)
     assert _theirs(card, board) == pytest.approx(COND * at_one, rel=WITHIN)
+
+
+# ── 3. a condition on where the spell was cast from ───────────────────────────
+# The numbers count a cast from the hand (CR 601.2: a spell is cast from "where
+# it is (usually the hand)"), so "if you cast it from your hand" holds on every
+# counted cast and "if this spell was cast from a graveyard" (a flashback cast,
+# CR 702.34a) on none: that arm is 0, the other whole. The flashback cast
+# itself is not read.
+
+
+def _cast(card: dict, board) -> float:
+    """The share of seen copies of ``card`` cast, by its own class."""
+    return cast_by(printed_value(card), board, stays_as(card))
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_if_you_cast_it_from_your_hand_holds(board):
+    """Coal Stoker ({3}{R}): "When this creature enters, if you cast it from
+    your hand, add {R}{R}{R}." Every counted cast is from the hand: three
+    mana once, whole: 3 x 0.7885 = 2.3656 (it read 0.70 of it, 1.6559)."""
+    card = test_card("Coal Stoker")
+    hand = 3 * cast_by(4, board, "creature")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_graveyard_cast_arm_is_none_and_the_other_whole(board):
+    """Plunder the Trollshaws ({1}{U}): "Draw a card. If this spell was cast
+    from a graveyard, draw two cards instead." On the cast from the hand the
+    one card, whole: 0.95 x 0.7823 = 0.7431 (it read 0.70 x 2 + 0.30 x 1 of
+    the cards, 1.2634)."""
+    card = test_card("Plunder the Trollshaws")
+    hand = DELIVERED * _cast(card, board)
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_tutor_whose_graveyard_arm_puts_onto_the_battlefield(board):
+    """From Father to Son ({1}{W}): "Search your library for a Vehicle card,
+    reveal it, and put it into your hand. If this spell was cast from a
+    graveyard, put that card onto the battlefield instead." The tutor to the
+    hand is the arm the cast from the hand takes, whole: 0.95 x 0.7823 =
+    0.7431 (it read the rest of the value, 0.30 of it: 0.2230)."""
+    card = test_card("From Father to Son")
+    hand = DELIVERED * _cast(card, board)
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_draw_only_on_a_graveyard_cast_is_none(board):
+    """Ruthless Negotiation ({B}): "Target opponent exiles a card from their
+    hand. If this spell was cast from a graveyard, draw a card." No card on
+    the cast from the hand: 0 (it read 0.95 x 0.70 x 0.7808 = 0.5192)."""
+    card = test_card("Ruthless Negotiation")
+    (link,) = draw_links(card)
+    assert link.cast_elsewhere
+    assert cards_gained(card, board) == 0.0
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_clue_maker_investigates_once_on_a_cast_from_the_hand(board):
+    """Secrets of the Key ({U}): "Investigate. If this spell was cast from a
+    graveyard, investigate twice instead." One Clue, whole: cracked 0.6983 of
+    the time for a card, 0.95 x 0.6983 x 0.7808 = 0.5180 (it read 0.8805)."""
+    card = test_card("Secrets of the Key")
+    cracked = inputs()["token_cracked"]["value"]
+    clue = inputs()["crack"]["clue"]["value"]
+    hand = DELIVERED * cracked * clue * _cast(card, board)
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_kicked_draw_is_still_a_condition(board):
+    """Into the Roil ({1}{U}, kicker {1}{U}): "Return target nonland
+    permanent to its owner's hand. If this spell was kicked, draw a card."
+    Kicked or not is the caster's choice on the cast from the hand (CR
+    702.33a), no cast zone: the one value as before, 0.95 x 0.70 x 0.7823 =
+    0.5202."""
+    card = test_card("Into the Roil")
+    hand = DELIVERED * COND * _cast(card, board)
+    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)

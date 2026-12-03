@@ -363,11 +363,22 @@ def _off_the_top(link: DrawLink) -> bool:
 
 def _taken(link: DrawLink) -> Branch | None:
     """The innermost "instead" or "otherwise" whose arm its condition gives
-    (``taken``) the link sits in, else ``None``."""
+    (``taken``) the link sits in, its condition one the cast counted does not
+    decide (:func:`_arm_value`), else ``None``."""
     for branch in reversed(link.branch):
         if branch.kind in _CONDITIONED and branch.arm == "taken":
-            return branch
+            return branch if branch.cast is None else None
     return None
+
+
+def _arm_value(branch: Branch, note: Note = None) -> float:
+    """The chance of the arm an "instead" or "otherwise" condition gives: the
+    one condition value (:func:`_condition`), or where the condition is on
+    the zone the card was cast from (``Branch.cast``) the cast the number
+    counts, from the hand, which meets it always or never (1 or 0)."""
+    if branch.cast is None:
+        return _condition(note)
+    return 1.0 if branch.cast else 0.0
 
 
 #: The exclusive outcomes a condition picks between (``draws.Branch.kind``).
@@ -414,9 +425,13 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     weighed by the rest, :func:`_outcomes`, the owner's ruling R13 of
     2026-12-02). An optional link ("you may") reads as an unconditional one
     (the owner's rulings of 2026-12-02, the amendment "one value for every
-    condition")."""
+    condition"). A link gated on a cast from another zone than the hand
+    (``DrawLink.cast_elsewhere``: a flashback cast) delivers nothing on the
+    cast counted, a cast from the hand."""
     _note(note, "delivered_share")
     share = float(_figure("delivered_share", "value"))
+    if link.cast_elsewhere:
+        return 0.0
     if _taken(link) is not None or link.conditional or link.opponent_decides:
         share *= _condition(note)
     return share
@@ -605,7 +620,7 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`."""
     for branch in link.branch:
         if branch.kind in _CONDITIONED and branch.arm != "taken":
-            if _weighed(link, branch):
+            if _weighed(link, branch) and branch.cast is None:
                 _note(note, "condition")
         elif (
             branch.kind not in _CONDITIONED
@@ -690,7 +705,7 @@ def _outcomes(arms: dict[str, list[tuple[float, DrawLink]]], depth: int) -> floa
         rest = arms.get("rest", [])
         if head.kind == "if_not" and any(_found_dig(link) for _got, link in rest):
             return _expected(rest, depth + 1)
-        value = _condition(None)
+        value = _arm_value(head)
         weighed = [pair for pair in rest if _weighed(pair[1], head)]
         kept = [pair for pair in rest if not _weighed(pair[1], head)]
         return (

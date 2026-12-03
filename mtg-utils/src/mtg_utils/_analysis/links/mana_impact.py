@@ -601,7 +601,8 @@ def link_mana(
     a game: each use (:func:`uses`) at what it is worth from its turn on,
     times the one condition value ``Board.conditional`` where a stated
     condition gates it, whoever's it is (as a removal link's ``_chance``),
-    less the lands the card's own text takes
+    none where it waits on a cast from another zone than the hand
+    (``ManaLink.cast_elsewhere``), less the lands the card's own text takes
     (:func:`land_losses`). None where the mana is another player's.
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
@@ -622,6 +623,10 @@ def link_mana(
     chance = board.second_copy() if link.needs_copy else 1.0
     if link.conditional:
         chance *= board.conditional
+    if link.cast_elsewhere:
+        # gated on a cast from another zone than the hand, which the cast
+        # counted never is
+        return 0.0
     return chance * sum(count * worth(turn) for turn, count in profile)
 
 

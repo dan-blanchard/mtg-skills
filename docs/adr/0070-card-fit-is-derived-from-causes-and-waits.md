@@ -2774,6 +2774,37 @@ or `bodies`; no row crossing, no top-40 change. Selfcraft Mechan's draw moved wi
 choice reads as no condition in the removal and mana numbers and as a condition in the
 card-draw number (no ruling covers it; in the backlog).
 
+**A condition on where the spell was cast from** (D3; the backlog's (k)). A spell is cast from
+"where it is (usually the hand)" (CR 601.2), and the numbers count that cast (`impact.cast_by`).
+So a condition on the zone the card was cast from is settled by it: the shared
+`reads.cast_zone_holds` reads "if you cast it" and "if you cast it from your hand" (phase's
+`WasCast` with no zone or the hand, `CastFromZone` Hand: the Myojin cycle) as met on every
+counted cast, and a cast from another zone ("If this spell was cast from a graveyard", a
+flashback cast, CR 702.34a; exile; a library) as met on none, through a "not", an "instead",
+an "and" or an "or", and only where the condition asks about the card's own cast
+(`reads.casts_its_card`: a spell, or a trigger watching the card; Breathless Knight's "another
+creature … you cast it from a graveyard" keeps reading as a condition). The links ask
+`effect_conditional` for it with `cast_from_hand=True` (`reads.COUNTED_READ`, the reading the
+numbers ask for), so a met condition is none, and read a never-met one through
+`reads.effect_cast_elsewhere` as a link fact, `cast_elsewhere` (`DeathLink`, `DrawLink`,
+`ManaLink`): the removal number's `_chance` and the mana number give it 0, the card-draw
+number's delivered share 0; and an "instead" or "otherwise" on such a condition
+(`ExclusiveArm.cast`, `Branch.cast`) gives its arm 1 or 0 and the other arm the rest, 0 or 1,
+in place of the one value (`draw_impact._arm_value`). The removal number's own exemption,
+`deaths._holds_when_cast`, which took any `WasCast` as met, graveyard casts included, is now
+the shared read's. 96 Commander-legal cards have such a condition on an instruction: 67 met on
+a cast from the hand, 29 never met. 14 move: Coal Stoker's mana 1.656 / 1.771 / 1.855 to 2.366
+/ 2.530 / 2.649 and Iridescent Tiger's, and the card-draw number's "if you cast it" triggers
+(Tiamat 2.045 to 2.921, Marina Vendrell's Grimoire, Weftwalking, Geological Appraiser,
+Retriever Phoenix) whole; Plunder the Trollshaws 1.263 to 0.743, Increasing Ambition 1.089 to
+0.641 and Secrets of the Key 0.881 to 0.518 (one arm), From Father to Son 0.223 to 0.743 (the
+tutor to the hand, now the whole arm), Ruthless Negotiation 0.519 and Nibelheim Aflame 0.472 to
+0 (their draws only on a graveyard cast); Delayed Blast Fireball's removal 1.207 / 3.665 to 0.950
+/ 2.385 on limited and Commander (its 5-damage sweep only when cast from exile). No row crossing;
+Tiamat and Marina Vendrell's Grimoire enter the card-draw top 40. The flashback cast itself (a
+second use of the card from the graveyard) is not read: the numbers count the cast from the
+hand only (in the backlog).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

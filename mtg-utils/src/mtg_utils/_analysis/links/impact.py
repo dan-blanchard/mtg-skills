@@ -2228,7 +2228,11 @@ def _chance(link: DeathLink, board: Board) -> float:
     over the number with the level in). A modal spell takes no share:
     measured per cast over six sets, sixteen modal removal spells removed as
     often as the number says with no mode share at all (1.08 of it;
-    ``impact/constants.txt``)."""
+    ``impact/constants.txt``). A use gated on a cast from another zone than
+    the hand (``DeathLink.cast_elsewhere``: "if this spell was cast from a
+    graveyard") never happens on the cast the number counts: none."""
+    if link.cast_elsewhere:
+        return 0.0
     declined = not link.certain and ROUTES[link.route][1]
     # a delayed sweep sized by a later event's amount ("Whenever that
     # creature is dealt damage this turn, it deals that much damage to each

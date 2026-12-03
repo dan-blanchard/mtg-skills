@@ -368,12 +368,14 @@ phase-rs issue.
   cards (`impact/review-slice-d/offtop.txt`): Augur of Autumn, Fortune Teller's Talent, Ranger
   Class, Summoning Materia, The Lunar Whale ("As long as The Lunar Whale attacked this turn,
   you may play the top card of your library"), The Reality Chip, Verge Rangers. Multiply a
-  conditional off-the-top link by the value. (k) *A condition every counted cast meets reads
-  0.70* (finding 6): Coal Stoker's "When this creature enters, if you cast it from your hand,
-  add {R}{R}{R}" (`CastFromZone` Hand) holds on every cast `cast_by` counts, yet reads 0.70
-  (its mana number x0.814, 2.0344 to 1.6559 on limited); `deaths._holds_when_cast` exempts only
-  `WasCast`. Treat a gate on a cast from the hand as `WasCast` in all three numbers. No
-  whole-pool count yet. (l) *`input_status("condition")` marks returns measured* (finding 7):
+  conditional off-the-top link by the value. (k) *A condition on the zone the card was cast
+  from*: fixed by slice 2b (ADR-0070's amendment "a condition is read where the text puts it",
+  `reads.cast_zone_holds`); left: the flashback cast itself (and a foretold or other cast
+  from exile or a library) is not read, so "if this spell was cast from a graveyard" reads
+  none of its arm, the cast the numbers count being from the hand (Plunder the Trollshaws'
+  two cards, Delayed Blast Fireball's 5 damage from exile); a cast another object made
+  ("Whenever … another creature you control enters, if … you cast it from a graveyard" —
+  Breathless Knight) keeps reading as a condition. (l) *`input_status("condition")` marks returns measured* (finding 7):
   `draw_impact._measured_on` marks the condition measured for any one-shot draw or move to hand
   a cast or the card's enters trigger delivers, graveyard returns included (Deliver Unto Evil),
   though E39 left returns and digs out (their bases failed held-out, `drafts/review-e39.md`).

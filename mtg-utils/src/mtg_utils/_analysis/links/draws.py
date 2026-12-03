@@ -52,11 +52,13 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    COUNTED_READ,
     SEARCH_COUNT_CAP,
     ability_cost,
     cast_trigger_breadth,
     controller_paid_cost_leaves,
     drawing_players,
+    effect_cast_elsewhere,
     effect_child_items,
     effect_condition_owned,
     effect_conditional,
@@ -571,6 +573,10 @@ class Branch(NamedTuple):
     #: How many times the outcome is drawn, the arm it gives resolving each
     #: time: several coin flips at once (``reads.flip_count``), else 1.
     times: int = 1
+    #: For ``instead`` / ``otherwise``: whether a cast from the hand meets its
+    #: condition (``reads.ExclusiveArm.cast``): the cast the number counts
+    #: decides the arm; ``None`` for any other condition.
+    cast: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -682,6 +688,10 @@ class DrawLink:
     conditional: bool = False
     #: Whether every condition is its controller's to meet.
     own_condition: bool = False
+    #: Whether a condition gating it asks for a cast from another zone than
+    #: the hand (``reads.effect_cast_elsewhere``: "if this spell was cast
+    #: from a graveyard"), which the cast the number counts never is.
+    cast_elsewhere: bool = False
     #: Whether the controller may decline it ("you may draw").
     optional: bool = False
     #: Whether another player can stop it: by paying ("unless that player pays
@@ -1007,6 +1017,7 @@ def _steps(root: object) -> list[_Step]:
                     a.share,
                     a.own,
                     a.times,
+                    a.cast,
                 )
                 for a in arms
             )
@@ -1317,9 +1328,10 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
     # a coin flip's outcome whose chance the rules fix is weighed by it (its
     # :class:`Branch`), not read as a condition: its other conditions only
     weighed = any(b.kind == "flip" and b.share is not None for b in step.branch)
-    # a condition read where the text puts it; an "otherwise" is weighed
-    # against its "if" (:class:`Branch`), not read as a condition of its own
-    written = {"as_written": True, "otherwise": False}
+    # a condition read where the text puts it, for the cast counted; an
+    # "otherwise" is weighed against its "if" (:class:`Branch`), not read as
+    # a condition of its own
+    written = {**COUNTED_READ, "otherwise": False}
     conditional = (
         effect_gated(read.root, node, **written)
         if weighed
@@ -1335,6 +1347,7 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
         "conditional": conditional or gated,
         "own_condition": effect_condition_owned(read.root, node, **written)
         and not gated,
+        "cast_elsewhere": effect_cast_elsewhere(read.root, node, otherwise=False),
         "optional": optional,
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,

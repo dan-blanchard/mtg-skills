@@ -3899,6 +3899,10 @@ class ExclusiveArm(NamedTuple):
     #: flip each (:func:`flip_count`: "For each flip you win, draw a card" —
     #: Yusri, Fortune's Flame); 1 for any other group.
     times: int = 1
+    #: For ``instead`` and ``otherwise``: whether a cast from the hand meets
+    #: its condition (:func:`cast_zone_holds`; ``None`` for any other
+    #: condition): the cast the per-card numbers count decides the arm.
+    cast: bool | None = None
 
 
 def _instead_kind(wrapper: object) -> str:
@@ -4052,7 +4056,8 @@ def exclusive_arms(
         cond = getattr(wrapper, "condition", None)
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
-        return ExclusiveArm(wrapper, kind, which, 2, None, own)
+        cast = cast_zone_holds(cond) if casts_its_card(root) else None
+        return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast)
 
     kind = _instead_kind(node)
     cond = getattr(node, "condition", MISSING)
@@ -6983,12 +6988,20 @@ def _scope_condition(wrapper: object) -> object | None:
     return scope if tag_of(scope) == "ControlsCount" else None
 
 
+#: The reading the per-card numbers ask of :func:`effect_conditional`,
+#: :func:`effect_gated` and :func:`effect_condition_owned`: a condition where
+#: the text puts it, for the cast they count (ADR-0070's amendment "a
+#: condition is read where the text puts it").
+COUNTED_READ: dict[str, bool] = {"as_written": True, "cast_from_hand": True}
+
+
 def effect_conditional(
     root: object,
     effect_node: object,
     *,
     as_written: bool = False,
     otherwise: bool = True,
+    cast_from_hand: bool = False,
 ) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
@@ -7010,7 +7023,10 @@ def effect_conditional(
     default is the reading the signal lanes and ``card_classify`` take.
     ``otherwise=False``: an "otherwise" reads no condition of the clause it
     is the other arm of, for a read that weighs the two arms as exclusive
-    outcomes (:func:`exclusive_arms`: the card-draw number)."""
+    outcomes (:func:`exclusive_arms`: the card-draw number).
+    ``cast_from_hand``: read for the cast the per-card numbers count, from
+    its owner's hand: a condition every such cast meets is none
+    (:func:`cast_zone_holds`: "if you cast it from your hand")."""
     # A trigger's own intervening "if" sits on its ``execute`` and holds for
     # every instruction of the ability ("At the beginning of your upkeep, if
     # there are four or more creatures on the battlefield, sacrifice this
@@ -7026,7 +7042,13 @@ def effect_conditional(
     # cost reduction: "This spell costs {1} less … Destroy target creature or
     # planeswalker" — Assassin's Ink; CR 601.2f).
     return bool(
-        _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+        _gating_pairs(
+            root,
+            effect_node,
+            as_written=as_written,
+            otherwise=otherwise,
+            cast_from_hand=cast_from_hand,
+        )
     ) or _a_flip_outcome(root, effect_node)
 
 
@@ -7036,12 +7058,19 @@ def effect_gated(
     *,
     as_written: bool = False,
     otherwise: bool = True,
+    cast_from_hand: bool = False,
 ) -> bool:
     """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
     less a coin flip's outcome: a walk that weighs the flip by its chance,
     :func:`exclusive_arms`, reads the rest of its conditions here)."""
     return bool(
-        _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+        _gating_pairs(
+            root,
+            effect_node,
+            as_written=as_written,
+            otherwise=otherwise,
+            cast_from_hand=cast_from_hand,
+        )
     )
 
 
@@ -7051,15 +7080,35 @@ def _gating_pairs(
     *,
     as_written: bool = False,
     otherwise: bool = True,
+    cast_from_hand: bool = False,
 ) -> list[tuple[object, object]]:
     """The conditions :func:`effect_conditional` reads for ``effect_node`` —
     its owner wrapper's, its ability's and the trigger's ``execute``'s, less a
     first wrapper's check of its own instruction; ``as_written``, the clauses
     :func:`gating_wrappers` finds — each with the instruction whose wrapper
-    states it (``effect_node`` for its own wrapper's, the
-    ability's and the trigger's; a clause's own effect for a condition carried
-    down to ``effect_node``, :func:`gating_wrappers`), the node
-    :func:`condition_owned` reads it for."""
+    states it (``effect_node`` for its own wrapper's, the ability's and the
+    trigger's; a clause's own effect for a condition carried down to
+    ``effect_node``), the node :func:`condition_owned` reads it for.
+    ``cast_from_hand``: less a condition every cast from the hand meets
+    (:func:`cast_zone_holds`)."""
+    return [
+        (subject, cond)
+        for subject, cond, held in _gating_reads(
+            root,
+            effect_node,
+            as_written=as_written,
+            otherwise=otherwise,
+        )
+        if not (cast_from_hand and held is True)
+    ]
+
+
+def _gating_reads(
+    root: object, effect_node: object, *, as_written: bool, otherwise: bool
+) -> list[tuple[object, object, bool | None]]:
+    """:func:`_gating_pairs`' conditions, each with whether a cast from the
+    hand meets it (:func:`cast_zone_holds`; an "otherwise" reached from its
+    "if" meets it where the "if"'s condition fails)."""
     owner = _find_owner_wrapper(root, effect_node)
     head = getattr(root, "execute", None)
     root_condition = getattr(root, "condition", MISSING)
@@ -7073,17 +7122,17 @@ def _gating_pairs(
     )
     holders: list[object] = [owner, root, head]
     carried: set[int] = set()
-    skipped: frozenset[int] = frozenset()
+    flipped: frozenset[int] = frozenset()
     if as_written:
         chain = gating_wrappers(root, effect_node)
         carried = {id(w) for w in chain.wrappers[1:]}
         holders = list(chain.wrappers)
         if head is not None or not chain.crossed:
             holders += [root, head]
-        if not otherwise:
-            skipped = chain.otherwise_of
-    out: list[tuple[object, object]] = []
+        flipped = chain.otherwise_of
+    out: list[tuple[object, object, bool | None]] = []
     seen: set[int] = set()
+    own_cast = casts_its_card(root)
     for node in holders:
         if node is None or id(node) in seen or (node is root and own_check):
             continue
@@ -7093,15 +7142,77 @@ def _gating_pairs(
         if (
             _present(cond)
             and cond is not None
-            and id(node) not in skipped
+            and (otherwise or id(node) not in flipped)
             # "if this card is in your graveyard" on an ability that works
             # only from there: the zone fact, no condition
             and not ((node is root or node is head) and is_zone_fact(root, cond))
         ):
-            out.append((subject, cond))
+            held = cast_zone_holds(cond) if own_cast else None
+            if held is not None and id(node) in flipped:
+                held = not held
+            out.append((subject, cond, held))
         if as_written and (scope := _scope_condition(node)) is not None:
-            out.append((subject, scope))
+            out.append((subject, scope, None))
     return out
+
+
+def effect_cast_elsewhere(
+    root: object, effect_node: object, *, otherwise: bool = True
+) -> bool:
+    """Whether a condition gating ``effect_node`` where the text puts it asks
+    for a cast from another zone than the hand ("If this spell was cast from
+    a graveyard, draw two cards instead" — Plunder the Trollshaws: a
+    flashback cast, CR 702.34a), which the cast the per-card numbers count, a
+    cast from the hand, never is (:func:`cast_zone_holds`). ``otherwise``:
+    :func:`effect_conditional`'s."""
+    return any(
+        held is False
+        for _subject, _cond, held in _gating_reads(
+            root, effect_node, as_written=True, otherwise=otherwise
+        )
+    )
+
+
+def casts_its_card(root: object) -> bool:
+    """Whether a condition on how "it" was cast, under ``root``, asks about
+    the card's own cast: a spell's or an ability's, or a trigger watching the
+    card itself ("When Coal Stoker enters, if you cast it from your hand"),
+    not one watching another object ("Whenever this creature or another
+    creature you control enters, if … you cast it from a graveyard" —
+    Breathless Knight)."""
+    if getattr(root, "execute", None) is None:
+        return True
+    return tag_of(getattr(root, "valid_card", None)) == "SelfRef"
+
+
+def cast_zone_holds(condition: object) -> bool | None:
+    """Whether a condition on the zone the card was cast from holds on a cast
+    from its owner's hand (CR 601.2: a spell is cast from "where it is
+    (usually the hand)"), the cast the per-card numbers count: ``True`` for
+    "if you cast it" and "if you cast it from your hand" (phase's ``WasCast``
+    with no zone or ``Hand`` — Coal Stoker), ``False`` for a cast from
+    another zone ("If this spell was cast from a graveyard" — ``WasCast``
+    ``Graveyard``: From Father to Son's flashback), through a ``Not``, an
+    "instead", an "and" or an "or"; ``None`` for any other condition."""
+    tag = tag_of(condition)
+    if tag in ("WasCast", "CastFromZone"):
+        zone = getattr(condition, "zone", MISSING)
+        return not _present(zone) or zone is None or zone == "Hand"
+    if tag == "ConditionInstead":
+        return cast_zone_holds(getattr(condition, "inner", None))
+    if tag == "Not":
+        inner = cast_zone_holds(getattr(condition, "condition", None))
+        return None if inner is None else not inner
+    if tag in ("And", "Or"):
+        parts = [cast_zone_holds(p) for p in list_field(condition, "conditions")]
+        if not parts:
+            return None
+        decisive = tag == "Or"  # an "or" holds by one part, an "and" fails by one
+        if decisive in parts:
+            return decisive
+        if all(part is (not decisive) for part in parts):
+            return not decisive
+    return None
 
 
 def _a_flip_outcome(root: object, effect_node: object) -> bool:
@@ -7288,12 +7399,20 @@ def effect_condition_owned(
     *,
     as_written: bool = False,
     otherwise: bool = True,
+    cast_from_hand: bool = False,
 ) -> bool:
     """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
     every condition gating it is its controller's own to meet
     (:func:`condition_owned`); a coin flip's outcome is not (CR 705.2).
-    ``as_written`` and ``otherwise``: :func:`effect_conditional`'s."""
-    pairs = _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+    ``as_written``, ``otherwise`` and ``cast_from_hand``:
+    :func:`effect_conditional`'s."""
+    pairs = _gating_pairs(
+        root,
+        effect_node,
+        as_written=as_written,
+        otherwise=otherwise,
+        cast_from_hand=cast_from_hand,
+    )
     if not pairs or _a_flip_outcome(root, effect_node):
         return False
     return all(condition_owned(root, subject, c) for subject, c in pairs)
