@@ -2891,26 +2891,28 @@ def arrival_profiles(
 
 
 def once_after(
-    mana_value: float, board: Board, stays: Stays, later: int
+    mana_value: float, board: Board, stays: Stays, later: int, ready: int = 0
 ) -> tuple[tuple[int, float], ...]:
     """A one-shot use ``later`` of your turns after each copy of a card of
     ``mana_value`` arrives (:func:`use_turns`: one held back, as by summoning
-    sickness): the first weight :func:`turn_weights` gives that copy with
-    ``wait``, its arrival share times the share of games that reach that turn
-    and, where ``stays`` says what the card is, the share of such copies
-    still out by then (:func:`_still_out`). Never above the use with no wait
-    (the board's reach does not grow by turn)."""
+    sickness), and not before own turn ``ready`` (the first turn the mana the
+    ability asks is there): for each copy, its arrival share times the share
+    of games that reach the turn of use and, where ``stays`` says what the
+    card is, the share of such copies still out by then (:func:`_still_out`);
+    with no ``ready``, the first weight :func:`turn_weights` gives that copy
+    with ``wait``. Never above the use with no wait (the board's reach does
+    not grow by turn, and a stay is a share)."""
     out: dict[int, float] = {}
     for cast, share in board.arrival.turns(
         mana_value, board.reaches, arrival_class(stays)
     ):
-        turn = cast + later
+        turn = max(cast + later, ready)
         if turn >= len(board.reaches):
             continue
         weight = (
             share
             * board.reaches[turn]
-            * _still_out(board, stays, later, cast, mana_value)
+            * _still_out(board, stays, turn - cast, cast, mana_value)
         )
         if weight:
             out[turn] = out.get(turn, 0.0) + weight
@@ -3116,13 +3118,16 @@ def use_turns(
     # was played first, to pay for the card, so that landfall has passed
     passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
     if not repeatable:
-        if wait > 0 and asked < mana_value + wait:
+        if wait > 0:
             # a one-shot held back ``wait`` turns (summoning sickness, CR
             # 302.6: a {T} ability, a trigger on the card's own attack; the
-            # mana number's activation of a card that enters tapped) goes off
-            # as a repeatable one first can: that many turns after each copy
-            # arrives, not as a card that much dearer
-            return once_after(mana_value, board, stays, wait + passed)
+            # mana number's activation of a card that enters tapped or asks
+            # mana) goes off as a repeatable one first can: that many turns
+            # after each copy arrives, and not before the ability's own mana
+            # is there, in the games that reach that turn and while the copy
+            # is still out; not as a card that much dearer
+            ready = board.arrival.first(asked) if asked > mana_value else 0
+            return once_after(mana_value, board, stays, wait + passed, ready)
         return once(max(mana_value, asked) + passed)
     if use_kind and delivery in ("activated", "granted:activated"):
         # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each

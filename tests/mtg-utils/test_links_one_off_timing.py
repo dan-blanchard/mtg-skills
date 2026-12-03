@@ -1,0 +1,146 @@
+"""A one-off use is counted where its card is still out (ADR-0070's amendment
+of that name): a use that happens once, on a turn later than its card
+arrives, happens only in the games that reach that turn and in which the
+card is still out (``impact.once_after``): each copy's arrival share, times
+the board's reach of the turn of use, times the copy's own stay to it. It
+replaced "a card that costs as much as the ability asks" (``once(asked)``),
+which knew no stay and, past the arrival rows' last mana value, no wait.
+
+CR 302.6: "A creature's activated ability with the tap symbol or the untap
+symbol in its activation cost can't be activated unless the creature has
+been under its controller's control continuously since their most recent
+turn began." An activated ability is used no sooner than its own mana is
+there (stated: Dan's decision, 2026-11-29: the later of the card's mana
+value and the ability's mana).
+
+Real cards (ADR-0056) through the public entries on the real boards, each
+worked by hand from its oracle text and the board's inputs (data/arrival.json's
+rows, data/stay.json's per-copy stay on limited, the board's reaches and
+curves; ``~/mtg/tuner-work/cause-graph/impact/slice-one-off-timing/handwork.py``)
+within a two-sided range.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    card_link_impact,
+    impact,
+    use_turns,
+)
+from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils.testkit import test_card
+
+#: A two-sided range around a value worked by hand.
+WITHIN = 0.005
+
+BOARDS = [LIMITED, BRAWL, COMMANDER]
+
+
+def _ids(x: object) -> str:
+    return getattr(x, "name", str(x))
+
+
+# ── an ability that asks more mana than its card ───────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.5286), (BRAWL, 0.5822), (COMMANDER, 0.5629)],
+    ids=_ids,
+)
+def test_a_dearer_ability_waits_for_its_mana_and_the_copys_stay(board, hand):
+    """Dismissive Pyromancer ({1}{R}): "{2}{R}, {T}, Sacrifice this creature:
+    It deals 4 damage to target creature." Used once, on the first own turn
+    after each copy arrives that its {T} is free (CR 302.6) and its three
+    mana is there: turn 3 for a copy cast on turn 2, the turn after for a
+    later one, by the reach of that turn and the copy's stay to it: 0.5921
+    uses on limited (0.6859 Brawl, 0.6360 Commander), times one use's take
+    0.8928 (0.8488, 0.8852) = 0.5286 creatures. As a card of mana value 3
+    (the old stand-in) it read 0.8372 uses and 0.7475 creatures, above the
+    same card with an {R} ability."""
+    card = test_card("Dismissive Pyromancer")
+    got, link = impact(card, board, "theirs")
+    assert got == pytest.approx(hand, rel=WITHIN)
+    # never above the same use asking only {R}
+    cheap = replace(link, mana=1)
+    assert got <= card_link_impact(card, cheap, board, "theirs") + 1e-9
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.8099), (BRAWL, 0.8908), (COMMANDER, 0.8576)],
+    ids=_ids,
+)
+def test_a_one_drop_with_an_eight_mana_ability_needs_its_stay(board, hand):
+    """Shore Keeper ({U}): "{7}{U}, {T}, Sacrifice this creature: Draw three
+    cards." Used once on own turn 8 (its eight mana; a copy cast later, the
+    turn after), in the games that reach it and only where the one-drop is
+    still out: 0.2842 uses on limited (0.3126 Brawl, 0.3009 Commander), times
+    three cards times the delivered share 0.95 = 0.8099 cards. As a card of
+    mana value 8 it read 0.6149 uses (1.7525 cards): no stay."""
+    assert cards_gained(test_card("Shore Keeper"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.9656), (BRAWL, 1.1165), (COMMANDER, 1.4177)],
+    ids=_ids,
+)
+def test_a_land_fetch_that_waits_counts_fewer_but_earlier_uses(board, hand):
+    """Oashra Cultivator ({G}): "{2}{G}, {T}, Sacrifice this creature: Search
+    your library for a basic land card, put it onto the battlefield tapped,
+    then shuffle." Used once on own turn 3 (its three mana; a later copy the
+    turn after), by reach and the copy's stay: 0.6409 uses on limited, 0.3128
+    of them on turn 3. A use is worth the tapped land's mana over the turns
+    left, less the {2}{G} it spends: 2.884 on turn 3, 1.920 on 4, 1.016 on 5,
+    0.248 on 6, -0.331 on 7, less after. Summed: 0.9656 mana on limited
+    (1.1165 Brawl, 1.4177 Commander).
+
+    It RISES on limited (0.8756 as a card of mana value 3, 0.8372 uses): the
+    uses it loses are late ones (the three-drop row's casts on turns 7 and
+    up), each worth less than nothing in a number that nets the mana spent,
+    and the use that remains comes earlier (the coordinator's ruling,
+    2026-12-03: the use count goes down; the number may rise only so)."""
+    assert mana_made(test_card("Oashra Cultivator"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+# ── no one-off use count above the same use with no wait ───────────────────────
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=_ids)
+@pytest.mark.parametrize("asked", [0, 1, 3, 8])
+@pytest.mark.parametrize("mana_value", [1, 2, 6, 7, 9])
+def test_a_later_one_off_never_counts_above_its_arrival(board, asked, mana_value):
+    """A one-off use held back a turn, asking any mana, is never used more
+    often than the card arrives (``use_turns`` with no wait and no mana)."""
+    arrive = sum(
+        n
+        for _t, n in use_turns(
+            "activated", mana_value, board, repeatable=False, stays="creature"
+        )
+    )
+    later = sum(
+        n
+        for _t, n in use_turns(
+            "activated",
+            mana_value,
+            board,
+            repeatable=False,
+            mana=asked,
+            stays="creature",
+            wait=1,
+        )
+    )
+    assert later <= arrive + 1e-12

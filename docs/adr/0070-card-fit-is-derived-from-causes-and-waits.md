@@ -3588,6 +3588,61 @@ event rate (its enters half needs no attack). Yennett, Cryptic Sovereign's two a
 "draw a card if you don't") add to 1.75 cards a use where they look exclusive (ruling R13); older
 than the slice.
 
+## Amendment, 2026-12-03: a one-off use is counted where its card is still out
+
+**The cause.** A use that happens once, on a turn later than its card arrives, happens only in
+the games that reach that turn and in which the card is still out. `impact.once_after` reads it
+so: for each copy, its arrival share, times the board's reach of the turn of use, times the
+copy's own stay to that turn (`_still_out`, by class, mana value and cast turn on limited). The
+summoning-sickness amendment built it for a use that waits out sickness. Two branches of
+`use_turns` still read a later one-off as "a card that costs as much as the ability asks"
+(`once(asked)`, `once(mana_value + passed)`), which knows no stay and, past the arrival rows'
+last mana value (7), no wait. This slice moves both onto `once_after` (one commit each). Scripts
+and outputs: `~/mtg/tuner-work/cause-graph/impact/slice-one-off-timing/` (`pool.py`,
+`compare.py`, `census.py`, `handwork.py`).
+
+**The test of a mover** (the coordinator's ruling of 2026-12-03, replacing the brief's "every
+mover goes down"): the use COUNT goes down or stays; no one-off use count is above the same use
+with no wait; a number may rise only where the uses that drop out were worth less than nothing in
+that number (the mana number nets the mana a use spends) and the use that remains is earlier,
+and each such riser is listed.
+
+**1. An ability that asks more mana than its card** (V2 of the sickness fix round's
+verification). A one-off held back by a wait whose ability asks at least one mana more than its
+card (`asked >= mana_value + wait`) read `once(asked)`. It now goes off on the first own turn
+after each copy arrives that its wait is over and its own mana is there (`once_after`'s `ready`,
+`board.arrival.first(asked)`: the stated rule of 2026-11-29, the later of the card's mana value
+and the ability's mana), by reach and the copy's stay to that turn. The 83 cards' 138 rows a
+board all count fewer uses (`census-p1.json`: none above its no-wait share). Against 4014d9d3
+(`compare-p1.txt`) 31 cards move: removal theirs 8 / 8 / 8, yours 25 / 25 / 25, cards 6 / 6 / 6,
+bodies 3 / 3 / 3, mana 5 / 4 / 5 (limited / Brawl / Commander), every one through such a use
+(read off the call's own arguments on both trees), every use count down. Dismissive Pyromancer
+("{2}{R}, {T}, Sacrifice this creature: It deals 4 damage to target creature") 0.7475 to 0.5286
+creatures on limited, exactly the same card with an {R} ability (0.5286 at 4014d9d3; the
+verification's 0.5079 does not reproduce there); Fire Shrine Keeper ({7}{R}) 0.7896 to 0.3649;
+Shore Keeper 1.7525 to 0.8099 cards. One number rises: **Oashra Cultivator**'s mana on limited,
+0.8756 to 0.9656 ("{2}{G}, {T}, Sacrifice this creature: Search your library for a basic land
+card, put it onto the battlefield tapped, then shuffle", on a {G} creature). Its uses fall,
+0.8372 to 0.6409, but the ones lost are late: the three-drop row it read cast on turns 7 and up,
+where a tapped basic is worth less than the {2}{G} the use spends (2.884 mana on turn 3, 0.248 on
+6, −0.331 on 7, −3.0 on 20); the use now falls on turn 3 (0.3128 of 0.6409). On Brawl and
+Commander it falls (1.3893 to 1.1165, 2.1530 to 1.4177). The removal row loses Lightning-Core
+Excavator on Commander (0.7230 to 0.4127); the wipe row does not move.
+
+**Left as they are** (the coordinator's ruling of 2026-12-03): a one-off that asks more mana than
+its card with NO wait (a noncreature's or a land's spend-the-card ability) keeps
+`once(max(mana_value, asked))`: 423 cards (649 rows a board). 88 limited rows already read above
+their no-wait share (lands of mana value 0 with an {N} ability, Champion of Stray Souls, Soul of
+Ravnica, Tomb Blade); the composition would raise the use count on 139 / 20 / 0 cards (the
+Lockets 0.6888 to 0.7487, In the Trenches 0.5503 to 0.6638: a cheaper card's arrival row is cast
+more often than a dearer one's) and lower it on 279 / 374 / 394 (`census-summary-4014d9d3.txt`).
+These are the abilities the owner ruled wait for a measurement: the use-rate table's rows for
+abilities costing four or more are re-measured first, then this comparison is run again. Also
+left: the loyalty ultimate (`once(mana_value + loyalty_wait)` times the walker's stay), the mana
+number's `ManaLink.delay` (Replicating Ring: its start shifted by the turns its counters take),
+`transformed_once` (a card one mana dearer, stated) and `at_chapter` (a Saga's later chapter,
+reach only, no stay).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

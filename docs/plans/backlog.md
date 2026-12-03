@@ -233,16 +233,21 @@ phase-rs issue.
   combat damage does not wait; a granted {T} on an Aura's or Equipment's creature is as before
   (`deaths._granted_use`). Yennett, Cryptic Sovereign's two arms add to 1.75 cards a use where
   they look exclusive (ruling R13). A planned slice, *a one-off use is counted where its card is
-  still out*: the one-mana-dearer stand-in (`once(mana_value + …)`, no stay) survives in two
-  branches of `impact.use_turns` (the fix round's verification, `drafts/verify-slice-sickness-
-  fix1.md`, V2 and V3; `verify-slice-sickness-fix1/oneshot-b2eb78b2.txt`): an ability asking at
-  least one mana more than its card (`asked >= mana_value + wait`) reads `once(asked)`, a cliff,
-  83 cards (Dismissive Pyromancer's {2}{R} ability 0.7475 on limited, where an {R} one would read
-  0.5079 by `once_after`); and a one-shot at a step the cast turn has passed, or a landfall
-  one-shot, reads `once(mana_value + passed)`, 219 cards (ten limited rows on six six-drops read
-  above their no-wait value: Child of Gaea, Thopter Assembly, Aesi, Tyrant of Gyre Strait 0.6149
-  against 0.5937; seven-drops and up never wait). Both are rules-true consistency fixes for that
-  slice, not rulings. Two cards the verification left as questions for the owner (the mana
+  still out* (ADR-0070's amendment of that name, under way): an ability asking more mana than
+  its card that waits is read by `once_after` since its first commit; a one-shot at a step the
+  cast turn has passed, or a landfall one-shot, still reads `once(mana_value + passed)`, 219
+  cards (ten limited rows on six six-drops read above their no-wait value: Child of Gaea,
+  Thopter Assembly, Aesi, Tyrant of Gyre Strait 0.6149 against 0.5937; seven-drops and up never
+  wait). Left by that slice for the measurement the owner ruled first (the use-rate table's
+  rows for abilities costing four or more re-measured, then the one-shot comparison run again;
+  the coordinator's ruling of 2026-12-03): a one-off asking more mana than its card with NO wait
+  keeps `once(max(mana_value, asked))`, 423 cards, 88 limited rows already above their no-wait
+  share (lands of mana value 0 with an {N} ability, Champion of Stray Souls, Soul of Ravnica,
+  Tomb Blade), and the slice's composition would raise the use count on 139 / 20 / 0 cards and
+  lower it on 279 / 374 / 394 (limited / Brawl / Commander; `impact/slice-one-off-timing/
+  census-summary-4014d9d3.txt`); and, also later one-offs on a stand-in, the loyalty ultimate
+  (`once(mana_value + loyalty_wait)`), the mana number's `ManaLink.delay` (Replicating Ring),
+  `transformed_once` and `at_chapter` (no stay). Two cards the verification left as questions for the owner (the mana
   number, limited): Rishkar, Peema Renegade, whose enters trigger can put its counters on two
   creatures already in play, which can tap at once under the free-choice ruling (0.6224 waiting
   against 0.8372 not); Great Divide Guide ("Each land and Ally you control has '{T}: Add one mana
