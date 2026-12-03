@@ -10,15 +10,12 @@ two-sided range.
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, bodies
 from mtg_utils._analysis.links.mana_impact import (
     chooses,
     counted_links,
-    link_mana,
     mana_made,
 )
 from mtg_utils.testkit import test_card
@@ -56,32 +53,28 @@ def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand", "floored"),
-    [
-        (LIMITED, 1.7129, 1.7379),
-        (BRAWL, 2.2653, 2.2751),
-        (COMMANDER, 3.0542, 3.0655),
-    ],
+    ("board", "hand"),
+    [(LIMITED, 1.7379), (BRAWL, 2.2751), (COMMANDER, 3.0655)],
     ids=_ids,
 )
-def test_a_mandatory_trigger_keeps_a_use_that_loses_mana(board, hand, floored):
+def test_a_landers_own_use_is_its_controllers_choice(board, hand):
     """Galactic Wayfarer ({2}{G}): "When this creature enters, create a Lander
     token. (It's an artifact with '{2}, {T}, Sacrifice this token: Search your
     library for a basic land card, put it onto the battlefield tapped, then
-    shuffle.')" The trigger is no choice of its controller's, so its use keeps
-    its sign: on each turn the creature row of mana value 3 casts it, the
-    tapped land's mana over the turns left less the Lander's {2} (0.007 on
-    limited's turn 9, -0.168 on 10, less after): 1.7129 mana on limited
-    (2.2653 Brawl, 3.0542 Commander). Were the same trigger one its controller
-    may decline (``ManaLink.optional``), its late uses would count 0: 1.7379
-    (2.2751, 3.0655)."""
+    shuffle.')" The trigger that makes the token is mandatory, but the use
+    that loses mana late is the token's own ability, an activated one (CR
+    111.10u gives a Lander token that text; CR 117.1b: "A player may
+    activate an activated ability any time they have priority"), so it is
+    its controller's choice and worth no less than leaving the token unused.
+    On each turn the creature row of mana value 3 casts it, the tapped
+    land's mana over the turns left less the Lander's {2}: 0.007 on
+    limited's turn 9, then -0.168 on 10 and less after, which count 0:
+    1.7379 mana on limited (2.2751 Brawl, 3.0655 Commander; signed 1.7129 /
+    2.2653 / 3.0542)."""
     card = test_card("Galactic Wayfarer")
     (link,) = counted_links(card)
     assert not chooses(link)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
-    declinable = replace(link, optional=True)
-    assert chooses(declinable)
-    assert link_mana(declinable, card, board) == pytest.approx(floored, rel=WITHIN)
 
 
 def test_a_may_before_the_mana_is_the_controllers_choice():

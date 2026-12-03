@@ -3912,11 +3912,12 @@ Genesis Device, Savvy Profiteer, Careful Cultivation). Oashra Cultivator reads 1
 1.5053 (signed 0.9656 / 1.1165 / 1.4177): the review's positive part after the one-off slice,
 whose 1.0953 before it means the slice, floored, lowers it. The largest risers are counted
 abilities whose early uses cost more than they made: Nykthos, Shrine to Nyx (3.165 to 6.415 on
-Commander), Cabal Coffers (8.860 to 10.804), The Great Mound (0 to 3.470). Left as worded: a
-mandatory token maker whose token's own activation is what loses mana late (a Lander, "{2}, {T},
-Sacrifice this token: …": Galactic Wayfarer reads 1.7129 on limited, 1.7379 with the token's
-use floored; 19 such cards, each within 0.06 of its floored reading), since the use counted is
-the maker's and a mandatory one keeps its sign.
+Commander), Cabal Coffers (8.860 to 10.804), The Great Mound (0 to 3.470). A Lander's own use
+("{2}, {T}, Sacrifice this token: …", the text CR 111.10u gives the token) is an activated
+ability, its controller's choice (CR 117.1b) even where the trigger that made the token is
+mandatory, so it too is worth no less than leaving the token unused, 0 (fix round 1): Galactic
+Wayfarer, whose enters trigger is mandatory, reads 1.7379 / 2.2751 / 3.0655 (signed 1.7129 /
+2.2653 / 3.0542); 19 cards make a Lander, each up by at most 0.052.
 
 **A token that leaves with its maker lasts as long as its maker.** The one-off slice gave every
 lasting mana token a noncreature token's stay from the turn it is made, which Horned

@@ -555,10 +555,16 @@ def _each_use(
     asked += _land_drop(link, card)
     if link.net is None and link.basic:
         # a Lander: each token's own use puts a basic land tapped (CR 111.10u),
-        # taken as used the turn it is made
+        # taken as used the turn it is made. That use is the token's activated
+        # ability, its controller's choice however the token was made (CR
+        # 117.1b), so it is worth no less than leaving the token unused: 0
         return lambda turn: (
-            _amount(link, board, turn, card, deck) * _lasting(turn, board, 1, "land")
-            - own_in
+            max(
+                0.0,
+                _amount(link, board, turn, card, deck)
+                * _lasting(turn, board, 1, "land")
+                - own_in,
+            )
             - asked
             - taken(turn)
         )
