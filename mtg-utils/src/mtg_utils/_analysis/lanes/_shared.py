@@ -568,7 +568,7 @@ def sacrificing_side(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
     return "yours" if actor is None else "either"
 
 
-def _sacrifice_actor(
+def sacrifice_actor(
     unit: AbilityUnit, node: TypedMirrorNode, *, rules: bool
 ) -> str | None:
     """:func:`sacrifice_actor_scope`'s read; ``rules`` makes it
@@ -608,6 +608,10 @@ def _sacrifice_actor(
         # everyone sacrifices two lands") — you can be among them.
         return "each"
     return _sac_actor_scope(node, unit, rules=rules)
+
+
+#: The old name, kept (:func:`sacrifice_actor`).
+_sacrifice_actor = sacrifice_actor
 
 
 def punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:

@@ -34,6 +34,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, cast
 
+from mtg_utils._analysis.lanes._shared import TARGETED_PLAYERS, sacrifice_actor
 from mtg_utils._analysis.links import deaths
 from mtg_utils._card_ir.crosswalk import reads as r
 from mtg_utils._card_ir.crosswalk.core import (
@@ -46,13 +47,22 @@ from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
 
+#: Who decides, as the shared read of the player an instruction names says
+#: (``reads.instruction_player``, :data:`_SIDE_WHO`): you; another player;
+#: each player in turn (a player's own turn or step: you on yours); any
+#: player who chooses to ("any player may"); the controller of an object the
+#: ability names; a player the controller picks (a target player, who may be
+#: the controller); a player the shared read names no side for (either
+#: player: "that player" of a trigger on each player's upkeep the read cannot
+#: resolve — Oath of Lieges).
 Who = Literal[
     "you",
     "another",
     "each_player",
     "any_player",
     "target_controller",
-    "triggering_player",
+    "chosen_player",
+    "either_player",
 ]
 How = Literal["may", "unless", "splits_pile"]
 DecidedArm = Literal["taken", "declined"]
@@ -69,6 +79,7 @@ Written = Literal[
     "on_decline",
     "pile",
     "keyword",
+    "up_to",
 ]
 What = Literal[
     "mana",
@@ -529,6 +540,21 @@ NOT_TERMS_CONDITIONS: Mapping[str, str] = {
     ),
 }
 
+#: Conditions phase writes on a trigger that are its trigger event, not an
+#: intervening "if" (CR 603.4: the intervening "if" rule "only applies to an
+#: 'if' that immediately follows a trigger condition"): a condition phase
+#: checks only as the event happens (``EventTime``: "When you control no
+#: Islands, sacrifice this creature" — Bog Serpent; "Whenever you attack with
+#: three or more creatures" — Armasaur Guide), the other attackers
+#: (``MinCoAttackers``: battalion's "Whenever this creature and at least two
+#: other creatures attack" — Boros Strike-Captain; its ``Not``, "attacks
+#: alone"), a draw but the draw step's first (``ExceptFirstDrawInDrawStep``:
+#: Orcish Bowmasters). On a trigger's own ``condition`` they are no terms;
+#: anywhere else they are read by :data:`CONDITION_GROUPS`.
+TRIGGER_EVENT_CONDITIONS: frozenset[str] = frozenset(
+    {"EventTime", "MinCoAttackers", "ExceptFirstDrawInDrawStep"}
+)
+
 #: Condition tags the record cannot place, with why: kept in ``unplaced``.
 UNPLACED_CONDITIONS: Mapping[str, str] = {
     "Unrecognized": "a condition phase could not parse",
@@ -971,39 +997,34 @@ RULE_RECORDS: frozenset[str] = frozenset({"Saga"})
 #: you do" (an :class:`After`).
 _OPTION_SIGNALS: frozenset[str] = frozenset({"OptionalEffectPerformed"})
 
-#: ``optional_for`` -> who.
-_OFFERED: Mapping[str, Who] = {
-    "AnyPlayer": "any_player",
-    "AnyOpponent": "another",
-    "AnyOtherPlayer": "another",
-    "You": "you",
-    "Controller": "you",
+#: The side of the player an instruction names (``reads.instruction_player``'s
+#: ``side``) -> who decides: the shared read resolves a trigger's "that
+#: player" (``reads.triggering_actor_side``, ``reads.step_player``: "each
+#: player's turn, that player may draw" is each player on their own turn, you
+#: on yours — Peace in Our Time), a wrapper's actor and a payer's tag.
+_SIDE_WHO: Mapping[str, Who] = {
+    "you": "you",
+    "each": "each_player",
+    "opponents": "another",
+    "chosen": "chosen_player",
+    "object_controller": "target_controller",
+    "any": "either_player",
 }
-#: A named player's tag (an ``optional_player``, an ``unless_pay`` payer, a
-#: ``target_chooser``) -> who decides.
-PLAYERS: Mapping[str, Who] = {
-    "Controller": "you",
-    "You": "you",
-    "TriggeringPlayer": "triggering_player",
-    "TriggeringSpellController": "triggering_player",
-    "ParentTargetController": "target_controller",
-    "ParentObjectTargetController": "target_controller",
-    "EventTargetController": "target_controller",
-    "AllPlayers": "each_player",
-    "DefendingPlayer": "another",
-    "Opponent": "another",
-    "Player": "another",
-    "ScopedPlayer": "another",
-    "DeclaredPlayer": "another",
-    "Typed": "another",
+#: The player tags phase writes on a payer, a named player who may or a
+#: chooser of targets that the shared player read
+#: (``reads.instruction_player``) resolves to no side (``"any"``), with why;
+#: the record reads each as either player's (:data:`_SIDE_WHO`). The roster
+#: gate's rows: a new tag fails until the shared read or this table names it.
+UNSIDED_PLAYERS: Mapping[str, str] = {
+    "EventTargetController": "the controller of the event's target: either",
+    "TriggeringSpellController": "the controller of the triggering spell: either",
 }
-#: The actor a wrapper's ``player_scope`` names (``reads.
-#: effect_owner_player_scope``) -> who decides its "may".
-_SCOPED: Mapping[str | None, Who] = {
-    "All": "each_player",
-    "TriggeringPlayer": "triggering_player",
-    "ParentTargetController": "target_controller",
-    "ParentObjectTargetController": "target_controller",
+#: Who sacrifices (``lanes._shared.sacrifice_actor``'s rules read) -> who.
+_SACRIFICER_WHO: Mapping[str | None, Who] = {
+    None: "you",
+    "opponents": "another",
+    "each": "each_player",
+    TARGETED_PLAYERS: "chosen_player",
 }
 _SETTLED_BY: Mapping[str, SettledBy] = {
     "die": "chance",
@@ -1203,6 +1224,14 @@ def _is_not_terms(cond: object) -> bool:
     return tag_of(cond) in NOT_TERMS_CONDITIONS
 
 
+def _trigger_event(cond: object) -> bool:
+    """Whether a trigger's own condition is its event
+    (:data:`TRIGGER_EVENT_CONDITIONS`, or the ``Not`` of one)."""
+    if tag_of(cond) == "Not":
+        cond = getattr(cond, "condition", None)
+    return tag_of(cond) in TRIGGER_EVENT_CONDITIONS
+
+
 def _won(cond: object) -> bool:
     return any(tag_of(leaf) == "EventOutcomeWon" for leaf in condition_leaves(cond))
 
@@ -1269,6 +1298,13 @@ def _keyword_supply(what: str) -> Supply:
 
 
 def _count(leaf: object) -> int | None:
+    """How many of what one leaf gives up, where it states a number: its
+    ``count`` or ``amount``, or the number of untapped creatures a tap of
+    others asks ("Tap three untapped Elves you control" — Heritage Druid:
+    ``TapCreatures``' ``requirement``)."""
+    requirement = getattr(leaf, "requirement", None)
+    if getattr(requirement, "requirement", None) == "count":
+        return r.fixed_count(getattr(requirement, "count", None), up_to=False)
     for name in ("count", "amount"):
         value = getattr(leaf, name, MISSING)
         if value is not MISSING and value is not None:
@@ -1317,6 +1353,8 @@ class _Ctx:
     #: the record of the nearest instruction or static ability above (what
     #: grants a nested ability)
     holder: TermsKey | None = None
+    #: the card's unit the walk is in (the shared player read's)
+    unit: AbilityUnit | None = None
 
 
 def _children(node: object) -> Iterator[tuple[str | int, object]]:
@@ -1333,6 +1371,24 @@ def _children(node: object) -> Iterator[tuple[str | int, object]]:
         for i, item in enumerate(node):
             if isinstance(item, (TypedMirrorNode, MirrorVariant, list)):
                 yield i, item
+
+
+def _actor_slot(effect: object, wrapper: object = None) -> object:
+    """The player slot naming who performs an option's action: the actor its
+    clause names (``player_scope``: "The first player may discard their
+    hand" — Oath of Scholars; "defending player may pay {U}" — Mtenda Lion,
+    whose payment phase writes as the scoped player's ``Controller``), else a
+    payment's payer, else the effect's ``player`` (a dig's, a search's);
+    ``None`` (its controller) where none is named."""
+    for holder, name in (
+        (wrapper, "player_scope"),
+        (effect, "payer"),
+        (effect, "player"),
+    ):
+        slot = getattr(holder, name, MISSING)
+        if isinstance(slot, TypedMirrorNode):
+            return slot
+    return None
 
 
 def _casts_by_you(trigger: object) -> bool:
@@ -1396,13 +1452,25 @@ class _Builder:
         what = _what(leaf)
         if what is None:
             return UNPLACED_COSTS.get(tag, f"a cost leaf no table names ({tag})")
+        count = _count(leaf)
+        if what == "loyalty":
+            # CR 606.4: a loyalty cost puts loyalty counters on the permanent
+            # or removes them; a plus (or zero) ability gives up nothing, a
+            # minus one gives up its count (``deaths._loyalty_cost``: the
+            # signed cost; an X its count, none fixed)
+            signed = deaths._loyalty_cost(leaf)  # noqa: SLF001
+            amount = getattr(leaf, "amount", None)
+            if isinstance(amount, int) and signed is not None and signed >= 0:
+                return ""
+            if isinstance(amount, int) and signed is not None:
+                count = -signed
         blocked = deaths._cost_blockers(self.tree, leaf)  # noqa: SLF001
         spend = deaths._cost_spend(leaf)  # noqa: SLF001
         self.payments[key] = Payment(
             what=what,
             when=when,
             supply="unmeasured" if blocked else "measured",
-            count=spend[1] if spend is not None else _count(leaf),
+            count=spend[1] if spend is not None else count,
             surface=surface,
             leaf=tag,
             pool=spend[0] if spend is not None else "",
@@ -1434,6 +1502,8 @@ class _Builder:
         cannot place onto ``unplaced``; the reasons by key."""
         reasons: dict[TermsKey, str] = {}
         for key, reason in self._cost(cost, prefix, *how):
+            if key not in self.payments and not reason:
+                continue  # gives up nothing (a plus loyalty cost)
             gives.append(key)
             if reason:
                 unplaced.append(reason)
@@ -1477,6 +1547,7 @@ class _Builder:
                 kind,
                 cast_by_you=unit.origin == "trigger" and _casts_by_you(unit.node),
                 holder=base if kind == "static" else None,
+                unit=unit,
             )
             self.jobs.append(("unit", unit, ctx))
             # the unit's own costs first, by position in ``unit.costs`` (a
@@ -1556,6 +1627,7 @@ class _Builder:
                 cast_by_you=nested in _TRIGGER_KINDS and _casts_by_you(node),
                 pruned=ctx.pruned,
                 holder=key if nested == "static" else None,
+                unit=ctx.unit,
             )
             self.jobs.append(("root", node, ctx, granted_by))
             for j, leaf in enumerate(r.iter_cost_leaves(getattr(node, "cost", None))):
@@ -1597,17 +1669,29 @@ class _Builder:
         tag = tag_of(node)
         if node is ctx.root and name == "cost":
             return None  # the root's own cost: keyed by position, walked first
+        if name == "unless_pay" and isinstance(child, TypedMirrorNode):
+            # what the payer may do instead (CR 118.12a: "[Do something]
+            # unless [a player does something else]" means "[A player may do
+            # something else]. If [that player doesn't], [do something]"): an
+            # effect written as the "unless" cost is that player's option
+            # taken ("unless that creature's controller has Blazing Salvo
+            # deal 5 damage to them")
+            trigger = node is ctx.root and ctx.kind in _TRIGGER_KINDS
+            clause = getattr(node, "execute", None) if trigger else node
+            acting = getattr(clause, "effect", None)
+            who = self._payer(ctx, acting, child)
+            written: Written = "unless_trigger" if trigger else "unless_instruction"
+            return dataclasses.replace(
+                ctx, arm=(*ctx.arm, _dec(who, "unless", "taken", written))
+            )
         if tag in ("MayCost", "Optional") and name == "decline":
             return dataclasses.replace(
                 ctx, arm=(_dec("you", "may", "declined", "replacement"),)
             )
         if name == "on_decline":
-            decider = self._option_decider(ctx, node)
+            who = self._who(ctx, node, _actor_slot(node))
             return dataclasses.replace(
-                ctx,
-                arm=(
-                    dataclasses.replace(decider, arm="declined", written="on_decline"),
-                ),
+                ctx, arm=(_dec(who, "may", "declined", "on_decline"),)
             )
         if tag == "SeparateIntoPiles" and name in (
             "chosen_pile_effect",
@@ -1724,7 +1808,9 @@ class _Builder:
         # a trigger's own "unless"; a spell's or an activated ability's sits
         # on its first clause, the root wrapper (read per instruction)
         if is_trigger and isinstance(tax, TypedMirrorNode):
-            who = self._payer(tax)
+            who = self._payer(
+                ctx, getattr(getattr(root, "execute", None), "effect", None), tax
+            )
             decides.append(_dec(who, "unless", "declined", "unless_trigger"))
             if who == "you":
                 self._give(
@@ -1767,6 +1853,8 @@ class _Builder:
             placed = "replacement"
         elif ctx.kind == "static":
             placed = "static"
+        if is_trigger and _trigger_event(cond):
+            placed = None  # the trigger's event, not an intervening "if"
         if placed is not None and r._present(cond) and not _is_not_terms(cond):  # noqa: SLF001
             got, more = self._condition(root, root, cond, placed, "both")
             conditions.extend(got)
@@ -1812,8 +1900,67 @@ class _Builder:
                     )
         return out
 
-    def _payer(self, tax: object) -> Who:
-        return PLAYERS.get(tag_of(getattr(tax, "payer", None)) or "", "another")
+    def _who(self, ctx: _Ctx, node: object, slot: object) -> Who:
+        """Who a player slot of an instruction names, as the shared read
+        says (``reads.instruction_player``: the wrapper's actor, then the
+        slot; a trigger's "that player"): an option another player decides
+        for you ("target opponent may have you draw" — Palantír of Orthanc)
+        is theirs."""
+        if ctx.unit is None:
+            return "you"
+        if slot is None and tag_of(node) == "Sacrifice":
+            # who sacrifices is the controller of what is sacrificed (CR
+            # 701.21a: "A player can't sacrifice … a permanent they don't
+            # control"): "that player may sacrifice a creature" on each
+            # player's upkeep — Pillar Tombs of Aku
+            actor = sacrifice_actor(ctx.unit, cast("TypedMirrorNode", node), rules=True)
+            who: Who = _SACRIFICER_WHO.get(actor, "another")
+            return self._departs(ctx, node, who)
+        player = r.instruction_player(ctx.unit, ctx.root, node, slot, self.tree)
+        return "another" if player.opponent_decides else _SIDE_WHO[player.side]
+
+    def _payer(self, ctx: _Ctx, effect: object, tax: object) -> Who:
+        """Who pays an "unless" on ``effect``'s clause or ability: the payer
+        slot, read by the shared player read (Rhystic Study's "that player"
+        is the opponent who cast). THE ONE PLACE the record departs from
+        that read: where it names you but ``reads.effect_decided_by_another``
+        says another player pays ("unless that player sacrifices a creature"
+        for each opponent — Acererak the Archlich; "unless they pay {1}" of a
+        source an opponent controls — Elesh Norn; "unless its controller
+        pays 2 life" — Giant Albatross; Craig Boone, Novac Guard: four cards,
+        the census's flag L46), the payer is another player:
+        ``instruction_player`` reads the controller of an object the trigger
+        watches as that object's side, which the payer of an "unless" is
+        not."""
+        who = self._who(ctx, effect, getattr(tax, "payer", None))
+        return self._departs(ctx, effect, who, tax=tax)
+
+    def _departs(
+        self, ctx: _Ctx, effect: object, who: Who, *, tax: object = None
+    ) -> Who:
+        """THE ONE PLACE the record's ``who`` departs from the shared player
+        reads, where the read names you and the text names another player
+        (census flag L46):
+
+        * the payer of an "unless" where ``reads.effect_decided_by_another``
+          says another player pays but ``reads.instruction_player`` reads
+          the controller of an object the trigger watches as that object's
+          side ("for each opponent, you create a 2/2 … unless that player
+          sacrifices a creature" — Acererak the Archlich; "that source's
+          controller loses 2 life unless they pay {1}" — Elesh Norn;
+          "unless its controller pays 2 life" — Giant Albatross; Craig
+          Boone, Novac Guard);
+        * a sacrifice of a permanent the filter says another player controls
+          where ``lanes._shared.sacrifice_actor`` keeps a spell's or an
+          activated ability's "that permanent's controller may sacrifice a
+          land" as yours for the edict lanes (Chain of Vapor; CR 701.21a: "A
+          player can't sacrifice … a permanent they don't control")."""
+        if who != "you":
+            return who
+        if tax is not None:
+            return "another" if r.effect_decided_by_another(ctx.root, effect) else who
+        controller = r.filter_controller(getattr(effect, "target", None))
+        return who if controller in (None, "You") else "another"
 
     # ── one instruction ──
     def _job_instruction(
@@ -1829,9 +1976,15 @@ class _Builder:
         held = self.records[ctx.key]
         declined = {d.written for d in ctx.arm if d.arm == "declined"}
         # a declined arm is the option not taken: not its "you may" taken,
-        # nor what taking it gives up (a replacement's MayCost)
+        # nor what taking it gives up (a replacement's MayCost); the
+        # trigger's own "you may" is placed at the end (one option, once)
+        trigger_may = [d for d in held.decides if d.written == "trigger"]
         decides: list[Decider] = [
-            *(d for d in held.decides if d.written not in declined),
+            *(
+                d
+                for d in held.decides
+                if d.written not in declined and d.written != "trigger"
+            ),
             *ctx.arm,
         ]
         conditions: list[Condition] = list(held.conditions)
@@ -1861,7 +2014,14 @@ class _Builder:
             # an effect's own "you may" (phase's effect-level ``optional``, or
             # an option whose decline has an arm: "you may reveal … If you
             # don't" — Port Town)
-            decides.append(_dec("you", "may", "taken", "instruction"))
+            who = self._who(ctx, node, _actor_slot(node, wrapper))
+            decides.append(_dec(who, "may", "taken", "instruction"))
+        if getattr(node, "up_to", None) is True:
+            # "You may reveal an artifact card from among them and put it into
+            # your hand" (Faerie Mechanist): phase's effect-level ``up_to``, a
+            # choice of how many of the cards to take, none among them
+            who = self._who(ctx, node, _actor_slot(node, wrapper))
+            decides.append(_dec(who, "may", "taken", "up_to"))
         if wrapper is not None:
             if getattr(wrapper, "optional", None) is True or isinstance(
                 getattr(wrapper, "optional_for", None), str
@@ -1876,7 +2036,9 @@ class _Builder:
                 if isinstance(carried_tax, TypedMirrorNode):
                     decides.append(
                         _dec(
-                            self._payer(carried_tax),
+                            self._payer(
+                                ctx, getattr(root, "effect", node), carried_tax
+                            ),
                             "unless",
                             "declined",
                             "unless_instruction",
@@ -1884,7 +2046,7 @@ class _Builder:
                         )
                     )
             if isinstance(tax, TypedMirrorNode):
-                who = self._payer(tax)
+                who = self._payer(ctx, node, tax)
                 decides.append(_dec(who, "unless", "declined", "unless_instruction"))
                 if who == "you":
                     self._give(
@@ -1927,6 +2089,8 @@ class _Builder:
                 Condition("unread", mark, "game", "unread", "open", "neither")
             )
         after = self._after(ctx, done) if done is not None else None
+        if not self._own_option(root, decides, after):
+            decides.extend(trigger_may)
         outcome = [*held.outcome, *self._outcomes(root, node)]
         outcome.extend(_WON for _ in won)
         choice.extend(self._modes(ctx, node, unit))
@@ -1942,43 +2106,48 @@ class _Builder:
             unplaced=tuple(dict.fromkeys(unplaced)),
         )
 
+    @staticmethod
+    def _own_option(root: object, decides: list[Decider], after: After | None) -> bool:
+        """Whether the trigger's "you may" (CR 603.5: "Some triggered
+        abilities' effects are optional (they contain 'may' …)") is recorded
+        on this instruction already, or waited on: one option is recorded
+        once. phase also writes the trigger's "may" on its first clause
+        ("you may sacrifice another creature" — Ziatora, the Incinerator: the
+        trigger and the clause both ``optional``), which records it, its
+        sentence carries it, and an "if you do" / "if you don't" / "when you
+        do" waits on it (:class:`After`, the design's §4.2: the option's own
+        terms give the meaning); an instruction with an option of its own
+        holds that one."""
+        head = getattr(root, "execute", None)
+        return (
+            getattr(head, "optional", None) is True
+            or (after is not None and after.on is not None)
+            or any(d.how == "may" and d.arm == "taken" for d in decides)
+        )
+
     def _option_decider(self, ctx: _Ctx, wrapper: object) -> Decider:
-        """Who decides the "you may" on ``wrapper``."""
-        offered = getattr(wrapper, "optional_for", None)
-        if isinstance(offered, str) and offered in _OFFERED:
-            who = _OFFERED[offered]
-            return _dec(
-                who, "may", "taken", "offered" if who != "you" else "instruction"
-            )
-        named = getattr(wrapper, "optional_player", MISSING)
-        if r._present(named):  # noqa: SLF001
-            tag = named if isinstance(named, str) else tag_of(named) or ""
-            return _dec(PLAYERS.get(tag, "another"), "may", "taken", "named_player")
+        """Who decides the "you may" on ``wrapper``: the players it is offered
+        to (``reads.effect_offered_to``: "any player may", "any opponent
+        may"), else the player who acts (:meth:`_who`: a named player's "that
+        player may", a wrapper's actor, a payment's payer)."""
         effect = getattr(wrapper, "effect", None)
-        scope = (
-            r.effect_owner_player_scope(ctx.root, effect)
+        offered = (
+            r.effect_offered_to(ctx.root, effect)
             if isinstance(effect, TypedMirrorNode)
             else None
         )
-        who: Who = "you" if scope in r.YOUR_ACTORS else _SCOPED.get(scope, "another")
-        if who == "you":
-            who = self._actor(effect)
-        return _dec(who, "may", "taken", "instruction")
-
-    @staticmethod
-    def _actor(effect: object) -> Who:
-        """Who performs an option the wrapper names no actor for: a payment's
-        payer ("that player may pay {2}" — Smothering Tithe), a sacrifice's
-        player, the controller of what it sacrifices (CR 701.21a: "that player
-        may sacrifice a creature of their choice" — Pillar Tombs of Aku)."""
-        tag = tag_of(effect)
-        if tag == "PayCost":
-            return PLAYERS.get(tag_of(getattr(effect, "payer", None)) or "", "you")
-        if tag == "Sacrifice":
-            controller = r.filter_controller(getattr(effect, "target", None))
-            if controller not in (None, "You"):
-                return PLAYERS.get(str(controller), "another")
-        return "you"
+        if offered is not None:
+            who: Who = "any_player" if offered == r.ANY_PLAYER_SCOPE else "another"
+            return _dec(who, "may", "taken", "offered")
+        named = getattr(wrapper, "optional_player", MISSING)
+        if r._present(named):  # noqa: SLF001
+            return _dec(self._who(ctx, effect, named), "may", "taken", "named_player")
+        return _dec(
+            self._who(ctx, effect, _actor_slot(effect, wrapper)),
+            "may",
+            "taken",
+            "instruction",
+        )
 
     def _carried(
         self, ctx: _Ctx, wrapper: object, chain: r.GatingChain

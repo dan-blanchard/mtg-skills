@@ -192,11 +192,28 @@ def test_every_replacement_field_is_classified():
     assert not fields - set(tm.REPLACEMENT_FIELDS)
 
 
-def test_every_player_who_decides_is_classified():
+def test_every_player_who_decides_is_read_by_the_shared_read():
     """A payer of an "unless", a named player who may, another player who
-    chooses the target: each phase reference says who decides."""
-    missing = _tagged("payer", "optional_player", "target_chooser") - set(tm.PLAYERS)
-    assert not missing, f"player references with no decider: {sorted(missing)}"
+    chooses the target: who decides is the shared player read's
+    (``reads.instruction_player``), so each phase reference is one that read
+    names, or one it leaves without a side (``terms.UNSIDED_PLAYERS``, with
+    why). A new phase player reference fails here."""
+    from mtg_utils._card_ir.crosswalk import reads as r
+
+    named = {
+        *r._YOU_SLOT_TAGS,
+        *r._CHOSEN_SLOT_TAGS,
+        *r._OPPONENT_SLOT_TAGS,
+        *r._EVERY_PLAYER_TAGS,
+        *r.OBJECT_CONTROLLER_TAGS,
+        "ScopedPlayer",
+        "TriggeringPlayer",
+        "Typed",
+    }
+    written = _tagged("payer", "optional_player", "target_chooser")
+    missing = written - named - set(tm.UNSIDED_PLAYERS)
+    assert not missing, f"player references with no reading: {sorted(missing)}"
+    assert set(tm.UNSIDED_PLAYERS) <= written - named
 
 
 def test_every_outcome_container_is_classified():
@@ -555,11 +572,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="when_did",
@@ -586,7 +598,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("ability", 1, ()),
-            gives_up=(K("ability", 1, ("costs", 0, 0)),),
             after=After(
                 on=K("ability", 1, ("effect",)),
                 relation="did",
@@ -596,15 +607,6 @@ GOLDEN = [
             ),
         ),
         {
-            K("ability", 1, ("costs", 0, 0)): Payment(
-                what="loyalty",
-                when="activation",
-                supply="measured",
-                count=None,
-                surface="mandatory",
-                leaf="Loyalty",
-                pool="",
-            ),
             K("ability", 1, ("effect",)): Payment(
                 what="plain_creature",
                 when="resolution",
@@ -622,11 +624,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
@@ -653,11 +650,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
@@ -684,11 +676,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="when_did",
@@ -715,11 +702,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did_not",
@@ -930,9 +912,6 @@ GOLDEN = [
             role="instruction",
             ability=K("trigger", 1, ()),
             decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
                 Decider(
                     who="you",
                     how="may",
@@ -1159,11 +1138,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
@@ -1220,11 +1194,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="when_did",
@@ -1252,9 +1221,6 @@ GOLDEN = [
             role="instruction",
             ability=K("trigger", 0, ()),
             decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
                 Decider(
                     who="you",
                     how="may",
@@ -1354,7 +1320,6 @@ GOLDEN = [
                     who="you", how="may", arm="taken", carried=True, written="carried"
                 ),
             ),
-            gives_up=(K("ability", 0, ("costs", 0, 0)),),
             conditions=(
                 Condition(
                     asks="random_or_revealed",
@@ -1366,17 +1331,7 @@ GOLDEN = [
                 ),
             ),
         ),
-        {
-            K("ability", 0, ("costs", 0, 0)): Payment(
-                what="loyalty",
-                when="activation",
-                supply="measured",
-                count=1,
-                surface="mandatory",
-                leaf="Loyalty",
-                pool="",
-            )
-        },
+        {},
     ),
     (
         "The First Eruption",
@@ -1428,10 +1383,7 @@ GOLDEN = [
             ability=K("trigger", 0, ()),
             decides=(
                 Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-                Decider(
-                    who="triggering_player",
+                    who="another",
                     how="unless",
                     arm="declined",
                     carried=False,
@@ -1761,7 +1713,7 @@ GOLDEN = [
             ability=K("trigger", 0, ()),
             decides=(
                 Decider(
-                    who="triggering_player",
+                    who="either_player",
                     how="may",
                     arm="taken",
                     carried=False,
@@ -1837,11 +1789,6 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
-            decides=(
-                Decider(
-                    who="you", how="may", arm="taken", carried=False, written="trigger"
-                ),
-            ),
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
@@ -2202,6 +2149,151 @@ GOLDEN = [
         ),
         {},
     ),
+    # ── fix round 1: the systematic misses the independent review found ──
+    # "[-5]: Create a Lord of the Pit token." (the oracle's minus sign) A minus loyalty ability gives
+    # up its count (CR 606.4: "The cost to activate a loyalty ability of a
+    # permanent is to put on or remove from that permanent a certain number of
+    # loyalty counters").
+    (
+        "Thomil, the Destroyer",
+        K("ability", 2, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 2, ()),
+            gives_up=(K("ability", 2, ("costs", 0, 0)),),
+        ),
+        {
+            K("ability", 2, ("costs", 0, 0)): Payment(
+                what="loyalty",
+                when="activation",
+                supply="measured",
+                count=5,
+                surface="mandatory",
+                leaf="Loyalty",
+                pool="",
+            )
+        },
+    ),
+    # "[+2]: Create a 2/2 black Zombie creature token." A plus ability puts
+    # loyalty counters on (CR 606.4): it gives up nothing.
+    (
+        "Thomil, the Destroyer",
+        K("ability", 0, ("effect",)),
+        Terms(role="instruction", ability=K("ability", 0, ())),
+        {},
+    ),
+    # "Blazing Salvo deals 3 damage to target creature unless that creature's
+    # controller has Blazing Salvo deal 5 damage to them." The 5 damage is the
+    # arm the creature's controller takes (CR 118.12a: "[Do something] unless
+    # [a player does something else]" means "[A player may do something
+    # else]. If [that player doesn't], [do something].").
+    (
+        "Blazing Salvo",
+        K("ability", 0, ("unless_pay", "cost", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            decides=(
+                Decider(
+                    who="target_controller",
+                    how="unless",
+                    arm="taken",
+                    carried=False,
+                    written="unless_instruction",
+                ),
+            ),
+        ),
+        {},
+    ),
+    # "Tap three untapped Elves you control: Add {G}{G}{G}." The cost gives
+    # up three tapped Elves.
+    (
+        "Heritage Druid",
+        K("ability", 0, ("effect",)),
+        Terms(
+            role="instruction",
+            ability=K("ability", 0, ()),
+            gives_up=(K("ability", 0, ("costs", 0, 0)),),
+        ),
+        {
+            K("ability", 0, ("costs", 0, 0)): Payment(
+                what="other_permanents_tapped",
+                when="activation",
+                supply="unmeasured",
+                count=3,
+                surface="mandatory",
+                leaf="TapCreatures",
+                pool="",
+            )
+        },
+    ),
+    # "When this creature enters, look at the top three cards of your
+    # library. You may reveal an artifact card from among them and put it into
+    # your hand. Put the rest on the bottom …": the "you may" is phase's
+    # ``up_to`` on the dig.
+    (
+        "Faerie Mechanist",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="up_to"
+                ),
+            ),
+        ),
+        {},
+    ),
+    # "At the beginning of combat on each player's turn, that player may draw
+    # a card." Each player decides on their own turn, you on yours.
+    (
+        "Peace in Our Time",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(
+            role="instruction",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="each_player",
+                    how="may",
+                    arm="taken",
+                    carried=False,
+                    written="named_player",
+                ),
+            ),
+        ),
+        {},
+    ),
+    # "Battalion — Whenever this creature and at least two other creatures
+    # attack, exile the top card of your library." The other attackers are
+    # the trigger event (CR 603.4: the intervening "if" rule "only applies to
+    # an 'if' that immediately follows a trigger condition").
+    (
+        "Boros Strike-Captain",
+        K("trigger", 0, ("execute", "effect")),
+        Terms(role="instruction", ability=K("trigger", 0, ())),
+        {},
+    ),
+    # "At the beginning of your end step, you may sacrifice another
+    # creature." The trigger's own record holds its "you may" (CR 603.5:
+    # "Some triggered abilities' effects are optional (they contain 'may'
+    # …)"); the sacrifice holds it once (the golden above), the "when you do"
+    # waits on it.
+    (
+        "Ziatora, the Incinerator",
+        K("trigger", 0, ()),
+        Terms(
+            role="ability",
+            ability=K("trigger", 0, ()),
+            decides=(
+                Decider(
+                    who="you", how="may", arm="taken", carried=False, written="trigger"
+                ),
+            ),
+        ),
+        {},
+    ),
 ]
 
 
@@ -2267,8 +2359,10 @@ def test_the_golden_records_cover_every_field_and_shape():
                 "on_decline",
                 "pile",
                 "keyword",
+                "up_to",
             )
         ),
+        *(f"who:{w}" for w in ("you", "another", "each_player", "target_controller")),
         *(
             f"placed:{p}"
             for p in (
@@ -2376,6 +2470,10 @@ GOLDEN_CARDS = (
     "Champions of the Perfect",
     "Mana Vault",
     "Spirit Water Revival",
+    "Heritage Druid",
+    "Faerie Mechanist",
+    "Peace in Our Time",
+    "Boros Strike-Captain",
 )
 
 
@@ -2430,5 +2528,9 @@ def test_golden_cards_are_in_the_snapshot():
         "Champions of the Perfect",
         "Mana Vault",
         "Spirit Water Revival",
+        "Heritage Druid",
+        "Faerie Mechanist",
+        "Peace in Our Time",
+        "Boros Strike-Captain",
     ):
         assert trees_for(test_card(name))
