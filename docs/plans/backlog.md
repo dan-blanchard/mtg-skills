@@ -327,10 +327,26 @@ phase-rs issue.
   battlefield"): the "instead" is conditioned on the route itself, and the card-draw number
   weighs its arms at the condition value (the hand arm at 0.30) on either route and on every
   turn; not settled by the ruling, left as is (cards 0.1824 / 0.2450 / 0.2201, its pure
-  readings 0.2039 / 0.2686 / 0.2443 with no wait and 0.1324 / 0.1899 / 0.1634 waiting). (d)
+  readings 0.2039 / 0.2686 / 0.2443 with no wait and 0.1324 / 0.1899 / 0.1634 waiting). By her
+  text the condition can hold only on the turn she is cast for her sneak cost ("this turn";
+  CR 702.190a: cast "during your declare blockers step ... by paying [cost] and returning an
+  unblocked creature you control"), so on every later turn, and on every turn of the hard-cast
+  route, the card comes to hand: that reading is about 0.4414 / 0.6331 / 0.5447 (the review's
+  reading B, `~/mtg/tuner-work/cause-graph/drafts/review-ninjutsu-routes.md`), a read fix of
+  its own: a condition on a cost paid "this turn" on a repeating trigger holds on the arrival
+  turn of that route only (count the cards with the shape first). (d)
   `DrawLink` has no `skip_wait` field (`draws.py` was being changed on another branch):
   `draw_impact._skip_wait` reads it off the link's unit; move it onto the link with the other
   use facts once `draws.py` is free.
+  *What its review left* (merge; the same report): Biting-Palm Ninja ("... that player reveals
+  their hand and you choose a nonland card from it. Exile that card.") carries a removal link
+  on your own side (a creature of yours exiled), the hand card's exile read as the Ninja's
+  own: its your-side number should be 0 (older than the slice). The route is one choice a
+  card but is weighed inside each link, exact only while a number adds its links (`bodies`
+  takes a best, `impact` the best link in an ability): no card in today's pool differs. The
+  wipe row's per-use read (`impact.card_per_use`) reads the hard-cast route only; no
+  ninjutsu or sneak card sweeps. The `_OWN_ATTACK_EVENTS` docstring's reading of CR 509.3g
+  is loose (older; harmless here: these cards enter after blockers are declared).
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
