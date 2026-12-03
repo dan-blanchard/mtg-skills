@@ -21,11 +21,13 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     arrival_class,
     bodies,
+    card_link_impact,
     cast_by,
     counted_links,
     impact,
     leave_turns,
     per_use,
+    times,
     turn_weights,
     uses,
 )
@@ -71,7 +73,9 @@ def test_one_opponents_end_step_draws_you_one_card_a_round(board):
     on the opponent's turn (no step passed on the cast turn): your card at
     the delivered share each turn it is out; the opponent's is theirs:
     0.95 x 3.11 = 2.956 (it read 11.8, every player's end step, both
-    cards yours)."""
+    cards yours). The board's turns out of a 2-mana permanent, 3.1118 on
+    limited, 3.5557 on Brawl, 4.0147 on Commander, give 2.956, 3.378 and
+    3.814."""
     card = test_card("Tenuous Truce")
     (link,) = draw_links(card)
     assert (link.turns, link.whose) == ("one", "yours")
@@ -89,8 +93,11 @@ def test_an_enchanted_players_draw_step_is_once_a_round(board):
     603.2b: "When a phase or step begins, all abilities that trigger 'at the
     beginning of' that phase or step trigger"), as Phyrexian Arena's upkeep
     has: from the turn after, 2 x 0.95 x 1.152 = 2.189 (it read 6.74, every
-    player's draw step; slice 2a 3.370, not waiting). Its end-step "discards
-    their hand" is another ability's, not netted (backlog)."""
+    player's draw step; slice 2a 3.370, not waiting). The board's turns out
+    of a 5-mana permanent from the turn after its cast, 1.1522 on limited,
+    1.9065 on Brawl, 2.3870 on Commander, give 2.189, 3.622 and 4.535. Its
+    end-step "discards their hand" is another ability's, not netted
+    (backlog)."""
     card = test_card("Curse of Obsession")
     (link,) = draw_links(card)
     assert (link.turns, link.whose) == ("one", "chosen")
@@ -113,7 +120,9 @@ def test_an_enchanted_creatures_controllers_step_is_once_a_round(
     ``chosen``, once a round, read as yours on your own step, which has
     passed on the turn it is cast (CR 603.2b): from the turn after, 0.95 x
     2.236 = 2.124 and 0.95 x 1.152 = 1.095 (they read 5.71 and 3.37; slice
-    2a 2.855 and 1.685, not waiting)."""
+    2a 2.855 and 1.685, not waiting). On Brawl and Commander the turns out
+    from the turn after the cast are 2.9779 and 3.3762 (mana value 1) and
+    1.9065 and 2.3870 (mana value 5): 2.829, 3.207, 1.811 and 2.268."""
     card = test_card(name)
     (link,) = draw_links(card)
     assert (link.turns, link.whose) == ("one", "chosen")
@@ -290,7 +299,9 @@ def test_a_graveyard_token_maker_makes_its_token_once(board, name, mana_value):
     value), as the card-draw and mana numbers read a graveyard ability:
     Dauntless Cathar 0.4399, Honored Hydra 0.2638, Fanatic of Rhonas 0.4632
     on limited (main read 0.50, 0.16 and 0.32, a battlefield ability's use
-    rate each turn; slice 2a 0.8372, 0.5937 and 0.7885, every cast copy)."""
+    rate each turn; slice 2a 0.8372, 0.5937 and 0.7885, every cast copy);
+    0.4332, 0.2906, 0.4787 on Brawl and 0.6073, 0.4669, 0.6424 on
+    Commander."""
     card = test_card(name)
     (body,) = card_body_links(card)
     assert not body.repeatable
@@ -307,8 +318,8 @@ def test_a_graveyard_trigger_counts_once(board):
     battlefield trigger: once, in the share of games in which the
     enchantment leaves play, 1 x 0.2045 on limited (main read 1.17, a
     creature of yours leaving each turn it is out; slice 2a 0.8057, every
-    cast copy). It goes off again while it stays there: counted once
-    (backlog)."""
+    cast copy; 0.2857 on Brawl, 0.3300 on Commander). It goes off again
+    while it stays there: counted once (backlog)."""
     hand = sum(share for _t, share in leave_turns(3, board, "other"))
     assert bodies(test_card("Bridge from Below"), board) == pytest.approx(
         hand, rel=WITHIN
@@ -321,7 +332,8 @@ def test_a_return_from_the_graveyard_comes_after_the_card_leaves(board):
     graveyard to your hand." Once, on the turn the card leaves play, as a
     trigger on its own leaving is (``impact.leave_turns``, the measured stay
     of a 2-mana creature): 0.95 x 0.4632 = 0.440 on limited (it read 0.30,
-    an activated ability's use rate each turn it is on the battlefield)."""
+    an activated ability's use rate each turn it is on the battlefield);
+    0.95 x 0.4787 = 0.455 on Brawl, 0.95 x 0.6424 = 0.610 on Commander."""
     card = test_card("Deathless Pilot")
     (link,) = draw_links(card)
     assert link.graveyard
@@ -430,8 +442,9 @@ def test_a_graveyard_ability_in_the_removal_number_waits_for_its_card_to_leave(
     Return this card from your graveyard to the battlefield. Activate only
     during your upkeep." Its sacrifice takes one creature of yours, once, in
     the share of games in which Necrosavant leaves play: 1 x 0.2638 on
-    limited (slice 2a 0.5937, the share of seen copies cast, as if every
-    cast copy reached the graveyard)."""
+    limited, 0.2906 on Brawl, 0.4669 on Commander (slice 2a 0.5937, the
+    share of seen copies cast, as if every cast copy reached the
+    graveyard)."""
     card = test_card("Necrosavant")
     (link,) = counted_links(card)
     assert link.graveyard
@@ -444,7 +457,8 @@ def test_a_graveyard_token_maker_waits_for_its_card_to_leave(board):
     """Mother Bear ({1}{G} creature): "{3}{G}{G}, Exile this card from your
     graveyard: Create two 2/2 green Bear creature tokens. Activate only as a
     sorcery." Two Bears, once, in the share of games in which the Bear
-    leaves play: 2 x 0.4632 = 0.926 on limited (slice 2a 1.460, two in the
+    leaves play: 2 x 0.4632 = 0.926 on limited, 2 x 0.4787 = 0.957 on
+    Brawl, 2 x 0.6424 = 1.285 on Commander (slice 2a 1.460, two in the
     share of seen copies cast by the ability's fifth mana)."""
     card = test_card("Mother Bear")
     (body,) = card_body_links(card)
@@ -459,17 +473,32 @@ def test_a_removal_in_the_other_arm_leaves_the_ability_repeating(board):
     return another creature you control to its owner's hand. If you do, put
     a +1/+1 counter on this creature. Otherwise, you may return this
     creature to its owner's hand." Its own return is in the "otherwise"
-    arm, so the trigger goes off again: another creature of yours each of
-    your upkeeps from the turn after the cast (its upkeep has passed), 2.529
-    on limited, plus its own return once, 0.871: 3.401 (slice 2a 1.743,
-    both once)."""
+    arm, so the trigger goes off again: the bounce of another creature of
+    yours repeats each of your upkeeps from the turn after the cast (its
+    upkeep has passed), and the Elder's own return is once. That repeat is
+    what this test asserts.
+
+    The number is NOT the value the text supports. What the code reads
+    today, a known over-read (the verification of the fix round, finding 1;
+    backlog): it counts the Elder's every turn out, 2.529 on limited
+    (Commander 2.029), as if "another creature you control" were always
+    there (``none_named(out=True)`` counts the Elder itself as the other
+    creature), and adds the "otherwise" self-return, 0.871, as if it
+    happened in every game: 3.401 (slice 2a 1.743, both once). By the text
+    the bounce goes off only on the turns a second creature of yours is
+    there, 1.740 on limited by the board's measured spread (Commander
+    1.231), and the self-return only on the others: at most about 1.740 +
+    0.871 = 2.61. The pin below is the code's read, kept so that a fix
+    shows here."""
     card = test_card("Mistbreath Elder")
     assert {(link.whose, link.repeatable) for link in counted_links(card)} == {
         ("yours", True),
         ("self", False),
     }
-    hand = _out(1, board, "creature", 1) + cast_by(2, board, "creature")
-    assert impact(card, board, "yours")[0] == pytest.approx(hand, rel=WITHIN)
+    code_reads_today = _out(1, board, "creature", 1) + cast_by(2, board, "creature")
+    assert impact(card, board, "yours")[0] == pytest.approx(
+        code_reads_today, rel=WITHIN
+    )
 
 
 @pytest.mark.parametrize(
@@ -519,6 +548,32 @@ def test_a_cost_exile_the_ability_undoes_is_no_spending_of_the_card():
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_tatsumasas_token_is_a_plain_repeatable_six_mana_ability(board):
+    """Tatsumasa, the Dragon's Fang ({6} Equipment): "{6}, Exile Tatsumasa:
+    Create a 5/5 blue Dragon Spirit creature token with flying." One token a
+    use, the ability a plain repeatable activated one asking {6}: each of
+    your turns the card is out from the one it arrives, at the board's
+    measured use rate for a {6} cost and the mana left after it
+    (``impact.times``, E28): 0.119 on limited, 0.374 on Brawl, 0.545 on
+    Commander (slice 2a 0.550, 0.691 and 0.785, once in the share of seen
+    copies cast). The exile is no spending of the card (above), so this is
+    the same as any repeatable {6} token maker of an artifact that stays."""
+    card = test_card("Tatsumasa, the Dragon's Fang")
+    (body,) = card_body_links(card)
+    assert (body.count, body.mana, body.delivery, body.use_kind) == (
+        1,
+        6,
+        "activated",
+        "mana",
+    )
+    hand = times(
+        "activated", 6.0, board, repeatable=True, mana=6, stays="other", use_kind="mana"
+    )
+    assert hand < cast_by(6, board, "other")
+    assert bodies(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_zone_fact_is_no_condition(board):
     """Vengeful Pharaoh ({2}{B}{B}{B} creature): "Whenever combat damage is
     dealt to you or a planeswalker you control, if this card is in your
@@ -553,6 +608,124 @@ def test_genesis_keeps_its_if_you_do_and_drops_its_zone(board):
     assert is_zone_fact(unit.node, unit.node.condition)
     hand = DELIVERED * COND * _leave(5, board, "creature")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# An "if it's on the battlefield" names the zone a battlefield ability works
+# from, as "if this card is in your graveyard" does a graveyard one: no
+# condition. It is an intervening "if" (CR 603.4: checked as the event
+# occurs and again on resolution), true unless the card has already left, and
+# the cases below had read it at 0.70.
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_stalking_yetis_on_the_battlefield_is_no_condition(board):
+    """Stalking Yeti ({2}{R}{R} creature): "When this creature enters, if it's
+    on the battlefield, it deals damage equal to its power to target
+    creature an opponent controls and that creature deals damage equal to
+    its power to this creature." A fight-like enters trigger, once, in the
+    share of seen copies cast (0.7885 on limited), times what one use takes
+    of an opponent's creatures (``per_use``): 0.657 on limited, 0.691 on
+    Brawl, 0.743 on Commander (0.460, 0.484 and 0.520 with the 0.70)."""
+    card = test_card("Stalking Yeti")
+    (link,) = [link for link in counted_links(card) if link.whose == "theirs"]
+    assert not link.conditional
+    hand = cast_by(4, board, "creature") * per_use(link, board, "theirs", "creature")
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_animate_deads_on_the_battlefield_is_no_condition(board):
+    """Animate Dead ({1}{B} Aura): "When this Aura enters, if it's on the
+    battlefield, it loses … Return enchanted creature card to the
+    battlefield under your control and attach this Aura to it. When this
+    Aura leaves the battlefield, that creature's controller sacrifices it."
+    The sacrifice is a delayed trigger, which the conservative rule counts
+    once, in the share of seen copies cast (0.8300 on limited), times the
+    chance a creature of yours is there (``per_use``, 0.8148): 0.676 on
+    limited, 0.511 on Brawl, 0.635 on Commander (0.473, 0.357 and 0.444 with
+    the 0.70). By the text the sacrifice happens only in the games the Aura
+    leaves while its creature stays (0.2667 of seen copies leave on
+    limited): an over-read of the delayed trigger's count-once reading,
+    older than this fix and not changed by it."""
+    card = test_card("Animate Dead")
+    (link,) = counted_links(card)
+    assert (link.whose, link.conditional, link.repeatable) == ("yours", False, False)
+    hand = cast_by(2, board, "other") * per_use(link, board, "yours", "other")
+    assert impact(card, board, "yours")[0] == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_braid_of_fires_cumulative_upkeep_is_no_condition(board):
+    """Braid of Fire ({1}{R} enchantment): "Cumulative upkeep—Add {R}." By CR
+    702.24a: "At the beginning of your upkeep, if this permanent is on the
+    battlefield, put an age counter on this permanent. Then you may pay
+    [cost] for each age counter on it. If you don't, sacrifice it." Its
+    "if" names its own zone. Its mana comes as the upkeep is paid, an event
+    the number has no measured rate for, so the conservative rule counts it
+    once: one {R} in the share of seen copies cast, 0.830 on limited, 0.853
+    on Brawl, 0.877 on Commander (0.581, 0.597 and 0.614 with the 0.70). By
+    the text it comes each upkeep, one {R} more each time: the conservative
+    rule's under-read, older than this fix."""
+    card = test_card("Braid of Fire")
+    (link,) = mana_links(card)
+    assert not link.conditional
+    hand = cast_by(2, board, "other")
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# A graveyard ability is used after the card's stay, so its removal is added
+# to the battlefield ability's, not the better of the two (fix 5).
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_tymarets_two_sacrifices_add_on_your_side(board):
+    """Tymaret, the Murder King ({B}{R} creature): "{1}{R}, Sacrifice another
+    creature: Tymaret deals 2 damage to target player or planeswalker.
+    {1}{B}, Sacrifice a creature: Return this card from your graveyard to
+    your hand." Both abilities take a creature of yours, none of theirs.
+    The battlefield one repeats at its use rate, capped by your supply
+    (0.632 on limited, 0.829 on Brawl, 0.726 on Commander); the graveyard
+    one is once, in the share of games Tymaret leaves play, leave(2) =
+    0.4632 on limited (0.4787 Brawl, 0.6424 Commander): 1.095, 1.307, 1.369
+    (slice 2a 0.871, 0.903 and 0.919, the better of the two). The graveyard
+    use is weighed by no mana and no check that a creature is there
+    (backlog)."""
+    card = test_card("Tymaret, the Murder King")
+    links = counted_links(card)
+    (field,) = [link for link in links if not link.graveyard]
+    (graveyard,) = [link for link in links if link.graveyard]
+    assert (field.whose, field.repeatable) == ("yours", True)
+    assert (graveyard.whose, graveyard.repeatable) == ("yours", False)
+    hand = card_link_impact(card, field, board, "yours") + _leave(2, board, "creature")
+    assert impact(card, board, "yours")[0] == pytest.approx(hand, rel=WITHIN)
+    assert impact(card, board, "theirs")[0] == 0.0
+
+
+@pytest.mark.parametrize("side", ["theirs", "yours"])
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_soul_of_shandalars_two_burns_add_on_each_side(board, side):
+    """Soul of Shandalar ({4}{R}{R} creature): "{3}{R}{R}: This creature deals
+    3 damage to target player or planeswalker and 3 damage to up to one
+    target creature that player or that planeswalker's controller controls.
+    {3}{R}{R}, Exile this card from your graveyard: It deals 3 damage to
+    …" The player can be you, so each link reaches either side. The
+    battlefield one repeats at its use rate; the graveyard one is once, in
+    the share of games the Soul leaves play, leave(6) = 0.2638 on limited
+    (0.2906 Brawl, 0.4669 Commander), times one use's take on the side:
+    theirs 0.103 + 0.220 = 0.323 on limited, 0.223 + 0.238 = 0.461 on
+    Brawl, 0.393 + 0.393 = 0.785 on Commander (slice 2a 0.494, 0.603 and
+    0.695); yours 0.361, 0.607 and 0.749. The graveyard use is weighed by
+    no mana (backlog)."""
+    card = test_card("Soul of Shandalar")
+    links = counted_links(card)
+    (field,) = [link for link in links if not link.graveyard]
+    (graveyard,) = [link for link in links if link.graveyard]
+    assert field.repeatable
+    assert not graveyard.repeatable
+    hand = card_link_impact(card, field, board, side) + _leave(
+        6, board, "creature"
+    ) * per_use(graveyard, board, side, "creature")
+    assert impact(card, board, side)[0] == pytest.approx(hand, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
