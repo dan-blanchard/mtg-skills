@@ -49,6 +49,16 @@ def _ids(x: object) -> str:
     return getattr(x, "name", str(x))
 
 
+def _uses(delivery: str, mana_value: int, board, **kw) -> float:
+    """A one-off creature's uses in a game (``use_turns``, summed)."""
+    return sum(
+        n
+        for _t, n in use_turns(
+            delivery, mana_value, board, repeatable=False, stays="creature", **kw
+        )
+    )
+
+
 # ── an ability that asks more mana than its card ───────────────────────────────
 
 
@@ -126,24 +136,8 @@ def test_a_land_fetch_that_waits_counts_fewer_but_earlier_uses(board, hand):
 def test_a_later_one_off_never_counts_above_its_arrival(board, asked, mana_value):
     """A one-off use held back a turn, asking any mana, is never used more
     often than the card arrives (``use_turns`` with no wait and no mana)."""
-    arrive = sum(
-        n
-        for _t, n in use_turns(
-            "activated", mana_value, board, repeatable=False, stays="creature"
-        )
-    )
-    later = sum(
-        n
-        for _t, n in use_turns(
-            "activated",
-            mana_value,
-            board,
-            repeatable=False,
-            mana=asked,
-            stays="creature",
-            wait=1,
-        )
-    )
+    arrive = _uses("activated", mana_value, board)
+    later = _uses("activated", mana_value, board, mana=asked, wait=1)
     assert later <= arrive + 1e-12
 
 
@@ -221,21 +215,9 @@ def test_a_landfall_one_off_waits_for_the_next_land(board, hand):
 def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value):
     """An upkeep one-off, or a landfall one, is never used more often than
     the card arrives."""
-    arrive = sum(
-        n
-        for _t, n in use_turns(
-            "triggered:enters", mana_value, board, repeatable=False, stays="creature"
-        )
-    )
-    for kw in ({"step": "Upkeep"}, {"landfall": True}):
-        delivery = "triggered:phase" if "step" in kw else "triggered:enters"
-        later = sum(
-            n
-            for _t, n in use_turns(
-                delivery, mana_value, board, repeatable=False, stays="creature", **kw
-            )
-        )
-        assert later < arrive
+    arrive = _uses("triggered:enters", mana_value, board)
+    assert _uses("triggered:phase", mana_value, board, step="Upkeep") < arrive
+    assert _uses("triggered:enters", mana_value, board, landfall=True) < arrive
 
 
 # ── a made token's lasting mana, from the turn it is made ─────────────────────

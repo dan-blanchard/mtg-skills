@@ -2827,15 +2827,22 @@ def from_turn(
     stays: Stays = "",
     wait: int = 0,
     mana_value: float | None = None,
+    share: float = 1.0,
 ) -> tuple[tuple[int, float], ...]:
     """Each of your turns from own turn ``arrived`` (``wait`` turns later)
     that something put onto the battlefield on that turn is still there, with
-    its weight: the share of games that reach the turn and, where ``stays``
+    its weight: ``share`` (a copy's arrival share; 1 for what is there for
+    sure) times the share of games that reach the turn and, where ``stays``
     says what it is, the share of such permanents still in play that many
     turns on (:func:`_still_out`: a card of ``mana_value`` by its own stay;
     with none, a made token's, the stay by class and the turn it arrived)."""
     return tuple(
-        (turn, reach * _still_out(board, stays, turn - arrived, arrived, mana_value))
+        (
+            turn,
+            share
+            * reach
+            * _still_out(board, stays, turn - arrived, arrived, mana_value),
+        )
         for turn, reach in enumerate(board.reaches)
         if turn >= arrived + max(0, wait)
     )
@@ -2856,8 +2863,11 @@ def turn_weights(
     and cast turn, :func:`_still_out`), each copy by its own arrival
     (:func:`from_turn`). :func:`turns_out` is their sum; a resource that
     lasts counts each from the turn it arrives."""
+    profiles = arrival_profiles(mana_value, board, stays, wait)
+    if len(profiles) == 1:
+        return profiles[0][1]
     out: dict[int, float] = {}
-    for _cast, weights in arrival_profiles(mana_value, board, stays, wait):
+    for _cast, weights in profiles:
         for turn, weight in weights:
             out[turn] = out.get(turn, 0.0) + weight
     return tuple(sorted(out.items()))
@@ -2871,13 +2881,7 @@ def arrival_profiles(
     :func:`from_turn`). A stock a cost spends (life, lands) is counted from
     each arrival on its own (:func:`supply_over`)."""
     return tuple(
-        (
-            cast,
-            tuple(
-                (turn, share * weight)
-                for turn, weight in from_turn(cast, board, stays, wait, mana_value)
-            ),
-        )
+        (cast, from_turn(cast, board, stays, wait, mana_value, share))
         for cast, share in board.arrival.turns(
             mana_value, board.reaches, arrival_class(stays)
         )
@@ -3130,7 +3134,7 @@ def use_turns(
         # its card with no wait keeps the dearer card's arrival until the
         # use-rate rows it waits for are measured (ADR-0070's amendment "a
         # one-off use is counted where its card is still out")
-        return once(max(mana_value, asked))
+        return once(start)
     if use_kind and delivery in ("activated", "granted:activated"):
         # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each
         # turn the card is out from the one it arrives (a creature's {T}
@@ -3141,15 +3145,8 @@ def use_turns(
         cost = round(asked)
         factor = board.attack_rate if attacked else 1.0
         used: dict[int, float] = {}
-        for cast, share in board.arrival.turns(mana_value, board.reaches, cls):
-            for turn, reach in enumerate(board.reaches):
-                if turn < cast + max(0, wait):
-                    continue
-                weight = (
-                    share
-                    * reach
-                    * _still_out(board, stays, turn - cast, cast, mana_value)
-                )
+        for cast, weights in arrival_profiles(mana_value, board, stays, wait):
+            for turn, weight in weights:
                 # E28's mana left: the turn's mana less the cost, and on the
                 # turn the card arrives its own mana value too (E28 v5.1's
                 # definition, mirrored on each arrival turn)
