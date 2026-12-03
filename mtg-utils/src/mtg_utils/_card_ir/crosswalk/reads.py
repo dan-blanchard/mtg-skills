@@ -3905,6 +3905,10 @@ class ExclusiveArm(NamedTuple):
     #: its condition (:func:`cast_zone_holds`; ``None`` for any other
     #: condition): the cast the per-card numbers count decides the arm.
     cast: bool | None = None
+    #: For ``if_not``: whether the "if you don't" follows a free option of the
+    #: controller's own (:func:`free_decline`), the controller's choice of
+    #: outcome and no condition.
+    free: bool = False
 
 
 def _instead_kind(wrapper: object) -> str:
@@ -4065,7 +4069,8 @@ def exclusive_arms(
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
         cast = _cast_held(root, cond, chosen_zones)
-        return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast)
+        free = kind == "if_not" and free_decline(root, wrapper)
+        return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast, free=free)
 
     kind = _instead_kind(node)
     cond = getattr(node, "condition", MISSING)
@@ -7210,6 +7215,11 @@ def _gating_reads(
             # "if this card is in your graveyard" on an ability that works
             # only from there: the zone fact, no condition
             and not ((node is root or node is head) and is_zone_fact(root, cond))
+            # "If you don't" after a free option of the controller's own: their
+            # choice of outcome, no condition (the links' read only)
+            and not (
+                as_written and id(node) not in flipped and free_decline(root, node)
+            )
         ):
             held = _cast_held(root, cond, chosen_zones)
             if held is not None and id(node) in flipped:
@@ -7444,6 +7454,40 @@ def reflexive_holds(condition: object, before: object) -> bool:
         and before is not None
         and getattr(before, "optional", False) is not True
         and not isinstance(getattr(before, "condition", None), TypedMirrorNode)
+    )
+
+
+#: The options whose doing is a payment the controller may be unable to make
+#: (CR 118.3: "A player can't pay a cost without having the necessary
+#: resources to pay it fully"): "you may pay {2}. If you don't, …". An "if you
+#: don't" after one stays a condition (the owner's ruling of 2026-12-02).
+_PAYMENT_OPTIONS: frozenset[str] = frozenset({"PayCost"})
+
+
+def free_decline(root: object, wrapper: object) -> bool:
+    """Whether ``wrapper``'s condition is an "if you don't" (phase's ``Not``
+    of ``EffectOutcome``, :func:`_instead_kind` ``if_not``) after an option
+    of the card's controller's own under no condition (:func:`_choice_before`)
+    that costs nothing to decline: no payment (:data:`_PAYMENT_OPTIONS`).
+    The controller chooses which outcome happens, so the "if you don't" is no
+    condition ("At the beginning of your upkeep, you may remove a +1/+1
+    counter from this creature. If you don't, sacrifice this creature and it
+    deals damage …" — Magmasaur; the owner's ruling of 2026-12-02, "No
+    condition: a free choice"). One another player decides ("that player may
+    pay {2}. … Otherwise" — Fraying Line; "At the beginning of each player's
+    upkeep, that player may sacrifice a creature … If that player doesn't" —
+    Pillar Tombs of Aku: :func:`refers_to_scoped_player` on a trigger not
+    only on your turn), or after a payment, stays a condition."""
+    if _instead_kind(wrapper) != "if_not":
+        return False
+    option = _choice_before(root, wrapper)
+    if option is None or tag_of(option) in _PAYMENT_OPTIONS:
+        return False
+    return not (
+        isinstance(root, TypedMirrorNode)
+        and getattr(root, "execute", None) is not None
+        and trigger_turn_constraint(root) != "OnlyDuringYourTurn"
+        and refers_to_scoped_player(root)
     )
 
 

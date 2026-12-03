@@ -148,12 +148,11 @@ def test_a_reflexive_bite_reads_its_condition(board):
 @pytest.mark.parametrize(
     ("name", "at_one"),
     [
-        # "If you don't, sacrifice this creature and it deals damage equal to
-        # the number of +1/+1 counters on it to each creature without flying
-        # and each player": the sweep chained after the sacrifice
-        ("Magmasaur", {"limited": 0.6638, "brawl": 0.6949, "commander": 2.8236}),
-        # "Otherwise, exile this artifact and each creature without a rope
-        # counter on it": the exile is the "otherwise" of the payment
+        # "At the beginning of each player's upkeep, that player may pay {2}.
+        # … Otherwise, exile this artifact and each creature without a rope
+        # counter on it": the exile is the "otherwise" of another player's
+        # payment (Magmasaur's "If you don't" after its controller's own free
+        # option is no condition: section 6)
         ("Fraying Line", {"limited": 0.8872, "brawl": 0.8517, "commander": 3.2828}),
     ],
 )
@@ -161,7 +160,7 @@ def test_a_reflexive_bite_reads_its_condition(board):
 def test_a_sweep_chained_after_a_condition_reads_the_value(board, name, at_one):
     """The sweep reads the one value times the number with the condition at
     1, which this slice leaves as it was (the sweep's own reading, checked
-    in test_links_impact): Magmasaur 0.70 x 0.6638 = 0.4646 on limited."""
+    in test_links_impact): Fraying Line 0.70 x 0.8872 = 0.6210 on limited."""
     card = test_card(name)
     assert _theirs(card, _at_one(board)) == pytest.approx(
         at_one[board.name], rel=WITHIN
@@ -511,3 +510,61 @@ def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
     links = [link for link in draw_links(test_card(name)) if link.route != "select"]
     assert links
     assert {input_status("condition", LIMITED, link) for link in links} == {status}
+
+
+# ── 6. an "if you don't" after a free option of your own ──────────────────────
+# "You may [do something]. If you don't, [effect]" where the something is the
+# controller's own and no payment (``reads.free_decline``): the controller
+# chooses the outcome, so the "if you don't" is no condition, in any number,
+# and holds back no repeating use (the owner's ruling of 2026-12-02, "No
+# condition: a free choice"). One another player decides, or after a payment
+# ("you may pay {2}", CR 118.3), stays a condition (Fraying Line, above).
+
+
+@pytest.mark.parametrize(
+    ("board", "sweep"),
+    [(LIMITED, 0.6638), (BRAWL, 0.6949), (COMMANDER, 2.8236)],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_sweep_after_your_free_decline_reads_no_value(board, sweep):
+    """Magmasaur: "At the beginning of your upkeep, you may remove a +1/+1
+    counter from this creature. If you don't, sacrifice this creature and it
+    deals damage equal to the number of +1/+1 counters on it to each
+    creature without flying and each player." Declining costs nothing, so
+    the sweep is the controller's choice: its own reading (checked in
+    test_links_impact; the one sweep, once, as it sacrifices the card),
+    0.6638 on limited (it read 0.70 x 0.6638 = 0.4646), and Brawl's 0.6949
+    back at the wipe row's line."""
+    card = test_card("Magmasaur")
+    assert not any(link.conditional for link in counted_links(card))
+    assert _theirs(card, board) == pytest.approx(sweep, rel=WITHIN)
+    assert _theirs(card, _at_one(board)) == pytest.approx(sweep, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_draw_after_your_free_decline_reads_no_value(board):
+    """Lim-Dûl's Paladin ({2}{B}{R}): "At the beginning of your upkeep, you
+    may discard a card. If you don't, sacrifice this creature and draw a
+    card." The draw is the controller's choice, once (the card is
+    sacrificed), at its first upkeep, a turn after its cast:
+    0.95 x 0.7298 = 0.6933 on limited (it read 0.70 of it, 0.4853)."""
+    hand = DELIVERED * cast_by(5, board, "creature")
+    got = cards_gained(test_card("Lim-Dûl's Paladin"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_repeating_scry_after_your_free_decline_is_not_held_back(board):
+    """In Search of Greatness ({G}{G}): "At the beginning of your upkeep, you
+    may cast a permanent spell from your hand with mana value equal to 1
+    plus the greatest mana value among other permanents you control without
+    paying its mana cost. If you don't, scry 1." Declining is always open,
+    so the scry is no condition and repeats each upkeep it is out (from the
+    turn after its cast), a filtered quarter card a scry:
+    0.95 x 0.25 x 2.3344 = 0.5544 on limited (it read 0.70 of one use,
+    0.1340)."""
+    out = sum(w for _t, w in turn_weights(2, board, "other", 1))
+    hand = DELIVERED * QUARTER * out
+    got = cards_gained(test_card("In Search of Greatness"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+

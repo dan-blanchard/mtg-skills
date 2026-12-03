@@ -578,6 +578,9 @@ class Branch(NamedTuple):
     #: condition (``reads.ExclusiveArm.cast``): the cast the number counts
     #: decides the arm; ``None`` for any other condition.
     cast: bool | None = None
+    #: For ``if_not``: the controller's free choice of outcome, no condition
+    #: (``reads.ExclusiveArm.free``).
+    free: bool = False
 
 
 @dataclass(frozen=True)
@@ -1019,6 +1022,7 @@ def _steps(root: object, chosen_zones: frozenset[str] = frozenset()) -> list[_St
                     a.own,
                     a.times,
                     a.cast,
+                    a.free,
                 )
                 for a in arms
             )
