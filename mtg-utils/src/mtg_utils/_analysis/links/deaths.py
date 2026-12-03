@@ -61,6 +61,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_names_creatures,
     filter_predicates,
     filter_subtypes,
+    gating_wrappers,
     has_fixed_count,
     has_structural_legend_rule_off,
     is_flip_coin,
@@ -1838,7 +1839,8 @@ def _link(
         conditional=root is not None
         and _conditional(root, node, unit)
         and not (hit and _holds_for_a_creature(root, node)),
-        own_condition=root is not None and effect_condition_owned(root, node),
+        own_condition=root is not None
+        and effect_condition_owned(root, node, as_written=True),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
@@ -2074,15 +2076,28 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
     damage to itself equal to its power. If that creature has flying, it deals
     twice that much damage to itself instead" — Cut Propulsion: one
     ``DealDamage``, under ``TargetHasKeywordInstead``), which stands for the
-    instruction either way."""
-    if not effect_conditional(root, node):
+    instruction either way. A condition is read where the text puts it
+    (``reads.effect_conditional``'s ``as_written``, ADR-0070's amendment "a
+    condition is read where the text puts it"): a spell's condition on its
+    first instruction stops at a new sentence ("Target creature you control
+    gets +2/+0 until end of turn if it's night. Then it deals damage equal to
+    its power to target creature you don't control" — Wolf Strike), and one
+    carried down from a clause before the instruction in its sentence is read
+    as that clause's own (:func:`_carried_gate`)."""
+    if not effect_conditional(root, node, as_written=True):
         return False
     if _x_needed(root, node):
         # "If X is 5 or more" (Martial Coup): the X its caster pays
         return False
     condition = effect_wrapper_field(root, node, "condition")
-    tag = tag_of(condition) or ""
+    clause = node
     head = getattr(root, "execute", None)
+    if condition is None:
+        gate = _carried_gate(root, node, head)
+        if gate is not None:
+            condition = getattr(gate, "condition", None)
+            clause = getattr(gate, "effect", None)
+    tag = tag_of(condition) or ""
     outer = any(
         isinstance(getattr(holder, "condition", None), TypedMirrorNode)
         and getattr(holder, "condition", None) is not condition
@@ -2102,14 +2117,6 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
         # is a rider of its first instruction (as ``reads.effect_conditional``
         # reads a kicker's, CR 118.9)
         return False
-    if outer and not tag and head is None and _a_later_sentence(root, node):
-        # "Target creature you control gets +2/+0 until end of turn if it's
-        # night. Then it deals damage equal to its power to target creature
-        # you don't control" (Wolf Strike, Burrog Barrage): a spell's
-        # condition on its first instruction gates that instruction; a
-        # "Then" sentence after it (phase's ``SequentialSibling``) with no
-        # condition of its own happens either way
-        return False
     if (
         outer
         and not tag
@@ -2126,7 +2133,7 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
     if tag == "TargetMatchesFilter" and _target_check(root, node) is not None:
         return False  # read as a narrowing of the target (``_target_check``)
     if tag == "WhenYouDo":
-        before = _wrapper_before(root, node)
+        before = _wrapper_before(root, clause)
         # a "when you do" after an instruction under a condition of its own
         # ("Then if it has three or more doom counters on it, sacrifice it.
         # When you do, it deals 6 damage to each creature" — Lavabrink
@@ -2137,8 +2144,28 @@ def _conditional(root: object, node: object, unit: AbilityUnit | None) -> bool:
             or isinstance(getattr(before, "condition", None), TypedMirrorNode)
         )
     if tag.endswith("Instead") and unit is not None:
-        return sum(tag_of(c.node) == tag_of(node) for c in unit.effects) > 1
+        return sum(tag_of(c.node) == tag_of(clause) for c in unit.effects) > 1
     return True
+
+
+def _carried_gate(root: object, node: object, head: object) -> object | None:
+    """The nearest clause before ``node`` in its sentence whose condition
+    reaches it (``reads.gating_wrappers``), the ability's and the trigger's
+    own conditions aside (:func:`_conditional` reads those as before):
+    "you may pay {2}. When you do, target Dinosaur you control deals damage
+    …" (Itzquinth, Firstborn of Gishath: the damage chained after the
+    reflexive's target), "If you don't, sacrifice ~ and it deals damage …"
+    (Magmasaur)."""
+    return next(
+        (
+            wrapper
+            for wrapper in gating_wrappers(root, node).wrappers[1:]
+            if wrapper is not root
+            and wrapper is not head
+            and isinstance(getattr(wrapper, "condition", None), TypedMirrorNode)
+        ),
+        None,
+    )
 
 
 #: The conditions on a spell's first wrapper that say how it was paid for: an
@@ -2322,22 +2349,6 @@ def _x_needed(root: object, node: object) -> int:
         return 0
     value = getattr(getattr(condition, "rhs", None), "value", None)
     return value if isinstance(value, int) else 0
-
-
-def _a_later_sentence(root: object, node: object) -> bool:
-    """Whether ``node`` is the effect of a wrapper reached from the spell's
-    root through ``SequentialSibling`` sub-abilities only ("Then …"), and is
-    not the root's own effect."""
-    if getattr(root, "effect", None) is node:
-        return False
-    wrapper = getattr(root, "sub_ability", None)
-    while isinstance(wrapper, TypedMirrorNode):
-        if getattr(wrapper, "sub_link", None) != "SequentialSibling":
-            return False
-        if getattr(wrapper, "effect", None) is node:
-            return True
-        wrapper = getattr(wrapper, "sub_ability", None)
-    return False
 
 
 def _wrapper_before(root: object, node: object) -> object | None:
@@ -2756,8 +2767,10 @@ def _made_link(
         creature=made.creature,
         amount=_amount(node),
         mana=mana,
-        conditional=root is not None and effect_conditional(root, node),
-        own_condition=root is not None and effect_condition_owned(root, node),
+        conditional=root is not None
+        and effect_conditional(root, node, as_written=True),
+        own_condition=root is not None
+        and effect_condition_owned(root, node, as_written=True),
     )
 
 
@@ -2987,8 +3000,10 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
-            conditional=unit is not None and effect_conditional(unit.node, node),
-            own_condition=unit is not None and effect_condition_owned(unit.node, node),
+            conditional=unit is not None
+            and effect_conditional(unit.node, node, as_written=True),
+            own_condition=unit is not None
+            and effect_condition_owned(unit.node, node, as_written=True),
         )
 
 

@@ -907,9 +907,9 @@ def _mana_link(
         lasts=_lasts(node),
         colors=_colors(node),
         verb="Mana",
-        conditional=effect_conditional(root, node)
+        conditional=effect_conditional(root, node, as_written=True)
         or (way.ability is not None and _gated(way.ability)),
-        own_condition=effect_condition_owned(root, node)
+        own_condition=effect_condition_owned(root, node, as_written=True)
         and not (way.ability is not None and _gated(way.ability)),
         land_source=tree.is_type("Land"),
         creature=tree.is_type("Creature"),
@@ -1274,8 +1274,8 @@ def _token_links(
             lasts="" if lander else "step",
             colors=colors,
             verb=name or "Token",
-            conditional=effect_conditional(root, token),
-            own_condition=effect_condition_owned(root, token),
+            conditional=effect_conditional(root, token, as_written=True),
+            own_condition=effect_condition_owned(root, token, as_written=True),
             from_zone="Library" if lander else "",
             tapped=getattr(token, "tapped", False) is True,
             basic=lander,
@@ -1434,8 +1434,8 @@ def _land_put(
         amount=amount,
         counted=amount is None,
         verb=tag or "",
-        conditional=effect_conditional(root, node),
-        own_condition=effect_condition_owned(root, node),
+        conditional=effect_conditional(root, node, as_written=True),
+        own_condition=effect_condition_owned(root, node, as_written=True),
         from_zone=origin if isinstance(origin, str) else "",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1464,8 +1464,8 @@ def _revealed_land(
         amount=amount if isinstance(amount, int) else None,
         counted=not isinstance(amount, int),
         verb="RevealUntil",
-        conditional=effect_conditional(root, node),
-        own_condition=effect_condition_owned(root, node),
+        conditional=effect_conditional(root, node, as_written=True),
+        own_condition=effect_condition_owned(root, node, as_written=True),
         from_zone="Library",
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
@@ -1513,8 +1513,10 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> ManaLink | 
         amount=amount,
         counted=search.counted,
         verb="SearchLibrary",
-        conditional=node is not None and effect_conditional(unit.node, node),
-        own_condition=node is not None and effect_condition_owned(unit.node, node),
+        conditional=node is not None
+        and effect_conditional(unit.node, node, as_written=True),
+        own_condition=node is not None
+        and effect_condition_owned(unit.node, node, as_written=True),
         from_zone="Library",
         tapped=search.enters_tapped,
         basic=search.colors != "any",
@@ -1556,8 +1558,8 @@ def _others_search_link(
             amount=None if counted else search_count(node),
             counted=counted,
             verb="SearchLibrary",
-            conditional=effect_conditional(unit.node, node),
-            own_condition=effect_condition_owned(unit.node, node),
+            conditional=effect_conditional(unit.node, node, as_written=True),
+            own_condition=effect_condition_owned(unit.node, node, as_written=True),
             from_zone="Library",
             tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
             basic=colors != "any",
@@ -2014,7 +2016,16 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         # the condition is a choice the controller takes, not a chance
         facts["conditional"] = False
     elif gate.startswith("delay:"):
-        facts.update(delay=int(gate.partition(":")[2]), repeatable=False)
+        # the condition read as the turns until the card's counters reach it
+        # (Replicating Ring), not again as a chance: the instructions chained
+        # after it in its sentence carry it (``reads.effect_conditional``'s
+        # ``as_written``)
+        facts.update(
+            delay=int(gate.partition(":")[2]),
+            repeatable=False,
+            conditional=False,
+            own_condition=False,
+        )
     others = _other_costs(tree, unit)
     facts["lands_lost"] = unit_lands_lost(unit, others, itself=tree.is_type("Land"))
     facts["lands_untapped"] = unit_lands_lost(unit, others, untapped=True)

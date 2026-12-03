@@ -159,6 +159,27 @@ phase-rs issue.
   on the Commander board, so a 2% change moves ranks by hundreds). Don't re-suggest a
   measurement per kind of effect, a per-card measured input, or an arrival-turn or
   use-rate-by-kind table.
+- **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
+  read where the text puts it"; scripts and outputs `~/mtg/tuner-work/cause-graph/impact/slice-2b/`).
+  (a) *A play whose cards a gated instruction took* reads only its own clause's conditions:
+  Impossible Inferno's "If there are four or more card types among cards in your graveyard,
+  exile the top card of your library. You may play it …" reads the play unconditional since
+  the first instruction's condition stops at the new sentence (0.336 to 0.481 on limited),
+  though "it" is the card the gated exile took. Reading the earlier instruction's conditions
+  too would move 12 more cards (Amped Raptor, Ardent Dustspeaker, Burning Curiosity, Doom
+  Reigns Supreme, Elemental Mascot, Flameskull, Glorious Purpose, Intet, the Dreamer, Neera,
+  Wild Mage, Outlaws' Fury, Ral and the Implicit Maze, Rotisserie Elemental), not all rightly
+  (Burning Curiosity plays from either arm of its kicker): a read of the play's source with
+  its arm, not a blanket carry. (b) *A trigger's first instruction keeps gating the whole
+  ability* across a new sentence: phase writes an intervening "if" on the trigger's `execute`
+  too (Planar Collapse), and the tree does not tell the two apart. (c) *The mana family's own
+  chain walk* (`mana._chain_gate`) still carries a condition across a new sentence: 10 units
+  where it and the shared read disagree, two with a mana link (Canoptek Wraith's "If you do,
+  choose a land you control. Then search …", whose "the chosen land" depends on the gated
+  clause; Oath of Lieges, whose target restriction it reads as a condition). (d) *A condition that
+  always holds for you*: "Each player who controls a permanent named Bonder's Ornament draws a
+  card" reads 0.70 (and once, by the count-once rule: 0.398 to 0.458 on limited), though the
+  player who activates it controls one.
 - **What slice 2a's reads of an ability spending its card, and of one from the graveyard,
   left** (2026-12-02, ADR-0070's
   amendment "how often and when"): `reads.removes_its_card` takes a removal phase types with
@@ -275,10 +296,10 @@ phase-rs issue.
   all*: `BodyLink` carries no `conditional`, `own_condition` or `optional`, so `bodies` reads
   none (the ruling carries 0.70 to token makers; nothing reads it there yet); building those
   facts and a creature-token base is its own slice (E39's plan check, change 4). (d) *The
-  card-sets E39 found in the wrong group* (they will matter to any split; all but Selfcraft
-  Mechan now read the one value whatever their group, and Selfcraft Mechan is (g) below):
-  Selfcraft Mechan (read optional; "you may sacrifice an artifact. When you do, … draw
-  a card" is gated as Buzzard-Wasp Colony's, read own), Hired Hexblade (read another's; "if
+  card-sets E39 found in the wrong group* (they will matter to any split; all now read the
+  one value whatever their group): Selfcraft Mechan (read optional before slice 2b; its draw,
+  chained after "When you do, put a +1/+1 counter …", is gated as Buzzard-Wasp Colony's since
+  ADR-0070's amendment "a condition is read where the text puts it"), Hired Hexblade (read another's; "if
   mana from a Treasure was spent to cast it" is a `_PAID_CONDITIONS` kind), Cornered Crook,
   General Traag and Lithobraking (read as giving up a creature; each sacrifices an ARTIFACT);
   Grisly Sigil (its "otherwise" between 3 and 1 damage is an "instead" the tree read does not
@@ -315,11 +336,9 @@ phase-rs issue.
   at each of your main phases), and Monastery Siege's Khans loot at your draw step reads
   once, at 0.70 (0.1145 on limited). The mode is one the controller picks, which `_chance`
   says takes no share on a modal spell; the mana number's decision 1 (ADR-0070) called it own.
-  For the owner: unconditional like a mode, or a condition. And two cards of one structure read
-  30% apart: Selfcraft Mechan ("you may sacrifice an artifact. When you do, put a +1/+1 counter
-  on target creature and draw a card") is read optional, 0.95, while Buzzard-Wasp Colony ("you
-  may sacrifice an artifact or creature. If you do, draw a card") is read conditional, 0.665,
-  as the ruling reads an "if you do" after the controller's own "you may". (h) *Another
+  For the owner: unconditional like a mode, or a condition. (Its second half, Selfcraft
+  Mechan read 30% above Buzzard-Wasp Colony, is fixed by slice 2b: the draw chained after the
+  "When you do" reads it.) (h) *Another
   player's choice between two outcomes reads 0.70 on both arms* (finding 4). Tell Me What You
   See ("target opponent may have you draw a card. If they don't, they lose 4 life and you
   surveil 1") reads the draw the opponent decides at 0.70 and the arm "if they don't" gives at

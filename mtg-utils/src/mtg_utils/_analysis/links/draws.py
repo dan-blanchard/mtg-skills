@@ -1317,10 +1317,13 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
     # a coin flip's outcome whose chance the rules fix is weighed by it (its
     # :class:`Branch`), not read as a condition: its other conditions only
     weighed = any(b.kind == "flip" and b.share is not None for b in step.branch)
+    # a condition read where the text puts it; an "otherwise" is weighed
+    # against its "if" (:class:`Branch`), not read as a condition of its own
+    written = {"as_written": True, "otherwise": False}
     conditional = (
-        effect_gated(read.root, node)
+        effect_gated(read.root, node, **written)
         if weighed
-        else effect_conditional(read.root, node)
+        else effect_conditional(read.root, node, **written)
     )
     return {
         "card": read.tree.name,
@@ -1330,7 +1333,8 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
         "delivery": delivery,
         "repeatable": way.repeatable and not step.delayed,
         "conditional": conditional or gated,
-        "own_condition": effect_condition_owned(read.root, node) and not gated,
+        "own_condition": effect_condition_owned(read.root, node, **written)
+        and not gated,
         "optional": optional,
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,

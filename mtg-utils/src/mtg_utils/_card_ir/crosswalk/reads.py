@@ -6369,6 +6369,9 @@ class _OwnerIndex(NamedTuple):
     facing: dict[int, str]
     #: id(a ``sub_ability`` wrapper) → the clause it continues.
     sub_parents: dict[int, TypedMirrorNode]
+    #: id(an ``else_ability`` wrapper) → the conditional clause it is the
+    #: "otherwise" of.
+    else_parents: dict[int, TypedMirrorNode]
 
 
 # The player facing a choice another player makes — a ``ChooseOneOf``'s
@@ -6434,6 +6437,7 @@ def _owner_index(root: object) -> _OwnerIndex:
     uncertain: set[int] = set()
     facing: dict[int, str] = {}
     sub_parents: dict[int, TypedMirrorNode] = {}
+    else_parents: dict[int, TypedMirrorNode] = {}
     seen: set[int] = set()
 
     def walk(
@@ -6479,6 +6483,8 @@ def _owner_index(root: object) -> _OwnerIndex:
         for fname, i, child in effect_child_items(node):
             if fname == "sub_ability" and isinstance(child, TypedMirrorNode):
                 sub_parents.setdefault(id(child), node)
+            if fname == "else_ability" and isinstance(child, TypedMirrorNode):
+                else_parents.setdefault(id(child), node)
             if fname == "effect":
                 # a d20 row's ``effect`` is the row's ability wrapper
                 keep = row or tag_of(child) in _BRANCHING_EFFECT_TAGS
@@ -6517,7 +6523,7 @@ def _owner_index(root: object) -> _OwnerIndex:
             )
 
     walk(root, None, {}, 0, row=False)
-    out = _OwnerIndex(owners, paths, uncertain, facing, sub_parents)
+    out = _OwnerIndex(owners, paths, uncertain, facing, sub_parents, else_parents)
     if isinstance(root, TypedMirrorNode):
         object.__setattr__(root, _OWNER_INDEX_CACHE_ATTR, out)
     return out
@@ -6908,13 +6914,93 @@ def replaces_mana_on_land_drop(root: object, effect_node: object) -> bool:
     return any(tag_of(n) == "LandsPlayedThisTurn" for n in iter_typed_nodes(cond))
 
 
-def effect_conditional(root: object, effect_node: object) -> bool:
+class GatingChain(NamedTuple):
+    """The clauses whose condition reaches an instruction where the text puts
+    it (:func:`gating_wrappers`)."""
+
+    #: The wrapper that owns the instruction, then each clause it continues
+    #: in the same sentence, nearest first.
+    wrappers: tuple[object, ...]
+    #: ids of the conditional clauses reached from their "otherwise": the
+    #: instruction is in the arm their condition does not give.
+    otherwise_of: frozenset[int]
+    #: Whether a new sentence ended the walk (else it ran out of clauses).
+    crossed: bool
+
+
+def gating_wrappers(root: object, effect_node: object) -> GatingChain:
+    """The wrappers under ``root`` whose condition reaches ``effect_node``
+    where the text puts it: the wrapper that owns it, then each clause it
+    continues in the same sentence — up a ``sub_ability`` that starts no new
+    sentence (:func:`starts_sentence`, the mark :func:`exclusive_arms` reads:
+    "Then if your library has no cards in it, exile ~ and put five cards …"
+    — Stillness in Motion's put), and from an "otherwise" (``else_ability``)
+    to the conditional clause it is the other arm of ("If they do, they put a
+    rope counter …. Otherwise, exile ~ and each creature without a rope
+    counter" — Fraying Line). An "instead"'s ``else_ability`` is the replaced
+    instruction's continuation (:func:`exclusive_arms`' ``rest``), not gated
+    by it: the walk ends there, as at a clause with no parent (a mode, a
+    delayed trigger's body). Empty where no wrapper owns the node."""
+    index = _owner_index(root)
+    found = index.owners.get(id(effect_node))
+    if found is None:
+        return GatingChain((), frozenset(), crossed=False)
+    wrapper: TypedMirrorNode = found[0]
+    out: list[object] = [wrapper]
+    otherwise: set[int] = set()
+    crossed = False
+    while len(out) < 64:
+        parent = index.sub_parents.get(id(wrapper))
+        if parent is not None:
+            if starts_sentence(wrapper):
+                crossed = True
+                break
+        else:
+            parent = index.else_parents.get(id(wrapper))
+            if parent is None or _instead_kind(parent) == "instead":
+                break
+            otherwise.add(id(parent))
+        out.append(parent)
+        wrapper = parent
+    return GatingChain(tuple(out), frozenset(otherwise), crossed=crossed)
+
+
+def _scope_condition(wrapper: object) -> object | None:
+    """A wrapper's ``player_scope`` that is a condition on each player's share
+    ("Each player who controls a multicolored creature draws a card" —
+    Depopulate: ``ControlsCount``), else ``None``."""
+    scope = getattr(wrapper, "player_scope", MISSING)
+    return scope if tag_of(scope) == "ControlsCount" else None
+
+
+def effect_conditional(
+    root: object,
+    effect_node: object,
+    *,
+    as_written: bool = False,
+    otherwise: bool = True,
+) -> bool:
     """Whether ``effect_node`` happens only under a condition: its own wrapper's
     ("When you do, …"; "If that spell is countered this way, …"), its whole
     ability's (a trigger's "unless it escaped", its intervening "if"), or a
     coin flip's result it is
     an outcome of ("flip a coin. If you win the flip, destroy that creature" —
-    Creepy Doll; CR 705.2: the call matches the result or it doesn't)."""
+    Creepy Doll; CR 705.2: the call matches the result or it doesn't).
+
+    ``as_written`` (the per-card numbers' read, ADR-0070's amendment "a
+    condition is read where the text puts it"): a condition gates what its
+    sentence says it gates (:func:`gating_wrappers`): carried down the
+    instructions chained after it in the same sentence and into its
+    "otherwise"; a spell's or an activated ability's condition on its first
+    instruction stops at a new sentence ("Surveil 3 if you have no cards in
+    hand. Then draw three cards." — Plan the Heist; a trigger's first
+    instruction keeps gating the whole ability, where phase also writes an
+    intervening "if": Planar Collapse); and "each player who controls …" is
+    a condition on each player's share (:func:`_scope_condition`). The
+    default is the reading the signal lanes and ``card_classify`` take.
+    ``otherwise=False``: an "otherwise" reads no condition of the clause it
+    is the other arm of, for a read that weighs the two arms as exclusive
+    outcomes (:func:`exclusive_arms`: the card-draw number)."""
     # A trigger's own intervening "if" sits on its ``execute`` and holds for
     # every instruction of the ability ("At the beginning of your upkeep, if
     # there are four or more creatures on the battlefield, sacrifice this
@@ -6929,22 +7015,41 @@ def effect_conditional(root: object, effect_node: object) -> bool:
     # or greater. Then …" — Ent's Fury), or a clause phase left unparsed (a
     # cost reduction: "This spell costs {1} less … Destroy target creature or
     # planeswalker" — Assassin's Ink; CR 601.2f).
-    return bool(_gating_conditions(root, effect_node)) or _a_flip_outcome(
-        root, effect_node
-    )
+    return bool(
+        _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+    ) or _a_flip_outcome(root, effect_node)
 
 
-def effect_gated(root: object, effect_node: object) -> bool:
+def effect_gated(
+    root: object,
+    effect_node: object,
+    *,
+    as_written: bool = False,
+    otherwise: bool = True,
+) -> bool:
     """Whether a condition gates ``effect_node`` (:func:`effect_conditional`
     less a coin flip's outcome: a walk that weighs the flip by its chance,
     :func:`exclusive_arms`, reads the rest of its conditions here)."""
-    return bool(_gating_conditions(root, effect_node))
+    return bool(
+        _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+    )
 
 
-def _gating_conditions(root: object, effect_node: object) -> list[object]:
-    """The condition nodes :func:`effect_conditional` reads for
-    ``effect_node``: its owner wrapper's, its ability's and the trigger's
-    ``execute``'s, less a first wrapper's check of its own instruction."""
+def _gating_pairs(
+    root: object,
+    effect_node: object,
+    *,
+    as_written: bool = False,
+    otherwise: bool = True,
+) -> list[tuple[object, object]]:
+    """The conditions :func:`effect_conditional` reads for ``effect_node`` —
+    its owner wrapper's, its ability's and the trigger's ``execute``'s, less a
+    first wrapper's check of its own instruction; ``as_written``, the clauses
+    :func:`gating_wrappers` finds — each with the instruction whose wrapper
+    states it (``effect_node`` for its own wrapper's, the
+    ability's and the trigger's; a clause's own effect for a condition carried
+    down to ``effect_node``, :func:`gating_wrappers`), the node
+    :func:`condition_owned` reads it for."""
     owner = _find_owner_wrapper(root, effect_node)
     head = getattr(root, "execute", None)
     root_condition = getattr(root, "condition", MISSING)
@@ -6956,15 +7061,37 @@ def _gating_conditions(root: object, effect_node: object) -> list[object]:
             or tag_of(getattr(root, "effect", None)) == "Unimplemented"
         )
     )
-    return [
-        c
-        for node in (owner, root, head)
-        if node is not None and not (node is root and own_check)
-        if _present(c := getattr(node, "condition", MISSING)) and c is not None
-        # "if this card is in your graveyard" on an ability that works only
-        # from there: the zone fact, no condition
-        if not ((node is root or node is head) and is_zone_fact(root, c))
-    ]
+    holders: list[object] = [owner, root, head]
+    carried: set[int] = set()
+    skipped: frozenset[int] = frozenset()
+    if as_written:
+        chain = gating_wrappers(root, effect_node)
+        carried = {id(w) for w in chain.wrappers[1:]}
+        holders = list(chain.wrappers)
+        if head is not None or not chain.crossed:
+            holders += [root, head]
+        if not otherwise:
+            skipped = chain.otherwise_of
+    out: list[tuple[object, object]] = []
+    seen: set[int] = set()
+    for node in holders:
+        if node is None or id(node) in seen or (node is root and own_check):
+            continue
+        seen.add(id(node))
+        subject = getattr(node, "effect", None) if id(node) in carried else effect_node
+        cond = getattr(node, "condition", MISSING)
+        if (
+            _present(cond)
+            and cond is not None
+            and id(node) not in skipped
+            # "if this card is in your graveyard" on an ability that works
+            # only from there: the zone fact, no condition
+            and not ((node is root or node is head) and is_zone_fact(root, cond))
+        ):
+            out.append((subject, cond))
+        if as_written and (scope := _scope_condition(node)) is not None:
+            out.append((subject, scope))
+    return out
 
 
 def _a_flip_outcome(root: object, effect_node: object) -> bool:
@@ -7125,14 +7252,21 @@ def _choice_before(root: object, owner: object) -> object | None:
     return None
 
 
-def effect_condition_owned(root: object, effect_node: object) -> bool:
+def effect_condition_owned(
+    root: object,
+    effect_node: object,
+    *,
+    as_written: bool = False,
+    otherwise: bool = True,
+) -> bool:
     """Whether ``effect_node`` is conditional (:func:`effect_conditional`) and
     every condition gating it is its controller's own to meet
-    (:func:`condition_owned`); a coin flip's outcome is not (CR 705.2)."""
-    conds = _gating_conditions(root, effect_node)
-    if not conds or _a_flip_outcome(root, effect_node):
+    (:func:`condition_owned`); a coin flip's outcome is not (CR 705.2).
+    ``as_written`` and ``otherwise``: :func:`effect_conditional`'s."""
+    pairs = _gating_pairs(root, effect_node, as_written=as_written, otherwise=otherwise)
+    if not pairs or _a_flip_outcome(root, effect_node):
         return False
-    return all(condition_owned(root, effect_node, c) for c in conds)
+    return all(condition_owned(root, subject, c) for subject, c in pairs)
 
 
 def effect_offered_to(root: object, effect_node: object) -> str | None:

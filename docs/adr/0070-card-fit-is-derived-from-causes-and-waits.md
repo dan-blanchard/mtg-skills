@@ -2676,6 +2676,76 @@ Core, Monkey Cage, Nurgle's Rot (debatable), Pinnacle Starcage and The Fantastic
 (`creature_engine`), and Throwing Knife (`repeat_reach`). The rest are corrections: each
 ability spends its card.
 
+## Amendment, 2026-12-02: a condition is read where the text puts it (slice 2b)
+
+The second of the misread-link slices (the work list
+`~/mtg/tuner-work/cause-graph/drafts/prep-step2-misreads.md`, rows A5 and D3, and the backlog
+entry "What one value for every condition left", items (d), (f), (j), (k), (l)): whether a
+link's effect happens, as the card's own sentences say, in the shared condition reads every
+per-card number uses. Each cause moves only the cards it covers (the pool before and after each
+commit, its scripts and outputs in `~/mtg/tuner-work/cause-graph/impact/slice-2b/`). The value
+of a condition is unchanged (the one 0.70); what changes is which links it gates.
+
+**A condition gates what its sentence says it gates** (A5). The controller follows a spell's
+or ability's instructions in the order written and reads "the whole text" by "the rules of
+English" (CR 608.2c), so a condition gates the clause it opens and what that clause goes on to
+do in the same sentence, and no more. The shared walk `reads.gating_wrappers` finds, for an
+instruction, the clauses whose condition reaches it: the clause that owns it, each clause it
+continues in the same sentence (up a `sub_ability` that does not start a new sentence, phase's
+`sub_link: SequentialSibling`, the mark `reads.exclusive_arms` already reads, through
+`reads.starts_sentence`), and the "if" an "otherwise" is the other arm of (an "instead"'s
+`else_ability` is the replaced instruction's continuation and is not gated). The links read
+it through `reads.effect_conditional` / `effect_gated` / `effect_condition_owned` with
+`as_written=True`; the default, which the signal lanes, `card_classify` and
+`_arena_crosscheck` call, is unchanged (the lane guard below). (i) A condition reaches the
+instructions chained after it: Invoke Despair's "If they can't, they lose 2 life and you draw
+a card", Domri Rade's "If it's a creature card, you may reveal it and put it into your hand",
+Stillness in Motion's "Then if your library has no cards in it, exile this enchantment and put
+five cards …", Magmasaur's sweep after "If you don't, sacrifice this creature", Itzquinth,
+Firstborn of Gishath's bite chained after its reflexive target, and Selfcraft Mechan's draw
+after "When you do, put a +1/+1 counter on target creature", now read as Buzzard-Wasp
+Colony's "If you do, draw a card" (the backlog's (g), second half). A conditional repeatable
+link counts once by the count-once rule, so Domri Rade's +1 is 0.536 / 0.555 / 0.578 cards
+(it read 2.307 / 1.989 / 2.904, a card every turn) and Stillness in Motion 0.670 (from 2.772
+on limited). (ii) A spell's or an activated ability's condition on its first instruction
+stops at a new sentence: Plan the Heist's "Surveil 3 if you have no cards in hand. Then draw
+three cards." draws three unconditionally (1.841 to 2.472 on limited), as Silver Scrutiny
+and Fervent Mastery; the removal number read so already (`deaths._a_later_sentence`, now the
+shared read's, deleted) and Wolf Strike does not move. A trigger's first instruction keeps
+gating the whole ability, as phase also writes an intervening "if" there (Planar Collapse),
+so the stop is not read for triggers (a limit). (iii) "Each player who controls …" is a
+condition on each player's share (phase's `player_scope: ControlsCount`): Depopulate's and
+Shatter the Sky's draw, No Witnesses' Clue, Scholarship Sponsor's and Natural Balance's lands
+and Natural Balance's sweep. In the card-draw number an "otherwise" is weighed against its
+"if" (R13) and reads no condition of that clause's (`otherwise=False`): before, the arm of a
+spell's first-instruction "if … Otherwise" read the condition as well as the rest (0.70 x
+0.30), and five cards' rest arms now read the rest alone (Accumulate Wisdom 0.754 to 0.855,
+Behold the Unspeakable, Flow State, Follow the Lumarets, Regal Sliver). Over the 32,573
+Commander-legal cards, 728 have an instruction the read changes; 42 move in the card-draw
+number, 5 in the removal number on each side (Fraying Line 0.887 / 0.852 / 3.283 to 0.621 /
+0.596 / 2.298, Magmasaur 0.664 to 0.465, Itzquinth 0.871 to 0.610, Searing Blaze's and Rancid
+Earth's "instead" chains), 4 in the mana number (Scholarship Sponsor 2.767 to 1.937, Natural
+Balance, Mari, the Killing Quill's Treasure after "If you do, you draw a card", Bill Ferny,
+Bree Swindler's three Treasures, 0.611 to 1.758: gated, its link now counts once in the games
+that reach it, more than its blocked trigger's rate gave), none in `bodies`; Replicating
+Ring's tokens, chained after "Then if it has eight or more night counters on it", keep that
+condition read once, as the turns its counters take (`ManaLink.delay`), not again as the value.
+Magmasaur leaves
+the Brawl wipe row; no card crosses the removal line. Up by the count-once rule, as the
+backlog's ablation found of it: Bonder's Ornament (0.398 to 0.458; "each player who controls
+a permanent named Bonder's Ornament" always holds for the player who activated it, a limit),
+Vivien's Grizzly. Not moved, each explained: Neheb, Dreadhorde Champion's mana (the mana
+family's own walk read "if you do" after a "you may" as no condition, the next cause);
+Pillar Tombs of Aku (the chained sacrifice is of the card itself, read by no number); Veil of
+Summer (its condition is the draw's own). The mana family keeps its own chain walk
+(`mana._chain_gate`), which still carries a condition across a new sentence (two mana links:
+Canoptek Wraith's land search after "If you do, choose a land you control. Then search …",
+Oath of Lieges'; a limit). Impossible Inferno moves up (0.336 to 0.481) by (ii) though its "You may
+play it" plays the card the gated instruction exiled: a play reads only its own clause's
+conditions, not those of the instruction that took its cards (reading those too would move 12
+more cards, not all rightly: Burning Curiosity plays from either arm of its kicker; a limit,
+in the backlog).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
