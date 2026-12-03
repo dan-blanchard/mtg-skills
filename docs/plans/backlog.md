@@ -220,9 +220,7 @@ phase-rs issue.
   read as able to tap at once under its own group grant that leaves the card out (Thranduil the
   Strategist's Elves, Brightcap Badger's Saprolings). Rishkar, Peema Renegade's "each creature
   you control with a counter on it" is read as taking Rishkar in (a counter is no filter fact
-  the shared read checks), so its own copy waits. `bodies` applies the flat event rate, not the
-  combat rate, to a combat trigger's block share (Koma, World-Eater 58.7% above the review's
-  hand value). Ainok Strike Leader's "Whenever you attack with this creature and/or your
+  the shared read checks), so its own copy waits. Ainok Strike Leader's "Whenever you attack with this creature and/or your
   commander" (an `Or` of the card and another) does not wait: its other arm can attack the turn
   the card arrives. "Enters or attacks" keeps the stated event rate (its enters half needs no
   attack; the rules do not split it); a "deals damage" trigger of the card itself that is not

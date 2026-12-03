@@ -3718,7 +3718,9 @@ def bodies(card: dict, board: Board) -> float:
     count that is X or counted off the board is taken as one. An ability of a
     permanent that works only from the graveyard makes its tokens once, in the
     share of games in which the card leaves play (:func:`on_its_leaving`, as
-    the other numbers read it)."""
+    the other numbers read it). A trigger on the card's own combat goes off at
+    the measured combat rate (:meth:`Board.combat_rate`), as in the other
+    numbers."""
     mana_value = float(card.get("cmc") or 0)
     stays = stays_as(card)
 
@@ -3737,6 +3739,9 @@ def bodies(card: dict, board: Board) -> float:
             x=body.x,
             stays=stays,
             attacked=body.attacked,
+            # the card's own combat at the measured combat rate, as the
+            # removal and card-draw numbers read it
+            rate=board.combat_rate(body.combat) if body.combat else None,
             step=own_turn_step(body),
             landfall=body.landfall,
             event=body.rate_event,

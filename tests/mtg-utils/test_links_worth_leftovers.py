@@ -14,7 +14,7 @@ from dataclasses import replace
 
 import pytest
 
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, bodies
 from mtg_utils._analysis.links.mana_impact import (
     chooses,
     counted_links,
@@ -179,5 +179,52 @@ def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
     1.8916 mana (Brawl 2 x 3.9026 x 0.355 = 2.7709, Commander 2 x 4.5609 x
     0.55 = 5.0170), as before."""
     assert mana_made(test_card("Ashnod's Altar"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+
+
+# ── 4. ``bodies`` reads the combat rate for a combat event ────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # 4 x 0.7301 turns out x 0.315 (stated 0.5: 1.4601)
+        ("Koma, World-Eater", LIMITED, 0.9199),
+        ("Koma, World-Eater", BRAWL, 1.5666),
+        ("Koma, World-Eater", COMMANDER, 1.6452),
+        # 1 x 1.9390 turns out x 0.315 (stated 0.5: 0.9695)
+        ("Precinct Captain", LIMITED, 0.6108),
+        ("Precinct Captain", BRAWL, 0.7364),
+        ("Precinct Captain", COMMANDER, 0.6065),
+    ],
+    ids=_ids,
+)
+def test_a_combat_damage_token_maker_goes_off_at_the_combat_rate(name, board, hand):
+    """Koma, World-Eater ({3}{G}{G}{U}{U}): "Whenever Koma deals combat damage
+    to a player, create four 3/3 blue Serpent creature tokens named Koma's
+    Coil." Precinct Captain ({W}{W}): "Whenever this creature deals combat
+    damage to a player, create a 1/1 white Soldier creature token." Each
+    goes off on the turns it is out from the turn after it arrives (CR
+    302.6: 0.7301 such turns for the seven-drop on limited, 1.2434 Brawl,
+    1.3057 Commander; 1.9390, 2.3376, 1.9255 for the two-drop) when it
+    attacks and is not blocked, the measured combat rate 0.42 x (1 - 0.25)
+    = 0.315 a turn, as the removal and card-draw numbers read it, not the
+    stated 0.5 of an event the board has no rate for."""
+    assert bodies(test_card(name), board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.3102), (BRAWL, 1.9289), (COMMANDER, 2.1305)],
+    ids=_ids,
+)
+def test_a_token_maker_at_a_step_keeps_its_rate(board, hand):
+    """Koma, Cosmos Serpent ({3}{G}{G}{U}{U}): "At the beginning of each
+    upkeep, create a 3/3 blue Serpent creature token named Koma's Coil." No
+    combat: one token each turn the seven-drop is out from the turn it
+    arrives (each player's upkeep, so the next one comes after the cast),
+    1.3102 on limited (1.9289 Brawl, 2.1305 Commander), as before."""
+    assert bodies(test_card("Koma, Cosmos Serpent"), board) == pytest.approx(
         hand, rel=WITHIN
     )

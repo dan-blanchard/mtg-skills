@@ -3944,6 +3944,24 @@ uses on limited, under its once reading 0.5706; on Brawl and Commander the cappe
 turn a creature that can't attack yet arrives, a trigger its block sets off as well is weighed by
 that turn's share before the cap, not after (no card has both today).
 
+**`bodies` reads the combat rate for a combat event.** The token count passed no rate for a
+trigger on the card's own combat, so it read the stated `Board.event_rate` (0.5) where the
+removal and card-draw numbers read the measured one (`Board.combat_rate`, E20): Koma,
+World-Eater ("Whenever Koma deals combat damage to a player, create four 3/3 …") read 58.7% above
+the hand value. One read of a combat event's rate for every number: `bodies` passes
+`board.combat_rate(body.combat)`, as `uses_by_turn` does. 37 cards make creature tokens on their
+own combat; `bodies` moves on 35 / 36 / 35 of them (Kathari Bomber's trigger sacrifices it, a
+one-off every number counts once with no rate; Misfortune Teller's enters token is its larger
+link on limited and Commander), 32 / 33 / 32 down (combat damage to a player 0.42 × 0.75 = 0.315 a turn,
+a block 0.10) and 3 up (an attack or block, min(1, 0.42 + 0.10) = 0.52: Elder Gargaroth, Jedit
+Ojanen of Efrava, The Restoration of Eiganjo's Architect of Restoration). Koma, World-Eater reads
+0.9199 / 1.5666 / 1.6452 (1.4601 / 2.4867 / 2.6114 before), the review's hand value. No other
+number moves. `bodies` has two readers outside `_analysis/links/`: `need_reads.death_impact`
+adds it to a commander's death need whose page takes tokens as bodies (121 such needs among
+3,790 commanders; on the 36 movers 4,235 of 4,356 cells change, each by exactly the card's
+`bodies` change on the Commander board), and `impact()` reads it as a cap for a link waiting for
+creatures its own tokens are (`watched_made`: 4 cards, none a mover, none changes).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
