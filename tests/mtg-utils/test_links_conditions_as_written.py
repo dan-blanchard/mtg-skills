@@ -417,6 +417,19 @@ def test_a_flashback_arm_stays_none_beside_a_foretold_one(board):
     )
 
 
+def test_a_cast_of_another_object_stays_a_condition():
+    """The Sibsig Ceremony: "Whenever a creature you control enters, if you
+    cast it, destroy that creature, then create a 2/2 black Zombie Druid
+    creature token." The "if you cast it" asks about the creature that
+    entered, not the card's own cast (``reads.casts_its_card``), so the
+    counted cast does not settle it: the destroy is conditional, and the
+    removal number's condition reads (``deaths._holds_when_cast``) ask the
+    same shared read as the condition walk (``reads.cast_held``)."""
+    (link,) = counted_links(test_card("The Sibsig Ceremony"))
+    assert link.conditional
+    assert "a condition" in link.unpriced
+
+
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_kicked_draw_is_still_a_condition(board):
     """Into the Roil ({1}{U}, kicker {1}{U}): "Return target nonland

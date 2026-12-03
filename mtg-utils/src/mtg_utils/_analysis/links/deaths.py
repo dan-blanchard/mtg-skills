@@ -39,8 +39,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
     amount_factor,
     attack_trigger_side,
+    cast_held,
     cast_with_keyword_name,
-    cast_zone_holds,
     corrected_scope,
     cost_mana_value,
     counted_cast_zones,
@@ -2136,7 +2136,7 @@ def _conditional(
         outer
         and not tag
         and all(
-            _holds_when_cast(getattr(holder, "condition", None))
+            _holds_when_cast(root, getattr(holder, "condition", None))
             for holder in (root, head)
             if holder is not None
             and isinstance(getattr(holder, "condition", None), TypedMirrorNode)
@@ -4251,7 +4251,7 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     own = getattr(unit.node, "condition", None)
     if (
         not isinstance(own, TypedMirrorNode)
-        or _holds_when_cast(own)
+        or _holds_when_cast(unit.node, own)
         or is_zone_fact(unit.node, own)
     ):
         return ()
@@ -4263,12 +4263,16 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     return ("a condition",)
 
 
-def _holds_when_cast(condition: object) -> bool:
-    """Whether a condition holds whenever the card is cast from the hand, as
-    the number takes every card to be ("When ~ enters, if you cast it" — King
-    Solomon's Frogs; "if you cast it from your hand": ``reads.
-    cast_zone_holds``; not "if this spell was cast from a graveyard")."""
-    return cast_zone_holds(condition) is True
+def _holds_when_cast(root: object, condition: object) -> bool:
+    """Whether a condition of the ability ``root`` holds whenever the card is
+    cast from the hand, as the number takes every card to be ("When ~
+    enters, if you cast it" — King Solomon's Frogs; "if you cast it from
+    your hand"; not "if this spell was cast from a graveyard"): the one
+    shared read, ``reads.cast_held``, which asks it only of a condition on
+    the card's own cast (``reads.casts_its_card``: not of a trigger watching
+    another object — "Whenever a creature enters, if you cast it from your
+    hand" — Wild Pair)."""
+    return cast_held(root, condition) is True
 
 
 def ability_blockers(

@@ -4068,7 +4068,7 @@ def exclusive_arms(
         cond = getattr(wrapper, "condition", None)
         effect = getattr(wrapper, "effect", None)
         own = cond is not None and condition_owned(root, effect, cond)
-        cast = _cast_held(root, cond, chosen_zones)
+        cast = cast_held(root, cond, chosen_zones)
         free = kind == "if_not" and free_decline(root, wrapper)
         return ExclusiveArm(wrapper, kind, which, 2, None, own, cast=cast, free=free)
 
@@ -7221,7 +7221,7 @@ def _gating_reads(
                 as_written and id(node) not in flipped and free_decline(root, node)
             )
         ):
-            held = _cast_held(root, cond, chosen_zones)
+            held = cast_held(root, cond, chosen_zones)
             if held is not None and id(node) in flipped:
                 held = not held
             out.append((subject, cond, held))
@@ -7255,7 +7255,7 @@ def effect_cast_elsewhere(
     )
 
 
-def _cast_held(
+def cast_held(
     root: object, condition: object, chosen_zones: frozenset[str] = frozenset()
 ) -> bool | None:
     """:func:`cast_zone_holds` where the condition asks about the card's own
