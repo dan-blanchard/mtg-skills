@@ -1,0 +1,193 @@
+"""The legacy departures of card draw (``links.legacy``, terms slice 2).
+
+The card-draw links read their condition, option, decider and resolving-cost
+facts off the terms record; every place card draw's reading departs from the
+record is one named row of ``legacy.DRAW``. These tests pin the table's shape,
+that every card-draw link is read at a record, and, for each row, a real card
+whose link the row alone turns (the row removed, the fact is the record's).
+The pool-wide proofs (every fact byte-identical to the reading before slice 2,
+the table exhaustive) are saved scripts: ``impact/terms-2/shadow.py``.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from mtg_utils._analysis.links import draws, legacy
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+
+def _links(name: str, table: tuple[legacy.Departure, ...]) -> list[draws.DrawLink]:
+    """Every card-draw link of a card, built with ``table`` as the legacy
+    table (the memo on the tree is the record's only, never the links'). A
+    plain helper, not a fixture: the snapshot's scan finds the names it is
+    called with."""
+    saved = legacy.DRAW
+    legacy.DRAW = table
+    try:
+        return [
+            link
+            for tree in trees_for(test_card(name))
+            for link in draws._tree_links(tree)
+        ]
+    finally:
+        legacy.DRAW = saved
+
+
+def test_the_table_is_well_formed():
+    """Each row names its flag, the facts it turns (a derived fact, or the
+    count-once words), a reason and the cards it changes, and does one thing:
+    rewrites what the derivation reads, sets a value, or adds a word."""
+    facts = {*legacy.DERIVED, "unpriced"}
+    for dep in legacy.DRAW:
+        assert re.fullmatch(r"L\d+", dep.flag)
+        assert dep.facts
+        assert set(dep.facts) <= facts
+        assert dep.reason
+        assert dep.cards > 0
+        does = (
+            dep.reads is not None,
+            dep.sets is not legacy.UNSET,
+            dep.words is not None,
+        )
+        assert sum(does) == 1
+    assert len({dep.flag for dep in legacy.DRAW}) == len(legacy.DRAW)
+
+
+def test_an_empty_table_reads_the_record_alone():
+    """With no row, each fact is the record's view (Curse of Chaos's draw:
+    "that attacking player may discard a card. If the player does, they draw a
+    card" waits on an option the record gives each player, so it is no own
+    condition, and it is another player's decision)."""
+    (link,) = [link for link in _links("Curse of Chaos", ()) if link.verb == "Draw"]
+    tree = trees_for(test_card("Curse of Chaos"))[0]
+    key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
+    found = tm._site(tree, tm.terms(tree), key)
+    assert link.conditional is tm.conditional(found) is True
+    assert link.own_condition is tm.own_condition(found) is False
+    assert link.opponent_decides is tm.decided(found) is True
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "field", "with_row", "without"),
+    [
+        # (flag, card, the link's verb, the field, its value with the table, its
+        # value with that row alone removed). Each card's text is its oracle text
+        # (``scryfall-lookup``); each value the fact card draw read before slice 2
+        # (with) and the record's view (without).
+        # "If you win three or more flips, draw nine cards …": the flip is read as
+        # a condition
+        ("L9", "Fiery Gambit", "Draw", "conditional", True, False),
+        # "Whenever you choose a creature as your Ring-bearer, you may pay 2
+        # life. If you do, draw a card.": the Ring-bearer chosen is a condition,
+        # not the controller's own
+        ("L12", "Call of the Ring", "Draw", "own_condition", False, True),
+        # "As long as Tandem Lookout is paired with another creature, each of
+        # those creatures has 'Whenever this creature deals damage to an
+        # opponent, draw a card.'": the granted trigger read apart from the "as
+        # long as"
+        ("L27", "Tandem Lookout", "Draw", "conditional", False, True),
+        # "2+ | {1}, {T}, Sacrifice a land: Draw two cards.": the station tier is
+        # no activation restriction card draw reads
+        ("L31", "Hearthhull, the Worldseed", "Draw", "conditional", False, True),
+        # "You may put that card onto the battlefield if it's a permanent card
+        # with mana value 3 or less. Otherwise, put that card into your hand."
+        ("L33", "Matter Reshaper", "ChangeZone", "conditional", False, True),
+        # "Whenever a player attacks with three or more creatures, you draw a
+        # card.": the attackers counted read as an intervening "if"
+        ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
+        # "that attacking player may discard a card. If the player does, they draw
+        # a card."
+        ("L53", "Curse of Chaos", "Draw", "own_condition", True, False),
+        # "Any player may have Browbeat deal 5 damage to them. If no one does,
+        # target player draws three cards."
+        ("L43", "Browbeat", "Draw", "opponent_decides", False, True),
+        # "Whenever this creature deals combat damage to a player, you may discard
+        # a card. If you do, draw a card.": the trigger's "you may" read on the
+        # draw too
+        ("L45", "Academy Raider", "Draw", "optional", True, False),
+        # "Gift a card (… If you do, they draw a card before its other effects.)"
+        ("L19", "Peerless Recycling", "GiftDelivery", "conditional", True, False),
+        # "{G}, {T}: You may play the exiled card without paying its mana cost if
+        # creatures you control have total power 10 or greater."
+        ("L19", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
+        # "You may play cards exiled with this enchantment as long as you
+        # attacked this turn."
+        (
+            "L41",
+            "Pick Up the Pace",
+            "ExileCastPermission",
+            "own_condition",
+            False,
+            True,
+        ),
+        # "Target player draws three cards. Then that player discards two cards
+        # unless they discard a land card."
+        ("L20", "Compulsive Research", "Draw", "opponent_decides", True, False),
+        # "… If they guessed wrong, they lose life equal to the number they
+        # guessed and you draw a card.": a guessed outcome the record cannot place
+        ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
+        # "• You may sacrifice another creature. If you do, scry 2, then draw a
+        # card.": card draw never reaches the mode's chain
+        ("L54", "Lord Skitter's Butcher", "Draw", "own_condition", False, True),
+    ],
+)
+def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
+    """The row alone turns the fact: with the table it is card draw's reading
+    before slice 2, with the row removed the record's."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != flag)
+    full = [
+        getattr(link, field) for link in _links(name, legacy.DRAW) if link.verb == verb
+    ]
+    alone = [getattr(link, field) for link in _links(name, rest) if link.verb == verb]
+    assert with_row in full
+    assert full != alone
+    assert without in alone
+
+
+def test_l25_another_players_may_on_the_clause():
+    """ "Its controller may draw up to two cards at the beginning of the next
+    turn's upkeep." (Arcane Denial): card draw read the clause's "may" as the
+    link's own option and no other player's decision (L25)."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25")
+    full = [
+        link for link in _links("Arcane Denial", legacy.DRAW) if link.verb == "Draw"
+    ]
+    alone = [link for link in _links("Arcane Denial", rest) if link.verb == "Draw"]
+    assert [link.optional for link in full] == [True, False]
+    assert [link.opponent_decides for link in full] == [False, False]
+    assert [link.optional for link in alone] == [False, False]
+    assert [link.opponent_decides for link in alone] == [True, False]
+
+
+def test_l34_a_cast_from_a_graveyard_is_a_condition_too():
+    """ "If this spell was cast from a graveyard, instead search your library
+    for two cards" (Increasing Ambition): card draw read the condition the
+    counted cast never meets as an open one as well (L34)."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L34")
+    full = [
+        link.own_condition
+        for link in _links("Increasing Ambition", legacy.DRAW)
+        if link.verb == "SearchLibrary"
+    ]
+    alone = [
+        link.own_condition
+        for link in _links("Increasing Ambition", rest)
+        if link.verb == "SearchLibrary"
+    ]
+    assert full == [False, True]
+    assert alone == [False, False]
+
+
+def test_l2_an_optional_trigger_is_held_back():
+    """Academy Raider's optional combat-damage trigger carries plan E35's R6
+    word with the table, none without L2."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L2")
+    (full,) = [k for k in _links("Academy Raider", legacy.DRAW) if k.verb == "Draw"]
+    (alone,) = [k for k in _links("Academy Raider", rest) if k.verb == "Draw"]
+    assert legacy.R6 in full.unpriced
+    assert legacy.R6 not in alone.unpriced

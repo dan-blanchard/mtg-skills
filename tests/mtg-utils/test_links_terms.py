@@ -665,7 +665,8 @@ def _keyword_key(tree, link) -> TermsKey | None:
 
 def test_every_link_and_wait_has_a_record(monkeypatch):
     """Every link the four families make on the testkit's cards, and every
-    wait, has a record at its key: the node it was built from belongs to a
+    wait, has a record at its key (a card-draw link reads its facts there,
+    and ``draws`` raises where there is none): the node it was built from belongs to a
     record (``TreeTerms.key_of``), or, a keyword's or a rule's link with no
     node, the keyword's or the rule's record. The record covers every root the
     link modules walk (granted definitions and triggers, tokens' and
@@ -794,26 +795,23 @@ def test_records_are_keyed_by_position_not_identity():
                 assert all(isinstance(p, (str, int)) for p in key.path)
 
 
-def test_nothing_reads_the_record():
-    """In this slice no lane, ``card_classify``, ``theme_presets``, ``roles``,
-    tuner or link module imports the record, directly or through another
-    module (the import closures, parsed, never imported)."""
-    from mtg_utils._import_closure import source_files
+def test_only_card_draw_reads_the_record():
+    """In slice 2 the card-draw links read the record (``links.draws``,
+    through ``links.legacy``) and no other module imports it; the trees
+    store's key (``_card_ir.trees``' import closure) still holds none of it."""
+    from mtg_utils._import_closure import _parse_mtg_imports, source_files
 
-    roots = (
-        "mtg_utils._analysis.signals",
-        "mtg_utils.theme_presets",
-        "mtg_utils.card_classify",
-        "mtg_utils._analysis.roles",
-        "mtg_utils._tuner",
-        "mtg_utils._analysis.links",
-        "mtg_utils._analysis.links.impact",
-        "mtg_utils._analysis.links.draw_impact",
-        "mtg_utils._analysis.links.mana_impact",
-        "mtg_utils._card_ir.trees",
-    )
-    closure = {p.name for p in source_files(*roots)}
+    src = Path(tm.__file__).parents[2]
+    readers = {
+        str(path.relative_to(src))
+        for path in src.rglob("*.py")
+        if "mtg_utils._analysis.links.terms"
+        in _parse_mtg_imports(path.read_bytes(), str(path))
+    }
+    assert readers == {"_analysis/links/draws.py", "_analysis/links/legacy.py"}
+    closure = {p.name for p in source_files("mtg_utils._card_ir.trees")}
     assert "terms.py" not in closure
+    assert "legacy.py" not in closure
 
 
 def test_the_record_imports_no_link_module():

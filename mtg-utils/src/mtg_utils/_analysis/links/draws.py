@@ -41,6 +41,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
@@ -57,14 +58,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_breadth,
     controller_paid_cost_leaves,
     counted_cast_zones,
-    counted_read,
-    creatures_paid_for,
     drawing_players,
-    effect_cast_elsewhere,
     effect_child_items,
-    effect_condition_owned,
-    effect_conditional,
-    effect_gated,
     effect_owner_player_scope,
     effect_player_reach,
     effect_wrapper_field,
@@ -81,9 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     list_field,
     memo_on,
-    open_arms,
     replacement_event_tag,
-    restricting_conditions,
     static_mode_tag,
     tag_of,
     token_creator_side,
@@ -550,10 +543,10 @@ _WINDOWS: dict[str, str] = {
 
 
 class Branch(NamedTuple):
-    """One exclusive outcome of an ability a link sits in (the shared read,
-    ``reads.exclusive_arms``): links in different arms of one group never
-    resolve together (the owner's ruling R13 of 2026-12-02 weighs them
-    by chance, ``links.draw_impact``)."""
+    """One exclusive outcome of an ability a link sits in (its terms record's
+    :class:`terms.Outcome`, over the shared read ``reads.effect_arms``): links
+    in different arms of one group never resolve together (the owner's ruling
+    R13 of 2026-12-02 weighs them by chance, ``links.draw_impact``)."""
 
     #: The group's place in its unit's walk (one number a branching node).
     group: int
@@ -692,8 +685,8 @@ class DrawLink:
     #: Whether every condition is its controller's to meet.
     own_condition: bool = False
     #: Whether a condition gating it asks for a cast from another zone than
-    #: the hand (``reads.effect_cast_elsewhere``: "if this spell was cast
-    #: from a graveyard"), which the cast the number counts never is.
+    #: the hand (its terms record's, ``terms.cast_elsewhere``: "if this spell
+    #: was cast from a graveyard"), which the cast the number counts never is.
     cast_elsewhere: bool = False
     #: Whether the controller may decline it ("you may draw").
     optional: bool = False
@@ -895,18 +888,13 @@ _WHOSE: dict[str, str] = {
 
 def _whose(
     tree: ConceptTree, unit: AbilityUnit, root: object, node: object, slot: object
-) -> tuple[str, bool, str]:
-    """``(whose, opponent_decides, also)`` of the player who gains by ``node``:
-    the shared read of an instruction's player (``reads.instruction_player``:
-    its slot with the ``player_scope`` of the wrapper that owns it, a
-    trigger's "that player" by ``reads.triggering_actor_side``, at a step of
-    one player's turn by ``reads.step_player``)."""
-    who = instruction_player(unit, root, node, slot, tree)
-    return (
-        _WHOSE[who.side],
-        who.opponent_decides,
-        "opponent" if who.with_opponent else "",
-    )
+) -> str:
+    """Whose the player who gains by ``node`` is: the shared read of an
+    instruction's player (``reads.instruction_player``: its slot with the
+    ``player_scope`` of the wrapper that owns it, a trigger's "that player"
+    by ``reads.triggering_actor_side``, at a step of one player's turn by
+    ``reads.step_player``). Who decides is the record's (:func:`_base`)."""
+    return _WHOSE[instruction_player(unit, root, node, slot, tree).side]
 
 
 def _permanent_side(slot: object) -> str:
@@ -979,54 +967,55 @@ class _Step:
     branch: tuple[Branch, ...] = ()
 
 
-def _steps(root: object, chosen_zones: frozenset[str] = frozenset()) -> list[_Step]:
+def _steps(
+    tree: ConceptTree, root: object, chosen_zones: frozenset[str] = frozenset()
+) -> list[_Step]:
     """Every instruction under ``root`` in the order it resolves, over the
     shared effect walk (``reads.effect_child_items``), each with the
-    exclusive outcomes it sits in (``reads.exclusive_arms``). A one-shot draw
+    exclusive outcomes its terms record puts it in (:func:`terms.outcomes`),
+    a group numbered by where the walk first meets it. A one-shot draw
     replacement's body (the Words cycle) is not walked: it is no instruction
     of this ability's own. An "instead"'s ``else_ability`` is the replaced
-    instruction's continuation, so it resolves in that instruction's body."""
+    instruction's continuation (``reads.exclusive_arms``), so it resolves in
+    that instruction's body."""
     out: list[_Step] = []
     bodies = [0]
-    groups: dict[int, int] = {}
+    groups: dict[terms.TermsKey | None, int] = {}
 
     def new_body() -> int:
         bodies[0] += 1
         return bodies[0]
 
+    def branch(node: object) -> tuple[Branch, ...]:
+        found = terms.site(tree, node)
+        return tuple(
+            Branch(
+                groups.setdefault(o.group, len(groups)),
+                o.kind,
+                o.arm,
+                o.arms,
+                o.share,
+                o.own,
+                o.times,
+                o.held,
+            )
+            for o in (terms.outcomes(found) if found is not None else ())
+        )
+
     def walk(
-        node: object,
-        body: int,
-        mode: int | None,
-        branch: tuple[Branch, ...],
-        *,
-        delayed: bool,
-        depth: int,
+        node: object, body: int, mode: int | None, *, delayed: bool, depth: int
     ) -> None:
         if depth > 40:
             return
         for field, index, child in effect_child_items(node):
             if not isinstance(child, TypedMirrorNode):
                 continue
-            arms = exclusive_arms(root, node, field, index, chosen_zones=chosen_zones)
-            # a new sentence ends an "instead"'s replacement or an "if you
-            # don't"'s chain: what follows resolves in either arm
-            path = open_arms(branch, field, child) + tuple(
-                Branch(
-                    groups.setdefault(id(a.group), len(groups)),
-                    a.kind,
-                    a.arm,
-                    a.arms,
-                    a.share,
-                    a.own,
-                    a.times,
-                    a.held,
-                )
-                for a in arms
-            )
             b, m, d = body, mode, delayed
             continuation = field == "else_ability" and any(
-                a.kind == "instead" for a in arms
+                a.kind == "instead"
+                for a in exclusive_arms(
+                    root, node, field, index, chosen_zones=chosen_zones
+                )
             )
             if field == "mode_abilities":
                 b, m = new_body(), index
@@ -1038,12 +1027,12 @@ def _steps(root: object, chosen_zones: frozenset[str] = frozenset()) -> list[_St
                 b, d = new_body(), True
             tag = tag_of(child)
             if field == "effect" and tag in _EFFECT_TAGS:
-                out.append(_Step(child, b, m, d, path))
+                out.append(_Step(child, b, m, d, branch(child)))
                 if tag == "CreateDrawReplacement":
                     continue
-            walk(child, b, m, path, delayed=d, depth=depth + 1)
+            walk(child, b, m, delayed=d, depth=depth + 1)
 
-    walk(root, 0, None, (), delayed=False, depth=0)
+    walk(root, 0, None, delayed=False, depth=0)
     return out
 
 
@@ -1123,10 +1112,7 @@ def _takes(
         node = step.node
         tag = tag_of(node)
         if tag in ("Discard", "DiscardCard"):
-            if (
-                _whose(tree, unit, root, node, getattr(node, "target", None))[0]
-                != whose
-            ):
+            if _whose(tree, unit, root, node, getattr(node, "target", None)) != whose:
                 continue
             if _discards_hand(node):
                 out.hand = "graveyard"
@@ -1263,33 +1249,6 @@ def _names_a_token(filt: object) -> bool:
     return bool(subtypes) and all(t in _TOKEN_SUBTYPES for t in subtypes)
 
 
-def _opponent_pays(unit: AbilityUnit) -> bool:
-    """Whether another player can pay to keep the ability from you: an
-    ``unless_pay`` (Rhystic Study) or a ``PayCost`` whose payer is not the
-    controller."""
-    for node in iter_typed_nodes(unit.node):
-        tax = getattr(node, "unless_pay", MISSING)
-        if isinstance(tax, TypedMirrorNode) and tag_of(
-            getattr(tax, "payer", None)
-        ) not in (
-            None,
-            "Controller",
-        ):
-            return True
-        if tag_of(node) == "PayCost" and tag_of(getattr(node, "payer", None)) not in (
-            None,
-            "Controller",
-        ):
-            return True
-    return False
-
-
-def _gated(ability: object) -> bool:
-    """Whether an ability may be activated only while a condition holds (CR
-    602.1b)."""
-    return next(restricting_conditions(ability), MISSING) is not MISSING
-
-
 def _modes(tree: ConceptTree) -> dict[int, int]:
     """id(unit) -> its mode, for a modal spell phase types as one spell unit per
     mode (Prismari Command): the face's card-root ``modal`` names its modes
@@ -1316,57 +1275,55 @@ class _Read:
     way: _Way
     steps: list[_Step]
     mode: int | None
+    #: Whether its instructions are a body the unit hands out (a granted
+    #: ability, a token's, an emblem's), not the unit's own.
+    granted: bool = False
+
+
+def _record_facts(
+    tree: ConceptTree,
+    unit: AbilityUnit | None,
+    root: object,
+    node: object,
+    verb: str,
+    *,
+    own_unit: bool,
+    static: bool = False,
+    keyword: str = "",
+) -> dict[str, Any]:
+    """An instruction's condition, option, decider and resolving-cost facts
+    (a keyword's own link: its keyword's): the terms record's (``links.terms``'
+    views, the design's §4.3), with the legacy departures of ``links.legacy``
+    (:func:`legacy.draw_facts`)."""
+    found = terms.keyword_site(tree, keyword) if keyword else terms.site(tree, node)
+    if found is None:
+        msg = f"{tree.name}: a card-draw link ({verb}) with no terms record"
+        raise LookupError(msg)
+    return legacy.draw_facts(
+        legacy.DrawRead(found, unit, root, node, verb, own_unit, static)
+    )
 
 
 def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[str, Any]:
     """The facts every link of one instruction shares."""
-    node = step.node
     way = read.way
-    delivery = "delayed" if step.delayed else way.delivery
-    optional = effect_wrapper_field(read.root, node, "optional") is True or (
-        read.unit.origin == "trigger"
-        and getattr(read.unit.node, "optional", False) is True
-    )
-    gated = way.ability is not None and _gated(way.ability)
-    # a coin flip's outcome whose chance the rules fix is weighed by it (its
-    # :class:`Branch`), not read as a condition: its other conditions only
-    weighed = any(b.kind == "flip" and b.share is not None for b in step.branch)
-    # a condition read where the text puts it, for the cast counted; an
-    # "otherwise" is weighed against its "if" (:class:`Branch`), not read as
-    # a condition of its own
-    written = counted_read(read.tree)
-    # a creature of yours given up as a repeating trigger resolves: a cost,
-    # capped by your supply as an activation cost's, and no option of the
-    # gain's own (no count-once word from it; the owner's ruling of
-    # 2026-12-02, ``reads.creatures_paid_for``)
-    paid = creatures_paid_for(read.tree, read.root, node)
-    conditional = (
-        effect_gated(read.root, node, **written, otherwise=False)
-        if weighed
-        else effect_conditional(read.root, node, **written, otherwise=False)
-    )
     return {
         "card": read.tree.name,
         "route": route,
         "rule": rule,
         "verb": verb,
-        "delivery": delivery,
+        "delivery": "delayed" if step.delayed else way.delivery,
         "repeatable": way.repeatable and not step.delayed,
-        "conditional": conditional or gated,
-        "own_condition": effect_condition_owned(
-            read.root, node, **written, otherwise=False
-        )
-        and not gated,
-        "cast_elsewhere": effect_cast_elsewhere(
+        **_record_facts(
+            read.tree,
+            read.unit,
             read.root,
-            node,
-            otherwise=False,
-            chosen_zones=counted_cast_zones(read.tree),
+            step.node,
+            verb,
+            own_unit=not read.granted,
         ),
-        "optional": optional and not paid,
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
-        "sacrifices": paid,
     }
 
 
@@ -1392,7 +1349,7 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
         and step.body != read.steps[at].body
         and tag_of(step.node) == "Discard"
         and _discards_hand(step.node)
-        and _whose(read.tree, read.unit, read.root, step.node, None)[0] == whose
+        and _whose(read.tree, read.unit, read.root, step.node, None) == whose
         for step in read.steps[at + 1 :]
     )
     return {
@@ -1498,7 +1455,7 @@ def _source(read: _Read, node: object) -> str:
     """Whose library an instruction takes cards from, where it is not the
     gaining player's own (:attr:`DrawLink.source`)."""
     slot = getattr(node, "player", None)
-    whose, _decides, _also = _whose(read.tree, read.unit, read.root, node, slot)
+    whose = _whose(read.tree, read.unit, read.root, node, slot)
     return "" if whose == "yours" else whose
 
 
@@ -1622,9 +1579,10 @@ def _step_links(
     node = step.node
     tag = tag_of(node) or ""
     if tag == "Draw":
-        whose, decides, also = _whose(
-            read.tree, read.unit, read.root, node, getattr(node, "target", None)
+        who = instruction_player(
+            read.unit, read.root, node, getattr(node, "target", None), read.tree
         )
+        whose, also = _WHOSE[who.side], "opponent" if who.with_opponent else ""
         amount, kind, counts = _amount(getattr(node, "count", None))
         facts = _base(read, step, "draw", tag, ROUTES["draw"])
         facts.update(_gain_facts(read, at, whose, hands))
@@ -1635,7 +1593,6 @@ def _step_links(
             counts=counts,
             up_to=kind == "up_to",
             also=also,
-            opponent_decides=decides,
             per_discarded=counts in _COUNTS_WHAT_LEFT
             and bool(facts.get("hand") or facts.get("discards")),
             **facts,
@@ -1654,7 +1611,6 @@ def _step_links(
         )
     elif tag == "GiftDelivery" and tag_of(getattr(node, "kind", None)) == "Card":
         facts = _base(read, step, "draw", tag, "CR 702.174e")
-        facts["conditional"] = True  # 702.174b: "if its gift cost was paid"
         yield DrawLink(
             whose="theirs", amount=1, amount_kind="fixed", counts="", **facts
         )
@@ -1663,7 +1619,7 @@ def _step_links(
     elif tag == "BecomeMonarch":
         # 725.2: "At the beginning of the monarch's end step, that player
         # draws a card"
-        whose, _d, _a = _whose(
+        whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "target", None)
         )
         facts = _base(read, step, "draw", tag, "CR 725.2")
@@ -1692,7 +1648,7 @@ def _step_links(
         and getattr(node, "kept_destination", None) == "Hand"
         and not _played_later(read.steps, at)
     ):
-        whose, _d, _a = _whose(
+        whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "player", None)
         )
         facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"])
@@ -1805,7 +1761,7 @@ def _step_links(
         if link is not None:
             yield link
     elif tag in ("Scry", "Surveil"):
-        whose, _d, _a = _whose(
+        whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "target", None)
         )
         amount, kind, counts = _amount(getattr(node, "count", None))
@@ -2002,7 +1958,7 @@ def _revealed_choice(
     used.update(split.nodes)
     if not split.to_hand:
         return None
-    whose, _d, _a = _whose(
+    whose = _whose(
         read.tree, read.unit, read.root, step.node, getattr(step.node, "player", None)
     )
     facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"])
@@ -2185,10 +2141,9 @@ def _searcher(read: _Read, at: int) -> str:
     ``target_player`` (Scheming Symmetry's targeted searchers are written by
     the correction layer, ``misparsed_shapes``)."""
     node = read.steps[at].node
-    whose, _d, _a = _whose(
+    return _whose(
         read.tree, read.unit, read.root, node, getattr(node, "target_player", None)
     )
-    return whose
 
 
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
@@ -2244,14 +2199,14 @@ def _set_aside_owner(read: _Read, at: int) -> str:
             s.node
             for unit in read.tree.units
             if unit is not read.unit
-            for s in _steps(unit.node)
+            for s in _steps(read.tree, unit.node)
             if tag_of(s.node) in _SETS_ASIDE
             and getattr(s.node, "destination", "Exile") in ("Exile", None)
         ]
     owners = set()
     for src in sources:
         slot = getattr(src, "player", None)
-        whose, _d, _a = _whose(read.tree, read.unit, read.root, src, slot)
+        whose = _whose(read.tree, read.unit, read.root, src, slot)
         if tag_of(src) in ("ChangeZone", "ChangeZoneAll") and whose == "yours":
             filt = getattr(src, "target", None)
             owner = _hand_owner(filt)
@@ -2323,7 +2278,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if effect_owner_player_scope(read.root, node) is not None:
         # "each player … returns to their hand each card they exiled" (Memory
         # Jar): the wrapper names the players
-        whose, _d, _a = _whose(read.tree, read.unit, read.root, node, None)
+        whose = _whose(read.tree, read.unit, read.root, node, None)
     elif zone == "Library":
         whose = "yours"
     elif tag_of(target) in _ASIDE_TARGETS:
@@ -2355,9 +2310,7 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
     keep = getattr(node, "keep_count", None)
     dest = getattr(node, "destination", None)
     rest = getattr(node, "rest_destination", None)
-    whose, _d, _a = _whose(
-        read.tree, read.unit, read.root, node, getattr(node, "player", None)
-    )
+    whose = _whose(read.tree, read.unit, read.root, node, getattr(node, "player", None))
     if dest == "Hand":
         kept: int | None = keep if isinstance(keep, int) else None
         kept_kind = "fixed"
@@ -2538,7 +2491,6 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         kind = "counted"
     facts = _base(read, step, "play", tag, ROUTES["play"])
     facts["from_zone"] = zone
-    facts["conditional"] = bool(facts["conditional"]) or tag == "HideawayConceal"
     return DrawLink(
         whose="yours",
         amount=amount,
@@ -2578,7 +2530,7 @@ def _token_link(read: _Read, at: int) -> DrawLink | None:
             return None
         amount, kind, counts = _amount(getattr(node, "count", None))
         slot = getattr(node, "owner", None)
-    whose, _decides, _also = _whose(read.tree, read.unit, read.root, node, slot)
+    whose = _whose(read.tree, read.unit, read.root, node, slot)
     row = CARD_TOKENS[name]
     facts = _base(read, step, "token", name, f"{row.rule} + 111.2")
     facts["from_zone"] = ""
@@ -2640,12 +2592,16 @@ def _unit_links(
     if unit.origin == "replacement":
         way = _Way("replacement", repeatable=True)
     read = _Read(
-        tree, unit, unit.node, way, _steps(unit.node, counted_cast_zones(tree)), mode
+        tree,
+        unit,
+        unit.node,
+        way,
+        _steps(tree, unit.node, counted_cast_zones(tree)),
+        mode,
     )
     paid_costs = _cost_facts(unit)
     facts = _cost_link_facts(tree, unit, way, paid_costs)
     _costs, _life, cost_discards, cost_random = paid_costs
-    pays = _opponent_pays(unit)
     rated = drawing_players(unit)
     facts["rated_by"] = f"draws:{rated}" if rated else ""
     if unit.origin == "replacement":
@@ -2654,12 +2610,7 @@ def _unit_links(
         facts["replaces_whose"] = "theirs" if replaced == "Opponent" else "yours"
     lost = {s.body for s in read.steps if _life_lost(read, s.body)}
     for at, link in _body_links(read):
-        out = replace(
-            link,
-            **facts,
-            opponent_decides=link.opponent_decides or pays,
-            life_lost=read.steps[at].body in lost,
-        )
+        out = replace(link, **facts, life_lost=read.steps[at].body in lost)
         out, cost_discards = _cost_discard(out, cost_discards, random=cost_random)
         yield out
     yield from _granted_links(tree, unit, mode)
@@ -2762,7 +2713,13 @@ def _granted_links(
             if not isinstance(root, TypedMirrorNode):
                 continue
             read = _Read(
-                tree, unit, root, body_way, _steps(root, counted_cast_zones(tree)), mode
+                tree,
+                unit,
+                root,
+                body_way,
+                _steps(tree, root, counted_cast_zones(tree)),
+                mode,
+                granted=True,
             )
             paid = (
                 ability_cost(getattr(body_way.ability, "cost", None))
@@ -2826,8 +2783,10 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
             free=False,
             play_mode=play,
             narrowed=narrowed,
-            conditional=getattr(sdef, "condition", None) is not None,
             costs=("life",) if tag_of(alt) == "PayLife" else (),
+            **_record_facts(
+                tree, unit, unit.node, sdef, mode or "", own_unit=False, static=True
+            ),
         )
 
 
@@ -2855,6 +2814,9 @@ def _keyword_links(tree: ConceptTree) -> Iterator[DrawLink]:
             free=True,
             play_mode="cast",
             mana_in=tree.cmc,
+            **_record_facts(
+                tree, None, None, None, keyword, own_unit=False, keyword=keyword
+            ),
         )
 
 
@@ -2921,8 +2883,8 @@ def _number_words(link: DrawLink) -> list[str]:
     if link.delivery.startswith("triggered"):
         if not _rated_trigger(link):
             words.append("no measured rate for its event (plan E35 R6)")
-        elif link.optional:
-            words.append("an optional trigger (plan E35 R6)")
+        else:
+            words += legacy.draw_words(link)
     if link.opponent_decides:
         words.append("an opponent's choice")
     top = link.delivery == "static" and link.from_zone == "Library"

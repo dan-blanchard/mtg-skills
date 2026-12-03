@@ -12,8 +12,11 @@ writes those facts down once, as one :class:`Terms` record per instruction
 instruction"; the design and its check under
 ``~/mtg/tuner-work/cause-graph/drafts/``).
 
-Slice 1: the record, read by nothing. No link module, number or lane imports
-this module; it changes no link fact. Its records are keyed by POSITION
+Slice 2: the card-draw links (``links.draws``) read their condition, option,
+decider, resolving-cost and exclusive-outcome facts off the record (the views
+at the end of this module, the design's §4.3), with every place their reading
+departs from it kept by name in ``links.legacy``; no other link module, number
+or lane reads it, and no link fact moved. Its records are keyed by POSITION
 (:class:`TermsKey`: the face, the unit's origin and index, and the field path
 from the unit's node), never by ``id()``, and live in a memo on the tree only
 (``reads.memo_on``, an ``_xw_`` attribute no store persists).
@@ -1257,6 +1260,18 @@ class TreeTerms(Mapping[TermsKey, Terms]):
             key = key._replace(path=key.path[:-1])
         return key
 
+    @functools.cached_property
+    def asked_keys(self) -> frozenset[TermsKey]:
+        """The instructions an "if you do" / "when you do" of the tree asks
+        whether they happened (an :class:`After` on them)."""
+        return frozenset(
+            rec.after.on
+            for rec in self._records.values()
+            if rec.after is not None
+            and rec.after.on is not None
+            and rec.after.relation in ("did", "when_did")
+        )
+
 
 def terms(tree: ConceptTree) -> TreeTerms:
     """The terms of every instruction of ``tree``, by position. Memoized on
@@ -1396,7 +1411,7 @@ def _is_not_terms(cond: object) -> bool:
     return tag_of(cond) in NOT_TERMS_CONDITIONS
 
 
-def _trigger_event(cond: object) -> bool:
+def trigger_event(cond: object) -> bool:
     """Whether a trigger's own condition is its event
     (:data:`TRIGGER_EVENT_CONDITIONS`, or the ``Not`` of one)."""
     if tag_of(cond) == "Not":
@@ -2123,7 +2138,7 @@ class _Builder:
         if tier is not None:
             # the station static the trigger exists under (CR 721.2a)
             cond, placed = tier, "granting"
-        elif is_trigger and _trigger_event(cond):
+        elif is_trigger and trigger_event(cond):
             placed = None  # the trigger's event, not an intervening "if"
         if placed is not None and r.present(cond) and not _is_not_terms(cond):
             got, more = self._condition(root, root, cond, placed)
@@ -3099,3 +3114,211 @@ class _Builder:
 
 def _build(tree: ConceptTree) -> TreeTerms:
     return _Builder(tree).build()
+
+
+# ── the link facts, read off the record (the design's §4.3) ───────────────────
+#
+# Slice 2: card draw (``links.draws``) reads its condition, option, decider and
+# resolving-cost facts here, through ``links.legacy``, which keeps by name every
+# place card draw's reading departs from these views. The views read the record
+# only; what card draw weighs as an exclusive outcome is its own (an
+# "otherwise" arm is an :class:`Outcome` there, never a condition).
+
+
+@dataclass(frozen=True)
+class Site:
+    """The record one link is read at: its tree's records, the key and record
+    of the link's instruction, and the card's unit the record's ability is in
+    (the unit that grants it, for a granted, token or emblem ability)."""
+
+    tree: ConceptTree
+    terms: TreeTerms
+    key: TermsKey
+    record: Terms
+    unit: AbilityUnit | None
+
+
+def site(tree: ConceptTree, node: object) -> Site | None:
+    """The record ``node`` (the instruction a link is built from) is read at,
+    ``None`` for a node of no record."""
+    tt = terms(tree)
+    key = tt.key_of(node)
+    return None if key is None else _site(tree, tt, key)
+
+
+def keyword_site(tree: ConceptTree, keyword: str) -> Site | None:
+    """The record a keyword's own link (one with no node: cascade's cast) is
+    read at, ``None`` for a keyword with none (:data:`KEYWORD_TERMS`)."""
+    tt = terms(tree)
+    key = keyword_key(tree, keyword)
+    return _site(tree, tt, key) if key in tt else None
+
+
+def _site(tree: ConceptTree, tt: TreeTerms, key: TermsKey) -> Site:
+    rec = tt[key]
+    ab = rec.ability
+    unit = (
+        next(
+            (u for u in tree.units if u.origin == ab.origin and u.index == ab.unit),
+            None,
+        )
+        if ab is not None
+        else None
+    )
+    return Site(tree, tt, key, rec, unit)
+
+
+#: The recovery stage's mark for a condition the text states and no node
+#: carries (``ConceptNode.unread``): the one unread mark that is a condition
+#: (the others are limits, a use fact).
+UNREAD_CONDITION = "a condition"
+
+
+def open_conditions(s: Site) -> tuple[Condition, ...]:
+    """The conditions gating the instruction that the counted cast leaves
+    open: every one but an "otherwise" arm's (weighed against its "if" as an
+    exclusive outcome, :attr:`Terms.outcome`) and an unread mark that is no
+    condition."""
+    return tuple(
+        c
+        for c in s.record.conditions
+        if c.settled == "open"
+        and c.placed != "otherwise_of"
+        and (c.placed != "unread" or c.leaf == UNREAD_CONDITION)
+    )
+
+
+def _repeats(s: Site) -> bool:
+    """Whether the record's ability is a trigger that goes off again
+    (``reads.unit_repeats``)."""
+    return (
+        s.unit is not None
+        and s.unit.origin == "trigger"
+        and r.unit_repeats(s.unit, s.tree, attacks_again=True)
+    )
+
+
+def _priced_after(s: Site) -> bool:
+    """An "if you do" / "when you do" on a plain creature of yours given up as
+    a repeating trigger resolves: a cost priced by supply (the owner's ruling
+    of 2026-12-02, CR 118.12), no condition and no option."""
+    a = s.record.after
+    return (
+        a is not None
+        and a.relation in ("did", "when_did")
+        and a.what == ("plain_creature",)
+        and _repeats(s)
+    )
+
+
+def _given_itself(s: Site) -> bool:
+    """The instruction is itself a plain creature of yours given up as a
+    repeating trigger resolves, which an "if you do" / "when you do" asks
+    about."""
+    p = s.terms.payments.get(s.key)
+    return (
+        p is not None
+        and p.when == "resolution"
+        and p.what == "plain_creature"
+        and s.key in s.record.gives_up
+        and s.key in s.terms.asked_keys
+        and _repeats(s)
+    )
+
+
+def after_is_condition(s: Site) -> bool:
+    """Whether the "if you do" / "if you don't" / "when you do" the
+    instruction waits on gates it: any but a free decline of the
+    controller's own option and a creature priced on a repeating trigger;
+    an "otherwise" arm is weighed (:func:`open_conditions`)."""
+    a = s.record.after
+    if a is None or a.relation == "otherwise_of" or _priced_after(s):
+        return False
+    return not (
+        a.relation == "did_not"
+        and a.waits_on in ("free_option", "action")
+        and a.decider == "you"
+    )
+
+
+def conditional(s: Site) -> bool:
+    """Whether a condition gates the instruction (§4.3): an open condition
+    (:func:`open_conditions`) or an "if you do" that is one
+    (:func:`after_is_condition`)."""
+    return bool(open_conditions(s)) or after_is_condition(s)
+
+
+def own_condition(s: Site) -> bool:
+    """Whether every condition gating it is the controller's own (§4.3):
+    each open condition theirs and none an activation restriction (card
+    draw's reading: "Activate only if" is the game's state at activation,
+    priced as a condition and never an own one), and an "if you do" on an
+    option of the controller's alone."""
+    if not conditional(s):
+        return False
+    if any(c.whose != "yours" or c.placed == "restriction" for c in open_conditions(s)):
+        return False
+    a = s.record.after
+    return not after_is_condition(s) or (
+        a is not None
+        and a.relation in ("did", "when_did")
+        and a.waits_on in ("free_option", "payment", "action")
+        and a.decider == "you"
+    )
+
+
+def cast_elsewhere(s: Site) -> bool:
+    """Whether a condition gating it is one the counted cast never meets
+    (§4.3: settled ``never``; "if this spell was cast from a graveyard"), an
+    "otherwise" arm's aside."""
+    return any(
+        c.settled == "never" and c.placed != "otherwise_of" for c in s.record.conditions
+    )
+
+
+def decided(s: Site) -> bool:
+    """Whether another player decides whether it happens (§4.3): a decider
+    who is not the controller, or an "if you do" on an option not the
+    controller's alone."""
+    a = s.record.after
+    return (a is not None and a.decider not in (None, "you")) or any(
+        d.who != "you" for d in s.record.decides
+    )
+
+
+def optional(s: Site) -> bool:
+    """Whether the controller may decline it (§4.3): a "you may" of theirs
+    on the instruction, its named player or its trigger, not carried from an
+    earlier instruction, and no creature given up for it priced as a cost."""
+    return any(
+        d.who == "you"
+        and d.how == "may"
+        and d.arm == "taken"
+        and not d.carried
+        and d.written in ("instruction", "trigger", "named_player")
+        for d in s.record.decides
+    ) and not creatures_given(s)
+
+
+def creatures_given(s: Site) -> int:
+    """The plain creatures of the controller's given up for it as a
+    repeating trigger resolves (§4.3 ``sacrifices``, the resolving part: the
+    instruction itself, or the option an "if you do" on it waits on), by each
+    payment's count; an activation cost's are the use facts' own
+    (``deaths.unit_use_facts``)."""
+    n = 0
+    if _given_itself(s):
+        p = s.terms.payments[s.key]
+        n += p.count or 1
+    a = s.record.after
+    if a is not None and _priced_after(s):
+        op = s.terms.payments.get(a.on) if a.on is not None else None
+        n += (op.count or 1) if op else 1
+    return n
+
+
+def outcomes(s: Site) -> tuple[Outcome, ...]:
+    """The exclusive outcomes the instruction sits in, outermost first: every
+    one but an "if you win" written as a condition (``won``, its group not
+    typed)."""
+    return tuple(o for o in s.record.outcome if o.kind != "won")

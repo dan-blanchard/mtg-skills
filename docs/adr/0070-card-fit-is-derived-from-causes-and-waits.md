@@ -3481,6 +3481,74 @@ differences, none under no flag. Who sacrifices (CR 701.21a, `sacrifice_actor` a
 `TARGETED_PLAYERS` it returns) moved from `lanes._shared` to `_card_ir/crosswalk/reads.py`,
 re-exported from the lanes module, so the record imports no lane module.
 
+### The record, slice 2 (2026-12-03): card draw reads the record
+
+The card-draw links are the first family to read the record, as a pure refactor: every field
+of every link and wait of the four families, and every per-card number, is byte-identical on
+the Commander-legal pool (proofs in `~/mtg/tuner-work/cause-graph/impact/terms-2/`).
+
+**What is derived.** `draws` reads each link's facts off the record at the key of the
+instruction it is built from (`terms.site`; a keyword's own link, cascade's cast, at its
+keyword's record, `terms.keyword_site`), by the design's §4.3 views at the end of `terms.py`:
+`conditional` (an open condition the counted cast does not settle, an "otherwise" arm's
+aside, which card draw weighs as an exclusive outcome; or an "if you do" that is no free
+decline of the controller's own and no creature priced on a repeating trigger),
+`own_condition` (every such condition the controller's, none an activation restriction, an
+"if you do" on an option whose decider is the controller), `cast_elsewhere` (a condition
+settled never), `optional` (a "you may" of the controller's on the instruction, its named
+player or its trigger, not carried, no creature priced for it), `opponent_decides` (a
+decider not the controller, or an "if you do" on an option not the controller's alone) and
+the resolving part of `sacrifices` (`terms.creatures_given`; an activation cost's stay the
+use facts', `deaths.unit_use_facts`, the removal slice's). Each instruction's `branch` is the
+record's outcomes (`terms.outcomes`), a group numbered where the walk first meets it; a
+search whose card a later put decides keeps that put's branch (`_deciding_put_branch`, as
+before). Deleted from `draws`: `_opponent_pays` (now L20's predicate), `_gated`, `_base`'s
+condition / option / paid block and its six shared-read calls (`effect_conditional`,
+`effect_gated`, `effect_condition_owned`, `effect_cast_elsewhere`, `creatures_paid_for`,
+`restricting_conditions`), `_whose`'s decider (it now gives only whose), the gift's and hideaway's forced
+`conditional`, and `_steps`' own arms walk (`open_arms` and the `Branch` built from
+`exclusive_arms`, which `_steps` still asks only whether an "else" continues an "instead").
+`chooser` stays computed as before: the record holds a pile's chooser only for
+`SeparateIntoPiles`, and no term for who splits a search's or a reveal's cards (the census's
+"outside the record").
+
+**The legacy table** (`_analysis/links/legacy.py`, `DRAW`, applied in one place,
+`legacy.draw_facts`): each row a flag of the departure census, the facts it turns, its
+predicate as code, a reason and the cards it changes (removing the row alone changes a link
+of theirs, measured by `impact/terms-2/shadow.py`). A row rewrites what the derivation reads
+(`reads`), sets a value after it (`sets`) or adds a count-once word (`words`):
+
+| flag | facts | predicate | cards |
+|---|---|---|---|
+| L9 | conditional, own | a flip with no share, an "if you win" | 1 |
+| L12 | conditional, own | a mode chosen as it entered (owned for a chosen label, not for a Ring-bearer) | 10 |
+| L27 | conditional, own | a condition of what grants the ability (`granting`) | 15 |
+| L28 | conditional | an `unplaced` condition (unparsed, a guessed outcome) | 1 |
+| L31 | conditional, own | an activation restriction on the card's own state | 5 |
+| L33 | conditional | the recovery stage's "a condition" mark | 5 |
+| L34 | conditional, own | a condition settled never | 5 |
+| L48 | conditional, own | the trigger's event written as its condition | 39 |
+| L53 | own | an "if you do" on an option of each / a chosen / any player | 3 |
+| L25 | opponent_decides, optional | another player's "may" on the clause itself | 49 |
+| L43 | opponent_decides | an "if you do" on another player's option | 13 |
+| L45 | optional | the trigger's own "you may" | 238 |
+| L19 | conditional | a gift's card, a hideaway's play | 27 |
+| L41 | own | a static's play permission | 1 |
+| L54 | own | an "if you do" whose option sits in a mode with it, not found from the root | 1 |
+| L20 | opponent_decides | another's payment anywhere in the unit, or `instruction_player`'s decider on a draw | 11 |
+| L2 | unpriced | R6 on an optional rated repeating trigger | 210 |
+
+With the table emptied, 768 field differences from main appear on the pool's 7,615 card-draw
+links, every one named by a row, and the (card, fact) differences equal the census's card-draw
+differences exactly (conditional 105, own_condition 29, decided 64, optional 283, option_held
+210); the census's other card-draw rows are outside this slice (L35 branch 4: the search's put,
+unchanged; L22 / L23 sacrifices 15 and L51 cost words 1: the activation cost's use facts,
+`deaths`). `draws.py` is 38 lines shorter (3,061 to 3,023); `legacy.py` (544 lines with the table) is new.
+
+**What reads the record now.** `draws` and `legacy` import `terms`, nothing else; `terms` sits in
+the signals index's code key (through `draws`) and in none of the tree store's. No lane's value
+moved (production `extract_signals`, `card_classify` and the tuner reads on the whole pool).
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on

@@ -1,0 +1,544 @@
+"""The legacy departures: every place a link module's reading departs from the
+terms record, kept by name until the table step deletes them one by one.
+
+Slice 2: card draw. The card-draw links (``links.draws``) read their
+condition, option, decider and resolving-cost facts off the record
+(``links.terms``' views: :func:`terms.conditional`, :func:`terms.own_condition`,
+:func:`terms.cast_elsewhere`, :func:`terms.optional`, :func:`terms.decided`,
+:func:`terms.creatures_given`; the design's §4.3). Each place card draw's
+reading before slice 2 departed from those views is ONE row of :data:`DRAW`:
+its flag (the departure census's, ``~/mtg/tuner-work/cause-graph/impact/
+terms-1/flags.py``), the facts it turns, its predicate (``applies``, code
+here), a one-line reason, and the Commander-legal cards whose links it changes
+(``cards``: removing the row alone changes a fact of a link of theirs,
+measured by ``impact/terms-2/shadow.py``). A row says what card draw read in
+place of the record for its facts (``reads``: the record rewritten), or a
+value it set (``sets``), or (L2) a count-once word it adds to a finished link
+(``words``). :func:`draw_facts` derives each fact from the record as every
+row whose predicate holds and that names the fact rewrites it, then applies
+the rows' values in table order. No departure lives anywhere else: with
+:data:`DRAW` empty, the facts are the record's alone.
+
+ADR-0070's amendment "a ruling reaches its reason, and the terms of an
+instruction", section "slice 2: card draw reads the record".
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._card_ir.crosswalk.reads import (
+    MISSING,
+    TypedMirrorNode,
+    choice_before,
+    condition_owned,
+    counted_read,
+    find_owner_wrapper,
+    gating_reads,
+    instruction_player,
+    iter_typed_nodes,
+    memo_on,
+    present,
+    tag_of,
+)
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+
+@dataclass(frozen=True)
+class DrawRead:
+    """What a departure's predicate reads of one card-draw link: the record
+    it is read at (``site``, with the tree), and what card draw's reading
+    before slice 2 read the link off — the card's unit being read, the root its
+    walk started from (a granted, token or emblem ability's own body), the
+    instruction, its verb (``None`` unit, root and node for a keyword's own
+    link), whether the instruction is the unit's own (not a
+    body the unit hands out), whether it is a static's play permission."""
+
+    site: tm.Site
+    unit: AbilityUnit | None
+    root: object
+    node: object
+    verb: str
+    own_unit: bool
+    static: bool = False
+
+
+#: A row that sets no value (:attr:`Departure.sets`).
+UNSET: Any = object()
+
+
+@dataclass(frozen=True)
+class Departure:
+    """One legacy departure, where ``applies`` holds: the record as card
+    draw read it for ``facts`` (``reads``), the value it set each of
+    ``facts`` to after the derivation (``sets``), or the count-once words it
+    adds to a finished link (``words``; read on every link, ``applies``
+    unasked)."""
+
+    flag: str
+    facts: tuple[str, ...]
+    reason: str
+    cards: int
+    applies: Callable[[DrawRead], bool]
+    reads: Callable[[tm.Terms, DrawRead], tm.Terms] | None = None
+    sets: object = UNSET
+    words: Callable[[DrawLink], tuple[str, ...]] | None = None
+
+
+#: Each card-draw fact the record derives, by the link field it fills.
+DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
+    "conditional": tm.conditional,
+    "own_condition": tm.own_condition,
+    "cast_elsewhere": tm.cast_elsewhere,
+    "optional": tm.optional,
+    "opponent_decides": tm.decided,
+    "sacrifices": tm.creatures_given,
+}
+
+#: The deciders of an option that may be the controller's or another
+#: player's (:attr:`terms.After.decider`).
+MAYBE_YOURS: frozenset[str] = frozenset(
+    {"each_player", "chosen_player", "any_player", "either_player", "target_controller"}
+)
+#: Where the record writes a "may" a clause gives for its own instruction
+#: (:attr:`terms.Decider.written`).
+OWN_WRAPPER: frozenset[str] = frozenset(
+    {"instruction", "named_player", "carried", "up_to"}
+)
+#: The activation restrictions that name the card's own state: every one but
+#: a ``RequiresCondition`` (:data:`terms.RESTRICTION_CONDITIONS`).
+STATE_RESTRICTIONS: frozenset[str] = tm.RESTRICTION_CONDITIONS - {"RequiresCondition"}
+#: The free choices that are a mode (:attr:`terms.Choice.kind`).
+MODE_CHOICES: frozenset[str] = frozenset({"spell_mode", "trigger_mode", "ability_mode"})
+#: How the record's ``unplaced`` names a guessed outcome (``terms._guessed``).
+_GUESSED = "a guessed outcome"
+#: The count-once word card draw adds for an optional repeating trigger.
+R6 = "an optional trigger (plan E35 R6)"
+
+
+def _tag(leaf: str) -> str:
+    """A condition leaf's tag (:func:`terms.condition_leaf`'s first word)."""
+    return leaf.partition("(")[0].partition("[")[0]
+
+
+def _with(rec: tm.Terms, *more: tm.Condition) -> tm.Terms:
+    return dataclasses.replace(rec, conditions=(*rec.conditions, *more))
+
+
+def _without(rec: tm.Terms, drop: Callable[[tm.Condition], bool]) -> tm.Terms:
+    return dataclasses.replace(
+        rec, conditions=tuple(c for c in rec.conditions if not drop(c))
+    )
+
+
+# ── the predicates and readings, by flag ───────────────────────────────────────
+
+
+def _chance(d: DrawRead) -> bool:
+    return any(
+        o.kind == "won" or (o.kind == "flip" and o.share is None)
+        for o in d.site.record.outcome
+    )
+
+
+def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    return _with(
+        rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
+    )
+
+
+def _mode_as_entered(d: DrawRead) -> bool:
+    return any(c.kind == "mode_as_entered" for c in d.site.record.choice)
+
+
+def _mode_condition(rec: tm.Terms, d: DrawRead) -> tm.Terms:
+    """A mode chosen as the permanent entered, read where it gates the
+    instruction as the shared reads find it (``reads.gating_reads``): the
+    controller's own for a chosen label, the game's for a Ring-bearer chosen
+    (``reads.condition_owned``)."""
+    counted = counted_read(d.site.tree)
+    found = [
+        cond
+        for _slot, cond, _held in gating_reads(
+            d.root,
+            d.node,
+            as_written=counted["as_written"],
+            otherwise=False,
+            chosen_zones=counted["chosen_zones"],
+            met_scopes=counted["met_scopes"],
+            paid_clauses=counted["paid_clauses"],
+        )
+        if _tag(tm.condition_leaf(cond)) in tm.MODE_AS_ENTERED
+    ]
+    return _with(
+        rec,
+        *(
+            tm.Condition(
+                "the_card",
+                tm.condition_leaf(cond),
+                "yours" if condition_owned(d.root, d.node, cond) else "game",
+                "clause",
+                "open",
+            )
+            for cond in found
+        ),
+    )
+
+
+def _granting(d: DrawRead) -> bool:
+    return any(c.placed == "granting" for c in d.site.record.conditions)
+
+
+def _unplaced_condition(d: DrawRead) -> bool:
+    return any(
+        u in tm.UNPLACED_CONDITIONS.values() or u.startswith(_GUESSED)
+        for u in d.site.record.unplaced
+    )
+
+
+def _unplaced_as_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    return _with(rec, tm.Condition("unread", "unplaced", "game", "clause", "open"))
+
+
+def _state_restriction(c: tm.Condition) -> bool:
+    return c.placed == "restriction" and _tag(c.leaf) in STATE_RESTRICTIONS
+
+
+def _unread_condition(c: tm.Condition) -> bool:
+    return c.placed == "unread" and c.leaf == tm.UNREAD_CONDITION
+
+
+def _never_met(d: DrawRead) -> bool:
+    return any(c.settled == "never" for c in d.site.record.conditions)
+
+
+def _never_as_open(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    return _with(
+        rec,
+        *(
+            dataclasses.replace(c, settled="open")
+            for c in rec.conditions
+            if c.settled == "never"
+        ),
+    )
+
+
+def _event_condition(d: DrawRead) -> object:
+    """The condition of the trigger the walk started from, where it is the
+    trigger's event (:func:`terms.trigger_event`), else ``MISSING``."""
+    root = d.root
+    if getattr(root, "execute", None) is None:
+        return MISSING
+    cond = getattr(root, "condition", MISSING)
+    return cond if present(cond) and tm.trigger_event(cond) else MISSING
+
+
+def _event_as_intervening(rec: tm.Terms, d: DrawRead) -> tm.Terms:
+    cond = _event_condition(d)
+    whose = "yours" if condition_owned(d.root, d.node, cond) else "game"
+    return _with(
+        rec,
+        tm.Condition(
+            "action_this_turn", tm.condition_leaf(cond), whose, "intervening", "open"
+        ),
+    )
+
+
+def _after_maybe_yours(d: DrawRead) -> bool:
+    a = d.site.record.after
+    return (
+        a is not None and a.relation in ("did", "when_did") and a.decider in MAYBE_YOURS
+    )
+
+
+def _after_decider(who: tm.Who | None) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+        assert rec.after is not None
+        return dataclasses.replace(
+            rec, after=dataclasses.replace(rec.after, decider=who)
+        )
+
+    return read
+
+
+def _mode_chain_unread(d: DrawRead) -> bool:
+    """An "if you do" on an option of the controller's that sits inside a
+    chosen mode with it, which card draw looked for from the ability's root
+    (``reads.choice_before``) and never found (Lord Skitter's Butcher)."""
+    a = d.site.record.after
+    if a is None or a.on is None or a.decider != "you":
+        return False
+    option = d.site.terms.get(a.on)
+    if option is None or not any(c.kind in MODE_CHOICES for c in option.choice):
+        return False
+    wrapper = find_owner_wrapper(d.root, d.node)
+    return wrapper is not None and choice_before(d.root, wrapper) is None
+
+
+def _wrapper_may_of_another(x: tm.Decider) -> bool:
+    return x.who != "you" and x.how == "may" and x.written in OWN_WRAPPER
+
+
+def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    return dataclasses.replace(
+        rec,
+        decides=tuple(
+            dataclasses.replace(x, who="you") if _wrapper_may_of_another(x) else x
+            for x in rec.decides
+        ),
+    )
+
+
+def _after_another(d: DrawRead) -> bool:
+    a = d.site.record.after
+    return a is not None and a.decider not in (None, "you")
+
+
+def _trigger_may(d: DrawRead) -> bool:
+    return (
+        d.unit is not None
+        and d.unit.origin == "trigger"
+        and getattr(d.unit.node, "optional", False) is True
+    )
+
+
+def _trigger_may_here(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    may = tm.Decider("you", "may", "taken", carried=False, written="trigger")
+    return dataclasses.replace(rec, decides=(*rec.decides, may))
+
+
+def _opponent_pays(unit: AbilityUnit) -> bool:
+    """Whether another player can pay anywhere in a unit to keep its ability
+    from the controller: an ``unless_pay`` (Rhystic Study) or a ``PayCost``
+    whose payer is not the controller (card draw's reading before slice 2)."""
+    for node in iter_typed_nodes(unit.node):
+        tax = getattr(node, "unless_pay", MISSING)
+        if isinstance(tax, TypedMirrorNode) and tag_of(
+            getattr(tax, "payer", None)
+        ) not in (None, "Controller"):
+            return True
+        if tag_of(node) == "PayCost" and tag_of(getattr(node, "payer", None)) not in (
+            None,
+            "Controller",
+        ):
+            return True
+    return False
+
+
+def _units_another_pays(tree: ConceptTree) -> frozenset[tuple[str, int]]:
+    """The units of a tree (origin, index) another player can pay in."""
+    return frozenset((u.origin, u.index) for u in tree.units if _opponent_pays(u))
+
+
+def _another_pays_or_draws(d: DrawRead) -> bool:
+    if d.unit is None:
+        return False
+    tree = d.site.tree
+    if d.own_unit and (d.unit.origin, d.unit.index) in memo_on(
+        tree, "_xw_legacy_pays", _units_another_pays
+    ):
+        return True
+    return (
+        d.verb == "Draw"
+        and instruction_player(
+            d.unit, d.root, d.node, getattr(d.node, "target", None), tree
+        ).opponent_decides
+    )
+
+
+# ── the table ──────────────────────────────────────────────────────────────────
+
+#: Every departure of card draw's reading from the record: the rewrites of
+#: what it read (each on the facts it names), then the values it set, then the
+#: words it adds.
+DRAW: tuple[Departure, ...] = (
+    Departure(
+        "L9",
+        ("conditional", "own_condition"),
+        "a coin flip whose chance the parse does not fix, or an 'if you win', is"
+        " a condition (reads.effect_conditional reads the flip's outcome)",
+        1,
+        _chance,
+        reads=_chance_condition,
+    ),
+    Departure(
+        "L12",
+        ("conditional", "own_condition"),
+        "a mode chosen as the permanent entered is an own condition"
+        " (reads.condition_owned's ChosenLabelIs), not a free choice",
+        10,
+        _mode_as_entered,
+        reads=_mode_condition,
+    ),
+    Departure(
+        "L27",
+        ("conditional", "own_condition"),
+        "a granted, token or emblem ability is read from its own body: the"
+        " static's 'as long as' or the granting instruction's conditions unread",
+        15,
+        _granting,
+        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+    ),
+    Departure(
+        "L28",
+        ("conditional",),
+        "a condition the record cannot place (phase could not parse it, a"
+        " guessed outcome) is a condition",
+        1,
+        _unplaced_condition,
+        reads=_unplaced_as_condition,
+    ),
+    Departure(
+        "L31",
+        ("conditional", "own_condition"),
+        "an activation restriction on the card's own state (a class level, level"
+        " counters, a counter threshold, solved) is no condition"
+        " (reads.restricting_conditions reads RequiresCondition only)",
+        5,
+        lambda d: any(_state_restriction(c) for c in d.site.record.conditions),
+        reads=lambda rec, _d: _without(rec, _state_restriction),
+    ),
+    Departure(
+        "L33",
+        ("conditional",),
+        "a condition the text states and no node carries (the recovery stage's"
+        " 'a condition' mark) is unread",
+        5,
+        lambda d: any(_unread_condition(c) for c in d.site.record.conditions),
+        reads=lambda rec, _d: _without(rec, _unread_condition),
+    ),
+    Departure(
+        "L34",
+        ("conditional", "own_condition"),
+        "a condition the counted cast never meets is an open condition too"
+        " (reads._gating_pairs keeps it), beside cast_elsewhere",
+        5,
+        _never_met,
+        reads=_never_as_open,
+    ),
+    Departure(
+        "L48",
+        ("conditional", "own_condition"),
+        "a trigger's event written as a condition (EventTime, MinCoAttackers,"
+        " ExceptFirstDrawInDrawStep) is an intervening 'if'",
+        39,
+        lambda d: _event_condition(d) is not MISSING,
+        reads=_event_as_intervening,
+    ),
+    Departure(
+        "L53",
+        ("own_condition",),
+        "an 'if you do' on an option that may be the controller's or another"
+        " player's (each player's, a chosen player's, any player's) is an own"
+        " condition",
+        3,
+        _after_maybe_yours,
+        reads=_after_decider("you"),
+    ),
+    Departure(
+        "L25",
+        ("opponent_decides", "optional"),
+        "another player's 'may' written on the instruction's own clause is the"
+        " controller's 'you may' (the clause's optional flag), no other player's"
+        " decision",
+        49,
+        lambda d: any(_wrapper_may_of_another(x) for x in d.site.record.decides),
+        reads=_wrapper_may_yours,
+    ),
+    Departure(
+        "L43",
+        ("opponent_decides",),
+        "an instruction after another player's option ('if a player does /"
+        " doesn't') is decided by no one else",
+        13,
+        _after_another,
+        reads=_after_decider(None),
+    ),
+    Departure(
+        "L45",
+        ("optional",),
+        "a trigger's own 'you may' is read on every instruction of the trigger,"
+        " where the record holds it once and an 'if you do' waits on it",
+        238,
+        _trigger_may,
+        reads=_trigger_may_here,
+    ),
+    Departure(
+        "L19",
+        ("conditional",),
+        "a gift's card (CR 702.174b: 'if its gift cost was paid') and a"
+        " hideaway's play are conditional by their verb; the record's keyword"
+        " option is no condition",
+        27,
+        lambda d: d.verb in ("GiftDelivery", "HideawayConceal"),
+        sets=True,
+    ),
+    Departure(
+        "L41",
+        ("own_condition",),
+        "a static play permission's condition is never the controller's own",
+        1,
+        lambda d: d.static,
+        sets=False,
+    ),
+    Departure(
+        "L54",
+        ("own_condition",),
+        "an 'if you do' on an option of the controller's inside a chosen mode is"
+        " no own condition: the read reaches no mode's clause chain",
+        1,
+        _mode_chain_unread,
+        sets=False,
+    ),
+    Departure(
+        "L20",
+        ("opponent_decides",),
+        "another player decides wherever the unit holds a payment of another's,"
+        " or the shared player read says another player decides a draw",
+        11,
+        _another_pays_or_draws,
+        sets=True,
+    ),
+    Departure(
+        "L2",
+        ("unpriced",),
+        "an optional repeating trigger with a measured rate is held back to one"
+        " use: the count-once word 'an optional trigger (plan E35 R6)'",
+        210,
+        lambda _d: True,
+        words=lambda link: (R6,) if link.optional else (),
+    ),
+)
+
+
+def draw_facts(d: DrawRead) -> dict[str, Any]:
+    """The card-draw facts of one link (:data:`DERIVED`): each derived from
+    the record as every row of :data:`DRAW` whose predicate holds and that
+    names the fact reads it, then the rows' values in table order."""
+    rows = [dep for dep in DRAW if dep.words is None and dep.applies(d)]
+    facts: dict[str, Any] = {}
+    for name, derive in DERIVED.items():
+        rec = d.site.record
+        for dep in rows:
+            if dep.reads is not None and name in dep.facts:
+                rec = dep.reads(rec, d)
+        s = d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
+        facts[name] = derive(s)
+    for dep in rows:
+        if dep.sets is not UNSET:
+            facts.update(dict.fromkeys(dep.facts, dep.sets))
+    return facts
+
+
+def draw_words(link: DrawLink) -> list[str]:
+    """The count-once words the rows of :data:`DRAW` add to a finished
+    card-draw link: a repeatable trigger with a measured rate
+    (``draws._number_words`` asks)."""
+    return [w for dep in DRAW if dep.words is not None for w in dep.words(link)]
