@@ -5122,8 +5122,9 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a use of ``unit`` can come from the card's own attack and from
     nothing but its attack or its block: a trigger on its own attack
     ("Whenever this creature attacks", narrowed or not: "attacks while
-    saddled"), on another event of its own attack (:data:`_OWN_ATTACK_EVENTS`:
-    it attacks and isn't blocked, afflict, enlist, renown), on an event of its
+    saddled"; mobilize's, :func:`_mobilize_trigger`), on another event of
+    its own attack (:data:`_OWN_ATTACK_EVENTS`: it attacks and isn't
+    blocked, afflict, enlist, renown), on an event of its
     own combat other than its block (:data:`COMBAT_EVENTS`: it becomes
     blocked, it is exerted, it deals combat damage to a player; and, set off
     by its block as well, it attacks or blocks, it blocks or becomes blocked,
@@ -5140,7 +5141,7 @@ def needs_its_attack(tree: ConceptTree, unit: AbilityUnit) -> bool:
     if unit.origin == "ability" and unit.kind == "Activated":
         return ability_cost(tree, unit).attacked
     if unit.trigger_event == "attacks":
-        return _own_attack_trigger(unit)
+        return _own_attack_trigger(unit) or _mobilize_trigger(tree, unit)
     # an Aura's or Equipment's creature (``AttachedTo``) is not the card
     if unit.origin != "trigger" or tag_of(_watched(unit)) not in (None, "SelfRef"):
         return False
@@ -5169,6 +5170,26 @@ def _own_attack_trigger(unit: AbilityUnit) -> bool:
         unit.origin == "trigger"
         and unit.trigger_event == "attacks"
         and _watches_itself(unit)
+    )
+
+
+def _mobilize_trigger(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger is mobilize's own (CR 702.181a: "'Mobilize N' means
+    'Whenever this creature attacks, create N 1/1 red Warrior creature tokens.
+    Those tokens enter tapped and attacking. …'"), which phase types as an
+    ``attacks`` trigger watching nothing, as it types "Whenever you attack".
+    That one asks no attack of the card and does not wait; mobilize's waits
+    for the card's own attack. Read off the card's Mobilize keyword and the
+    trigger's own instruction: tokens that enter attacking."""
+    return (
+        "Mobilize" in tree.card_keywords
+        and unit.origin == "trigger"
+        and tag_of(_watched(unit)) is None
+        and any(
+            effect.concept == "make_token"
+            and getattr(effect.node, "enters_attacking", False) is True
+            for effect in unit.effects
+        )
     )
 
 

@@ -3425,7 +3425,11 @@ event of its own attack ("attacks and isn't blocked", CR 509.3g; afflict's "beco
 attack sets off (becomes blocked, exerted, combat damage to a player); or a boast ("Activate
 only if this creature attacked this turn", CR 702.142a; "while it is attacking" alike). A
 keyword's own attack trigger read as a link with no unit (mobilize, CR 702.181a; decayed;
-firebending, 702.189a) waits the same way (`deaths.keyword_trigger_sick`). Combat damage to a
+firebending, 702.189a) waits the same way (`deaths.keyword_trigger_sick`). Mobilize's trigger is
+also a unit, which makes the tokens: phase types it as an `attacks` trigger watching nothing,
+as it types "Whenever you attack" (which asks nothing of the card's own attack and does not
+wait), so it is read off the card's Mobilize keyword and its tokens entering attacking
+(`deaths._mobilize_trigger`), and its tokens wait as its sacrifice does. Combat damage to a
 player does not wait on a card with ninjutsu or sneak (CR 702.49a, 702.190b): put onto the
 battlefield attacking it is unblocked (CR 508.4, 508.4d) and can deal that damage the turn it
 arrives; its controller picks the route and a free choice reads the outcome best for the thing
@@ -3545,6 +3549,14 @@ Mentor. The removal row loses 16 / 10 / 35 cards and gains none; the wipe row do
 Production `extract_signals`, the leave, mana and draw labels and `card_classify`'s card-only
 answers differ on none of the 779 movers and 2,000 more (seed 1203; `guard-diff.txt`); the
 tuner's reads of the removal number change on movers only.
+
+**The second fix round** (its verification `drafts/verify-slice-sickness-fix1.md`, finding V1;
+`~/mtg/tuner-work/cause-graph/impact/slice-sickness-fix2/`). Mobilize's tokens wait: the 13
+Commander-legal cards with the keyword move, in `bodies` only and down on every board (Voice of
+Victory 2.3275 to 1.6288 on limited, its hand value; Dalkovan Packbeasts 2.8616 to 1.8586); no
+other number or row moves (`compare-fix1.txt`, `movers-fix1.txt`), nor `extract_signals` or the
+labels on the 13 and 2,000 more (seed 1204, `guard-diff.txt`). With it the slice moves 792
+cards, `bodies` on 51 / 52 / 52.
 
 **Left as limits.** Llanowar Mentor's mana still RISES when its {T} waits (2.008 to 2.076 on
 limited): `mana_impact._lasting` counts a token made on own turn t over the arrival rows of a

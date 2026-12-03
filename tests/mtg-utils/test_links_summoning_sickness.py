@@ -393,6 +393,54 @@ def test_a_keywords_own_attack_trigger_waits():
     assert all(link.sick for link in links)
 
 
+def _turns(mana_value: int, board, wait: int = 0) -> float:
+    """A creature's turns out from its cast turn, or from ``wait`` turns
+    after it (``impact.turn_weights``)."""
+    return sum(w for _t, w in turn_weights(mana_value, board, "creature", wait=wait))
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 1.6288), (BRAWL, 1.9636), (COMMANDER, 1.6174)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_mobilizes_tokens_wait_for_its_attack(board, hand):
+    """Voice of Victory ({1}{W}), mobilize 2. CR 702.181a: "'Mobilize N'
+    means 'Whenever this creature attacks, create N 1/1 red Warrior creature
+    tokens. Those tokens enter tapped and attacking. Sacrifice them at the
+    beginning of the next end step.'" Phase types the trigger watching
+    nothing, as it types "Whenever you attack"; it still needs the card's own
+    attack (CR 302.6). Two Warriors on each attack from the turn after the
+    cast: 2 x 0.42 x T2(1) = 2 x 0.42 x 1.9390 = 1.6288 on limited (Brawl
+    2 x 0.42 x 2.3376, Commander 2 x 0.42 x 1.9255), not 2 x 0.42 x 2.7708 =
+    2.3275 from the cast turn."""
+    assert bodies(test_card("Voice of Victory"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+    assert hand == pytest.approx(
+        2 * board.attack_rate * _turns(2, board, wait=1), abs=1e-4
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [(LIMITED, 0.9539), (BRAWL, 1.2564), (COMMANDER, 1.1431)],
+    ids=lambda x: getattr(x, "name", str(x)),
+)
+def test_whenever_you_attack_does_not_wait(board, hand):
+    """Adeline, Resplendent Cathar ({1}{W}{W}): "Whenever you attack, for
+    each opponent, create a 1/1 white Human creature token that's tapped and
+    attacking …". Any creature of yours attacking sets it off, so it asks
+    nothing of Adeline's own attack and does not wait, though phase types its
+    trigger as it types mobilize's: 0.42 x T3(0) = 0.42 x 2.2711 = 0.9539 on
+    limited (Brawl 0.42 x 2.9915, Commander 0.42 x 2.7216; a count per
+    opponent read as one), not 0.42 x T3(1) = 0.42 x 1.4751 = 0.6195."""
+    assert bodies(test_card("Adeline, Resplendent Cathar"), board) == pytest.approx(
+        hand, rel=WITHIN
+    )
+    assert hand == pytest.approx(board.attack_rate * _turns(3, board), abs=1e-4)
+
+
 @pytest.mark.parametrize(
     ("board", "hand"),
     [(LIMITED, 0.4921), (BRAWL, 0.6253), (COMMANDER, 0.5945)],
