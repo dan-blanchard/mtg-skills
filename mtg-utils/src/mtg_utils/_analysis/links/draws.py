@@ -972,7 +972,7 @@ def _steps(
 ) -> list[_Step]:
     """Every instruction under ``root`` in the order it resolves, over the
     shared effect walk (``reads.effect_child_items``), each with the
-    exclusive outcomes its terms record puts it in (:func:`terms.outcomes`),
+    exclusive outcomes its terms record puts it in (:func:`legacy.draw_outcomes`),
     a group numbered by where the walk first meets it. A one-shot draw
     replacement's body (the Words cycle) is not walked: it is no instruction
     of this ability's own. An "instead"'s ``else_ability`` is the replaced
@@ -999,7 +999,9 @@ def _steps(
                 o.times,
                 o.held,
             )
-            for o in (terms.outcomes(found) if found is not None else ())
+            for o in (
+                legacy.draw_outcomes(found, root, node) if found is not None else ()
+            )
         )
 
     def walk(

@@ -92,7 +92,8 @@ class Departure:
     words: Callable[[DrawLink], tuple[str, ...]] | None = None
 
 
-#: Each card-draw fact the record derives, by the link field it fills.
+#: Each card-draw fact the record derives, by the link field it fills; the
+#: exclusive outcomes (``branch``) are read apart (:func:`draw_outcomes`).
 DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "conditional": tm.conditional,
     "own_condition": tm.own_condition,
@@ -147,8 +148,14 @@ def _chance(d: DrawRead) -> bool:
 
 
 def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    return _with(
-        rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
+    """The flip read as a condition of chance, in place of the record's "if
+    you win" outcome."""
+    return dataclasses.replace(
+        _with(
+            rec,
+            tm.Condition("random_or_revealed", "flip", "chance", "clause", "open"),
+        ),
+        outcome=tuple(o for o in rec.outcome if o.kind != "won"),
     )
 
 
@@ -437,9 +444,10 @@ def _another_draws(d: DrawRead) -> bool:
 DRAW: tuple[Departure, ...] = (
     Departure(
         "L9",
-        ("conditional", "own_condition"),
+        ("conditional", "own_condition", "branch"),
         "a coin flip whose chance the parse does not fix, or an 'if you win', is"
-        " a condition (reads.effect_conditional reads the flip's outcome)",
+        " a condition (reads.effect_conditional reads the flip's outcome), and"
+        " an 'if you win' no exclusive outcome",
         1,
         _chance,
         reads=_chance_condition,
@@ -706,6 +714,20 @@ def draw_facts(d: DrawRead) -> dict[str, Any]:
         if dep.sets is not UNSET:
             facts.update(dict.fromkeys(dep.facts, dep.sets))
     return facts
+
+
+def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, ...]:
+    """The exclusive outcomes of one card-draw instruction (``DrawLink.branch``,
+    read as its step is walked, before any link): the record's
+    (:func:`terms.outcomes`) as every row of :data:`DRAW` that names
+    ``branch`` reads it. Such a row's predicate reads the record, the root and
+    the instruction only."""
+    d = DrawRead(s, s.unit, root, node, tag_of(node) or "", own_unit=True)
+    rec = s.record
+    for dep in DRAW:
+        if dep.reads is not None and "branch" in dep.facts and dep.applies(d):
+            rec = dep.reads(rec, d)
+    return tm.outcomes(s if rec is s.record else dataclasses.replace(s, record=rec))
 
 
 def draw_words(link: DrawLink) -> list[str]:

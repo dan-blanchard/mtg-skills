@@ -3317,7 +3317,7 @@ def creatures_given(s: Site) -> int:
 
 
 def outcomes(s: Site) -> tuple[Outcome, ...]:
-    """The exclusive outcomes the instruction sits in, outermost first: every
-    one but an "if you win" written as a condition (``won``, its group not
+    """The exclusive outcomes the instruction sits in, outermost first, an
+    "if you win" written as a condition among them (``won``, its group not
     typed)."""
-    return tuple(o for o in s.record.outcome if o.kind != "won")
+    return s.record.outcome

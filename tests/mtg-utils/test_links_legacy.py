@@ -42,7 +42,7 @@ def test_the_table_is_well_formed():
     """Each row names its flag, the facts it turns (a derived fact, or the
     count-once words), a reason and the cards it changes, and does one thing:
     rewrites what the derivation reads, sets a value, or adds a word."""
-    facts = {*legacy.DERIVED, "unpriced"}
+    facts = {*legacy.DERIVED, "branch", "unpriced"}
     for dep in legacy.DRAW:
         assert re.fullmatch(r"L\d+[a-z]?", dep.flag)
         assert dep.facts
@@ -79,9 +79,6 @@ def test_an_empty_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
-        # "If you win three or more flips, draw nine cards …": the flip is read as
-        # a condition
-        ("L9", "Fiery Gambit", "Draw", "conditional", True, False),
         # "As this enchantment enters, choose Khans or Dragons. • Khans — At the
         # beginning of your upkeep, exile the top card of your library. Until end
         # of turn, you may play that card.": the label chosen is an own condition
@@ -179,6 +176,21 @@ def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     assert with_row in full
     assert full != alone
     assert without in alone
+
+
+def test_l9_an_if_you_win_is_an_outcome_of_the_record():
+    """ "Flip a coin until you lose a flip or choose to stop flipping. … If you
+    win three or more flips, draw nine cards and untap all lands you control."
+    (Fiery Gambit): the draw is not certain. The record holds it as an outcome
+    of the flips ("won"); card draw read the flips as a condition of chance in
+    its place (L9)."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L9")
+    (full,) = [k for k in _links("Fiery Gambit", legacy.DRAW) if k.verb == "Draw"]
+    (alone,) = [k for k in _links("Fiery Gambit", rest) if k.verb == "Draw"]
+    assert full.conditional is True
+    assert [b.kind for b in full.branch] == []
+    assert alone.conditional is False
+    assert [b.kind for b in alone.branch] == ["won"]
 
 
 def test_l25_another_players_may_on_the_clause():
