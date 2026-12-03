@@ -362,13 +362,8 @@ phase-rs issue.
   to them") reads no condition, 0.6502 on limited where the ruling gives 0.4551 (+42.9%;
   Commander 0.7236 against 0.5065). The fix is a removal link fact for "another player may
   stop it", as `opponent_decides` and `opponent_pays` are for draws and mana, read in
-  `_chance`. No whole-pool count of such cards yet. (j) *No condition is read on a static play
-  off the top of a library* (finding 5; before slice D too): `link_draws` reads an
-  `_off_the_top` link as delivered 1.0 and never reads its condition. Seven Commander-legal
-  cards (`impact/review-slice-d/offtop.txt`): Augur of Autumn, Fortune Teller's Talent, Ranger
-  Class, Summoning Materia, The Lunar Whale ("As long as The Lunar Whale attacked this turn,
-  you may play the top card of your library"), The Reality Chip, Verge Rangers. Multiply a
-  conditional off-the-top link by the value. (k) *A condition on the zone the card was cast
+  `_chance`. No whole-pool count of such cards yet. (j) fixed by slice 2b (a conditional static
+  play off the top reads the value through `draw_impact.delivered_share`). (k) *A condition on the zone the card was cast
   from*: fixed by slice 2b (ADR-0070's amendment "a condition is read where the text puts it",
   `reads.cast_zone_holds`); left: the flashback cast itself (and a foretold or other cast
   from exile or a library) is not read, so "if this spell was cast from a graveyard" reads

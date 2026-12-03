@@ -427,11 +427,19 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     (the owner's rulings of 2026-12-02, the amendment "one value for every
     condition"). A link gated on a cast from another zone than the hand
     (``DrawLink.cast_elsewhere``: a flashback cast) delivers nothing on the
-    cast counted, a cast from the hand."""
-    _note(note, "delivered_share")
-    share = float(_figure("delivered_share", "value"))
+    cast counted, a cast from the hand. A static play off the top of the
+    library takes no delivered share (its stated cards a turn are what it
+    plays) and the condition value where a condition gates it ("As long as
+    The Lunar Whale attacked this turn, you may play the top card of your
+    library")."""
     if link.cast_elsewhere:
         return 0.0
+    share = 1.0
+    if not _off_the_top(link):
+        # a static play off the top of the library takes none: its stated
+        # cards a turn are what it plays
+        _note(note, "delivered_share")
+        share = float(_figure("delivered_share", "value"))
     if _taken(link) is not None or link.conditional or link.opponent_decides:
         share *= _condition(note)
     return share
@@ -612,8 +620,8 @@ def link_draws(
     """The cards ``link`` is expected to move for ``card``'s controller over a
     game: each use (:func:`uses`) at what it moves on its turn
     (:func:`link_cards`), times the delivered share (:func:`delivered_share`;
-    a static play off the top of the library none: its stated cards a turn
-    are what it plays) and, for a cost that discards a second copy of the
+    a static play off the top of the library none, its condition's value
+    only) and, for a cost that discards a second copy of the
     card, how often a game sees one. A cycling link: one card at the card's
     measured cycled share a seen copy (``cycled``), and a trigger on cycling
     the card as often. A link in an outcome
@@ -640,8 +648,7 @@ def link_draws(
     for turn, count in profile:
         total += link_cards(link, turn, deck=deck, note=note).times(count)
     chance = board.second_copy() if link.needs_copy else 1.0
-    delivered = 1.0 if _off_the_top(link) else delivered_share(link, note=note)
-    return total.times(chance * delivered)
+    return total.times(chance * delivered_share(link, note=note))
 
 
 def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink]]:

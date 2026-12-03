@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.impact import (
     impact,
     printed_value,
     stays_as,
+    turn_weights,
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -375,3 +376,59 @@ def test_a_kicked_draw_is_still_a_condition(board):
     card = test_card("Into the Roil")
     hand = DELIVERED * COND * _cast(card, board)
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# ── 4. a static play off the top of a library reads its condition ─────────────
+# A static play off the top reads the stated cards a turn it is out, and no
+# delivered share (its cards are the ones it plays); a condition on it reads
+# the one value, through the same helper every draw link uses
+# (``draw_impact.delivered_share``). A gated repeatable link counts once.
+
+STATED = inputs()["stated"]["play_off_the_top"]["value"]
+
+
+@pytest.mark.parametrize(
+    ("name", "mana_value", "stays"),
+    [
+        # "As long as The Lunar Whale attacked this turn, you may play the top
+        # card of your library." ({3}{U} Vehicle)
+        ("The Lunar Whale", 4, "other"),
+        # "As long as an opponent controls more lands than you, you may play
+        # lands from the top of your library." ({2}{W} creature)
+        ("Verge Rangers", 3, "creature"),
+        # "As long as The Reality Chip is attached to a creature, you may play
+        # lands and cast spells from the top of your library." ({1}{U})
+        ("The Reality Chip", 2, "creature"),
+    ],
+)
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_gated_play_off_the_top_reads_the_value(board, name, mana_value, stays):
+    """Counted once (a gated repeatable link), the stated cards at the cast,
+    times the one value: The Lunar Whale 0.70 x 0.5 x 0.6888 = 0.2411 on
+    limited (it read 0.3444, no condition)."""
+    hand = COND * STATED * cast_by(mana_value, board, stays)
+    got = cards_gained(test_card(name), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_ungated_and_a_gated_play_off_the_top_together(board):
+    """Augur of Autumn ({1}{G}{G}): "You may play lands from the top of your
+    library. As long as you control three or more creatures with different
+    powers, you may cast creature spells from the top of your library." The
+    lands each turn it is out, the creatures once at the value:
+    0.5 x 2.2711 + 0.70 x 0.5 x 0.8372 = 1.4286 on limited (it read 1.5542)."""
+    out = sum(w for _t, w in turn_weights(3, board, "creature", 0))
+    hand = STATED * out + COND * STATED * cast_by(3, board, "creature")
+    got = cards_gained(test_card("Augur of Autumn"), board)
+    assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_an_ungated_play_off_the_top_does_not_move(board):
+    """Future Sight: "Play with the top card of your library revealed. You may
+    play lands and cast spells from the top of your library." No condition:
+    the stated cards a turn it is out, as before."""
+    out = sum(w for _t, w in turn_weights(5, board, "other", 0))
+    got = cards_gained(test_card("Future Sight"), board)
+    assert got == pytest.approx(STATED * out, rel=WITHIN)

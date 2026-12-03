@@ -2805,6 +2805,18 @@ Tiamat and Marina Vendrell's Grimoire enter the card-draw top 40. The flashback 
 second use of the card from the graveyard) is not read: the numbers count the cast from the
 hand only (in the backlog).
 
+**A static play off the top of a library reads its condition** (the backlog's (j)). The
+card-draw number read such a play (Future Sight's "You may play lands and cast spells from the
+top of your library") at the stated cards a turn and no delivered share, and never read a
+condition on it. It now goes through the same helper every draw link does,
+`draw_impact.delivered_share`, which gives it no delivered share and the one value where a
+condition gates it. The seven cards the slice-D review listed move and no other: The Lunar
+Whale ("As long as The Lunar Whale attacked this turn, you may play the top card of your
+library") 0.344 / 0.391 / 0.417 to 0.241 / 0.274 / 0.292, Verge Rangers, The Reality Chip,
+Fortune Teller's Talent, Ranger Class and Summoning Materia likewise (x 0.70: a gated
+repeatable link counted once already), Augur of Autumn 1.554 to 1.429 (only its coven creature
+casts are gated, its lands each turn as before); Future Sight does not move.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
