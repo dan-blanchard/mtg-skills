@@ -2937,6 +2937,93 @@ board) and Marina Vendrell's Grimoire (Brawl) and loses Blood for the Blood God!
 Calix, Destiny's Hand and Stillness in Motion (Brawl) and The Five Doctors (Commander); the mana
 top 40 and Commander's top 100 on either side do not change.
 
+## Amendment, 2026-12-02: counting once is a ceiling; an optional creature cost is a cost (slice 2c)
+
+The owner's two rulings of 2026-12-02 on the count-once rule, raised by the reviews of slices 2a
+(`drafts/review-slice-2a.md`, finding 5) and 2b (`drafts/review-slice-2b.md`, finding 1), each
+built as its own commit (scripts and outputs `~/mtg/tuner-work/cause-graph/impact/slice-2c/`).
+The count-once rule itself was tested and stays (E40); these rulings bound what it reads.
+
+**Ruling 1, counting once is a ceiling** (the owner's words): "An ability the count-once rule
+holds back (repeatable by the shared repeat read, with a non-empty `unpriced`) reads THE SMALLER
+of (a) once, as today, and (b) what it would read repeating at its own rate, times the condition
+value where a condition is among the reasons. 'Its own rate' is the rate its DELIVERY already has
+on the board when nothing is held back: a step trigger each of its turns; an activated ability
+the use-rate table at its cost; a trigger on an event at that event's measured rate where the
+board carries one. Where the delivery has no rate the board can read (an event with no measured
+rate), (b) does not exist and the link reads once, as today. So a condition or an unread limit
+can only LOWER a number, never raise it." An ability that is one-shot by its own text (it spends
+its card: Pinnacle Starcage, Gandalf, Wandering Wizard) is not covered and reads as before (plan
+E42 settles it).
+
+*Built.* One shared reading, `impact.repeat_rated(delivery, unpriced, …)`: a held-back use has a
+rate of its own where its delivery is a step trigger (CR 500.1: each phase "takes place every
+turn"), a loyalty ability (CR 606.3: one a turn), an activated ability with a use-rate kind (E28's
+table, `use_kind`), a trigger on the card's own attack, or a trigger on an event with a measured
+rate (the card's own combat, E20; a land of yours entering; a creature of yours dying or leaving,
+`rate_event`; the rules' rate of a player drawing; the card-draw number's own cast, E37), and no
+word of `unpriced` says the board has no rate (`impact._NO_RATE_WORDS`: an event, step or watched
+object without one, plan E35's R6 "no measured rate", an ability on another permanent, a delayed
+trigger, a delivery with none). The condition value is read where a condition is among the
+reasons or gates the link (`impact.repeat_reading`, the one reading each number takes; every link with a condition word is
+conditional already, so no value is added twice or out of nowhere). Each number takes the smaller
+of its once reading and the same link read with its words dropped: the removal number in
+`impact.card_link_impact` (`_at_its_rate`, only where the link then repeats: a counted amount or a
+narrowing the board does not read still holds it), the mana number in `mana_impact.link_mana`, the
+card-draw number in `draw_impact.link_draws` (the smaller worth). `bodies` has no count-once rule
+and does not move. No link fact, label or signal changes: the wipe row's per-use reading
+(`card_per_use`) is the once reading's, as before.
+
+*Sizes* (db2707c5 against the commit, over the 32,573 Commander-legal cards on the three boards,
+`cmp-c1.txt`, `analyze1-c1.txt`). Every mover goes down, every one has a held-back link whose
+repeat reading is below once on that board, and none rises. Movers limited / Brawl / Commander:
+the removal number on the opponents' side 192 / 183 / 149 (210 cards), on yours 426 / 333 / 371
+(456), the mana number 21 / 18 / 20 (23), the card-draw number 405 / 260 / 324 (427), `bodies`
+none. The reasons on the movers' links, most common first: the opponents' side "a sacrifice that
+names a type or quality" 45, "an amount counted off the board" 37, "a condition" 32, "it harms
+its own card" 18, "counters it cannot count" 18, a restriction 12; yours "a sacrifice that names
+a type or quality" 202, "it harms its own card" 82; the mana number "a condition" 12, "an amount
+counted off the board" 10; the card-draw number "a condition" 150, "an optional trigger" (R6) 113,
+"an amount counted off the board" 91. The largest, on limited: Aethersquall Ancient 1.797 to
+0.720 (its "Pay eight {E}" sweep counted once at the cast, at the energy cost's use rate),
+Laccolith Rig, General Kudro of Drannith 0.657 to 0.099, Venat, Heart of Hydaelyn, Broadside
+Bombardiers, Tainted Specter, Kiku, Night's Flower 0.722 to 0.246; yours Vein Drinker 1.218 to
+0.508, Tracker, Tahngarth, Talruum Hero; cards Saprazzan Heir 2.483 to 0.829 (an optional
+trigger on being blocked), Infiltration Lens 1.673 to 0.524, Drelnoch, Sphinx of the Revelation,
+Gix, Yawgmoth Praetor 0.876 to 0.067. All 23 mana movers: Bill Ferny, Bree Swindler 1.758 /
+1.840 / 1.893 to 0.428 / 0.515 / 0.425 (slice 2b's up-mover, now 0.70 x 3 Treasures at its
+blocked rate), Erinis, Gloom Stalker, Teval, the Balanced Scale, Purestrain Genestealer 1.937 /
+2.431 / 3.009 to 1.273 / 2.128 / 2.153 (0.70 x its land each attack), Ancient Copper Dragon,
+Rapacious One, Fire Lord Ozai, Thomil, the Destroyer 1.404 / 1.612 to 1.056 / 1.337 (Commander
+keeps once, 1.751), Ant-Man, Elusive Avenger, Prosperous Bandit, Misfortune Teller, Battle Angels
+of Tyr, Burakos, Party Leader, Emissary Green, Cavern-Hoard Dragon, Photon, Mighty Marvel, Locke,
+Treasure Hunter, Mastermind Plum, Orcrist, Goblin-cleaver (Brawl), The Gitrog, Ravenous Ride,
+Cloud, Ex-SOLDIER (limited), Zhentarim Bandit 0.586 / 0.631 to 0.570 / 0.566 (Brawl keeps once,
+0.613), Ashnod, Flesh Mechanist (Commander 2.384 to 2.347). Slice 2b's other up-movers: Vivien's
+Grizzly 0.222 to 0.120 cards on limited. Not moved, as the ruling says: a held-back step trigger
+whose rate is above once (Herald's Horn 0.458), a trigger on an event with no measured rate
+(Harvester of Souls 0.564; Embersmith and Ruthless Sniper's cast triggers), Domri Rade, Vraska,
+Golgari Queen, Stillness in Motion, Ziatora, the Incinerator, Scuzzback Scrounger (each repeat
+above once). The removal row (`Board.removal_line`) loses 14 cards on limited, 4 on Brawl and 30
+on Commander, all by this ruling (General Kudro of Drannith on every board, Tainted Specter,
+Vikya, Scorching Stalwart, Skarrgan Hellkite, Kiku, Night's Flower, Rune-Brand Juggler, Broadside
+Bombardiers …; `cmp-c1.txt`); the wipe row loses none. Top of each board: the card-draw top 40
+swaps Aetherflux Conduit for Blood for the Blood God! on limited; Commander's removal top 100
+swaps Aethersquall Ancient for Ral, Caller of Storms; the mana top 40 does not change.
+
+*Not built: a held-back link whose delivery has no measured rate though no word says so*
+(listed for the owner, each with its once and what its delivery's stated reading would give;
+`analyze1-c1.txt`). A mana ability, which the mana number reads each turn as paying for itself,
+never at the use-rate table: 25 cards, four of them positive (Bolg's Company 1.674 against 1.455
+on limited, Kykar, Wind's Fury 0.789 / 0.741, Illuminor Szeras 0.789 / 0.621, Soldevi Adnate
+0.837 / 0.728), the rest a use that costs more mana than it makes (Cabal Stronghold -2.997
+against -22.341 on Commander), where the smaller would amplify that net loss; an activated
+ability with no use-rate kind (Alquist Proft, Master Sleuth's cards 1.692 / 1.088); a trigger at
+the stated `Board.event_rate` (Mishra, Lost to Phyrexia's "enters or attacks" 1.713 / 1.231 and
+Savra, Queen of the Golgari's sacrifice trigger 1.092 / 0.462 on Commander). A restriction
+"Activate only if …" is a held-back reason, not a condition word: its links (43) read their rate
+with no condition value.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

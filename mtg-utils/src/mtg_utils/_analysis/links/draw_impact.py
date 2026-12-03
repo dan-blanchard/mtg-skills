@@ -72,6 +72,7 @@ from mtg_utils._analysis.links.impact import (
     own_turn_step,
     paced,
     printed_value,
+    repeat_reading,
     stays_as,
     sum_by_ability,
     transformed_once,
@@ -650,12 +651,58 @@ def link_draws(
         return link_cards(link, deck=deck, note=note).times(
             share * delivered_share(link, note=note)
         )
+    once = _over_a_game(link, card, board, deck=deck, note=note)
+    repeating = _at_its_rate(link, board, stays_as(card))
+    if repeating is None:
+        return once
+    # counting once is a ceiling (the owner's ruling of 2026-12-02)
+    again = _over_a_game(repeating, card, board, deck=deck)
+    if again.worth < once.worth:
+        # the repeat reading stands: note what it reads too
+        return _over_a_game(repeating, card, board, deck=deck, note=note)
+    return once
+
+
+def _over_a_game(
+    link: DrawLink,
+    card: dict,
+    board: Board,
+    *,
+    deck: DrawDeck | None = None,
+    note: Note = None,
+) -> Cards:
+    """:func:`link_draws` for one reading of a link that does not ride on
+    cycling."""
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
     total = Cards()
     for turn, count in profile:
         total += link_cards(link, turn, deck=deck, note=note).times(count)
     chance = board.second_copy() if link.needs_copy else 1.0
     return total.times(chance * delivered_share(link, note=note))
+
+
+def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:
+    """``link`` read repeating at its own rate (``impact.repeat_reading``;
+    :func:`held_back`'s words, a watched object the board has no share for
+    among them), or ``None`` where there is no such reading or :func:`uses`
+    still counts it once (a face reached by transforming, a use on the
+    card's leaving)."""
+    if link.back_face or on_its_leaving(link, stays):
+        return None
+    return repeat_reading(
+        link,
+        held_back(link, board),
+        use_kind=link.use_kind,
+        # its own combat, a land of yours, a creature of yours leaving, a
+        # rate the rules give (``rated_by``), your own cast (``spells``)
+        event_rated=bool(
+            link.combat
+            or link.landfall
+            or link.rate_event
+            or link.rated_by
+            or link.spells
+        ),
+    )
 
 
 def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink]]:

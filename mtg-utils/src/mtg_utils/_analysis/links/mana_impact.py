@@ -63,6 +63,7 @@ from mtg_utils._analysis.links.impact import (
     on_its_leaving,
     paced,
     printed_value,
+    repeat_reading,
     stays_as,
     sum_by_ability,
     transformed_once,
@@ -619,13 +620,45 @@ def link_mana(
         link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
-    profile = uses(link, when, board, stays)
     worth = _each_use(link, card, board, gross=gross, deck=deck)
-    # a second copy of the card to discard, as often as a game sees one
-    chance = board.second_copy() if link.needs_copy else 1.0
-    if link.conditional:
-        chance *= board.conditional
-    return chance * sum(count * worth(turn) for turn, count in profile)
+
+    def made(read: ManaLink) -> float:
+        # a second copy of the card to discard, as often as a game sees one
+        chance = board.second_copy() if read.needs_copy else 1.0
+        if read.conditional:
+            chance *= board.conditional
+        profile = uses(read, when, board, stays)
+        return chance * sum(count * worth(turn) for turn, count in profile)
+
+    once = made(link)
+    repeating = _at_its_rate(link, board, stays)
+    # counting once is a ceiling (the owner's ruling of 2026-12-02)
+    return once if repeating is None else min(once, made(repeating))
+
+
+def _at_its_rate(link: ManaLink, board: Board, stays: Stays) -> ManaLink | None:
+    """``link`` read repeating at its own rate (``impact.repeat_reading``),
+    or ``None`` where there is no such reading or :func:`uses` still counts
+    it once (a face reached by transforming, a use on the card's leaving, a
+    watched narrowing the board has no share for)."""
+    if link.back_face or on_its_leaving(link, stays) or not board.reads(link.watched):
+        return None
+    return repeat_reading(
+        link,
+        link.unpriced,
+        # a mana ability is read each turn, as paying for itself, never at
+        # the use-rate table: no measured rate (a loyalty ability's is the
+        # rules', CR 606.3)
+        use_kind="",
+        # its own combat, a land of yours, a creature of yours leaving, a
+        # player drawing (the rules' rate); an enchanted land's tap is stated
+        event_rated=bool(
+            link.combat
+            or link.landfall
+            or link.rate_event
+            or link.rated_by.startswith("draws:")
+        ),
+    )
 
 
 def mana_impact(

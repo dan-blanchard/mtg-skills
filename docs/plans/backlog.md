@@ -150,7 +150,8 @@ phase-rs issue.
   a player times for the condition. A planned measurement of what a condition is worth on a
   repeating trigger, per turn out (about 44 and 77 rows by half), might clear the owner's bar
   (0.70 against about 0.45 is 1.56 times) and is the input a general read of those abilities
-  would need; until it is measured they count once. *A count the player
+  would need; until it is measured they count once, and never above their repeat at their own
+  rate times the condition value (counting once is a ceiling, slice 2c). *A count the player
   chooses reads the best for the thing counted* (as modes and friend-or-foe do): Yusri,
   Fortune's Flame is five flips, its damage a cost fact; in the code since slice C
   (`reads.flip_count`). *Exact order or steps*: pages keep sorting by the exact number
@@ -159,6 +160,25 @@ phase-rs issue.
   on the Commander board, so a 2% change moves ranks by hundreds). Don't re-suggest a
   measurement per kind of effect, a per-card measured input, or an arrival-turn or
   use-rate-by-kind table.
+- **What slice 2c left** (2026-12-02, ADR-0070's amendment "counting once is a ceiling; an
+  optional creature cost is a cost"; scripts and outputs `~/mtg/tuner-work/cause-graph/impact/
+  slice-2c/`). (a) *A held-back link whose delivery has no measured rate though no word says so*
+  reads once, as the ruling says where there is no rate, though its delivery's stated reading
+  would be lower (`analyze1-c1.txt`): a mana ability, which the mana number reads each turn as
+  paying for itself, never at the use-rate table (25 cards; Bolg's Company 1.674 against 1.455 on
+  limited, Kykar, Wind's Fury, Illuminor Szeras, Soldevi Adnate; the other 21 lose mana each use,
+  Cabal Stronghold -2.997 against -22.341 on Commander, where the smaller would amplify the
+  loss); an activated ability with no use-rate kind (Alquist Proft, Master Sleuth 1.692 / 1.088
+  cards); a trigger at the stated `Board.event_rate` (Mishra, Lost to Phyrexia 1.713 / 1.231 and
+  Savra, Queen of the Golgari 1.092 / 0.462 on Commander). For the owner: whether a stated rate
+  is a rate the board can read. (b) *A restriction "Activate only if …" is read with no
+  condition value* in the repeat reading (43 links bind): it is a held-back reason, not a
+  condition word. (c) *Links whose use loses cards* (a counted amount read as one card against a
+  whole hand given up: Chandra, Flamecaller's 0, Jaya Ballard, Duplicity and eight more) read the
+  smaller, more negative; every such card's number is 0 (a card's total is never below 0), so no
+  card moves. (d) *Vivien's Grizzly's move to hand sits in the rest arm of its own "If you don't
+  put the card into your hand"* and is weighed by the rest of the value (0.30), as before the
+  slice.
 - **What slice 2b's condition reads left** (2026-12-02, ADR-0070's amendment "a condition is
   read where the text puts it", with its rebase and first fix round; scripts and outputs
   `~/mtg/tuner-work/cause-graph/impact/slice-2b/` and `impact/slice-2b-fix1/`). The lane guard
@@ -191,18 +211,13 @@ phase-rs issue.
   A), six with a card-draw number (Rewrite History 1.072 against 1.531 without the value,
   Minsc & Boo, Timeless Heroes 0.458 / 0.654, U.S.S. Farragut 0.366 / 0.523, The Last Ronin,
   Glissa's Retriever, Rubble Rouser); no ruling covers it. (e) *The count-once rule meets the
-  newly read conditions both ways* (ADR-0070's amendment, "The count-once rule, as it stands",
-  lists every mover with its values): down, Ziatora, the Incinerator, Thomil, the Destroyer,
-  Scuzzback Scrounger, Ashnod, Flesh Mechanist, Domri Rade, Herald's Horn, Vraska, Golgari
-  Queen, Stillness in Motion, Zhentarim Bandit, The Sibsig Ceremony, Egon, God of Death,
-  Cabaretti Ascendancy, Gathering Stone, Bison Whistle, Scrying Sheets, Caesar, Legion's
-  Emperor, Omnath, Locus of All, Dryad Greenseeker, Territory Culler, Bucolic Ranch; up, Bill Ferny, Bree
-  Swindler (mana 0.611 to 1.758 on limited), Vivien's Grizzly, Purestrain Genestealer (limited).
-  The next slice builds the owner's two rulings of 2026-12-02: counting once is a ceiling (the
-  smaller of one use and the repeat at its own rate times the condition value), and an
-  optional cost paid on resolution that is a creature given up reads as that cost (repeating,
-  capped by your supply of creatures, no condition value), any other optional payment still
-  once. (f) *A commander cast from the command zone never meets "if you cast it from your
+  newly read conditions both ways*: the up-movers (Bill Ferny, Bree Swindler, Vivien's Grizzly,
+  Purestrain Genestealer) are fixed by slice 2c's first ruling, counting once is a ceiling
+  (ADR-0070's amendment "counting once is a ceiling; an optional creature cost is a cost"); the
+  down-movers stay as the count-once rule reads them unless the second ruling covers them.
+  (ADR-0070's amendment "a condition is read where the text puts it", "The count-once rule,
+  as it stands", lists every one with its values).
+  (f) *A commander cast from the command zone never meets "if you cast it from your
   hand"* (the Myojin cycle, Dread Cacodemon, Wakening Sun's Avatar): the numbers rate a card
   for the 99, so no reader is affected today; a limit. (g) *Three misreads seen and not the
   slice's*: Invoke Despair's "Then repeat this process for an enchantment and a planeswalker"
@@ -448,8 +463,10 @@ phase-rs issue.
   do a mana link with "a condition" (`mana._link_blockers`) and a conditional repeatable removal
   link (the 2026-11-29 whitelist has no condition): Embersmith, Ruthless Sniper and Oros, the
   Avenger, each a repeatable "you may pay … If you do" trigger by its text, leave their rows by
-  that rule, not by the value (`drafts/review-slice-d.md`, section C). The ablation of the
-  count-once rule is the place to revisit all three.
+  that rule, not by the value (`drafts/review-slice-d.md`, section C). The ablation kept the
+  rule (E40); since slice 2c a held-back link reads at most its repeat at its own rate times
+  the value (Oros, the Avenger 0.417 to 0.284 on limited); Embersmith's and Ruthless Sniper's
+  cast triggers have no measured rate and read once.
 
   *The slice's review* (`~/mtg/tuner-work/cause-graph/drafts/review-slice-d.md`, findings 1 to
   7; scripts and outputs in `impact/review-slice-d/`) found the code does exactly what the

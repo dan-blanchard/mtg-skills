@@ -3883,7 +3883,20 @@ def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> f
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
     paid for (:func:`cast_value`). A link that takes only creatures with a
     counter of a kind the card puts on creatures itself takes those it
-    marked (:func:`own_counters`), not the board's stated share."""
+    marked (:func:`own_counters`), not the board's stated share. Counting
+    once is a ceiling (the owner's ruling of 2026-12-02): a link the
+    conservative rule holds back reads the smaller of once and what it
+    would read repeating at its own rate (:func:`_at_its_rate`), so a
+    condition or an unread limit never raises the number."""
+    once = _card_link_impact(card, link, board, side)
+    repeating = _at_its_rate(link, board)
+    if repeating is None:
+        return once
+    return min(once, _card_link_impact(card, repeating, board, side))
+
+
+def _card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """:func:`card_link_impact` for one reading of the link."""
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)
@@ -4165,6 +4178,113 @@ def _unrated_trigger(link: object) -> bool:
     return delivery.startswith("triggered") and any(
         word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
     )
+
+
+#: The conservative rule's words that say the board has no measured rate for
+#: how often a use comes, whatever else holds it back: a trigger on an event,
+#: a step or a watched object the board has no rate for
+#: (:data:`_UNRATED_EVENT_WORDS`, the card-draw number's plan E35 R6 and its
+#: watched object), an ability on another permanent or a token, a delayed
+#: trigger, a delivery with no rate (``deaths.delivery_blockers``).
+_NO_RATE_WORDS: tuple[str, ...] = (
+    *_UNRATED_EVENT_WORDS,
+    "an ability on another permanent",
+    "a delayed trigger",
+    "the delivery ",
+    "no measured rate",
+)
+
+#: The conservative rule's words for a condition the ability states
+#: (``deaths._link_blockers``, ``_condition_blockers``, ``_with_unread``).
+_CONDITION_WORDS: frozenset[str] = frozenset(
+    {"a condition", "the text states a condition"}
+)
+
+
+def repeat_rated(
+    delivery: str,
+    unpriced: tuple[str, ...],
+    *,
+    use_kind: str = "",
+    loyalty: bool = False,
+    event_rated: bool = False,
+) -> bool:
+    """Whether a use the conservative rule holds back has a rate of its own
+    on the board, so it has a reading repeating (the owner's ruling of
+    2026-12-02, "counting once is a ceiling"): the rate its delivery has
+    when nothing holds it back, measured or by the rules — a step trigger
+    each of its turns (CR 500.1: each phase "takes place every turn"), a
+    loyalty ability one a turn (CR 606.3), an activated ability the measured
+    use-rate table at its cost (``use_kind``, E28), a trigger on the card's
+    own attack (E20) or on an event with a measured rate (``event_rated``:
+    its own combat, a land of yours, a creature of yours leaving, a rate the
+    rules give, your own cast). None where a word of ``unpriced`` says the
+    board has no rate for it (:data:`_NO_RATE_WORDS`), and none for a
+    trigger the board reads only at the stated ``Board.event_rate``, an
+    activated ability read at a stated share of your mana (an X, a land's
+    {T}-only ability), or a static."""
+    if any(word.startswith(_NO_RATE_WORDS) for word in unpriced):
+        return False
+    if loyalty or delivery == "loyalty":
+        return True
+    if delivery in ("activated", "granted:activated"):
+        return bool(use_kind)
+    if delivery in ("triggered:phase", "triggered:attacks"):
+        return True
+    return delivery.startswith("triggered") and event_rated
+
+
+def _held_at_its_rate(unpriced: tuple[str, ...], *, conditional: bool) -> bool:
+    """Whether a held-back use's repeat reading takes the one condition value
+    (``Board.conditional``): a condition is among the conservative rule's
+    reasons (:data:`_CONDITION_WORDS`) or gates the link. The owner's ruling
+    of 2026-12-02: the repeat reading is at its own rate "times the condition
+    value where a condition is among the reasons"."""
+    return conditional or bool(_CONDITION_WORDS & set(unpriced))
+
+
+def repeat_reading[L: (DeathLink, ManaLink, DrawLink)](
+    link: L,
+    held: tuple[str, ...],
+    *,
+    use_kind: str = "",
+    loyalty: bool = False,
+    event_rated: bool = False,
+) -> L | None:
+    """``link``, held back by the conservative rule's words ``held``, read
+    repeating at its own rate (the owner's ruling of 2026-12-02, "counting
+    once is a ceiling"): its words dropped, its condition kept or added
+    (:func:`_held_at_its_rate`); ``None`` where nothing holds it back or its
+    delivery has no rate on the board (:func:`repeat_rated`). The one
+    reading every number's ``_at_its_rate`` takes, each with its own guards
+    on where its uses still count once."""
+    if not (link.repeatable and held):
+        return None
+    delivery = getattr(link, "via", "") or link.delivery
+    if not repeat_rated(
+        delivery, held, use_kind=use_kind, loyalty=loyalty, event_rated=event_rated
+    ):
+        return None
+    return replace(
+        link,
+        unpriced=(),
+        conditional=_held_at_its_rate(held, conditional=link.conditional),
+    )
+
+
+def _at_its_rate(link: DeathLink, board: Board) -> DeathLink | None:
+    """``link`` read repeating at its own rate (:func:`repeat_reading`), or
+    ``None`` where there is no such reading or another test still holds it
+    back (a counted amount, a narrowing the board does not read)."""
+    read = repeat_reading(
+        link,
+        link.unpriced,
+        use_kind=link.use_kind,
+        loyalty=link.loyalty is not None,
+        # its own combat, a land of yours, a creature of yours leaving
+        event_rated=bool(link.combat or link.landfall or link.rate_event),
+    )
+    return read if read is not None and _repeats(read, board) else None
 
 
 def _ever(card: dict, board: Board, side: Side) -> float:
