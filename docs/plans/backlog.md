@@ -631,7 +631,13 @@ phase-rs issue.
   delayed trigger's body, whose draw has no `After` (L45b, L20); a Ring-bearer chosen is
   filed as `Choice(mode_as_entered)` with no condition, so Galadriel of Lothlórien's and
   Gandalf, Friend of the Shire's intervening "if you chose a creature other than ~ as your
-  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b). Record errors
+  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b); the hideaway
+  key also loses the play ability's "You may play the exiled card" option (L19b); a "may"
+  whose decider may be the controller (`each_player`: Snort's "Each player may discard
+  their hand and draw five cards", Wheel of Potential's "Each player may exile their hand
+  and draw …"; `either_player`: Oath of Scholars) is never resolved against the link's own
+  player, so the controller's own draw reads another player's decision and no option of
+  theirs (L25b; fix round 2). Record errors
   of the blind sample: Trynn, Champion of Freedom's partner "target player may put Silvar
   into their hand" (CR 702.124j: "target player may search their library …") is recorded
   as your option (`Decider(who='you')`); Gollum, Scheming Guide's "An opponent guesses" has

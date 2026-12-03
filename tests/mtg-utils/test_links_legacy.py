@@ -65,7 +65,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Six rows cannot be deleted without a wrong answer by the card's text
+    """Seven rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record or the link's key is fixed (each names it); the
     rest can be deleted once they are ruled on."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
@@ -73,6 +73,7 @@ def test_the_rows_a_gap_blocks():
         "L19",
         "L19b",
         "L20",
+        "L25b",
         "L28",
         "L45b",
     }
@@ -132,7 +133,8 @@ def test_an_empty_table_reads_the_record_alone():
         # a card."
         ("L53", "Curse of Chaos", "Draw", "own_condition", True, False),
         # "Each player may discard their hand and draw five cards.": the "may"
-        # carried to the draw is no other player's decision
+        # carried to the draw is no other player's decision. True is the
+        # record's each_player decider read against no player: blocked
         ("L25b", "Snort", "Draw", "opponent_decides", False, True),
         # "When this creature enters, each player chooses a creature type and
         # returns any number of cards of that type from their graveyard to their

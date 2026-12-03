@@ -17,7 +17,7 @@ exclusive outcomes), the facts it turns, its predicate (``applies``, code
 here, one shape), a one-line reason, the Commander-legal cards whose links
 it changes (``cards``: removing the row alone changes a fact of a link of
 theirs, measured by ``impact/terms-2-fix1/shadow.py``), what blocks its
-deletion (``blocked_by``: a gap in the record or the link's key, six rows)
+deletion (``blocked_by``: a gap in the record or the link's key, seven rows)
 and the rows it must be deleted with or after (``delete_with``, six rows:
 deleting it alone would give a fact that is neither card draw's reading nor
 the record's; :func:`deleted_with`).
@@ -654,11 +654,20 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L25b",
         ("opponent_decides",),
-        "another player's 'may' carried from an earlier clause of the sentence"
-        " is no other player's decision",
+        "a 'may' carried from an earlier clause of the sentence whose decider"
+        " is not the controller alone (each player's, either player's) is no"
+        " other player's decision",
         9,
         lambda d: any(_carried_may_of_another(x) for x in d.site.record.decides),
         reads=_dropping(_carried_may_of_another),
+        blocked_by="the record's decider of a 'may' that may be the controller's"
+        " (each_player: 'Each player may discard their hand and draw five"
+        " cards' — Snort; 'Each player may exile their hand and draw …' —"
+        " Wheel of Potential; either_player on Oath of Scholars) is never"
+        " resolved against the link's own player: the link is the"
+        " controller's own draw (whose 'yours'), so with L25b deleted the"
+        " views give opponent_decides True and optional False for the"
+        " controller's own discard-and-draw",
     ),
     Departure(
         "L49",
@@ -779,7 +788,9 @@ DRAW: tuple[Departure, ...] = (
         blocked_by="the link is keyed at the hideaway trigger's"
         " HideawayConceal, not at the play ability whose condition the record"
         " holds (Mosswort Bridge's 'if creatures you control have total power"
-        " 10 or greater'), so the link's key never reads it",
+        " 10 or greater'), so the link's key never reads it, nor the play"
+        " ability's own option ('You may play the exiled card'): the link is"
+        " not optional",
     ),
     Departure(
         "L41",

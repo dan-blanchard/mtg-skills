@@ -3544,7 +3544,7 @@ where it can simply be deleted once ruled on. A row rewrites what the derivation
 | L48 | conditional, own | the trigger's event written as its condition | 39 | |
 | L53 | own | an "if you do" on an option of each / a chosen / any player | 3 | |
 | L25 | opponent_decides, optional | another player's "may" on the clause itself or a named player's | 39 | |
-| L25b | opponent_decides | another player's "may" carried from an earlier clause | 9 | |
+| L25b | opponent_decides | a "may" carried from an earlier clause, its decider not the controller alone | 9 | each player's decider not resolved against the link's own player (Snort, Wheel of Potential) |
 | L49 | opponent_decides | another player's "up to" | 1 | |
 | L43 | opponent_decides | an "if you do" on another player's option | 13 | |
 | L10 | optional | an "up to" of the controller's | 178 | |
@@ -3554,7 +3554,7 @@ where it can simply be deleted once ruled on. A row rewrites what the derivation
 | L45 | optional | the controller's own trigger "you may" | 237 | |
 | L45b | optional | another player's trigger "may" | 1 | Horn of Plenty's delayed body |
 | L19 | conditional | a gift's delivery | 11 | no "if its gift cost was paid" |
-| L19b | conditional | a hideaway's link | 16 | keyed at the trigger's conceal |
+| L19b | conditional | a hideaway's link | 16 | keyed at the trigger's conceal (the play's condition and "You may play" option unread) |
 | L41 | own | a static's play permission (holds on 67 cards, changes 1) | 1 | |
 | L54 | own | an "if you do" whose option sits in a mode with it, not found from the root | 1 | |
 | L20 | opponent_decides | another player's payment anywhere in the unit | 7 | Horn of Plenty's delayed body |
@@ -3605,7 +3605,12 @@ undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger), and L10 (15 cards
 triggers neither reading words (Weatherlight, Watchful Naga). Each names those rows in
 `delete_with`; deleted with them, closed (`legacy.deleted_with`: L45 takes L10, L10c and L2),
 no row gives such a fact on any Commander-legal card, and a test states it on a witness card
-of each pair. Every row's count is unchanged.
+of each pair. Every row's count is unchanged. L25b names its gap (a seventh `blocked_by`):
+the record's decider of Snort's "Each player may discard their hand and draw five cards" and
+Wheel of Potential's "Each player may exile their hand and draw …" is `each_player` (Oath of
+Scholars' `either_player`), never resolved against the link's own player, so with L25b deleted
+the views give the controller's own draw `opponent_decides` True and `optional` False. L19b's
+gap also loses Mosswort Bridge's "You may play the exiled card" option.
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
