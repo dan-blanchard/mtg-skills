@@ -1157,7 +1157,7 @@ def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
     ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The rows L7 to L7g each name one shape of it."""
+    The rows L7 and L7d to L7g each name one shape of it."""
     return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
 
 
@@ -1185,8 +1185,10 @@ def _yours_to_decide(previous: object) -> bool:
 
 
 def _unheld_if_you_do(d: ManaRead) -> bool:
-    """L7: an "if you do" on an option of the controller's on the chain,
-    where the link's own record waits on nothing (no ``After``)."""
+    """L7: an "if you do" on the chain after an instruction no other player
+    pays (:func:`_yours_to_decide`; whether that instruction is optional is
+    not asked: both of the row's cards say "you may pay"), where the link's
+    own record waits on nothing (no ``After``)."""
     return (
         _chain_other(d)
         and d.site.record.after is None
@@ -1225,9 +1227,10 @@ def _cast_always_meets(d: ManaRead) -> bool:
     )
 
 
-def _lands_count_target(d: ManaRead) -> bool:
-    """L7f: a target on the chain chosen by how many lands a player controls
-    (a ``TargetOnly`` counting with ``ControlsCount``)."""
+def _controls_count_target(d: ManaRead) -> bool:
+    """L7f: a target on the chain chosen by a count of what a player
+    controls (a ``TargetOnly`` counting with ``ControlsCount``, of any
+    permanent; the row's one card counts lands)."""
     return _chain_other(d) and any(
         tag_of(getattr(w, "effect", None)) == "TargetOnly"
         and any(
@@ -1437,9 +1440,10 @@ MANA: tuple[Departure, ...] = (
     Departure(
         "L7",
         ("conditional",),
-        "an 'if you do' on an option of the controller's, on the unit's clause"
-        " chain, gates every link the unit delivers, where the link's own"
-        " record waits on nothing (mana._chain_gate 'other')",
+        "an 'if you do' after an instruction no other player pays, on the"
+        " unit's clause chain (both its cards: 'you may pay'), gates every link"
+        " the unit delivers, where the link's own record waits on nothing"
+        " (mana._chain_gate 'other')",
         2,
         _unheld_if_you_do,
         sets=True,
@@ -1477,12 +1481,13 @@ MANA: tuple[Departure, ...] = (
     Departure(
         "L7f",
         ("conditional",),
-        "a target chosen by how many lands a player controls, on the unit's"
-        " clause chain ('target player who controls more lands than they do'"
-        " — Oath of Lieges), is a condition of every link the unit delivers"
-        " (mana._chain_gate 'other'): a target only some games hold",
+        "a target chosen by a count of what a player controls (ControlsCount),"
+        " on the unit's clause chain ('target player who controls more lands"
+        " than they do' — Oath of Lieges, its one card), is a condition of"
+        " every link the unit delivers (mana._chain_gate 'other'): a target"
+        " only some games hold",
         1,
-        _lands_count_target,
+        _controls_count_target,
         sets=True,
         blocked_by="the record holds no condition for a target only some games"
         " hold: CR 603.3d, 'If a choice is required when the triggered ability"
@@ -1533,7 +1538,9 @@ MANA: tuple[Departure, ...] = (
         " the unit delivers that player's to decline (mana._chain_gate"
         " 'opponent'), the controller's own Treasure that counts it included"
         " ('For each opponent who does, you create a Treasure token.' —"
-        " Tempting Contract)",
+        " Tempting Contract; it holds where L7b's predicate holds, 6 cards, and"
+        " changes one: on the rest it sets the value the record already"
+        " gives)",
         1,
         lambda d: d.own and d.gate == "opponent",
         sets=True,
