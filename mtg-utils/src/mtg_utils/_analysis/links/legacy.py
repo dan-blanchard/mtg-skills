@@ -234,7 +234,14 @@ opponent chooses self or others"), which the record files as the
 controller's mode (blocked); C9, the legend rule's link reads the copy's
 terms (the ruling "one value for every condition"), deleted DEATH L15. The
 tables now: :data:`DRAW` 22 rows (eight blocked), :data:`MANA` 20,
-:data:`DEATH` 26 (seventeen blocked), :data:`USES` 2.
+:data:`DEATH` 26 (seventeen blocked), :data:`USES` 2. Its fix round 1 split
+L32d out of the deleted state shape: an "instead" upgrade's condition
+(Precipitous Drop's "-5/-5 instead as long as you've completed a dungeon"),
+which the removal number, taking the better link and weighing no "instead",
+would read as if the dungeon were never completed, so it reads no condition
+until the number weighs one (blocked). The tables now: :data:`DRAW` 22 rows
+(eight blocked), :data:`MANA` 20, :data:`DEATH` 27 (eighteen blocked),
+:data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -265,6 +272,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     instruction_player,
     is_flip_coin,
     iter_cost_leaves,
+    iter_static_defs,
     iter_typed_nodes,
     list_field,
     memo_on,
@@ -274,6 +282,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     punisher_choice,
     reflexive_holds,
     restricting_conditions,
+    static_affected,
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
@@ -1942,6 +1951,59 @@ def _static_under(d: DeathRead, asks: str) -> bool:
     )
 
 
+def _toughness_taken(sdef: object) -> int | None:
+    """The fixed toughness a static's modifications take away, a positive
+    number; ``None`` where they take none or any part is counted."""
+    values = [
+        getattr(mod, "value", None)
+        for mod in list_field(sdef, "modifications")
+        if tag_of(mod) == "AddToughness"
+    ]
+    if not values or not all(isinstance(value, int) for value in values):
+        return None
+    taken = -sum(values)
+    return taken if taken > 0 else None
+
+
+def _upgrades_a_plain_reduction(d: DeathRead) -> bool:
+    """L32d: a static toughness reduction under a condition on a state of the
+    game (no condition of its record asks what the creature is or whose turn
+    it is) that takes more toughness than a reduction of the same creatures
+    beside it on the card with no condition: the shape of an "instead"
+    upgrade ("Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
+    you've completed a dungeon." — Precipitous Drop: phase types two statics
+    on the enchanted creature, the -5/-5 under ``CompletedADungeon``). phase
+    types an "additional" reduction the same way (Patriarch's Desire's
+    threshold +2/-2 beside its +2/-2), which takes no more than the plain
+    one, so the number's better link is the plain one either way and the
+    row leaves it."""
+    if d.via != VIA_STATIC or d.unit is None:
+        return False
+    conditions = d.site.record.conditions
+    if not conditions or any(
+        c.asks in ("target_or_event", "turn_or_phase") for c in conditions
+    ):
+        return False
+    taken = _toughness_taken(d.node)
+    if taken is None:
+        return False
+    affected = static_affected(d.node, d.unit)
+    for unit in d.site.tree.iter_units("static"):
+        for other in iter_static_defs(unit.node):
+            plain = _toughness_taken(other)
+            site = tm.site(d.site.tree, other)
+            if (
+                other is not d.node
+                and plain is not None
+                and plain < taken
+                and site is not None
+                and not site.record.conditions
+                and static_affected(other, unit) == affected
+            ):
+                return True
+    return False
+
+
 def _after_open_flip(d: DeathRead) -> bool:
     """L16: a clause phase left unparsed after a coin flip phase typed with no
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
@@ -2234,6 +2296,26 @@ DEATH: tuple[Departure, ...] = (
             and not _static_under(d, "target_or_event")
         ),
         sets=_NO_TERMS,
+    ),
+    Departure(
+        "L32d",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "a static toughness reduction under a condition on a state of the game"
+        " that takes more than a plain reduction of the same creatures beside"
+        " it, an 'instead' upgrade ('Enchanted creature gets -2/-2. It gets"
+        " -5/-5 instead as long as you've completed a dungeon.' — Precipitous"
+        " Drop), reads no condition",
+        1,
+        _upgrades_a_plain_reduction,
+        sets=_NO_TERMS,
+        blocked_by="the removal number takes the better of the two links under"
+        " one ability key and weighs no 'instead' (the table step's B9; the"
+        " owner's ruling G57: 'the plain part in full, the ceiling on what the"
+        " upgrade adds'): with L32d deleted, Precipitous Drop's -5/-5 reads the"
+        " condition value and the number takes the -2/-2 alone (theirs 0.784"
+        " to 0.649 on Commander), as if no dungeon were ever completed, below"
+        " the weighed reading (0.743) and further from it than with the row:"
+        " delete it with the weighing of an 'instead'",
     ),
     Departure(
         "L16",

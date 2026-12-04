@@ -848,8 +848,12 @@ phase-rs issue.
   only where the card is one of them. C4 deleted MANA L7d (Vaan, Street Thief's Treasure and
   Kellan, the Kid's land after the controller's own declined cast: 0.631 to 0.901 and 0.536 to
   0.766 on Commander). C7 deleted MANA L39 (Guild Artisan 1.755 to 1.228 mana) and DEATH L32's
-  state-of-the-game shape (Precipitous Drop, your side 0.839 to 0.597 on Commander), and left
-  two shapes split out: DEATH L32b, a condition on what the enchanted creature is (Gift of
+  state-of-the-game shape (Patriarch's Desire's threshold, five Djinns' most common colour: no
+  number moves), and left three shapes split out: DEATH L32d (fix round 1), an "instead"
+  upgrade's state condition (Precipitous Drop: "Enchanted creature gets -2/-2. It gets -5/-5
+  instead as long as you've completed a dungeon."), blocked until the removal number weighs an
+  "instead" (the plan's B9, the owner's ruling G57): deleted, the number takes the -2/-2 alone,
+  theirs 0.784 to 0.649 on Commander, below the weighed 0.743; DEATH L32b, a condition on what the enchanted creature is (Gift of
   Fangs's "as long as it's a Vampire. Otherwise, it gets -2/-2"; five cards), blocked on the
   plan's B7 (one owner: `narrowed` or the condition; measured both ways in
   `impact/table-c1/probe-c7-measure.txt`), and DEATH L32c, Vibrating Sphere's "During turns

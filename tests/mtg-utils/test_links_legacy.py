@@ -760,10 +760,11 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seventeen removal rows cannot be deleted without a wrong answer by the
+    """Eighteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c: no
-    narrowing for the kinds of permanent a sacrifice names), in the
+    narrowing for the kinds of permanent a sacrifice names), in the number
+    (L32d: the removal number weighs no "instead"), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L12c: another player's label filed as the controller's
     mode; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
@@ -791,6 +792,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L28",
         "L28b",
         "L32b",
+        "L32d",
         "L43c",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
@@ -838,6 +840,20 @@ def test_the_removal_rows_a_gap_blocks():
     assert sacrifice.narrowed == ()
     assert {"Artifact", "Enchantment"} <= set(sacrifice.types)
     assert "Devouring Sugarmaw" in blocked["L17c"]
+    # L32d's gap (the table step's C part one, fix round 1): "Enchanted
+    # creature gets -2/-2. It gets -5/-5 instead as long as you've completed
+    # a dungeon." With L32d deleted the -5/-5 is conditional and the -2/-2
+    # not, and the removal number, which takes the better link under one key
+    # and weighs no "instead", reads the -2/-2 alone
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L32d")
+    drop = {
+        k.amount: k.conditional
+        for k in _leave_links("Precipitous Drop", rest)
+        if k.verb == "AddToughness"
+    }
+    assert drop == {2: False, 5: True}
+    assert "Precipitous Drop" in blocked["L32d"]
+    assert "G57" in blocked["L32d"]
 
 
 def test_an_empty_removal_table_reads_the_record_alone():
@@ -914,6 +930,10 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "During turns other than yours, creatures you control get -0/-2.": a
         # condition on whose turn it is
         ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
+        # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
+        # you've completed a dungeon.": the "instead" upgrade's condition, a
+        # state of the game (blocked: the number weighs no "instead")
+        ("L32d", "Precipitous Drop", "AddToughness", "conditional", False, True),
         # "Spell mastery — If there are two or more instant and/or sorcery cards
         # in your graveyard, …": a clause phase left unparsed
         ("L16", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
@@ -1485,18 +1505,13 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # create a token that's a copy of target creature you control.": the
         # copy waits on the kicker, and so does the legend rule's link
         ("DEATH", "L15", "Elvish Hydromancer", "CopyTokenOf", {}, "conditional", True),
-        # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
-        # you've completed a dungeon.": the -5/-5 is under the dungeon, the
-        # -2/-2 under nothing
-        (
-            "DEATH",
-            "L32",
-            "Precipitous Drop",
-            "AddToughness",
-            {"amount": 5},
-            "conditional",
-            True,
-        ),
+        # "This creature gets -2/-2 as long as black is the most common color
+        # among all permanents or is tied for most common.": a state of the
+        # game (Precipitous Drop's "-5/-5 instead as long as you've completed
+        # a dungeon", the row's other shape, is L32d's since the fix round)
+        ("DEATH", "L32", "Goham Djinn", "AddToughness", {}, "conditional", True),
+        # "Enchanted creature gets -2/-2. It gets -5/-5 instead ...": the
+        # -2/-2 is under nothing
         (
             "DEATH",
             "L32",
