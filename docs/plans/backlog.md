@@ -616,7 +616,17 @@ phase-rs issue.
   does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
   Redeemer), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f; no decider
   or condition for an amount others' choices count (Tempting Contract, L7h and L7b); `delay`
-  and `lasts` reading the same text as L7c and L21. Next removal, token makers in step 2. The drafted slice
+  and `lasts` reading the same text as L7c and L21. Open ends of the land trap, for the step that
+  lets a number read the record's payment (slice 3's review, its probe
+  `impact/review-terms-3/out/audit.json`, per ability unit): on 98 units only `lands_lost` holds
+  the land (16 hold it in both, with equal counts), and on one only the record does: Edge of
+  Autumn ("Cycling—Sacrifice a land. (Sacrifice a land, Discard this card: Draw a card.)"), whose
+  record puts cycling's land payment on the spell unit as a cast payment where the spell's link
+  has `lands_lost` 0 (`mana._other_costs` leaves the keyword's cost to the cycling unit). A
+  question for the owner, undecided: L48 reads Regal Behemoth's "Whenever you tap a land for mana
+  while you're the monarch, add an additional one mana of any color." as an intervening "if";
+  should "while you're the monarch" stay a condition when L48 is ruled on? Next removal, token
+  makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
