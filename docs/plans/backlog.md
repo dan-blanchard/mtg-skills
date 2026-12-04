@@ -562,6 +562,21 @@ phase-rs issue.
   checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
   (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
   never checked.
+- **Held: a trigger at each upkeep in the token count** (the owner's ruling of 2026-12-03,
+  ADR-0070's amendment "the evening's rulings"; branch `overhaul/timing-leftovers`, commit
+  2c40ab0b, reviewed in `~/mtg/tuner-work/cause-graph/drafts/review-timing-leftovers.md`,
+  scored as N102). It waits for two slices of their own: (1) `bodies` reads a trigger's
+  condition (22 of the 34 cards carry one: the list by card text is in the review; four of
+  the 12 the parser calls unconditional depend on whose turn it is: Octomancer, Thalisse,
+  Vren, Tombstone Stairwell); (2) the shared step count (`impact.step_turns` on that branch;
+  the removal and card-draw numbers share the convention today) counts the card's own upkeep
+  on the turn it arrives, which the card has already missed when cast in a main phase. Then
+  the commit is rebuilt on top. Also from that slice: `mana_made` has the same once-a-round
+  fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae Offering; Relic
+  Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep Quarry is the
+  one land whose `bodies` is timed one land early (the removal, card-draw and `bodies`
+  numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies` too and
+  was not recounted.
 - **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
   its reason, and the terms of an instruction"; facts in
   `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
@@ -704,7 +719,14 @@ phase-rs issue.
   and draw …"; `either_player`: Oath of Scholars) is never resolved against the link's own
   player, so the controller's own draw reads another player's decision and no option of
   theirs (L25b; fix round 2).
-  *Two questions for the owner at the table step* (undecided; slice 2's fix round 2, from the
+  *Both questions below were ANSWERED on 2026-12-03* (ADR-0070's amendment "the evening's
+  rulings"): (a) exploit and exert are optional costs, exploit by the creature supply, exert
+  by its halved attack rate with no further condition value, so L10c is deleted as a cost
+  with its supply; (b) no view reads a vote's voters as a decider: the vote ruling alone.
+  They stay here for their text. Still undecided for the table step: Regal Behemoth's "while
+  you're the monarch" (L48) and the Hideouts' mandatory "sacrifice it. When you do" (L4),
+  below.
+  *Two questions for the owner at the table step* (slice 2's fix round 2, from the
   verification `drafts/verify-terms-2-fix1.md`; text from `scryfall-lookup`, rules and rulings
   from `rules-lookup` / `rulings-lookup`, rules file 2026-06-19): (a) *does exploit's or
   exert's "may" make the draw it buys optional?* Vulturous Aven: "Exploit (When this creature
