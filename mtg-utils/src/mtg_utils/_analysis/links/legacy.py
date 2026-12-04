@@ -180,8 +180,10 @@ makes ("you may") is NOT a condition"), deleted DRAW L10b and L10d and MANA L55,
 L57, L58, L58b and L59; A3, a condition the counted cast or its sentence
 settles (the record's place for a condition, the amendment "a condition is
 read where the text puts it", and its counted cast), deleted DRAW L34, MANA
-L7e and DEATH L26, L61 and L62. The tables now: :data:`DRAW` 22 rows,
-:data:`MANA` 23, :data:`DEATH` 25, :data:`USES` 2.
+L7e and DEATH L26, L61 and L62; A4, piles are certain (the owner's ruling of
+2026-12-04: :func:`terms.decided` reads no pile's splitter), deleted DEATH
+L37. The tables now: :data:`DRAW` 22 rows, :data:`MANA` 23, :data:`DEATH` 24,
+:data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2203,17 +2205,6 @@ DEATH: tuple[Departure, ...] = (
             and any(map(_another_decides_on_its_wrapper, d.site.record.decides))
         ),
         reads=_dropping(_another_decides_on_its_wrapper),
-    ),
-    Departure(
-        "L37",
-        ("decided",),
-        "a pile another player splits is no other player's decision",
-        2,
-        lambda d: (
-            _reads_conditions(d)
-            and any(x.how == "splits_pile" for x in d.site.record.decides)
-        ),
-        reads=_dropping(lambda x: x.how == "splits_pile"),
     ),
     Departure(
         "L43",

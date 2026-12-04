@@ -5137,6 +5137,21 @@ cards are outlets); no number, row answer, lane or commander need page moved (th
 compared with A1's: A2 moved no leave or death link). The tables hold DRAW 22 rows, MANA 23,
 DEATH 25, USES 2.
 
+### A4: piles are certain (row deleted: DEATH L37; the view `terms.decided` changed)
+
+**The ruling** ("rulings for the table step", 2026-12-04): "Piles are certain; the other player
+shapes how many. ... No "another player decides" and no condition value ... Row L37 goes by a
+view that does not read a pile's splitter or picker as deciding WHETHER." `terms.decided` now
+reads no decider whose `how` is `splits_pile` (the record's splitter of a `SeparateIntoPiles`);
+the picker is the record's `pile` choice, which no view reads as a decider. With the view, L37
+(which dropped the splitter for the removal links) turned nothing, so it goes.
+
+**What moved**: nothing. Every field of every leave, death, card-draw, mana and body link is
+equal on all 35,454 cards (`factdiff-A4.txt`: Make an Example's and Boneyard Parley's links
+were already certain by L37, and no card-draw or mana link's record holds a pile's splitter),
+and so are the numbers, row answers, labels, waits, lanes and commander need pages. The tables
+hold DRAW 22 rows, MANA 23, DEATH 24, USES 2.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

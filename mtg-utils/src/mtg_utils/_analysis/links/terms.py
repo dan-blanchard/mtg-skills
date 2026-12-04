@@ -3286,10 +3286,14 @@ def cast_elsewhere(s: Site) -> bool:
 def decided(s: Site) -> bool:
     """Whether another player decides whether it happens (§4.3): a decider
     who is not the controller, or an "if you do" on an option not the
-    controller's alone."""
+    controller's alone. A pile's splitter (``how`` ``splits_pile``) decides
+    which cards are in which pile, not whether the pile's instruction happens
+    (the owner's ruling of 2026-12-04, "piles are certain; the other player
+    shapes how many": ADR-0070's amendment "rulings for the table step"); the
+    picker of a pile is a choice (:attr:`Terms.choice`), no decider."""
     a = s.record.after
     return (a is not None and a.decider not in (None, "you")) or any(
-        d.who != "you" for d in s.record.decides
+        d.who != "you" and d.how != "splits_pile" for d in s.record.decides
     )
 
 

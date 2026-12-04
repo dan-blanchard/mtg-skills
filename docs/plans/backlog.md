@@ -725,7 +725,8 @@ phase-rs issue.
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
   A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b, L59 (98 cards' `optional`).
-  A3 deleted DRAW L34, MANA L7e and DEATH L26, L61, L62 (25 cards' conditions). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  A3 deleted DRAW L34, MANA L7e and DEATH L26, L61, L62 (25 cards' conditions).
+  A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording to put right in `links/legacy.py` with the first slice that edits it:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on

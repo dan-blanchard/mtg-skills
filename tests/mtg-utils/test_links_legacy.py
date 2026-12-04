@@ -872,8 +872,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
         # "Then that permanent's controller may sacrifice a land of their choice."
         ("L25", "Chain of Vapor", "Sacrifice", "certain", True, False),
-        # "Each opponent separates the creatures they control into two piles."
-        ("L37", "Make an Example", "Sacrifice", "certain", True, False),
         # "Any player may have Breaking Point deal 6 damage to them. If no one
         # does, destroy all creatures."
         ("L43", "Breaking Point", "DestroyAll", "certain", True, False),
@@ -1273,6 +1271,14 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # you may sacrifice Spare Dagger. When you do, this creature deals 1
         # damage to any target."": the handed-out damage waits on the sacrifice
         ("DEATH", "L62", "Spare Dagger", "DealDamage", "conditional", True),
+        # A4, piles are certain (the owner's ruling of 2026-12-04: "Piles are
+        # certain; the other player shapes how many"): the view reads no pile's
+        # splitter as deciding whether.
+        # "Each opponent separates the creatures they control into two piles.
+        # For each opponent, you choose one of their piles. Each opponent
+        # sacrifices the creatures in their chosen pile. (Piles can be
+        # empty.)": certain
+        ("DEATH", "L37", "Make an Example", "Sacrifice", "certain", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(table, flag, name, verb, field, value):
