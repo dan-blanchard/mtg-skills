@@ -4047,9 +4047,10 @@ def cast_value(card: dict, link: DeathLink) -> float:
 
 
 #: The share each side's number reads its links on (the table step's B1: a
-#: link is counted for a player): your creatures are yours, an opponent's
-#: another player's. The ``"any"`` side has none of its own (the B1 design's
-#: question Q2, not ruled): it reads the record as written.
+#: link is counted for a player, ADR-0070's amendment "the table step, B1-3:
+#: the share, turned on"): your creatures are yours, an opponent's another
+#: player's. The ``"any"`` side has none of its own (the B1 design's question
+#: Q2, not ruled): it reads the record as written.
 SIDE_SHARE: Mapping[str, Share | None] = {
     "yours": "you",
     "theirs": "another",
@@ -4057,12 +4058,9 @@ SIDE_SHARE: Mapping[str, Share | None] = {
 }
 
 
-def side_share(side: Side, *, by_side: bool) -> Share | None:
-    """The share ``side``'s number asks its links for (:data:`SIDE_SHARE`)
-    where it reads by side; ``None`` (the record as written) otherwise, which
-    every caller asks for while the share is switched off (the table step's
-    B1-1)."""
-    return SIDE_SHARE[side] if by_side else None
+def side_share(side: Side) -> Share | None:
+    """The share ``side``'s number asks its links for (:data:`SIDE_SHARE`)."""
+    return SIDE_SHARE[side]
 
 
 def counted_links(
@@ -4307,7 +4305,6 @@ def impact(
     dies: bool = False,
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
-    by_side: bool = False,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and its largest link: the
     best of its counted links (:func:`counted_links`, each by
@@ -4318,9 +4315,9 @@ def impact(
     halves of one ability are not added. The card leaving itself counts
     once, and no sum takes more creatures than are ever there.
     ``accepts=lambda link: feeds(link, wait)`` counts for one trigger: a
-    sacrifice trigger counts no destroy. With ``by_side``, the links are
-    built for ``side``'s share (:func:`side_share`); without, as written."""
-    share = side_share(side, by_side=by_side)
+    sacrifice trigger counts no destroy. The links are built for ``side``'s
+    share (:func:`side_share`)."""
+    share = side_share(side)
     scored = [
         (card_link_impact(card, link, board, side), link)
         for link in counted_links(

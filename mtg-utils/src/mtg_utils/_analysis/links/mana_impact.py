@@ -74,15 +74,15 @@ from mtg_utils._analysis.links.impact import (
     wait_routes,
 )
 from mtg_utils._analysis.links.labels import makes_mana
-from mtg_utils._analysis.links.mana import ManaLink, card_land_costs, card_mana_links
+from mtg_utils._analysis.links.mana import (
+    ManaLink,
+    card_land_costs,
+    card_mana_links,
+    counts_as_yours,
+)
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
-
-#: Who gets the mana for it to count toward the card's controller's own:
-#: you, or every player, you among them (Mana Flare). A player the card picks
-#: and another player's do not count (the brief's reading of ``whose``).
-YOURS: frozenset[str] = frozenset({"yours", "each"})
 
 #: Stated, not measured: the amount taken for a count the board does not
 #: carry (another player's permanents — Dockside Extortionist; a creature type
@@ -112,20 +112,11 @@ SACRIFICE_SHARE = 0.5
 TRIBE_SHARE = 0.5
 
 
-def counts_as_yours(link: ManaLink) -> bool:
-    """Whether what ``link`` makes counts toward the card's controller's own
-    mana: yours, every player's (you among them), or a player or object the
-    card's controller chooses (``ManaLink.chosen``: a target player, the land
-    an Aura enchants — Dan's decision, 2026-11-30: "where the card's
-    controller chooses the object a benefit lands on, it is their own")."""
-    return link.whose in YOURS or (link.whose == "either" and link.chosen)
-
-
 def counted_links(
     card: dict, *, accepts: Callable[[ManaLink], bool] | None = None
 ) -> list[ManaLink]:
     """The card's links the number counts: in the mana family's label
-    (``labels.makes_mana``) and its controller's own (:data:`YOURS`); with
+    (``labels.makes_mana``) and its controller's own (``mana.YOURS``); with
     ``accepts``, only links it admits (a row's conditions: ``net``,
     ``lasts``, ``land_source``)."""
     return [

@@ -5811,8 +5811,8 @@ def leave_links(
     ``certain``, ``conditional`` and the count-once words a link carries are
     the share's. A tree whose records the share changes nowhere
     (``terms.reads_by_share``) is built once, the build with no share; with
-    none, the record as written (every caller's while the share is switched
-    off). Each share's build is memoized under its own key."""
+    none, the record as written (the lanes' and labels' build). Each share's
+    build is memoized under its own key."""
     built = _tree_share(tree, share)
     if built is not None:
         return memo_on(

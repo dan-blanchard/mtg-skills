@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Twelve rows cannot be deleted without a wrong answer by the card's text
+    """Ten rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key or a fact outside the record is
     fixed (each names it); the rest can be deleted once they are ruled on.
     L25 is not among them: who gains reads the defending player's draw as
@@ -91,8 +91,6 @@ def test_the_rows_a_gap_blocks():
         "L19",
         "L19b",
         "L20",
-        "L25b",
-        "L25c",
         "L27b",
         "L27c",
         "L27d",
@@ -110,17 +108,22 @@ def test_the_rows_a_gap_blocks():
 
 
 def test_an_empty_table_reads_the_record_alone():
-    """With no row, each fact is the record's view (Curse of Chaos's draw:
-    "that attacking player may discard a card. If the player does, they draw a
-    card" waits on an option the record gives each player, so it is no own
-    condition, and it is another player's decision)."""
+    """With no row, each fact is the record's view on the link's share
+    (Curse of Chaos's draw: "that attacking player may discard a card. If the
+    player does, they draw a card" waits on an option the record gives each
+    player; the draw is that player's own (``whose`` each), counted on the
+    controller's share, where the option is the controller's: an own
+    condition, and no other player's decision; as written, another player's
+    decision and no own condition)."""
     (link,) = [link for link in _links("Curse of Chaos", ()) if link.verb == "Draw"]
     tree = trees_for(test_card("Curse of Chaos"))[0]
     key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
     found = tm._site(tree, tm.terms(tree), key)
-    assert link.conditional is tm.conditional(found) is True
-    assert link.own_condition is tm.own_condition(found) is False
-    assert link.opponent_decides is tm.decided(found) is True
+    assert link.whose == "each"
+    assert link.conditional is tm.conditional(found, share="you") is True
+    assert link.own_condition is tm.own_condition(found, share="you") is True
+    assert link.opponent_decides is tm.decided(found, share="you") is False
+    assert (tm.own_condition(found), tm.decided(found)) == (False, True)
 
 
 @pytest.mark.parametrize(
@@ -165,19 +168,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever this creature attacks, defending player may draw a card.":
         # another player's "may" on the clause read as the controller's
         ("L25", "Harbor Guardian", "Draw", "opponent_decides", False, True),
-        # "Each player may discard their hand and draw five cards.": the "may"
-        # carried to the draw is no other player's decision. True is the
-        # record's each_player decider read against no player: blocked
-        ("L25b", "Snort", "Draw", "opponent_decides", False, True),
-        # "Each player may search their library for up to X creature cards,
-        # reveal those cards, put them into their hand, then shuffle.": each
-        # player's "may" on the clause read as the controller's. True is the
-        # record's each_player decider read against no player: blocked
-        ("L25c", "Weird Harvest", "SearchLibrary", "opponent_decides", False, True),
-        # "When this creature enters, each player chooses a creature type and
-        # returns any number of cards of that type from their graveyard to their
-        # hand.": each player's "any number" is no other player's decision
-        ("L49", "Grave Sifter", "ChangeZone", "opponent_decides", False, True),
         # "Any player may have Browbeat deal 5 damage to them. If no one does,
         # target player draws three cards."
         ("L43", "Browbeat", "Draw", "opponent_decides", False, True),
@@ -274,12 +264,13 @@ def test_the_rows_each_row_is_deleted_with():
     """Five rows must be deleted with or after others: each undoes a row it
     names on some card, or a row it names (L2) reads the fact it turns. L48,
     deleted with L27 until the table step's C12 deleted L27's station tiers,
-    is deleted alone."""
+    is deleted alone. (L20 undid L43 until the table step's B1-3 read Gix,
+    Yawgmoth Praetor's and Unifying Theory's each-player payment on the
+    controller's share.)"""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
         "L10": ("L2",),
         "L10c": ("L2",),
         "L45": ("L10", "L10c"),
-        "L20": ("L43",),
         "L20b": ("L25",),
     }
     assert legacy.deleted_with("L45") == {"L45", "L10", "L10c", "L2"}
@@ -319,10 +310,6 @@ def test_the_rows_each_row_is_deleted_with():
         # "Whenever you exert a creature, you may discard a card. If you do,
         # draw a card.": L45 puts back the option L10c drops
         ("L45", "Battlefield Scavenger", "Draw", "optional"),
-        # "Whenever a creature deals combat damage to one of your opponents,
-        # its controller may pay 1 life. If they do, they draw a card.": L20
-        # gives back the decision L43 takes away
-        ("L20", "Gix, Yawgmoth Praetor", "Draw", "opponent_decides"),
         # "target opponent may have you draw a card": L20b gives back the
         # decision L25 takes away
         ("L20b", "Tell Me What You See", "Draw", "opponent_decides"),
@@ -354,31 +341,26 @@ def test_l9_an_if_you_win_is_an_outcome_of_the_record():
     assert [b.kind for b in alone.branch] == ["won"]
 
 
-def test_l25c_the_may_of_a_named_objects_controller():
+def test_the_may_of_a_named_objects_controller_reads_on_the_share():
     """ "Counter target spell. Its controller may draw up to two cards at the
-    beginning of the next turn's upkeep." (Arcane Denial): the countered
-    spell's controller, who may be the controller of Arcane Denial (the record's
-    target_controller, a decider who may be the controller: L25c, not L25).
-    Card draw read the clause's "may" as the link's own option and no other
-    player's decision."""
+    beginning of the next turn's upkeep. You draw a card at the beginning of
+    the next turn's upkeep." (Arcane Denial): the countered spell's controller,
+    who may be the controller of Arcane Denial (the record's
+    target_controller, a decider who may be the controller). Since the table
+    step's B1-3 no row reads that "may" (DRAW L25c went): the draw is read on
+    the share of the player who gains, the countered spell's controller
+    (``whose`` controller_of, counted for no one: another player's share),
+    where it is another player's decision and no option of the controller's;
+    the controller's own draw is neither."""
     assert "target_controller" in legacy.MAY_BE_YOU
     assert "any_player" not in legacy.MAY_BE_YOU
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25c")
-    assert [
-        link.opponent_decides
-        for link in _links(
-            "Arcane Denial", tuple(d for d in legacy.DRAW if d.flag != "L25")
-        )
-        if link.verb == "Draw"
-    ] == [False, False]
-    full = [
+    assert "L25c" not in {dep.flag for dep in legacy.DRAW}
+    draws_ = [
         link for link in _links("Arcane Denial", legacy.DRAW) if link.verb == "Draw"
     ]
-    alone = [link for link in _links("Arcane Denial", rest) if link.verb == "Draw"]
-    assert [link.optional for link in full] == [True, False]
-    assert [link.opponent_decides for link in full] == [False, False]
-    assert [link.optional for link in alone] == [False, False]
-    assert [link.opponent_decides for link in alone] == [True, False]
+    assert [link.whose for link in draws_] == ["controller_of", "yours"]
+    assert [link.optional for link in draws_] == [False, False]
+    assert [link.opponent_decides for link in draws_] == [True, False]
 
 
 def test_l34_a_cast_from_a_graveyard_is_cast_elsewhere_alone():
@@ -452,9 +434,9 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Twelve mana rows cannot be deleted without a wrong answer by the
+    """Eleven mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h, L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact),
+    L7h, L10, L19), in the link (L5: ``ManaLink`` holds no outcome fact),
     a fact kept outside the record that reads the same text (L7c's
     ``delay``, L21's ``lasts``), or a granting condition no ruling reads yet
     (L27b, L27c). L7b's gap is pinned on both its cards."""
@@ -468,7 +450,6 @@ def test_the_mana_rows_a_gap_blocks():
         "L10",
         "L19",
         "L21",
-        "L25",
         "L27b",
         "L27c",
     }
@@ -557,16 +538,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "When this creature enters, you may sacrifice a land. If you do,
         # search …": the trigger's "you may" read on the search too
         ("L45", "Springbloom Druid", "SearchLibrary", "optional", True, False),
-        # "Each player may put a land card from their hand onto the
-        # battlefield"
-        (
-            "L25",
-            "Kynaios and Tiro of Meletis",
-            "ChangeZone",
-            "opponent_pays",
-            False,
-            True,
-        ),
         # "Counter target spell unless its controller pays {2}. If they do,
         # you create a Lander token."
         ("L44", "Divert Disaster", "Lander", "opponent_pays", False, True),
@@ -733,15 +704,18 @@ def test_a_land_given_up_is_lands_lost_and_no_derived_fact():
 # ── slice 4: removal (the leave and death links) ───────────────────────────────
 
 
-def _leave_links(name: str, table: tuple[legacy.Departure, ...]) -> list:
-    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``."""
+def _leave_links(
+    name: str, table: tuple[legacy.Departure, ...], share: tm.Share | None = None
+) -> list:
+    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``,
+    for ``share`` (``deaths.death_links``)."""
     saved = legacy.DEATH
     legacy.DEATH = table
     try:
         return [
             link
             for tree in trees_for(test_card(name))
-            for link in deaths.death_links(tree, leaves=True)
+            for link in deaths.death_links(tree, leaves=True, share=share)
         ]
     finally:
         legacy.DEATH = saved
@@ -776,7 +750,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty-three removal rows cannot be deleted without a wrong answer by the
+    """Twenty-one removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L16g: the
     recovered link reads damage to players as damage to every creature; L17c:
@@ -786,8 +760,7 @@ def test_the_removal_rows_a_gap_blocks():
     for both forms; L12c: another player's label filed as the controller's
     mode; L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
-    supply; L25c and L43c: a decider who may be the controller, never
-    resolved), a granting condition no ruling reads yet (L27b, L27c, L27d), or
+    supply), a granting condition no ruling reads yet (L27b, L27c, L27d), or
     a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
@@ -810,7 +783,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L17",
         "L17b",
         "L17c",
-        "L25c",
         "L27b",
         "L27c",
         "L27d",
@@ -818,7 +790,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L28b",
         "L32b",
         "L32d",
-        "L43c",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
@@ -999,23 +970,9 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # condition, which the record cannot place (legal in Historic Brawl,
         # Competitive Brawl, Historic and Timeless)
         ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
-        # "Then that permanent's controller may sacrifice a land of their
-        # choice.": the controller of the permanent returned, who may be the
-        # controller (the table step's B1-0 d; DEATH L25, left with no card,
-        # was deleted)
-        ("L25c", "Chain of Vapor", "Sacrifice", "certain", True, False),
-        # "At the beginning of each player's upkeep, if this card is suspended,
-        # that player may sacrifice a permanent of their choice.": each player's
-        # "may" (blocked: the decider is never resolved against the link's
-        # player)
-        ("L25c", "Curse of the Cabal", "Sacrifice", "certain", True, False),
         # "Any player may have Breaking Point deal 6 damage to them. If no one
         # does, destroy all creatures."
         ("L43", "Breaking Point", "DestroyAll", "certain", True, False),
-        # "At the beginning of each player's upkeep, that player may sacrifice a
-        # creature of their choice. If that player doesn't, they lose 5 life and
-        # you sacrifice this enchantment.": after each player's option declined
-        ("L43c", "Pillar Tombs of Aku", "Sacrifice", "certain", True, False),
         # "Choose another target creature. Its controller may exile it with an
         # aegis counter on it."
         ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
@@ -1027,23 +984,36 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+        # "Return target creature to its owner's hand unless its controller
+        # pays {1}.": the payer controls the creature, on the controller's
+        # share the controller (read on that share: :data:`ROW_SHARES`)
+        ("L63", "Crystal Shard", "Bounce", "certain", False, True),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     """The row alone turns the fact: with the table it is removal's reading
-    before slice 4, with the row removed the record's."""
+    before slice 4, with the row removed the record's (read on the share in
+    :data:`ROW_SHARES`, else as written)."""
+    share = ROW_SHARES.get(flag)
     rest = tuple(dep for dep in legacy.DEATH if dep.flag != flag)
     full = [
         getattr(link, field)
-        for link in _leave_links(name, legacy.DEATH)
+        for link in _leave_links(name, legacy.DEATH, share)
         if link.verb == verb
     ]
     alone = [
-        getattr(link, field) for link in _leave_links(name, rest) if link.verb == verb
+        getattr(link, field)
+        for link in _leave_links(name, rest, share)
+        if link.verb == verb
     ]
     assert with_row in full
     assert full != alone
     assert without in alone
+
+
+#: The share a row's case is built for, where the row turns its card only on
+#: one (the record read as written turns nothing a share does not).
+ROW_SHARES: dict[str, tm.Share] = {"L63": "you"}
 
 
 def test_every_removal_row_has_a_real_card():
@@ -1082,15 +1052,11 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 
 def test_the_removal_rows_each_row_is_deleted_with():
     """One removal row must be deleted with another: it undoes a row it names
-    on some card (``impact/terms-4/pairscan.py``, every pair; L17b undoes L25c
-    on Pillar Tombs of Aku, whose "that player may sacrifice" is each
-    player's). L48, deleted with L27 until the table step's C12 deleted L27's
-    station tiers, is deleted alone."""
-    assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {
-        "L17b": ("L25c",),
-    }
-    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25c"}
-    assert legacy.deleted_with("L25c", legacy.DEATH) == {"L25c"}
+    on some card (``impact/terms-4/pairscan.py``, every pair). None is left:
+    L17b was deleted with L25c until the table step's B1-3 deleted L25c, and
+    L48 with L27 until the table step's C12 deleted L27's station tiers."""
+    assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {}
+    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b"}
     assert legacy.deleted_with("L48", legacy.DEATH) == {"L48"}
     # "3+ | At the beginning of combat on your turn, create a 2/1 red Klingon
     # Warrior creature token with haste. Sacrifice it at the beginning of the
@@ -1111,10 +1077,7 @@ def test_l48_of_card_draw_is_deleted_alone():
 @pytest.mark.parametrize(
     ("flag", "name", "verb", "fact"),
     [
-        # "At the beginning of each player's upkeep, that player may sacrifice
-        # a creature of their choice. If that player doesn't, …": L17b gives
-        # back the decision L25c takes away
-        ("L17b", "Pillar Tombs of Aku", "Sacrifice", "certain"),
+        # no removal row is deleted with another any more (see the test above)
     ],
 )
 def test_a_removal_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
@@ -1349,9 +1312,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # "Whenever a player attacks enchanted player with one or more
         # creatures, that attacking player may discard a card. If the player
         # does, they draw a card.": the attacking player's option, the
-        # record's each_player (who may be the controller: the decider slice
-        # resolves it), not the controller's alone
-        ("DRAW", "L53", "Curse of Chaos", "Draw", {}, "own_condition", False),
+        # record's each_player, and the draw is that player's own: on the
+        # controller's share, the share the link is counted for, the
+        # controller's own option (the table step's B1-3)
+        ("DRAW", "L53", "Curse of Chaos", "Draw", {}, "own_condition", True),
         # "You may play cards exiled with this enchantment as long as you
         # attacked this turn.": the controller's own
         (

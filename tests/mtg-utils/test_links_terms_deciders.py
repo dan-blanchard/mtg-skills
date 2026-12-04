@@ -254,8 +254,10 @@ def test_no_share_changes_no_fact():
     """With no share every record reads as written, and a tree whose records
     a share changes nowhere (``terms.reads_by_share``) reads the same on
     every share and builds its leave links once: on every testkit card. The
-    removal number and the removal row, read by no side, are main's values
-    (:data:`AS_WRITTEN`)."""
+    removal number on the opponents' side and on any side, and the removal
+    row, read on another player's share or as written, are main's values
+    (:data:`AS_WRITTEN`); your side moves with the share
+    (:func:`test_the_switch_moves_your_side`)."""
     from mtg_utils._analysis.links import deaths, impact, labels
     from mtg_utils.testkit import snapshot_records
 
@@ -275,67 +277,110 @@ def test_no_share_changes_no_fact():
                 assert deaths.leave_links(tree, share) is deaths.leave_links(tree)
         assert deaths.card_leave_links(card, None) is deaths.card_leave_links(card)
     assert by_share > 0
-    for name, (yours, theirs, any_side, row) in AS_WRITTEN.items():
+    for name, (theirs, any_side, row) in AS_WRITTEN.items():
         card = test_card(name)
         got = [
-            impact.impact(card, impact.COMMANDER, side)[0]
-            for side in ("yours", "theirs", "any")
+            impact.impact(card, impact.COMMANDER, side)[0] for side in ("theirs", "any")
         ]
-        assert got == pytest.approx([yours, theirs, any_side], abs=5e-4), name
+        assert got == pytest.approx([theirs, any_side], abs=5e-4), name
         assert labels.removes_for_a_row(card, impact.COMMANDER) is row, name
 
 
-#: The removal number on Commander with no share (yours, theirs, any) and the
-#: removal row's answer: main's values (a97cb0dc), read with every record as
-#: written. Each "unless" or "may" below reads as another player's decision
-#: (the condition value) on every side. Aether Barrier: "that player
+#: The removal number on Commander (theirs, any) and the removal row's answer:
+#: main's values (a97cb0dc), read with every record as written. Each "unless"
+#: or "may" below reads as another player's decision (the condition value) on
+#: those sides. Aether Barrier: "that player
 #: sacrifices a permanent of their choice unless they pay {1}." Crystal Shard:
 #: "Return target creature to its owner's hand unless its controller pays
 #: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
 #: choice." (its row False on Commander: under half a plain kill a game).
 AS_WRITTEN = {
-    "Aether Barrier": (0.1101, 0.1415, 0.1415, True),
-    "Crystal Shard": (0.5284, 0.5342, 0.5666, True),
-    "Pillar Tombs of Aku": (0.4226, 0.3438, 0.4226, False),
+    "Aether Barrier": (0.1415, 0.1415, True),
+    "Crystal Shard": (0.5342, 0.5666, True),
+    "Pillar Tombs of Aku": (0.3438, 0.4226, False),
 }
 
 
-def test_the_removal_number_reads_its_sides_build_when_asked():
-    """Switched on by a caller (none does in this slice), the removal number
-    reads the build of its side's share: Aether Barrier's sacrifice, on your
-    side your own choice (certain), takes more of your creatures than the
-    record as written says; on the opponents' side, their decision, it is the
-    record as written; the removal row, read on the opponents' side, is the
-    same either way."""
-    from mtg_utils._analysis.links import impact, labels
+#: The cards the share moves on your side (the table step's B1-3, item 1), on
+#: limited, Brawl and Commander: (main's value, the value worked by hand).
+#: On main each "unless" below read as another player's decision, the one
+#: condition value 0.70 (ADR-0070's "one value for every condition"); on your
+#: side the payer is you (CR 118.12a: "[Do something] unless [a player does
+#: something else]" means "[A player may do something else]. If [that player
+#: doesn't], [do something]"), your own option, no condition: the use the link
+#: counts once is worth main's divided by 0.70.
+#: Aether Barrier: "Whenever a player casts a creature spell, that player
+#: sacrifices a permanent of their choice unless they pay {1}." 0.1149 / 0.70
+#: = 0.1641; 0.0875 / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573.
+#: Plague Fiend: "Whenever this creature deals combat damage to a creature,
+#: destroy that creature unless its controller pays {2}." 0.3365 / 0.70 =
+#: 0.4807; 0.3987 / 0.70 = 0.5696; 0.3406 / 0.70 = 0.4866.
+#: Slow Motion: "At the beginning of the upkeep of enchanted creature's
+#: controller, that player sacrifices that creature unless they pay {2}."
+#: 0.4595 / 0.70 = 0.6564; 0.3498 / 0.70 = 0.4998; 0.4403 / 0.70 = 0.6291.
+#: Possessed Portal: "At the beginning of each end step, each player
+#: sacrifices a permanent of their choice unless they discard a card." On
+#: main another player's decision was also a count-once word ("an opponent's
+#: choice"): one use a game. On your side it repeats at every end step (CR
+#: 513.1), the players' count a round (4 on Commander, 2 on limited and Brawl),
+#: every turn the artifact is out from its cast turn: the arrival table's
+#: 'other permanent|7' row over the games reaching each turn, times the stay
+#: (limited's per-copy table, else survives_other), each use taking a creature
+#: where you have one (1 - your_spread[turn][0]) at the share a sacrificed
+#: permanent is a creature (victim_creature 0.25): turns out 1.3714 / 2.0389 /
+#: 2.6712, your side 0.6534 / 0.7464 / 2.5043 (``impact/table-b1-3/
+#: handwork.py``, Board fields only).
+SWITCH_MOVERS = {
+    "Aether Barrier": ((0.1149, 0.0875, 0.1101), (0.1641, 0.1249, 0.1573)),
+    "Plague Fiend": ((0.3365, 0.3987, 0.3406), (0.4807, 0.5696, 0.4866)),
+    "Slow Motion": ((0.4595, 0.3498, 0.4403), (0.6564, 0.4998, 0.6291)),
+    "Possessed Portal": ((0.0783, 0.0678, 0.0994), (0.6534, 0.7464, 2.5043)),
+}
 
-    card = test_card("Aether Barrier")
-    board = impact.COMMANDER
-    yours = impact.impact(card, board, "yours")[0]
-    assert impact.impact(card, board, "yours", by_side=True)[0] > yours > 0
-    assert impact.impact(card, board, "theirs", by_side=True) == impact.impact(
-        card, board, "theirs"
-    )
-    assert labels.removes_for_a_row(card, board, by_side=True) == (
-        labels.removes_for_a_row(card, board)
-    )
+
+def test_the_switch_moves_your_side():
+    """The removal number reads the build of its side's share: on your side,
+    an "unless" you pay is your own option (:data:`SWITCH_MOVERS`); on the
+    opponents' side, their decision, as written."""
+    from mtg_utils._analysis.links import impact
+
+    boards = (impact.BOARDS["limited"], impact.BOARDS["brawl"], impact.COMMANDER)
+    for name in ("Aether Barrier", "Plague Fiend", "Slow Motion", "Possessed Portal"):
+        main, hand = SWITCH_MOVERS[name]
+        card = test_card(name)
+        got = [impact.impact(card, b, "yours")[0] for b in boards]
+        assert got == pytest.approx(hand, abs=2e-3), name
+        for before, after in zip(main, hand, strict=True):
+            assert after - before > 4e-3, name
 
 
 def test_a_row_still_turns_what_it_turned_on_every_share():
     """The share is read after the rows' rewrites (``legacy._read_for``): a
-    decider a row reads as the controller's own "you may" (DRAW L25c on
-    "Each player may search their library for up to X creature cards" — Weird
-    Harvest) stays the controller's on another player's share too."""
+    decider a row reads as the controller's own "you may" stays the
+    controller's on another player's share too. The row here is machinery
+    only (a fictional row reading every "may" as the controller's, as DRAW
+    L25c did before the table step's B1-3 deleted it), on Weird Harvest's
+    "Each player may search their library for up to X creature cards"."""
     import dataclasses
 
     from mtg_utils._analysis.links import legacy
 
     s = _site("Weird Harvest", "SearchLibrary")
-    (row,) = [dep for dep in legacy.DRAW if dep.flag == "L25c"]
-    assert row.reads is not None
-    turned = row.reads(s.record, None)
-    assert [(d.who, d.aligned) for d in turned.decides] == [("you", True)]
-    site = dataclasses.replace(s, record=turned)
+
+    def yours(rec: tm.Terms, _d: object) -> tm.Terms:
+        return dataclasses.replace(
+            rec,
+            decides=tuple(dataclasses.replace(x, who="you") for x in rec.decides),
+        )
+
+    row = legacy.Departure(
+        "L0", ("opponent_decides",), "a test row", 1, lambda _d: True, reads=yours
+    )
+    d = legacy.DrawRead(s, s.unit, None, None, "SearchLibrary", own_unit=True)
     for share in (None, "you", "another"):
-        assert tm.optional(site, share=share), share
+        site = legacy._read_for("opponent_decides", [row], d, share)
+        assert [(x.who, x.aligned) for x in site.record.decides] == [("you", True)]
         assert not tm.decided(site, share=share), share
+        # without the row, the share decides
+        bare = legacy._read_for("opponent_decides", [], d, share)
+        assert tm.decided(bare) is (share != "you"), share

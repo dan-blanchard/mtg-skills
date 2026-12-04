@@ -152,15 +152,14 @@ def _wait_side(wait: DeathWait) -> str:
 
 
 def _death_places(
-    waits: Sequence[DeathWait], card: dict, *, by_side: bool = False
+    waits: Sequence[DeathWait], card: dict
 ) -> list[tuple[int, DeathLink, DeathWait]]:
-    """Each link that feeds a wait, with its rung. With ``by_side``, each
-    wait reads the links built for the share of the side it watches
-    (``impact.side_share``: a wait on your creatures your share, on an
-    opponent's another player's, on any creature none, the B1 design's
-    question Q2); without, every wait reads the links as written."""
+    """Each link that feeds a wait, with its rung. Each wait reads the links
+    built for the share of the side it watches (``impact.side_share``: a wait
+    on your creatures your share, on an opponent's another player's, on any
+    creature none, the B1 design's question Q2)."""
     own_types = _type_words(card)
-    shares = [side_share(_wait_side(wait), by_side=by_side) for wait in waits]
+    shares = [side_share(_wait_side(wait)) for wait in waits]
     links = {share: _links_for(waits, card, share) for share in set(shares)}
     return [
         (rung, link, wait)
@@ -170,37 +169,26 @@ def _death_places(
     ]
 
 
-def _death_rungs(
-    waits: Sequence[DeathWait], card: dict, *, by_side: bool = False
-) -> list[tuple[int, DeathLink]]:
-    return [
-        (rung, link)
-        for rung, link, _wait in _death_places(waits, card, by_side=by_side)
-    ]
+def _death_rungs(waits: Sequence[DeathWait], card: dict) -> list[tuple[int, DeathLink]]:
+    return [(rung, link) for rung, link, _wait in _death_places(waits, card)]
 
 
-def supplies_deaths(
-    waits: Sequence[DeathWait], card: dict, *, by_side: bool = False
-) -> bool:
+def supplies_deaths(waits: Sequence[DeathWait], card: dict) -> bool:
     """Whether ``card`` supplies the deaths ``waits`` watch for
     (:func:`_death_rung`'s suppliers; ``_analysis.links.deaths``: every link is
     a rules step ending in CR 700.4)."""
-    return any(rung == 0 for rung, _link in _death_rungs(waits, card, by_side=by_side))
+    return any(rung == 0 for rung, _link in _death_rungs(waits, card))
 
 
-def supplies_one_death(
-    waits: Sequence[DeathWait], card: dict, *, by_side: bool = False
-) -> bool:
+def supplies_one_death(waits: Sequence[DeathWait], card: dict) -> bool:
     """Whether ``card`` can make a creature ``waits`` watch die, but not as
     :func:`supplies_deaths` asks: once (a removal spell, a board wipe), or only
     by the legend rule."""
-    rungs = _death_rungs(waits, card, by_side=by_side)
+    rungs = _death_rungs(waits, card)
     return bool(rungs) and all(rung for rung, _link in rungs)
 
 
-def supplies_deaths_surely(
-    waits: Sequence[DeathWait], card: dict, *, by_side: bool = False
-) -> bool:
+def supplies_deaths_surely(waits: Sequence[DeathWait], card: dict) -> bool:
     """Whether ``card`` is one of the death need's strongest suppliers: a
     repeatable link that always kills, needs no aiming at your own creature,
     and kills something other than the card itself. The group a death need's
@@ -208,7 +196,7 @@ def supplies_deaths_surely(
     widen the page without making the need an umbrella."""
     return any(
         rung == 0 and link.certain and link.whose != "self" and not _aimed(link, wait)
-        for rung, link, wait in _death_places(waits, card, by_side=by_side)
+        for rung, link, wait in _death_places(waits, card)
     )
 
 
@@ -218,7 +206,6 @@ def death_impact(
     card: dict,
     *,
     board: Board = COMMANDER,
-    by_side: bool = False,
 ) -> float:
     """How many of the deaths ``waits`` watch for ``card`` is expected to
     cause over a game on ``board`` (``links.impact``; the deck's format's
@@ -241,23 +228,20 @@ def death_impact(
                 dies=wait.event != "leaves",
                 blinks=wait.event == "leaves",
                 accepts=lambda link, wait=wait: feeds(link, wait),
-                by_side=by_side,
             )[0],
         )
     return best + (made_bodies(card, board) if bodies else 0.0)
 
 
-def kills_gained(
-    under: Board, card: dict, *, board: Board = COMMANDER, by_side: bool = False
-) -> float:
+def kills_gained(under: Board, card: dict, *, board: Board = COMMANDER) -> float:
     """How many more opposing creatures ``card`` is expected to kill over a
     game on the board a commander's statics make (``under``,
     ``links.impact.board_under`` of ``board``) than on the plain one: a -1/-1
     sweep kills a quarter of a board, and every creature once Maha, Its
     Feathers Night has set their toughness to 1."""
     return (
-        impact(card, under, "theirs", dies=True, by_side=by_side)[0]
-        - impact(card, board, "theirs", dies=True, by_side=by_side)[0]
+        impact(card, under, "theirs", dies=True)[0]
+        - impact(card, board, "theirs", dies=True)[0]
     )
 
 
@@ -276,8 +260,6 @@ def death_strength(
     waits: Sequence[DeathWait],
     bodies: Collection[str],
     card: dict,
-    *,
-    by_side: bool = False,
 ) -> tuple[int, ...]:
     """Where ``card`` sits on a death need's page, lowest first — the stated
     order over a link's facts (Dan's decisions, 2026-11-28): a repeatable link
@@ -292,7 +274,7 @@ def death_strength(
     cost = sum(float(card.get("cmc") or 0) > step for step in _COST_STEPS)
     places = [
         (rung, int(not link.certain), int(_aimed(link, wait)), int(link.reach != "all"))
-        for rung, link, wait in _death_places(waits, card, by_side=by_side)
+        for rung, link, wait in _death_places(waits, card)
     ]
     if bodies and any(ident_key(i) in bodies for i in _card_idents(card)):
         places.append((0, 0, 0, 1))

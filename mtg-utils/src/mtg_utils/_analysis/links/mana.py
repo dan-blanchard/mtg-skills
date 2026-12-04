@@ -2742,6 +2742,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     read: set[str] = set()
     links: list[ManaLink] = []
     place = {id(unit): index for index, unit in enumerate(tree.units)}
+    answers = _answers_enchanted(tree)
     for unit in units:
         produced = [n for n in iter_typed_nodes(unit.node) if _produces(n)]
         if unit.origin == "keyword":
@@ -2759,8 +2760,18 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
         paid = cast("int", facts.pop("sacrifices", 0))
         for built in _unit_links(tree, unit, claimed):
             link = built.link
+            if answers and link.chosen:
+                link = replace(link, chosen=False)
             mine = link.delivery == own
-            derived = _record_facts(tree, unit, built, own=mine, gate=gate, chain=chain)
+            derived = _record_facts(
+                tree,
+                unit,
+                built,
+                own=mine,
+                gate=gate,
+                chain=chain,
+                share=counted_share(link),
+            )
             if mine:
                 derived["sacrifices"] += paid
                 link = replace(link, **facts)  # type: ignore[arg-type]
@@ -2773,7 +2784,6 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     skip_wait=skip,
                 )
             )
-    answers = _answers_enchanted(tree)
     out: list[ManaLink] = []
     keyworded = tuple(
         replace(
@@ -2790,8 +2800,6 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             link = replace(  # noqa: PLW2901
                 link, amount=None, counted=True, net=None, open_count=True
             )
-        if answers and link.chosen:
-            link = replace(link, chosen=False)  # noqa: PLW2901
         out.append(
             replace(
                 link,
@@ -2799,6 +2807,29 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             )
         )
     return tuple(out)
+
+
+#: Who gets the mana for it to count toward the card's controller's own:
+#: you, or every player, you among them (Mana Flare). A player the card picks
+#: and another player's do not count (the brief's reading of ``whose``).
+YOURS: frozenset[str] = frozenset({"yours", "each"})
+
+
+def counts_as_yours(link: ManaLink) -> bool:
+    """Whether what ``link`` makes counts toward the card's controller's own
+    mana: yours, every player's (you among them), or a player or object the
+    card's controller chooses (``ManaLink.chosen``: a target player, the land
+    an Aura enchants — Dan's decision, 2026-11-30: "where the card's
+    controller chooses the object a benefit lands on, it is their own")."""
+    return link.whose in YOURS or (link.whose == "either" and link.chosen)
+
+
+def counted_share(link: ManaLink) -> terms.Share:
+    """The player a mana link is counted for (the table step's B1, ADR-0070's
+    amendment "the table step, B1-3: the share, turned on"): the controller's
+    share where the mana counts as theirs (:func:`counts_as_yours`), another
+    player's otherwise (read by no number)."""
+    return "you" if counts_as_yours(link) else "another"
 
 
 def _record_facts(
@@ -2809,17 +2840,19 @@ def _record_facts(
     own: bool,
     gate: str,
     chain: tuple[TypedMirrorNode, ...],
+    share: terms.Share,
 ) -> dict[str, Any]:
     """A link's condition, option, decider and resolving-cost facts
     (``conditional``, ``own_condition``, ``cast_elsewhere``, ``optional``,
     ``opponent_pays``, ``sacrifices`` given up as it resolves): the terms
     record's at the key of the instruction it is built from (``links.terms``'
     views, the design's §4.3), with the mana family's departures from it
-    (:func:`legacy.mana_facts`, the rows of ``legacy.MANA``). A link with no
-    record at its key raises: it is a root the record's builder does not walk
-    (the design check's change 8: every link has a record, no legacy path),
-    and any default would be a fact read from nothing. No card of the whole
-    pool hits it (``impact/terms-3/loose.py``), and nothing outside
+    (:func:`legacy.mana_facts`, the rows of ``legacy.MANA``), read on
+    ``share``, the player the link is counted for (:func:`counted_share`). A
+    link with no record at its key raises: it is a root the record's builder
+    does not walk (the design check's change 8: every link has a record, no
+    legacy path), and any default would be a fact read from nothing. No card
+    of the whole pool hits it (``impact/terms-3/loose.py``), and nothing outside
     ``_analysis/links/`` builds mana links yet (``labels.ramp_links`` and the
     mana number have no reader outside it), so a new phase shape that hit it
     would stop a tool or a test, never a tune."""
@@ -2836,7 +2869,8 @@ def _record_facts(
             granting=built.granting,
             gate=gate,
             chain=chain,
-        )
+        ),
+        share=share,
     )
 
 
@@ -2858,7 +2892,8 @@ def _keyword_facts(tree: ConceptTree, link: ManaLink) -> dict[str, Any]:
     return legacy.mana_facts(
         legacy.ManaRead(
             site=found, unit=None, root=None, node=None, link=link, own=False
-        )
+        ),
+        share=counted_share(link),
     )
 
 

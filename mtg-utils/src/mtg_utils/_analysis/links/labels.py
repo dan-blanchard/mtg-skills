@@ -37,6 +37,7 @@ from mtg_utils._analysis.links.deaths import (
     death_waits,
     leave_links,
 )
+from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -123,7 +124,7 @@ def sweeps(link: DeathLink) -> bool:
     return removes(link) and (link.reach == "all" or link.each_player)
 
 
-def sweeps_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> bool:
+def sweeps_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the board-wipe row on ``board``: a sweep
     that takes outright permanents that are no creatures, and can name no
     creature (all artifacts, all enchantments), counts by the label alone
@@ -131,11 +132,10 @@ def sweeps_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> bool
     where one use takes the board's line (``Board.wipe_line``) of the
     opponents' creatures or more. "Destroy target nonland permanent and all
     other permanents with the same name" (Maelstrom Pulse) is measured by the
-    number, not counted for the artifact it might take. With ``by_side``,
-    the links are built for the opposing side's share
-    (``impact.side_share``: the row counts the opponents' creatures);
-    without, as written."""
-    share = side_share("theirs", by_side=by_side)
+    number, not counted for the artifact it might take. The links are built
+    for the opposing side's share (``impact.side_share``: the row counts the
+    opponents' creatures)."""
+    share = side_share("theirs")
     leaves = card_leave_links(card, share)
     if any(
         sweeps(link) and _takes_noncreature(link) and not link.creature
@@ -171,10 +171,10 @@ def _one_per_opponent(link: DeathLink) -> bool:
     )
 
 
-def creature_removals(card: dict, board: Board, *, by_side: bool = False) -> float:
+def creature_removals(card: dict, board: Board) -> float:
     """How many opposing creatures a card is expected to remove over a game
     it is seen in: the best of its removal links (``impact.impact``)."""
-    return impact(card, board, "theirs", accepts=removes, by_side=by_side)[0]
+    return impact(card, board, "theirs", accepts=removes)[0]
 
 
 def takes_another_permanent(card: dict, share: Share | None = None) -> bool:
@@ -183,7 +183,7 @@ def takes_another_permanent(card: dict, share: Share | None = None) -> bool:
     return any(_takes_noncreature(link) for link in removal_links(card, share))
 
 
-def removes_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> bool:
+def removes_for_a_row(card: dict, board: Board) -> bool:
     """Whether a card counts toward the removal row on ``board``: it takes a
     permanent that is no creature (:func:`takes_another_permanent`), or its
     impact on opposing creatures reaches the board's line
@@ -192,11 +192,11 @@ def removes_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> boo
     cost you pay is none."""
     # The card's share of a plain kill spell to two places: a kill under a
     # condition another player decides is half of a plain one (0.4996 of it
-    # at three mana in Commander), and the line counts it. With ``by_side``
-    # the links are the opposing side's share's (``impact.side_share``).
-    share = side_share("theirs", by_side=by_side)
+    # at three mana in Commander), and the line counts it. The links are the
+    # opposing side's share's (``impact.side_share``).
+    share = side_share("theirs")
     return takes_another_permanent(card, share) or (
-        round(creature_removals(card, board, by_side=by_side) / plain_kill(board), 2)
+        round(creature_removals(card, board) / plain_kill(board), 2)
         >= board.removal_fraction
     )
 
@@ -276,16 +276,6 @@ def ramp_links(card: dict) -> tuple[ManaLink, ...]:
     return tuple(link for link in card_mana_links(card) if makes_mana(link))
 
 
-#: Who gains by a card link for it to count as the card's controller's (the
-#: owner's ruling 2 of 2026-12-01, "yours only"): you, every player (you among
-#: them — Howling Mine), or a player the card's controller freely picks (Sign in
-#: Blood's target player). The controller of an object the ability names
-#: (Get Lost's Maps for the destroyed creature's controller, Arcane Denial's
-#: countered spell's), another player alone (Deadpool, Trading Card; a gift),
-#: and a player whose side the parse doesn't name are kept as facts, out of the
-#: label.
-_CARDS_YOURS: frozenset[str] = frozenset({"yours", "each", "chosen"})
-
 #: The routes that put a card at a player's disposal.
 _GAINING_ROUTES: frozenset[str] = frozenset({"draw", "to_hand", "play", "token"})
 
@@ -307,7 +297,7 @@ def gains_cards(link: DrawLink) -> bool:
     out."""
     return (
         link.route in _GAINING_ROUTES
-        and link.whose in _CARDS_YOURS
+        and link.whose in CARDS_YOURS
         and (link.amount is None or link.amount > 0)
     )
 
@@ -352,7 +342,7 @@ def selects_cards(link: DrawLink) -> bool:
     (701.30a), a tutor to the top of the library or a card put on top (401.4).
     A draw that also filters (Brainstorm, a loot) is a gaining link that says
     how many cards it filters (``DrawLink.filters``), not a selecting one."""
-    return link.route == "select" and link.whose in _CARDS_YOURS
+    return link.route == "select" and link.whose in CARDS_YOURS
 
 
 def select_links(card: dict) -> tuple[DrawLink, ...]:

@@ -1280,6 +1280,28 @@ class _Read:
     #: Whether its instructions are a body the unit hands out (a granted
     #: ability, a token's, an emblem's), not the unit's own.
     granted: bool = False
+    #: Whose a granted body's "you" is (:func:`_as_holder`): the holder's
+    #: controller; the card's controller for the unit's own instructions.
+    holder: str = "yours"
+
+
+#: Who gains by a card link for it to count as the card's controller's (the
+#: owner's ruling 2 of 2026-12-01, "yours only"): you, every player (you among
+#: them — Howling Mine), or a player the card's controller freely picks (Sign in
+#: Blood's target player). The controller of an object the ability names
+#: (Get Lost's Maps for the destroyed creature's controller, Arcane Denial's
+#: countered spell's), another player alone (Deadpool, Trading Card; a gift),
+#: and a player whose side the parse doesn't name are kept as facts, out of the
+#: label (``labels.gains_cards``).
+YOURS: frozenset[str] = frozenset({"yours", "each", "chosen"})
+
+
+def counted_share(whose: str) -> terms.Share:
+    """The player a card link is counted for, by who gains (``whose``; the
+    table step's B1, ADR-0070's amendment "the table step, B1-3: the share,
+    turned on"): the controller's share where the gain is the controller's
+    own (:data:`YOURS`), another player's otherwise (read by no number)."""
+    return "you" if whose in YOURS else "another"
 
 
 def _record_facts(
@@ -1292,11 +1314,13 @@ def _record_facts(
     own_unit: bool,
     static: bool = False,
     keyword: str = "",
+    share: terms.Share,
 ) -> dict[str, Any]:
     """An instruction's condition, option, decider and resolving-cost facts
     (a keyword's own link: its keyword's): the terms record's (``links.terms``'
     views, the design's §4.3), with the legacy departures of ``links.legacy``
-    (:func:`legacy.draw_facts`). A link with no record at its key raises: it
+    (:func:`legacy.draw_facts`), read on ``share``, the player the link is
+    counted for (:func:`counted_share`). A link with no record at its key raises: it
     is a root the record's builder does not walk (the design check's change 8:
     every link has a record, no legacy path), and any default would be a fact
     read from nothing. No card of the whole pool hits it (0 of 35,454 cards,
@@ -1308,12 +1332,17 @@ def _record_facts(
         msg = f"{tree.name}: a card-draw link ({verb}) with no terms record"
         raise LookupError(msg)
     return legacy.draw_facts(
-        legacy.DrawRead(found, unit, root, node, verb, own_unit, static)
+        legacy.DrawRead(found, unit, root, node, verb, own_unit, static),
+        share=share,
     )
 
 
-def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[str, Any]:
-    """The facts every link of one instruction shares."""
+def _base(
+    read: _Read, step: _Step, route: str, verb: str, rule: str, whose: str
+) -> dict[str, Any]:
+    """The facts every link of one instruction shares, its record facts read on
+    the share of the player who gains (``whose``, as a granted body's holder
+    makes it: :func:`_as_holder`)."""
     way = read.way
     return {
         "card": read.tree.name,
@@ -1329,6 +1358,7 @@ def _base(read: _Read, step: _Step, route: str, verb: str, rule: str) -> dict[st
             step.node,
             verb,
             own_unit=not read.granted,
+            share=counted_share(read.holder if whose == "yours" else whose),
         ),
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
@@ -1592,7 +1622,7 @@ def _step_links(
         )
         whose, also = _WHOSE[who.side], "opponent" if who.with_opponent else ""
         amount, kind, counts = _amount(getattr(node, "count", None))
-        facts = _base(read, step, "draw", tag, ROUTES["draw"])
+        facts = _base(read, step, "draw", tag, ROUTES["draw"], whose)
         facts.update(_gain_facts(read, at, whose, hands))
         yield DrawLink(
             whose=whose,
@@ -1608,7 +1638,7 @@ def _step_links(
     elif tag == "Connive":
         whose = _permanent_side(getattr(node, "target", None))
         amount, kind, counts = _amount(getattr(node, "count", None))
-        facts = _base(read, step, "draw", tag, "CR 701.50a")
+        facts = _base(read, step, "draw", tag, "CR 701.50a", whose)
         gained = _gain_facts(read, at, whose, hands)
         facts.update(gained)
         # 701.50a: "draws a card, then discards a card", that many times
@@ -1618,7 +1648,7 @@ def _step_links(
             whose=whose, amount=amount, amount_kind=kind, counts=counts, **facts
         )
     elif tag == "GiftDelivery" and tag_of(getattr(node, "kind", None)) == "Card":
-        facts = _base(read, step, "draw", tag, "CR 702.174e")
+        facts = _base(read, step, "draw", tag, "CR 702.174e", "theirs")
         yield DrawLink(
             whose="theirs", amount=1, amount_kind="fixed", counts="", **facts
         )
@@ -1630,7 +1660,7 @@ def _step_links(
         whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "target", None)
         )
-        facts = _base(read, step, "draw", tag, "CR 725.2")
+        facts = _base(read, step, "draw", tag, "CR 725.2", whose)
         yield DrawLink(
             whose=whose,
             amount=1,
@@ -1659,7 +1689,7 @@ def _step_links(
         whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "player", None)
         )
-        facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"])
+        facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
         facts.update(_gain_facts(read, at, whose, hands))
         # "until you reveal three nonland cards" (Fathom Trawl): its count;
         # a later put of the same cards into the hand is this link's
@@ -1681,7 +1711,7 @@ def _step_links(
             yield link
     elif tag == "SearchOutsideGame" and getattr(node, "destination", None) == "Hand":
         amount, kind, counts = _amount(getattr(node, "count", None))
-        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b")
+        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b", "yours")
         facts["from_zone"] = "Outside"
         yield DrawLink(
             whose="yours",
@@ -1711,7 +1741,7 @@ def _step_links(
             for n in iter_typed_nodes(chosen)
         ):
             return
-        facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"])
+        facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], "yours")
         yield DrawLink(
             whose="yours",
             amount=None,
@@ -1726,7 +1756,7 @@ def _step_links(
         # may go into the graveyard: one card looked at, kept on a land. The
         # land is the explore's own rule, read by the number at the deck's
         # land share, not a condition (``conditional`` keeps only a real one)
-        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.44a")
+        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.44a", "yours")
         amount: int | None = 1
         kind = "fixed"
         if tag == "ExploreAll":
@@ -1740,7 +1770,7 @@ def _step_links(
             **facts,
         )
     elif tag == "Discover":
-        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.57a")
+        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.57a", "yours")
         yield DrawLink(
             whose="yours",
             amount=1,
@@ -1752,7 +1782,7 @@ def _step_links(
             **facts,
         )
     elif tag == "Learn":
-        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.48a")
+        facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.48a", "yours")
         facts["from_zone"] = "Outside"
         yield DrawLink(whose="yours", amount=1, amount_kind="fixed", counts="", **facts)
     elif tag in (
@@ -1774,12 +1804,12 @@ def _step_links(
         )
         amount, kind, counts = _amount(getattr(node, "count", None))
         rule = "CR 701.22a" if tag == "Scry" else "CR 701.25a"
-        facts = _base(read, step, "select", tag, rule)
+        facts = _base(read, step, "select", tag, rule, whose)
         yield DrawLink(
             whose=whose, amount=amount, amount_kind=kind, counts=counts, **facts
         )
     elif tag == "Clash":
-        facts = _base(read, step, "select", tag, "CR 701.30a")
+        facts = _base(read, step, "select", tag, "CR 701.30a", "yours")
         yield DrawLink(whose="yours", amount=1, amount_kind="fixed", counts="", **facts)
     elif tag == "PutAtLibraryPosition":
         link = _library_put(read, at)
@@ -1969,7 +1999,7 @@ def _revealed_choice(
     whose = _whose(
         read.tree, read.unit, read.root, step.node, getattr(step.node, "player", None)
     )
-    facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"])
+    facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     return DrawLink(
         whose=whose,
@@ -2033,7 +2063,9 @@ def _search_links(
         top = any(_is_top_put(put) for put in puts)
         yield _top_link(read, step, searcher, amount, kind, counts, to_top=top)
         return
-    facts = _base(read, step, "to_hand", "SearchLibrary", "CR 121.5 + 701.23a")
+    facts = _base(
+        read, step, "to_hand", "SearchLibrary", "CR 121.5 + 701.23a", searcher
+    )
     facts.update(_gain_facts(read, at, searcher, hands))
     yield DrawLink(
         whose=searcher,
@@ -2075,7 +2107,7 @@ def _top_link(
 ) -> DrawLink:
     """A search whose found cards go into a library: ``select``, a tutor to the
     top (:attr:`DrawLink.to_top`) where a put puts them on top."""
-    facts = _base(read, step, "select", "SearchLibrary", "CR 701.23a + 401.4")
+    facts = _base(read, step, "select", "SearchLibrary", "CR 701.23a + 401.4", searcher)
     return DrawLink(
         whose=searcher,
         amount=amount,
@@ -2180,7 +2212,7 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if multi is not None and kind == "fixed" and getattr(multi, "min", 0) == 0:
         kind = "up_to"
     whose = _hand_owner(chose)
-    facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"])
+    facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = "Graveyard"
     return DrawLink(
@@ -2293,7 +2325,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         whose = _set_aside_owner(read, at)
     else:
         whose = _hand_owner(target)
-    facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"])
+    facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
     return DrawLink(
@@ -2326,7 +2358,7 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             kept, kept_kind = None, "open"
         elif kept is None:
             kept_kind = "unknown"
-        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"])
+        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"], whose)
         facts.update(_gain_facts(read, at, whose, hands))
         return DrawLink(
             whose=whose,
@@ -2347,7 +2379,7 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
         used.update(choice.nodes)
         if not choice.to_hand:
             return None
-        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"])
+        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"], whose)
         facts.update(_gain_facts(read, at, whose, hands))
         return DrawLink(
             whose=whose,
@@ -2368,7 +2400,7 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
         if not later:
             return None
         used.update(id(s.node) for s in later)
-    facts = _base(read, step, "select", "Dig", "CR 701.20e + 401.4")
+    facts = _base(read, step, "select", "Dig", "CR 701.20e + 401.4", whose)
     return DrawLink(
         whose=whose,
         amount=looked,
@@ -2392,10 +2424,11 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
     if tag_of(getattr(node, "position", None)) != "Top":
         return None
     amount, kind, counts = _amount(getattr(node, "count", None))
-    facts = _base(read, step, "select", "PutAtLibraryPosition", "CR 401.4")
+    whose = _hand_owner(target)
+    facts = _base(read, step, "select", "PutAtLibraryPosition", "CR 401.4", whose)
     facts["from_zone"] = zone
     return DrawLink(
-        whose=_hand_owner(target),
+        whose=whose,
         amount=amount,
         amount_kind=kind,
         counts=counts,
@@ -2497,7 +2530,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         amount, kind = (n, "fixed") if isinstance(n, int) else (None, "unknown")
     if earlier is None and tag != "FreeCastFromZones":
         kind = "counted"
-    facts = _base(read, step, "play", tag, ROUTES["play"])
+    facts = _base(read, step, "play", tag, ROUTES["play"], "yours")
     facts["from_zone"] = zone
     return DrawLink(
         whose="yours",
@@ -2540,7 +2573,7 @@ def _token_link(read: _Read, at: int) -> DrawLink | None:
         slot = getattr(node, "owner", None)
     whose = _whose(read.tree, read.unit, read.root, node, slot)
     row = CARD_TOKENS[name]
-    facts = _base(read, step, "token", name, f"{row.rule} + 111.2")
+    facts = _base(read, step, "token", name, f"{row.rule} + 111.2", whose)
     facts["from_zone"] = ""
     return DrawLink(
         whose=whose, amount=amount, amount_kind=kind, counts=counts, **facts
@@ -2728,6 +2761,7 @@ def _granted_links(
                 _steps(tree, root, counted_cast_zones(tree)),
                 mode,
                 granted=True,
+                holder=holder,
             )
             paid = (
                 ability_cost(getattr(body_way.ability, "cost", None))
@@ -2793,7 +2827,14 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
             narrowed=narrowed,
             costs=("life",) if tag_of(alt) == "PayLife" else (),
             **_record_facts(
-                tree, unit, unit.node, sdef, mode or "", own_unit=False, static=True
+                tree,
+                unit,
+                unit.node,
+                sdef,
+                mode or "",
+                own_unit=False,
+                static=True,
+                share=counted_share("yours"),
             ),
         )
 
@@ -2823,7 +2864,14 @@ def _keyword_links(tree: ConceptTree) -> Iterator[DrawLink]:
             play_mode="cast",
             mana_in=tree.cmc,
             **_record_facts(
-                tree, None, None, None, keyword, own_unit=False, keyword=keyword
+                tree,
+                None,
+                None,
+                None,
+                keyword,
+                own_unit=False,
+                keyword=keyword,
+                share=counted_share("yours"),
             ),
         )
 
