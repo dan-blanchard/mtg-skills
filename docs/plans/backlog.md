@@ -640,6 +640,59 @@ phase-rs issue.
   Contract) counts one (its own entry below). Phase writes Rootweaver Druid's "the rest onto
   the battlefield tapped under their control" with `enters_under: You` on a tracked set no read
   takes as a land.
+- **What the table step's B1-0 and B1-1 left** (2026-12-04; ADR-0070's amendment "the table
+  step, B1: a decider who may be the controller"; the design
+  `~/mtg/tuner-work/cause-graph/drafts/design-b1-decider.md`; proofs
+  `~/mtg/tuner-work/cause-graph/impact/table-b1a/`). B1-3 turns the share on as one ruled
+  slice. Wrong by the text, found on the way (none blocks B1-3; each reads a fact no number
+  moves by today):
+  (a) Mind Whip ("At the beginning of the upkeep of enchanted creature's controller, that
+  player may pay {3}. If they don't, this Aura deals 2 damage to that player and you tap that
+  creature."): phase writes the damage on `ParentTarget`, so the leave links read 2 damage to
+  a creature, a link the text does not have (the damage is to the player). The record's
+  alignment fact follows the parse (not the decider's own); B1 would raise the link's yours
+  side (the design's 0.401 to 0.573 on Commander) on a link that should not exist: fix the
+  link first.
+  (b) Soul Tithe ("that player sacrifices it unless they pay {X}, where X is its mana
+  value"): phase writes the sacrifice on `SelfRef`, so the link reads `whose` self (the Aura)
+  where "it" is the enchanted permanent; the alignment fact follows the parse (not aligned)
+  where by the text the payer is the sacrificer (aligned).
+  (c) Chain of Silence's "That creature's controller may sacrifice a land of their choice."
+  reads `whose` yours; the land is that creature's controller's (either).
+  (d) Natural Balance's "Each player who controls four or fewer lands may search their library
+  for up to X basic land cards and put them onto the battlefield" reads `whose` yours on the
+  mana side, each player's by the text (the who-receives read's lane).
+  (e) Condescend's "Counter target spell unless its controller pays {X}. Scry 2." carries the
+  "unless" to the scry (`opponent_decides` True), across the sentence break; its ruling: "You
+  scry 2 even if the spell's controller pays {X}." A record error under the amendment "a
+  condition is read where the text puts it" (the record's carried "unless"), on the ten
+  counterspells' riders and Tibalt, Wicked Tormentor's draw alike.
+  (f) Chain Lightning's "If the player does, they may copy this spell" reads the copy as the
+  controller's "you may" (its ruling: "The player putting the copy of the spell on the stack
+  controls that copy."), so the record's alignment fact calls the copy not the payer's own;
+  no link reads it.
+  (g) Dream Tides, Magnetic Mountain, Mudslide and Thelon's Curse ("At the beginning of each
+  player's upkeep, that player may choose any number of tapped ... creatures they control and
+  pay {2} for each creature chosen this way"): the record carries a "you may" to the payment
+  where the text gives the option to the step's player; no link reads it.
+  (h) The alignment fact asks `reads.instruction_player` about the separate sentence under an
+  optional clause that `reads.optional_clause_actor` answers as every player's (below, the
+  review of B1-2's finding 1) on three cards: The Second Doctor and Zagorka, Mother of
+  Sanctum ("Each opponent who does can't attack you during their next turn.") and City Hall, a
+  plane legal nowhere ("Each player who does can't attack you during their next turn."), whose
+  `AddRestriction` it reads as each player's; no link is built from a restriction, so no fact
+  reads it. Settle before B1-3 (`table-b1a/out/reach-*.txt`).
+  OPEN QUESTIONS for the owner (the design's §7, both readings measured there; no ruling made):
+  Q1, a decision that falls to whichever player's turn it is, on a link that is not that
+  player's own (Pillar Tombs of Aku's "If that player doesn't, they lose 5 life and you
+  sacrifice this enchantment."; Fraying Line's "Otherwise, exile this artifact and each
+  creature without a rope counter on it"; Carrionette's own exile): another player's decision
+  on every use (today, and the rule as built), or each player's turn weighed (your own upkeep
+  your free decline)? Q2, a commander need page on "any creature dies" (a wait with
+  `whose` any) for a link whose certainty differs by share (Pillar Tombs of Aku, Curse of the
+  Cabal, Aether Barrier, Possessed Portal, Slow Motion, Plague Fiend): read your share (sure
+  suppliers), the opponents' (unsure), or the better? Until it is answered the `any` side
+  reads no share (`impact.SIDE_SHARE`).
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
@@ -1212,7 +1265,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   during their next turn."; Zagorka, Mother of Sanctum's "Each opponent who does can't attack
   you during their next turn."): on those nodes `instruction_player` would now answer `each`
   where main answered `you` and the text names the opponents who did; no caller asks the read
-  about them today, to settle before the decider slice (B1-3) does (the review of B1-2,
+  about them today but the record's alignment fact since the table step's B1-1 (its entry
+  above, (h)), to settle before the decider slice (B1-3) does (the review of B1-2,
   `~/mtg/tuner-work/cause-graph/drafts/review-table-b1-2.md`, finding 1); wheels that net no hand, "shuffle their hand" or "exile their hand"
   (Sway of the Stars, Wheel of Potential; "Each player may discard their hand
   and draw …" nets since ADR-0070's amendment "who gains: every player's own optional

@@ -76,6 +76,20 @@ Who = Literal[
     "chosen_player",
     "either_player",
 ]
+#: The deciders who may be the controller or another player, by the use: each
+#: player in turn, either player, a player the controller picks, the
+#: controller of an object the ability names (ADR-0070's amendment "the table
+#: step, B1: a decider who may be the controller"). ``any_player`` is not one:
+#: any player may take the option, an opponent always can (another player's
+#: decision on every share).
+MAY_BE_YOU: frozenset[Who] = frozenset(
+    {"each_player", "either_player", "chosen_player", "target_controller"}
+)
+#: The player a link is counted for (the B1 design's "share"): the controller
+#: of the card, or another player. A view given a share reads each aligned
+#: decider who may be the controller (:attr:`Decider.aligned`) as that
+#: player (:func:`resolved`); with none, the record is read literally.
+Share = Literal["you", "another"]
 How = Literal["may", "unless", "splits_pile"]
 DecidedArm = Literal["taken", "declined"]
 #: Where the text writes the decision.
@@ -202,13 +216,20 @@ class TermsKey(NamedTuple):
 
 @dataclass(frozen=True)
 class Decider:
-    """Who may decline the instruction, or decide whether it happens."""
+    """Who may decline the instruction, or decide whether it happens.
+    ``aligned``, for a decider who may be the controller (:data:`MAY_BE_YOU`;
+    ``None`` for any other): whether the deciding player is the instruction's
+    own player, the one it acts on or for (:meth:`_Builder._aligned`): "Each
+    player may search their library" (Weird Harvest) is; "Counter target
+    spell unless its controller pays {X}. Scry 2." (Condescend: the scry is
+    yours, whoever pays) is not."""
 
     who: Who
     how: How
     arm: DecidedArm
     carried: bool
     written: Written
+    aligned: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -260,6 +281,12 @@ class After:
     what: tuple[str, ...]
     supply: tuple[str, ...]
     decider: Who | None = None
+    #: For a decider who may be the controller (:data:`MAY_BE_YOU`), whether
+    #: the instruction holding the wait acts on or for that player ("If the
+    #: player does, they draw a card" — Curse of Chaos) or not ("If that
+    #: player doesn't, they lose 5 life and you sacrifice this enchantment"
+    #: — Pillar Tombs of Aku's own sacrifice); ``None`` otherwise.
+    aligned: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -1538,16 +1565,18 @@ def _count(leaf: object) -> int | None:
 # ── whose option an "if you do" waits on ──────────────────────────────────────
 
 
-def option_deciders(record: Terms | None) -> frozenset[Who]:
-    """Who decides the option an "if you do" waits on, as its record says:
-    the players of its taken "may" deciders. An effect's "up to" is left out
-    (its "if you don't" arms still wait on a mandatory instruction: the
-    backlog's)."""
+def option_deciders(
+    record: Terms | None, *, share: Share | None = None
+) -> frozenset[Who]:
+    """Who decides the option an "if you do" waits on, as its record says
+    (read on ``share``: :func:`resolved`): the players of its taken "may"
+    deciders. An effect's "up to" is left out (its "if you don't" arms still
+    wait on a mandatory instruction: the backlog's)."""
     if record is None:
         return frozenset()
     return frozenset(
         d.who
-        for d in record.decides
+        for d in resolved(record, share).decides
         if d.how == "may" and d.arm == "taken" and d.written != "up_to"
     )
 
@@ -1696,8 +1725,7 @@ def _step_players_payment(ctx: _Ctx, node: object, wrapper: object) -> bool:
     if (
         unit is None
         or unit.origin != "trigger"
-        or unit.trigger_event != "phase"
-        or tag_of(getattr(unit.node, "valid_target", None)) != "Player"
+        or not r.every_players_step(unit)
         or getattr(wrapper, "optional", None) is not True
     ):
         return False
@@ -1709,6 +1737,80 @@ def _step_players_payment(ctx: _Ctx, node: object, wrapper: object) -> bool:
         tag_of(n) == "ScopedPlayer" or getattr(n, "controller", None) == "ScopedPlayer"
         for n in r.iter_typed_nodes(getattr(after, "effect", None))
     )
+
+
+#: The ``target`` tags that name no player an instruction acts for: an object
+#: (a filter, any target, an object an earlier clause or the event named, the
+#: card itself).
+_OBJECT_TARGETS: frozenset[str] = frozenset(
+    {
+        *r.OBJECT_FILTER_TAGS,
+        "Any",
+        "ParentTarget",
+        "EventTarget",
+        "SelfRef",
+        "TriggeringSource",
+    }
+)
+#: The zones a move takes cards from, not permanents: a card there is its
+#: owner's (a hand, a library, a graveyard, exile).
+_CARD_ZONES: frozenset[str] = frozenset({"Hand", "Library", "Graveyard", "Exile"})
+
+
+def _player_slot(node: object) -> object:
+    """An instruction's own player slot: its ``target`` where that names a
+    player (a draw's "that player", a typeless filter naming a player:
+    "target opponent"), else its ``player`` (a dig's, a search's), else
+    ``None`` (the clause's actor)."""
+    target = getattr(node, "target", None)
+    if isinstance(target, TypedMirrorNode) and not _names_an_object(target):
+        return target
+    player = getattr(node, "player", None)
+    return player if isinstance(player, TypedMirrorNode) else None
+
+
+def _names_an_object(target: object) -> bool:
+    """Whether a ``target`` names an object, not a player: an object filter
+    with a type ("target creature"; a typeless filter is a player: "target
+    opponent"), any target, an earlier or the event's object, the card."""
+    tag = tag_of(target) or ""
+    if tag == "Typed":
+        return bool(getattr(target, "type_filters", None))
+    return tag in _OBJECT_TARGETS
+
+
+def _acts_on_another(node: object) -> bool:
+    """Whether an instruction acts on a permanent or a player other than the
+    card itself and the controller: a sacrifice of a permanent other than the
+    card, or a ``target`` naming an object or a player that is neither the
+    card nor the controller's own ("target creature", "that land", "target
+    opponent"; not "this card", "creature cards from your graveyard", the
+    controller's own draw or scry)."""
+    target = getattr(node, "target", None)
+    if not isinstance(target, TypedMirrorNode):
+        return False
+    tag = tag_of(target)
+    if tag in ("SelfRef", "Controller", "You"):
+        return False
+    return r.filter_controller(target) not in ("You", "Controller")
+
+
+def _picks_a_permanent(node: object) -> bool:
+    """Whether an instruction acts on a permanent its clause's player picks
+    from any player's: an object ``target`` naming no controller (any
+    target, a creature filter), not a move of cards out of a hand, library,
+    graveyard or exile (:data:`_CARD_ZONES`: "each player may return a blue
+    card from their graveyard" — Minamo), and not an object an earlier clause
+    or the event named ("That creature's controller may have this artifact
+    deal 1 damage to it" — Requiem Monolith)."""
+    target = getattr(node, "target", None)
+    if tag_of(target) not in (*r.OBJECT_FILTER_TAGS, "Any"):
+        return False
+    if tag_of(target) == "Typed" and not getattr(target, "type_filters", None):
+        return False  # a player
+    if getattr(node, "origin", None) in _CARD_ZONES:
+        return False
+    return r.filter_controller(target) is None
 
 
 #: The sacrificed filter's controllers that are a player the clause itself
@@ -1744,6 +1846,8 @@ class _Builder:
             u for u in tree.units if u.origin == "ability" and u.kind == "Spell"
         ]
         self.branch_cache: dict[int, dict[int, Choice]] = {}
+        #: each instruction record's walk context and node (:meth:`_align`)
+        self.instructions: dict[TermsKey, tuple[_Ctx, TypedMirrorNode]] = {}
 
     # ── keys ──
     def _key(self, node: object, key: TermsKey) -> TermsKey:
@@ -1916,6 +2020,7 @@ class _Builder:
         for job in self.jobs:
             getattr(self, f"_job_{job[0]}")(*job[1:])
         self._settle_afters()
+        self._align()
         self._card()
         self._keywords()
         return TreeTerms(self.records, self.payments, self.index, self.nodes)
@@ -2327,24 +2432,24 @@ class _Builder:
     def _payer(self, ctx: _Ctx, effect: object, tax: object) -> Who:
         """Who pays an "unless" on ``effect``'s clause or ability: the payer
         slot, read by the shared player read (Rhystic Study's "that player"
-        is the opponent who cast). THE ONE PLACE the record departs from
-        that read: where it names you but ``reads.effect_decided_by_another``
-        says another player pays ("unless that player sacrifices a creature"
-        for each opponent — Acererak the Archlich; "unless they pay {1}" of a
-        source an opponent controls — Elesh Norn; "unless its controller
-        pays 2 life" — Giant Albatross; Craig Boone, Novac Guard: four cards,
-        the census's flag L46), the payer is another player:
-        ``instruction_player`` reads the controller of an object the trigger
-        watches as that object's side, which the payer of an "unless" is
-        not.
+        is the opponent who cast). It departs from that read in two cases.
+        First (:meth:`_departs`), where it names you but
+        ``reads.effect_decided_by_another`` says another player pays ("unless
+        that player sacrifices a creature" for each opponent — Acererak the
+        Archlich; "unless they pay {1}" of a source an opponent controls —
+        Elesh Norn; "unless its controller pays 2 life" — Giant Albatross;
+        Craig Boone, Novac Guard: four cards, the census's flag L46), the
+        payer is another player: ``instruction_player`` reads the controller
+        of an object the trigger watches as that object's side, which the
+        payer of an "unless" is not.
 
-        A payer phase writes ``AllPlayers`` (:data:`ANY_PAYERS`) is any player
-        who chooses to pay, not each player in turn: "Unless any player pays
-        {2}, search your library for a card" (Rhystic Tutor), "destroy that
-        land unless any player pays 1 life" (Cleansing). One payment by any
-        player stops the instruction, and an opponent can always make it, so
-        the record names any player (``any_player``), as it names "any player
-        may" (:meth:`_option_decider`)."""
+        Second, a payer phase writes ``AllPlayers`` (:data:`ANY_PAYERS`) is
+        any player who chooses to pay, not each player in turn: "Unless any
+        player pays {2}, search your library for a card" (Rhystic Tutor),
+        "destroy that land unless any player pays 1 life" (Cleansing). One
+        payment by any player stops the instruction, and an opponent can
+        always make it, so the record names any player (``any_player``), as
+        it names "any player may" (:meth:`_option_decider`)."""
         payer = getattr(tax, "payer", None)
         if tag_of(payer) in ANY_PAYERS:
             return "any_player"
@@ -2354,9 +2459,12 @@ class _Builder:
     def _departs(
         self, ctx: _Ctx, effect: object, who: Who, *, tax: object = None
     ) -> Who:
-        """THE ONE PLACE the record's ``who`` departs from the shared player
-        reads, where the read names you and the text names another player
-        (census flag L46):
+        """Where the record's ``who`` departs from the shared player reads
+        because the read names you and the text names another player (census
+        flag L46; the record's other departures: a payer named any player,
+        :meth:`_payer`; a step's player's payment, :func:`_step_players_payment`;
+        a declared player read at the clause that declares it,
+        :func:`_declared`):
 
         * the payer of an "unless" where ``reads.effect_decided_by_another``
           says another player pays but ``reads.instruction_player`` reads
@@ -2521,6 +2629,7 @@ class _Builder:
         outcome = [*held.outcome, *self._outcomes(root, node)]
         outcome.extend(_WON for _ in won)
         choice.extend(self._modes(ctx, node, unit))
+        self.instructions[key] = (ctx, node)
         self.records[key] = Terms(
             role="instruction",
             ability=ctx.key,
@@ -2944,6 +3053,75 @@ class _Builder:
                 settled = self._yours(after)
             self.records[key] = dataclasses.replace(rec, after=settled)
 
+    def _align(self) -> None:
+        """Each instruction record's deciders who may be the controller
+        (:data:`MAY_BE_YOU`), and its "if you do" on such a player's option,
+        with whether that player is the instruction's own
+        (:meth:`_aligned`), once every record and every wait is settled."""
+        for key, (ctx, node) in self.instructions.items():
+            rec = self.records[key]
+            decides = tuple(
+                dataclasses.replace(d, aligned=self._aligned(ctx, node, d))
+                if d.who in MAY_BE_YOU
+                else d
+                for d in rec.decides
+            )
+            after = rec.after
+            if after is not None and after.decider in MAY_BE_YOU:
+                after = dataclasses.replace(
+                    after, aligned=self._acts_for(ctx, node) == after.decider
+                )
+            if decides != rec.decides or after is not rec.after:
+                self.records[key] = dataclasses.replace(
+                    rec, decides=decides, after=after
+                )
+
+    def _aligned(self, ctx: _Ctx, node: TypedMirrorNode, d: Decider) -> bool:
+        """Whether a decider who may be the controller is the instruction's
+        own player: the player whose permanent it acts on, or the player it
+        acts for (the B1 design's rule 4 against rule 5, its §3 item 1).
+
+        * An "unless" (CR 118.12a: "[Do something] unless [a player does
+          something else]" means "[A player may do something else]. If [that
+          player doesn't], [do something]"): where the instruction acts on a
+          permanent or a player other than the card itself and the
+          controller (:func:`_acts_on_another`), the payer is that
+          permanent's controller or that player ("Return target creature to
+          its owner's hand unless its controller pays {1}" — Crystal Shard;
+          "that player sacrifices a permanent of their choice unless they pay
+          {1}" — Aether Barrier); an instruction that acts for the
+          controller is not the payer's ("Counter target spell unless its
+          controller pays {X}. Scry 2." — Condescend; "Exile this card and
+          target creature unless that creature's controller pays {2}" —
+          Carrionette's own exile).
+        * A "may" carried from an earlier clause of the sentence: the player
+          the instruction acts for, by the shared read (:meth:`_acts_for`),
+          is the decider ("Each player may discard their hand and draw five
+          cards" — Snort's draw).
+        * Any other "may" is offered to the player the clause names, who
+          acts (:meth:`_offered`): the decider, save where the instruction
+          acts on a permanent that player picks ("that creature's controller
+          may have it deal damage equal to its power to any target of their
+          choice" — Pandemonium; "may have target creature of their choice
+          get -3/-3" — Death Match: the permanent is whoever's that player
+          picks). A sacrifice is always its decider's own (CR 701.21a: "A
+          player can't sacrifice ... a permanent they don't control")."""
+        if d.how == "unless":
+            return _acts_on_another(node)
+        if d.carried:
+            return self._acts_for(ctx, node) == d.who
+        return tag_of(node) == "Sacrifice" or not _picks_a_permanent(node)
+
+    def _acts_for(self, ctx: _Ctx, node: TypedMirrorNode) -> Who:
+        """The player an instruction acts for, by the shared player read
+        (:meth:`_who`): the sacrificer of a sacrifice (CR 701.21a), else the
+        player its own player slot names (a draw's, a search's: "they draw a
+        card" after "that attacking player may discard a card" — Curse of
+        Chaos), else its clause's actor."""
+        if tag_of(node) == "Sacrifice":
+            return self._who(ctx, node, None)
+        return self._who(ctx, node, _player_slot(node))
+
     def _yours(self, after: After) -> After:
         """``after`` waiting on an option of yours, as :meth:`_after` reads
         one: an action that gives something up (the instruction's own
@@ -3267,6 +3445,22 @@ def rule_site(tree: ConceptTree, rule: str) -> Site | None:
     return _site_at(tree, rule_key(tree, rule))
 
 
+def reads_by_share(tree: ConceptTree) -> bool:
+    """Whether a share changes how ``tree``'s records read: some record holds
+    a decider who may be the controller and is the instruction's own player
+    (:func:`resolved`). A tree with none reads the same on every share, so
+    its links are built once (``links.deaths.leave_links``)."""
+    return r.memo_on(tree, "_xw_terms_by_share", _reads_by_share)
+
+
+def _reads_by_share(tree: ConceptTree) -> bool:
+    return any(
+        any(map(_follows_share, rec.decides))
+        or (rec.after is not None and rec.after.aligned is True)
+        for rec in terms(tree).values()
+    )
+
+
 def _site_at(tree: ConceptTree, key: TermsKey) -> Site | None:
     """The site at ``key``, ``None`` where the tree holds no record there."""
     tt = terms(tree)
@@ -3285,6 +3479,45 @@ def _site(tree: ConceptTree, tt: TreeTerms, key: TermsKey) -> Site:
         else None
     )
     return Site(tree, tt, key, rec, unit)
+
+
+def resolved(record: Terms, share: Share | None) -> Terms:
+    """The record as it reads for the player a link is counted for (the B1
+    design's rule, ADR-0070's amendment "the table step, B1: a decider who
+    may be the controller"): each decider who may be the controller
+    (:data:`MAY_BE_YOU`) that is the instruction's own player
+    (:attr:`Decider.aligned`, :attr:`After.aligned`) is that share's player,
+    ``you`` on the controller's share and ``another`` on another player's; a
+    decider that is not the instruction's own player ("unless its controller
+    pays" before your own scry — Condescend) is read as written, another
+    player's decision on every share. ``None``: the record as written, the
+    literal reading every caller asks for while the share is switched off
+    (the table step's B1-1)."""
+    if share is None:
+        return record
+    decides = tuple(
+        dataclasses.replace(d, who=share) if _follows_share(d) else d
+        for d in record.decides
+    )
+    after = record.after
+    if after is not None and after.aligned and after.decider in MAY_BE_YOU:
+        after = dataclasses.replace(after, decider=share)
+    if decides == record.decides and after is record.after:
+        return record
+    return dataclasses.replace(record, decides=decides, after=after)
+
+
+def _follows_share(d: Decider) -> bool:
+    """Whether a decider reads as the share's player (:func:`resolved`): one
+    who may be the controller and is the instruction's own player (``aligned``
+    is set only on a decider of :data:`MAY_BE_YOU`)."""
+    return d.aligned is True
+
+
+def _at(s: Site, share: Share | None) -> Site:
+    """``s`` with its record read on ``share`` (:func:`resolved`)."""
+    rec = resolved(s.record, share)
+    return s if rec is s.record else dataclasses.replace(s, record=rec)
 
 
 #: The recovery stage's mark for a condition the text states and no node
@@ -3343,11 +3576,14 @@ def _given_itself(s: Site) -> bool:
     )
 
 
-def after_is_condition(s: Site) -> bool:
+def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     """Whether the "if you do" / "if you don't" / "when you do", or the
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
-    ``reads.free_decline``) and a creature priced on a repeating trigger."""
+    ``reads.free_decline``) and a creature priced on a repeating trigger.
+    Read on ``share`` (:func:`resolved`; ``None``: as written), as every
+    view below."""
+    s = _at(s, share)
     a = s.record.after
     if a is None or _priced_after(s):
         return False
@@ -3358,17 +3594,18 @@ def after_is_condition(s: Site) -> bool:
     )
 
 
-def conditional(s: Site) -> bool:
+def conditional(s: Site, *, share: Share | None = None) -> bool:
     """Whether a condition gates the instruction (§4.3): an open condition
     (:func:`open_conditions`) or an "if you do" that is one
     (:func:`after_is_condition`)."""
-    return bool(open_conditions(s)) or after_is_condition(s)
+    return bool(open_conditions(s)) or after_is_condition(s, share=share)
 
 
-def own_condition(s: Site) -> bool:
+def own_condition(s: Site, *, share: Share | None = None) -> bool:
     """Whether every condition gating it is the controller's own (§4.3):
     each open condition theirs, and an "if you do" on an option of the
     controller's alone."""
+    s = _at(s, share)
     if not conditional(s):
         return False
     if any(c.whose != "yours" for c in open_conditions(s)):
@@ -3388,7 +3625,7 @@ def cast_elsewhere(s: Site) -> bool:
     return any(c.settled == "never" for c in s.record.conditions)
 
 
-def decided(s: Site) -> bool:
+def decided(s: Site, *, share: Share | None = None) -> bool:
     """Whether another player decides whether it happens (§4.3): a decider
     who is not the controller, or an "if you do" on an option not the
     controller's alone. A pile's splitter (``how`` ``splits_pile``) decides
@@ -3396,26 +3633,31 @@ def decided(s: Site) -> bool:
     (the owner's ruling of 2026-12-04, "piles are certain; the other player
     shapes how many": ADR-0070's amendment "rulings for the table step"); the
     picker of a pile is a choice (:attr:`Terms.choice`), no decider."""
+    s = _at(s, share)
     a = s.record.after
     return (a is not None and a.decider not in (None, "you")) or any(
         d.who != "you" and d.how != "splits_pile" for d in s.record.decides
     )
 
 
-def optional(s: Site) -> bool:
+def optional(s: Site, *, share: Share | None = None) -> bool:
     """Whether the controller may decline it (§4.3: ``decides.who=you,
     how=may``, not carried, no ``gives_up`` it pays for): a "you may" of
     theirs taken for it (not one whose declined arm it is), wherever the
     record writes it (the instruction, its trigger, a named player, an "up
     to", a keyword, a replacement), not carried from an earlier instruction,
     and no creature given up for it priced as a cost."""
+    s = _at(s, share)
     return any(map(your_option, s.record.decides)) and not creatures_given(s)
 
 
-def your_option(d: Decider) -> bool:
+def your_option(d: Decider, *, share: Share | None = None) -> bool:
     """Whether a decider is a "you may" of the controller's taken for the
-    instruction and not carried from an earlier one (:func:`optional`)."""
-    return d.who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
+    instruction and not carried from an earlier one (:func:`optional`), read
+    on ``share`` (an aligned decider who may be the controller is the
+    share's player: :func:`resolved`)."""
+    who = share if share is not None and _follows_share(d) else d.who
+    return who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
 
 
 def creatures_given(s: Site) -> int:

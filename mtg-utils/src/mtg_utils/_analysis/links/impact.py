@@ -53,6 +53,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
+    from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.mana import ManaLink
 
@@ -4045,21 +4046,42 @@ def cast_value(card: dict, link: DeathLink) -> float:
     return printed
 
 
+#: The share each side's number reads its links on (the table step's B1: a
+#: link is counted for a player): your creatures are yours, an opponent's
+#: another player's. The ``"any"`` side has none of its own (the B1 design's
+#: question Q2, not ruled): it reads the record as written.
+SIDE_SHARE: Mapping[str, Share | None] = {
+    "yours": "you",
+    "theirs": "another",
+    "any": None,
+}
+
+
+def side_share(side: Side, *, by_side: bool) -> Share | None:
+    """The share ``side``'s number asks its links for (:data:`SIDE_SHARE`)
+    where it reads by side; ``None`` (the record as written) otherwise, which
+    every caller asks for while the share is switched off (the table step's
+    B1-1)."""
+    return SIDE_SHARE[side] if by_side else None
+
+
 def counted_links(
     card: dict,
     *,
     dies: bool = False,
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
+    share: Share | None = None,
 ) -> list[DeathLink]:
     """The card's links the number counts: those that name a creature and
     leave it off the battlefield (no blink unless ``blinks``: a blink is no
     removal and is a leave; no token of the card's own). With ``dies``, only
     links that put the creature into a graveyard (CR 700.4);
-    with ``accepts``, only links it admits."""
+    with ``accepts``, only links it admits. Built for ``share``
+    (``deaths.card_leave_links``)."""
     return [
         link
-        for link in card_leave_links(card)
+        for link in card_leave_links(card, share)
         if link.creature
         and (blinks or link.back != "blink")
         and not link.tokens_only
@@ -4285,6 +4307,7 @@ def impact(
     dies: bool = False,
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
+    by_side: bool = False,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and its largest link: the
     best of its counted links (:func:`counted_links`, each by
@@ -4295,10 +4318,14 @@ def impact(
     halves of one ability are not added. The card leaving itself counts
     once, and no sum takes more creatures than are ever there.
     ``accepts=lambda link: feeds(link, wait)`` counts for one trigger: a
-    sacrifice trigger counts no destroy."""
+    sacrifice trigger counts no destroy. With ``by_side``, the links are
+    built for ``side``'s share (:func:`side_share`); without, as written."""
+    share = side_share(side, by_side=by_side)
     scored = [
         (card_link_impact(card, link, board, side), link)
-        for link in counted_links(card, dies=dies, blinks=blinks, accepts=accepts)
+        for link in counted_links(
+            card, dies=dies, blinks=blinks, accepts=accepts, share=share
+        )
     ]
     if not scored:
         return (0.0, None)

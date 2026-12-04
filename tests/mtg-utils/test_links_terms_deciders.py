@@ -136,3 +136,173 @@ def test_that_permanents_controller_may_sacrifice_is_its_controllers():
         assert _whos(name, "Sacrifice") == [
             (("target_controller", "may", "instruction"),)
         ], name
+
+
+# ── B1-1: the alignment fact and the share, switched off ──────────────────────
+
+
+def _site(name: str, tag: str, index: int = 0) -> tm.Site:
+    """The site of ``name``'s ``index``-th instruction of phase's ``tag``."""
+    for tree in trees_for(test_card(name)):
+        tt = tm.terms(tree)
+        keys = [
+            tt.key_of(concept.node)
+            for unit in tree.units
+            for concept in unit.iter_concepts()
+            if tag_of(concept.node) == tag
+        ]
+        found = [k for k in dict.fromkeys(keys) if k is not None]
+        if len(found) > index:
+            return tm._site(tree, tt, found[index])
+    raise LookupError((name, tag, index))
+
+
+#: Six instructions whose decider may be the controller, with whether that
+#: player is the instruction's own (the alignment fact), worked from the text:
+#: (card, phase's tag, which of them, the decider, aligned).
+ALIGNMENT = [
+    # "Each player may search their library for up to X creature cards ...":
+    # the searcher decides and gains
+    ("Weird Harvest", "SearchLibrary", 0, "each_player", True),
+    # "Return target creature to its owner's hand unless its controller pays
+    # {1}.": the payer controls the creature that leaves
+    ("Crystal Shard", "Bounce", 0, "target_controller", True),
+    # "At the beginning of each player's upkeep, that player may sacrifice a
+    # creature of their choice.": the sacrificer decides (CR 701.21a)
+    ("Pillar Tombs of Aku", "Sacrifice", 0, "each_player", True),
+    # "Counter target spell unless its controller pays {X}. Scry 2.": the scry
+    # is yours, whoever pays
+    ("Condescend", "Scry", 0, "target_controller", False),
+    # "that creature's controller may have it deal damage equal to its power to
+    # any target of their choice": the permanent hit is whoever's they pick
+    ("Pandemonium", "DealDamage", 0, "each_player", False),
+]
+
+
+def _decider(s: tm.Site) -> tm.Decider:
+    (found,) = [d for d in s.record.decides if d.who in tm.MAY_BE_YOU]
+    return found
+
+
+def test_the_alignment_fact():
+    """The record says whether the deciding player is the instruction's own
+    (``Decider.aligned``, ``After.aligned``): five deciders, and Pillar Tombs
+    of Aku's own sacrifice, "If that player doesn't, they lose 5 life and you
+    sacrifice this enchantment": the wait is on the upkeep's player's option,
+    the sacrifice the controller's (not aligned)."""
+    for name, tag, index, who, aligned in ALIGNMENT:
+        d = _decider(_site(name, tag, index))
+        assert (d.who, d.aligned) == (who, aligned), name
+    own = _site("Pillar Tombs of Aku", "Sacrifice", 1).record.after
+    assert own is not None
+    assert (own.relation, own.decider, own.aligned) == ("did_not", "each_player", False)
+
+
+#: The same six read on each share: (decided, optional) on the controller's
+#: share and on another player's.
+RESOLVED = {
+    "Weird Harvest": ((False, True), (True, False)),
+    "Crystal Shard": ((False, False), (True, False)),
+    "Pillar Tombs of Aku": ((False, True), (True, False)),
+    "Condescend": ((True, False), (True, False)),
+    "Pandemonium": ((True, False), (True, False)),
+}
+
+
+def test_resolved_reads_an_aligned_decider_as_the_shares_player():
+    """On the controller's share an aligned decider who may be the controller
+    is the controller (an option of theirs, no other player's decision); on
+    another player's share, another player's decision; a decider that is not
+    the instruction's own player is another player's decision on both. With
+    no share the record reads as written (another player's decision)."""
+    for name, tag, index, _who, _aligned in ALIGNMENT:
+        s = _site(name, tag, index)
+        mine, theirs = RESOLVED[name]
+        assert (tm.decided(s, share="you"), tm.optional(s, share="you")) == mine, name
+        assert (
+            tm.decided(s, share="another"),
+            tm.optional(s, share="another"),
+        ) == theirs, name
+        assert (tm.decided(s), tm.optional(s)) == (True, False), name
+        assert tm.resolved(s.record, None) is s.record
+    own = _site("Pillar Tombs of Aku", "Sacrifice", 1)
+    for share in (None, "you", "another"):
+        assert tm.decided(own, share=share), share
+        assert tm.after_is_condition(own, share=share), share
+
+
+def test_leave_links_are_built_per_share():
+    """ "Whenever a player casts a creature spell, that player sacrifices a
+    permanent of their choice unless they pay {1}." (Aether Barrier): no row
+    turns its payer, so the build for the controller's share reads the
+    sacrifice as the controller's own choice (certain), another player's as
+    that player's decision (not certain), and the build with no share as
+    written (not certain). A card whose records no share changes is built
+    once (Condescend)."""
+    from mtg_utils._analysis.links import deaths
+
+    card = test_card("Aether Barrier")
+    certain = {
+        share: {lk.certain for lk in deaths.card_leave_links(card, share)}
+        for share in (None, "you", "another")
+    }
+    assert certain == {None: {False}, "you": {True}, "another": {False}}
+    plain = test_card("Condescend")
+    for share in ("you", "another"):
+        assert deaths.card_leave_links(plain, share) is deaths.card_leave_links(plain)
+
+
+def test_no_share_changes_no_fact():
+    """With no share every record reads as written, and a tree whose records
+    a share changes nowhere (``terms.reads_by_share``) reads the same on
+    every share and builds its leave links once: on every testkit card. The
+    removal number and the removal row read by no side ask for no share."""
+    from mtg_utils._analysis.links import deaths, impact, labels
+    from mtg_utils.testkit import snapshot_records
+
+    shares = ("you", "another")
+    by_share = 0
+    for rec in snapshot_records():
+        name = rec["name"]
+        card = test_card(name)
+        for tree in trees_for(card):
+            records = list(tm.terms(tree).values())
+            assert all(tm.resolved(rec, None) is rec for rec in records)
+            if tm.reads_by_share(tree):
+                by_share += 1
+                continue
+            for share in shares:
+                assert all(tm.resolved(rec, share) == rec for rec in records), name
+                assert deaths.leave_links(tree, share) is deaths.leave_links(tree)
+        assert deaths.card_leave_links(card, None) is deaths.card_leave_links(card)
+    assert by_share > 0
+    for name in ("Aether Barrier", "Crystal Shard", "Pillar Tombs of Aku"):
+        card = test_card(name)
+        for side in ("yours", "theirs", "any"):
+            assert impact.impact(card, impact.COMMANDER, side) == impact.impact(
+                card, impact.COMMANDER, side, by_side=False
+            )
+        assert labels.removes_for_a_row(card, impact.COMMANDER) == (
+            labels.removes_for_a_row(card, impact.COMMANDER, by_side=False)
+        )
+
+
+def test_the_removal_number_reads_its_sides_build_when_asked():
+    """Switched on by a caller (none does in this slice), the removal number
+    reads the build of its side's share: Aether Barrier's sacrifice, on your
+    side your own choice (certain), takes more of your creatures than the
+    record as written says; on the opponents' side, their decision, it is the
+    record as written; the removal row, read on the opponents' side, is the
+    same either way."""
+    from mtg_utils._analysis.links import impact, labels
+
+    card = test_card("Aether Barrier")
+    board = impact.COMMANDER
+    yours = impact.impact(card, board, "yours")[0]
+    assert impact.impact(card, board, "yours", by_side=True)[0] > yours > 0
+    assert impact.impact(card, board, "theirs", by_side=True) == impact.impact(
+        card, board, "theirs"
+    )
+    assert labels.removes_for_a_row(card, board, by_side=True) == (
+        labels.removes_for_a_row(card, board)
+    )

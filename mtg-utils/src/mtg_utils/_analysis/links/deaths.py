@@ -29,9 +29,10 @@ those (the roster gates in ``test_links_deaths``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import functools
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
@@ -1163,7 +1164,15 @@ def _death_link(
     )
 
 
-def _record_facts(found: terms.Site | None, read: dict) -> dict[str, Any]:
+#: The player a build of the links is for (``terms.Share``), named here so
+#: the numbers, the labels and the need pages reach the record only through
+#: the link modules.
+Share = terms.Share
+
+
+def _record_facts(
+    found: terms.Site | None, read: dict, *, share: terms.Share | None = None
+) -> dict[str, Any]:
     """A leave link's condition, decider, resolving-cost and random-mode facts
     (``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` as
     ``decided`` turned over, ``sacrifices`` given up as it resolves,
@@ -1174,11 +1183,12 @@ def _record_facts(found: terms.Site | None, read: dict) -> dict[str, Any]:
     with no record at its key raises: it is a root the record's builder does
     not walk (the design check's change 8: every link has a record, no
     legacy path), and any default would be a fact read from nothing. No card
-    of the whole pool hits it (``impact/terms-4/loose.py``)."""
+    of the whole pool hits it (``impact/terms-4/loose.py``). Read on
+    ``share``, the player the build is for (:func:`leave_links`)."""
     if found is None:
         msg = f"a leave link ({read.get('via')}) with no terms record"
         raise LookupError(msg)
-    facts = legacy.death_facts(legacy.DeathRead(site=found, **read))
+    facts = legacy.death_facts(legacy.DeathRead(site=found, **read), share=share)
     return {
         "conditional": facts["conditional"],
         "own_condition": facts["own_condition"],
@@ -1565,6 +1575,7 @@ def _link(
     holder: object = _THE_CARD,
     mana: int | None = None,
     made: _Made | None = None,
+    share: terms.Share | None = None,
 ) -> DeathLink | None:
     """The death link one instruction makes, if any; with ``leaves``, the link
     of any instruction that moves a permanent off the battlefield, whatever its
@@ -1582,7 +1593,13 @@ def _link(
     route, reach = routed
     if route == "legend":
         return _legend_link(
-            tree, node, role, delivery=delivery, repeatable=repeatable, unit=unit
+            tree,
+            node,
+            role,
+            delivery=delivery,
+            repeatable=repeatable,
+            unit=unit,
+            share=share,
         )
     if route == "shrink" and not _shrinks(tag, node):
         return None
@@ -1610,6 +1627,7 @@ def _link(
             root=root,
             leaves=leaves,
             mana=mana,
+            share=share,
         )
     group = (
         _chosen_before(unit, node)
@@ -1886,6 +1904,7 @@ def _link(
                 "route": route,
                 "hit": bool(hit),
             },
+            share=share,
         ),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
@@ -2611,6 +2630,7 @@ def _made_link(
     root: object,
     leaves: bool,
     mana: int | None,
+    share: terms.Share | None = None,
 ) -> DeathLink | None:
     """The link of an instruction on what the same ability just made or put
     onto the battlefield (:class:`_Made`): yours, of the types it was made
@@ -2660,6 +2680,7 @@ def _made_link(
                 "role": role,
                 "route": route,
             },
+            share=share,
         ),
     )
 
@@ -2859,6 +2880,7 @@ def _counter_damage_links(
     repeatable: bool,
     unit: AbilityUnit | None = None,
     mana: int | None = None,
+    share: terms.Share | None = None,
 ) -> Iterator[DeathLink]:
     """The wider walk's links for damage that can be dealt to a planeswalker
     or a battle (:data:`DAMAGE_ROUTES`), one a type: "any target" (CR 115.4), a
@@ -2900,6 +2922,7 @@ def _counter_damage_links(
                     "role": role,
                     "route": route,
                 },
+                share=share,
             ),
         )
 
@@ -3016,6 +3039,7 @@ def _legend_link(
     delivery: str,
     repeatable: bool,
     unit: AbilityUnit | None,
+    share: terms.Share | None = None,
 ) -> DeathLink | None:
     """The legend rule's link (CR 704.5j) for a copy effect: you end up with two
     legendary creatures of one name, choose one, and the other is put into its
@@ -3056,6 +3080,7 @@ def _legend_link(
         **_record_facts(
             terms.site(tree, node),
             {"via": legacy.VIA_LEGEND, "unit": unit, "node": node, "role": role},
+            share=share,
         ),
         # CR 704.5j: only a legendary permanent dies to the legend rule, so a
         # copy of a creature the target only names (City of Death's "target
@@ -3075,6 +3100,7 @@ def _recovered_link(
     *,
     delivery: str,
     repeatable: bool,
+    share: terms.Share | None = None,
 ) -> DeathLink | None:
     """The link of a node phase left unparsed (``Unimplemented``), read off the
     recovery stage's concept, subject and scope for it. A mass sacrifice is
@@ -3126,7 +3152,7 @@ def _recovered_link(
                 delivery=delivery,
                 repeatable=repeatable,
                 verb="Unimplemented",
-                **_record_facts(found, read),
+                **_record_facts(found, read, share=share),
             )
         return _death_link(
             tree,
@@ -3137,7 +3163,7 @@ def _recovered_link(
             delivery=delivery,
             repeatable=repeatable,
             verb="Unimplemented",
-            **_record_facts(found, read),
+            **_record_facts(found, read, share=share),
         )
     mass = "Mass" in reading
     if (
@@ -3175,7 +3201,7 @@ def _recovered_link(
         repeatable=repeatable,
         verb="Unimplemented",
         each_player=edict,
-        **_record_facts(found, {**read, "picked": picked}),
+        **_record_facts(found, {**read, "picked": picked}, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
         one_player=mass
@@ -3215,7 +3241,11 @@ def _an_opponent_chose(unit: AbilityUnit, node: object) -> bool:
 
 
 def _static_links(
-    tree: ConceptTree, unit: AbilityUnit, *, leaves: bool = False
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    *,
+    leaves: bool = False,
+    share: terms.Share | None = None,
 ) -> Iterator[DeathLink]:
     """The links a static ability makes: a toughness reduction it applies (CR
     704.5f), and the abilities it grants ("... has '{T}: Destroy target black
@@ -3230,13 +3260,19 @@ def _static_links(
         if pt_mod_signs(sdef)[1] < 0 and filter_can_name_creature(
             affected, self_is_creature=tree.is_type("Creature")
         ):
-            link = _static_shrink(tree, affected, unit, sdef)
+            link = _static_shrink(tree, affected, unit, sdef, share=share)
             if link.reach == "all" and _fed_by_its_own_counters(tree, sdef):
                 link = replace(link, grows=True)
             yield link
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(
-                tree, definition, kind, affected, leaves=leaves, trigger=trigger
+                tree,
+                definition,
+                kind,
+                affected,
+                leaves=leaves,
+                trigger=trigger,
+                share=share,
             )
 
 
@@ -3275,7 +3311,12 @@ def _fed_by_its_own_counters(tree: ConceptTree, sdef: object) -> bool:
 
 
 def _static_shrink(
-    tree: ConceptTree, affected: object, unit: AbilityUnit, sdef: object
+    tree: ConceptTree,
+    affected: object,
+    unit: AbilityUnit,
+    sdef: object,
+    *,
+    share: terms.Share | None = None,
 ) -> DeathLink:
     """A static toughness reduction's link: on the card itself, on the one
     creature an Aura or Equipment is attached to (:func:`host_side`), or on
@@ -3303,6 +3344,7 @@ def _static_shrink(
         **_record_facts(
             terms.site(tree, sdef),
             {"via": legacy.VIA_STATIC, "unit": unit, "node": sdef, "role": "static"},
+            share=share,
         ),
     )
 
@@ -3380,6 +3422,7 @@ def _granted_links(
     leaves: bool = False,
     repeatable: bool | None = None,
     trigger: object = None,
+    share: terms.Share | None = None,
 ) -> Iterator[DeathLink]:
     """The links of an ability granted to ``holder`` (the filter it is granted
     to, or the node of the token that has it): each of its effects and its
@@ -3419,6 +3462,7 @@ def _granted_links(
             holder=holder,
             mana=mana,
             made=made,
+            share=share,
         )
         made = _next_made(tree, effect, made, holder)
         if link:
@@ -3426,7 +3470,13 @@ def _granted_links(
         if leaves:
             found.extend(
                 _counter_damage_links(
-                    tree, effect, "effect", delivery=how, repeatable=again, mana=mana
+                    tree,
+                    effect,
+                    "effect",
+                    delivery=how,
+                    repeatable=again,
+                    mana=mana,
+                    share=share,
                 )
             )
         condition = delayed.get(id(effect))
@@ -3446,6 +3496,7 @@ def _granted_links(
             leaves=leaves,
             holder=holder,
             mana=mana,
+            share=share,
         )
         if link:
             yield _with_unpriced(link, words)
@@ -3459,6 +3510,7 @@ def _conferred_links(
     repeatable: bool,
     leaves: bool,
     unit: AbilityUnit | None = None,
+    share: terms.Share | None = None,
 ) -> Iterator[DeathLink]:
     """The links of abilities an effect hands out: to objects for a while
     ("Until end of turn, all creatures gain '{T}: This creature deals damage
@@ -3487,6 +3539,7 @@ def _conferred_links(
                 delivery="granted:token",
                 repeatable=repeatable,
                 node=node,
+                share=share,
             )
     for sdef in list_field(node, "static_abilities"):
         affected = getattr(sdef, "affected", None)
@@ -3512,6 +3565,7 @@ def _conferred_links(
                 **_record_facts(
                     terms.site(tree, sdef),
                     {"via": legacy.VIA_HANDED_OUT, "unit": unit, "node": sdef},
+                    share=share,
                 ),
             )
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
@@ -3525,6 +3579,7 @@ def _conferred_links(
                 repeatable=repeatable
                 or (token and _granted_repeats(kind, trigger, node)),
                 trigger=trigger,
+                share=share,
             )
 
 
@@ -5013,7 +5068,12 @@ def _grants_itself_a_tap(
     return False
 
 
-def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
+def death_links(
+    tree: ConceptTree,
+    *,
+    leaves: bool = False,
+    share: terms.Share | None = None,
+) -> list[DeathLink]:
     """Every way the card's own text can make a creature die (CR 700.4); with
     ``leaves``, every way it can make a permanent leave the battlefield
     (:func:`leave_links`: the death links are the slice of those that put a
@@ -5045,7 +5105,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 if cnode.concept == "devour" and tag_of(node) == "Unimplemented":
                     # a devour phase could not parse, read by the recovery
                     # stage ("Devour X, where X is …" — Thromok the Insatiable)
-                    links.append(_keyword_link(tree, "Devour"))
+                    links.append(_keyword_link(tree, "Devour", share=share))
                     continue
                 recovered = cnode.concept in RECOVERED_ROUTES
                 if recovered and tag_of(node) == "Unimplemented":
@@ -5058,6 +5118,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         role,
                         delivery=delivery,
                         repeatable=repeatable,
+                        share=share,
                     )
                     if link is not None:
                         link = _with_unpriced(link, ("a recovered reading",))
@@ -5080,6 +5141,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                         leaves=leaves,
                         mana=mana,
                         made=made,
+                        share=share,
                     )
                 if link is not None and "a replacement" in cnode.unread:
                     # a replacement phase typed as an instruction takes
@@ -5111,6 +5173,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                             repeatable=repeatable,
                             unit=unit,
                             mana=mana,
+                            share=share,
                         )
                     )
                 if role == "effect" and tag_of(node) in _CONFERRING:
@@ -5122,6 +5185,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                             repeatable=repeatable,
                             leaves=leaves,
                             unit=unit,
+                            share=share,
                         )
                     )
                 condition = delayed.get(id(node))
@@ -5229,7 +5293,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                     links.append(replace(link, to="exile"))
             else:
                 links.append(link)
-        links.extend(_static_links(tree, unit, leaves=leaves))
+        links.extend(_static_links(tree, unit, leaves=leaves, share=share))
         key = ability_key(tree, index, unit)
         if (
             "Aura" in tree.card_subtypes
@@ -5266,7 +5330,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             continue
         if row.whose == "self" and not tree.is_type("Creature"):
             continue  # the permanent sacrificed is no creature
-        link = _keyword_link(tree, keyword)
+        link = _keyword_link(tree, keyword, share=share)
         if link.creature or leaves:
             # a keyword's own trigger on the card's attack waits as a printed
             # one does (mobilize, decayed)
@@ -5287,7 +5351,11 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             links.append(
                 replace(
                     _keyword_link(
-                        tree, keyword, delivery="granted:cost", repeatable=True
+                        tree,
+                        keyword,
+                        delivery="granted:cost",
+                        repeatable=True,
+                        share=share,
                     ),
                     ability=f"{tree.name}|granted:{keyword}",
                 )
@@ -5310,6 +5378,7 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 **_record_facts(
                     terms.rule_site(tree, "Saga"),
                     {"via": legacy.VIA_RULE, "route": "sacrifice"},
+                    share=share,
                 ),
             )
         )
@@ -5352,6 +5421,7 @@ def _keyword_link(
     delivery: str | None = None,
     repeatable: bool | None = None,
     node: object = None,
+    share: terms.Share | None = None,
 ) -> DeathLink:
     """The sacrifice a keyword's own rule makes (:data:`KEYWORD_SACRIFICES`):
     on the card as printed, or — with ``delivery`` and ``repeatable`` stated
@@ -5381,6 +5451,7 @@ def _keyword_link(
             if node is None
             else terms.site(tree, node),
             {"via": legacy.VIA_KEYWORD, "route": "sacrifice", "node": node},
+            share=share,
         ),
     )
 
@@ -5640,10 +5711,57 @@ def feeds(link: DeathLink, wait: DeathWait) -> bool:
     return link.whose in ("theirs", "either")
 
 
-@card_read("death_links")
-def card_death_links(card: dict) -> tuple[DeathLink, ...]:
-    """:func:`death_links` over every face's tree of ``card``."""
-    return tuple(link for tree in trees_for(dict(card)) for link in death_links(tree))
+def card_death_links(
+    card: dict, share: terms.Share | None = None
+) -> tuple[DeathLink, ...]:
+    """:func:`death_links` over every face's tree of ``card``, built for
+    ``share`` (:func:`card_leave_links`): one build where the share changes
+    no record of the card's (``terms.reads_by_share``), and with none, the
+    record as written."""
+    return _DEATH_LINKS[_card_share(card, share)](card)
+
+
+def _death_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, ...]:
+    return tuple(
+        link
+        for tree in trees_for(dict(card))
+        for link in death_links(tree, share=_tree_share(tree, share))
+    )
+
+
+def _tree_share(tree: ConceptTree, share: terms.Share | None) -> terms.Share | None:
+    """The share a tree's links are built for: ``share`` where it changes how
+    a record of the tree reads (``terms.reads_by_share``), else none (the one
+    build every share reads)."""
+    return share if share is not None and terms.reads_by_share(tree) else None
+
+
+def _card_share(card: dict, share: terms.Share | None) -> terms.Share | None:
+    """:func:`_tree_share` for a card: ``share`` where it changes how a
+    record of one of the card's trees reads, else none, so a card the share
+    changes nowhere reads its one build."""
+    if share is None or not any(
+        terms.reads_by_share(tree) for tree in trees_for(dict(card))
+    ):
+        return None
+    return share
+
+
+def _per_share_reads(
+    namespace: str, read: Callable[..., tuple[DeathLink, ...]]
+) -> dict[terms.Share | None, Callable[[dict], tuple[DeathLink, ...]]]:
+    """One card read of ``read`` per share, each in its own write-back
+    namespace (``namespace`` for none, ``namespace:<share>`` for a share), so
+    one share's build is never served for another's."""
+    return {
+        share: card_read(f"{namespace}:{share}" if share else namespace)(
+            functools.partial(read, share=share)
+        )
+        for share in (None, *get_args(terms.Share))
+    }
+
+
+_DEATH_LINKS = _per_share_reads("death_links", _death_links_at)
 
 
 @card_read("death_waits")
@@ -5652,25 +5770,53 @@ def card_death_waits(card: dict) -> tuple[DeathWait, ...]:
     return tuple(wait for tree in trees_for(dict(card)) for wait in death_waits(tree))
 
 
-def leave_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+def leave_links(
+    tree: ConceptTree, share: terms.Share | None = None
+) -> tuple[DeathLink, ...]:
     """Every way the card's own text can make a permanent leave the battlefield:
     the death links, and every destroy, sacrifice, exile, return to hand and
     tuck of a permanent of any type. Each says what the permanent has to be
     (``types``, ``creature``), where it goes (``to``) and whether it comes back
     (``back``). Walked once a tree (``reads.memo_on``): the card read, the
-    lanes that are views over the links and the ledger share it."""
+    lanes that are views over the links and the ledger share it.
+
+    Built for ``share``, the player the links are counted for (the table
+    step's B1): each record's decider who may be the controller and is the
+    instruction's own player reads as that player (``terms.resolved``), so
+    ``certain``, ``conditional`` and the count-once words a link carries are
+    the share's. A tree whose records the share changes nowhere
+    (``terms.reads_by_share``) is built once, the build with no share; with
+    none, the record as written (every caller's while the share is switched
+    off). Each share's build is memoized under its own key."""
+    built = _tree_share(tree, share)
+    if built is not None:
+        return memo_on(
+            tree,
+            f"_xw_leave_links:{built}",
+            lambda t: tuple(death_links(t, leaves=True, share=built)),
+        )
     return memo_on(
         tree, "_xw_leave_links", lambda t: tuple(death_links(t, leaves=True))
     )
 
 
-@card_read("leave_links")
-def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
-    """:func:`leave_links` over every face's tree of ``card``. A repeatable
-    link of the back face of a transforming card (CR 712.2: such a card turns
-    over to its other face by its own abilities) counts once, as the front's
-    transform does (``card_blockers``): Vance's Blasting Cannons turns into
-    Spitfire Bastion, a land, on a third spell in a turn."""
+def card_leave_links(
+    card: dict, share: terms.Share | None = None
+) -> tuple[DeathLink, ...]:
+    """:func:`leave_links` over every face's tree of ``card``, built for
+    ``share`` (one build where the share changes no record of the card's;
+    with none, the record as written). Each share's build is a card read of
+    its own (write-back namespaces ``leave_links``, ``leave_links:you``,
+    ``leave_links:another``)."""
+    return _LEAVE_LINKS[_card_share(card, share)](card)
+
+
+def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, ...]:
+    """:func:`card_leave_links` for one share. A repeatable link of the back
+    face of a transforming card (CR 712.2: such a card turns over to its
+    other face by its own abilities) counts once, as the front's transform
+    does (``card_blockers``): Vance's Blasting Cannons turns into Spitfire
+    Bastion, a land, on a third spell in a turn."""
     front = str(card.get("name") or "").split(" // ")[0]
     back_faces = card.get("layout") in _TRANSFORMING_LAYOUTS
     trees = trees_for(dict(card))
@@ -5682,7 +5828,7 @@ def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
         # a modal spell: phase's card-root modes (CR 700.2), not a rider
         modal = bool(tree.card_modal_mode_descriptions)
         back = back_faces and tree.name != front
-        links = leave_links(tree)
+        links = leave_links(tree, share)
         every = modal and sum(
             1 for lk in links if lk.reach == "all" and lk.creature
         ) >= len(tree.card_modal_mode_descriptions)
@@ -5711,6 +5857,9 @@ def card_leave_links(card: dict) -> tuple[DeathLink, ...]:
                 )
             out.append(link)
     return tuple(out)
+
+
+_LEAVE_LINKS = _per_share_reads("leave_links", _leave_links_at)
 
 
 class CounterPlacement(NamedTuple):

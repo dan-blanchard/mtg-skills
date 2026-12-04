@@ -45,11 +45,13 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
     plain_kill,
+    side_share,
 )
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 
 if TYPE_CHECKING:  # pragma: no cover
+    from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._card_ir.crosswalk import ConceptTree
 
 #: Whose permanent a removal link can take: an opponent's, or either side's.
@@ -67,9 +69,10 @@ def removes(link: DeathLink) -> bool:
     )
 
 
-def removal_links(card: dict) -> tuple[DeathLink, ...]:
-    """The card's removal links (:func:`removes`)."""
-    return tuple(link for link in card_leave_links(card) if removes(link))
+def removal_links(card: dict, share: Share | None = None) -> tuple[DeathLink, ...]:
+    """The card's removal links (:func:`removes`), built for ``share``
+    (``deaths.card_leave_links``)."""
+    return tuple(link for link in card_leave_links(card, share) if removes(link))
 
 
 def sweep_links(card: dict) -> tuple[DeathLink, ...]:
@@ -120,7 +123,7 @@ def sweeps(link: DeathLink) -> bool:
     return removes(link) and (link.reach == "all" or link.each_player)
 
 
-def sweeps_for_a_row(card: dict, board: Board) -> bool:
+def sweeps_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> bool:
     """Whether a card counts toward the board-wipe row on ``board``: a sweep
     that takes outright permanents that are no creatures, and can name no
     creature (all artifacts, all enchantments), counts by the label alone
@@ -128,14 +131,18 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     where one use takes the board's line (``Board.wipe_line``) of the
     opponents' creatures or more. "Destroy target nonland permanent and all
     other permanents with the same name" (Maelstrom Pulse) is measured by the
-    number, not counted for the artifact it might take."""
-    leaves = card_leave_links(card)
+    number, not counted for the artifact it might take. With ``by_side``,
+    the links are built for the opposing side's share
+    (``impact.side_share``: the row counts the opponents' creatures);
+    without, as written."""
+    share = side_share("theirs", by_side=by_side)
+    leaves = card_leave_links(card, share)
     if any(
         sweeps(link) and _takes_noncreature(link) and not link.creature
         for link in leaves
     ):
         return True
-    links = counted_links(card)
+    links = counted_links(card, share=share)
     # a trigger the board has no rate for is the card's alternative, counted
     # under its main effect (``impact.sum_by_ability``): no wipe of its own
     # where the card has another removal link (Ugin's Binding's graveyard
@@ -164,19 +171,19 @@ def _one_per_opponent(link: DeathLink) -> bool:
     )
 
 
-def creature_removals(card: dict, board: Board) -> float:
+def creature_removals(card: dict, board: Board, *, by_side: bool = False) -> float:
     """How many opposing creatures a card is expected to remove over a game
     it is seen in: the best of its removal links (``impact.impact``)."""
-    return impact(card, board, "theirs", accepts=removes)[0]
+    return impact(card, board, "theirs", accepts=removes, by_side=by_side)[0]
 
 
-def takes_another_permanent(card: dict) -> bool:
+def takes_another_permanent(card: dict, share: Share | None = None) -> bool:
     """Whether a removal link of the card takes outright a permanent that is
     no creature and no land (:func:`_takes_noncreature`)."""
-    return any(_takes_noncreature(link) for link in removal_links(card))
+    return any(_takes_noncreature(link) for link in removal_links(card, share))
 
 
-def removes_for_a_row(card: dict, board: Board) -> bool:
+def removes_for_a_row(card: dict, board: Board, *, by_side: bool = False) -> bool:
     """Whether a card counts toward the removal row on ``board``: it takes a
     permanent that is no creature (:func:`takes_another_permanent`), or its
     impact on opposing creatures reaches the board's line
@@ -185,9 +192,11 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     cost you pay is none."""
     # The card's share of a plain kill spell to two places: a kill under a
     # condition another player decides is half of a plain one (0.4996 of it
-    # at three mana in Commander), and the line counts it.
-    return takes_another_permanent(card) or (
-        round(creature_removals(card, board) / plain_kill(board), 2)
+    # at three mana in Commander), and the line counts it. With ``by_side``
+    # the links are the opposing side's share's (``impact.side_share``).
+    share = side_share("theirs", by_side=by_side)
+    return takes_another_permanent(card, share) or (
+        round(creature_removals(card, board, by_side=by_side) / plain_kill(board), 2)
         >= board.removal_fraction
     )
 

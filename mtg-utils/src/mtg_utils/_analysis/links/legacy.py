@@ -334,19 +334,19 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 
 #: The deciders of an option that may be the controller's or another
 #: player's (:attr:`terms.After.decider`).
-MAYBE_YOURS: frozenset[str] = frozenset(
-    {"each_player", "chosen_player", "any_player", "either_player", "target_controller"}
-)
-#: The deciders who may be the controller that the record names no side for
-#: (each player in turn, either player, a player the controller picks, the
-#: controller of an object the ability names, which may be the controller's
-#: own): no view resolves them against the link's own player or share (the
-#: table step's plan, "GAP-DECIDER", its slice B1; its design,
+MAYBE_YOURS: frozenset[str] = tm.MAY_BE_YOU | {"any_player"}
+#: The deciders who may be the controller (each player in turn, either
+#: player, a player the controller picks, the controller of an object the
+#: ability names, which may be the controller's own): the record's own set
+#: (:data:`terms.MAY_BE_YOU`). A view reads one that is the instruction's own
+#: player as the share's player where it is given a share
+#: (:func:`terms.resolved`), and every caller gives none while the share is
+#: switched off (the table step's B1-1; its design,
 #: ``drafts/design-b1-decider.md`` §2, rule 4). A "may" or an option of one of
 #: them stands in the rows L25c and L43c; another player's and any player's
 #: (another player's decision on every share, an opponent always able to take
 #: it: the design's rule 3) stand in L25 and L43.
-MAY_BE_YOU: frozenset[str] = MAYBE_YOURS - {"any_player"}
+MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
 OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
@@ -1006,13 +1006,15 @@ def deleted_with(
     return frozenset(out)
 
 
-def draw_facts(d: DrawRead) -> dict[str, Any]:
+def draw_facts(d: DrawRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     """The card-draw facts of one link (:data:`DERIVED`): each derived from
     the record as every row of :data:`DRAW` whose predicate holds and that
-    names the fact reads it, then the rows' values in table order."""
+    names the fact reads it, read on ``share`` (:func:`_read_for`), then the
+    rows' values in table order."""
     rows = [dep for dep in DRAW if dep.words is None and dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d)) for name, derive in DERIVED.items()
+        name: derive(_read_for(name, rows, d, share))
+        for name, derive in DERIVED.items()
     }
     for dep in rows:
         if dep.sets is not UNSET:
@@ -1031,13 +1033,20 @@ def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, .
     return tm.outcomes(_read_for("branch", rows, d))
 
 
-def _read_for(fact: str, rows: list[Departure], d: Read) -> tm.Site:
+def _read_for(
+    fact: str, rows: list[Departure], d: Read, share: tm.Share | None = None
+) -> tm.Site:
     """The link's site with its record as ``rows`` (each holding on the link)
-    that name ``fact`` rewrite it, in table order."""
+    that name ``fact`` rewrite it, in table order, then read on ``share``
+    (:func:`terms.resolved`: each aligned decider who may be the controller
+    the share's player), after the rows, so a standing row still turns what
+    it turned (the table step's B1-1; ``None``, every caller's while the
+    share is switched off, reads the record as written)."""
     rec = d.site.record
     for dep in rows:
         if dep.reads is not None and fact in dep.facts:
             rec = dep.reads(rec, d)
+    rec = tm.resolved(rec, share)
     return d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
 
 
@@ -1639,15 +1648,16 @@ MANA: tuple[Departure, ...] = (
 )
 
 
-def mana_facts(d: ManaRead) -> dict[str, Any]:
+def mana_facts(d: ManaRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     """The mana facts of one link (:data:`MANA_DERIVED`): each derived from
     the record as every row of :data:`MANA` whose predicate holds and that
-    names the fact reads it, then the rows' values in table order (one value
-    for every fact a row names, a value per fact, or one a row computes from
-    the read)."""
+    names the fact reads it, read on ``share`` (:func:`_read_for`), then the
+    rows' values in table order (one value for every fact a row names, a
+    value per fact, or one a row computes from the read)."""
     rows = [dep for dep in MANA if dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d)) for name, derive in MANA_DERIVED.items()
+        name: derive(_read_for(name, rows, d, share))
+        for name, derive in MANA_DERIVED.items()
     }
     return _settle(rows, d, facts)
 
@@ -2571,14 +2581,16 @@ def use_facts(d: DeathRead) -> dict[str, Any]:
     return facts
 
 
-def death_facts(d: DeathRead) -> dict[str, Any]:
+def death_facts(d: DeathRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     """The removal facts of one leave link (:data:`DEATH_DERIVED`): each
     derived from the record as every row of :data:`DEATH` whose predicate
-    holds and that names the fact reads it, then the rows' values in table
-    order (one value for every fact a row names, a value per fact, or one a
-    row computes from the read)."""
+    holds and that names the fact reads it, read on ``share``
+    (:func:`_read_for`), then the rows' values in table order (one value for
+    every fact a row names, a value per fact, or one a row computes from the
+    read)."""
     rows = [dep for dep in DEATH if dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d)) for name, derive in DEATH_DERIVED.items()
+        name: derive(_read_for(name, rows, d, share))
+        for name, derive in DEATH_DERIVED.items()
     }
     return _settle(rows, d, facts)
