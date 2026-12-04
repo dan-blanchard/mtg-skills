@@ -640,6 +640,33 @@ phase-rs issue.
   Contract) counts one (its own entry below). Phase writes Rootweaver Druid's "the rest onto
   the battlefield tapped under their control" with `enters_under: You` on a tracked set no read
   takes as a land.
+- **What the review of the table step's B1-0 and B1-1 left** (2026-12-04,
+  `~/mtg/tuner-work/cause-graph/drafts/review-table-b1a.md`; card text from the lookups). (a)
+  FOR B1-3: the "unless" payers who control the object the ability names move with the share
+  (Crystal Shard, Carrionette, Erratic Portal, Excise, Fade Away: a commit of their own); on
+  your own share "a permanent of their choice" is still a victim's pick at 0.25 (Aether
+  Barrier, Possessed Portal: `impact._victim_picks_another`); two tests to write first (an
+  aligned "if they do"; `test_no_share_changes_no_fact` against literal values). (b) The
+  step-player "may" recorded as the controller's (B1-0 c, put back) also holds on Braids,
+  Conjurer Adept ("At the beginning of each player's upkeep, that player may put an artifact,
+  creature, or land card from their hand onto the battlefield."), Cheering Crowd ("At the
+  beginning of each player's first main phase, that player may put a +1/+1 counter on this
+  creature."), Lavabrink Floodgates, Ley Line and Ludevic, Necro-Alchemist ("At the beginning
+  of each player's end step, that player may draw a card if a player other than you lost life
+  this turn."). (c) The alignment fact is wrong by the text on 41 follow-on instructions with
+  no player slot of their own (Weird Harvest's put and shuffle; Oath of Lieges's and
+  Demolition Field's put and shuffle disagree with each other): no link reads them; fix before
+  one does. (d) Payers the record misnames, read by no number today: "target opponent ...
+  unless they" as a player the controller picks (Thornplate Intimidator, Starseer Mentor,
+  Remorseless Punishment, Demanding Dragon, Forbidden Ritual); an opponent-only payer as each
+  or either player (Hope-Ender Coatl, Parnesse, the Subtle Brush, Nazgûl Battle-Mace); Mogis,
+  God of Slaughter's "deals 2 damage to that player unless they sacrifice a creature of their
+  choice" as yours; no decider at all on Rhystic Cave ("Add one mana of that color unless any
+  player pays {1}.": its mana reads unconditional) and Wumpus Aberration ("target opponent may
+  put a creature card from their hand onto the battlefield."). (e) `terms.your_option`
+  resolves the share inline, beside `terms.resolved`; `resolved` leaves an After's payment
+  fields as set for another player's option (latent: no aligned "if they do" gives up a plain
+  creature today).
 - **What the table step's B1-0 and B1-1 left** (2026-12-04; ADR-0070's amendment "the table
   step, B1: a decider who may be the controller"; the design
   `~/mtg/tuner-work/cause-graph/drafts/design-b1-decider.md`; proofs

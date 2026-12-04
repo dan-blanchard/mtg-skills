@@ -217,8 +217,10 @@ class TermsKey(NamedTuple):
 @dataclass(frozen=True)
 class Decider:
     """Who may decline the instruction, or decide whether it happens.
-    ``aligned``, for a decider who may be the controller (:data:`MAY_BE_YOU`;
-    ``None`` for any other): whether the deciding player is the instruction's
+    ``aligned``, for a decider who may be the controller (:data:`MAY_BE_YOU`)
+    on an INSTRUCTION's record (``None`` for any other decider, and on an
+    ability's own record, which no link reads: 42 of them hold such a decider
+    unaligned): whether the deciding player is the instruction's
     own player, the one it acts on or for (:meth:`_Builder._aligned`): "Each
     player may search their library" (Weird Harvest) is; "Counter target
     spell unless its controller pays {X}. Scry 2." (Condescend: the scry is

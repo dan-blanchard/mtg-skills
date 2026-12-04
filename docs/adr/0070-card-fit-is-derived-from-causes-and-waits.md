@@ -185,6 +185,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-04: [who gains: every player's own optional wheel](0070/045-2026-12-04-who-gains-every-player-s-own-optional-wheel.md)
 - 2026-12-04: [the table step, phase A](0070/046-2026-12-04-the-table-step-phase-a.md)
 - 2026-12-04: [two rulings for either/or outcomes](0070/2026-12-04-two-rulings-for-either-or-outcomes.md)
+- 2026-12-04: [the table step, B1: a decider who may be the controller](0070/2026-12-04-the-table-step-b1-a-decider-who-may-be-the-controller.md)
 
 ## Consequences
 

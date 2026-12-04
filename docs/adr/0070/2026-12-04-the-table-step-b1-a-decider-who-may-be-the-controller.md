@@ -206,3 +206,35 @@ fact while the share is off):
 (the source tree of 818ac186): no number, row answer, lane or table row moved; the link facts
 moved nowhere on the last commit; the need pages, dumped on the last commit, are identical in
 full order (its verdict, `out/verdict-<last commit>-vs-baseline.txt`).
+
+**What the review left** (`~/mtg/tuner-work/cause-graph/drafts/review-table-b1a.md`: merge
+after text fixes; card text from the coordinator's lookups). For the slice that turns the
+share on (B1-3):
+
+- *The "unless" payers who control the object the ability names are in.* The design left
+  them as a choice; the build put `target_controller` in `terms.MAY_BE_YOU`, so turning the
+  share on moves them too: on your own side on Commander, Carrionette 1.092 to 1.285, Crystal
+  Shard 0.528 to 0.755 ("Return target creature to its owner's hand unless its controller
+  pays {1}."), Erratic Portal 0.584 to 0.988, Excise 0.589 to 0.841, Fade Away 0.109 to 0.156
+  (the review's whole-bulk run with every row standing). That is the ruling's reach, not a new
+  one (CR 118.12a makes an "unless" the payer's option, and on your own share the payer is
+  you; "a ruling reaches every case that shares its reason"): the coordinator's reading,
+  recorded so it can be disputed. B1-3 lands them as a commit of their own, each worked by
+  hand.
+- *On your own share, "a permanent of their choice" is still read as a victim's pick.* Aether
+  Barrier ("that player sacrifices a permanent of their choice unless they pay {1}.") and
+  Possessed Portal ("each player sacrifices a permanent of their choice unless they discard a
+  card.") keep the 0.25 share a victim gives up a creature at (`impact._victim_picks_another`)
+  where the picker is you; the glossary's free choice reads the outcome best for the thing
+  counted. B1-3 settles it with the share, measured.
+- *Two tests to write first in B1-3*: one that resolves an aligned "if they do" (deleting
+  `terms.resolved`'s `After` branch fails no test today: Curse of Chaos, Pillar Tombs of
+  Aku), and `test_no_share_changes_no_fact` against literal values (it compares a call with
+  itself).
+- *Record facts wrong by the text that no link reads today* (the backlog): the alignment of
+  41 follow-on instructions with no player slot of their own (Weird Harvest's put and
+  shuffle); "target opponent ... unless they" payers still recorded as a player the controller
+  picks (Thornplate Intimidator: "target opponent loses 3 life unless they sacrifice a nonland
+  permanent of their choice or discard a card."), and an opponent-only payer recorded as each
+  or either player (Hope-Ender Coatl: "counter target spell an opponent controls unless they
+  pay {1}."); `your_option` resolving the share on a path of its own.
