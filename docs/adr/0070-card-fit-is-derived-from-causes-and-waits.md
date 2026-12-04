@@ -5038,6 +5038,50 @@ not netted). Only those eight cards' draw links change (`whose`, and the hand fa
 it); no terms record, removal, mana or body number, label (`gains_cards` takes `each`), signal
 key or `card_classify` answer moves, and every table row's count holds.
 
+## Amendment, 2026-12-04: the table step, phase A
+
+The plan for deleting the tables' rows (`~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md`,
+section 4) splits the work into three phases: A deletes or splits rows with no per-card number
+moving, B fixes the record, keys and numbers that block rows, C deletes the ruled rows from the
+smallest effect up. This section is phase A, one commit a slice. Each slice was proved against
+the commit before it on every card the bulk holds (35,454, one an oracle id; scripts and outputs
+in `~/mtg/tuner-work/cause-graph/impact/table-a/`): the removal number theirs and yours,
+`mana_made`, `bodies` and `cards_gained` on the three boards and the removal and wipe row
+answers are equal on every card (`poolall.py`, the Commander-legal `terms-1/pool.py` widened to
+the whole bulk; `pooldiff.py`); every field of every leave, death, card-draw, mana and body link
+moves only on the slice's cards, in the facts the slice names, and every wait and label is
+unchanged (the review's `facts.py`, `factdiff.py`); no lane value moves (`terms-1/lanes.py`,
+`lanediff.py`); and the tables still hold (`tablescan.py`, the four tables over the whole bulk:
+every difference of the table from the literal views is explained by a row whose removal
+alone moves it (but one card-draw atom on Tarnation, legal nowhere, which two rows, L25 and
+L45b, each set, so neither alone moves it), each row's removal alone moves exactly its stated
+cards, every row's closure and every pair of closures gives no fact
+that is neither the table's nor the record's).
+
+### A1: whose a condition is (rows deleted: DRAW L9b, L53, L41, L54; DEATH L8d, L36)
+
+**The ruling** ("one value for every condition", 2026-12-02): every condition reads one value
+whoever's it is, and "the link facts (`own_condition`, `gives_up`, `Branch.own`) stay as facts;
+nothing reads them for a value." The six rows set whose a condition is against the record, so
+they go, and the record's own reading stands.
+
+**What moved** (`table-a/out/factdiff-A1.txt`), exactly the plan's 9 cards: `own_condition` on
+Repeating Barrage (L9b; "Raid — {3}{R}{R}: Return this card from your graveyard to your hand.
+Activate only if you attacked this turn.", now the controller's own), Curse of Chaos, Gix,
+Yawgmoth Praetor and Unifying Theory (L53; "that attacking player may discard a card. If the
+player does, they draw a card.", now no own condition), Pick Up the Pace (L41; "You may play
+cards exiled with this enchantment as long as you attacked this turn.", own), Lord Skitter's
+Butcher (L54; its mode "You may sacrifice another creature. If you do, scry 2, then draw a
+card.", own, on the scry and the draw), Fraying Line and Tunnel of Love (L36; Fraying Line's
+"At the beginning of each player's upkeep, that player may pay {2}. ... Otherwise, exile this
+artifact and each creature without a rope counter on it", no own condition); and on Devastating
+Mastery (L8d; "You may pay {2}{W}{W} rather than pay this spell's mana cost. If the {2}{W}{W}
+cost was paid, an opponent chooses up to two nonland permanents they control and returns them
+to their owner's hand.") the return is now conditional, and the controller's own, as the plan's
+row scan measured: the one fact of the slice that is not whose, on a link no number reads for
+that card (the destroy-all of the same ability is the larger). No number moved on any card;
+no count-once word, label, wait, lane or commander need page moved. The tables hold DRAW 25
+rows, MANA 29, DEATH 28, USES 2; every remaining row's recount equals its stated cards.
 
 ## Consequences
 

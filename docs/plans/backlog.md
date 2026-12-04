@@ -721,7 +721,9 @@ phase-rs issue.
   answered: ADR-0070's amendment "four more rulings for the table step"); its slices: A1 to
   A5 move no number, B1 to B9 are the record, key and number fixes that unblock rows, C1 to
   C13 the ruled deletions from the smallest effect, then the token links reading the record
-  with the count-once ceiling. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  with the count-once ceiling. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
+  "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
+  deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording to put right in `links/legacy.py` with the first slice that edits it:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on

@@ -132,9 +132,6 @@ def test_an_empty_table_reads_the_record_alone():
         # card, put it onto the battlefield tapped. Otherwise, draw a card.": the
         # "otherwise" arm is a branch, no condition too
         ("L5", "Thrasios, Triton Hero", "Draw", "conditional", False, True),
-        # "Raid — {3}{R}{R}: Return this card from your graveyard to your hand.
-        # Activate only if you attacked this turn.": never the controller's own
-        ("L9b", "Repeating Barrage", "ChangeZone", "own_condition", False, True),
         # "2+ | {1}, {T}, Sacrifice a land: Draw two cards.": the station tier is
         # no activation restriction card draw reads
         ("L31", "Hearthhull, the Worldseed", "Draw", "conditional", False, True),
@@ -144,9 +141,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
-        # "that attacking player may discard a card. If the player does, they draw
-        # a card."
-        ("L53", "Curse of Chaos", "Draw", "own_condition", True, False),
         # "Each player may discard their hand and draw five cards.": the "may"
         # carried to the draw is no other player's decision. True is the
         # record's each_player decider read against no player: blocked
@@ -183,16 +177,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "{G}, {T}: You may play the exiled card without paying its mana cost if
         # creatures you control have total power 10 or greater."
         ("L19b", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
-        # "You may play cards exiled with this enchantment as long as you
-        # attacked this turn."
-        (
-            "L41",
-            "Pick Up the Pace",
-            "ExileCastPermission",
-            "own_condition",
-            False,
-            True,
-        ),
         # "Target player draws three cards. Then that player discards two cards
         # unless they discard a land card.": the unit holds an "unless" another
         # player pays
@@ -206,9 +190,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
-        # "• You may sacrifice another creature. If you do, scry 2, then draw a
-        # card.": card draw never reaches the mode's chain
-        ("L54", "Lord Skitter's Butcher", "Draw", "own_condition", False, True),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -882,10 +863,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # permanent, destroy the creature instead.": the "instead" beside its
         # base form under another verb
         ("L8e", "Dark Temper", "Destroy", "conditional", False, True),
-        # "If the {2}{W}{W} cost was paid, an opponent chooses up to two nonland
-        # permanents they control and returns them to their owner's hand.
-        # Destroy all nonland permanents."
-        ("L8d", "Devastating Mastery", "Bounce", "conditional", False, True),
         # "Destroy target nonland permanent if it's a creature or if {G}{W} was
         # spent to cast this spell."
         ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),
@@ -919,9 +896,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Target opponent chooses any number of creatures they control. … destroy
         # each of the chosen creatures that didn't attack this turn."
         ("L16d", "Oracle en-Vec", "Unimplemented", "certain", False, True),
-        # "that player may pay {2}. If they do, … Otherwise, exile this artifact
-        # and each creature without a rope counter on it"
-        ("L36", "Fraying Line", "ChangeZone", "own_condition", True, False),
         # "If they guessed right, sacrifice this enchantment.": a guessed outcome
         ("L28", "The Toymaker's Trap", "Sacrifice", "conditional", True, False),
         # "If damage would be dealt to Outfitted Jouster while it's equipped,
@@ -1228,3 +1202,72 @@ def test_random_modes_reads_the_record(name, modes):
     ]
     assert links
     assert {link.random_modes for link in links} == {modes}
+
+
+# ── the table step, phase A: rows deleted with no number moving ────────────────
+
+
+def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = None):
+    """A card's links of the family ``table`` (a name of ``legacy``) reads,
+    built with ``rows`` in place of that table (the table as it stands by
+    default)."""
+    build = {"DRAW": _links, "MANA": _mana_links, "DEATH": _leave_links}[table]
+    return build(name, getattr(legacy, table) if rows is None else rows)
+
+
+@pytest.mark.parametrize(
+    ("table", "flag", "name", "verb", "field", "value"),
+    [
+        # (the table, the deleted row, card, the link's verb, the field, its
+        # value now). Each card's text is its oracle text (``scryfall-lookup``);
+        # each value is what the text says, and the record's view.
+        # A1, whose a condition is (the owner's ruling "one value for every
+        # condition": the link facts own_condition and gives_up stay as facts
+        # and nothing reads them for a value).
+        # "Raid — {3}{R}{R}: Return this card from your graveyard to your hand.
+        # Activate only if you attacked this turn.": the controller's own
+        ("DRAW", "L9b", "Repeating Barrage", "ChangeZone", "own_condition", True),
+        # "Whenever a player attacks enchanted player with one or more
+        # creatures, that attacking player may discard a card. If the player
+        # does, they draw a card.": the attacking player's option, not the
+        # controller's
+        ("DRAW", "L53", "Curse of Chaos", "Draw", "own_condition", False),
+        # "You may play cards exiled with this enchantment as long as you
+        # attacked this turn.": the controller's own
+        (
+            "DRAW",
+            "L41",
+            "Pick Up the Pace",
+            "ExileCastPermission",
+            "own_condition",
+            True,
+        ),
+        # "When this creature enters, choose one — … • You may sacrifice another
+        # creature. If you do, scry 2, then draw a card.": the controller's own
+        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", "own_condition", True),
+        # "You may pay {2}{W}{W} rather than pay this spell's mana cost. If the
+        # {2}{W}{W} cost was paid, an opponent chooses up to two nonland
+        # permanents they control and returns them to their owner's hand.": the
+        # return waits on how the spell was paid, an alternative cost of the
+        # controller's (CR 118.9: "a cost ... that its controller may pay rather
+        # than paying the spell's mana cost")
+        ("DEATH", "L8d", "Devastating Mastery", "Bounce", "conditional", True),
+        ("DEATH", "L8d", "Devastating Mastery", "Bounce", "own_condition", True),
+        # "At the beginning of each player's upkeep, that player may pay {2}. If
+        # they do, they put a rope counter on a creature they control.
+        # Otherwise, exile this artifact and each creature without a rope
+        # counter on it": the option is each player's on their own upkeep
+        ("DEATH", "L36", "Fraying Line", "ChangeZone", "own_condition", False),
+    ],
+)
+def test_a_deleted_rows_card_reads_the_record(table, flag, name, verb, field, value):
+    """A row the table step deleted is gone, and on the card it turned the
+    fact is what the text says: the record's view, the same with the table
+    emptied."""
+    assert flag not in {dep.flag for dep in getattr(legacy, table)}
+    full = [getattr(link, field) for link in _built(table, name) if link.verb == verb]
+    empty = [
+        getattr(link, field) for link in _built(table, name, ()) if link.verb == verb
+    ]
+    assert full == [value]
+    assert empty == [value]
