@@ -3890,6 +3890,15 @@ one an oracle id), against main: the whole-bulk facts dump (the review's `facts.
 of every leave, death, card-draw, mana and body link, every wait and the labels) differs, after
 this round's fixes, on 0 cards in every family.
 
+**The count-once words keep their order.** A row of `legacy.USES` added its word after the
+record's, where the whitelist wrote each word in its cost leaf's order; on Mijo, the Bull (legal
+nowhere), whose first cost leaf phase could not parse, the words went from ('unimplemented',
+'effectcost') to ('effectcost', 'unimplemented'). A use row's word now carries its leaf's key
+and takes that leaf's place (`legacy._in_cost_order`): on every activated ability of the bulk,
+with and without the mana number's `any_land_type`, the record's words with the rows' equal
+`supplies.cost_blockers`' walk word for word and in order (26,024 readings,
+`impact/terms-4-fix1/wordsorder.py`; before the fix, Mijo's two differed).
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on

@@ -139,7 +139,9 @@ removal and card-draw links) and its unmeasured payments, in the whitelist's
 words (:func:`terms.unmeasured_costs`), with :data:`USES` (2 rows, each naming
 the families it turns: L30 the mana number's lands of any land type, 1 card;
 L60 a cost leaf phase could not parse, 13 cards across the three families;
-:func:`use_facts`). No row of one table turns a link of another family but
+:func:`use_facts`, which puts a row's word in its cost leaf's place among the
+record's, so the words and their order are the whitelist's on all 26,024
+activated-ability readings of the bulk, ``impact/terms-4-fix1/wordsorder.py``). No row of one table turns a link of another family but
 the :data:`USES` rows (``impact/terms-4/usescan.py``: 2,578 trees with links
 of two or more families). Outside the tables (counts on the Commander-legal
 pool, ``impact/terms-4/outside.py``), each with its one owner: an activation
@@ -196,6 +198,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     gating_wrappers,
     instruction_player,
     is_flip_coin,
+    iter_cost_leaves,
     iter_typed_nodes,
     list_field,
     memo_on,
@@ -250,7 +253,9 @@ class Departure:
     after the derivation (``sets``: one value for every fact it names, a
     mapping of a value per fact, or a callable of the read), or the
     count-once words it adds to a finished link (``words``; card draw's,
-    read on every link, ``applies`` unasked). ``blocked_by`` names what must
+    read on every link, ``applies`` unasked; a :data:`USES` row's, each with
+    the key of the cost leaf it stands for, so it takes that leaf's place
+    among the record's words). ``blocked_by`` names what must
     be fixed before the row can be deleted without a wrong answer by the
     card's text (a gap in the record or in the link's key, or a fact kept
     outside the record that reads the same text), empty where the row can
@@ -272,7 +277,7 @@ class Departure:
     applies: Callable[[Any], bool]
     reads: Callable[[tm.Terms, Any], tm.Terms] | None = None
     sets: object = UNSET
-    words: Callable[[Any], tuple[str, ...]] | None = None
+    words: Callable[[Any], tuple[Any, ...]] | None = None
     blocked_by: str = ""
     delete_with: tuple[str, ...] = ()
     #: The link families a row of :data:`USES` turns (``deaths
@@ -2542,6 +2547,40 @@ def _cost_words(s: tm.Site) -> tuple[str, ...]:
     return tuple(dict.fromkeys(map(cost_word, tm.unmeasured_costs(s))))
 
 
+def _cost_word_keys(s: tm.Site) -> tuple[tm.TermsKey, ...]:
+    """The keys of the cost leaves :func:`_cost_words` reads, one a word, in
+    its order (:func:`terms.unmeasured_costs`' payments)."""
+    pay = s.terms.payments
+    return tuple(
+        k
+        for k in s.record.gives_up
+        if (p := pay.get(k)) is not None
+        and p.when == "activation"
+        and p.supply == "unmeasured"
+    )
+
+
+def _in_cost_order(
+    d: DeathRead, s: tm.Site, added: list[tuple[tm.TermsKey, str]]
+) -> tuple[str, ...]:
+    """The record's count-once words (read at ``s``) and the words rows add
+    at the cost leaves they name, in the order the whitelist wrote them: the
+    order of the ability's cost leaves (``reads.iter_cost_leaves``, as
+    ``supplies.cost_blockers`` walks them), each word once."""
+    order = {
+        key: i
+        for i, key in enumerate(
+            d.site.terms.key_of(leaf)
+            for leaf in iter_cost_leaves(getattr(d.root, "cost", None))
+        )
+        if key is not None
+    }
+    words = [*zip(_cost_word_keys(s), tm.unmeasured_costs(s), strict=True)]
+    pairs = [(k, cost_word(leaf)) for k, leaf in words] + added
+    pairs.sort(key=lambda kw: order.get(kw[0], len(order)))
+    return tuple(dict.fromkeys(w for _k, w in pairs))
+
+
 #: Each use fact of the card's own activated ability the record derives, by
 #: the name :func:`use_facts` gives it (``deaths.use_record_facts``).
 USE_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
@@ -2577,18 +2616,20 @@ def _lands_of_a_type(d: DeathRead) -> bool:
 _UNPARSED_COST = tm.UNPLACED_COSTS["Unimplemented"]
 
 
-def _unparsed_cost(d: DeathRead) -> bool:
-    """A cost leaf of the ability phase could not parse: its own record holds
-    the reason it is unplaced, and the ability's record gives it up as no
-    payment (it is left out of the ability's ``gives_up``)."""
+def _unparsed_costs(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
+    """The cost leaves of the ability phase could not parse, each with the
+    whitelist's word for it ('unimplemented', its tag): each leaf's own
+    record holds the reason it is unplaced, and the ability's record gives it
+    up as no payment (it is left out of the ability's ``gives_up``)."""
     ab = d.site.key
-    return any(
-        _UNPARSED_COST in rec.unplaced
+    return tuple(
+        (key, cost_word("Unimplemented"))
         for key, rec in d.site.terms.items()
         if key.origin == ab.origin
         and key.unit == ab.unit
         and key.path[:1] == ("costs",)
         and rec.role == "cost"
+        and _UNPARSED_COST in rec.unplaced
     )
 
 
@@ -2610,8 +2651,8 @@ USES: tuple[Departure, ...] = (
         "a cost leaf phase could not parse is the count-once word"
         " 'unimplemented' (supplies.cost_blockers: its tag)",
         13,
-        lambda d: d.via == VIA_USE and _unparsed_cost(d),
-        words=lambda _d: ("unimplemented",),
+        lambda d: d.via == VIA_USE and bool(_unparsed_costs(d)),
+        words=_unparsed_costs,
         blocked_by="the record holds no payment for a cost leaf phase could not"
         " parse (unplaced: 'a cost phase could not parse'), so with L60 deleted"
         " the ability would read as priced",
@@ -2624,16 +2665,17 @@ def use_facts(d: DeathRead) -> dict[str, Any]:
     """The use facts of the card's own activated ability the record derives
     (:data:`USE_DERIVED`), each read as every row of :data:`USES` whose
     predicate holds and that names it rewrites the record, then the words
-    the rows add (after the record's, as the whitelist wrote them)."""
+    the rows add at the cost leaves they name, each in its leaf's place among
+    the record's (:func:`_in_cost_order`: the order the whitelist wrote them;
+    on Mijo, the Bull's ability, whose first cost leaf phase could not parse,
+    'unimplemented' before 'effectcost')."""
     rows = [dep for dep in USES if dep.applies(d)]
     facts: dict[str, Any] = {
         name: derive(_read_for(name, rows, d)) for name, derive in USE_DERIVED.items()
     }
-    for dep in rows:
-        if dep.words is not None:
-            facts["cost_words"] = tuple(
-                dict.fromkeys((*facts["cost_words"], *dep.words(d)))
-            )
+    added = [kw for dep in rows if dep.words is not None for kw in dep.words(d)]
+    if added:
+        facts["cost_words"] = _in_cost_order(d, _read_for("cost_words", rows, d), added)
     return facts
 
 

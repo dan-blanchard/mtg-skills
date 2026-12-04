@@ -22,8 +22,9 @@ import re
 
 import pytest
 
-from mtg_utils._analysis.links import deaths, draws, legacy, mana
+from mtg_utils._analysis.links import deaths, draws, legacy, mana, supplies
 from mtg_utils._analysis.links import terms as tm
+from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, tag_of
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -1056,6 +1057,70 @@ def test_each_use_row_turns_a_real_card_of_its_families(flag, name, family, word
     adds = flag != "L30"
     assert (True in full) is adds
     assert (True in alone) is not adds
+
+
+def _activated(name: str) -> list[tuple[object, object]]:
+    """Each activated ability of a card, with its tree."""
+    return [
+        (tree, unit)
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        if unit.origin == "ability" and unit.kind == "Activated"
+    ]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
+        # you control: …": a cost leaf phase could not parse (L60)
+        "Ion Storm",
+        # "Grandeur — Discard another card named Korlash, Heir to Blackblade:
+        # …" (L60)
+        "Korlash, Heir to Blackblade",
+        # "Grandeur — Discard another card named Page, Loose Leaf: …" (L60)
+        "Page, Loose Leaf",
+        # "{T}, Sacrifice a Forest or Plains: …" (L30, with any_land_type)
+        "Knight of the Reliquary",
+        # "{1}{R}, Sacrifice a Goblin creature: …": an unmeasured payment
+        "Airdrop Condor",
+    ],
+)
+def test_the_use_words_are_the_whitelists_in_its_order(name):
+    """The count-once words of an activated ability's cost, the record's with
+    the rows of ``legacy.USES``, are the whitelist's own walk over the cost
+    leaves (``supplies.cost_blockers``), word for word and in its order (on
+    every card the bulk holds, 26,024 readings:
+    ``impact/terms-4-fix1/wordsorder.py``)."""
+    found = _activated(name)
+    assert found
+    for tree, unit in found:
+        for any_land_type in (False, True):
+            words = deaths.use_record_facts(tree, unit, any_land_type=any_land_type)
+            assert words["cost_words"] == supplies.cost_blockers(
+                tree, unit.node.cost, any_land_type=any_land_type
+            )
+
+
+def test_a_use_rows_word_takes_its_leafs_place():
+    """A word a row of ``legacy.USES`` adds goes where its cost leaf is among
+    the record's words, not after them (the review's Mijo, the Bull, whose
+    first cost leaf phase could not parse: 'unimplemented' before
+    'effectcost'). Airdrop Condor: "{1}{R}, Sacrifice a Goblin creature: …",
+    a word for the sacrifice; a word added at the mana leaf comes first, one
+    added at no leaf of the cost last."""
+    ((tree, unit),) = _activated("Airdrop Condor")
+    d = legacy.DeathRead(
+        site=tm.site(tree, unit.node), via=legacy.VIA_USE, unit=unit, root=unit.node
+    )
+    (record_word,) = legacy.use_facts(d)["cost_words"]
+    mana_leaf, sacrifice_leaf = iter_cost_leaves(unit.node.cost)
+    assert tag_of(mana_leaf) == "Mana"
+    assert tag_of(sacrifice_leaf) == "Sacrifice"
+    at_mana = [(d.site.terms.key_of(mana_leaf), "a word")]
+    assert legacy._in_cost_order(d, d.site, at_mana) == ("a word", record_word)
+    nowhere = [(tm.TermsKey(tree.name, "ability", 9, ("costs",)), "a word")]
+    assert legacy._in_cost_order(d, d.site, nowhere) == (record_word, "a word")
 
 
 def test_the_removal_rows_turn_only_removal():
