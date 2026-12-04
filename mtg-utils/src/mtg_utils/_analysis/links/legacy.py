@@ -234,7 +234,7 @@ opponent chooses self or others"), which the record files as the
 controller's mode (blocked); C9, the legend rule's link reads the copy's
 terms (the ruling "one value for every condition"), deleted DEATH L15. The
 tables now: :data:`DRAW` 22 rows (eight blocked), :data:`MANA` 20,
-:data:`DEATH` 27 (eighteen blocked), :data:`USES` 2.
+:data:`DEATH` 26 (seventeen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:

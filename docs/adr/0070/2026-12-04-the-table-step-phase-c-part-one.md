@@ -12,7 +12,9 @@ hand from its text (`tests/mtg-utils/test_links_table_step_c.py`), and each dele
 became a test of the record's answer on a real card of the row
 (`test_links_legacy.py::test_a_deleted_rows_card_reads_the_record`). Card texts are the
 repository's own lookups (`kit/card.sh`); rules are `rules-lookup` on the 2026-06-19 rules file
-(`table-c1/rules.txt`).
+(`table-c1/rules.txt`). The tables' row counts are those of the branch as rebased onto
+main's `a97cb0dc`, where the table step's B1-0 d deleted DEATH L25 (blocked until then), so each
+slice's DEATH count is one row and one blocked row fewer than its first proof stated.
 
 ### C1: a condition gates what its sentence says (row deleted: MANA L7g)
 
@@ -35,7 +37,7 @@ on the turn the sorcery is cast, worth one mana each later turn it stays; on Com
 `table-c1/probe-c1-worktree.txt`). The mana number has no reader outside `_analysis/links/`, so
 nothing the tuner reads moved: no removal number, row answer, lane or label (the need pages
 were not dumped for this slice, which touches only the mana links). The tables hold DRAW 23
-rows, MANA 23, DEATH 27, USES 2.
+rows, MANA 23, DEATH 26, USES 2.
 
 ### C2: the controller's own "you may" is no condition (no row deleted: DEATH L17c stays, blocked)
 
@@ -69,7 +71,7 @@ from the card's text, so, as the brief for this part requires, the row is not de
 back, with a `blocked_by` naming the gap (the link reads no narrowing for the kinds of permanent
 a sacrifice names, and the number counts the card itself), and the gap is pinned by
 `test_the_removal_rows_a_gap_blocks`. Nothing moved: the commit changes no code a fact or a
-number reads. The tables hold DRAW 23 rows, MANA 23, DEATH 27 (sixteen blocked), USES 2.
+number reads. The tables hold DRAW 23 rows, MANA 23, DEATH 26 (fifteen blocked), USES 2.
 
 ### C4: a free decline is no condition (row deleted: MANA L7d)
 
@@ -94,7 +96,7 @@ share of the turn a spare land is in hand times its mana over the turns counted:
 0.0866 x 1.799 + 0.2082 x 1.423 + 0.1212 x 1.015 + 0.0988 x 0.682 + ... = 0.766 (the per-turn
 inputs in `table-c1/probe-c1-worktree.txt`). The land's own "you may" is an option, no
 condition. Nothing the tuner reads moved (the mana number has no reader outside
-`_analysis/links/`). The tables hold DRAW 23 rows, MANA 22, DEATH 27, USES 2.
+`_analysis/links/`). The tables hold DRAW 23 rows, MANA 22, DEATH 26, USES 2.
 
 ### C7: a static's or a granted trigger's own condition on a state of the game (rows deleted: MANA L39, DEATH L32 by its state shape; split: DEATH L32b, L32c stay)
 
@@ -167,7 +169,7 @@ commander need pages (against main's, `needs-C7.txt`: C1, C2 and C4 moved no lea
 link, which is all the pages read): no page changes in its top 10 or top 25; Precipitous Drop's
 per-card value changes on the 283 pages that list it, below their top 25, shifting the cards
 between its old and new place by one on 278 of them. The tables hold DRAW 23 rows, MANA 21,
-DEATH 28 (seventeen blocked), USES 2.
+DEATH 27 (sixteen blocked), USES 2.
 
 ### C8: a mode chosen as the card enters is a free choice (rows deleted: DRAW L12, MANA L12, DEATH L12 but its new L12c)
 
@@ -237,7 +239,7 @@ top 25; the three removal movers' values rise on the pages that list them (Outpo
 283, Frontier Siege on 278, Phenomenon Investigators on 36), each far below the top 25 (the
 largest move, Phenomenon Investigators on a "creatures that leaves" page of 8,444 cards, rank
 2,012 to 1,127), every move up as the ruling says. The tables hold DRAW 22 rows, MANA 20, DEATH
-28 (eighteen blocked), USES 2.
+27 (seventeen blocked), USES 2.
 
 ### C9: the legend rule's link reads the copy's terms (row deleted: DEATH L15)
 
@@ -284,4 +286,4 @@ cards. The commander need pages (`needs-C9.txt`, `needs-C9-movers.txt`): no page
 top 10 or top 25; the movers' values fall on the 252 pages that list them, far below the top 25
 (the largest move, Aurora Shifter on "the commander leaving the battlefield", 6,657 cards,
 rank 5,671 to 5,800), each down as the ruling says. The tables hold DRAW 22 rows, MANA 20,
-DEATH 27 (eighteen blocked), USES 2.
+DEATH 26 (seventeen blocked), USES 2.

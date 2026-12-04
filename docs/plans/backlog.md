@@ -834,11 +834,6 @@ phase-rs issue.
   card, was deleted with it (L17b is deleted with L25c alone since). The five "target
   opponent may draw" cards DRAW L25c held by the opposite error (Kuroki, Thief of Talents; Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru
   Taru) are DRAW L25's since B1-0 b names the target opponent.
-  choice."), whose decider the record names `another` where the returned permanent may be the
-  controller's own: blocked by that record error, which B1 fixes with the five "target
-  opponent may draw" cards DRAW L25c holds by the opposite error (Kuroki, Thief of Talents;
-  Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru Taru: `chosen_player` where the
-  text names an opponent).
   Phase C, part one is under way on branch `overhaul/table-c1` (ADR-0070, "the table step,
   phase C, part one"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c1/`): C1 deleted
   MANA L7g (Recross the Paths's land no longer under the clash's "if you win": `mana_made`

@@ -760,7 +760,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eighteen removal rows cannot be deleted without a wrong answer by the
+    """Seventeen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c: no
     narrowing for the kinds of permanent a sacrifice names), in the
