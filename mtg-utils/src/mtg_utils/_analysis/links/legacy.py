@@ -1513,7 +1513,14 @@ MANA: tuple[Departure, ...] = (
         blocked_by="the record holds no condition on an amount other players'"
         " choices count: with L7b deleted, Tempting Contract's 'For each"
         " opponent who does, you create a Treasure token.' would read"
-        " unconditional",
+        " unconditional; and neither the derived conditional nor the mana"
+        " number reads another player's decision as a condition (mana_impact's"
+        " made() takes the condition value only on conditional, and reads"
+        " opponent_pays only in its plain-repeat test): with L7b deleted,"
+        " Terrapact Intimidator's Landers ('target opponent may have you"
+        " create two Lander tokens', the controller's, the record holding the"
+        " opponent's decision and no condition) would read unconditional and"
+        " be counted as certain",
     ),
     Departure(
         "L7h",

@@ -431,7 +431,7 @@ def test_the_mana_rows_a_gap_blocks():
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
     L7h, L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or
     a fact kept outside the record that reads the same text (L7c's
-    ``delay``, L21's ``lasts``)."""
+    ``delay``, L21's ``lasts``). L7b's gap is pinned on both its cards."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L5",
         "L7",
@@ -444,6 +444,32 @@ def test_the_mana_rows_a_gap_blocks():
         "L21",
         "L25",
     }
+    # L7b's gap, on both cards it names: with the row deleted the controller's
+    # own tokens read no condition, so the mana number counts them as certain.
+    # "target opponent may have you create two Lander tokens": the record holds
+    # the opponent's decision (opponent_pays) and no condition. "For each
+    # opponent who does, you create a Treasure token.": the record holds
+    # neither.
+    l7b = next(dep for dep in legacy.MANA if dep.flag == "L7b")
+    rest = tuple(dep for dep in legacy.MANA if dep.flag != "L7b")
+    for name, verb in (
+        ("Terrapact Intimidator", "Lander"),
+        ("Tempting Contract", "Treasure"),
+    ):
+        assert name in l7b.blocked_by
+        yours = [
+            link
+            for link in _mana_links(name, rest)
+            if link.verb == verb and link.whose == "yours"
+        ]
+        assert yours
+        assert not any(link.conditional for link in yours)
+    (lander,) = [
+        link
+        for link in _mana_links("Terrapact Intimidator", rest)
+        if link.verb == "Lander"
+    ]
+    assert lander.opponent_pays
 
 
 def test_an_empty_mana_table_reads_the_record_alone():

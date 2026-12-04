@@ -615,7 +615,10 @@ phase-rs issue.
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
   does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
   Redeemer), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f; no decider
-  or condition for an amount others' choices count (Tempting Contract, L7h and L7b); `delay`
+  or condition for an amount others' choices count (Tempting Contract, L7h and L7b), and no
+  derived `conditional` or mana number that reads another player's decision as a condition
+  (Terrapact Intimidator's Landers, "target opponent may have you create two Lander tokens",
+  would be counted as certain, L7b); `delay`
   and `lasts` reading the same text as L7c and L21. Open ends of the land trap, for the step that
   lets a number read the record's payment (slice 3's review, its probe
   `impact/review-terms-3/out/audit.json`, per ability unit): on 98 units only `lands_lost` holds
