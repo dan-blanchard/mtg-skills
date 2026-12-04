@@ -5198,6 +5198,19 @@ field, number, row answer, label, wait and lane equal on all 35,454 cards). The 
 its stated cards and every closure and pair of closures gives no fact that is neither reading's
 (`scan-A5.txt`).
 
+### MANA L59 put back
+
+CI's suite, run after A5, found what the per-slice tests of the table did not:
+`test_a_may_before_the_mana_is_the_controllers_choice` (the amendment on what a use is worth)
+pins Fire Lord Ozai's "Whenever Fire Lord Ozai attacks, you may sacrifice another creature. If
+you do, add an amount of {R} equal to the sacrificed creature's power." as its controller's
+choice: `mana_impact.chooses` reads the link's `optional` (a use its controller may decline is
+worth no less than declining it). A2 deleted L59, which set that `optional`, so the record's
+reading (the creature a cost the record prices, no option) took over on its 3 cards. No number
+moved on any card either way, but two readings now disagree on the fact a number reads, which
+is the owner's to settle (the plan's C10 deletes L59 with the ruling on costs), so L59 is back
+as it was, with a note saying why. The tables hold DRAW 23 rows, MANA 24, DEATH 27, USES 2.
+
 ### The wording the verification of slice 4's fix round left (its own commit)
 
 L17b's reason says its reading is removal's before slice 4, and that on Pillar Tombs of Aku ("At

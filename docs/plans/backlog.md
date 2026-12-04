@@ -724,7 +724,10 @@ phase-rs issue.
   with the count-once ceiling. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
-  A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b, L59 (98 cards' `optional`).
+  A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional`); MANA L59
+  went and came back (`mana_impact.chooses` reads Fire Lord Ozai's `optional`, which the worth
+  amendment's test pins as the controller's choice; the record reads a creature cost, no option:
+  the owner's to settle with C10).
   A3 deleted DRAW L34, MANA L7e and DEATH L26, L61, L62 (25 cards' conditions).
   A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved).
   A5 split DRAW L25 (L25, L25c), DEATH L25 (L25, L25c), L43 (L43, L43c) and L4 (L4, L4x),

@@ -177,9 +177,10 @@ the link facts ``own_condition`` and ``gives_up`` stay as facts, nothing reads
 them for a value), deleted DRAW L9b, L53, L41 and L54 and DEATH L8d and L36;
 A2, an option is no condition (the same ruling: "A choice the controller
 makes ("you may") is NOT a condition"), deleted DRAW L10b and L10d and MANA L55,
-L57, L58, L58b and L59; A3, a condition the counted cast or its sentence
-settles (the record's place for a condition, the amendment "a condition is
-read where the text puts it", and its counted cast), deleted DRAW L34, MANA
+L57, L58 and L58b (it kept L59: :data:`MANA`'s row says why); A3, a condition
+the counted cast or its sentence settles (the record's place for a condition,
+the amendment "a condition is read where the text puts it", and its counted
+cast), deleted DRAW L34, MANA
 L7e and DEATH L26, L61 and L62; A4, piles are certain (the owner's ruling of
 2026-12-04: :func:`terms.decided` reads no pile's splitter), deleted DEATH
 L37; A5 split the rows that held two shapes, deleting none: DRAW L25 into
@@ -191,7 +192,7 @@ into L4 (a "when you do" after a mandatory instruction) and L4x (after an
 optional action of the controller's). L25c and L43c are blocked by the
 undecided decider (as L25b), DRAW L25 by who gains (``draws``' ``whose``), and
 DEATH L17b is now deleted with L25 and L25c. The tables now: :data:`DRAW` 23
-rows (nine blocked), :data:`MANA` 23, :data:`DEATH` 27 (fourteen blocked),
+rows (nine blocked), :data:`MANA` 24, :data:`DEATH` 27 (fourteen blocked),
 :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -1598,6 +1599,24 @@ MANA: tuple[Departure, ...] = (
         " outside the record, read the same restriction: Lavinia, Foil to"
         " Conspiracy's mana would be both an opponent's-turn mana and a"
         " condition",
+    ),
+    Departure(
+        "L59",
+        ("optional",),
+        "the option a creature is given up for as a repeating trigger"
+        " resolves, which the record prices as a cost and no option"
+        " (terms.optional), is the link's option",
+        3,
+        lambda d: _trigger_own(d) and tm.creatures_given(d.site) > 0,
+        sets=True,
+        # kept by the table step's A2, which deleted the other option rows:
+        # mana_impact.chooses reads the link's optional (a use its controller
+        # may decline is worth no less than declining it), and
+        # test_a_may_before_the_mana_is_the_controllers_choice pins Fire Lord
+        # Ozai's "you may sacrifice another creature. If you do, add ..." as
+        # its controller's choice, where the record reads the creature as a
+        # cost and no option; no number moves either way today. Which
+        # reading owns it is the owner's to settle (with the plan's C10).
     ),
     Departure(
         "L29",

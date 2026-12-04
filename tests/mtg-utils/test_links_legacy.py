@@ -570,6 +570,9 @@ def test_an_empty_mana_table_reads_the_record_alone():
         ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
         # "{T}: Add {C}{C}. Activate only during an opponent's turn."
         ("L21", "Lavinia, Foil to Conspiracy", "Mana", "conditional", False, True),
+        # "Whenever Fire Lord Ozai attacks, you may sacrifice another
+        # creature. If you do, add an amount of {R} …"
+        ("L59", "Fire Lord Ozai", "Mana", "optional", True, False),
         # "[0]: You may sacrifice a creature. If you do, add {B}{B}{B}."
         ("L29", "Thomil, the Destroyer", "Mana", "sacrifices", 1, 0),
     ],
@@ -1273,11 +1276,6 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # player doesn't, you create a Treasure token.": the opponent's option,
         # not the controller's
         ("MANA", "L58b", "Smothering Tithe", "Treasure", "optional", False),
-        # "Whenever Fire Lord Ozai attacks, you may sacrifice another creature.
-        # If you do, add an amount of {R} equal to the sacrificed creature's
-        # power.": the creature given up is a cost, no option (the owner's
-        # ruling "an optional creature cost is a cost")
-        ("MANA", "L59", "Fire Lord Ozai", "Mana", "optional", False),
         # A3, a condition the counted cast or its sentence settles (the
         # amendment "a condition is read where the text puts it").
         # "Exile the top seven cards of your library. Until end of turn, you may
