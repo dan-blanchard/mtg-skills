@@ -3778,7 +3778,7 @@ record and its payments are unchanged (the dump byte-identical to main's); the n
 `legacy.random_modes`) are literal, each tested on five cards whose value was written from the
 text first.
 
-**The table** (`legacy.DEATH`, 29 rows; `legacy.USES`, 2; `cards` counts every card the bulk holds
+**The table** (`legacy.DEATH`, 30 rows; `legacy.USES`, 2; `cards` counts every card the bulk holds
 whose links the row changes, 35,454 cards, since the fix round below):
 
 | flag | facts | shape | cards | blocked by | delete with |
@@ -3811,7 +3811,8 @@ whose links the row changes, 35,454 cards, since the fix round below):
 | L37 | decided | a pile another player splits: no other player's decision | 2 | | |
 | L43 | decided | after another player's option declined: no one else decides | 2 | | |
 | L17 | decided | "Its controller may exile it": that player decides | 2 | the record's "its controller may" is the controller's (Livio, Oathsworn Sentinel) | |
-| L17b | decided | a sacrifice declined at a penalty (`punisher_choice`): another's decision | 8 | the same, Star Athlete | L25 |
+| L17b | decided | a sacrifice another player may decline at a penalty (`punisher_choice`): another's decision | 6 | the same, Star Athlete | L25 |
+| L17c | decided | a sacrifice of your own permanent you may decline at a penalty, read as another's decision | 2 | | |
 | L30 (USES) | cost words | the mana number's land of any land type: measured | 1 | | (mana) |
 | L60 (USES) | cost words | a cost leaf phase could not parse: "unimplemented" | 13 | no payment in the record | (removal, card draw, mana) |
 
@@ -3930,6 +3931,25 @@ another instruction of the unit under another verb ("Dark Temper deals 2 damage 
 creature. If you control a black permanent, destroy the creature instead."), which the old
 reading's count of instructions of the same verb missed: row L8e, no blocker, deleted with
 nothing once it is ruled on (the record reads the result conditional).
+
+**L17b was two shapes.** Its reason, a punisher sacrifice is another player's decision, is true
+where another player sacrifices (Braids, Arisen Nightmare's and Fandaniel's "each opponent
+may", Braids's Frightful Return's and Rakdos, Patron of Chaos's "target opponent may", Pillar
+Tombs of Aku's "that player may" on each player's upkeep, Innocent Traveler's "any opponent
+may", and Star Athlete's "Its controller may sacrifice it", whose blocker stays). On Yawgmoth
+Demon ("At the beginning of your upkeep, you may sacrifice an artifact. If you don't, tap this
+creature and it deals 2 damage to you.") and Devouring Sugarmaw ("At the beginning of your
+upkeep, you may sacrifice an artifact, enchantment, or token. If you don't, tap this
+creature.") the option is the controller's own, as the record reads it: row L17c (2 cards, no
+blocker), the record's "you may" on the clause over permanents named as the controller's
+(`reads.filter_controller`), which Star Athlete's "it" (phase's `ParentTarget`) is not. L17b
+keeps 6 cards (Innocent Traveler's link it holds on and does not move: the record already
+reads another player's option there) and its `delete_with` L25.
+
+The table after the round: `DEATH` 30 rows, `USES` 2; with `DEATH` emptied the 668 differences
+on 291 cards are each named by a row whose removal alone moves exactly its stated cards, and the
+pair scan over the whole bulk finds no pair of closures that gives a fact neither reading has
+(`impact/terms-4-fix1/out/scan-all-*.txt`).
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

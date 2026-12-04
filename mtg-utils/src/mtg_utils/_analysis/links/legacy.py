@@ -110,13 +110,14 @@ all), the resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
 ``random_modes`` (:func:`random_modes`) off the literal views at the key of
 the instruction each is built from (a keyword's at its keyword's record, a
 token's keyword at the instruction that makes the token, a Saga's at its
-rule's); :func:`death_facts` applies :data:`DEATH` (29 rows) on a
+rule's); :func:`death_facts` applies :data:`DEATH` (30 rows) on a
 :class:`DeathRead` as :func:`mana_facts` applies :data:`MANA`. A flag is the
 census's where it filed the shape for removal (L3, L4, L8, L12, L13, L15 to
 L17, L25 to L28, L32, L36, L37, L43, L48; the design's L5), with a letter
 added where one census flag is several shapes (L8b to L8e: the census's L8,
 ``deaths._conditional``'s private exemptions, is five, L8c and L8e the two
-shapes of its "instead" exemption; L16b to L16d, L17b),
+shapes of its "instead" exemption; L16b to L16d; L17b and L17c, the
+punisher sacrifice another player's option or the controller's own),
 and a new number where the census filed the shape under another flag (L61,
 L62; L60, a use row; L28b, the census's L28 where the condition is the
 ability's own). A row's ``cards`` counts every card the bulk holds whose links
@@ -194,6 +195,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_optional,
     effect_owner_player_scope,
     effect_wrapper_field,
+    filter_controller,
     filter_predicates,
     find_owner_wrapper,
     gating_reads,
@@ -2192,6 +2194,40 @@ def _after_open_flip(d: DeathRead) -> bool:
     return False
 
 
+def _punisher(d: DeathRead) -> bool:
+    """L17b and L17c: a sacrifice its player may decline at a penalty
+    (``reads.punisher_choice``)."""
+    return (
+        d.via == VIA_INSTRUCTION
+        and d.route == "sacrifice"
+        and d.role == "effect"
+        and d.unit is not None
+        and punisher_choice(d.unit, d.node)
+    )
+
+
+def _your_own_punisher(d: DeathRead) -> bool:
+    """L17c: the punisher sacrifice is the controller's own option over
+    permanents of theirs: the record's decider is the controller's "you may"
+    on the clause and the sacrificed permanent is named as the controller's
+    (``reads.filter_controller``: "At the beginning of your upkeep, you may
+    sacrifice an artifact. If you don't, tap this creature and it deals 2
+    damage to you." — Yawgmoth Demon). Star Athlete's "Its controller may
+    sacrifice it", which the record also writes as "you may"
+    (:data:`_ITS_CONTROLLER`), names the target (phase's ``ParentTarget``),
+    not a permanent of the controller's."""
+    if not _punisher(d):
+        return False
+    target = getattr(d.node, "target", None)
+    return (
+        any(
+            x.who == "you" and x.how == "may" and x.written == "instruction"
+            for x in d.site.record.decides
+        )
+        and filter_controller(target, d.unit) == "You"
+    )
+
+
 def _after_relation(rec: tm.Terms, relation: tm.Relation) -> tm.Terms:
     """The record with its "if you do" read as ``relation``."""
     assert rec.after is not None
@@ -2591,17 +2627,13 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L17b",
         ("decided",),
-        "a sacrifice the sacrificing player may decline at a penalty"
+        "a sacrifice another player may decline at a penalty"
         " (reads.punisher_choice: an optional sacrifice whose next step goes"
-        " off only if it was not made) is another player's decision",
-        8,
-        lambda d: (
-            d.via == VIA_INSTRUCTION
-            and d.route == "sacrifice"
-            and d.role == "effect"
-            and d.unit is not None
-            and punisher_choice(d.unit, d.node)
-        ),
+        " off only if it was not made, by each opponent, a target opponent,"
+        " each player on their upkeep, or the controller of a permanent the"
+        " ability names) is another player's decision",
+        6,
+        lambda d: _punisher(d) and not _your_own_punisher(d),
         sets=True,
         blocked_by="Star Athlete's 'choose up to one target nonland permanent."
         " Its controller may sacrifice it. If they don't, …':" + _ITS_CONTROLLER,
@@ -2611,6 +2643,17 @@ DEATH: tuple[Departure, ...] = (
         # sets the decision back; L17b deleted alone, the sacrifice is no
         # other player's decision where both readings say it is
         delete_with=("L25",),
+    ),
+    Departure(
+        "L17c",
+        ("decided",),
+        "a sacrifice of the controller's own permanent that the controller may"
+        " decline at a penalty ('you may sacrifice an artifact. If you don't,"
+        " tap this creature': reads.punisher_choice) is another player's"
+        " decision",
+        2,
+        _your_own_punisher,
+        sets=True,
     ),
 )
 

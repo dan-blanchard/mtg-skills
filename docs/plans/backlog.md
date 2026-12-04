@@ -651,7 +651,7 @@ phase-rs issue.
   the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
   the owner of a land the record also holds as a payment, so the table step prices that land by
   one of them only. Slice 4 is built: removal reads it (ADR-0070, "the record, slice 4"), every
-  link fact, number, label, row answer, need page and lane unchanged, its 29 departures the rows
+  link fact, number, label, row answer, need page and lane unchanged, its 30 departures the rows
   of `legacy.DEATH` and the shared use facts' 2 the rows of `legacy.USES` (proofs
   `~/mtg/tuner-work/cause-graph/impact/terms-4/` and, over every card the bulk holds,
   `terms-4-fix1/`). Gaps that block deleting a removal row:

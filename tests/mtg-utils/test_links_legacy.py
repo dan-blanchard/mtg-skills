@@ -931,9 +931,14 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Choose another target creature. Its controller may exile it with an
         # aegis counter on it."
         ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
+        # "Whenever this creature attacks, choose up to one target nonland
+        # permanent. Its controller may sacrifice it. If they don't, this
+        # creature deals 5 damage to that player."
+        ("L17b", "Star Athlete", "Sacrifice", "certain", False, True),
         # "At the beginning of your upkeep, you may sacrifice an artifact. If you
-        # don't, tap this creature and it deals 2 damage to you."
-        ("L17b", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+        # don't, tap this creature and it deals 2 damage to you.": the
+        # controller's own option
+        ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
