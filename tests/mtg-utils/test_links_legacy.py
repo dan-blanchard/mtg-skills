@@ -427,11 +427,13 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Seven mana rows cannot be deleted without a wrong answer by the
+    """Eight mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L10,
-    L19, L25) or a fact kept outside the record that reads the same text
-    (L7c's ``delay``, L21's ``lasts``)."""
+    L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or a
+    fact kept outside the record that reads the same text (L7c's
+    ``delay``, L21's ``lasts``)."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
+        "L5",
         "L7",
         "L7b",
         "L7c",

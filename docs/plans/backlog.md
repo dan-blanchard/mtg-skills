@@ -607,7 +607,9 @@ phase-rs issue.
   mana reads it (ADR-0070, "the record, slice 3"), every link fact unchanged, its 24 departures
   the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
   the owner of a land the record also holds as a payment, so the table step prices that land by
-  one of them only. Gaps that block deleting a mana row: the record's up_to where the text has
+  one of them only. Gaps that block deleting a mana row: `ManaLink` holds no outcome fact and
+  `legacy.MANA_DERIVED` reads none, so a flip's Treasure would read as certain (The Gold Saucer,
+  L5); the record's up_to where the text has
   none (Cavalier of Thorns, L10); a decider who may be the controller never resolved against the
   link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field, L25); the gift
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record

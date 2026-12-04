@@ -1167,6 +1167,10 @@ MANA: tuple[Departure, ...] = (
         1,
         _flip,
         reads=_flip_condition,
+        blocked_by="ManaLink holds no outcome fact and MANA_DERIVED reads none"
+        " (card draw's branch has no mana counterpart): with L5 deleted, The"
+        " Gold Saucer's '{2}, {T}: Flip a coin. If you win the flip, create a"
+        " Treasure token.' would read as certain",
     ),
     Departure(
         "L12",

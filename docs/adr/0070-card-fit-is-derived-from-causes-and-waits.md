@@ -3647,7 +3647,7 @@ compared mana's `optional`):
 
 | flag | facts | predicate | cards | blocked by |
 |---|---|---|---|---|
-| L5 | conditional, own | a coin flip's arm or an "if you win": a condition of chance | 1 | |
+| L5 | conditional, own | a coin flip's arm or an "if you win": a condition of chance | 1 | `ManaLink` holds no outcome fact: the flip's Treasure would be certain (The Gold Saucer) |
 | L12 | conditional, own | a label chosen as the permanent entered | 1 | |
 | L48 | conditional, own | a trigger's event written as a condition ("while you're the monarch") | 1 | |
 | L27 | conditional, own | a condition of what grants the ability (`granting`) unread | 6 | |
