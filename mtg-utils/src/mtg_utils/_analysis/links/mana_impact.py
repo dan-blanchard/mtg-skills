@@ -197,12 +197,32 @@ def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
     Firebender's "Whenever a player attacks"); and, whatever the card is, an
     activated ability of a card that enters tapped (CR 614.1d: Worn
     Powerstone) waits for its next untap step, and one that asks mana for a
-    turn whose mana the cast did not spend (stated)."""
+    turn whose mana the cast did not spend (stated). A land's own {T}
+    ability that asks mana is held a turn past its mana by the land's own
+    tap as well (:func:`_taps_its_land`), the same turn: Cabal Coffers'
+    "{2}, {T}" is first paid on turn three either way."""
     if (link.delivery == "activated" and link.enters_tapped) or (
         link.kind == "mana" and _activation_mana(link) > 0
     ):
         return 1, None
     return sick_wait(link, board)
+
+
+def _taps_its_land(link: ManaLink) -> bool:
+    """Whether a use asks mana and taps the land whose ability it is, so the
+    land's own mana cannot pay for it (CR 107.5: "A permanent that's already
+    tapped can't be tapped again to pay the cost"; ``impact.use_turns``'
+    ``own_tap``): an activation that asks mana (:func:`_activation_mana`) of
+    a land (``land_source``) with {T} in its cost — ``tap`` on a link of the
+    land's mana or lands, and on a token link, whose ``tap`` is the token's
+    own, the key the land's {T} abilities share (:func:`_of_the_tap`). The
+    Great Mound's "{3}, {T}: Create a tapped Vibranium token" is paid from
+    three other lands. A nonland source's mana is not among the turn's on
+    curve, which counts lands alone (``impact.Arrival.first``), so its own
+    tap takes nothing from what pays."""
+    if not link.land_source or _activation_mana(link) <= 0:
+        return False
+    return _of_the_tap(link) if link.kind == "token" else link.tap
 
 
 def rules_rate(link: ManaLink | DrawLink, board: Board) -> float | None:
@@ -301,6 +321,7 @@ def uses(
         landfall=link.landfall,
         event=link.rate_event,
         cap=math.inf if fed is None or fed_rate else fed,
+        own_tap=_taps_its_land(link),
     )
     if fed is not None:
         if fed_rate:

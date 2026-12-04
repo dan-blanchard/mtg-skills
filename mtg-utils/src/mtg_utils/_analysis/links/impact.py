@@ -3062,6 +3062,7 @@ def use_turns(
     arrival_rate: float | None = None,
     arrival_share: float | None = None,
     cap: float = math.inf,
+    own_tap: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3114,7 +3115,17 @@ def use_turns(
     can't attack yet). With ``cap``, a repeatable use goes off no more than
     that many times a turn on any turn it is out: a supply each use gives up
     (the mana number's creatures to sacrifice for a trigger,
-    ``links.mana_impact``) caps its own rate rather than multiplying it."""
+    ``links.mana_impact``) caps its own rate rather than multiplying it.
+    With ``own_tap``, the use asks mana and taps a land the turn's mana
+    counts, the card itself (on curve the turn's mana is one land a turn,
+    :meth:`Arrival.first`): "The tap symbol in an activation cost means 'Tap
+    this permanent.' A permanent that's already tapped can't be tapped again
+    to pay the cost" (CR 107.5), so the land's own mana cannot pay for it and
+    the mana it asks comes from the turn's other lands, there one turn after
+    the asked mana is: a one-shot is not ready before that turn, and a
+    repeatable one is held back a turn past its mana (a wait it shares with
+    one held back for another reason, not added to it). The measured use-rate
+    path does not read it."""
 
     cls = arrival_class(stays)
 
@@ -3146,18 +3157,22 @@ def use_turns(
     # a land of yours entering: under the on-curve cast the cast turn's land
     # was played first, to pay for the card, so that landfall has passed
     passed = int((delivery == "triggered:phase" and step in PASSED_STEPS) or landfall)
+    # a land that taps itself to pay: what it asks is the other lands' mana,
+    # one more land than the mana asked (CR 107.5)
+    own = int(own_tap and asked > 0)
     if not repeatable:
-        if wait > 0 or passed:
+        if wait > 0 or passed or own:
             # a one-shot held back ``wait`` turns (summoning sickness, CR
             # 302.6: a {T} ability, a trigger on the card's own attack; the
             # mana number's activation of a card that enters tapped or asks
             # mana), or at a step of your turn the cast turn has passed, or
             # on a land of yours entering, goes off as a repeatable one first
             # can: that many turns after each copy arrives, and not before
-            # the ability's own mana is there, in the games that reach that
-            # turn and while the copy is still out; not as a card that much
-            # dearer
-            ready = board.arrival.first(asked) if asked > mana_value else 0
+            # the ability's own mana is there (and a land's own tap, beside
+            # it), in the games that reach that turn and while the copy is
+            # still out; not as a card that much dearer
+            paid = asked + own
+            ready = board.arrival.first(paid) if paid > mana_value else 0
             return once_after(mana_value, board, stays, wait + passed, ready)
         # a one-shot on the turn the card arrives; one asking more mana than
         # its card with no wait keeps the dearer card's arrival until the
@@ -3185,13 +3200,16 @@ def use_turns(
                     use_kind, cost, left
                 )
         return tuple(sorted(used.items()))
+    # held back a turn past its mana by the land's own tap, or as long as
+    # another wait holds it, whichever is longer
+    held = max(wait, own) + passed
     if arrival_rate is not None and rate is not None:
         # the turn each copy arrives at its own rate, the later turns at ``rate``
-        return _arrival_weighted(start, board, stays, wait + passed, arrival_rate, rate)
+        return _arrival_weighted(start, board, stays, held, arrival_rate, rate)
     weights = (
-        turn_weights(start, board, stays, wait + passed)
+        turn_weights(start, board, stays, held)
         if arrival_share is None
-        else _arrival_weighted(start, board, stays, wait + passed, arrival_share)
+        else _arrival_weighted(start, board, stays, held, arrival_share)
     )
     left = sum(weight for _turn, weight in weights)
     factor = 1.0

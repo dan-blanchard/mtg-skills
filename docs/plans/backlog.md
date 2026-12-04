@@ -296,7 +296,11 @@ phase-rs issue.
   —, Treasure Vault, Volatile Fault; key `ends`, not the land's `tap`) loses its mana through
   `lands_lost`, from the turn of use where the token is a Treasure (the `now` test in
   `mana_impact._each_use` reads a token link's `tap` / `spends_itself`, which are the token's,
-  not the land's) and from the next turn otherwise; every such card reads 0 either way today.
+  not the land's) and from the next turn otherwise, and its first use is not held for the
+  land's own tap (CR 107.5; the timing-leftovers slice reads that tap off the `tap` key, which
+  the token links of these seven and of Spawning Bed, "{6}, {T}, Sacrifice this land: Create
+  three 1/1 colorless Eldrazi Scion creature tokens", do not carry); every such card
+  reads 0 either way today.
   (f) Dragon-Cursed Halls' "{1}, {T}: Until end of turn, target creature gains 'Whenever this
   creature deals combat damage to a player, create a Treasure token'" reads no {1} on its
   granted Treasure link. (g) Savvy Profiteer ("{T}: Add {R}. {3}, {T}: Create a Treasure
@@ -304,12 +308,7 @@ phase-rs issue.
   token use loses mana netted or not (0 either way), so it is left; a nonland's alternatives on
   one tap are weighed by `sum_by_ability`'s best total, not turn by turn.
   *What the fix round's verification left* (`~/mtg/tuner-work/cause-graph/drafts/verify-worth-leftovers-fix1.md`:
-  merge; every hand value equal to four decimals): (h) a land's ability that asks mana AND its
-  own tap is timed one land early: the tap symbol means "Tap this permanent" and "a permanent
-  that's already tapped can't be tapped again to pay the cost" (CR 107.5), so The Great Mound's
-  {3} comes from three OTHER lands and its token use starts on four lands, not three; timed so
-  it reads 0 / 0 / 0.1446 where the pinned test value is 0.0660 / 0 / 0.7969 (whether
-  other lands' costed {T} mana abilities are timed the same way is unchecked). (i) The decline's
+  merge; every hand value equal to four decimals): (i) The decline's
   alternative is only a free use that is there every turn (`mana_impact._declined`): a lower
   bound, stated here because only the docstring said so; without it 14 lands' free {C} would
   rise to a costed, conditional or sacrifice use's worth on every turn, and no land in the

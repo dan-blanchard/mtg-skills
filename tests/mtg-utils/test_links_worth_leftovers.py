@@ -136,7 +136,7 @@ def test_a_land_declined_for_its_free_mana_keeps_the_drop(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.0660), (BRAWL, 0.0), (COMMANDER, 0.7969)],
+    [(LIMITED, 0.0), (BRAWL, 0.0), (COMMANDER, 0.1441)],
     ids=_ids,
 )
 def test_a_token_a_land_makes_by_tapping_spends_the_lands_mana(board, hand):
@@ -145,11 +145,15 @@ def test_a_token_a_land_makes_by_tapping_spends_the_lands_mana(board, hand):
     {C}. …')" The token gives a mana each turn from the next by a
     noncreature token's stay, less the {3} and the {C} the land's tap would
     have made; declined, the land taps for that {C}, worth 0 past the drop.
-    Each turn it is used, max(token - 4, 0): on Commander the token's mana
-    is 4.653 made on turn 3, 4.145 on 4, 3.595 on 5 (worth 0.653, 0.145,
-    0): 0.7969 mana (limited 0.0660, from turn 3's 4.066; Brawl 0, from
-    3.909). With the tap's {C} not taken off it read 1.3776 / 1.2691 /
-    3.4699."""
+    The {T} taps the Mound itself, so the {3} comes from three other lands
+    (CR 107.5: "A permanent that's already tapped can't be tapped again to
+    pay the cost"): first used on four lands, own turn 4 (ADR-0070's
+    amendment "two timing leftovers"). Each turn it is used, max(token - 4,
+    0): on Commander the token's mana is 4.1445 made on turn 4 (worth
+    0.1445, weight 0.9970), 3.595 on 5 (0): 0.1441 mana; limited 0, from
+    turn 4's 3.315; Brawl 0, from 3.363 (``slice-timing-leftovers/
+    handwork.py``). Timed one land early, from turn 3 (4.653 on Commander,
+    4.066 on limited), it read 0.0660 / 0 / 0.7969."""
     card = test_card("The Great Mound")
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN, abs=1e-4)
 
