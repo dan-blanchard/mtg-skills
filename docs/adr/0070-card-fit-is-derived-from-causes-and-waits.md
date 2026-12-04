@@ -5221,6 +5221,16 @@ docstring and the sentence above (slice 4's fix round 1) call Outfitted Jouster'
 prevention effect (CR 615.1a: "Effects that use the word “prevent” are prevention effects"),
 which phase writes as a replacement, where they said "a replacement's". No code moved.
 
+### Fix round 1 (the review's findings, `drafts/review-table-a.md`)
+
+Proofs in `~/mtg/tuner-work/cause-graph/impact/table-a-fix1/`. The branch was rebased onto main
+0e718855 before the round; on it, against that main, no number or row answer moves on any of
+the 35,454 cards (`out/pooldiff-main0e71-vs-ff0ceabd.txt`), the link facts move on 130 cards,
+the review's 129 and Demolition Field, whose second search ("You may search your library for a
+basic land card, put it onto the battlefield, then shuffle.", a link main added) A2's deletion
+of MANA L57 turns optional (`out/fix0-cards.txt`, `out/demolition-main0e71.txt`), and every
+row's recount equals its stated cards (`out/scan-ff0ceabd.txt`).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
