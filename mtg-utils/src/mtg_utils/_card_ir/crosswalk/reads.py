@@ -11610,6 +11610,19 @@ def _names_the_watched_object(unit: AbilityUnit, node: object) -> bool:
     return False
 
 
+def _every_players_step(unit: AbilityUnit) -> bool:
+    """Whether a step trigger watches every player's step: phase writes "at
+    the beginning of each player's upkeep" as ``valid_target: Player``, where
+    :func:`step_player` reads no one player (Asylum Visitor, Howling Mine).
+    Each phase "takes place every turn" (CR 500.1) and "The active player is
+    the player whose turn it is" (CR 102.1), so the step's "that player" is
+    whichever player's turn it is: any player."""
+    return (
+        unit.trigger_event == "phase"
+        and tag_of(getattr(unit.node, "valid_target", None)) == "Player"
+    )
+
+
 def triggering_actor_side(unit: AbilityUnit) -> str | None:
     """The side of a trigger's "that player" (phase's ``TriggeringPlayer``),
     read off the trigger's own filters, ``None`` where none says.
@@ -11639,13 +11652,18 @@ def triggering_actor_side(unit: AbilityUnit) -> str | None:
         if (
             side is None
             and unit.trigger_event not in _DONE_TO_A_PLAYER
-            and (not _present(watched) or _scope_from_player_node(watched) == "each")
+            and (
+                not _present(watched)
+                or _scope_from_player_node(watched) == "each"
+                or _every_players_step(unit)
+            )
         ):
             # a player's own act, whoever acts: phase writes "you" as
             # ``valid_target: Controller`` (Beast Whisperer) and "an opponent"
             # as ``Opponent`` (Rhystic Study), so a trigger with no
             # ``valid_target`` watches any player ("Whenever a player plays a
-            # land, that player draws a card" — Horn of Greed)
+            # land, that player draws a card" — Horn of Greed); and every
+            # player's step is any player's turn (:func:`_every_players_step`)
             return "any"
         return side
     source = getattr(unit.node, "valid_source", MISSING)
@@ -11971,6 +11989,25 @@ def _side_word(side: str | None) -> str:
     return {"you": "you", "opponents": "opponents"}.get(side or "", "any")
 
 
+def _trigger_player(
+    tree: ConceptTree, unit: AbilityUnit, tag: str
+) -> InstructionPlayer:
+    """A trigger's "that player" (``tag`` one of :data:`THAT_PLAYER_TAGS`):
+    at a step of one player's turn the player whose step it is
+    (:func:`step_player`), else :func:`triggering_actor_side`'s player."""
+    stepped = step_player(tree, unit)
+    if stepped is not None:
+        return InstructionPlayer(stepped.side)
+    side = triggering_actor_side(unit)
+    if side is None:
+        return InstructionPlayer("each" if tag == "ScopedPlayer" else "any")
+    if side == "any":
+        # every player the trigger watches, whichever player acts ("that
+        # attacking player draws a card" — Breena, the Demagogue)
+        return InstructionPlayer("each")
+    return InstructionPlayer(_side_word(side))
+
+
 def instruction_player(
     unit: AbilityUnit,
     root: object,
@@ -11992,7 +12029,10 @@ def instruction_player(
     :func:`triggering_actor_side`'s, and at a step of one player's turn the
     player whose step it is (:func:`step_player`:
     Tenuous Truce's "you and that player each draw a card" on enchanted
-    opponent's end step).
+    opponent's end step), on a slot or on the wrapper over a
+    ``Controller``-relative instruction ("The first player may return …" —
+    Oath of Ghouls), as is the defending player ("defending player may draw
+    a card" — Harbor Guardian: an opponent).
 
     What it adds that :func:`effect_player_reach` cannot give: that read
     answers which players a mass effect reaches and returns ``None`` both for
@@ -12017,6 +12057,18 @@ def instruction_player(
                 return InstructionPlayer("each")
             return InstructionPlayer("opponents" if replaced == "Opponent" else "any")
     actor = effect_owner_player_scope(root, node)
+    if actor is None:
+        clause = optional_clause_actor(root, node)
+        if clause in THAT_PLAYER_TAGS:
+            # the second half of the trigger's player's one optional choice
+            # ("The first player may discard their hand and draw three cards"
+            # — Oath of Scholars), whose draw phase writes with no actor. Only
+            # the trigger's player: "Each player may discard their hand and
+            # draw seven cards" (Snort, Ruin Grinder) stays the controller's
+            # draw here until the decider slice resolves an each-player "may"
+            # against the link's own player (the card-advantage lane reads it
+            # ungated, ``_draw_owner_scope``)
+            actor = clause
     if actor == YOU_AND_OPPONENT_SCOPE:
         return InstructionPlayer("you", with_opponent=True)
     if actor in OPPONENT_WRAPPER_ACTORS:
@@ -12025,6 +12077,17 @@ def instruction_player(
         return InstructionPlayer("opponents")
     if actor == CHOSEN_PLAYER_SCOPE:
         return InstructionPlayer("chosen")
+    if tag in _YOU_SLOT_TAGS and tag != "OriginalController":
+        # a wrapper naming the trigger's player or the defending player, the
+        # instruction Controller-relative under it, as under every other
+        # wrapper actor: "The first player may return a creature card from
+        # their graveyard to their hand" (Oath of Ghouls), "defending player
+        # may draw a card" (Harbor Guardian). "Defending player may have you
+        # draw a card" (Shakedown Heavy: ``OriginalController``) stays yours.
+        if actor == "DefendingPlayer":  # an opponent (CR 506.2)
+            return InstructionPlayer("opponents")
+        if actor in THAT_PLAYER_TAGS:
+            return _trigger_player(tree, unit, actor)
     if (actor in OBJECT_CONTROLLER_TAGS or tag in OBJECT_CONTROLLER_TAGS) and (
         _names_the_watched_object(unit, node)
     ):
@@ -12041,18 +12104,8 @@ def instruction_player(
         return InstructionPlayer("each")
     if tag in _YOU_SLOT_TAGS:
         return InstructionPlayer("you")
-    if tag in ("ScopedPlayer", "TriggeringPlayer"):
-        stepped = step_player(tree, unit)
-        if stepped is not None:
-            return InstructionPlayer(stepped.side)
-        side = triggering_actor_side(unit)
-        if side is None:
-            return InstructionPlayer("each" if tag == "ScopedPlayer" else "any")
-        if side == "any":
-            # every player the trigger watches, whichever player acts ("that
-            # attacking player draws a card" — Breena, the Demagogue)
-            return InstructionPlayer("each")
-        return InstructionPlayer(_side_word(side))
+    if tag in THAT_PLAYER_TAGS:
+        return _trigger_player(tree, unit, tag)
     if tag in _CHOSEN_SLOT_TAGS:
         return InstructionPlayer("chosen")
     if tag in _OPPONENT_SLOT_TAGS:

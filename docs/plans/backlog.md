@@ -583,10 +583,7 @@ phase-rs issue.
   ruled on; card text from `scryfall-lookup`). Woebringer Demon ("that player sacrifices a
   creature of their choice. If the player can't, sacrifice this creature") is read as not
   repeating where Doom Foretold, with the same "if that player can't, ... sacrifice this"
-  shape, repeats. Oath of Scholars ("The first player may discard their hand and draw three
-  cards") and Oath of Ghouls ("The first player may return a creature card from their
-  graveyard to their hand") are read as gains for you where the text gives them to the
-  player whose upkeep it is. Noetic Scales ("return to its owner's hand each creature that
+  shape, repeats. Noetic Scales ("return to its owner's hand each creature that
   player controls with power greater than ...") is read as not taking the active player's
   creatures. Ephara, God of the Polis ("At the beginning of each upkeep, if you had another
   creature enter the battlefield under your control last turn, draw a card") has no
@@ -625,7 +622,15 @@ phase-rs issue.
   opponent separates those cards into two piles ...") carries a "your creature leaves the
   battlefield" link its text does not support (0.788 on Commander), and its piles are cards
   from graveyards, not creatures on the battlefield; Tahngarth's Rage and Homarid have
-  Outfitted Jouster's record gap (both readings call their -X/-X unconditional).
+  Outfitted Jouster's record gap (both readings call their -X/-X unconditional). Left by B2
+  (ADR-0070's amendment "who gains: the trigger's player and the defending player"): L25b's
+  `blocked_by` in `links/legacy.py` still says Oath of Scholars's decider is
+  `either_player` and its link the controller's own draw (the record now reads
+  `each_player`, the link `each`); Shakedown Heavy ("defending player may have you draw a
+  card") stays read as your own draw, its decider for B1 / C3; Oath of Lieges's search, put
+  and shuffle and the 33 mana triggers on "that player" (Mana Flare: "that player adds one
+  mana of any type that land produced") are the mana links' own read of who receives, which
+  this fix did not touch.
 - **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
   its reason, and the terms of an instruction"; facts in
   `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
@@ -634,8 +639,9 @@ phase-rs issue.
   working file name), then a pure refactor reproducing today's numbers on every card, then the
   rulings as one table (a cost priced by supply where measured and a 0.70 condition where
   not, 1,366 cards with an unpriced cost; votes; free declines and "otherwise"; an optional trigger no
-  count-once reason, 37 card-draw cards rising, with Oath of Ghouls's every-upkeep misread
-  fixed first; another player's choice between two outcomes; a mode chosen as a card
+  count-once reason, 37 card-draw cards rising (Oath of Ghouls's every-upkeep misread, a
+  prerequisite, is fixed: ADR-0070's amendment "who gains: the trigger's player and the
+  defending player"); another player's choice between two outcomes; a mode chosen as a card
   enters; token makers and mana reading conditions and exclusive outcomes). Slice 1, the record read
   by nothing, is built and fixed by the text after its independent review (`_analysis/links/terms.py`;
   ADR-0070, "the record, slice 1" and its fix round): no `read_by`; the numbers' own conditions

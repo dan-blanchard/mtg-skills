@@ -2029,7 +2029,9 @@ GOLDEN = [
             ability=K("trigger", 0, ()),
             decides=(
                 Decider(
-                    who="either_player",
+                    # "The first player may search": the player whose upkeep
+                    # it is, each player in turn (reads._every_players_step)
+                    who="each_player",
                     how="may",
                     arm="taken",
                     carried=False,
