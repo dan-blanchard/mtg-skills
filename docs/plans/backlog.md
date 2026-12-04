@@ -733,21 +733,20 @@ phase-rs issue.
   A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved).
   A5 split DRAW L25 (L25, L25c), DEATH L25 (L25, L25c), L43 (L43, L43c) and L4 (L4, L4x),
   nothing moving; DEATH L17b is now deleted with L25 and L25c. The plan's C3 deletes DRAW
-  L25, DEATH L25 and L43, C5 DEATH L4, C10 DEATH L4x; L25c and L43c wait on B1. DRAW L25 is
-  blocked by nothing since B2 (Harbor Guardian's and Sibilant Spirit's "Whenever this creature
+  L25, DEATH L25 (gone with B1-0 d, below) and L43, C5 DEATH L4, C10 DEATH L4x; L25c and
+  L43c wait on B1. DRAW L25 is blocked by nothing since B2 (Harbor Guardian's and Sibilant Spirit's "Whenever this creature
   attacks, defending player may draw a card." read as the defending player's draw, `whose`
   "theirs"): deleted alone it moves one number, Shakedown Heavy's `cards_gained` ("Whenever
   this creature attacks, defending player may have you draw a card."), 0.492 / 0.625 / 0.595
   to 0.344 / 0.438 / 0.416 on the limited, Brawl and Commander boards
   (`impact/table-a-fix1/out/l25-ff0ceabd.txt`), C3's mover. Since the fix round's split
-  by who can be the controller (`target_controller` in `legacy.MAY_BE_YOU`), DEATH L25 holds
+  by who can be the controller (`target_controller` in `legacy.MAY_BE_YOU`), DEATH L25 held
   Chain of Vapor alone ("Then that permanent's controller may sacrifice a land of their
-  choice."), whose decider the record names `another` where the returned permanent may be the
-  controller's own: blocked by that record error, which B1 fixes. The five "target opponent
-  may draw" cards DRAW L25c held by the opposite error (Kuroki, Thief of Talents;
-  Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru Taru: `chosen_player` where the
-  text names an opponent) are DRAW L25's since the table step's B1-0 b names the target
-  opponent.
+  choice."), by a record error the table step's B1-0 d fixed (that permanent's controller,
+  `target_controller`, as Chain of Silence's), and DEATH L25, then turning no fact on any
+  card, was deleted with it (L17b is deleted with L25c alone since). The five "target
+  opponent may draw" cards DRAW L25c held by the opposite error (Kuroki, Thief of Talents; Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru
+  Taru) are DRAW L25's since B1-0 b names the target opponent.
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none

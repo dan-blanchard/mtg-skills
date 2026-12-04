@@ -122,3 +122,17 @@ def test_step_players_payment_canary():
         "whose upkeep it is as Fraying Line's payer. Delete the departure and "
         "this canary."
     )
+
+
+def test_that_permanents_controller_may_sacrifice_is_its_controllers():
+    """ "Return target nonland permanent to its owner's hand. Then that
+    permanent's controller may sacrifice a land of their choice." (Chain of
+    Vapor) and "That creature's controller may sacrifice a land of their
+    choice." (Chain of Silence): one reading for one wording, the controller
+    of the object the spell names, who may be the spell's controller (CR
+    701.21a: "A player can't sacrifice ... a permanent they don't
+    control")."""
+    for name in ("Chain of Vapor", "Chain of Silence"):
+        assert _whos(name, "Sacrifice") == [
+            (("target_controller", "may", "instruction"),)
+        ], name

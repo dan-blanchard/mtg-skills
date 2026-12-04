@@ -2369,14 +2369,25 @@ class _Builder:
         * a sacrifice of a permanent the filter says another player controls
           where ``reads.sacrifice_actor`` keeps a spell's or an
           activated ability's "that permanent's controller may sacrifice a
-          land" as yours for the edict lanes (Chain of Vapor; CR 701.21a: "A
-          player can't sacrifice … a permanent they don't control")."""
+          land" as yours for the edict lanes (CR 701.21a: "A player can't
+          sacrifice … a permanent they don't control"): the controller of an
+          object the ability names where the filter names one
+          (``reads.OBJECT_CONTROLLER_TAGS``: "Return target nonland permanent
+          to its owner's hand. Then that permanent's controller may sacrifice
+          a land of their choice." — Chain of Vapor, whose target may be the
+          controller's own permanent, read as the record reads Chain of
+          Silence's "That creature's controller may sacrifice a land of their
+          choice."), else another player."""
         if who != "you":
             return who
         if tax is not None:
             return "another" if r.effect_decided_by_another(ctx.root, effect) else who
         controller = r.filter_controller(getattr(effect, "target", None))
-        return who if controller in (None, "You") else "another"
+        if controller in (None, "You"):
+            return who
+        return (
+            "target_controller" if controller in r.OBJECT_CONTROLLER_TAGS else "another"
+        )
 
     # ── one instruction ──
     def _job_instruction(

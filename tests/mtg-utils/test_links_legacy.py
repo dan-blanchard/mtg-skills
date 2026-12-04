@@ -783,9 +783,7 @@ def test_the_removal_rows_a_gap_blocks():
     outcome fact; L13: one condition for every permanent it names), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
-    who may be the controller, never resolved; L25: Chain of Vapor's "that
-    permanent's controller", who may be the controller, which the record names
-    another player), or a fact kept outside the
+    who may be the controller, never resolved), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
@@ -802,7 +800,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L16d",
         "L17",
         "L17b",
-        "L25",
         "L25c",
         "L28",
         "L28b",
@@ -915,8 +912,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # condition, which the record cannot place (legal in Historic Brawl,
         # Competitive Brawl, Historic and Timeless)
         ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
-        # "Then that permanent's controller may sacrifice a land of their choice."
-        ("L25", "Chain of Vapor", "Sacrifice", "certain", True, False),
+        # "Then that permanent's controller may sacrifice a land of their
+        # choice.": the controller of the permanent returned, who may be the
+        # controller (the table step's B1-0 d; DEATH L25, left with no card,
+        # was deleted)
+        ("L25c", "Chain of Vapor", "Sacrifice", "certain", True, False),
         # "At the beginning of each player's upkeep, if this card is suspended,
         # that player may sacrifice a permanent of their choice.": each player's
         # "may" (blocked: the decider is never resolved against the link's
@@ -996,14 +996,14 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 def test_the_removal_rows_each_row_is_deleted_with():
     """Two removal rows must be deleted with others: each undoes a row it
     names on some card (``impact/terms-4/pairscan.py``, every pair; L17b
-    undoes L25 on four cards and L25c on Pillar Tombs of Aku, whose "that
-    player may sacrifice" is each player's)."""
+    undoes L25c on Pillar Tombs of Aku, whose "that player may sacrifice" is
+    each player's)."""
     assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {
         "L48": ("L27",),
-        "L17b": ("L25", "L25c"),
+        "L17b": ("L25c",),
     }
-    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25", "L25c"}
-    assert legacy.deleted_with("L25", legacy.DEATH) == {"L25"}
+    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25c"}
+    assert legacy.deleted_with("L25c", legacy.DEATH) == {"L25c"}
 
 
 @pytest.mark.parametrize(
@@ -1014,10 +1014,10 @@ def test_the_removal_rows_each_row_is_deleted_with():
         # beginning of the next end step.": L48 reads the event as the
         # condition L27 drops
         ("L48", "D-7 Battle Cruiser", "Sacrifice", "conditional"),
-        # "each opponent may sacrifice a permanent of their choice that shares a
-        # card type with it. For each opponent who doesn't, …": L17b gives
-        # back the decision L25 takes away
-        ("L17b", "Braids, Arisen Nightmare", "Sacrifice", "certain"),
+        # "At the beginning of each player's upkeep, that player may sacrifice
+        # a creature of their choice. If that player doesn't, …": L17b gives
+        # back the decision L25c takes away
+        ("L17b", "Pillar Tombs of Aku", "Sacrifice", "certain"),
     ],
 )
 def test_a_removal_row_deleted_with_the_rows_it_names(flag, name, verb, fact):

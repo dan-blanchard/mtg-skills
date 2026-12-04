@@ -192,13 +192,15 @@ rule 4 reads it), DEATH L25 and L43 likewise (L25c, L43c; any player's "may"
 stays with another player's, the design's rule 3), and DEATH L4 into L4 (a
 "when you do" after a mandatory instruction) and L4x (after an optional
 action of the controller's). L25c and L43c are blocked by the undecided
-decider (as L25b), DEATH L25 by its one card's decider the record names
-another player (Chain of Vapor), and DEATH L17b is now deleted with L25 and
-L25c. DRAW L25 is blocked by nothing since main's fix of who gains
-(ADR-0070's amendment "who gains: the trigger's player and the defending
-player": Harbor Guardian's and Sibilant Spirit's "defending player may draw a
-card" read as the defending player's draw). The tables now: :data:`DRAW` 23
-rows (eight blocked), :data:`MANA` 24, :data:`DEATH` 27 (fifteen blocked),
+decider (as L25b), and DEATH L17b is now deleted with L25 and L25c. DEATH
+L25 was blocked by its one card's decider the record named another player
+(Chain of Vapor); the table step's B1-0 d named that permanent's controller,
+the card went to L25c, and L25, turning no fact on any card, was deleted
+(L17b is now deleted with L25c alone). DRAW L25 is blocked by nothing since
+main's fix of who gains (ADR-0070's amendment "who gains: the trigger's
+player and the defending player": Harbor Guardian's and Sibilant Spirit's
+"defending player may draw a card" read as the defending player's draw). The tables now: :data:`DRAW` 23
+rows (eight blocked), :data:`MANA` 24, :data:`DEATH` 26 (fourteen blocked),
 :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -2313,39 +2315,16 @@ DEATH: tuple[Departure, ...] = (
         " condition, while its count-once word still says 'a condition'",
     ),
     Departure(
-        "L25",
-        ("decided",),
-        "a 'may' the record gives another player on the instruction's own"
-        " clause (its own or a named player's) is no other player's decision"
-        " (reads.effect_decided_by_another reads only unless_pay and"
-        " optional_for). Its one card is here by a record error, not its text:"
-        " Chain of Vapor's 'Return target nonland permanent to its owner's"
-        " hand. Then that permanent's controller may sacrifice a land of their"
-        " choice.' names the controller of an object the ability names, which"
-        " may be the controller's own, and the record names another player"
-        " (the next slice, B1, fixes the record)",
-        1,
-        lambda d: (
-            _reads_conditions(d)
-            and any(map(_wrapper_may_another, d.site.record.decides))
-        ),
-        reads=_dropping(_wrapper_may_another),
-        blocked_by="the record names the decider of Chain of Vapor's 'that"
-        " permanent's controller may sacrifice a land of their choice' another"
-        " player, where the target may be the controller's own permanent: with"
-        " L25 deleted, the controller's own land sacrifice after returning"
-        " their own permanent would be another player's decision",
-    ),
-    Departure(
         "L25c",
         ("decided",),
         "the 'may' on the instruction's own clause of a player who may be the"
         " controller (each player's, either player's, a player the controller"
         " picks, the controller of an object the ability names: Chain of"
         " Silence's 'That creature's controller may sacrifice a land of their"
-        " choice.', its target creature any creature) is no other player's"
-        " decision",
-        2,
+        " choice.', its target creature any creature; Chain of Vapor's 'Then"
+        " that permanent's controller may sacrifice a land of their choice.')"
+        " is no other player's decision",
+        3,
         lambda d: (
             _reads_conditions(d)
             and any(map(_wrapper_may_maybe_you, d.site.record.decides))
@@ -2428,13 +2407,11 @@ DEATH: tuple[Departure, ...] = (
         sets=True,
         blocked_by="Star Athlete's 'choose up to one target nonland permanent."
         " Its controller may sacrifice it. If they don't, …':" + _ITS_CONTROLLER,
-        # undoes L25 on four cards (Braids's Frightful Return; Braids, Arisen
-        # Nightmare; Fandaniel, Telophoroi Ascian; Rakdos, Patron of Chaos) and
-        # L25c on one (Pillar Tombs of Aku): L25 / L25c drops the record's
-        # other-player "may", L17b sets the decision back; L17b deleted alone,
-        # the sacrifice is no other player's decision where both readings say
-        # it is
-        delete_with=("L25", "L25c"),
+        # undoes L25c on one card (Pillar Tombs of Aku): L25c drops the
+        # record's "may" of a player who may be the controller, L17b sets the
+        # decision back; L17b deleted alone, the sacrifice is no other player's
+        # decision where both readings say it is
+        delete_with=("L25c",),
     ),
     Departure(
         "L17c",
