@@ -3743,6 +3743,131 @@ signals index's and the card-reads sidecar's code keys (`card_reads._READERS` ho
 `links.mana`) cover `terms` and `legacy`, so both invalidate by themselves; the tree store's
 covers neither. No lane value moved.
 
+### The record, slice 4 (2026-12-03): removal reads the record
+
+The leave and death links are the third family to read the record, as a pure refactor: every
+field of every link and wait of the four families, every per-card number on the three boards,
+the four labels, the removal and wipe row answers, every commander need page that reads the
+links and every lane value are byte-identical on the Commander-legal pool (proofs in
+`~/mtg/tuner-work/cause-graph/impact/terms-4/`).
+
+**What is derived.** Every builder of `deaths` reads its link's `conditional`,
+`own_condition`, `cast_elsewhere`, `certain` (`terms.decided` turned over; on a route that is
+not certain at all, damage, fight, shrink, loyalty and defense, `certain` is False whoever
+decides, so the record's decider there turns no fact: 8 link builds on 5 cards), the resolving
+part of `sacrifices` (`terms.creatures_given`) and `random_modes` (`legacy.random_modes`, the
+record's `random` outcome) off the record at the key of the instruction it is built from: an
+instruction or cost leaf (`_link`), a made object (`_made_link`), a planeswalker or battle
+damaged (`_counter_damage_links`), the legend rule (`_legend_link`), a clause phase left
+unparsed (`_recovered_link`, at its node), a static or handed-out toughness reduction (at the
+static's definition), a keyword's own sacrifice (its keyword's record; a token's keyword at the
+instruction that makes the token) and a Saga creature's own sacrifice (its rule's record,
+`terms.rule_site`). The facts come from `legacy.death_facts` on a `legacy.DeathRead` (the
+site, the builder, the unit, the root the old reading started from, the instruction, its role,
+route and whether it names a creature; for a parked clause the recovery's reading and whether
+an opponent picks). A leave link with no record at its key raises: none on the whole pool.
+
+The count-once whitelist's cost reads, which the card-draw and mana links share
+(`deaths.ability_blockers`, `unit_use_facts`), read the record of the card's own activated
+ability (`deaths.use_record_facts`): the measured supplies a cost spends
+(`terms.supplies_spent`: the removal and card-draw links' `spends`) and the cost leaves the
+whitelist does not price, in its words and order (`terms.unmeasured_costs`,
+`supplies.cost_word`), each departure a row of `legacy.USES` naming the families it turns. The
+record and its payments are unchanged (the dump byte-identical to main's); the new views
+(`creatures_paid`, `supplies_spent`, `unmeasured_costs`, `activation_payments`, `rule_site`,
+`legacy.random_modes`) are literal, each tested on five cards whose value was written from the
+text first.
+
+**The table** (`legacy.DEATH`, 27 rows; `legacy.USES`, 2):
+
+| flag | facts | shape | cards | blocked by | delete with |
+|---|---|---|---|---|---|
+| L5 | conditional, own | a coin flip's or clash's arm: a condition of chance | 17 | `DeathLink` holds no outcome fact (Boompile's destroy-all would be certain) | |
+| L48 | conditional, own | a trigger's event written as a condition: an intervening "if" | 49 | | L27 |
+| L12 | conditional, own | a label chosen as the permanent entered: an own condition | 3 | | |
+| L3 | conditional, own | an activation restriction: no condition (the whitelist's word) | 69 | | |
+| L27 | conditional, own | what grants the ability, its conditions unread | 19 | | |
+| L4 | conditional, own | a reflexive "when you do" after an instruction that is no choice: holds | 19 | | |
+| L8 | conditional, own | "If X is N or more" on the clause: the X paid (`x_needed`) | 4 | | |
+| L8b | conditional, own | `TargetMatchesFilter` on the clause: a narrowing | 15 | | |
+| L8c | conditional, own | an "instead" with no base form beside it | 15 | | |
+| L8d | conditional, own | how a spell was paid for, a rider of its first instruction | 1 | | |
+| L13 | conditional, own | a condition that holds whenever the target is a creature | 1 | | |
+| L26 | conditional, own | a cost leaf read under its ability's first-clause conditions | 3 | | |
+| L61 | conditional, own | a stated condition no node carries, unread on the planeswalker / battle damage | 6 | | |
+| L62 | conditional, own, cast_elsewhere, decided | a handed-out ability's cost and planeswalker / battle damage: no terms | 10 | | |
+| L15 | the four | the legend rule's link (CR 704.5j): no terms | 10 | | |
+| L32 | the four | a static or handed-out toughness reduction: no condition | 13 | | |
+| L16 | the four | a parked clause reads none of the record's terms but a stated condition | 4 | | |
+| L16b | conditional | a parked clause after a flip typed with no outcome: a condition | 2 | no outcome in the record (Goblin Assassin's sacrifice would be certain) | |
+| L16c | conditional | a parked "sacrifice it" of a card that is no creature | 2 | | |
+| L16d | decided | a parked clause reaching what an opponent chose: theirs to decide | 1 | no decider in the record (Oracle en-Vec) | |
+| L36 | own | the "otherwise" of an "if you do" on the controller's option: own | 1 | | |
+| L28 | conditional | a condition the record cannot place (a guessed outcome) | 1 | no condition in the record (The Toymaker's Trap) | |
+| L25 | decided | another player's "may" on the clause: no other player's decision | 3 | | |
+| L37 | decided | a pile another player splits: no other player's decision | 2 | | |
+| L43 | decided | after another player's option declined: no one else decides | 2 | | |
+| L17 | decided | "Its controller may exile it": that player decides | 2 | the record's "its controller may" is the controller's (Livio, Oathsworn Sentinel) | |
+| L17b | decided | a sacrifice declined at a penalty (`punisher_choice`): another's decision | 8 | the same, Star Athlete | L25 |
+| L30 (USES) | cost words | the mana number's land of any land type: measured | 1 | | (mana) |
+| L60 (USES) | cost words | a cost leaf phase could not parse: "unimplemented" | 6 | no payment in the record | (removal, card draw, mana) |
+
+With `DEATH` emptied, the facts are the literal views' alone: 614 field differences
+(conditional 314, own_condition 27, certain 14, count-once words 259) on 270 of the pool's
+cards (12,765 leave links), each explained by a row whose removal alone moves it, and each row's
+removal alone moves exactly its stated cards (`shadow.py`). With `USES` emptied, 7 cards'
+links move (removal 3, card draw 2, mana 2), each by a row naming that family (`usescan.py`).
+The pair scan (`pairscan.py`) finds two rows that undo another: L48 undoes L27 on D-7 Battle
+Cruiser and Dawnsire, Sunstar Dreadnought; L17b undoes L25 on five cards (Braids's Frightful
+Return; Braids, Arisen Nightmare; Fandaniel, Telophoroi Ascian; Pillar Tombs of Aku; Rakdos,
+Patron of Chaos). Across the tables, on the 2,578 trees with links of two or more families, no
+row of `DEATH`, `DRAW` or `MANA` turns another family's link.
+
+**What was deleted.** From `deaths.py` (5,864 to 5,812 (285 removed, 233 added, most of them docs) lines): `_conditional`,
+`_carried_gate`, `_COST_RIDERS`, `_holds_for_a_creature`, `_wrapper_before`,
+`_after_an_open_flip`, `_link`'s decider block, the condition reads at seven builders
+(`effect_conditional`, `effect_condition_owned`, `effect_cast_elsewhere`,
+`effect_decided_by_another`, `punisher_choice`), `_with_unread`'s condition lines (the record
+holds the stated condition), `death_links`' `creatures_paid_for`, `activation_blockers`, and
+the `cost_spends` and `cost_blockers` imports; `may_by_its_controller` moved to `legacy`. The
+shared reads they called stay in `reads.py` (lanes call them).
+
+**One owner each, and what stays outside** (`outside.py`). An activation cost's creatures are
+`deaths.creatures_sacrificed`'s (the use fact the removal, card-draw and mana numbers read);
+the record's plain-creature payments are the other side and no number reads them: they agree
+on 12,111 of 12,256 activated abilities and differ on 145 of 140 cards (199 leave, 15 card-draw,
+8 mana links): a sacrifice named by a type or quality the use fact counts ("Sacrifice a Goblin
+creature" — Airdrop Condor), an X ("Sacrifice X creatures" — Krav, the Unredeemed), a filter
+the record files as a plain creature and the use fact does not ("Sacrifice one or more
+artifacts" — Radiant Lotus). A loyalty ability's cost is `deaths.ability_cost`'s; the record
+holds only a minus ability's payment and no count for a -X (15 leave links on 9 cards). The
+whitelist's "a condition" for an ability's own condition (`_condition_blockers`) stays a use
+fact: the record files that condition on each instruction (4,110 abilities on 3,567 cards); so
+do the restriction, event, limit, card and delivery words (the design check's change 2), the
+card-draw and mana links' `random_modes` (3 card-draw links), and the mana number's `spends`
+(slice 3's). An exclusive outcome no derived fact reads (an "instead", a die's row, a vote, an
+"if not", labels, an "otherwise" the link reads as no condition) is L5's gap: 219 link builds.
+
+**The proofs** (`terms-4/proof/`, main 3de045d1 against 50eedf73, the shared scratch cache):
+`linkfacts` (every field of 12,765 leave, the card-draw, mana and body links and every wait),
+`pool` (removal theirs and yours, `mana_made`, `bodies`, `cards_gained`, the removal and wipe
+rows, three boards), `labels` (`removes`, `sweeps`, `makes_you_sacrifice` per link,
+`pays_off_your_sacrifice` per wait, the card-level views, the two rows and
+`creature_removals` on three boards) and `needs` (the 320 distinct needs of 3,790 commanders
+that read the links, every read's value on the 9,240 cards with a leave link and each page's
+full order) are byte-identical; `lanes` changes 0 of 32,573 cards; the record dump (189,078
+lines) is byte-identical; no link of the whole pool (13,626 on 35,454 cards) is loose. Building
+the leave links over the pool takes 3.32 s on main and 2.79 s on the branch with each tree's
+record already built (6.28 s, once a tree, shared with the card-draw and mana links); one
+`impact` pass over the pool 7.35 s and 7.88 s.
+
+**What reads the record now.** `deaths`, `draws`, `mana` and `legacy` import `terms`; the
+numbers, `bodies` and `labels` reach it only through them (a test), and so does everything that
+reads a leave link (`need_reads`, the lanes over `labels`, the card reads). The signals index's
+code key covers `terms` and `legacy` and changes with this slice (the index is rebuilt in the
+scoring run); the card-reads sidecar's (`card_reads._READERS` holds the leave links) covers
+them; the tree store's covers neither. No lane value moved.
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on
