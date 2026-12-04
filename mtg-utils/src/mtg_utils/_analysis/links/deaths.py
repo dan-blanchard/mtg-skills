@@ -1427,6 +1427,12 @@ class AbilityCost(NamedTuple):
     """What an activated ability's cost asks past its mana (:func:`ability_cost`)."""
 
     #: The loyalty cost: +N, 0, -N, -1 for a -X; ``None``: no loyalty ability.
+    #: The owner of a loyalty ability's cost (``DeathLink.loyalty``): the
+    #: terms record holds only a minus ability's payment, its count (CR 606.4:
+    #: the cost is to put loyalty counters on the permanent or remove them;
+    #: the record gives up only a removal), and no count for a -X, which is
+    #: -1 here (15 leave links on 9 Commander-legal cards); no number reads
+    #: the record's.
     loyalty: int | None = None
     #: Turns of plussing a minus ability waits; ``None``: never payable.
     loyalty_wait: int | None = 0
@@ -3916,7 +3922,12 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     CR 603.4). A condition on one instruction is that instruction's link's
     (``DeathLink.conditional``), and so is a payment another player decides
     (``certain``): "If they do, you create a Walker token" (Gisa's Favorite
-    Shovel) holds back the token, not the sacrifice before it."""
+    Shovel) holds back the token, not the sacrifice before it.
+
+    A use fact, outside the terms record: the record files the ability's own
+    condition on each instruction it gates, not on the ability, so the
+    whitelist's word stays read here (4,110 abilities on 3,567
+    Commander-legal cards carry it)."""
     own = getattr(unit.node, "condition", None)
     if (
         not isinstance(own, TypedMirrorNode)
@@ -4044,6 +4055,8 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     an Equipment's equip mana where it waits for its creature's event
     (``hosted``)."""
     out: dict[str, object] = {}
+    # the card-draw, mana and token links' random modes; a leave link's are
+    # the record's (``legacy.random_modes``), which ``death_links`` keeps
     modes = _random_modes(unit)
     if modes:
         out["random_modes"] = modes
@@ -4421,7 +4434,21 @@ def _with_unpriced(link: DeathLink, words: tuple[str, ...]) -> DeathLink:
 
 
 def creatures_sacrificed(cost: object) -> int:
-    """How many creatures of yours a cost sacrifices (``DeathLink.sacrifices``)."""
+    """How many creatures of yours a cost sacrifices (``DeathLink.sacrifices``).
+
+    The ONE owner of an activation cost's creatures: the removal, card-draw
+    and mana links carry it (:func:`unit_use_facts`, ``mana._unit_facts``)
+    and their numbers read it. The terms record holds the same leaves as
+    payments (``terms.creatures_paid``: its plain creatures), which no number
+    reads, so no creature is counted twice. The two differ on 145 activated
+    abilities of 140 Commander-legal cards (``impact/terms-4/outside.py``):
+    a sacrifice named by a type or quality ("Sacrifice a Goblin creature" —
+    Airdrop Condor) or an X ("Sacrifice X creatures" — Krav, the Unredeemed:
+    ``costs.X_COST_VALUE`` here, no count in the record) is counted here; a
+    filter the record files as a plain creature and this read does not
+    ("Sacrifice one or more artifacts" — Radiant Lotus) is not. Before a
+    number reads the record's payments, the two are settled together (the
+    backlog)."""
     total = 0
     for leaf in iter_cost_leaves(cost):
         target = getattr(leaf, "target", None)
@@ -4553,7 +4580,15 @@ def unit_use_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     :func:`use_record_facts`), the counters it is paid from (:func:`counter_uses`),
     what untaps a card that doesn't untap (:func:`untapped_by`) and a second
     copy it discards (:func:`discards_its_namesake`). Only the keys of
-    :data:`USE_FACTS`; the card-draw links carry them (``links.draws``)."""
+    :data:`USE_FACTS`; the card-draw links carry them (``links.draws``).
+
+    Shared with the card-draw links (and, through :func:`ability_blockers`
+    and :func:`creatures_sacrificed`, the mana links): what is read off the
+    terms record here (the supplies a cost spends, the whitelist's cost
+    words) turns every family's facts the same way, and a departure of it is
+    a row of ``legacy.USES`` naming the families it turns. On the
+    Commander-legal pool no fact of any family moved
+    (``impact/terms-4/linkfacts``)."""
     facts = {k: v for k, v in event_facts(tree, unit).items() if k in USE_FACTS}
     if unit.origin != "ability" or unit.kind != "Activated":
         return facts

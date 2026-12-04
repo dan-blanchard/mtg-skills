@@ -133,7 +133,28 @@ the families it turns: L30 the mana number's lands of any land type, 1 card;
 L60 a cost leaf phase could not parse, 6 cards across the three families;
 :func:`use_facts`). No row of one table turns a link of another family but
 the :data:`USES` rows (``impact/terms-4/usescan.py``: 2,578 trees with links
-of two or more families).
+of two or more families). Outside the tables (counts on the Commander-legal
+pool, ``impact/terms-4/outside.py``), each with its one owner: an activation
+cost's creatures (``deaths.creatures_sacrificed``, the use fact, read by the
+removal, card-draw and mana numbers; the record's plain-creature payments,
+:func:`terms.creatures_paid`, are the other side and no number reads them:
+they agree on 12,111 of 12,256 activated abilities and differ on 145 abilities
+of 140 cards, carried by 199 leave, 15 card-draw and 8 mana links: a sacrifice
+named by a type or quality the use fact counts, an X or "any number" count, an
+untyped filter the record files as a plain creature); a loyalty ability's cost
+(``DeathLink.loyalty``, ``deaths.ability_cost``, the owner: the record holds a
+minus ability's payment and nothing for a plus or zero one; a -X is -1 on the
+link and no count in the record, 15 links on 9 cards); the whitelist's "a
+condition" for an ability's own condition (``deaths._condition_blockers``, on
+the ability, where the record files that condition on each instruction:
+4,110 abilities on 3,567 cards); the restriction, event, limit, card and
+delivery words (use facts, the design check's change 2); the card-draw and
+mana links' ``random_modes`` (the use facts', 3 card-draw links on 3 cards);
+another player's decision on a route that is not certain (damage, fight,
+shrink, loyalty, defense: ``certain`` is False there whatever it is, 8 link
+builds on 5 cards); and an exclusive outcome no derived fact reads (an
+"instead", a die's row, a vote, an "if not", labels, an "otherwise" the link
+reads as no condition: 219 link builds), the same gap as L5's.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
