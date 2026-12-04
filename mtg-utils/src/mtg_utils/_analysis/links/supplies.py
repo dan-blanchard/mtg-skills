@@ -86,6 +86,13 @@ COST_WORDS: dict[str, str] = {
     "RemoveCounter": "counters it cannot count",
 }
 
+
+def cost_word(tag: str) -> str:
+    """The count-once whitelist's word for a cost leaf it does not price, by
+    the leaf's tag (:data:`COST_WORDS`, else the tag)."""
+    return COST_WORDS.get(tag, tag.lower())
+
+
 #: The supplies an activation cost spends that the number caps its uses by
 #: (``DeathLink.spends``, ``impact.Board.supply``): cards put into your
 #: graveyard, cards you can spare from your hand, life you can spare, lands
@@ -247,5 +254,5 @@ def cost_blockers(
                 continue
             if counted_counter_uses(tree, leaf) is not None:
                 continue
-        out.append(COST_WORDS.get(tag, tag.lower()))
+        out.append(cost_word(tag))
     return tuple(dict.fromkeys(out))

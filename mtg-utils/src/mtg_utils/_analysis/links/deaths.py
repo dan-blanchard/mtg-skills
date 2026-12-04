@@ -1426,8 +1426,8 @@ def ability_mana(cost: object) -> int:
 class AbilityCost(NamedTuple):
     """What an activated ability's cost asks past its mana (:func:`ability_cost`)."""
 
-    #: The loyalty cost: +N, 0, -N, -1 for a -X; ``None``: no loyalty ability.
-    #: The owner of a loyalty ability's cost (``DeathLink.loyalty``): the
+    #: The loyalty cost: +N, 0, -N, -1 for a -X; ``None``: no loyalty ability:
+    #: the owner of a loyalty ability's cost (``DeathLink.loyalty``). The
     #: terms record holds only a minus ability's payment, its count (CR 606.4:
     #: the cost is to put loyalty counters on the permanent or remove them;
     #: the record gives up only a removal), and no count for a -X, which is

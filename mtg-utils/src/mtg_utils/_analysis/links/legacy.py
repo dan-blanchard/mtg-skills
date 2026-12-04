@@ -169,7 +169,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import terms as tm
-from mtg_utils._analysis.links.supplies import COST_WORDS
+from mtg_utils._analysis.links.supplies import cost_word
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     TypedMirrorNode,
@@ -182,12 +182,14 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_optional,
     effect_owner_player_scope,
     effect_wrapper_field,
+    filter_predicates,
     find_owner_wrapper,
     gating_reads,
     gating_wrappers,
     instruction_player,
     is_flip_coin,
     iter_typed_nodes,
+    list_field,
     memo_on,
     offered_to_controller,
     plain_creatures,
@@ -265,10 +267,10 @@ class Departure:
     words: Callable[[Any], tuple[str, ...]] | None = None
     blocked_by: str = ""
     delete_with: tuple[str, ...] = ()
-    #: The link families a row of :data:`DEATH` on the shared use facts turns
-    #: besides removal (``deaths.use_record_facts``: the activation cost's
-    #: creatures, read by the card-draw and mana links too); empty: its own
-    #: table's family alone.
+    #: The link families a row of :data:`USES` turns (``deaths
+    #: .use_record_facts``: an activation cost's supplies and count-once words,
+    #: read by the removal, card-draw and mana links); empty: its own table's
+    #: family alone.
     families: tuple[str, ...] = ()
 
 
@@ -1790,6 +1792,13 @@ def mana_facts(d: ManaRead) -> dict[str, Any]:
     facts: dict[str, Any] = {
         name: derive(_read_for(name, rows, d)) for name, derive in MANA_DERIVED.items()
     }
+    return _settle(rows, d, facts)
+
+
+def _settle(rows: list[Departure], d: Read, facts: dict[str, Any]) -> dict[str, Any]:
+    """``facts`` with the values ``rows`` set, in table order: one value for
+    every fact a row names, a value per fact, or one a row computes from the
+    read."""
     for dep in rows:
         if isinstance(dep.sets, Mapping):
             facts.update(dep.sets)
@@ -1827,8 +1836,8 @@ class DeathRead:
     the card hands out and a keyword's or a rule's own link), the root the
     removal reading before slice 4 read its conditions from (the unit's node,
     a granted definition, ``None``), the instruction (``None`` for a keyword's
-    or a rule's link), its role, route and verb, and whether it names a
-    creature (``hit``)."""
+    or a rule's link), its role and route, and whether it names a creature
+    (``hit``)."""
 
     site: tm.Site
     via: str
@@ -1976,8 +1985,13 @@ def _x_needed(d: DeathRead) -> bool:
         tag_of(cond) == "QuantityCheck"
         and getattr(cond, "comparator", None) == "GE"
         and tag_of(getattr(getattr(cond, "lhs", None), "qty", None)) == "CostXPaid"
-        and isinstance(getattr(getattr(cond, "rhs", None), "value", None), int)
+        and _nonzero_int(getattr(getattr(cond, "rhs", None), "value", None))
     )
+
+
+def _nonzero_int(value: object) -> bool:
+    """A number other than 0 (``deaths._x_needed`` gives 0 for none)."""
+    return isinstance(value, int) and value != 0
 
 
 def _target_checked(d: DeathRead) -> bool:
@@ -1988,13 +2002,11 @@ def _target_checked(d: DeathRead) -> bool:
     (``deaths._target_check``)."""
     if d.via != VIA_INSTRUCTION or d.root is None or d.role != "effect":
         return False
-    cond, _clause = _own_wrapper_condition(d)
     own = effect_wrapper_field(d.root, d.node, "condition")
     return (
-        cond is own
-        and tag_of(cond) == "TargetMatchesFilter"
-        and tag_of(getattr(cond, "filter", None)) == "Typed"
-        and not _outer_condition(d, cond)
+        tag_of(own) == "TargetMatchesFilter"
+        and tag_of(getattr(own, "filter", None)) == "Typed"
+        and not _outer_condition(d, own)
     )
 
 
@@ -2023,12 +2035,11 @@ def _cost_rider(d: DeathRead) -> bool:
     it with no condition of its own."""
     if d.via != VIA_INSTRUCTION or d.root is None:
         return False
-    cond, _clause = _own_wrapper_condition(d)
     return (
-        cond is None
-        and getattr(d.root, "execute", None) is None
+        getattr(d.root, "execute", None) is None
         and getattr(d.root, "effect", None) is not d.node
         and tag_of(getattr(d.root, "condition", None)) in COST_RIDERS
+        and _own_wrapper_condition(d)[0] is None
     )
 
 
@@ -2043,21 +2054,13 @@ def _holds_for_a_creature(d: DeathRead) -> bool:
     if getattr(d.root, "effect", None) is not d.node:
         return False
     cond = getattr(d.root, "condition", None)
-    arms = (
-        list(getattr(cond, "conditions", None) or [])
-        if tag_of(cond) == "Or"
-        else [cond]
-    )
+    arms = list_field(cond, "conditions") if tag_of(cond) == "Or" else [cond]
     return any(
         tag_of(arm) == "TargetMatchesFilter"
         and plain_creatures(getattr(arm, "filter", None))
-        and "Another" not in _predicates(getattr(arm, "filter", None))
+        and "Another" not in filter_predicates(getattr(arm, "filter", None))
         for arm in arms
     )
-
-
-def _predicates(filt: object) -> list[str]:
-    return [tag_of(p) or "" for p in getattr(filt, "properties", None) or []]
 
 
 def _conditions_over_a_cost(d: DeathRead) -> list[tuple[object, object]]:
@@ -2491,9 +2494,7 @@ DEATH: tuple[Departure, ...] = (
 def _cost_words(s: tm.Site) -> tuple[str, ...]:
     """The count-once whitelist's words for the cost leaves the record holds
     unmeasured (:func:`terms.unmeasured_costs`, ``supplies.COST_WORDS``)."""
-    return tuple(
-        dict.fromkeys(COST_WORDS.get(t, t.lower()) for t in tm.unmeasured_costs(s))
-    )
+    return tuple(dict.fromkeys(map(cost_word, tm.unmeasured_costs(s))))
 
 
 #: Each use fact of the card's own activated ability the record derives, by
@@ -2504,36 +2505,26 @@ USE_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 }
 
 
+def _unmeasured_land(p: tm.Payment | None) -> bool:
+    """A land given up whose supply the count-once whitelist does not measure
+    (a land of a land type: "Sacrifice a Forest or Plains")."""
+    return p is not None and p.what == "land" and p.supply == "unmeasured"
+
+
 def _any_land_type(rec: tm.Terms, d: DeathRead) -> tm.Terms:
     """The record without the lands of a land type the mana number reads as a
     measured supply (``supplies.cost_spend`` with ``any_land_type``)."""
     pay = d.site.terms.payments
     return dataclasses.replace(
-        rec,
-        gives_up=tuple(
-            k
-            for k in rec.gives_up
-            if not (
-                (p := pay.get(k)) is not None
-                and p.what == "land"
-                and p.supply == "unmeasured"
-            )
-        ),
+        rec, gives_up=tuple(k for k in rec.gives_up if not _unmeasured_land(pay.get(k)))
     )
 
 
 def _lands_of_a_type(d: DeathRead) -> bool:
-    pay = d.site.terms.payments
     return (
         d.via == VIA_USE
         and d.any_land_type
-        and any(
-            (p := pay.get(k)) is not None
-            and p.when == "activation"
-            and p.what == "land"
-            and p.supply == "unmeasured"
-            for k in d.site.record.gives_up
-        )
+        and any(map(_unmeasured_land, tm.activation_payments(d.site)))
     )
 
 
@@ -2611,11 +2602,4 @@ def death_facts(d: DeathRead) -> dict[str, Any]:
     facts: dict[str, Any] = {
         name: derive(_read_for(name, rows, d)) for name, derive in DEATH_DERIVED.items()
     }
-    for dep in rows:
-        if isinstance(dep.sets, Mapping):
-            facts.update({k: v for k, v in dep.sets.items() if k in dep.facts})
-        elif callable(dep.sets):
-            facts.update(dict.fromkeys(dep.facts, dep.sets(d)))
-        elif dep.sets is not UNSET:
-            facts.update(dict.fromkeys(dep.facts, dep.sets))
-    return facts
+    return _settle(rows, d, facts)
