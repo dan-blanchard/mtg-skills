@@ -3639,7 +3639,7 @@ carries the unit's chain walk (`mana._chain_gate` and the wrappers it reads,
 raises, as a card-draw link does: none on the whole pool, and nothing outside
 `_analysis/links/` builds mana links yet.
 
-**The table** (`legacy.MANA`, 28 rows, the `Departure` shape of `legacy.DRAW`; a row may now
+**The table** (`legacy.MANA`, 29 rows, the `Departure` shape of `legacy.DRAW`; a row may now
 set one value per fact or a value it computes from the read). Flags are the census's where it
 filed the shape for mana, its card-draw flag where mana departs the same way (L10, L45), the
 design's L5 for a flip, and new numbers where the census compared no such fact (it never
@@ -3666,7 +3666,8 @@ compared mana's `optional`):
 | L7e | conditional | a condition the counted cast always meets (Apex of Power's "If this spell was cast from your hand") | 1 | |
 | L7f | conditional | a target chosen by how many lands a player controls: a target only some games hold | 1 | no condition for it in the record; with no legal target the trigger is removed (CR 603.3d), so the search would be certain (Oath of Lieges) |
 | L7g | conditional | a condition on a clause after the link's own instruction (Recross the Paths's clash, after its land is put) | 1 | |
-| L7b | conditional, own, opponent_pays | another player's option on the chain (`_chain_gate` "opponent") | 5 | no decider for an amount others' choices count (Tempting Contract) |
+| L7b | conditional, own | another player's option on the chain (`_chain_gate` "opponent"): a condition, not the controller's | 5 | no condition on an amount others' choices count: Tempting Contract's Treasure would be unconditional |
+| L7h | opponent_pays | the same option: every link the unit delivers is that player's to decline | 1 | no decider for an amount others' choices count: Tempting Contract's Treasure would be no one else's decision |
 | L4 | conditional | a reflexive "when you do" after an instruction that is no choice holds | 6 | |
 | L7c | conditional, own | a counter threshold the card's own step trigger counts to: a delay | 1 | `delay`, outside the record, reads the same condition (Replicating Ring) |
 | L21 | conditional | "Activate only during an opponent's turn": a timing | 1 | `lasts`, outside the record, reads the same restriction (Lavinia, Foil to Conspiracy) |

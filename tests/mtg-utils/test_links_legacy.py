@@ -427,9 +427,9 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Nine mana rows cannot be deleted without a wrong answer by the
+    """Ten mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or
+    L7h, L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or
     a fact kept outside the record that reads the same text (L7c's
     ``delay``, L21's ``lasts``)."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
@@ -437,6 +437,7 @@ def test_the_mana_rows_a_gap_blocks():
         "L7",
         "L7f",
         "L7b",
+        "L7h",
         "L7c",
         "L10",
         "L19",
@@ -539,9 +540,13 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # you win, return Recross the Paths to its owner's hand.": the
         # clash's "if" read on the land put before it
         ("L7g", "Recross the Paths", "RevealUntil", "conditional", True, False),
+        # "target opponent may have you create two Lander tokens": another
+        # player's option read as a condition
+        ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
         # "each opponent may create a Treasure token. For each opponent who
-        # does, you create a Treasure token."
-        ("L7b", "Tempting Contract", "Treasure", "opponent_pays", True, False),
+        # does, you create a Treasure token.": the opponents' option read as
+        # theirs to decline on the controller's Treasure too
+        ("L7h", "Tempting Contract", "Treasure", "opponent_pays", True, False),
         # "When this land enters, sacrifice it. When you do, search your
         # library …"
         ("L4", "Brokers Hideout", "SearchLibrary", "conditional", False, True),

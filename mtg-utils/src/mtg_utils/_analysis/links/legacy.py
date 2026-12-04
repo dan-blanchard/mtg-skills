@@ -44,13 +44,14 @@ Slice 3: mana. The mana links (``links.mana``) read ``conditional``,
 (:func:`terms.decided`) and the resolving part of ``sacrifices`` off the same
 literal views at the key of the instruction each is built from (a keyword's
 own link, firebending's, at its keyword's record); :func:`mana_facts` applies
-:data:`MANA` (28 rows) as :func:`draw_facts` applies :data:`DRAW`, its rows
+:data:`MANA` (29 rows) as :func:`draw_facts` applies :data:`DRAW`, its rows
 read on a :class:`ManaRead`. A flag is the census's where it filed the shape
 for mana (L4, L7 to L7c, L12, L19, L21, L25, L27, L29, L31, L39, L42, L44,
 L48), with a letter added where one census flag is several shapes (L7d to
 L7g: the census's L7, the chain walk's "other" verdict, is five shapes, one
 row each; on the 53 other cards the walk reads "other" the record already
-reads the link conditional, so no row stands for them), the census's
+reads the link conditional, so no row stands for them; L7h: the census's
+L7b turns ``opponent_pays`` apart from the condition), the census's
 card-draw flag where mana departs the same way (L10, L45), the design's L5
 for a flip read as a condition, and a new number where the census compared
 no such fact (``optional``: L55, L57 to L59; a grant's own condition: L56).
@@ -78,8 +79,8 @@ open or not parsed; ``counts`` on 40), what the mana pays for
 it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
 (``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
 delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
-``mana._link_words``). The chain walk whose verdict L4, L7 to L7g, L7b and
-L7c read (``mana._chain_gate``, ``ManaRead.gate``) stays in ``mana``:
+``mana._link_words``). The chain walk whose verdict L4 and L7 to L7h
+read (``mana._chain_gate``, ``ManaRead.gate``) stays in ``mana``:
 ``delay`` reads it.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -1488,16 +1489,36 @@ MANA: tuple[Departure, ...] = (
     ),
     Departure(
         "L7b",
-        ("conditional", "own_condition", "opponent_pays"),
-        "another player's option on the unit's clause chain gates every link"
-        " the unit delivers: a condition, not the controller's, theirs to"
-        " decline (mana._chain_gate 'opponent')",
+        ("conditional", "own_condition"),
+        "another player's option on the unit's clause chain ('each opponent"
+        " may search their library' — Old-Growth Dryads; 'target opponent may"
+        " have you create two Lander tokens' — Terrapact Intimidator) is a"
+        " condition of every link the unit delivers, not the controller's own"
+        " (mana._chain_gate 'opponent'); the record reads that option as the"
+        " other player's decision, no condition",
         5,
         lambda d: d.own and d.gate == "opponent",
-        sets={"conditional": True, "own_condition": False, "opponent_pays": True},
+        sets={"conditional": True, "own_condition": False},
+        blocked_by="the record holds no condition on an amount other players'"
+        " choices count: with L7b deleted, Tempting Contract's 'For each"
+        " opponent who does, you create a Treasure token.' would read"
+        " unconditional",
+    ),
+    Departure(
+        "L7h",
+        ("opponent_pays",),
+        "another player's option on the unit's clause chain makes every link"
+        " the unit delivers that player's to decline (mana._chain_gate"
+        " 'opponent'), the controller's own Treasure that counts it included"
+        " ('For each opponent who does, you create a Treasure token.' —"
+        " Tempting Contract)",
+        1,
+        lambda d: d.own and d.gate == "opponent",
+        sets=True,
         blocked_by="the record holds no decider for an amount other players'"
-        " choices count: Tempting Contract's 'For each opponent who does, you"
-        " create a Treasure token' would be no one's decision",
+        " choices count: with L7h deleted, Tempting Contract's 'For each"
+        " opponent who does, you create a Treasure token.' would be no other"
+        " player's decision",
     ),
     Departure(
         "L4",

@@ -604,7 +604,7 @@ phase-rs issue.
   family-neutral, its 29 departures the rows of `legacy.DRAW` (`_analysis/links/legacy.py`;
   proofs `~/mtg/tuner-work/cause-graph/impact/terms-2/` and `terms-2-fix1/`),
   `chooser` still computed apart (no term says who splits a search's cards). Slice 3 is built:
-  mana reads it (ADR-0070, "the record, slice 3"), every link fact unchanged, its 28 departures
+  mana reads it (ADR-0070, "the record, slice 3"), every link fact unchanged, its 29 departures
   the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
   the owner of a land the record also holds as a payment, so the table step prices that land by
   one of them only. Gaps that block deleting a mana row: `ManaLink` holds no outcome fact and
@@ -615,8 +615,8 @@ phase-rs issue.
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
   does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
   Redeemer), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f; no decider
-  for an amount others' choices count (Tempting Contract, L7b); `delay` and `lasts` reading the
-  same text as L7c and L21. Next removal, token makers in step 2. The drafted slice
+  or condition for an amount others' choices count (Tempting Contract, L7h and L7b); `delay`
+  and `lasts` reading the same text as L7c and L21. Next removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
