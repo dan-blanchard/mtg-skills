@@ -5083,6 +5083,33 @@ that card (the destroy-all of the same ability is the larger). No number moved o
 no count-once word, label, wait, lane or commander need page moved. The tables hold DRAW 25
 rows, MANA 29, DEATH 28, USES 2; every remaining row's recount equals its stated cards.
 
+### A2: an option is no condition (rows deleted: DRAW L10b, L10d; MANA L55, L57, L58, L58b, L59)
+
+**The ruling** (the same amendment): "A choice the controller makes ("you may") is NOT a
+condition: an optional effect reads as unconditional." Each row set the link's `optional`
+against the record's reading of the option the text writes; none is deleted with another row
+(none names a `delete_with`, and no row names one of them).
+
+**What moved** (`factdiff-A2.txt`), exactly the plan's 98 cards, in `optional` alone: false to
+true on 37 cascade cards (L10b: "You may cast it without paying its mana cost", the keyword's
+own record; CR 702.85a: "You may cast that card without paying its mana cost if the resulting
+spell's mana value is less than this spell's mana value") and 18 dredge or "you may ...
+instead" replacements (L10d: Life from the Loam's "Dredge 3 (If you would draw a card, you may
+mill three cards instead. ...)"; CR 702.52a: "if you would draw a card, you may instead mill N
+cards and return this card from your graveyard to your hand"), on 2 options inside a mode or a
+die's row (L55: Scaretiller's "choose one — • You may put a land card from your hand onto the
+battlefield tapped.") and on 33 spells', activated and delayed abilities' "you may" (L57:
+Aminatou's Augury's "You may put a land card from among them onto the battlefield."); true to
+false on the 3 links an option earlier on the trigger's chain does not reach (L58: Vaan, Street
+Thief's "You may cast it. If you don't, create a Treasure token.", the Treasure no option of
+its own), the 2 whose option is another player's (L58b: Smothering Tithe's "that player may pay
+{2}. If the player doesn't, you create a Treasure token.") and the 3 whose creature given up is
+a cost the record prices (L59: Fire Lord Ozai's "you may sacrifice another creature. If you
+do, add an amount of {R} equal to the sacrificed creature's power"; the owner's ruling "an
+optional creature cost is a cost"). No number, count-once word, leave or death link, label,
+wait or lane moved (the need pages read no card-draw or mana link). The tables hold DRAW 23
+rows, MANA 24, DEATH 28, USES 2.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

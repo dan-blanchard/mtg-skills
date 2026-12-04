@@ -96,7 +96,8 @@ the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
-(``ManaRead.chain``) in L7, L7d, L7f, L7g, L55, L58 and L58b.
+(``ManaRead.chain``) in L7, L7d, L7f and L7g (as built also in L55, L58
+and L58b, which the table step's A2 deleted).
 
 Slice 4: removal. The leave and death links (``links.deaths``, every
 builder: an instruction or cost leaf, a made object, a planeswalker or battle
@@ -172,9 +173,11 @@ describe the tables as built. Phase A deletes or splits rows with no per-card
 number moving on any card the bulk holds (35,454): A1, whose a condition is
 is read for no value (the owner's ruling "one value for every condition":
 the link facts ``own_condition`` and ``gives_up`` stay as facts, nothing reads
-them for a value), deleted DRAW L9b, L53, L41 and L54 and DEATH L8d and L36.
-The tables now: :data:`DRAW` 25 rows, :data:`MANA` 29, :data:`DEATH` 28,
-:data:`USES` 2.
+them for a value), deleted DRAW L9b, L53, L41 and L54 and DEATH L8d and L36;
+A2, an option is no condition (the same ruling: "A choice the controller
+makes ("you may") is NOT a condition"), deleted DRAW L10b and L10d and MANA L55,
+L57, L58, L58b and L59. The tables now: :data:`DRAW` 23 rows, :data:`MANA` 24,
+:data:`DEATH` 28, :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -197,10 +200,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     activation_restriction_conditions,
     condition_owned,
     counted_read,
-    effect_decided_by_another,
-    effect_doer,
-    effect_owner_optional,
-    effect_owner_player_scope,
     effect_wrapper_field,
     filter_controller,
     filter_predicates,
@@ -571,7 +570,6 @@ def _your_may(*written: str) -> Callable[[tm.Decider], bool]:
 
 _your_up_to = _your_may("up_to")
 _your_keyword_may = _your_may("keyword")
-_your_replacement_may = _your_may("replacement")
 
 
 def _trigger_may(d: DrawRead | ManaRead) -> bool:
@@ -830,18 +828,6 @@ DRAW: tuple[Departure, ...] = (
         delete_with=("L2",),
     ),
     Departure(
-        "L10b",
-        ("optional",),
-        "cascade's 'You may cast that card' (CR 702.85a), the keyword's own"
-        " record, is no option of the link's",
-        37,
-        lambda d: (
-            d.site.record.role == "keyword"
-            and any(_your_keyword_may(x) for x in d.site.record.decides)
-        ),
-        reads=_dropping(_your_keyword_may),
-    ),
-    Departure(
         "L10c",
         ("optional",),
         "the 'you may' of the card's own optional keyword action (exploit, CR"
@@ -858,15 +844,6 @@ DRAW: tuple[Departure, ...] = (
         # count-once word to three exert triggers neither reading words
         # (Anep, Vizier of Hazoret; Clockwork Droid; Watchful Naga)
         delete_with=("L2",),
-    ),
-    Departure(
-        "L10d",
-        ("optional",),
-        "a replacement's 'you may … instead' (dredge, CR 702.52a: 'you may"
-        " instead mill N cards'; Abundance) is no option of the link's",
-        17,
-        lambda d: any(_your_replacement_may(x) for x in d.site.record.decides),
-        reads=_dropping(_your_replacement_may),
     ),
     Departure(
         "L45",
@@ -1102,10 +1079,6 @@ def _others_unless(x: tm.Decider) -> bool:
     return x.how == "unless" and x.who != "you"
 
 
-def _your_may_not_up_to(x: tm.Decider) -> bool:
-    return tm.your_option(x) and x.written != "up_to"
-
-
 def _opponents_turn_only(d: ManaRead) -> bool:
     """ "Activate only during an opponent's turn" on the unit's ability."""
     return d.unit is not None and any(
@@ -1114,25 +1087,13 @@ def _opponents_turn_only(d: ManaRead) -> bool:
     )
 
 
-def _off_chain_may(d: ManaRead) -> Callable[[tm.Decider], bool]:
-    """A "you may" of the controller's on the instruction itself where the
-    trigger's clause chain, read to its first mana instruction, does not
-    reach the instruction (a mode's, a die's row)."""
-    reached = any(getattr(w, "effect", None) is d.node for w in d.chain)
-
-    def test(x: tm.Decider) -> bool:
-        return tm.your_option(x) and x.written == "instruction" and not reached
-
-    return test
-
-
 def may_by_its_controller(root: object, node: object) -> bool:
     """Whether an optional instruction is done by the controller of the
     object it names, not the ability's controller ("Its controller may exile
     it": phase's ``actor`` of ``ParentTargetController``). Moved from
-    ``links.deaths`` in slice 4: the mana family's chain option
-    (:func:`_controllers_option`) and the removal family's L17 read it, no
-    link module."""
+    ``links.deaths`` in slice 4: the removal family's L17 reads it (and the
+    mana family's chain option, rows L58 and L58b, until the table step's A2
+    deleted them), no link module."""
     player = getattr(node, "actor", None)
     while isinstance(player, MirrorVariant):
         player = player.inner
@@ -1141,40 +1102,6 @@ def may_by_its_controller(root: object, node: object) -> bool:
     for holder in iter_typed_nodes(root):
         if getattr(holder, "effect", None) is node:
             return getattr(holder, "optional", None) is True
-    return False
-
-
-def _controllers_option(root: object, effect: object) -> bool:
-    """Whether ``effect`` is an option the mana family read as its
-    controller's own: its wrapper is optional (``reads.effect_owner_optional``)
-    and names no player to act (``reads.effect_owner_player_scope``), no
-    other player decides it (``reads.effect_decided_by_another``), and
-    phase's actor names no other player (:func:`may_by_its_controller`,
-    ``reads.effect_doer``)."""
-    return (
-        effect_owner_optional(root, effect)
-        and effect_owner_player_scope(root, effect) is None
-        and not effect_decided_by_another(root, effect)
-        and not may_by_its_controller(root, effect)
-        and effect_doer(effect) in (None, "You")
-    )
-
-
-def _chain_option(d: ManaRead, *, yours: bool) -> bool:
-    """An option on the trigger's clause chain at or before its first mana
-    instruction that the mana family read as the controller's own
-    (:func:`_controllers_option`), whose own record gives it to the
-    controller (``yours``: a "you may" of theirs, :func:`terms.your_option`)
-    or not."""
-    root = d.unit.node if d.unit is not None else None
-    for w in d.chain:
-        effect = getattr(w, "effect", None)
-        if effect is None or not _controllers_option(root, effect):
-            continue
-        found = tm.site(d.site.tree, effect)
-        mine = found is not None and any(map(tm.your_option, found.record.decides))
-        if mine is yours:
-            return True
     return False
 
 
@@ -1429,18 +1356,6 @@ MANA: tuple[Departure, ...] = (
         delete_with=("L10",),
     ),
     Departure(
-        "L55",
-        ("optional",),
-        "a 'you may' on an instruction the trigger's clause chain, read to its"
-        " first mana instruction, does not reach (a mode's, a die's row) is no"
-        " option of the link's",
-        2,
-        lambda d: (
-            _trigger_own(d) and any(map(_off_chain_may(d), d.site.record.decides))
-        ),
-        reads=lambda rec, d: _dropping(_off_chain_may(d))(rec, d),
-    ),
-    Departure(
         "L25",
         ("opponent_pays",),
         "a 'may' of a player who may be the controller (each player's, either"
@@ -1660,63 +1575,6 @@ MANA: tuple[Departure, ...] = (
         " outside the record, read the same restriction: Lavinia, Foil to"
         " Conspiracy's mana would be both an opponent's-turn mana and a"
         " condition",
-    ),
-    Departure(
-        "L57",
-        ("optional",),
-        "a 'you may' (not an 'up to') is read only on a link its trigger"
-        " delivers itself: a spell's, an activated or loyalty ability's (CR"
-        " 117.1b: 'A player may activate an activated ability any time they"
-        " have priority'; the number reads the choice off its delivery), a"
-        " delayed or granted body's is no option of the link's",
-        34,
-        lambda d: (
-            not _trigger_own(d) and any(map(_your_may_not_up_to, d.site.record.decides))
-        ),
-        sets=False,
-    ),
-    Departure(
-        "L58",
-        ("optional",),
-        "an option of the controller's on the trigger's clause chain at or"
-        " before its first mana instruction is read on every link the trigger"
-        " delivers (where the trigger has no 'may' of its own, L45's, and no"
-        " creature is priced for it, L59's)",
-        3,
-        lambda d: (
-            _trigger_own(d)
-            and not _trigger_may_offered(d)
-            and not tm.creatures_given(d.site)
-            and _chain_option(d, yours=True)
-        ),
-        sets=True,
-    ),
-    Departure(
-        "L58b",
-        ("optional",),
-        "another player's option on the trigger's clause chain at or before"
-        " its first mana instruction, which the record gives that player"
-        " ('that player may pay', 'its controller may add'), is read as the"
-        " controller's option on every link the trigger delivers",
-        2,
-        lambda d: (
-            _trigger_own(d)
-            and not _trigger_may_offered(d)
-            and not tm.creatures_given(d.site)
-            and not _chain_option(d, yours=True)
-            and _chain_option(d, yours=False)
-        ),
-        sets=True,
-    ),
-    Departure(
-        "L59",
-        ("optional",),
-        "the option a creature is given up for as a repeating trigger"
-        " resolves, which the record prices as a cost and no option"
-        " (terms.optional), is the link's option",
-        3,
-        lambda d: _trigger_own(d) and tm.creatures_given(d.site) > 0,
-        sets=True,
     ),
     Departure(
         "L29",

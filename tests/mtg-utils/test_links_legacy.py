@@ -159,15 +159,10 @@ def test_an_empty_table_reads_the_record_alone():
         # "… You may reveal a land card from among them and put it into your
         # hand.": the record's "up to", which card draw's optional never read
         ("L10", "Contagious Vorrac", "Dig", "optional", False, True),
-        # "Cascade (… You may cast it without paying its mana cost. …)"
-        ("L10b", "Bloodbraid Elf", "Cascade", "optional", False, True),
         # "Exploit (When this creature enters, you may sacrifice a creature.) When
         # this creature exploits a creature, you draw two cards and you lose 2
         # life."
         ("L10c", "Vulturous Aven", "Draw", "optional", False, True),
-        # "Dredge 3 (If you would draw a card, you may mill three cards instead.
-        # If you do, return this card from your graveyard to your hand.)"
-        ("L10d", "Life from the Loam", "ChangeZone", "optional", False, True),
         # "Whenever a player casts a spell, they may pay {1}. If the player does,
         # they draw a card at the beginning of the next end step.": the casting
         # player's "may" read as the controller's on the draw
@@ -518,9 +513,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "When this creature enters, you may sacrifice a land. If you do,
         # search …": the trigger's "you may" read on the search too
         ("L45", "Springbloom Druid", "SearchLibrary", "optional", True, False),
-        # "choose one — • You may put a land card from your hand onto the
-        # battlefield tapped.": an option in a mode
-        ("L55", "Scaretiller", "ChangeZone", "optional", False, True),
         # "Each player may put a land card from their hand onto the
         # battlefield"
         (
@@ -572,17 +564,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
         # "{T}: Add {C}{C}. Activate only during an opponent's turn."
         ("L21", "Lavinia, Foil to Conspiracy", "Mana", "conditional", False, True),
-        # "You may put a land card from among them onto the battlefield."
-        ("L57", "Aminatou's Augury", "ChangeZoneAll", "optional", False, True),
-        # "You may cast it. If you don't, create a Treasure token.": the
-        # cast's "may" read on the Treasure
-        ("L58", "Vaan, Street Thief", "Treasure", "optional", True, False),
-        # "that player may pay {2}. If the player doesn't, you create a
-        # Treasure token.": the opponent's option read as the controller's
-        ("L58b", "Smothering Tithe", "Treasure", "optional", True, False),
-        # "Whenever Fire Lord Ozai attacks, you may sacrifice another
-        # creature. If you do, add an amount of {R} …"
-        ("L59", "Fire Lord Ozai", "Mana", "optional", True, False),
         # "[0]: You may sacrifice a creature. If you do, add {B}{B}{B}."
         ("L29", "Thomil, the Destroyer", "Mana", "sacrifices", 1, 0),
     ],
@@ -1258,16 +1239,46 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # Otherwise, exile this artifact and each creature without a rope
         # counter on it": the option is each player's on their own upkeep
         ("DEATH", "L36", "Fraying Line", "ChangeZone", "own_condition", False),
+        # A2, an option is no condition (the same ruling: "A choice the
+        # controller makes ("you may") is NOT a condition"): the option the text
+        # writes is the link's.
+        # "Cascade (When you cast this spell, exile cards from the top of your
+        # library until you exile a nonland card that costs less. You may cast
+        # it without paying its mana cost. …)": optional
+        ("DRAW", "L10b", "Bloodbraid Elf", "Cascade", "optional", True),
+        # "Dredge 3 (If you would draw a card, you may mill three cards instead.
+        # If you do, return this card from your graveyard to your hand.)":
+        # optional
+        ("DRAW", "L10d", "Life from the Loam", "ChangeZone", "optional", True),
+        # "Whenever this creature becomes tapped, choose one — • You may put a
+        # land card from your hand onto the battlefield tapped.": optional
+        ("MANA", "L55", "Scaretiller", "ChangeZone", "optional", True),
+        # "Exile the top eight cards of your library. You may put a land card
+        # from among them onto the battlefield.": optional
+        ("MANA", "L57", "Aminatou's Augury", "ChangeZoneAll", "optional", True),
+        # "You may cast it. If you don't, create a Treasure token.": the
+        # Treasure is no option of its own
+        ("MANA", "L58", "Vaan, Street Thief", "Treasure", "optional", False),
+        # "Whenever an opponent draws a card, that player may pay {2}. If the
+        # player doesn't, you create a Treasure token.": the opponent's option,
+        # not the controller's
+        ("MANA", "L58b", "Smothering Tithe", "Treasure", "optional", False),
+        # "Whenever Fire Lord Ozai attacks, you may sacrifice another creature.
+        # If you do, add an amount of {R} equal to the sacrificed creature's
+        # power.": the creature given up is a cost, no option (the owner's
+        # ruling "an optional creature cost is a cost")
+        ("MANA", "L59", "Fire Lord Ozai", "Mana", "optional", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(table, flag, name, verb, field, value):
     """A row the table step deleted is gone, and on the card it turned the
-    fact is what the text says: the record's view, the same with the table
-    emptied."""
+    fact is what the text says (on the link of that verb it turned; a card
+    with two such links holds the other's value beside it), and each link's
+    fact is the record's view, the same with the table emptied."""
     assert flag not in {dep.flag for dep in getattr(legacy, table)}
     full = [getattr(link, field) for link in _built(table, name) if link.verb == verb]
     empty = [
         getattr(link, field) for link in _built(table, name, ()) if link.verb == verb
     ]
-    assert full == [value]
-    assert empty == [value]
+    assert value in full
+    assert full == empty
