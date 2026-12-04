@@ -578,6 +578,20 @@ phase-rs issue.
   one land whose `bodies` is timed one land early (the removal, card-draw and `bodies`
   numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies` too and
   was not recounted.
+- **Older misreads of "each player's upkeep" cards the arrival-upkeep review met** (2026-12-03,
+  `~/mtg/tuner-work/cause-graph/drafts/review-arrival-upkeep.md`; none is that slice's, none
+  ruled on; card text from `scryfall-lookup`). Woebringer Demon ("that player sacrifices a
+  creature of their choice. If the player can't, sacrifice this creature") is read as not
+  repeating where Doom Foretold, with the same "if that player can't, ... sacrifice this"
+  shape, repeats. Oath of Scholars ("The first player may discard their hand and draw three
+  cards") and Oath of Ghouls ("The first player may return a creature card from their
+  graveyard to their hand") are read as gains for you where the text gives them to the
+  player whose upkeep it is. Noetic Scales ("return to its owner's hand each creature that
+  player controls with power greater than ...") is read as not taking the active player's
+  creatures. Ephara, God of the Polis ("At the beginning of each upkeep, if you had another
+  creature enter the battlefield under your control last turn, draw a card") has no
+  card-draw link. Smokestack ("that player sacrifices a permanent of their choice for each
+  soot counter on this artifact") is read as one sacrifice a use.
 - **A trigger on other players' turns is counted at your own turn's reach** (2026-12-03,
   ADR-0070's amendment "a card has already missed its own upkeep on the turn it arrives";
   `~/mtg/tuner-work/cause-graph/impact/slice-arrival-upkeep/handwork.py`, its last section).

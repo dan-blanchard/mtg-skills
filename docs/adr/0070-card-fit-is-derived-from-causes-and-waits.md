@@ -4465,6 +4465,14 @@ Grave 23.1 / 20.1 / 17.2%); the truth lies between none and that bound, by when 
 games end, which the board does not hold. Read with your next turn's stay as well (the card may
 leave before their turns), the bound is 21.6% to 44.3%.
 
+**What the reading assumes** (the review, `~/mtg/tuner-work/cause-graph/drafts/review-arrival-upkeep.md`:
+merge). The arrival is placed in the controller's main phase. A permanent with flash, or one
+that arrives at another time by its own text, is read the same way; nothing in today's pool
+is affected: no mover has flash, the one flash card with the structure (Dictate of Kruphix,
+"At the beginning of each player's draw step, that player draws an additional card") gives
+the active player the card and so already waited a turn, and Kuon's Essence, which arrives by
+transforming, is counted once.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
