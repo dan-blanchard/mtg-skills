@@ -64,7 +64,7 @@ Lieges's count-once word "a condition": L7f sets the condition it needs, L25
 drops the ``opponent_pays`` that would withhold it); its pair scan,
 ``impact/terms-3/pairscan.py``.
 No row of one table turns a link of the other family (each family reads its
-own table). Outside :data:`MANA`, by design (counts on the Commander-legal
+own table). Outside :data:`MANA` (counts on the Commander-legal
 pool, ``impact/terms-3/outside.py``): an activation cost's creatures in
 ``sacrifices`` (``deaths.creatures_sacrificed``, a use fact ``mana`` adds to
 the record's resolving ones, as card draw's: 24 links on 24 cards, measured
@@ -82,8 +82,21 @@ open or not parsed; ``counts`` on 40), what the mana pays for
 it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
 (``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
 delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
-``mana._link_words``). The chain walk (``mana._chain_gate``) stays in
-``mana``: ``delay`` reads it. The derived facts read it only through rows:
+``mana._link_words``). Two kinds of them are no settled design, by the
+verification of slice 3's fix round 1 (``drafts/verify-terms-3-fix1.md``;
+both older than the slice, neither moved by it, both in the backlog): a use's
+mana (``mana_in``), ``spends`` and the activation cost's creatures are costs
+the record also holds as payments, the same trap as ``lands_lost``: the mana
+number reads the link's fact and never the record's, and the four are to be
+settled together before a number reads the record's payments (on 23 of the 24
+creature links the counts agree; Springjack Pasture's "Sacrifice X Goats" is
+3 on the link and has no count in the record); and ``whose`` is wrong by the
+text on three cards (Tempting Contract's opponents' Treasure reads yours,
+Rootweaver Druid's search theirs where "They each put one of those cards onto
+the battlefield tapped under your control", and Demolition Field's one search
+link, the opponent's, yours, with no link for its "You may search"). The
+chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
+derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
 (``ManaRead.chain``) in L7, L7d, L7f, L7g, L55, L58 and L58b.
 
@@ -1397,9 +1410,17 @@ MANA: tuple[Departure, ...] = (
         " resolved against the link's own player, as card draw's L25b:"
         " Kynaios and Tiro of Meletis's 'Each player may put a land card from"
         " their hand onto the battlefield' (each_player), Oath of Lieges's"
-        " 'The first player may search' (either_player) and Demolition Field's"
-        " 'That land's controller may search' (target_controller) would be"
-        " another player's decision for the player who decides it",
+        " 'The first player may search' (either_player) and Natural Balance's"
+        " 'Each player who controls four or fewer lands may search'"
+        " (each_player, on the controller's own search) would be another"
+        " player's decision for the player who decides it",
+        # the row also turns Demolition Field, where its reason is not true:
+        # "That land's controller may search" names the controller of "target
+        # nonbasic land an opponent controls", always an opponent, so the
+        # record's target_controller decider is right by the text; what is
+        # wrong there is outside the record, the link's whose (yours) and no
+        # link for "You may search your library for a basic land card, put it
+        # onto the battlefield" (the backlog)
     ),
     Departure(
         "L44",

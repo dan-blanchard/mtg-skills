@@ -3657,7 +3657,7 @@ compared mana's `optional`):
 | L10 | optional | an "up to" of the controller's; on eight of its cards the text says "You may put" the land (Bounty of Skemfar, Eivor, Wolf-Kissed, Elvish Rejuvenator, Freestrider Lookout, Ignis Scientia, Kaslem's Stonetree, Shigeki, Jukai Visionary, Silverback Elder), where the record's optional is the right one by the text | 19 | the record's up_to where the text has none (Cavalier of Thorns, Hit It!: "Put a land card from among them onto the battlefield") |
 | L45 | optional | the trigger's own "you may" read on every link it delivers | 20 | |
 | L55 | optional | a "you may" in a mode or a die's row, off the trigger's clause chain | 2 | |
-| L25 | opponent_pays | a "may" of a player who may be the controller (each, either, a target's controller) | 9 | the decider never resolved against the link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field) |
+| L25 | opponent_pays | a "may" of a player who may be the controller (each, either, a target's controller) | 9 | the decider never resolved against the link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Natural Balance); the row also turns Demolition Field, where its reason is not true: "That land's controller" of "target nonbasic land an opponent controls" is always an opponent, and the fault there is outside the record (below) |
 | L44 | opponent_pays | an "unless" another player pays on the spell's first clause | 1 | |
 | L19 | conditional | a gift's delivery, by its verb | 2 | no "if its gift cost was paid" at the delivery (card draw's L19) |
 | L56 | conditional, own | a grant with a condition of its own: conditional, never own | 5 | |
@@ -3704,7 +3704,7 @@ next clause is an "if you do" on the instruction that takes the land), not the g
 derived facts read the walk only through rows: its verdict (`ManaRead.gate`) in L4 and L7 to
 L7h, the wrappers it reads (`ManaRead.chain`) in L7, L7d, L7f, L7g, L55, L58 and L58b.
 
-**What stays outside, by design** (`impact/terms-3/outside.py`). An activation cost's
+**What stays outside** (`impact/terms-3/outside.py`). An activation cost's
 creatures in `sacrifices` (`deaths.creatures_sacrificed`, a use fact added to the record's
 resolving ones, as card draw's: 24 links on 24 cards). The lands a use takes: `lands_lost` is
 the owner of a land the record also holds as a payment (15 links on 15 cards: Springbloom
@@ -3718,6 +3718,24 @@ how much (`amount` none on 279, `counts` on 40), what the mana pays for (`restri
 how long it lasts (`lasts` past a step, 50), when it starts and stops (`delay` 1, `temporary`
 4), what a use asks (`mana_in` on 575, `spends` on 87), and the count-once words of cost,
 delivery and amount. Of the pool's 3,668 mana links, 511 are a token maker's.
+
+**What the verification of fix round 1 found outside the table**
+(`~/mtg/tuner-work/cause-graph/drafts/verify-terms-3-fix1.md`; older than the slice, moved by
+none of it, each in the backlog). Two kinds of outside fact are no settled design. A use's mana
+(`mana_in`), `spends` and the activation cost's creatures in `sacrifices` are costs the record
+also holds as payments, the trap `lands_lost` is: the mana number reads the link's fact and
+never the record's, so the four are settled together before a number reads the record's
+payments (on 23 of the 24 creature links the counts agree; Springjack Pasture's "{T},
+Sacrifice X Goats: Add X mana of any one color." is 3 on the link and has no count in the
+record; `mana_in` and `spends` were not compared). And `whose` is wrong by the text on three
+cards: Tempting Contract's "each opponent may create a Treasure token" reads yours; Rootweaver
+Druid's search reads theirs, though "They each put one of those cards onto the battlefield
+tapped under your control"; Demolition Field has one search link, "That land's controller may
+search", marked yours though the land is "target nonbasic land an opponent controls", and no
+link for "You may search your library for a basic land card, put it onto the battlefield, then
+shuffle". L25's example there was that wrong `whose`; its blocker now names Natural Balance.
+One question for the owner is recorded undecided in the backlog: whether the Hideouts'
+mandatory "sacrifice it. When you do" is a condition when L4 is ruled on.
 
 **What reads the record now.** `draws`, `mana` and `legacy` import `terms`; removal (`deaths`,
 `impact`), the numbers and `bodies` reach it only through `draws` or `mana` (a test). The

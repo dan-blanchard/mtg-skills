@@ -613,7 +613,7 @@ phase-rs issue.
   standing for it (Journey to the Lost City's "1—9 | You may put a land card from among those
   cards onto the battlefield.", the record's outcome kind `die`); the record's up_to where the text has
   none (Cavalier of Thorns, L10); a decider who may be the controller never resolved against the
-  link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field, L25); the gift
+  link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Natural Balance, L25); the gift
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
   does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
   Redeemer), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f; no decider
@@ -630,7 +630,40 @@ phase-rs issue.
   has `lands_lost` 0 (`mana._other_costs` leaves the keyword's cost to the cycling unit). A
   question for the owner, undecided: L48 reads Regal Behemoth's "Whenever you tap a land for mana
   while you're the monarch, add an additional one mana of any color." as an intervening "if";
-  should "while you're the monarch" stay a condition when L48 is ruled on? Next removal, token
+  should "while you're the monarch" stay a condition when L48 is ruled on? *What the
+  verification of slice 3's fix round 1 found* (`drafts/verify-terms-3-fix1.md`; older than the
+  slice, moved by none of it; text from `scryfall-lookup`, rules from `rules-lookup`, rules file
+  2026-06-19): (i) facts kept outside the record that are wrong by the text: Tempting
+  Contract's "each opponent may create a Treasure token" reads `whose` yours; Rootweaver Druid's
+  search reads `whose` theirs, though "They each put one of those cards onto the battlefield
+  tapped under your control and the rest onto the battlefield tapped under their control";
+  Demolition Field ("Destroy target nonbasic land an opponent controls. That land's controller
+  may search their library for a basic land card, put it onto the battlefield, then shuffle. You
+  may search your library for a basic land card, put it onto the battlefield, then shuffle.")
+  has one search link, the opponent's, marked `whose` yours, and no link for "You may search".
+  L25 turns Demolition Field, but its reason (a decider who may be the controller) is not true
+  there: that land's controller is always an opponent; L25's blocker now names Natural Balance
+  in its place. (ii) A use's mana (`mana_in`), `spends` and the activation cost's creatures in
+  `sacrifices` are costs the record also holds as payments, the same trap as `lands_lost`: the
+  mana number reads the link's fact and never the record's, and the four must be settled
+  together before a number reads the record's payments. On 23 of the 24 creature links the
+  counts agree; Springjack Pasture's "{T}, Sacrifice X Goats: Add X mana of any one color." is 3
+  on the link and has no count in the record; `mana_in` and `spends` were not compared.
+  (iii) A question for the owner, undecided: when row L4 is ruled on, is the Hideouts'
+  mandatory "sacrifice it. When you do" a condition? Brokers Hideout (and Cabaretti Courtyard,
+  Maestros Theater, Obscura Storefront, Riveteers Overlook, the same text with other basic
+  types): "When this land enters, sacrifice it. When you do, search your library for a basic
+  Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle and you gain 1
+  life." Primal Witchstalker, the row's sixth card: "When this creature enters, mill four cards.
+  When you do, return target land card from your graveyard to the battlefield tapped." — its
+  return needs a land card in the graveyard to target. CR 603.12: reflexive triggered abilities
+  "follow the rules for delayed triggered abilities (see rule 603.7), except that they're checked
+  immediately after being created and trigger based on whether the trigger event or events
+  occurred earlier during the resolution of the spell or ability that created them." CR 603.3d:
+  "If a choice is required when the triggered ability goes on the stack but no legal choices
+  can be made for it, … the ability is simply removed from the stack." Today all six read
+  unconditional (L4); the record reads each "when you do" as a condition, so deleting the row
+  reads all six at the one condition value. Next removal, token
   makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
