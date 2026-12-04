@@ -1236,22 +1236,25 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
 
 
 @pytest.mark.parametrize(
-    ("table", "flag", "name", "verb", "field", "value"),
+    ("table", "flag", "name", "verb", "pick", "field", "value"),
     [
-        # (the table, the deleted row, card, the link's verb, the field, its
-        # value now). Each card's text is its oracle text (``scryfall-lookup``);
-        # each value is what the text says, and the record's view.
+        # (the table, the deleted row, card, the link's verb, what else picks
+        # out the one link the row turned among the card's links of that verb,
+        # the field, its value now). Each card's text is its oracle text
+        # (``scryfall-lookup``); each value is what the text says, and the
+        # record's view.
         # A1, whose a condition is (the owner's ruling "one value for every
         # condition": the link facts own_condition and gives_up stay as facts
         # and nothing reads them for a value).
         # "Raid — {3}{R}{R}: Return this card from your graveyard to your hand.
         # Activate only if you attacked this turn.": the controller's own
-        ("DRAW", "L9b", "Repeating Barrage", "ChangeZone", "own_condition", True),
+        ("DRAW", "L9b", "Repeating Barrage", "ChangeZone", {}, "own_condition", True),
         # "Whenever a player attacks enchanted player with one or more
         # creatures, that attacking player may discard a card. If the player
-        # does, they draw a card.": the attacking player's option, not the
-        # controller's
-        ("DRAW", "L53", "Curse of Chaos", "Draw", "own_condition", False),
+        # does, they draw a card.": the attacking player's option, the
+        # record's each_player (who may be the controller: the decider slice
+        # resolves it), not the controller's alone
+        ("DRAW", "L53", "Curse of Chaos", "Draw", {}, "own_condition", False),
         # "You may play cards exiled with this enchantment as long as you
         # attacked this turn.": the controller's own
         (
@@ -1259,69 +1262,134 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "L41",
             "Pick Up the Pace",
             "ExileCastPermission",
+            {},
             "own_condition",
             True,
         ),
         # "When this creature enters, choose one — … • You may sacrifice another
         # creature. If you do, scry 2, then draw a card.": the controller's own
-        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", "own_condition", True),
+        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", {}, "own_condition", True),
         # "You may pay {2}{W}{W} rather than pay this spell's mana cost. If the
         # {2}{W}{W} cost was paid, an opponent chooses up to two nonland
         # permanents they control and returns them to their owner's hand.": the
         # return waits on how the spell was paid, an alternative cost of the
         # controller's (CR 118.9: "a cost ... that its controller may pay rather
         # than paying the spell's mana cost")
-        ("DEATH", "L8d", "Devastating Mastery", "Bounce", "conditional", True),
-        ("DEATH", "L8d", "Devastating Mastery", "Bounce", "own_condition", True),
+        ("DEATH", "L8d", "Devastating Mastery", "Bounce", {}, "conditional", True),
+        ("DEATH", "L8d", "Devastating Mastery", "Bounce", {}, "own_condition", True),
         # "At the beginning of each player's upkeep, that player may pay {2}. If
         # they do, they put a rope counter on a creature they control.
         # Otherwise, exile this artifact and each creature without a rope
-        # counter on it": the option is each player's on their own upkeep
-        ("DEATH", "L36", "Fraying Line", "ChangeZone", "own_condition", False),
+        # counter on it": the exile is an "otherwise" arm, which the record
+        # reads as no own condition whoever declines (terms.own_condition
+        # counts only an "if you do" / "when you do" of the controller's)
+        ("DEATH", "L36", "Fraying Line", "ChangeZone", {}, "own_condition", False),
         # A2, an option is no condition (the same ruling: "A choice the
         # controller makes ("you may") is NOT a condition"): the option the text
         # writes is the link's.
         # "Cascade (When you cast this spell, exile cards from the top of your
         # library until you exile a nonland card that costs less. You may cast
         # it without paying its mana cost. …)": optional
-        ("DRAW", "L10b", "Bloodbraid Elf", "Cascade", "optional", True),
+        ("DRAW", "L10b", "Bloodbraid Elf", "Cascade", {}, "optional", True),
         # "Dredge 3 (If you would draw a card, you may mill three cards instead.
-        # If you do, return this card from your graveyard to your hand.)":
-        # optional
-        ("DRAW", "L10d", "Life from the Loam", "ChangeZone", "optional", True),
+        # If you do, return this card from your graveyard to your hand.)": the
+        # dredge replacement is optional (the spell's own return is not)
+        (
+            "DRAW",
+            "L10d",
+            "Life from the Loam",
+            "ChangeZone",
+            {"delivery": "replacement"},
+            "optional",
+            True,
+        ),
         # "Whenever this creature becomes tapped, choose one — • You may put a
-        # land card from your hand onto the battlefield tapped.": optional
-        ("MANA", "L55", "Scaretiller", "ChangeZone", "optional", True),
+        # land card from your hand onto the battlefield tapped. • Return target
+        # land card from your graveyard to the battlefield tapped.": the first
+        # mode, from the hand, is optional (the second is not)
+        (
+            "MANA",
+            "L55",
+            "Scaretiller",
+            "ChangeZone",
+            {"from_zone": "Hand"},
+            "optional",
+            True,
+        ),
         # "Exile the top eight cards of your library. You may put a land card
         # from among them onto the battlefield.": optional
-        ("MANA", "L57", "Aminatou's Augury", "ChangeZoneAll", "optional", True),
+        ("MANA", "L57", "Aminatou's Augury", "ChangeZoneAll", {}, "optional", True),
         # "You may cast it. If you don't, create a Treasure token.": the
         # Treasure is no option of its own
-        ("MANA", "L58", "Vaan, Street Thief", "Treasure", "optional", False),
+        ("MANA", "L58", "Vaan, Street Thief", "Treasure", {}, "optional", False),
         # "Whenever an opponent draws a card, that player may pay {2}. If the
         # player doesn't, you create a Treasure token.": the opponent's option,
         # not the controller's
-        ("MANA", "L58b", "Smothering Tithe", "Treasure", "optional", False),
+        ("MANA", "L58b", "Smothering Tithe", "Treasure", {}, "optional", False),
         # A3, a condition the counted cast or its sentence settles (the
         # amendment "a condition is read where the text puts it").
         # "Exile the top seven cards of your library. Until end of turn, you may
         # cast spells from among them. If this spell was cast from your hand,
         # add ten mana of any one color.": the counted cast is from the hand, so
         # the mana is no condition's
-        ("MANA", "L7e", "Apex of Power", "Mana", "conditional", False),
+        ("MANA", "L7e", "Apex of Power", "Mana", {}, "conditional", False),
         # "{2}, Sacrifice a creature: Lyzolda deals 2 damage to any target if
         # the sacrificed creature was red.": the sacrifice is in the cost; the
         # "if" is written on the damage
-        ("DEATH", "L26", "Lyzolda, the Blood Witch", "Sacrifice", "conditional", False),
+        (
+            "DEATH",
+            "L26",
+            "Lyzolda, the Blood Witch",
+            "Sacrifice",
+            {"role": "cost"},
+            "conditional",
+            False,
+        ),
         # "{3}, {T}: Choose a card name, then reveal a card at random from your
         # hand. If that card has the chosen name, this artifact deals 2 damage
-        # to any target.": the damage, to a planeswalker or a battle too, waits
-        # on the name
-        ("DEATH", "L61", "Cursed Scroll", "DealDamage", "conditional", True),
+        # to any target.": the damage to a planeswalker and to a battle waits
+        # on the name (the row turned these two; the damage to a creature
+        # already waited on it)
+        (
+            "DEATH",
+            "L61",
+            "Cursed Scroll",
+            "DealDamage",
+            {"route": "loyalty"},
+            "conditional",
+            True,
+        ),
+        (
+            "DEATH",
+            "L61",
+            "Cursed Scroll",
+            "DealDamage",
+            {"route": "defense"},
+            "conditional",
+            True,
+        ),
         # "Equipped creature gets +1/+0 and has "Whenever this creature attacks,
         # you may sacrifice Spare Dagger. When you do, this creature deals 1
-        # damage to any target."": the handed-out damage waits on the sacrifice
-        ("DEATH", "L62", "Spare Dagger", "DealDamage", "conditional", True),
+        # damage to any target."": the handed-out damage to a planeswalker and
+        # to a battle waits on the sacrifice (the row turned these two)
+        (
+            "DEATH",
+            "L62",
+            "Spare Dagger",
+            "DealDamage",
+            {"route": "loyalty"},
+            "conditional",
+            True,
+        ),
+        (
+            "DEATH",
+            "L62",
+            "Spare Dagger",
+            "DealDamage",
+            {"route": "defense"},
+            "conditional",
+            True,
+        ),
         # A4, piles are certain (the owner's ruling of 2026-12-04: "Piles are
         # certain; the other player shapes how many"): the view reads no pile's
         # splitter as deciding whether.
@@ -1329,18 +1397,25 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # For each opponent, you choose one of their piles. Each opponent
         # sacrifices the creatures in their chosen pile. (Piles can be
         # empty.)": certain
-        ("DEATH", "L37", "Make an Example", "Sacrifice", "certain", True),
+        ("DEATH", "L37", "Make an Example", "Sacrifice", {}, "certain", True),
     ],
 )
-def test_a_deleted_rows_card_reads_the_record(table, flag, name, verb, field, value):
+def test_a_deleted_rows_card_reads_the_record(
+    table, flag, name, verb, pick, field, value
+):
     """A row the table step deleted is gone, and on the card it turned the
-    fact is what the text says (on the link of that verb it turned; a card
-    with two such links holds the other's value beside it), and each link's
-    fact is the record's view, the same with the table emptied."""
+    one link it turned (its verb and ``pick``) holds the fact the text says,
+    exactly, with the table as it stands and with the table emptied (the
+    record's view): a regression in the row or in the view fails it."""
     assert flag not in {dep.flag for dep in getattr(legacy, table)}
-    full = [getattr(link, field) for link in _built(table, name) if link.verb == verb]
-    empty = [
-        getattr(link, field) for link in _built(table, name, ()) if link.verb == verb
-    ]
-    assert value in full
-    assert full == empty
+
+    def picked(rows: tuple[legacy.Departure, ...] | None) -> object:
+        (link,) = [
+            link
+            for link in _built(table, name, rows)
+            if link.verb == verb and all(getattr(link, k) == v for k, v in pick.items())
+        ]
+        return getattr(link, field)
+
+    assert picked(None) == value
+    assert picked(()) == value
