@@ -4374,7 +4374,9 @@ coordinator had been deciding mechanics questions from reasoning and other agent
 ## Amendment, 2026-12-03: two timing leftovers
 
 Two small timing faults the worth-leftovers reviews left (`drafts/verify-worth-leftovers-fix1.md`
-item 1, `drafts/review-worth-leftovers.md`), one commit each, neither a ruling. Scripts and
+item 1, `drafts/review-worth-leftovers.md`), one commit each, neither a ruling. Only the first
+is merged: the second, a trigger at each upkeep in the token count, is held by the owner's
+ruling (the amendment above, "the evening's rulings"). Scripts and
 outputs: `~/mtg/tuner-work/cause-graph/impact/slice-timing-leftovers/` (`pool.py` and
 `compare.py`: every Commander-legal card on the three boards against the commit before;
 `probe.py` and `c1_list.py`: each cause's structure, card by card; `handwork.py`: the tests'
