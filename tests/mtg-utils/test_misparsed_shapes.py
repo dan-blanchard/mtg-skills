@@ -2304,3 +2304,24 @@ def test_a_draw_on_the_sacrificed_creatures_quality_reads_its_condition(board):
     assert cards_gained(test_card("Hellish Sideswipe"), board) == pytest.approx(
         hand, rel=0.005
     )
+
+
+@pytest.mark.retirement_canary
+def test_opponent_option_token_canary():
+    """Terrapact Intimidator's "target opponent may have you create two Lander
+    tokens": phase types the ``Token`` as the controller's under the
+    opponent's optional body, the form of Tempting Contract's "each opponent
+    may create a Treasure token". The stage writes phase's
+    ``OriginalController`` (its form for "target opponent may have you draw a
+    card"), so the Landers read as yours; Tempting Contract's opponents'
+    Treasure is left alone."""
+    rec = test_phase_records("Terrapact Intimidator")[0]
+    (trig,) = rec["triggers"]
+    assert trig["execute"]["effect"]["owner"] == {"type": "Controller"}, (
+        "misparsed_shapes opponent-option token: RETIRE-READY — phase types "
+        "Terrapact Intimidator's creator. Delete the row and this canary."
+    )
+    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
+    assert fixed["execute"]["effect"]["owner"] == {"type": "OriginalController"}
+    contract = test_phase_records("Tempting Contract")[0]
+    assert correct_misparsed_shapes(contract) is contract

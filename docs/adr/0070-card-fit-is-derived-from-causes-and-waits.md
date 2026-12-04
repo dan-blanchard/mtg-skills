@@ -4909,6 +4909,59 @@ reads the opponents' option as a condition, unchanged here), Sméagol, Helpful G
 3.3873 / 4.0173 / 4.8567 (one tapped land, counted once: its event has no rate the board
 reads). Rootweaver Druid enters the mana family's label (`labels.makes_mana`), by its text.
 
+**Cause 2: a token or a mana instruction under a wrapper naming who makes it.** The token links
+read only "each player" off the wrapper (`player_scope`), so "each opponent may create a
+Treasure token" (Tempting Contract: "At the beginning of your upkeep, each opponent may create
+a Treasure token. For each opponent who does, you create a Treasure token.", ruling
+2021-04-16: "Each opponent in turn order decides whether or not to create a Treasure token")
+read yours; a `Mana` instruction read none ("{R}, Sacrifice Rafi: Each player adds {R}{R}{R}"
+— Rafi, Retro Racer; Yurlok of Scorch Thrash: yours). Under a wrapper naming every player or
+the opponents (`mana._NAMED_ACTORS`) both now take the shared read: the opponents' Treasure is
+theirs (CR 111.2: "The player who creates a token is its owner"), "Each player adds" is
+`each`. Phase types "target opponent may have you create two Lander tokens" (Terrapact
+Intimidator) field for field as "each opponent may create", so the shared read alone would
+give its Landers to the opponent: the correction layer writes the token's `owner` as phase's
+`OriginalController`, its form for the same option on a draw ("target opponent may have you
+draw a card" — Palantír of Orthanc), where the clause grammar reads the option
+(`misparsed_shapes._opponent_option_tokens`, `clause_grammar.opponent_has_you_create`, one
+card; `test_opponent_option_token_canary`), and the Landers stay yours, the opponent
+deciding. No number moves: Tempting Contract's two Treasures are one ability, whose best link
+(yours) the number already took (1.1012 / 1.4633 / 1.8014), and `each` counts as yours. The
+opponents' option on Tempting Contract stays read as a condition and another player's
+decision (`legacy.MANA` L7b, L7h: the table step's).
+
+**Proofs** (`out/`, every card the bulk holds, the commit before against both causes):
+the numbers (`compare-074c60d5-final.txt`) move on Rootweaver Druid's and Sméagol's
+`mana_made` alone, every removal, card-draw, body and row answer the same; the link facts
+(`factdiff-074c60d5-final.txt`) differ on the mana links of the eleven cards named above alone,
+waits and labels the same, no loose link; the lanes (`lanediff-074c60d5-final.txt`) move on no
+card. The table scan (`scan-final.txt`) finds every row's count its recount once MANA L57's
+stated count is 34 for 33: Demolition Field's new "You may search" link, an activated
+ability's option, is the row's (its predicate unchanged). `legacy`'s docstring counts of who
+receives are recounted on the 3,671 Commander-legal mana links (`whosecount-final.txt`,
+`legacycounts-final.txt`).
+
+**Left, by cause** (`out/who-final.txt`, after; 72 cards, 74 links where the link and the shared
+read still differ, the kept shapes above among them): the token links' own read of a
+trigger's player (`reads.token_creator_side`, which the token lanes read): "Whenever a player
+attacks one or more of your opponents, that attacking player creates a Treasure token" (Jolene,
+the Plunder Queen) and "Whenever a player casts their first spell each turn, they create a
+Treasure token" (Pain Distributor) read yours where the shared read gives `each`, "Then choose
+a third player to create two Treasure tokens" (Gluntch, the Bestower) `each` where it gives a
+chosen player; none moves a number (`each` and a chosen player count as yours). Master of
+Ceremonies ("For each player who chose money, you and that player each create a Treasure
+token") reads both Treasures yours; the shared read gives `each` and a chosen player, wrong for
+both by the text, and fixing it there moves the card-draw links of the same card ("you and
+that player each draw a card"), outside this slice. Curse of Opulence's "Each opponent
+attacking that player does the same" is a wrapper actor the shared read does not name (it
+answers you); the mana links keep it theirs (`_OPPONENT_MAKERS`). A granted trigger on a
+creature you gain control of (Grilka, Widowed Warrior; Furnace Reins) and a mana ability on a
+token or permanent the card makes yours (Glimpse the Impossible's Eldrazi Spawn, Vraska, the
+Silencer's Treasure) read the holder by its target filter, not its controller after the
+effect: the holder read's, outside this slice. The number of a land or Treasure an opponent
+gives you for each opponent (Rootweaver Druid, Tempting Contract) counts one opponent.
+
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

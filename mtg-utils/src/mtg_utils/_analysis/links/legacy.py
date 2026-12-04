@@ -75,12 +75,12 @@ additional cost, Knight of the Reliquary's activation cost), which no fact
 :data:`MANA_DERIVED` names reads as a cost, so the mana number subtracts it
 once and a table step that prices a land by supply reads one of the two,
 never both; and the facts the record does not hold, read in ``mana`` as
-before: who receives (``whose`` other than yours on 130 links, 31 of them a
+before: who receives (``whose`` other than yours on 137 links, 32 of them a
 token's; ``chosen`` on 42), how much (``amount`` ``None`` on 279: counted,
 open or not parsed; ``counts`` on 40), what the mana pays for
 (``restricted``, 200), how long it lasts (``lasts`` past a step, 50), when
 it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
-(``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
+(``mana_in`` on 577, ``spends`` on 87) and the count-once words of its cost,
 delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
 ``mana._link_words``). Two kinds of them are no settled design, by the
 verification of slice 3's fix round 1 (``drafts/verify-terms-3-fix1.md``;
@@ -90,11 +90,9 @@ the record also holds as payments, the same trap as ``lands_lost``: the mana
 number reads the link's fact and never the record's, and the four are to be
 settled together before a number reads the record's payments (on 23 of the 24
 creature links the counts agree; Springjack Pasture's "Sacrifice X Goats" is
-3 on the link and has no count in the record); and ``whose`` is wrong by the
-text on one card (Tempting Contract's opponents' Treasure reads yours;
-Rootweaver Druid's and Demolition Field's searches are read by their
-searcher and where the land is put, ADR-0070's amendment "who receives the
-land, the token or the mana"). The
+3 on the link and has no count in the record); ``whose`` is read by the
+shared read of an instruction's player (ADR-0070's amendment "who receives
+the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
@@ -1736,7 +1734,7 @@ MANA: tuple[Departure, ...] = (
         " 117.1b: 'A player may activate an activated ability any time they"
         " have priority'; the number reads the choice off its delivery), a"
         " delayed or granted body's is no option of the link's",
-        33,
+        34,
         lambda d: (
             not _trigger_own(d) and any(map(_your_may_not_up_to, d.site.record.decides))
         ),

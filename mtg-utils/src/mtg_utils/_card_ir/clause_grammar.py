@@ -3291,3 +3291,18 @@ def guard_sentence(description: str, guard: str) -> int | None:
         if m.group(0).strip().lower().startswith(want):
             return i
     return None
+
+
+# ── An opponent's option to have you create a token ────────────────────────────
+
+_HAVE_YOU_CREATE_RX = re.compile(r"\bopponent may have you create\b", re.IGNORECASE)
+
+
+def opponent_has_you_create(description: str) -> bool:
+    """Whether an ability's ``description`` gives an opponent the option to
+    have you create a token: "target opponent may have you create two Lander
+    tokens" (Terrapact Intimidator). The token is yours (CR 111.2: "The player
+    who creates a token is its owner"), the opponent deciding; "each opponent
+    may create a Treasure token" (Tempting Contract), the opponents' own
+    tokens, is not this."""
+    return _HAVE_YOU_CREATE_RX.search(description) is not None

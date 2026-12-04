@@ -424,6 +424,20 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Sign in Blood's "loses 2 life"). ``test_targeted_searcher_canary`` fails
   once phase types the searchers.
 
+* **An opponent's option to have you create a token, typed as theirs.**
+  "Target opponent may have you create two Lander tokens" (Terrapact
+  Intimidator) is typed as an optional body under ``player_scope: Opponent``
+  over a ``Token`` the controller makes (``owner: Controller``), field for
+  field the form of "each opponent may create a Treasure token" (Tempting
+  Contract), whose tokens are the opponents' (CR 111.2: "The player who
+  creates a token is its owner"). Phase types the draw of the same option
+  ("target opponent may have you draw a card" — Palantír of Orthanc) with
+  ``OriginalController`` under the opponent: the token's ``owner`` is
+  rewritten to it, where the clause grammar reads the option
+  (``opponent_has_you_create``), so the shared read of an instruction's
+  player takes the token as yours, the opponent deciding.
+  ``test_opponent_option_token_canary`` fails once phase types the creator.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -452,6 +466,7 @@ from mtg_utils._card_ir.clause_grammar import (
     guard_sentence,
     lead_object,
     opens_with_choice,
+    opponent_has_you_create,
     parked_perpetual_change,
     parked_pump,
     per_opponent_head,
@@ -2205,6 +2220,31 @@ def _targeted_searchers(rec: dict) -> list[tuple[dict, int]]:
     return out
 
 
+def _opponent_option_tokens(rec: dict) -> list[dict]:
+    """Each ``Token`` phase writes as the controller's (``owner:
+    Controller``) on an optional body whose ``player_scope`` is ``Opponent``,
+    in an ability or trigger whose description the clause grammar reads as an
+    opponent's option to have you create it
+    (:func:`~mtg_utils._card_ir.clause_grammar.opponent_has_you_create`): 1
+    card at v0.133.0. The structure alone over-matches: 11 cards carry a
+    ``Token`` owned by ``Controller`` under ``player_scope: Opponent`` ("each
+    opponent creates" — Akroan Horse; "each opponent may create" — Tempting
+    Contract, Tempt with Vengeance), all the opponents' tokens but this one
+    (``impact/mana-who-receives/out/scan-shapes-074c60d5.txt``)."""
+    out: list[dict] = []
+    for body, description, _trig, _earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        if (
+            effect.get("type") == "Token"
+            and (effect.get("owner") or {}).get("type") == "Controller"
+            and (body.get("player_scope") or {}).get("type") == "Opponent"
+            and body.get("optional") is True
+            and opponent_has_you_create(description)
+        ):
+            out.append(effect)
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2278,6 +2318,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     double_teams = _double_team_bodies(rec)
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
+    opponent_options = _opponent_option_tokens(rec)
     reissues = _kicked_reissues(rec)
     sacrificed = _sacrificed_guards(rec)
     found = (
@@ -2311,6 +2352,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         per_opponent,
         starting_taps,
         double_teams,
+        opponent_options,
     )
     if not any(found):
         return rec
@@ -2457,6 +2499,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target_player"] = {"type": "DeclaredPlayer", "group": group}
+    for effect in opponent_options:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["owner"] = {"type": "OriginalController"}
     for body, condition in sacrificed:
         target = memo[id(body)]
         assert isinstance(target, dict)

@@ -18,6 +18,7 @@ from mtg_utils._analysis.links.impact import (
     from_turn,
     turns_out,
 )
+from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import counted_links, mana_made
 from mtg_utils.testkit import test_card
@@ -140,6 +141,28 @@ def test_each_search_by_another_player_is_its_own_link():
     ]
     for board in ALL:
         assert mana_made(card, board) == pytest.approx(0.0, abs=1e-9)
+
+
+# ── a token under a wrapper naming who creates it ──────────────────────────────
+
+
+def test_each_opponents_treasure_is_theirs():
+    """Tempting Contract: "At the beginning of your upkeep, each opponent may
+    create a Treasure token. For each opponent who does, you create a
+    Treasure token." CR 111.2: "The player who creates a token is its owner."
+    The opponents' Treasure is theirs, outside the label; yours stays."""
+    links = card_mana_links(test_card("Tempting Contract"))
+    assert sorted(link.whose for link in links) == ["theirs", "yours"]
+    assert [makes_mana(link) for link in links if link.whose == "theirs"] == [False]
+
+
+def test_an_opponents_option_to_have_you_create_a_token_stays_yours():
+    """Terrapact Intimidator: "target opponent may have you create two Lander
+    tokens." Phase types it as Tempting Contract's "each opponent may
+    create"; the correction layer writes phase's form for the option
+    (``OriginalController``, as its "target opponent may have you draw a
+    card"), so the Landers stay yours."""
+    assert _whose("Terrapact Intimidator") == [("token", "yours", False, 2)]
 
 
 # ── what must not move ──────────────────────────────────────────────────────────

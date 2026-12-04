@@ -541,17 +541,21 @@ _WHOSE: dict[str | None, str] = {
     None: "either",
 }
 
-#: The player an instruction acts for (``reads.instruction_player``'s side) ->
-#: ``whose``: the controller of an object the ability names is read by
-#: :func:`_player_whose` off the object's side.
-_PLAYER_WHOSE: dict[str, str] = {
-    "you": "yours",
-    "each": "each",
-    "opponents": "theirs",
-    "chosen": "either",
-    "object_controller": "either",
-    "any": "either",
-}
+
+def _named_target_whose(unit: AbilityUnit) -> str:
+    """Whose the object the chain's first target names is
+    (``reads.root_target_filter``): its filter's side, else a player who can
+    be anyone."""
+    named = root_target_filter(unit)
+    side = filter_controller_side(named) if named is not None else None
+    return _WHOSE[side] if side in ("you", "opponents") else "either"
+
+
+def _enters_under_you(node: object) -> bool:
+    """Whether a put says the permanent enters "under your control" (phase's
+    ``enters_under: You``): CR 110.2, a permanent's controller is "the player
+    under whose control it entered the battlefield"."""
+    return getattr(node, "enters_under", None) == "You"
 
 
 def _player_whose(
@@ -568,10 +572,8 @@ def _player_whose(
     — Demolition Field: an opponent), else a player who can be anyone."""
     who = instruction_player(unit, root, node, slot, tree)
     if who.side == "object_controller":
-        named = root_target_filter(unit)
-        side = filter_controller_side(named) if named is not None else None
-        return _WHOSE[side] if side in ("you", "opponents") else "either", False
-    return _PLAYER_WHOSE[who.side], who.side == "chosen"
+        return _named_target_whose(unit), False
+    return _WHOSE[who.side], who.side == "chosen"
 
 
 #: The count phase writes for a number an instruction leaves open (u32's
@@ -580,12 +582,17 @@ _UNBOUNDED_COUNT = 2**32 - 1
 
 #: The wrapper actor phase hangs on "each player <does X>".
 _EACH_PLAYER_ACTORS: frozenset[str] = frozenset({"All", "EachPlayer"})
+#: The wrapper actors naming every player or the opponents, under which a
+#: token's creator or a mana pool's player is the shared read's
+#: (``reads.instruction_player``).
+_NAMED_ACTORS: frozenset[str] = frozenset(
+    {*_EACH_PLAYER_ACTORS, *OPPONENT_WRAPPER_ACTORS}
+)
 #: The wrapper actors that are other players who make the token themselves:
 #: "Each opponent attacking that player does the same" (Curse of Opulence: the
 #: attacking opponents each create a Gold token, CR 111.2: the player who
-#: creates a token is its owner). An "Opponent" actor is no such reading: phase
-#: hangs it on "target opponent may have you create" too
-#: (``reads.token_creator_side``).
+#: creates a token is its owner), a wrapper actor the shared read
+#: (``reads.instruction_player``) does not name.
 _OPPONENT_MAKERS: frozenset[str] = frozenset({"OpponentAttackingEnchantedPlayer"})
 
 
@@ -1153,23 +1160,22 @@ def _your_lands(filt: object) -> str:
 
 def _recipient(
     tree: ConceptTree, unit: AbilityUnit, node: object, watch: object = None
-) -> str:
-    """Whose pool a ``Mana`` effect adds to (``reads.mana_recipient_side``); an
-    Aura's "its controller" is the enchanted object's (Wild Growth)."""
-    enchant = tree.card_enchant_filter if "Aura" in tree.card_subtypes else None
-    return _WHOSE[mana_recipient_side(unit, node, watch=watch, enchant=enchant)]
-
-
-def _recipient_chosen(
-    tree: ConceptTree, unit: AbilityUnit, node: object, watch: object = None
-) -> bool:
-    """Whether the card's controller chooses whose pool a ``Mana`` effect adds
-    to (:attr:`ManaLink.chosen`): a target player, or the controller of the
+) -> tuple[str, bool]:
+    """``(whose, chosen)`` of the pool a ``Mana`` effect adds to. Under a
+    wrapper naming every player or the opponents (:data:`_NAMED_ACTORS`:
+    "Each player adds {R}{R}{R}" — Rafi, Retro Racer), the shared read of the
+    instruction's player (:func:`_player_whose`); else
+    ``reads.mana_recipient_side``, an Aura's "its controller" the enchanted
+    object's (Wild Growth). ``chosen`` (:attr:`ManaLink.chosen`) where the
+    card's controller picks it: a target player, or the controller of the
     land an Aura with no side in its enchant restriction enchants."""
+    if effect_owner_player_scope(unit.node, node) in _NAMED_ACTORS:
+        slot = getattr(getattr(node, "target", None), "recipient", None)
+        return _player_whose(tree, unit, unit.node, node, slot)
     aura = "Aura" in tree.card_subtypes
     enchant = tree.card_enchant_filter if aura else None
     side = mana_recipient_side(unit, node, watch=watch, enchant=enchant)
-    return side == "chosen" or (aura and side == "any")
+    return _WHOSE[side], side == "chosen" or (aura and side == "any")
 
 
 def _enchanted(tree: ConceptTree, holder: object) -> bool:
@@ -1260,9 +1266,7 @@ def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
         # '{T}: Add one mana of any color'" — Toxicrene)
         side = filter_controller_side(holder)
         return "each" if side is None else _WHOSE.get(side, "either")
-    named = root_target_filter(unit)
-    side = filter_controller_side(named) if named is not None else None
-    return _WHOSE.get(side, "either") if side in ("you", "opponents") else "either"
+    return _named_target_whose(unit)
 
 
 def _token_links(
@@ -1308,14 +1312,24 @@ def _token_links(
                             ),
                         )
                     )
-    side = token_creator_side(unit, token)
     actor = effect_owner_player_scope(root, token)
-    if actor in _EACH_PLAYER_ACTORS:
-        side = "each"  # "each player creates a Treasure" (Marching Duodrone)
-    elif actor in _OPPONENT_MAKERS:
-        side = "opponents"
-    whose = outer if outer is not None and side == "you" else _WHOSE[side]
-    chosen = side == "chosen"
+    if actor in _OPPONENT_MAKERS:
+        whose, chosen = "theirs", False
+    elif actor in _NAMED_ACTORS:
+        # the player the wrapper names, by the shared read of the
+        # instruction's player: "each player creates a Treasure" (Marching
+        # Duodrone), "each opponent may create a Treasure token" (Tempting
+        # Contract: theirs); "target opponent may have you create" is phase's
+        # ``OriginalController`` under the opponent (``misparsed_shapes``):
+        # yours, the opponent deciding
+        whose, chosen = _player_whose(
+            tree, unit, root, token, getattr(token, "owner", None)
+        )
+    else:
+        side = token_creator_side(unit, token)
+        whose, chosen = _WHOSE[side], side == "chosen"
+    if outer is not None and whose == "yours":
+        whose = outer
     count = getattr(token, "count", None)
     made = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
     if known is not None or own_mana is not None:
@@ -1455,7 +1469,7 @@ def _land_put_whose(
     from their hand onto the battlefield" — Kynaios and Tiro of Meletis), or
     the moved card's controller filter. The ability's controller by
     default."""
-    if getattr(node, "enters_under", None) == "You":
+    if _enters_under_you(node):
         return "yours"
     if effect_owner_player_scope(root, node) not in YOUR_ACTORS:
         return _player_whose(tree, unit, root, node, None)[0]
@@ -1485,6 +1499,7 @@ def _land_link(
     tapped: bool,
     basic: bool,
     colors: int | None = None,
+    chosen: bool = False,
 ) -> ManaLink:
     """A ``land`` link: lands put onto a battlefield (CR 305.4). A count phase
     leaves open ("put any number of land cards from among them" — Choco,
@@ -1508,6 +1523,7 @@ def _land_link(
         restricted="",
         lasts="",
         colors=colors,
+        chosen=chosen,
         verb=verb,
         from_zone=from_zone,
         tapped=tapped,
@@ -1579,21 +1595,20 @@ def _revealed_land(
         return None
     count = getattr(node, "count", None)
     amount = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
-    if getattr(node, "enters_under", None) == "You":
+    if _enters_under_you(node):
         # "target opponent reveals cards … Put that card onto the battlefield
-        # tapped under your control" (Sméagol, Helpful Guide): CR 110.2, a
-        # permanent's controller is "the player under whose control it
-        # entered the battlefield"
+        # tapped under your control" (Sméagol, Helpful Guide)
         whose, chosen = "yours", False
     else:
         whose, chosen = _player_whose(
             tree, unit, unit.node, node, getattr(node, "player", None)
         )
-    link = _land_link(
+    return _land_link(
         tree,
         way,
         rule=KINDS["land"],
         whose=whose,
+        chosen=chosen,
         amount=amount if isinstance(amount, int) else None,
         counted=not isinstance(amount, int),
         verb="RevealUntil",
@@ -1601,7 +1616,6 @@ def _revealed_land(
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
     )
-    return replace(link, chosen=chosen)
 
 
 def _land_colors(colors: object) -> int:
@@ -1658,6 +1672,7 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> _Built | No
         way,
         rule="CR 701.23a + 305.4",
         whose=whose,
+        chosen=chosen,
         amount=amount,
         counted=search.counted,
         verb="SearchLibrary",
@@ -1666,7 +1681,7 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> _Built | No
         basic=search.colors != "any",
         colors=_land_colors(search.colors),
     )
-    return _Built(replace(link, chosen=chosen), node, unit.node)
+    return _Built(link, node, unit.node)
 
 
 def _others_search_link(
@@ -1683,7 +1698,8 @@ def _others_search_link(
     for node, colors in _land_searches(unit):
         if effect_owner_player_scope(unit.node, node) in YOUR_ACTORS:
             continue
-        return _node_search_link(tree, unit, way, node, colors)
+        searcher = _searcher_whose(tree, unit, node)
+        return _node_search_link(tree, unit, way, node, colors, searcher)
     return None
 
 
@@ -1707,17 +1723,19 @@ def _node_search_link(
     way: _Way,
     node: TypedMirrorNode,
     colors: object,
+    searcher: tuple[str, bool],
 ) -> _Built:
     """The link of one search ``node`` of the unit, read off the node itself:
-    its count, what it finds, whose by its searcher (:func:`_searcher_whose`),
-    and the unit's landings."""
-    whose, chosen = _searcher_whose(tree, unit, node)
+    its count, what it finds, whose by its searcher (``searcher``,
+    :func:`_searcher_whose`), and the unit's landings."""
+    whose, chosen = searcher
     counted = search_count_is_counted(node)
     link = _land_link(
         tree,
         way,
         rule="CR 701.23a + 305.4",
         whose=whose,
+        chosen=chosen,
         amount=None if counted else search_count(node),
         counted=counted,
         verb="SearchLibrary",
@@ -1726,7 +1744,7 @@ def _node_search_link(
         basic=colors != "any",
         colors=_land_colors(colors),
     )
-    return _Built(replace(link, chosen=chosen), node, unit.node)
+    return _Built(link, node, unit.node)
 
 
 def _search_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> list[_Built]:
@@ -1747,10 +1765,10 @@ def _search_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> list[_Buil
     for node, colors in _land_searches(unit):
         if node is first.node:
             continue
-        built = _node_search_link(tree, unit, way, node, colors)
-        if built.link.whose not in receivers:
-            receivers.add(built.link.whose)
-            out.append(built)
+        searcher = _searcher_whose(tree, unit, node)
+        if searcher[0] not in receivers:
+            receivers.add(searcher[0])
+            out.append(_node_search_link(tree, unit, way, node, colors, searcher))
     return _given_land(unit, out)
 
 
@@ -1762,8 +1780,7 @@ def _given_land(unit: AbilityUnit, searches: list[_Built]) -> list[_Built]:
     control and the rest onto the battlefield tapped under their control"
     (Rootweaver Druid: one land yours, the rest theirs). phase writes the
     put of one of the found cards as a move from the library with
-    ``enters_under: You``; CR 110.2, a permanent's controller is "the player
-    under whose control it entered the battlefield". One land a put, as
+    ``enters_under: You`` (:func:`_enters_under_you`). One land a put, as
     :func:`_land_put` reads a ``ChangeZone``."""
     if any(built.link.whose == "yours" for built in searches):
         return searches
@@ -1774,7 +1791,7 @@ def _given_land(unit: AbilityUnit, searches: list[_Built]) -> list[_Built]:
             if tag_of(c.node) == "ChangeZone"
             and getattr(c.node, "origin", None) == "Library"
             and getattr(c.node, "destination", None) == "Battlefield"
-            and getattr(c.node, "enters_under", None) == "You"
+            and _enters_under_you(c.node)
         ),
         None,
     )
@@ -1973,16 +1990,9 @@ def _unit_links(
             own = _Way("delayed", repeatable=False, watch=delayed[id(node)])
         else:
             own = way
+        whose, chosen = _recipient(tree, unit, node, own.watch)
         yield _Built(
-            replace(
-                _mana_link(
-                    tree,
-                    node,
-                    own,
-                    whose=_recipient(tree, unit, node, own.watch),
-                ),
-                chosen=_recipient_chosen(tree, unit, node, own.watch),
-            ),
+            replace(_mana_link(tree, node, own, whose=whose), chosen=chosen),
             node,
             ability,
             own.ability,
@@ -2062,16 +2072,9 @@ def _unit_links(
             left = _Way("emblem", repeatable=True)
         else:
             left = holders.get(id(node), way)
+        whose, chosen = _recipient(tree, unit, node)
         yield _Built(
-            replace(
-                _mana_link(
-                    tree,
-                    node,
-                    left,
-                    whose=_recipient(tree, unit, node),
-                ),
-                chosen=_recipient_chosen(tree, unit, node),
-            ),
+            replace(_mana_link(tree, node, left, whose=whose), chosen=chosen),
             node,
             root,
             left.ability,
@@ -2127,7 +2130,7 @@ def _grant_links(
             if not _produces(node) or id(node) in claimed:
                 continue
             claimed.add(id(node))
-            recipient = _recipient(tree, unit, node, watch=trigger)
+            recipient, recipient_chosen = _recipient(tree, unit, node, watch=trigger)
             link = _mana_link(
                 tree,
                 node,
@@ -2143,7 +2146,7 @@ def _grant_links(
                 on_land=land and link.tap,
                 chosen=(enchanted and holder_whose == "either")
                 if recipient == "yours"
-                else _recipient_chosen(tree, unit, node, watch=trigger),
+                else recipient_chosen,
                 rated_by="enchanted" if enchanted else "",
             )
             if last:

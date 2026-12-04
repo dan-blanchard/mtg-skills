@@ -618,6 +618,29 @@ phase-rs issue.
   No test pins Shakedown Heavy ("defending player may have you draw a card") staying yours.
   (f) In a multiplayer game "the defending player" an attacking creature's ability names is
   the player that creature attacks (CR 802.2a, 508.5), the exact rules beside 506.2a.
+- **What the mana links' read of who receives left** (2026-12-04; ADR-0070's amendment "who
+  receives the land, the token or the mana"; `impact/mana-who-receives/out/who-final.txt`).
+  The mana links ask the shared read for a search, a reveal, a put and a token or mana under
+  a wrapper naming every player or the opponents; the other wrapper actors (the defending
+  player, a trigger's player, a chosen player, you and an opponent) still go to
+  `reads.token_creator_side` / `reads.mana_recipient_side` for tokens and mana, four gates for
+  one question, to fold into the shared read once it is right on: Jolene, the Plunder Queen
+  ("that attacking player creates a Treasure token") and Pain Distributor ("they create a
+  Treasure token"), yours where the text gives every player's; Gluntch, the Bestower ("choose
+  a third player to create two Treasure tokens"), `each` where it is a chosen player; Master
+  of Ceremonies ("you and that player each create a Treasure token"), both Treasures yours,
+  where the shared read is wrong too (`each`, a chosen player) and its fix moves the card's
+  draw links; Curse of Opulence's "Each opponent attacking that player does the same", a
+  wrapper actor the shared read reads as you. No number would move on any of them: `each`
+  and a chosen player count as yours, and Master of Ceremonies' two Treasures are one
+  ability's, whose best link the number takes once. A mana ability on a permanent the card makes
+  yours (Glimpse the Impossible's Eldrazi Spawn, Vraska, the Silencer's Treasure) and a
+  granted trigger on a creature you gain control of (Grilka, Widowed Warrior; Furnace Reins;
+  CR 113.8: a triggered ability's controller is "the player who controlled the ability's
+  source when it triggered") read the holder by its target filter (`either` / `theirs`), so
+  count nothing. A gift of a land or Treasure for each opponent (Rootweaver Druid, Tempting
+  Contract) counts one. Phase writes Rootweaver Druid's "the rest onto the battlefield tapped
+  under their control" with `enters_under: You` on a tracked set no read takes as a land.
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now
@@ -799,10 +822,10 @@ phase-rs issue.
   should "while you're the monarch" stay a condition when L48 is ruled on? *What the
   verification of slice 3's fix round 1 found* (`drafts/verify-terms-3-fix1.md`; older than the
   slice, moved by none of it; text from `scryfall-lookup`, rules from `rules-lookup`, rules file
-  2026-06-19): (i) facts kept outside the record that are wrong by the text: Tempting
-  Contract's "each opponent may create a Treasure token" reads `whose` yours (Rootweaver
-  Druid's and Demolition Field's searches are fixed: ADR-0070's amendment "who receives the
-  land, the token or the mana"). L25 turns Demolition Field, but its reason (a decider who may be the controller) is not true
+  2026-06-19): (i) the facts kept outside the record that were wrong by the text (Tempting
+  Contract's opponents' Treasure, Rootweaver Druid's and Demolition Field's searches) are
+  fixed: ADR-0070's amendment "who receives the land, the token or the mana". L25 turns
+  Demolition Field, but its reason (a decider who may be the controller) is not true
   there: that land's controller is always an opponent; L25's blocker now names Natural Balance
   in its place. (ii) A use's mana (`mana_in`), `spends` and the activation cost's creatures in
   `sacrifices` are costs the record also holds as payments, the same trap as `lands_lost`: the
