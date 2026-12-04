@@ -1118,6 +1118,12 @@ UNSIDED_PLAYERS: Mapping[str, str] = {
     "EventTargetController": "the controller of the event's target: either",
     "TriggeringSpellController": "the controller of the triggering spell: either",
 }
+#: The payer tags of an "unless" that name any player who chooses to pay
+#: ("unless any player pays {2}" — Rhystic Tutor: phase's ``AllPlayers``),
+#: which the shared player read takes for every player in turn
+#: (``reads.instruction_player``: each): the record names any player
+#: (:meth:`_Builder._payer`).
+ANY_PAYERS: frozenset[str] = frozenset({"AllPlayers"})
 #: Who sacrifices (``reads.sacrifice_actor``'s rules read) -> who.
 _SACRIFICER_WHO: Mapping[str | None, Who] = {
     None: "you",
@@ -2258,8 +2264,19 @@ class _Builder:
         the census's flag L46), the payer is another player:
         ``instruction_player`` reads the controller of an object the trigger
         watches as that object's side, which the payer of an "unless" is
-        not."""
-        who = self._who(ctx, effect, getattr(tax, "payer", None))
+        not.
+
+        A payer phase writes ``AllPlayers`` (:data:`ANY_PAYERS`) is any player
+        who chooses to pay, not each player in turn: "Unless any player pays
+        {2}, search your library for a card" (Rhystic Tutor), "destroy that
+        land unless any player pays 1 life" (Cleansing). One payment by any
+        player stops the instruction, and an opponent can always make it, so
+        the record names any player (``any_player``), as it names "any player
+        may" (:meth:`_option_decider`)."""
+        payer = getattr(tax, "payer", None)
+        if tag_of(payer) in ANY_PAYERS:
+            return "any_player"
+        who = self._who(ctx, effect, payer)
         return self._departs(ctx, effect, who, tax=tax)
 
     def _departs(

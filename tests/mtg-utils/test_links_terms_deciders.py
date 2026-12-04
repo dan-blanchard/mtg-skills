@@ -1,0 +1,64 @@
+"""The table step, B1: who decides, as the record names it
+(``_analysis.links.terms``; ADR-0070's amendment "the table step, B1: a
+decider who may be the controller").
+
+B1-0: the record names the decider the text names. Each test reads a real
+card's record (``mtg_utils.testkit``) and states its deciders literally,
+worked from the card's oracle text.
+"""
+
+from __future__ import annotations
+
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._card_ir.crosswalk.reads import tag_of
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+
+def _records(name: str, tag: str) -> list[tm.Terms]:
+    """The instruction records of ``name``'s instructions of phase's ``tag``,
+    in tree order."""
+    out: list[tm.Terms] = []
+    for tree in trees_for(test_card(name)):
+        tt = tm.terms(tree)
+        seen: set[tm.TermsKey] = set()
+        for unit in tree.units:
+            for concept in unit.iter_concepts():
+                key = tt.key_of(concept.node)
+                if (
+                    key is not None
+                    and key not in seen
+                    and tag_of(concept.node) == tag
+                    and tt[key].role == "instruction"
+                ):
+                    seen.add(key)
+                    out.append(tt[key])
+    return out
+
+
+def _whos(name: str, tag: str) -> list[tuple[tuple[str, str, str], ...]]:
+    """Each such record's deciders as (who, how, written)."""
+    return [
+        tuple((d.who, d.how, d.written) for d in rec.decides)
+        for rec in _records(name, tag)
+    ]
+
+
+def test_unless_any_player_pays_is_any_players():
+    """ "Unless any player pays {2}, search your library for a card, put that
+    card into your hand, then shuffle." (Rhystic Tutor) and "Return two
+    target creature cards from your graveyard to your hand unless any player
+    pays {X}." (Soul Strings): one payment by any player stops it (CR
+    118.12a: "[Do something] unless [a player does something else]" means
+    "[A player may do something else]. If [that player doesn't], [do
+    something]"), so the payer is any player, not each player in turn."""
+    assert _whos("Rhystic Tutor", "SearchLibrary") == [
+        (("any_player", "unless", "unless_instruction"),)
+    ]
+    assert _whos("Soul Strings", "ChangeZone") == [
+        (("any_player", "unless", "unless_instruction"),)
+    ]
+    # "For each land, destroy that land unless any player pays 1 life."
+    assert _whos("Cleansing", "Destroy") == [
+        (("any_player", "unless", "unless_instruction"),)
+    ]
