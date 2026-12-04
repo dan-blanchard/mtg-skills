@@ -602,6 +602,27 @@ phase-rs issue.
   most 21.6% to 44.3%; the truth is between none and the bound, by when in a round games end
   and cards leave, which the boards do not hold. `bodies` will meet it too once its count on
   every player's turn lands.
+- **What the review of the table step's B2 (who gains) left** (2026-12-04,
+  `~/mtg/tuner-work/cause-graph/drafts/review-table-b2.md`: merge; card text and rulings
+  from the lookups). (a) THE SAME FAULT REMAINS IN THE MANA FAMILY: Oath of Lieges ("At the
+  beginning of each player's upkeep, that player chooses target player who controls more
+  lands than they do and is their opponent. The first player may search their library for a
+  basic land card, put that card onto the battlefield, then shuffle"; its ruling: "The land
+  card enters under the current player's control") has a land link read as yours on every
+  player's upkeep (2.1217 / 2.3922 / 2.8318 mana on limited / Brawl / Commander) where the
+  card-draw links now read the same Oath shape as each player's own: the mana links' own
+  read of who receives, to fix the same way. (b) Three texts still say `either_player` for
+  the Oaths' decider, which the record now gives as `each_player`: DRAW L25b's and MANA
+  L25's `blocked_by` in `links/legacy.py`, and the `Who` comment in `links/terms.py`. (c)
+  The Oaths' targeting requirement is read as a condition by the mana links (row L7f, CR
+  603.3d: with no legal choice the ability "is simply removed from the stack") and by no
+  card-draw link: Oath of Ghouls at the condition value would read 0.4141 / 0.4248 / 0.4448
+  cards; one reading for both families, with the record fix that lets L7f go. (d) On the
+  enchanted-land mana Auras (Wild Growth and its like) the shared read now answers `each`
+  where the mana links read `either` / chosen; nothing consumes the shared read there. (e)
+  No test pins Shakedown Heavy ("defending player may have you draw a card") staying yours.
+  (f) In a multiplayer game "the defending player" an attacking creature's ability names is
+  the player that creature attacks (CR 802.2a, 508.5), the exact rules beside 506.2a.
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now
