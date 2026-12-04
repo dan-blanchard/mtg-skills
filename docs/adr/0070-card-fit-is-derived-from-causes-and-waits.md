@@ -3778,7 +3778,7 @@ record and its payments are unchanged (the dump byte-identical to main's); the n
 `legacy.random_modes`) are literal, each tested on five cards whose value was written from the
 text first.
 
-**The table** (`legacy.DEATH`, 28 rows; `legacy.USES`, 2; `cards` counts every card the bulk holds
+**The table** (`legacy.DEATH`, 29 rows; `legacy.USES`, 2; `cards` counts every card the bulk holds
 whose links the row changes, 35,454 cards, since the fix round below):
 
 | flag | facts | shape | cards | blocked by | delete with |
@@ -3791,7 +3791,8 @@ whose links the row changes, 35,454 cards, since the fix round below):
 | L4 | conditional, own | a reflexive "when you do" after an instruction that is no choice: holds | 25 | | |
 | L8 | conditional, own | "If X is N or more" on the clause: the X paid (`x_needed`) | 4 | `x_needed` reads it outside the record (Martial Coup) | |
 | L8b | conditional, own | `TargetMatchesFilter` on the clause: a narrowing | 15 | `narrowed` reads it outside the record (Hydroblast) | |
-| L8c | conditional, own | an "instead" with no base form beside it | 15 | | |
+| L8c | conditional, own | an "instead" with no base form beside it (the unit's one instruction) | 1 | the record's "instead" a condition of the one instruction for both forms (Cut Propulsion) | |
+| L8e | conditional, own | an "instead" beside its base form under another verb, read as one with none | 14 | | |
 | L8d | conditional, own | how a spell was paid for, a rider of its first instruction | 1 | | |
 | L13 | conditional, own | a condition that holds whenever the target is a creature | 1 | one condition for every permanent the link names (Mythos of Nethroi) | |
 | L26 | conditional, own | a cost leaf read under its ability's first-clause conditions | 3 | | |
@@ -3915,6 +3916,20 @@ restriction word and "a condition" (yours 0.728 to 0.509); L13, Mythos of Nethro
 target nonland permanent if it's a creature or if {G}{W} was spent to cast this spell.") would
 be conditional on a creature too, which always meets "if it's a creature", 0.790 to 0.553: a
 link holds one condition for every permanent it names.
+
+**L8c was two shapes.** Its reason, an "instead" phase types with no base form beside it that
+stands for the instruction either way, is true of Cut Propulsion alone ("Target creature deals
+damage to itself equal to its power. If that creature has flying, it deals twice that much
+damage to itself instead.": one `DealDamage` under `TargetHasKeywordInstead`, beside only the
+target it names); there deleting the row would make the damage conditional (0.790 to 0.553), so
+L8c is now that one card, blocked by the gap. On the other 14 cards (Consign to Dream, Dark
+Temper, Divine Smite, Expel from Orazca, Golden Demise, Grey Knight Paragon, Kellan's
+Lightblades, Marsh Casualties, Rona's Vortex, Sweep Away, Toxic Stench, Twinstrike, Wildfire
+Howl, Withering Curse; 15 links) the moved link is the "instead" result, whose base form is
+another instruction of the unit under another verb ("Dark Temper deals 2 damage to target
+creature. If you control a black permanent, destroy the creature instead."), which the old
+reading's count of instructions of the same verb missed: row L8e, no blocker, deleted with
+nothing once it is ruled on (the record reads the result conditional).
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

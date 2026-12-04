@@ -775,10 +775,11 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eleven removal rows cannot be deleted without a wrong answer by the
+    """Twelve removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names), in the
-    record (L16b, L16d, L17, L17b, L28, L28b), or a fact kept outside the
+    record (L8c: the "instead" a condition of the one instruction phase types
+    for both forms; L16b, L16d, L17, L17b, L28, L28b), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
@@ -789,6 +790,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L5",
         "L8",
         "L8b",
+        "L8c",
         "L13",
         "L16b",
         "L16d",
@@ -867,6 +869,10 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # creature has flying, it deals twice that much damage to itself
         # instead."
         ("L8c", "Cut Propulsion", "DealDamage", "conditional", False, True),
+        # "Dark Temper deals 2 damage to target creature. If you control a black
+        # permanent, destroy the creature instead.": the "instead" beside its
+        # base form under another verb
+        ("L8e", "Dark Temper", "Destroy", "conditional", False, True),
         # "If the {2}{W}{W} cost was paid, an opponent chooses up to two nonland
         # permanents they control and returns them to their owner's hand.
         # Destroy all nonland permanents."

@@ -110,12 +110,13 @@ all), the resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
 ``random_modes`` (:func:`random_modes`) off the literal views at the key of
 the instruction each is built from (a keyword's at its keyword's record, a
 token's keyword at the instruction that makes the token, a Saga's at its
-rule's); :func:`death_facts` applies :data:`DEATH` (28 rows) on a
+rule's); :func:`death_facts` applies :data:`DEATH` (29 rows) on a
 :class:`DeathRead` as :func:`mana_facts` applies :data:`MANA`. A flag is the
 census's where it filed the shape for removal (L3, L4, L8, L12, L13, L15 to
 L17, L25 to L28, L32, L36, L37, L43, L48; the design's L5), with a letter
-added where one census flag is several shapes (L8b to L8d: the census's L8,
-``deaths._conditional``'s private exemptions, is four; L16b to L16d, L17b),
+added where one census flag is several shapes (L8b to L8e: the census's L8,
+``deaths._conditional``'s private exemptions, is five, L8c and L8e the two
+shapes of its "instead" exemption; L16b to L16d, L17b),
 and a new number where the census filed the shape under another flag (L61,
 L62; L60, a use row; L28b, the census's L28 where the condition is the
 ability's own). A row's ``cards`` counts every card the bulk holds whose links
@@ -2024,21 +2025,52 @@ def _target_checked(d: DeathRead) -> bool:
     )
 
 
-def _single_instead(d: DeathRead) -> bool:
-    """L8c: an "instead" phase types with no base form beside it (one
-    instruction of its kind in the unit: "Target creature deals damage to
-    itself equal to its power. If that creature has flying, it deals twice
-    that much damage to itself instead" — Cut Propulsion), with no other
-    condition on the ability: it stands for the instruction either way."""
+def _single_instead(d: DeathRead) -> object | None:
+    """The clause of an "instead" phase types as the only instruction of its
+    verb in the unit (the old reading's tag count), with no other condition
+    on the ability, else ``None``: L8c and L8e tell its two shapes apart."""
     if d.via != VIA_INSTRUCTION or d.root is None or d.unit is None:
-        return False
+        return None
     cond, clause = _own_wrapper_condition(d)
     tag = tag_of(cond) or ""
-    return (
+    if (
         tag.endswith("Instead")
         and not _outer_condition(d, cond)
         and sum(tag_of(c.node) == tag_of(clause) for c in d.unit.effects) <= 1
+    ):
+        return clause
+    return None
+
+
+def _beside_the_instead(d: DeathRead, clause: object) -> bool:
+    """Whether the unit holds an instruction beside the "instead" clause
+    other than the target it names (phase's ``TargetOnly``): the base form,
+    under another verb."""
+    assert d.unit is not None
+    return any(
+        c.node is not clause and tag_of(c.node) != "TargetOnly" for c in d.unit.effects
     )
+
+
+def _instead_alone(d: DeathRead) -> bool:
+    """L8c: an "instead" phase types with no base form beside it (the unit's
+    one instruction, beside the target it names: "Target creature deals
+    damage to itself equal to its power. If that creature has flying, it
+    deals twice that much damage to itself instead" — Cut Propulsion: one
+    ``DealDamage`` under ``TargetHasKeywordInstead``): it stands for the
+    instruction either way."""
+    clause = _single_instead(d)
+    return clause is not None and not _beside_the_instead(d, clause)
+
+
+def _instead_of_another_verb(d: DeathRead) -> bool:
+    """L8e: an "instead" whose base form is another instruction of the unit,
+    under another verb ("Dark Temper deals 2 damage to target creature. If
+    you control a black permanent, destroy the creature instead": the
+    ``Destroy`` under ``ConditionInstead`` beside the ``DealDamage``), which
+    the old reading's tag count took for an "instead" with no base form."""
+    clause = _single_instead(d)
+    return clause is not None and _beside_the_instead(d, clause)
 
 
 def _cost_rider(d: DeathRead) -> bool:
@@ -2302,11 +2334,28 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L8c",
         ("conditional", "own_condition"),
-        "an 'instead' phase types with no base form beside it (one instruction"
-        " of its kind in the unit) stands for the instruction either way, no"
-        " condition",
-        15,
-        _single_instead,
+        "an 'instead' phase types with no base form beside it (the unit's one"
+        " instruction beside the target it names) stands for the instruction"
+        " either way, no condition",
+        1,
+        _instead_alone,
+        sets={"conditional": False, "own_condition": False},
+        blocked_by="the record holds the 'instead' as a condition of the one"
+        " instruction phase types for both forms: with L8c deleted, Cut"
+        " Propulsion's 'Target creature deals damage to itself equal to its"
+        " power. If that creature has flying, it deals twice that much damage"
+        " to itself instead.' would read as conditional damage, though damage"
+        " is dealt with flying or without",
+    ),
+    Departure(
+        "L8e",
+        ("conditional", "own_condition"),
+        "an 'instead' whose base form is another instruction of the unit, under"
+        " another verb ('deals 2 damage to target creature. If you control a"
+        " black permanent, destroy the creature instead'), read as one with no"
+        " base form (the old tag count): no condition",
+        14,
+        _instead_of_another_verb,
         sets={"conditional": False, "own_condition": False},
     ),
     Departure(

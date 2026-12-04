@@ -651,7 +651,7 @@ phase-rs issue.
   the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
   the owner of a land the record also holds as a payment, so the table step prices that land by
   one of them only. Slice 4 is built: removal reads it (ADR-0070, "the record, slice 4"), every
-  link fact, number, label, row answer, need page and lane unchanged, its 28 departures the rows
+  link fact, number, label, row answer, need page and lane unchanged, its 29 departures the rows
   of `legacy.DEATH` and the shared use facts' 2 the rows of `legacy.USES` (proofs
   `~/mtg/tuner-work/cause-graph/impact/terms-4/` and, over every card the bulk holds,
   `terms-4-fix1/`). Gaps that block deleting a removal row:
@@ -664,7 +664,9 @@ phase-rs issue.
   unplaced (The Toymaker's Trap, L28); an ability's own condition the record cannot place kept
   on the ability's record only, carried to none of its instructions (Outfitted Jouster's
   replacement "while it's equipped", L28b); no payment for a cost leaf phase could not parse
-  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); and three
+  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); the record's
+  "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
+  L8c); and three
   rows whose text a fact outside the record also reads, so one owner must be settled first: an
   activation restriction (the whitelist's restriction word and `attacked`: Ancient Hellkite,
   Greater Gargadon, L3), "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
