@@ -724,7 +724,8 @@ phase-rs issue.
   with the count-once ceiling. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
-  A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional`); MANA L59
+  A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional` on main
+  074c60d5, 96 on 0e718855, where Demolition Field's second search sits under L57); MANA L59
   went and came back (`mana_impact.chooses` reads Fire Lord Ozai's `optional`, which the worth
   amendment's test pins as the controller's choice; the record reads a creature cost, no option:
   the owner's to settle with C10).
@@ -745,7 +746,33 @@ phase-rs issue.
   controller's own: blocked by that record error, which B1 fixes with the five "target
   opponent may draw" cards DRAW L25c holds by the opposite error (Kuroki, Thief of Talents;
   Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru Taru: `chosen_player` where the
-  text names an opponent). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  text names an opponent).
+  Three facts phase A's deletions left reading against the text, by the review of phase A
+  (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
+  `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none
+  read by a number today (`own_condition` is read only by `cast_turn`'s kicker read, and none
+  of these cards has kicker; no number moved on any card when the rows went):
+  (a) Tunnel of Love ("Visit — Choose an opponent. They choose a creature they control, then
+  you choose a creature you control. You may exile the chosen creatures. If you do, return them
+  to the battlefield under their owners' control at the beginning of the next end step.
+  Otherwise, the chosen creatures fight each other."): since DEATH L36 went (A1) its fight
+  reads `own_condition` False, though the option it is the "otherwise" of is the controller's
+  ("You may exile"; the record's `After` is `otherwise_of`, decider `you`):
+  `terms.own_condition` counts only an "if you do" / "when you do" as the controller's own.
+  (b) Snowfall ("Whenever an Island is tapped for mana, its controller may add an additional
+  {U}. If that Island is snow, its controller may add an additional {U}{U} instead."): since
+  MANA L58b went (A2) its mana reads `optional` False and `opponent_pays` False, nobody's
+  option, where on the controller's own Islands it is the controller's (the record's decider
+  `each_player`, which MANA L25 drops for `opponent_pays`).
+  (c) DRAW L53's three cards, since it went (A1): Curse of Chaos ("Whenever a player attacks
+  enchanted player with one or more creatures, that attacking player may discard a card. If
+  the player does, they draw a card."; its ruling: "Each of the Curses can be attached to any
+  player, including the player who cast the Curse."), Gix, Yawgmoth Praetor ("Whenever a
+  creature deals combat damage to one of your opponents, its controller may pay 1 life. If they
+  do, they draw a card.") and Unifying Theory ("Whenever a player casts a spell, that player
+  may pay {2}. If the player does, they draw a card.") read `own_condition` False on the draw
+  after an `each_player` option, which is the controller's own when the attacking, damaging
+  or casting player is the controller. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording put right in `links/legacy.py` in phase A's wording commit:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on

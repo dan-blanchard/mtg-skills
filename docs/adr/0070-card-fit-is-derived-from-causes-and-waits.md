@@ -5076,7 +5076,10 @@ cards exiled with this enchantment as long as you attacked this turn.", own), Lo
 Butcher (L54; its mode "You may sacrifice another creature. If you do, scry 2, then draw a
 card.", own, on the scry and the draw), Fraying Line and Tunnel of Love (L36; Fraying Line's
 "At the beginning of each player's upkeep, that player may pay {2}. ... Otherwise, exile this
-artifact and each creature without a rope counter on it", no own condition); and on Devastating
+artifact and each creature without a rope counter on it", no own condition, the record reading
+no "otherwise" arm as an own condition; on Tunnel of Love, "You may exile the chosen creatures.
+... Otherwise, the chosen creatures fight each other.", the option is the controller's own,
+which `own_condition` False does not say: the fix round's backlog entry); and on Devastating
 Mastery (L8d; "You may pay {2}{W}{W} rather than pay this spell's mana cost. If the {2}{W}{W}
 cost was paid, an opponent chooses up to two nonland permanents they control and returns them
 to their owner's hand.") the return is now conditional, and the controller's own, as the plan's
@@ -5085,27 +5088,32 @@ that card (the destroy-all of the same ability is the larger). No number moved o
 no count-once word, label, wait, lane or commander need page moved. The tables hold DRAW 25
 rows, MANA 29, DEATH 28, USES 2; every remaining row's recount equals its stated cards.
 
-### A2: an option is no condition (rows deleted: DRAW L10b, L10d; MANA L55, L57, L58, L58b, L59)
+### A2: an option is no condition (rows deleted: DRAW L10b, L10d; MANA L55, L57, L58, L58b; L59 deleted and put back, below)
 
 **The ruling** (the same amendment): "A choice the controller makes ("you may") is NOT a
 condition: an optional effect reads as unconditional." Each row set the link's `optional`
 against the record's reading of the option the text writes; none is deleted with another row
 (none names a `delete_with`, and no row names one of them).
 
-**What moved** (`factdiff-A2.txt`), exactly the plan's 98 cards, in `optional` alone: false to
+**What moved** (`factdiff-A2.txt`), exactly the plan's 98 cards as the slice was built (with
+L59 put back, 95 on main 074c60d5, and 96 on main 0e718855, where Demolition Field's second
+search, a link main added, sits under L57: the fix round's `table-a-fix1/out/fix0-a2count.txt`),
+in `optional` alone: false to
 true on 37 cascade cards (L10b: "You may cast it without paying its mana cost", the keyword's
 own record; CR 702.85a: "You may cast that card without paying its mana cost if the resulting
 spell's mana value is less than this spell's mana value") and 18 dredge or "you may ...
 instead" replacements (L10d: Life from the Loam's "Dredge 3 (If you would draw a card, you may
-mill three cards instead. ...)"; CR 702.52a: "if you would draw a card, you may instead mill N
-cards and return this card from your graveyard to your hand"), on 2 options inside a mode or a
-die's row (L55: Scaretiller's "choose one — • You may put a land card from your hand onto the
+mill three cards instead. ...)"; CR 702.52a: "“Dredge N” means “As long as you have at least N
+cards in your library, if you would draw a card, you may instead mill N cards and return this
+card from your graveyard to your hand.”"), on 2 options inside a mode or a die's row (L55: Scaretiller's "choose one — • You may put a land card from your hand onto the
 battlefield tapped.") and on 33 spells', activated and delayed abilities' "you may" (L57:
 Aminatou's Augury's "You may put a land card from among them onto the battlefield."); true to
 false on the 3 links an option earlier on the trigger's chain does not reach (L58: Vaan, Street
 Thief's "You may cast it. If you don't, create a Treasure token.", the Treasure no option of
-its own), the 2 whose option is another player's (L58b: Smothering Tithe's "that player may pay
-{2}. If the player doesn't, you create a Treasure token.") and the 3 whose creature given up is
+its own), the 2 whose option is another player's or each player's (L58b: Smothering Tithe's
+"that player may pay {2}. If the player doesn't, you create a Treasure token.", an opponent's;
+Snowfall's "its controller may add an additional {U}", each player's, the controller's own on
+their own Islands, which now reads as nobody's option: the backlog) and the 3 whose creature given up is
 a cost the record prices (L59: Fire Lord Ozai's "you may sacrifice another creature. If you
 do, add an amount of {R} equal to the sacrificed creature's power"; the owner's ruling "an
 optional creature cost is a cost"). No number, count-once word, leave or death link, label,
@@ -5197,9 +5205,10 @@ own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete
   Tombs of Aku's "If that player doesn't, they lose 5 life and you sacrifice this enchantment."
   (1, blocked as L25c; it also holds on Mind Whip, whose "that player" is the enchanted
   creature's controller, without moving it).
-- **DEATH L4** (25): **L4**, a "when you do" after a mandatory instruction (23: Brokers
-  Hideout's "When this land enters, sacrifice it. When you do, search your library", Back for
-  More); **L4x**, after an optional action of the controller's that gives something up, which
+- **DEATH L4** (25): **L4**, a "when you do" after a mandatory instruction (23: Caldera
+  Breaker's "When Caldera Breaker enters, exile all Mountain cards from your library. When you
+  do, Caldera Breaker deals that much damage to target creature or planeswalker an opponent
+  controls.", Back for More); **L4x**, after an optional action of the controller's that gives something up, which
   `reads.reflexive_holds` takes as no choice (2: Ambergris, Agent of Tyranny's "you may discard
   your hand and draw two cards. When you do, target creature an opponent controls gets -X/-X";
   Gilded Ambusher's "you may sacrifice another nonland permanent. When you do"). The plan's C5
@@ -5263,6 +5272,12 @@ row's recount equals its stated cards (`out/scan-ff0ceabd.txt`).
   blocked). Breaking Point's L43 says why any player's option is another player's decision;
   DRAW L25c names its five "target opponent may draw" cards as a record error. Every row keeps
   one shape; the `delete_with` rows are unchanged (`out/scan-wip2.txt`). No fact moves.
+
+- **The docs say what is true**: DEATH L4's example is Caldera Breaker, a card of the row
+  (Brokers Hideout is MANA L4's); A2's heading keeps L59 and its count is given as measured now;
+  CR 702.52a is quoted whole; A1 and A2 name the two facts the review found reading against the
+  text, Tunnel of Love's `own_condition` and Snowfall's `optional`, and the backlog holds them
+  with DRAW L53's three cards (`out/probe-fix4-head.txt`; no number reads those facts there).
 
 ## Consequences
 
