@@ -743,10 +743,11 @@ phase-rs issue.
   by who can be the controller (`target_controller` in `legacy.MAY_BE_YOU`), DEATH L25 holds
   Chain of Vapor alone ("Then that permanent's controller may sacrifice a land of their
   choice."), whose decider the record names `another` where the returned permanent may be the
-  controller's own: blocked by that record error, which B1 fixes with the five "target
-  opponent may draw" cards DRAW L25c holds by the opposite error (Kuroki, Thief of Talents;
+  controller's own: blocked by that record error, which B1 fixes. The five "target opponent
+  may draw" cards DRAW L25c held by the opposite error (Kuroki, Thief of Talents;
   Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru Taru: `chosen_player` where the
-  text names an opponent).
+  text names an opponent) are DRAW L25's since the table step's B1-0 b names the target
+  opponent.
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none

@@ -1641,6 +1641,32 @@ def _offer_slot(effect: object, wrapper: object = None) -> object:
     return None
 
 
+def _declared(named: object, effect: object, root: object) -> object:
+    """The player slot a named player's "may" (``optional_player``) is read
+    at. phase's ``DeclaredPlayer{group}`` is the player a clause of the
+    ability declares (``declares_chosen_group``): the target of that clause
+    ("Target opponent discards a card. Then they may discard an additional
+    card" — Undercity Plunder: the first discard's target opponent; "Choose
+    target player. They may discard up to X cards" — Mishra's Command: a
+    target player), else the clause's own player slot ("Target opponent may
+    draw a card": the draw's ``target``, a target opponent — Phelddagrif,
+    Kuroki, Thief of Talents), so the record names the player the text
+    names. Any other named player is read as written."""
+    if tag_of(named) != "DeclaredPlayer":
+        return named
+    group = getattr(named, "group", None)
+    for clause in r.iter_typed_nodes(root):
+        if (
+            group is not None
+            and getattr(clause, "declares_chosen_group", None) == group
+        ):
+            declared = getattr(getattr(clause, "effect", None), "target", None)
+            if isinstance(declared, TypedMirrorNode):
+                return declared
+    own = getattr(effect, "target", None)
+    return own if isinstance(own, TypedMirrorNode) else named
+
+
 #: The sacrificed filter's controllers that are a player the clause itself
 #: targets, chosen by the ability's controller as it is cast or put on the
 #: stack (CR 601.2c, 603.3d): "you may have target opponent sacrifice a
@@ -2487,7 +2513,12 @@ class _Builder:
             return _dec(who, "may", "taken", "offered")
         named = getattr(wrapper, "optional_player", MISSING)
         if r.present(named):
-            return _dec(self._who(ctx, effect, named), "may", "taken", "named_player")
+            return _dec(
+                self._who(ctx, effect, _declared(named, effect, ctx.root)),
+                "may",
+                "taken",
+                "named_player",
+            )
         return _dec(
             self._offered(ctx, effect, wrapper),
             "may",

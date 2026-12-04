@@ -62,3 +62,19 @@ def test_unless_any_player_pays_is_any_players():
     assert _whos("Cleansing", "Destroy") == [
         (("any_player", "unless", "unless_instruction"),)
     ]
+
+
+def test_target_opponent_may_is_another_players():
+    """ "Target opponent may draw a card." (Phelddagrif's third ability) and
+    "At the beginning of your end step, target opponent may draw four cards."
+    (Kuroki, Thief of Talents): the player who may is the target opponent,
+    another player, where phase names the "may" by the player the clause
+    declares (``DeclaredPlayer``). "Choose target player. They may discard up
+    to X cards." (Mishra's Command) stays a player the controller picks."""
+    assert _whos("Phelddagrif", "Draw") == [(("another", "may", "named_player"),)]
+    assert _whos("Kuroki, Thief of Talents", "Draw") == [
+        (("another", "may", "named_player"),)
+    ]
+    assert ("chosen_player", "may", "named_player") in {
+        d for rec in _whos("Mishra's Command", "Discard") for d in rec
+    }

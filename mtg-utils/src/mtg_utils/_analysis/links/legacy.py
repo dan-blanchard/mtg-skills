@@ -797,9 +797,11 @@ DRAW: tuple[Departure, ...] = (
         "another player's 'may' written on the instruction's own clause (its"
         " own or a named player's, such as a target opponent's, each opponent's or"
         " each other player's, the defending player's; 'defending player may"
-        " have you draw a card' — Shakedown Heavy) is the controller's 'you"
-        " may' (the clause's optional flag), no other player's decision",
-        15,
+        " have you draw a card' — Shakedown Heavy; 'Target opponent may draw a"
+        " card.' — Phelddagrif, since the table step's B1-0 b names that"
+        " target opponent) is the controller's 'you may' (the clause's"
+        " optional flag), no other player's decision",
+        20,
         lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
         reads=_wrapper_may_yours(_wrapper_may_another),
     ),
@@ -811,13 +813,8 @@ DRAW: tuple[Departure, ...] = (
         " controller picks, the controller of an object the ability names:"
         " 'Its controller may draw up to two cards' — Arcane Denial, whose"
         " countered spell may be the controller's own) is the controller's"
-        " 'you may', no other player's decision. Five cards are here by a"
-        " record error, not their text: Kuroki, Thief of Talents; Phelddagrif;"
-        " Questing Phelddagrif; Soldevi Heretic and Tataru Taru write 'target"
-        " opponent may draw', which the record names chosen_player, a player"
-        " the controller picks, where the text names an opponent (the next"
-        " slice, B1, fixes the record)",
-        24,
+        " 'you may', no other player's decision",
+        19,
         lambda d: any(map(_wrapper_may_maybe_you, d.site.record.decides)),
         reads=_wrapper_may_yours(_wrapper_may_maybe_you),
         blocked_by="the record's decider who may be the controller is never"
