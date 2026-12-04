@@ -605,6 +605,27 @@ phase-rs issue.
   most 21.6% to 44.3%; the truth is between none and the bound, by when in a round games end
   and cards leave, which the boards do not hold. `bodies` will meet it too once its count on
   every player's turn lands.
+- **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
+  The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
+  ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now
+  answered: ADR-0070's amendment "four more rulings for the table step"); its slices: A1 to
+  A5 move no number, B1 to B9 are the record, key and number fixes that unblock rows, C1 to
+  C13 the ruled deletions from the smallest effect, then the token links reading the record
+  with the count-once ceiling. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  (merge): wording to put right in `links/legacy.py` with the first slice that edits it:
+  L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
+  player may sacrifice a creature of their choice") as another player's decision, which on
+  the controller's own upkeep is theirs; L17c's reason states main's reading without saying
+  it is main's; L28b and its ADR sentence call Outfitted Jouster's ability "a replacement's"
+  where it is a prevention effect (CR 615.1a: "Effects that use the word 'prevent' are
+  prevention effects"). The loose-link gate is narrower than the docs first said: the
+  signals-index rebuild builds leave links only, so a loose card-draw, mana or body link
+  would show in `test_no_link_of_the_snapshot_is_loose` alone. Older, for the reads outside
+  the record: Boneyard Parley ("Exile up to five target creature cards from graveyards. An
+  opponent separates those cards into two piles ...") carries a "your creature leaves the
+  battlefield" link its text does not support (0.788 on Commander), and its piles are cards
+  from graveyards, not creatures on the battlefield; Tahngarth's Rage and Homarid have
+  Outfitted Jouster's record gap (both readings call their -X/-X unconditional).
 - **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
   its reason, and the terms of an instruction"; facts in
   `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
