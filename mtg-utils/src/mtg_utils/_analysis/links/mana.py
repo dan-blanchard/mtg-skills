@@ -2174,7 +2174,7 @@ def _chain(unit: AbilityUnit) -> list[TypedMirrorNode]:
     return out
 
 
-def chain_to_mana(unit: AbilityUnit) -> tuple[TypedMirrorNode, ...]:
+def _chain_to_mana(unit: AbilityUnit) -> tuple[TypedMirrorNode, ...]:
     """The wrappers of a unit's clause chain (:func:`_chain`) up to and
     including the first whose instruction is one of the mana family's
     (:data:`_MANA_INSTRUCTIONS`): what the mana family's chain walk reads."""
@@ -2232,7 +2232,11 @@ def _waits_on(later: object, wrapper: object) -> bool:
     )
 
 
-def _chain_gate(unit: AbilityUnit, paid: frozenset[int] = frozenset()) -> str:
+def _chain_gate(
+    chain: tuple[TypedMirrorNode, ...],
+    unit: AbilityUnit,
+    paid: frozenset[int] = frozenset(),
+) -> str:
     """How the unit's mana instructions are gated by a condition on a wrapper
     at or above them (a condition gates the instructions nested under it, as
     phase chains them): ``""`` none; ``holds`` only reflexive "when you do"s
@@ -2245,7 +2249,7 @@ def _chain_gate(unit: AbilityUnit, paid: frozenset[int] = frozenset()) -> str:
     repeating trigger resolves) is a cost, no condition."""
     kinds: set[str] = set()
     previous: object = None
-    for wrapper in chain_to_mana(unit):
+    for wrapper in chain:
         kind = "" if id(wrapper) in paid else _condition_kind(wrapper, previous)
         if kind:
             kinds.add(kind)
@@ -2588,23 +2592,22 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             claimed.update(id(n) for n in produced if repr(n) in read)
         read.update(repr(n) for n in produced)
         own = _unit_way(tree, unit).delivery
-        gate = _chain_gate(unit, counted_read(tree)["paid_clauses"])
-        chain = chain_to_mana(unit)
+        chain = _chain_to_mana(unit)
+        gate = _chain_gate(chain, unit, counted_read(tree)["paid_clauses"])
         facts = _unit_facts(tree, unit, gate)
         # the wait is the ability's own, whatever of its facts the link takes
         sick = bool(facts.pop("sick", False))
         skip = str(facts.pop("skip_wait", ""))
         # the creatures an activation cost sacrifices (a use fact), beside
         # those the record says it gives up as it resolves
-        paid = int(facts.pop("sacrifices", 0))  # type: ignore[call-overload]
+        paid = cast("int", facts.pop("sacrifices", 0))
         for built in _unit_links(tree, unit, claimed):
             link = built.link
             mine = link.delivery == own
             derived = _record_facts(tree, unit, built, own=mine, gate=gate, chain=chain)
             if mine:
                 derived["sacrifices"] += paid
-                if not link.unpriced:
-                    link = replace(link, **facts)  # type: ignore[arg-type]
+                link = replace(link, **facts)  # type: ignore[arg-type]
             links.append(
                 replace(
                     link,
@@ -2665,34 +2668,42 @@ def _record_facts(
     mana number have no reader outside it), so a new phase shape that hit it
     would stop a tool or a test, never a tune."""
     found = terms.site(tree, built.node) if built.node is not None else None
-    if found is None:
-        msg = f"{tree.name}: a mana link ({built.link.verb}) with no terms record"
-        raise LookupError(msg)
     return legacy.mana_facts(
         legacy.ManaRead(
-            found,
-            unit,
-            built.root,
-            built.node,
-            built.link,
-            own,
-            built.ability,
-            built.granting,
-            gate,
-            chain,
+            site=_required(tree, found, built.link),
+            unit=unit,
+            root=built.root,
+            node=built.node,
+            link=built.link,
+            own=own,
+            ability=built.ability,
+            granting=built.granting,
+            gate=gate,
+            chain=chain,
         )
     )
+
+
+def _required(
+    tree: ConceptTree, found: terms.Site | None, link: ManaLink
+) -> terms.Site:
+    """The record a link is read at, or the raise of :func:`_record_facts`."""
+    if found is None:
+        msg = f"{tree.name}: a mana link ({link.verb}) with no terms record"
+        raise LookupError(msg)
+    return found
 
 
 def _keyword_facts(tree: ConceptTree, link: ManaLink) -> dict[str, Any]:
     """A keyword's own link's facts (firebending's), at its keyword's record
     (``terms.KEYWORD_TERMS``); raises where there is none, as
     :func:`_record_facts`."""
-    found = terms.keyword_site(tree, link.verb)
-    if found is None:
-        msg = f"{tree.name}: a mana link ({link.verb}) with no terms record"
-        raise LookupError(msg)
-    return legacy.mana_facts(legacy.ManaRead(found, None, None, None, link, own=False))
+    found = _required(tree, terms.keyword_site(tree, link.verb), link)
+    return legacy.mana_facts(
+        legacy.ManaRead(
+            site=found, unit=None, root=None, node=None, link=link, own=False
+        )
+    )
 
 
 def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:

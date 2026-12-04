@@ -68,11 +68,11 @@ once and a table step that prices a land by supply reads one of the two,
 never both; and the facts the record does not hold, read in ``mana`` as
 before: who receives (``whose`` other than yours on 130 links, 31 of them a
 token's; ``chosen`` on 42), how much (``amount`` ``None`` on 279: counted,
-open or not parsed; ``counts`` on 40), what the mana pays for (``restricted``, 200), how long it
-lasts (``lasts`` past a step, 50), when it starts and stops (``delay`` 1,
-``temporary`` 4), what a use asks (``mana_in`` on 575, ``spends`` on 87) and
-the count-once words of its cost, delivery and amount
-(``deaths.ability_blockers``, ``deaths.delivery_blockers``,
+open or not parsed; ``counts`` on 40), what the mana pays for
+(``restricted``, 200), how long it lasts (``lasts`` past a step, 50), when
+it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
+(``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
+delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
 ``mana._link_words``). The chain walk whose answers L4 and L7 to L7c read
 (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it.
 
@@ -251,7 +251,7 @@ CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
 RING_BEARER: frozenset[str] = tm.MODE_AS_ENTERED - CHOSEN_LABEL
 
 
-def _entered_modes(d: DrawRead, tags: frozenset[str]) -> list[object]:
+def _entered_modes(d: DrawRead | ManaRead, tags: frozenset[str]) -> list[object]:
     """The modes chosen as the permanent entered (of ``tags``) that gate the
     instruction as the shared reads find them (``reads.gating_reads``), on a
     record that holds such a choice."""
@@ -275,12 +275,12 @@ def _entered_modes(d: DrawRead, tags: frozenset[str]) -> list[object]:
 
 def _mode_condition(
     tags: frozenset[str],
-) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+) -> Callable[[tm.Terms, DrawRead | ManaRead], tm.Terms]:
     """The modes of ``tags`` read as conditions where they gate the
     instruction: the controller's own for a chosen label, the game's for a
     Ring-bearer chosen (``reads.condition_owned``)."""
 
-    def read(rec: tm.Terms, d: DrawRead) -> tm.Terms:
+    def read(rec: tm.Terms, d: DrawRead | ManaRead) -> tm.Terms:
         return _with(
             rec,
             *(
@@ -318,7 +318,7 @@ def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None) if _otherwise_after(rec) else rec
 
 
-def _granting(d: DrawRead) -> bool:
+def _granting(d: DrawRead | ManaRead) -> bool:
     return any(c.placed == "granting" for c in d.site.record.conditions)
 
 
@@ -376,7 +376,7 @@ def _never_as_open(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-def _event_condition(d: DrawRead) -> object:
+def _event_condition(d: DrawRead | ManaRead) -> object:
     """The condition of the trigger the walk started from, where it is the
     trigger's event (:func:`terms.trigger_event`), else ``MISSING``."""
     root = d.root
@@ -386,7 +386,7 @@ def _event_condition(d: DrawRead) -> object:
     return cond if present(cond) and tm.trigger_event(cond) else MISSING
 
 
-def _event_as_intervening(rec: tm.Terms, d: DrawRead) -> tm.Terms:
+def _event_as_intervening(rec: tm.Terms, d: DrawRead | ManaRead) -> tm.Terms:
     cond = _event_condition(d)
     whose = "yours" if condition_owned(d.root, d.node, cond) else "game"
     return _with(
@@ -454,10 +454,10 @@ def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 
 def _dropping(
     test: Callable[[tm.Decider], bool],
-) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+) -> Callable[[tm.Terms, DrawRead | ManaRead], tm.Terms]:
     """The record with no decider ``test`` names: card draw read none."""
 
-    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    def read(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
         return dataclasses.replace(
             rec, decides=tuple(x for x in rec.decides if not test(x))
         )
@@ -485,7 +485,7 @@ _your_keyword_may = _your_may("keyword")
 _your_replacement_may = _your_may("replacement")
 
 
-def _trigger_may(d: DrawRead) -> bool:
+def _trigger_may(d: DrawRead | ManaRead) -> bool:
     return (
         d.unit is not None
         and d.unit.origin == "trigger"
@@ -507,7 +507,7 @@ def _trigger_may_whose(d: DrawRead) -> str:
     )
 
 
-def _trigger_may_here(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+def _trigger_may_here(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
     may = tm.Decider("you", "may", "taken", carried=False, written="trigger")
     return dataclasses.replace(rec, decides=(*rec.decides, may))
 
@@ -956,7 +956,7 @@ def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, .
     return tm.outcomes(_read_for("branch", rows, d))
 
 
-def _read_for(fact: str, rows: list[Departure], d: DrawRead) -> tm.Site:
+def _read_for(fact: str, rows: list[Departure], d: DrawRead | ManaRead) -> tm.Site:
     """The link's site with its record as ``rows`` (each holding on the link)
     that name ``fact`` rewrite it, in table order."""
     rec = d.site.record
@@ -990,7 +990,7 @@ class ManaRead:
     with a condition of its own hands it out, and the mana family's walk of
     the unit's clause chain (``gate``: ``mana._chain_gate``, which ``mana``
     keeps for ``ManaLink.delay``; ``chain``: the wrappers it reads,
-    ``mana.chain_to_mana``)."""
+    ``mana._chain_to_mana``)."""
 
     site: tm.Site
     unit: AbilityUnit | None
@@ -1105,18 +1105,17 @@ def _chain_option(d: ManaRead, *, yours: bool) -> bool:
         effect = getattr(w, "effect", None)
         if effect is None or not _controllers_option(root, effect):
             continue
-        key = d.site.terms.key_of(effect)
-        rec = d.site.terms.get(key) if key is not None else None
-        if (rec is not None and any(map(tm.your_option, rec.decides))) is yours:
+        found = tm.site(d.site.tree, effect)
+        mine = found is not None and any(map(tm.your_option, found.record.decides))
+        if mine is yours:
             return True
     return False
 
 
 def _trigger_may_offered(d: ManaRead) -> bool:
-    """The trigger's own "may" (its root's ``optional``), offered to no other
+    """The trigger's own "may" (:func:`_trigger_may`), offered to no other
     player (``reads.offered_to_controller``)."""
-    root = d.unit.node if d.unit is not None else None
-    return getattr(root, "optional", False) is True and offered_to_controller(root)
+    return _trigger_may(d) and d.unit is not None and offered_to_controller(d.unit.node)
 
 
 def _given_once(d: ManaRead) -> bool:
@@ -1136,7 +1135,8 @@ def _given_once(d: ManaRead) -> bool:
 
 def _given_count(d: ManaRead) -> int:
     """The creatures the option an "if you do" waits on gives up: its
-    payment's count, one where the record holds none."""
+    payment's count, one where the record holds none (the count
+    :func:`terms.creatures_given` reads for a repeating trigger)."""
     a = d.site.record.after
     op = d.site.terms.payments.get(a.on) if a is not None and a.on else None
     return (op.count or 1) if op is not None else 1

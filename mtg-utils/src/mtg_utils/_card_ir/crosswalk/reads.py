@@ -7685,10 +7685,11 @@ def creatures_given_up(
     resolves (CR 118.12: "The action [do something] is a cost, paid when the
     spell or ability resolves"). The one walk for a creature of yours given
     up for what follows: the links' repeating triggers
-    (:func:`paid_on_resolution`) and the mana family's every ability unit
-    (``mana._creatures_given``). ``None`` for any other option: a sacrifice
-    that names a type or quality, an "artifact or creature", a payment of
-    mana, a discard, life, or one another player performs.
+    (:func:`paid_on_resolution`) and the mana family's ``_creatures_given``
+    before the terms record (now ``links.legacy``'s L29, off the record).
+    ``None`` for any other option: a sacrifice that names a type or quality,
+    an "artifact or creature", a payment of mana, a discard, life, or one
+    another player performs.
 
     The creatures counted: a fixed count, else one; ``up_to`` reads an "up to
     N" as N (the mana family's answer) where the links read it as one (none
