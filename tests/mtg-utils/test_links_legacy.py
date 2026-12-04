@@ -622,11 +622,13 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_mana_rows_each_row_is_deleted_with():
-    """Two mana rows must be deleted with others: each undoes a row it
-    names on some card."""
+    """Three mana rows must be deleted with others: each undoes a row it
+    names on some card, or (L7h) another row's fact reads the one it
+    turns."""
     assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
         "L45": ("L10",),
         "L56": ("L27",),
+        "L7h": ("L7b",),
     }
     assert legacy.deleted_with("L45", legacy.MANA) == {"L45", "L10"}
     assert legacy.deleted_with("L10", legacy.MANA) == {"L10"}
@@ -642,6 +644,10 @@ def test_the_mana_rows_each_row_is_deleted_with():
         # "LEVEL 1-4 … {T}: Add {G}{G}.": L56 sets back the level's condition
         # L27 drops
         ("L56", "Joraga Treespeaker", "Mana", "conditional"),
+        # "For each opponent who does, you create a Treasure token.": with L7h
+        # alone deleted, L7b's condition on a link no other player decides
+        # takes the count-once word "a condition"
+        ("L7h", "Tempting Contract", "Treasure", "unpriced: a condition"),
     ],
 )
 def test_a_mana_row_deleted_with_the_rows_it_names(flag, name, verb, fact):

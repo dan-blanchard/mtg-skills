@@ -1530,6 +1530,12 @@ MANA: tuple[Departure, ...] = (
         " choices count: with L7h deleted, Tempting Contract's 'For each"
         " opponent who does, you create a Treasure token.' would be no other"
         " player's decision",
+        # L7b's condition is read with it: mana._link_words adds "a condition"
+        # to a conditional link no other player decides, so with L7h deleted
+        # alone Tempting Contract's Treasure takes a count-once word neither
+        # reading gives it (both rows: none, conditional; no row: none,
+        # unconditional)
+        delete_with=("L7b",),
     ),
     Departure(
         "L4",

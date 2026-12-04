@@ -3686,7 +3686,10 @@ row's removal alone moves exactly its stated cards (`impact/terms-3/shadow.py`; 
 fix round 1, `impact/terms-3-fix1/`). The pair scan (`impact/terms-3/pairscan.py`) finds two rows that
 undo another: L45 undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride, L56 undoes L27
 on four cards (Alchemist's Talent, Joraga Treespeaker, Sorcerer Class, The World Tree); each
-names it in `delete_with`, and deleted with it no row gives a fact neither reading has. No row
+names it in `delete_with`, and deleted with it no row gives a fact neither reading has. After
+fix round 1 split L7b, the scan (`impact/terms-3-fix1/proof/pairscan-*.json`) finds a third:
+L7h deleted alone leaves L7b's condition on Tempting Contract's Treasure with no other player
+deciding it, so `_link_words` adds "a condition", which neither reading has; L7h names L7b. No row
 of one table turns a link of the other family, so no pair across `DRAW` and `MANA` does.
 
 **What was deleted.** From `mana.py` (2,782 to 2,764 lines; 245 removed, 227 added, the most
