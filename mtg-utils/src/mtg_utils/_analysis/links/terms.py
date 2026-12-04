@@ -3463,9 +3463,11 @@ def resolved(record: Terms, share: Share | None) -> Terms:
 
 def _follows_share(d: Decider) -> bool:
     """Whether a decider reads as the share's player (:func:`resolved`): one
-    who may be the controller and is the instruction's own player (``aligned``
-    is set only on a decider of :data:`MAY_BE_YOU`)."""
-    return d.aligned is True
+    who may be the controller (:data:`MAY_BE_YOU`) and is the instruction's
+    own player. Both are asked: a row of ``links.legacy`` that reads such a
+    decider as the controller's (``who`` ``you``) keeps its ``aligned``, and
+    a standing row still turns what it turned on every share."""
+    return d.aligned is True and d.who in MAY_BE_YOU
 
 
 def _at(s: Site, share: Share | None) -> Site:

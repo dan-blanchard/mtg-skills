@@ -262,3 +262,23 @@ def test_the_removal_number_reads_its_sides_build_when_asked():
     assert labels.removes_for_a_row(card, board, by_side=True) == (
         labels.removes_for_a_row(card, board)
     )
+
+
+def test_a_row_still_turns_what_it_turned_on_every_share():
+    """The share is read after the rows' rewrites (``legacy._read_for``): a
+    decider a row reads as the controller's own "you may" (DRAW L25c on
+    "Each player may search their library for up to X creature cards" — Weird
+    Harvest) stays the controller's on another player's share too."""
+    import dataclasses
+
+    from mtg_utils._analysis.links import legacy
+
+    s = _site("Weird Harvest", "SearchLibrary")
+    (row,) = [dep for dep in legacy.DRAW if dep.flag == "L25c"]
+    assert row.reads is not None
+    turned = row.reads(s.record, None)
+    assert [(d.who, d.aligned) for d in turned.decides] == [("you", True)]
+    site = dataclasses.replace(s, record=turned)
+    for share in (None, "you", "another"):
+        assert tm.optional(site, share=share), share
+        assert not tm.decided(site, share=share), share
