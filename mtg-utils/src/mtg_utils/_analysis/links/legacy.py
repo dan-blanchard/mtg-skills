@@ -795,7 +795,7 @@ DRAW: tuple[Departure, ...] = (
         "L25",
         ("opponent_decides", "optional"),
         "another player's 'may' written on the instruction's own clause (its"
-        " own or a named player's: a target opponent's, each opponent's or"
+        " own or a named player's, such as a target opponent's, each opponent's or"
         " each other player's, the defending player's; 'defending player may"
         " have you draw a card' — Shakedown Heavy) is the controller's 'you"
         " may' (the clause's optional flag), no other player's decision",
@@ -840,8 +840,8 @@ DRAW: tuple[Departure, ...] = (
         " cards' — Snort; 'Each player may exile their hand and draw …' —"
         " Wheel of Potential; each_player on Oath of Scholars) is never"
         " resolved against the link's own player: the link names the"
-        " controller's own draw (whose 'yours', or 'each' on Oath of"
-        " Scholars), so with L25b deleted the"
+        " controller's own draw (whose 'yours' or 'each'), so with L25b"
+        " deleted the"
         " views give opponent_decides True and optional False for the"
         " controller's own discard-and-draw",
     ),
