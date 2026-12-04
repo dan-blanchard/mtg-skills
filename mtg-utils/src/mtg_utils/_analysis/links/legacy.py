@@ -1920,7 +1920,9 @@ def _ability_condition_unplaced(d: DeathRead) -> bool:
     """L28b: the condition of the ability itself (the root's own: a
     replacement's, a trigger's, a static's) has a leaf the record cannot place
     (:data:`terms.UNPLACED_CONDITIONS`: "If damage would be dealt to Outfitted
-    Jouster while it's equipped", phase's ``OnlyIfStatic``), which the record
+    Jouster while it's equipped, prevent that damage", a prevention effect by
+    CR 615.1a, "Effects that use the word 'prevent' are prevention effects",
+    which phase writes as a replacement with ``OnlyIfStatic``), which the record
     keeps on the ability's own record only (``unplaced``) and carries to none
     of its instructions, as it carries a condition it places."""
     if not _reads_conditions(d):
@@ -2286,9 +2288,10 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L28b",
         ("conditional",),
-        "the ability's own condition the record cannot place (a replacement's"
-        " 'while it's equipped', phase's OnlyIfStatic), kept on the ability's"
-        " record only, is a condition of its instructions",
+        "the ability's own condition the record cannot place (a prevention"
+        " effect's 'while it's equipped', CR 615.1a, which phase writes as a"
+        " replacement with OnlyIfStatic), kept on the ability's record only, is"
+        " a condition of its instructions",
         1,
         _ability_condition_unplaced,
         reads=_unplaced_as_condition,
@@ -2381,11 +2384,15 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L17b",
         ("decided",),
-        "a sacrifice another player may decline at a penalty"
+        "a sacrifice a player may decline at a penalty"
         " (reads.punisher_choice: an optional sacrifice whose next step goes"
         " off only if it was not made, by each opponent, a target opponent,"
         " each player on their upkeep, or the controller of a permanent the"
-        " ability names) is another player's decision",
+        " ability names) is another player's decision (removal's reading"
+        " before slice 4; on Pillar Tombs of Aku, 'At the beginning of each"
+        " player's upkeep, that player may sacrifice a creature of their"
+        " choice', the option on the controller's own upkeep is the"
+        " controller's, which that reading does not tell apart)",
         6,
         lambda d: _punisher(d) and not _your_own_punisher(d),
         sets=True,
@@ -2405,7 +2412,8 @@ DEATH: tuple[Departure, ...] = (
         "a sacrifice of the controller's own permanent that the controller may"
         " decline at a penalty ('you may sacrifice an artifact. If you don't,"
         " tap this creature': reads.punisher_choice) is another player's"
-        " decision",
+        " decision (removal's reading before slice 4, as L17b's; the record"
+        " reads the controller's own 'you may')",
         2,
         _your_own_punisher,
         sets=True,

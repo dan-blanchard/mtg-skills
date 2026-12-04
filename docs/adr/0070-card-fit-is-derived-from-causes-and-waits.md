@@ -3886,10 +3886,12 @@ that moved on a card the tuner serves: Outfitted Jouster (legal in Historic Braw
 Brawl, Historic and Timeless): "If damage would be dealt to Outfitted Jouster while it's
 equipped, prevent that damage. When damage is prevented this way, sacrifice an Equipment
 attached to Outfitted Jouster." Its sacrifice link went from `conditional` True to False while
-its count-once words still said "a condition". The old reading took the replacement's own
-condition (phase's `OnlyIfStatic`, "while it's equipped") from the replacement's root
-(`reads.effect_conditional`); the record keeps a condition it cannot place on the ability's own
-record (`unplaced`) and carries to the ability's instructions only the conditions it places.
+its count-once words still said "a condition". The old reading took the ability's own
+condition (phase's `OnlyIfStatic`, "while it's equipped") from its root
+(`reads.effect_conditional`): a prevention effect (CR 615.1a: "Effects that use the word
+“prevent” are prevention effects"), which phase writes as a replacement; the record keeps a
+condition it cannot place on the ability's own record (`unplaced`) and carries to the
+ability's instructions only the conditions it places.
 That is row L28b (1 card, none Commander-legal), blocked by the gap. From this round on, a
 removal or use row's `cards` and every proof cover every card `CardPool.by_name` holds (35,454,
 one an oracle id), against main: the whole-bulk facts dump (the review's `facts.py`: every field
@@ -5195,6 +5197,16 @@ field, number, row answer, label, wait and lane equal on all 35,454 cards). The 
 23 rows (nine blocked), MANA 23, DEATH 27 (fourteen blocked), USES 2; every row's recount equals
 its stated cards and every closure and pair of closures gives no fact that is neither reading's
 (`scan-A5.txt`).
+
+### The wording the verification of slice 4's fix round left (its own commit)
+
+L17b's reason says its reading is removal's before slice 4, and that on Pillar Tombs of Aku ("At
+the beginning of each player's upkeep, that player may sacrifice a creature of their choice.")
+the option on the controller's own upkeep is the controller's, which that reading does not tell
+apart; L17c's says its reading is removal's before slice 4; L28b's reason, its predicate's
+docstring and the sentence above (slice 4's fix round 1) call Outfitted Jouster's ability a
+prevention effect (CR 615.1a: "Effects that use the word “prevent” are prevention effects"),
+which phase writes as a replacement, where they said "a replacement's". No code moved.
 
 ## Consequences
 

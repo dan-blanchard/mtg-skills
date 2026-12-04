@@ -731,7 +731,7 @@ phase-rs issue.
   nothing moving; DEATH L17b is now deleted with L25 and L25c. The plan's C3 deletes DRAW
   L25, DEATH L25 and L43 (after B2: Harbor Guardian's and Sibilant Spirit's draws read as
   yours), C5 DEATH L4, C10 DEATH L4x; L25c and L43c wait on B1. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
-  (merge): wording to put right in `links/legacy.py` with the first slice that edits it:
+  (merge): wording put right in `links/legacy.py` in phase A's wording commit:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on
   the controller's own upkeep is theirs; L17c's reason states main's reading without saying
