@@ -168,3 +168,73 @@ link, which is all the pages read): no page changes in its top 10 or top 25; Pre
 per-card value changes on the 283 pages that list it, below their top 25, shifting the cards
 between its old and new place by one on 278 of them. The tables hold DRAW 23 rows, MANA 21,
 DEATH 28 (seventeen blocked), USES 2.
+
+### C8: a mode chosen as the card enters is a free choice (rows deleted: DRAW L12, MANA L12, DEATH L12 but its new L12c)
+
+**The ruling** ("rulings for the table step", 2026-12-04, G19): "A mode chosen as the permanent
+enters (...) is covered by the earlier ruling that such a mode is a free choice, like a modal
+spell's." The glossary's "Free choice": "a mode, a mode chosen as the card enters, declining an
+option. The number reads the outcome that is best for the thing it counts." CR 614.1c: "Effects
+that read (...) "As [this permanent] enters . . . ," (...) are replacement effects." The three
+L12 rows read the label chosen as an own condition; the record reads it as a free choice.
+
+**Split first.** DEATH L12's five cards hold a shape the ruling does not cover: Feed the Machine
+and May Civilization Collapse, Schemes ("When you set this scheme in motion, target opponent
+chooses self or others. If that player chooses self, the player sacrifices two creatures of
+their choice. If the player chooses others, each of your other opponents sacrifices a creature
+of their choice."), whose label another player chooses in the ability itself (phase's `Choose`
+with `chooser: TargetOpponent` in the same unit; a Siege's is a replacement of its own with no
+chooser: `table-c1/probe-c8-ir.txt`), which the record nonetheless files as a mode the
+controller chose as the permanent entered. That is another player's choice, the one condition
+value by "one value for every condition", which the row's reading already gives; deleted, it
+would read as the controller's free choice (Feed the Machine theirs 1.038 to 1.483 on Commander,
+the plan's figure). So it stays as **DEATH L12c**, blocked by that record error.
+
+**What moved** (each figure before over 0.70; each trigger still counts once, see below):
+- card draw, `cards_gained`, limited / Brawl / Commander: Frostcliff Siege ("• Jeskai —
+  Whenever one or more creatures you control deal combat damage to a player, draw a card.")
+  0.536 / 0.555 / 0.578 to 0.765 / 0.793 / 0.826; Hollowmurk Siege 0.552 / 0.567 / 0.583 to
+  0.789 / 0.811 / 0.833; Mirrodin Besieged 0.134 / 0.139 / 0.145 to 0.191 / 0.198 / 0.206;
+  Monastery Siege 0.100 / 0.103 / 0.110 to 0.143 / 0.147 / 0.157; Outpost Siege 0.170 / 0.188 /
+  0.208 to 0.242 / 0.268 / 0.296; Palace Siege 0.282 / 0.359 / 0.410 to 0.402 / 0.513 / 0.585;
+  Struggle for Project Purity 0.339 / 0.375 / 0.415 to 0.485 / 0.536 / 0.593 (the plan's seven,
+  its Commander figures). By hand: the uses over a game x 0.95 (the delivered share) x the cards
+  a use moves; Frostcliff on Commander 0.8691 x 0.95 x 1 = 0.826 (`probe-c8-draw.txt`).
+- mana: Frontier Siege ("• Khans — At the beginning of each of your main phases, add {G}{G}.")
+  0.964 / 1.096 / 1.168 to 1.378 / 1.566 / 1.668: 2 x 0.8340 uses on Commander.
+- removal: Frontier Siege ("• Dragons — Whenever a creature you control with flying enters, you
+  may have it fight target creature you don't control.") theirs 0.313 / 0.251 / 0.529 to 0.447
+  / 0.359 / 0.755, yours 0.369 / 0.302 / 0.397 to 0.527 / 0.431 / 0.567; Outpost Siege ("•
+  Dragons — Whenever a creature you control leaves the battlefield, this enchantment deals 1
+  damage to any target.") theirs 0.158 / 0.159 / 0.344 to 0.2255 / 0.227 / 0.491, yours 0.198 /
+  0.193 / 0.205 to 0.283 / 0.276 / 0.292; Phenomenon Investigators ("• Doubt — At the beginning
+  of your end step, you may return a nonland permanent you own to your hand. If you do, draw a
+  card.") yours 0.552 / 0.590 / 0.618 to 0.789 / 0.843 / 0.883 (a creature of yours returned a
+  use, always one there: the card itself is a nonland permanent you own). By hand, uses x what a
+  use takes: Outpost Siege theirs on Commander 0.8340 x 0.5892 = 0.491 (`probe-c8-leave-*.txt`).
+- Row crossings: Outpost Siege enters Commander's removal row (0.344 to 0.491; it was in the
+  limited and Brawl rows already), the plan's crossing. No wipe row moves.
+
+**Free choice read at its best in each number: the known over-count of a pair.** A card whose
+label opens one ability in one number and another in another reads each at its best, so the pair
+counts both modes, where the card has one: Frontier Siege (Khans' mana and Dragons' fight),
+Outpost Siege (Khans' card play and Dragons' damage), Mirrodin Besieged (Mirran's Myr tokens in
+the token count and Phyrexian's loot in the card-draw number), Phenomenon Investigators (Believe's
+Horror tokens and Doubt's return and draw). Listed, not fixed here.
+
+**Left as it was, and a gap the slice shows.** Each trigger a label opens still counts once: the
+count-once whitelist's word "a condition" for an ability's own condition
+(`deaths._condition_blockers`, outside the tables) reads the `ChosenLabelIs` on the trigger, so
+Frontier Siege's "each of your main phases" mana, Palace Siege's upkeep return and the other
+Sieges' step triggers are counted once at full value, not at their repeating rate; the slice
+does not touch it (the tables' rows only). Feed the Machine and May Civilization Collapse (DEATH
+L12c, blocked) move nothing. The proof (`table-c1/verdict-C8.txt`, against C7's dump): the
+numbers moved on the eleven cards above alone, the link facts on nine (`conditional` and
+`own_condition`; Feed the Machine and May Civilization Collapse unchanged), the removal row on
+Outpost Siege alone, no lane, label or wait, every row's recount equal to its stated cards. The
+commander need pages (`needs-C8.txt`, `needs-C8-movers.txt`): no page changes in its top 10 or
+top 25; the three removal movers' values rise on the pages that list them (Outpost Siege on
+283, Frontier Siege on 278, Phenomenon Investigators on 36), each far below the top 25 (the
+largest move, Phenomenon Investigators on a "creatures that leaves" page of 8,444 cards, rank
+2,012 to 1,127), every move up as the ruling says. The tables hold DRAW 22 rows, MANA 20, DEATH
+28 (eighteen blocked), USES 2.

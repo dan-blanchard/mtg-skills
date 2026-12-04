@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
@@ -172,4 +173,145 @@ def test_c7_a_granted_triggers_state_is_a_condition(board, hand):
 )
 def test_c7_a_static_under_a_state_is_a_condition(board, side, hand):
     value = impact(test_card("Precipitous Drop"), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)
+
+
+# ── C8: a mode chosen as the card enters is a free choice (DRAW, MANA, DEATH L12)
+#
+# Each card: "As this [permanent] enters, choose [one label] or [another]." (CR
+# 614.1c: "Effects that read (...) "As [this permanent] enters (...)" (...) are
+# replacement effects.") The ability a label opens no longer reads the one
+# condition value, so each figure below is its figure before over 0.70. Each
+# such trigger still counts once: the count-once whitelist's word "a
+# condition" for an ability's own condition reads the label (outside the
+# tables, ``deaths._condition_blockers``), beside its other words. The uses
+# below are the number's own over a game (``probe_draw.py``,
+# ``probe_leave.py``, ``probe.py`` in ``impact/table-c1``); a card-draw use
+# delivers 0.95 (the one delivered share).
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Frostcliff Siege: "• Jeskai — Whenever one or more creatures you
+        # control deal combat damage to a player, draw a card." One card a
+        # use: uses 0.8056 / 0.8352 / 0.8691 x 0.95 = 0.765 / 0.793 / 0.826
+        # (were 0.536 / 0.555 / 0.578)
+        ("Frostcliff Siege", LIMITED, 0.765),
+        ("Frostcliff Siege", BRAWL, 0.793),
+        ("Frostcliff Siege", COMMANDER, 0.826),
+        # Hollowmurk Siege: "• Sultai — Whenever a counter is put on a creature
+        # you control, draw a card. This ability triggers only once each
+        # turn." 0.8300 / 0.8533 / 0.8773 x 0.95 = 0.789 / 0.811 / 0.833 (were
+        # 0.552 / 0.567 / 0.583)
+        ("Hollowmurk Siege", LIMITED, 0.789),
+        ("Hollowmurk Siege", BRAWL, 0.811),
+        ("Hollowmurk Siege", COMMANDER, 0.833),
+        # Mirrodin Besieged: "• Phyrexian — At the beginning of your end step,
+        # draw a card, then discard a card. (...)" A loot: one card gained, one
+        # taken, one filtered at a quarter, 0.25 a use: 0.8056 / 0.8352 /
+        # 0.8691 x 0.95 x 0.25 = 0.191 / 0.198 / 0.206 (were 0.134 / 0.139 /
+        # 0.145)
+        ("Mirrodin Besieged", LIMITED, 0.191),
+        ("Mirrodin Besieged", BRAWL, 0.198),
+        ("Mirrodin Besieged", COMMANDER, 0.206),
+        # Monastery Siege: "• Khans — At the beginning of your draw step, draw
+        # an additional card, then discard a card." A loot at your draw step,
+        # which the arrival turn has passed: 0.6019 / 0.6170 / 0.6590 x 0.95 x
+        # 0.25 = 0.143 / 0.147 / 0.157 (were 0.100 / 0.103 / 0.110)
+        ("Monastery Siege", LIMITED, 0.143),
+        ("Monastery Siege", BRAWL, 0.147),
+        ("Monastery Siege", COMMANDER, 0.157),
+        # Outpost Siege: "• Khans — At the beginning of your upkeep, exile the
+        # top card of your library. Until end of turn, you may play that
+        # card." A play until end of turn, half a card a use (its window):
+        # 0.5101 / 0.5643 / 0.6240 x 0.95 x 0.5 = 0.242 / 0.268 / 0.296 (were
+        # 0.170 / 0.188 / 0.208)
+        ("Outpost Siege", LIMITED, 0.242),
+        ("Outpost Siege", BRAWL, 0.268),
+        ("Outpost Siege", COMMANDER, 0.296),
+        # Palace Siege: "• Khans — At the beginning of your upkeep, return
+        # target creature card from your graveyard to your hand." One card a
+        # use: 0.4235 / 0.5402 / 0.6160 x 0.95 = 0.402 / 0.513 / 0.585 (were
+        # 0.282 / 0.359 / 0.410)
+        ("Palace Siege", LIMITED, 0.402),
+        ("Palace Siege", BRAWL, 0.513),
+        ("Palace Siege", COMMANDER, 0.585),
+        # Struggle for Project Purity: "• Brotherhood — At the beginning of
+        # your upkeep, each opponent draws a card. You draw a card for each
+        # card drawn this way." Your draw, one card a use as the number counts
+        # it: 0.5101 / 0.5643 / 0.6240 x 0.95 = 0.485 / 0.536 / 0.593 (were
+        # 0.339 / 0.375 / 0.415)
+        ("Struggle for Project Purity", LIMITED, 0.485),
+        ("Struggle for Project Purity", BRAWL, 0.536),
+        ("Struggle for Project Purity", COMMANDER, 0.593),
+    ],
+    ids=lambda v: getattr(v, "name", None) or str(v),
+)
+def test_c8_a_label_chosen_as_it_enters_draws_with_no_condition(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Frontier Siege: "• Khans — At the beginning of each of your main
+        # phases, add {G}{G}." Two mana a use, counted once: 2 x 0.6888 /
+        # 0.7828 / 0.8340 = 1.378 / 1.566 / 1.668 (were 0.964 / 1.096 / 1.168)
+        (LIMITED, 1.378),
+        (BRAWL, 1.566),
+        (COMMANDER, 1.668),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c8_a_label_chosen_as_it_enters_makes_mana_with_no_condition(board, hand):
+    assert mana_made(test_card("Frontier Siege"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Frontier Siege: "• Dragons — Whenever a creature you control with
+        # flying enters, you may have it fight target creature you don't
+        # control." Uses 0.6888 / 0.7828 / 0.8340 times the creatures a fight
+        # takes: theirs x 0.6487 / 0.4588 / 0.9057 = 0.447 / 0.359 / 0.755
+        # (were 0.313 / 0.251 / 0.529); yours x 0.7646 / 0.5509 / 0.6796 =
+        # 0.527 / 0.431 / 0.567 (were 0.369 / 0.302 / 0.397)
+        ("Frontier Siege", LIMITED, "theirs", 0.447),
+        ("Frontier Siege", BRAWL, "theirs", 0.359),
+        ("Frontier Siege", COMMANDER, "theirs", 0.755),
+        ("Frontier Siege", LIMITED, "yours", 0.527),
+        ("Frontier Siege", BRAWL, "yours", 0.431),
+        ("Frontier Siege", COMMANDER, "yours", 0.567),
+        # Outpost Siege: "• Dragons — Whenever a creature you control leaves
+        # the battlefield, this enchantment deals 1 damage to any target."
+        # Uses 0.6888 / 0.7828 / 0.8340 times the creatures 1 damage takes:
+        # theirs x 0.3274 / 0.2903 / 0.5892 = 0.2255 / 0.227 / 0.491 (were
+        # 0.158 / 0.159 / 0.344: it enters Commander's removal row); yours x
+        # 0.4105 / 0.3530 / 0.3506 = 0.283 / 0.276 / 0.292 (were 0.198 / 0.193
+        # / 0.205)
+        ("Outpost Siege", LIMITED, "theirs", 0.2255),
+        ("Outpost Siege", BRAWL, "theirs", 0.227),
+        ("Outpost Siege", COMMANDER, "theirs", 0.491),
+        ("Outpost Siege", LIMITED, "yours", 0.283),
+        ("Outpost Siege", BRAWL, "yours", 0.276),
+        ("Outpost Siege", COMMANDER, "yours", 0.292),
+        # Phenomenon Investigators: "• Doubt — At the beginning of your end
+        # step, you may return a nonland permanent you own to your hand. If you
+        # do, draw a card." A creature of yours returned a use, always one
+        # there (the card itself is a nonland permanent you own): uses 0.7885
+        # / 0.8433 / 0.8831 x 1 = 0.789 / 0.843 / 0.883 (were 0.552 / 0.590 /
+        # 0.618)
+        ("Phenomenon Investigators", LIMITED, "yours", 0.789),
+        ("Phenomenon Investigators", BRAWL, "yours", 0.843),
+        ("Phenomenon Investigators", COMMANDER, "yours", 0.883),
+    ],
+    ids=lambda v: getattr(v, "name", None) or str(v),
+)
+def test_c8_a_label_chosen_as_it_enters_removes_with_no_condition(
+    name, board, side, hand
+):
+    value = impact(test_card(name), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)

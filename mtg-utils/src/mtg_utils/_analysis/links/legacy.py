@@ -226,8 +226,13 @@ applies to is (Gift of Fangs's "as long as it's a Vampire. Otherwise",
 blocked: ``DeathLink.narrowed`` reads the same text), and L32c, a condition on
 whose turn it is (Vibrating Sphere's "During turns other than yours", which no
 ruling yet reads as a condition: the owner's rulings make an activation
-restriction on timing none). The tables now: :data:`DRAW` 23 rows (eight
-blocked), :data:`MANA` 21, :data:`DEATH` 28 (seventeen blocked), :data:`USES`
+restriction on timing none); C8, a mode chosen as the permanent enters is a
+free choice (the ruling of 2026-12-04), deleted DRAW L12 and MANA L12 and the
+Sieges' and Phenomenon Investigators's DEATH L12, keeping DEATH L12c for a
+label another player chooses in the ability itself (Feed the Machine's "target
+opponent chooses self or others"), which the record files as the
+controller's mode (blocked). The tables now: :data:`DRAW` 22 rows (eight
+blocked), :data:`MANA` 20, :data:`DEATH` 28 (eighteen blocked), :data:`USES`
 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -423,10 +428,11 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-#: The mode chosen as the permanent entered that card draw read as a
-#: condition (``reads.condition_owned``'s ``ChosenLabelIs``: "As this Siege
-#: enters, choose Khans or Dragons" — Outpost Siege), and the Ring-bearer
-#: chosen the record files with it (:data:`terms.MODE_AS_ENTERED`).
+#: A chosen label (``reads.condition_owned``'s ``ChosenLabelIs``: "As this
+#: Siege enters, choose Khans or Dragons" — Outpost Siege, a free choice since
+#: the table step's C8 deleted the L12 rows; read as a condition only where
+#: another player chooses it, DEATH L12c), and the Ring-bearer chosen the
+#: record files with it (:data:`terms.MODE_AS_ENTERED`).
 CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
 RING_BEARER: frozenset[str] = tm.MODE_AS_ENTERED - CHOSEN_LABEL
 
@@ -476,6 +482,24 @@ def _mode_condition(
         )
 
     return read
+
+
+def _label_chosen_by_another(d: Read) -> bool:
+    """The unit the instruction is in chooses its label itself, by a player
+    other than the controller (phase's ``Choose`` with a ``chooser``:
+    "target opponent chooses self or others" — Feed the Machine), not as the
+    permanent entered (a Siege's "As this enchantment enters, choose", a
+    replacement of its own with no chooser)."""
+    if d.unit is None:
+        return False
+    for node in iter_typed_nodes(d.unit.node):
+        if tag_of(node) != "Choose":
+            continue
+        chooser = getattr(node, "chooser", MISSING)
+        name = chooser if isinstance(chooser, str) else tag_of(chooser)
+        if name not in (None, "Controller"):
+            return True
+    return False
 
 
 def _otherwise_condition(c: tm.Condition) -> bool:
@@ -740,15 +764,6 @@ DRAW: tuple[Departure, ...] = (
         1,
         _chance,
         reads=_chance_condition,
-    ),
-    Departure(
-        "L12",
-        ("conditional", "own_condition"),
-        "a mode chosen as the permanent entered (a chosen label) is an own"
-        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
-        7,
-        lambda d: bool(_entered_modes(d, CHOSEN_LABEL)),
-        reads=_mode_condition(CHOSEN_LABEL),
     ),
     Departure(
         "L12b",
@@ -1292,15 +1307,6 @@ MANA: tuple[Departure, ...] = (
         " table or without it: Journey to the Lost City's '1—9 | You may put a"
         " land card from among those cards onto the battlefield.' (the"
         " record's outcome kind 'die', share 0.45)",
-    ),
-    Departure(
-        "L12",
-        ("conditional", "own_condition"),
-        "a mode chosen as the permanent entered (a chosen label) is an own"
-        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
-        1,
-        lambda d: d.root is not None and bool(_entered_modes(d, CHOSEN_LABEL)),
-        reads=_mode_condition(CHOSEN_LABEL),
     ),
     Departure(
         "L48",
@@ -2042,13 +2048,27 @@ DEATH: tuple[Departure, ...] = (
         delete_with=("L27",),
     ),
     Departure(
-        "L12",
+        "L12c",
         ("conditional", "own_condition"),
-        "a mode chosen as the permanent entered (a chosen label) is an own"
-        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
-        5,
-        lambda d: _reads_conditions(d) and bool(_entered_modes(d, CHOSEN_LABEL)),
+        "a label another player chooses, which the record files as a mode"
+        " the controller chose as the permanent entered ('target opponent"
+        " chooses self or others. If that player chooses self, the player"
+        " sacrifices two creatures of their choice.' — Feed the Machine), is"
+        " an own condition (reads.condition_owned's ChosenLabelIs)",
+        2,
+        lambda d: (
+            _reads_conditions(d)
+            and _label_chosen_by_another(d)
+            and bool(_entered_modes(d, CHOSEN_LABEL))
+        ),
         reads=_mode_condition(CHOSEN_LABEL),
+        blocked_by="the record files a label another player chooses (phase's"
+        " Choose with a chooser, TargetOpponent, in the unit itself) as a mode"
+        " the controller chose as the permanent entered, a free choice: with"
+        " L12c deleted, Feed the Machine's 'If that player chooses self, the"
+        " player sacrifices two creatures of their choice.' would be no"
+        " condition and no other player's decision, where the target"
+        " opponent's choice is another player's (the one condition value)",
     ),
     Departure(
         "L3",

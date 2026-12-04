@@ -126,10 +126,6 @@ def test_an_empty_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
-        # "As this enchantment enters, choose Khans or Dragons. • Khans — At the
-        # beginning of your upkeep, exile the top card of your library. Until end
-        # of turn, you may play that card.": the label chosen is an own condition
-        ("L12", "Outpost Siege", "GrantCastingPermission", "conditional", True, False),
         # "Whenever you choose a creature as your Ring-bearer, you may pay 2
         # life. If you do, draw a card.": the Ring-bearer chosen is a condition,
         # not the controller's own
@@ -520,9 +516,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "{2}, {T}: Flip a coin. If you win the flip, create a Treasure
         # token.": the flip's arm read as a condition
         ("L5", "The Gold Saucer", "Treasure", "conditional", True, False),
-        # "As this enchantment enters, choose Khans or Dragons. • Khans — At the
-        # beginning of each of your main phases, add {G}{G}."
-        ("L12", "Frontier Siege", "Mana", "own_condition", True, False),
         # "Whenever you tap a land for mana while you're the monarch, add an
         # additional one mana of any color.": the event read as an "if"
         ("L48", "Regal Behemoth", "Mana", "conditional", True, False),
@@ -767,12 +760,13 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seventeen removal rows cannot be deleted without a wrong answer by the
+    """Eighteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c: no
     narrowing for the kinds of permanent a sacrifice names), in the
     record (L8c: the "instead" a condition of the one instruction phase types
-    for both forms; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
+    for both forms; L12c: another player's label filed as the controller's
+    mode; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
     who may be the controller, never resolved), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
@@ -786,6 +780,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L8",
         "L8b",
         "L8c",
+        "L12c",
         "L13",
         "L16b",
         "L16d",
@@ -813,6 +808,18 @@ def test_the_removal_rows_a_gap_blocks():
     (sweep,) = [k for k in _leave_links("Boompile", rest) if k.verb == "DestroyAll"]
     assert not sweep.conditional
     assert "Boompile" in next(d for d in legacy.DEATH if d.flag == "L5").blocked_by
+    # L12c's gap (the table step's C8): "target opponent chooses self or
+    # others. If that player chooses self, the player sacrifices two creatures
+    # of their choice." With L12c deleted the opponent's label is no condition
+    # and no other player's decision
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L12c")
+    machine = [
+        k for k in _leave_links("Feed the Machine", rest) if k.verb == "Sacrifice"
+    ]
+    assert machine
+    assert not any(k.conditional for k in machine)
+    assert all(k.certain for k in machine)
+    assert "Feed the Machine" in blocked["L12c"]
     # L17c's gap (the table step's C2): "At the beginning of your upkeep, you
     # may sacrifice an artifact, enchantment, or token. If you don't, tap this
     # creature." With L17c deleted the sacrifice is certain (the controller's
@@ -865,9 +872,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "• Dragons — Whenever a creature you control with flying enters, you
-        # may have it fight target creature you don't control."
-        ("L12", "Frontier Siege", "Fight", "own_condition", True, False),
+        # "When you set this scheme in motion, target opponent chooses self or
+        # others. If that player chooses self, the player sacrifices two
+        # creatures of their choice.": the opponent's label read as a condition
+        # (blocked: the record files it as the controller's own mode)
+        ("L12c", "Feed the Machine", "Sacrifice", "conditional", True, False),
         # "{R}: This creature deals 1 damage to target creature defending player
         # controls. Activate only if this creature is attacking."
         ("L3", "Ancient Hellkite", "DealDamage", "conditional", False, True),
@@ -1442,6 +1451,35 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # player, you create two Treasure tokens.'": the granted trigger's own
         # intervening "if"
         ("MANA", "L39", "Guild Artisan", "Treasure", {}, "conditional", True),
+        # C8, a mode chosen as the card enters is a free choice (the ruling of
+        # 2026-12-04: "A mode chosen as the permanent enters (...) is covered by
+        # the earlier ruling that such a mode is a free choice, like a modal
+        # spell's"). "As this enchantment enters, choose Khans or Dragons. •
+        # Khans — At the beginning of your upkeep, exile the top card of your
+        # library. Until end of turn, you may play that card. • Dragons —
+        # Whenever a creature you control leaves the battlefield, this
+        # enchantment deals 1 damage to any target.": no condition on either
+        (
+            "DRAW",
+            "L12",
+            "Outpost Siege",
+            "GrantCastingPermission",
+            {},
+            "conditional",
+            False,
+        ),
+        (
+            "DEATH",
+            "L12",
+            "Outpost Siege",
+            "DealDamage",
+            {"route": "damage"},
+            "conditional",
+            False,
+        ),
+        # "• Khans — At the beginning of each of your main phases, add {G}{G}."
+        ("MANA", "L12", "Frontier Siege", "Mana", {}, "conditional", False),
+        ("MANA", "L12", "Frontier Siege", "Mana", {}, "own_condition", False),
         # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
         # you've completed a dungeon.": the -5/-5 is under the dungeon, the
         # -2/-2 under nothing

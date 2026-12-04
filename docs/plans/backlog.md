@@ -860,7 +860,15 @@ phase-rs issue.
   `impact/table-c1/probe-c7-measure.txt`), and DEATH L32c, Vibrating Sphere's "During turns
   other than yours, creatures you control get -0/-2", a condition on whose turn it is, for the
   owner: read as a condition it falls 2.205 to 0.654 on Commander (your side), which its text
-  does not support.
+  does not support. C8 deleted DRAW L12, MANA L12 and DEATH L12 (a mode chosen as the card
+  enters, a free choice: 12 cards up, Outpost Siege into Commander's removal row), keeping DEATH
+  L12c, blocked: Feed the Machine's and May Civilization Collapse's "target opponent chooses
+  self or others" is another player's choice the record files as the controller's mode. Left by
+  C8: the count-once whitelist's word "a condition" (`deaths._condition_blockers`) still reads
+  a trigger's `ChosenLabelIs` as a condition, so a Siege's step trigger counts once (Frontier
+  Siege's "each of your main phases" {G}{G} 1.668 on Commander); and a free choice read at its
+  best in each number over-counts the pair on Frontier Siege, Outpost Siege, Mirrodin Besieged
+  and Phenomenon Investigators.
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none
