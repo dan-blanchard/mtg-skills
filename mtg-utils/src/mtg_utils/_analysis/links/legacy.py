@@ -179,7 +179,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.supplies import cost_word
@@ -2177,7 +2177,7 @@ def _ability_condition_unplaced(d: DeathRead) -> bool:
     return any(
         f"{tm.UNPLACED_CONDITIONS[tag]} ({tag})" in held
         for tag in map(tag_of, tm.condition_leaves(getattr(d.root, "condition", None)))
-        if tag in tm.UNPLACED_CONDITIONS
+        if tag is not None and tag in tm.UNPLACED_CONDITIONS
     )
 
 
@@ -2207,7 +2207,7 @@ def _punisher(d: DeathRead) -> bool:
         and d.route == "sacrifice"
         and d.role == "effect"
         and d.unit is not None
-        and punisher_choice(d.unit, d.node)
+        and punisher_choice(d.unit, cast("TypedMirrorNode", d.node))
     )
 
 
