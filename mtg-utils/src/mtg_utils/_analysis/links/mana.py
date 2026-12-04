@@ -602,7 +602,9 @@ class ManaLink:
     #: Phase's spend-restriction tags (CR 106.6), joined by ``+``; ``""`` for
     #: mana that can be spent on anything.
     restricted: str
-    #: How long the mana stays: ``step`` (CR 106.4), ``combat`` (firebending,
+    #: How long the mana stays (outside the terms record, by design, as who
+    #: receives it, how much it is and what it pays for): ``step`` (CR
+    #: 106.4), ``combat`` (firebending,
     #: CR 702.189a), ``turn`` ("Until end of turn, you don't lose this mana"),
     #: ``opponent_turn`` (made only on an opponent's turn — "Activate only
     #: during an opponent's turn": no main-phase mana of yours, which the ramp
@@ -752,7 +754,17 @@ class ManaLink:
     #: land", Springbloom Druid's "you may sacrifice a land. If you do, …": a
     #: choice taken with the search it buys). "Any number" is one. A loss on
     #: the card's entering, leaving or each turn is the card's
-    #: (:func:`card_land_costs`), not a use's.
+    #: (:func:`card_land_costs`), not a use's. Outside the terms record by
+    #: design, and the OWNER of a land given up: the record holds the same
+    #: land as a payment (``terms.Payment`` of ``what`` "land": Springbloom
+    #: Druid's sacrifice as the trigger resolves, Harrow's additional cost,
+    #: Knight of the Reliquary's activation cost), which no fact the record
+    #: derives for a mana link reads as a cost (``legacy.MANA_DERIVED``; the
+    #: "if you do" on it is a condition, ``terms.after_is_condition``). The
+    #: mana number subtracts this and nothing else for the land; a table
+    #: step that prices a land given up by its supply reads this or the
+    #: record's payment, never both. An activation cost's land is also in
+    #: ``spends``: the cap on uses by the lands a board holds, no second loss.
     lands_lost: float = 0.0
     #: Of ``lands_lost``, the lands the use asks to be untapped ("Sacrifice
     #: two untapped lands"): they give no mana the turn they go.

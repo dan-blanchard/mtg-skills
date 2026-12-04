@@ -55,7 +55,26 @@ measured by ``impact/terms-3/shadow.py``: with :data:`MANA` empty, 170 field
 differences from the table's on 126 Commander-legal cards' 3,668 mana links,
 every one named by exactly one row; its pair scan, ``impact/terms-3/pairscan.py``.
 No row of one table turns a link of the other family (each family reads its
-own table).
+own table). Outside :data:`MANA`, by design (counts on the Commander-legal
+pool, ``impact/terms-3/outside.py``): an activation cost's creatures in
+``sacrifices`` (``deaths.creatures_sacrificed``, a use fact ``mana`` adds to
+the record's resolving ones, as card draw's: 24 links on 24 cards, measured
+by patching it away); the lands a use takes (``ManaLink.lands_lost``), the
+owner of a land the record also holds as a payment (15 links on 15 cards:
+Springbloom Druid's "you may sacrifice a land. If you do", Harrow's
+additional cost, Knight of the Reliquary's activation cost), which no fact
+:data:`MANA_DERIVED` names reads as a cost, so the mana number subtracts it
+once and a table step that prices a land by supply reads one of the two,
+never both; and the facts the record does not hold, read in ``mana`` as
+before: who receives (``whose`` other than yours on 130 links, 31 of them a
+token's; ``chosen`` on 42), how much (``amount`` ``None`` on 279: counted,
+open or not parsed; ``counts`` on 40), what the mana pays for (``restricted``, 200), how long it
+lasts (``lasts`` past a step, 50), when it starts and stops (``delay`` 1,
+``temporary`` 4), what a use asks (``mana_in`` on 575, ``spends`` on 87) and
+the count-once words of its cost, delivery and amount
+(``deaths.ability_blockers``, ``deaths.delivery_blockers``,
+``mana._link_words``). The chain walk whose answers L4 and L7 to L7c read
+(``mana._chain_gate``) stays in ``mana``: ``delay`` reads it.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record" and "slice 3:
