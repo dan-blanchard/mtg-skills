@@ -22,7 +22,7 @@ import re
 
 import pytest
 
-from mtg_utils._analysis.links import draws, legacy, mana
+from mtg_utils._analysis.links import deaths, draws, legacy, mana
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -726,3 +726,372 @@ def test_a_land_given_up_is_lands_lost_and_no_derived_fact():
     assert link.lands_lost == 1.0
     assert link.sacrifices == 0
     assert link.spends == ()
+
+
+# ── slice 4: removal (the leave and death links) ───────────────────────────────
+
+
+def _leave_links(name: str, table: tuple[legacy.Departure, ...]) -> list:
+    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``."""
+    saved = legacy.DEATH
+    legacy.DEATH = table
+    try:
+        return [
+            link
+            for tree in trees_for(test_card(name))
+            for link in deaths.death_links(tree, leaves=True)
+        ]
+    finally:
+        legacy.DEATH = saved
+
+
+def test_the_removal_table_is_well_formed():
+    """Each removal row names its flag, the derived facts it turns, a reason
+    and the cards it changes, and either rewrites what the derivation reads
+    or sets a value; the rows it is deleted with are rows of its table. Each
+    use row (``legacy.USES``) names the families it turns."""
+    for dep in legacy.DEATH:
+        assert re.fullmatch(r"L\d+[a-z]?", dep.flag)
+        assert dep.facts
+        assert set(dep.facts) <= set(legacy.DEATH_DERIVED)
+        assert dep.reason
+        assert dep.cards > 0
+        assert (dep.reads is not None) + (dep.sets is not legacy.UNSET) == 1
+        assert dep.words is None
+        if isinstance(dep.sets, dict):
+            assert set(dep.sets) <= set(dep.facts)
+        assert dep.flag not in dep.delete_with
+        assert not dep.families
+    flags = [dep.flag for dep in legacy.DEATH]
+    assert len(set(flags)) == len(flags)
+    assert {f for dep in legacy.DEATH for f in dep.delete_with} <= set(flags)
+    for dep in legacy.USES:
+        assert set(dep.facts) <= set(legacy.USE_DERIVED)
+        assert dep.cards > 0
+        assert dep.families
+        assert set(dep.families) <= {"removal", "card draw", "mana"}
+        assert (dep.reads is not None) + (dep.words is not None) == 1
+
+
+def test_the_removal_rows_a_gap_blocks():
+    """Six removal rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
+    outcome fact) or in the record (L16b, L16d, L17, L17b, L28). The use row
+    L60 likewise (the record holds no payment for a cost leaf phase could not
+    parse)."""
+    assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
+        "L5",
+        "L16b",
+        "L16d",
+        "L17",
+        "L17b",
+        "L28",
+    }
+    assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
+    # L5's gap: "{T}: Flip a coin. If you win the flip, destroy all nonland
+    # permanents." With L5 deleted the destruction reads as certain.
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L5")
+    (sweep,) = [k for k in _leave_links("Boompile", rest) if k.verb == "DestroyAll"]
+    assert not sweep.conditional
+    assert "Boompile" in next(d for d in legacy.DEATH if d.flag == "L5").blocked_by
+
+
+def test_an_empty_removal_table_reads_the_record_alone():
+    """With no row, each removal fact is the record's view. Back for More:
+    "Return target creature card from your graveyard to the battlefield.
+    When you do, it fights up to one target creature you don't control." The
+    fight waits on the return (a "when you do"), which the record reads as a
+    condition, no one else's decision; a fight is no certain route
+    (``deaths.ROUTES``), so the link is uncertain whoever decides."""
+    (link,) = [k for k in _leave_links("Back for More", ()) if k.verb == "Fight"]
+    tree = trees_for(test_card("Back for More"))[0]
+    key = tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
+    found = tm._site(tree, tm.terms(tree), key)
+    assert link.conditional is tm.conditional(found) is True
+    assert tm.decided(found) is False
+    assert deaths.ROUTES["fight"][1] is False
+    assert link.certain is False
+    assert link.sacrifices == tm.creatures_given(found) == 0
+    assert link.random_modes == legacy.random_modes(found) == 0
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "field", "with_row", "without"),
+    [
+        # (flag, card, the link's verb, the field, its value with the table, its
+        # value with that row alone removed). Each card's text is its oracle text
+        # (``scryfall-lookup``); each value the fact removal read before slice 4
+        # (with) and the record's view (without).
+        # "{T}: Flip a coin. If you win the flip, destroy all nonland
+        # permanents.": the flip's arm read as a condition
+        ("L5", "Boompile", "DestroyAll", "conditional", True, False),
+        # "When you control no Swamps, sacrifice this creature.": the state the
+        # trigger watches read as an intervening "if"
+        ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
+        # "• Dragons — Whenever a creature you control with flying enters, you
+        # may have it fight target creature you don't control."
+        ("L12", "Frontier Siege", "Fight", "own_condition", True, False),
+        # "{R}: This creature deals 1 damage to target creature defending player
+        # controls. Activate only if this creature is attacking."
+        ("L3", "Ancient Hellkite", "DealDamage", "conditional", False, True),
+        # "Threshold — As long as there are seven or more cards in your
+        # graveyard, this creature … has 'When this creature becomes the target
+        # of a spell or ability, sacrifice it.'"
+        ("L27", "Boneshard Slasher", "Sacrifice", "conditional", False, True),
+        # "Return target creature card from your graveyard to the battlefield.
+        # When you do, it fights up to one target creature you don't control."
+        ("L4", "Back for More", "Fight", "conditional", False, True),
+        # "Create X 1/1 white Soldier creature tokens. If X is 5 or more,
+        # destroy all other creatures."
+        ("L8", "Martial Coup", "DestroyAll", "conditional", False, True),
+        # "Tap target permanent. If it's an artifact, destroy it."
+        ("L8b", "Topple the Statue", "Destroy", "conditional", False, True),
+        # "Target creature deals damage to itself equal to its power. If that
+        # creature has flying, it deals twice that much damage to itself
+        # instead."
+        ("L8c", "Cut Propulsion", "DealDamage", "conditional", False, True),
+        # "If the {2}{W}{W} cost was paid, an opponent chooses up to two nonland
+        # permanents they control and returns them to their owner's hand.
+        # Destroy all nonland permanents."
+        ("L8d", "Devastating Mastery", "Bounce", "conditional", False, True),
+        # "Destroy target nonland permanent if it's a creature or if {G}{W} was
+        # spent to cast this spell."
+        ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),
+        # "{2}, Sacrifice a creature: Lyzolda deals 2 damage to any target if
+        # the sacrificed creature was red.": the cost read under the first
+        # clause's condition
+        ("L26", "Lyzolda, the Blood Witch", "Sacrifice", "conditional", True, False),
+        # "Choose a card name, then reveal a card at random from your hand. If
+        # that card has the chosen name, this artifact deals 2 damage to any
+        # target.": the stated condition no node carries, unread on the
+        # planeswalker and battle damage
+        ("L61", "Cursed Scroll", "DealDamage", "conditional", False, True),
+        # "Equipped creature … has 'Whenever this creature attacks, you may
+        # sacrifice Spare Dagger. When you do, this creature deals 1 damage to
+        # any target.'"
+        ("L62", "Spare Dagger", "DealDamage", "conditional", False, True),
+        # "When this creature enters, if it was kicked, create a token that's a
+        # copy of target creature you control.": the legend rule's link
+        ("L15", "Elvish Hydromancer", "CopyTokenOf", "conditional", False, True),
+        # "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise,
+        # it gets -2/-2."
+        ("L32", "Gift of Fangs", "AddToughness", "conditional", False, True),
+        # "Spell mastery — If there are two or more instant and/or sorcery cards
+        # in your graveyard, …": a clause phase left unparsed
+        ("L16", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
+        # "each player flips a coin. Each player whose coin comes up tails
+        # sacrifices a creature of their choice."
+        ("L16b", "Goblin Assassin", "Unimplemented", "conditional", True, False),
+        # "Equipped creature has '{1}, {T}, Sacrifice Ninja's Kunai: …'"
+        ("L16c", "Ninja's Kunai", "Unimplemented", "conditional", True, False),
+        # "Target opponent chooses any number of creatures they control. … destroy
+        # each of the chosen creatures that didn't attack this turn."
+        ("L16d", "Oracle en-Vec", "Unimplemented", "certain", False, True),
+        # "that player may pay {2}. If they do, … Otherwise, exile this artifact
+        # and each creature without a rope counter on it"
+        ("L36", "Fraying Line", "ChangeZone", "own_condition", True, False),
+        # "If they guessed right, sacrifice this enchantment.": a guessed outcome
+        ("L28", "The Toymaker's Trap", "Sacrifice", "conditional", True, False),
+        # "Then that permanent's controller may sacrifice a land of their choice."
+        ("L25", "Chain of Vapor", "Sacrifice", "certain", True, False),
+        # "Each opponent separates the creatures they control into two piles."
+        ("L37", "Make an Example", "Sacrifice", "certain", True, False),
+        # "Any player may have Breaking Point deal 6 damage to them. If no one
+        # does, destroy all creatures."
+        ("L43", "Breaking Point", "DestroyAll", "certain", True, False),
+        # "Choose another target creature. Its controller may exile it with an
+        # aegis counter on it."
+        ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
+        # "At the beginning of your upkeep, you may sacrifice an artifact. If you
+        # don't, tap this creature and it deals 2 damage to you."
+        ("L17b", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+    ],
+)
+def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
+    """The row alone turns the fact: with the table it is removal's reading
+    before slice 4, with the row removed the record's."""
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != flag)
+    full = [
+        getattr(link, field)
+        for link in _leave_links(name, legacy.DEATH)
+        if link.verb == verb
+    ]
+    alone = [
+        getattr(link, field) for link in _leave_links(name, rest) if link.verb == verb
+    ]
+    assert with_row in full
+    assert full != alone
+    assert without in alone
+
+
+def test_every_removal_row_has_a_real_card():
+    """The parametrized cases above cover every removal row."""
+    cases = {
+        mark.args[1][i][0]
+        for mark in test_each_removal_row_turns_a_real_card.pytestmark
+        if mark.name == "parametrize"
+        for i in range(len(mark.args[1]))
+    }
+    assert cases == {dep.flag for dep in legacy.DEATH}
+
+
+def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
+    """The facts of a card's leave links that, with the rows ``deleted``, are
+    neither removal's reading (the whole table) nor the record's (an empty
+    table): (verb, fact)."""
+    full = _leave_links(name, legacy.DEATH)
+    empty = _leave_links(name, ())
+    gone = _leave_links(name, tuple(d for d in legacy.DEATH if d.flag not in deleted))
+    assert len(full) == len(empty) == len(gone)
+    words = {w for links in (full, empty, gone) for k in links for w in k.unpriced}
+    return [
+        (link.verb, fact)
+        for link, a, b, c in zip(
+            full,
+            _atoms(full, words),
+            _atoms(empty, words),
+            _atoms(gone, words),
+            strict=True,
+        )
+        for fact in a
+        if c[fact] not in (a[fact], b[fact])
+    ]
+
+
+def test_the_removal_rows_each_row_is_deleted_with():
+    """Two removal rows must be deleted with others: each undoes a row it
+    names on some card (``impact/terms-4/pairscan.py``, every pair)."""
+    assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {
+        "L48": ("L27",),
+        "L17b": ("L25",),
+    }
+    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25"}
+    assert legacy.deleted_with("L25", legacy.DEATH) == {"L25"}
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "fact"),
+    [
+        # "3+ | At the beginning of combat on your turn, create a 2/1 red
+        # Klingon Warrior creature token with haste. Sacrifice it at the
+        # beginning of the next end step.": L48 reads the event as the
+        # condition L27 drops
+        ("L48", "D-7 Battle Cruiser", "Sacrifice", "conditional"),
+        # "each opponent may sacrifice a permanent of their choice that shares a
+        # card type with it. For each opponent who doesn't, …": L17b gives
+        # back the decision L25 takes away
+        ("L17b", "Braids, Arisen Nightmare", "Sacrifice", "certain"),
+    ],
+)
+def test_a_removal_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
+    """Deleting the row alone gives a fact that is neither removal's reading
+    nor the record's; deleting it with the rows it names gives none, and
+    neither does deleting any other row so on the same card."""
+    assert (verb, fact) in _removal_neither(name, frozenset({flag}))
+    for dep in legacy.DEATH:
+        assert (
+            _removal_neither(name, legacy.deleted_with(dep.flag, legacy.DEATH)) == []
+        ), dep.flag
+
+
+def _family_links(name: str, **tables: tuple[legacy.Departure, ...]) -> dict:
+    """A card's leave, card-draw and mana links, each family built with the
+    tables given in place of ``legacy``'s."""
+    saved = {k: getattr(legacy, k) for k in tables}
+    for k, v in tables.items():
+        setattr(legacy, k, v)
+    try:
+        trees = trees_for(test_card(name))
+        return {
+            "removal": [k for t in trees for k in deaths.death_links(t, leaves=True)],
+            "card draw": [k for t in trees for k in draws._tree_links(t)],
+            "mana": [k for t in trees for k in mana._held_links(t)],
+        }
+    finally:
+        for k, v in saved.items():
+            setattr(legacy, k, v)
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "family", "word"),
+    [
+        # "{T}, Sacrifice a Forest or Plains: Search your library for a land
+        # card, put it onto the battlefield": the mana number's land of a land
+        # type, a measured supply
+        (
+            "L30",
+            "Knight of the Reliquary",
+            "mana",
+            "a sacrifice that names a type or quality",
+        ),
+        # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
+        # you control: This enchantment deals 2 damage to any target.": a cost
+        # phase could not parse
+        ("L60", "Ion Storm", "removal", "unimplemented"),
+        # "Grandeur — Discard another card named Page, Loose Leaf: Reveal cards
+        # from the top of your library …"
+        ("L60", "Page, Loose Leaf", "card draw", "unimplemented"),
+        # "Grandeur — Discard another card named Korlash, Heir to Blackblade:
+        # Search your library for up to two Swamp cards, put them onto the
+        # battlefield tapped"
+        ("L60", "Korlash, Heir to Blackblade", "mana", "unimplemented"),
+    ],
+)
+def test_each_use_row_turns_a_real_card_of_its_families(flag, name, family, word):
+    """A use row turns the count-once word of the family it names: with the
+    row the family's reading before slice 4, without it the record's."""
+    dep = next(d for d in legacy.USES if d.flag == flag)
+    assert family in dep.families
+    rest = tuple(d for d in legacy.USES if d.flag != flag)
+    full = [word in k.unpriced for k in _family_links(name)[family]]
+    alone = [word in k.unpriced for k in _family_links(name, USES=rest)[family]]
+    # L30 drops a word the record gives; L60 adds one the record cannot
+    adds = flag != "L30"
+    assert (True in full) is adds
+    assert (True in alone) is not adds
+
+
+def test_the_removal_rows_turn_only_removal():
+    """A removal row turns no card-draw or mana link, and a card-draw or mana
+    row no leave link: "2+ | {1}, {T}, Sacrifice a land: Draw two cards. You
+    may play an additional land this turn." (Hearthhull, the Worldseed) has
+    links of all three families (``impact/terms-4/usescan.py`` scans every
+    card with two or more)."""
+    full = _family_links("Hearthhull, the Worldseed")
+    assert all(full.values())
+    for name, own in (("DEATH", "removal"), ("DRAW", "card draw"), ("MANA", "mana")):
+        empty = _family_links("Hearthhull, the Worldseed", **{name: ()})
+        for family, links in full.items():
+            if family != own:
+                assert empty[family] == links, (name, family)
+
+
+@pytest.mark.parametrize(
+    ("name", "modes"),
+    [
+        # "At the beginning of combat on your turn, choose one at random —"
+        # three modes
+        ("Umaro, Raging Yeti", 3),
+        # "At the beginning of your upkeep, choose one at random." three tokens
+        ("Outlaws' Merriment", 3),
+        # "I, II, III — Choose one at random —" three modes
+        ("Summon: Magus Sisters", 3),
+        # "Whenever a creature you control dies, each other player sacrifices a
+        # creature of their choice.": no mode
+        ("Grave Pact", 0),
+        # "The owner of target permanent shuffles it into their library …": no
+        # mode
+        ("Chaos Warp", 0),
+    ],
+)
+def test_random_modes_reads_the_record(name, modes):
+    """``legacy.random_modes`` is the record's random outcome's arms on every
+    leave link's instruction (each value written from the card's text
+    first)."""
+    links = [
+        link
+        for link in _leave_links(name, legacy.DEATH)
+        if not link.ability.endswith("|saga")  # a Saga's own sacrifice (CR 704.5s)
+    ]
+    assert links
+    assert {link.random_modes for link in links} == {modes}

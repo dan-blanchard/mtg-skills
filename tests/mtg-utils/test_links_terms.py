@@ -795,16 +795,16 @@ def test_records_are_keyed_by_position_not_identity():
                 assert all(isinstance(p, (str, int)) for p in key.path)
 
 
-def test_card_draw_and_mana_read_the_record():
-    """In slices 2 and 3 the card-draw and mana links read the record
-    (``links.draws`` and ``links.mana``, each through ``links.legacy``) and
-    no other module imports it. By the import graph (module-level and lazy
-    imports, type-checking ones too), removal (``deaths``, ``impact``), the
-    numbers (``mana_impact``, ``draw_impact``) and ``bodies`` reach ``terms``
-    and ``legacy`` only through ``draws`` or ``mana``: the views of
-    ``links.labels``, the numbers' links and type hints, ``deaths``' lazy
-    read of ``mana._counts``. The tree store's key (``_card_ir.trees``'
-    import closure) holds none of it."""
+def test_the_link_families_read_the_record():
+    """In slices 2 to 4 the card-draw, mana and leave links read the record
+    (``links.draws``, ``links.mana`` and ``links.deaths``, each through
+    ``links.legacy``) and no other module imports it. By the import graph
+    (module-level and lazy imports, type-checking ones too), the numbers
+    (``impact``, ``mana_impact``, ``draw_impact``), ``bodies`` and
+    ``labels`` reach ``terms`` and ``legacy`` only through those three, and
+    so does everything that reads a leave link (``need_reads``, the lanes
+    over ``labels``, the card reads). The tree store's key
+    (``_card_ir.trees``' import closure) holds none of it."""
     from mtg_utils._import_closure import (
         _imported_mtg_modules,
         _module_file,
@@ -820,13 +820,16 @@ def test_card_draw_and_mana_read_the_record():
         in _parse_mtg_imports(path.read_bytes(), str(path))
     }
     assert readers == {
+        "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/legacy.py",
         "_analysis/links/mana.py",
     }
 
     links = "mtg_utils._analysis.links"
-    stops = {_module_file(f"{links}.draws"), _module_file(f"{links}.mana")}
+    stops = {
+        _module_file(f"{links}.{family}") for family in ("deaths", "draws", "mana")
+    }
 
     def reached_past_readers(root: str) -> set[str]:
         seen, queue, files = {root}, [root], set()
@@ -842,7 +845,7 @@ def test_card_draw_and_mana_read_the_record():
                     queue.append(dep)
         return files
 
-    for module in ("deaths", "impact", "mana_impact", "draw_impact", "bodies"):
+    for module in ("impact", "mana_impact", "draw_impact", "bodies", "labels"):
         reached = reached_past_readers(f"{links}.{module}")
         assert "terms.py" not in reached, module
         assert "legacy.py" not in reached, module
@@ -3353,3 +3356,109 @@ def test_golden_cards_are_in_the_snapshot():
         "Caldaia Strongarm",
     ):
         assert trees_for(test_card(name))
+
+
+def _ability_site(name: str, index: int = 0) -> tm.Site:
+    """The record of a card's ``index``-th unit's own node (its ability)."""
+    tree = trees_for(test_card(name))[0]
+    unit = tree.units[index]
+    found = tm.site(tree, unit.node)
+    assert found is not None
+    return found
+
+
+@pytest.mark.parametrize(
+    ("name", "index", "paid"),
+    [
+        # each value written from the card's text first (``scryfall-lookup``)
+        # "Sacrifice a creature: Add {C}{C}."
+        ("Ashnod's Altar", 0, 1),
+        # "Sacrifice a creature: Add one mana of any color."
+        ("Phyrexian Altar", 0, 1),
+        # "{2}{B}, Sacrifice a creature: …" and "{2}{R}, Sacrifice an
+        # artifact: …": a creature, then an artifact (no creature)
+        ("Shattergang Brothers", 0, 1),
+        ("Shattergang Brothers", 1, 0),
+        # "{1}{R}, Sacrifice a Goblin creature: …": a creature named by a type
+        # is no plain creature
+        ("Airdrop Condor", 0, 0),
+        # "As an additional cost to cast this spell, sacrifice a creature.":
+        # paid as the spell is cast, no activation
+        ("Fling", 0, 0),
+    ],
+)
+def test_creatures_paid(name, index, paid):
+    """``terms.creatures_paid``: the plain creatures an activation cost gives
+    up."""
+    assert tm.creatures_paid(_ability_site(name, index)) == paid
+
+
+@pytest.mark.parametrize(
+    ("name", "spent"),
+    [
+        # "{R}, {T}, Exile two cards from your graveyard: …"
+        ("Grim Lavamancer", (("graveyard", 2),)),
+        # "{T}, Pay 7 life: Destroy target nonland permanent."
+        ("Vona, Butcher of Magan", (("life", 7),)),
+        # "{R}, Sacrifice a land: …"
+        ("Magma Vein", (("lands", 1),)),
+        # "{T}, Tap two untapped creatures you control: …"
+        ("Tradewind Rider", (("tapped", 2),)),
+        # "Sacrifice a creature: Add {C}{C}.": a creature is no supply here
+        ("Ashnod's Altar", ()),
+    ],
+)
+def test_supplies_spent(name, spent):
+    """``terms.supplies_spent``: the measured supplies an activation cost
+    spends."""
+    assert tm.supplies_spent(_ability_site(name)) == spent
+
+
+@pytest.mark.parametrize(
+    ("name", "index", "leaves"),
+    [
+        # "{2}{R}, Sacrifice an artifact: …"
+        ("Shattergang Brothers", 1, ("Sacrifice",)),
+        # "{2}{B}, Sacrifice a creature: …": a plain creature is measured
+        ("Shattergang Brothers", 0, ()),
+        # "{1}{R}, Sacrifice a Goblin creature: …"
+        ("Airdrop Condor", 0, ("Sacrifice",)),
+        # "{1}, Return a land you control to its owner's hand: …"
+        ("Meloku the Clouded Mirror", 0, ("ReturnToHand",)),
+        # "{R}, {T}, Exile two cards from your graveyard: …": measured
+        ("Grim Lavamancer", 0, ()),
+        # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
+        # you control: …": a cost phase could not parse, no payment
+        ("Ion Storm", 0, ()),
+    ],
+)
+def test_unmeasured_costs(name, index, leaves):
+    """``terms.unmeasured_costs``: the cost leaves an activation cost gives up
+    whose supply the count-once whitelist does not measure."""
+    assert tm.unmeasured_costs(_ability_site(name, index)) == leaves
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        # "Enchantment Creature — Saga Dragon"
+        ("Summon: Bahamut", True),
+        # "Enchantment Creature — Saga Elemental"
+        ("Summon: Shiva", True),
+        # "Enchantment Creature — Saga Faerie"
+        ("Summon: Magus Sisters", True),
+        # "Enchantment — Saga": no creature
+        ("The Eldest Reborn", False),
+        # "Enchantment": no Saga
+        ("Grave Pact", False),
+    ],
+)
+def test_rule_site(name, found):
+    """``terms.rule_site``: the record of a Saga creature's own sacrifice (CR
+    704.5s), none for a card the rule's link is not built for."""
+    tree = trees_for(test_card(name))[0]
+    site = tm.rule_site(tree, "Saga")
+    assert (site is not None) is found
+    if site is not None:
+        assert site.record.role == "keyword"
+        assert not tm.conditional(site)

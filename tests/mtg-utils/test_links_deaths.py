@@ -1602,15 +1602,15 @@ def test_a_comparison_with_a_counted_number_keeps_its_comparator():
 def test_open_coin_flip_canary():
     """Goblin Assassin: phase types "each player flips a coin" with no outcome
     and parks "Each player whose coin comes up tails sacrifices a creature" as
-    a clause; ``deaths._after_an_open_flip`` reads the parked clause as the
-    flip's outcome."""
+    a clause; ``legacy.DEATH``'s L16b (``legacy._after_open_flip``) reads the
+    parked clause as the flip's outcome."""
     (rec,) = test_phase_records("Goblin Assassin")
     flip = rec["triggers"][0]["execute"]["effect"]
     assert flip["type"] == "FlipCoins"
     assert not flip.get("win_effect"), "phase types the flip's outcome"
     assert not flip.get("lose_effect"), (
-        "deaths._after_an_open_flip: RETIRE-READY — phase types Goblin Assassin's "
-        "flip outcome. Delete _after_an_open_flip and this canary."
+        "legacy L16b: RETIRE-READY — phase types Goblin Assassin's flip "
+        "outcome. Delete L16b (_after_open_flip) and this canary."
     )
 
 
