@@ -3786,14 +3786,14 @@ whose links the row changes, 35,454 cards, since the fix round below):
 | L5 | conditional, own | a coin flip's or clash's arm: a condition of chance | 19 | `DeathLink` holds no outcome fact (Boompile's destroy-all would be certain) | |
 | L48 | conditional, own | a trigger's event written as a condition: an intervening "if" | 51 | | L27 |
 | L12 | conditional, own | a label chosen as the permanent entered: an own condition | 5 | | |
-| L3 | conditional, own | an activation restriction: no condition (the whitelist's word) | 70 | | |
+| L3 | conditional, own | an activation restriction: no condition (the whitelist's word) | 70 | the whitelist's restriction word and `attacked` read it outside the record (Ancient Hellkite, Greater Gargadon) | |
 | L27 | conditional, own | what grants the ability, its conditions unread | 19 | | |
 | L4 | conditional, own | a reflexive "when you do" after an instruction that is no choice: holds | 25 | | |
-| L8 | conditional, own | "If X is N or more" on the clause: the X paid (`x_needed`) | 4 | | |
-| L8b | conditional, own | `TargetMatchesFilter` on the clause: a narrowing | 15 | | |
+| L8 | conditional, own | "If X is N or more" on the clause: the X paid (`x_needed`) | 4 | `x_needed` reads it outside the record (Martial Coup) | |
+| L8b | conditional, own | `TargetMatchesFilter` on the clause: a narrowing | 15 | `narrowed` reads it outside the record (Hydroblast) | |
 | L8c | conditional, own | an "instead" with no base form beside it | 15 | | |
 | L8d | conditional, own | how a spell was paid for, a rider of its first instruction | 1 | | |
-| L13 | conditional, own | a condition that holds whenever the target is a creature | 1 | | |
+| L13 | conditional, own | a condition that holds whenever the target is a creature | 1 | one condition for every permanent the link names (Mythos of Nethroi) | |
 | L26 | conditional, own | a cost leaf read under its ability's first-clause conditions | 3 | | |
 | L61 | conditional, own | a stated condition no node carries, unread on the planeswalker / battle damage | 6 | | |
 | L62 | conditional, own, cast_elsewhere, decided | a handed-out ability's cost and planeswalker / battle damage: no terms | 10 | | |
@@ -3898,6 +3898,23 @@ and takes that leaf's place (`legacy._in_cost_order`): on every activated abilit
 with and without the mana number's `any_land_type`, the record's words with the rows' equal
 `supplies.cost_blockers`' walk word for word and in order (26,024 readings,
 `impact/terms-4-fix1/wordsorder.py`; before the fix, Mijo's two differed).
+
+**A row whose deletion would read one text twice says so.** On four rows that named no blocker,
+a fact kept outside the record already reads the same text, so deleting the row would count it
+twice or give a condition the text does not have; each now has a `blocked_by` naming that fact
+and what must be settled first (which one owns the text), pinned by
+`test_the_removal_rows_a_gap_blocks`. Measured on the Commander board with the row removed
+(the review's `probe.py`, re-run at `impact/terms-4-fix1/out/probe-fix3.txt`, the removal
+number theirs): L8b, Hydroblast ("Destroy target permanent if it's red.") is narrowed to red by
+`deaths._target_check` and would also be conditional, 0.590 to 0.413; L8, Martial Coup ("If X
+is 5 or more, destroy all other creatures.") waits for the X by `x_needed` and would also be
+conditional, 7.153 to 5.007; L3, Ancient Hellkite ("Activate only if this creature is
+attacking.") is used at the attack rate by `attacked` and would also be conditional, 0.181 to
+0.127, and Greater Gargadon ("Activate only if this card is suspended.") would carry the
+restriction word and "a condition" (yours 0.728 to 0.509); L13, Mythos of Nethroi ("Destroy
+target nonland permanent if it's a creature or if {G}{W} was spent to cast this spell.") would
+be conditional on a creature too, which always meets "if it's a creature", 0.790 to 0.553: a
+link holds one condition for every permanent it names.
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

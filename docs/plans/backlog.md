@@ -664,7 +664,11 @@ phase-rs issue.
   unplaced (The Toymaker's Trap, L28); an ability's own condition the record cannot place kept
   on the ability's record only, carried to none of its instructions (Outfitted Jouster's
   replacement "while it's equipped", L28b); no payment for a cost leaf phase could not parse
-  (L60).
+  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); and three
+  rows whose text a fact outside the record also reads, so one owner must be settled first: an
+  activation restriction (the whitelist's restriction word and `attacked`: Ancient Hellkite,
+  Greater Gargadon, L3), "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
+  target on its own clause (`narrowed`: Hydroblast, L8b).
   Open for the step that lets a number read the record's payments: an activation cost's
   creatures differ between `deaths.creatures_sacrificed` (the owner) and the record's
   plain-creature payments on 145 abilities of 140 cards (a creature named by a type or quality

@@ -775,13 +775,21 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seven removal rows cannot be deleted without a wrong answer by the
+    """Eleven removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact) or in the record (L16b, L16d, L17, L17b, L28, L28b). The use row
-    L60 likewise (the record holds no payment for a cost leaf phase could not
+    outcome fact; L13: one condition for every permanent it names), in the
+    record (L16b, L16d, L17, L17b, L28, L28b), or a fact kept outside the
+    record that reads the same text, so that deleting the row reads it twice
+    (L3: the whitelist's restriction word and ``attacked``; L8:
+    ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
+    likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
+        "L3",
         "L5",
+        "L8",
+        "L8b",
+        "L13",
         "L16b",
         "L16d",
         "L17",
@@ -789,6 +797,13 @@ def test_the_removal_rows_a_gap_blocks():
         "L28",
         "L28b",
     }
+    blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
+    # each names the fact outside the record that reads the same text
+    assert "attacked" in blocked["L3"]
+    assert "_restriction_blockers" in blocked["L3"]
+    assert "x_needed" in blocked["L8"]
+    assert "narrowed" in blocked["L8b"]
+    assert "Mythos of Nethroi" in blocked["L13"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "{T}: Flip a coin. If you win the flip, destroy all nonland
     # permanents." With L5 deleted the destruction reads as certain.

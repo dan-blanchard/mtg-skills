@@ -2238,6 +2238,14 @@ DEATH: tuple[Departure, ...] = (
             _reads_conditions(d) and any(map(_restriction, d.site.record.conditions))
         ),
         reads=lambda rec, _d: _without(rec, _restriction),
+        blocked_by="the restriction is read outside the record by the count-once"
+        " whitelist, as its word (deaths._restriction_blockers: Greater"
+        " Gargadon's 'Activate only if this card is suspended' is 'the"
+        " restriction RequiresCondition') or priced (an attack restriction is"
+        " deaths.ability_cost's attacked: Ancient Hellkite's 'Activate only if"
+        " this creature is attacking' is used at the attack rate); with L3"
+        " deleted the restriction would also be a condition, the same text read"
+        " twice: settle first which one owns an activation restriction",
     ),
     Departure(
         "L27",
@@ -2267,6 +2275,11 @@ DEATH: tuple[Departure, ...] = (
         4,
         _x_needed,
         sets={"conditional": False, "own_condition": False},
+        blocked_by="DeathLink.x_needed reads the same text outside the record"
+        " (deaths._x_needed, the turn cast_turn waits for the X): with L8"
+        " deleted, Martial Coup's 'If X is 5 or more, destroy all other"
+        " creatures.' would wait for an X of 5 and also be conditional, the"
+        " same text read twice: settle first which one owns 'If X is N or more'",
     ),
     Departure(
         "L8b",
@@ -2280,6 +2293,11 @@ DEATH: tuple[Departure, ...] = (
         reads=lambda rec, _d: _without(
             rec, lambda c: _tag(c.leaf) == "TargetMatchesFilter"
         ),
+        blocked_by="DeathLink.narrowed reads the same check outside the record"
+        " (deaths._target_check): with L8b deleted, Hydroblast's 'Destroy"
+        " target permanent if it's red.' would be narrowed to red and also"
+        " conditional, the same text read twice: settle first which one owns a"
+        " check of the target on its own clause",
     ),
     Departure(
         "L8c",
@@ -2309,6 +2327,12 @@ DEATH: tuple[Departure, ...] = (
         1,
         _holds_for_a_creature,
         sets={"conditional": False, "own_condition": False},
+        blocked_by="DeathLink holds one condition for every permanent it names"
+        " (its types and creature are read apart from it, no condition per"
+        " type): with L13 deleted, Mythos of Nethroi's 'Destroy target nonland"
+        " permanent if it's a creature or if {G}{W} was spent to cast this"
+        " spell.' would be conditional on a creature too, which always meets"
+        " 'if it's a creature'",
     ),
     Departure(
         "L26",
