@@ -1454,13 +1454,24 @@ def test_a_creature_that_entered_this_turn_is_read_by_the_turn_of_use():
     assert _at_instant_speed(card, link)
 
 
-@pytest.mark.parametrize(
-    "name", ["Sulfurous Blast", "Nefarox, Overlord of Grixis", "Frontier Siege"]
-)
-def test_a_cast_timing_an_attack_alone_and_a_chosen_mode_are_ones_own(name):
+@pytest.mark.parametrize("name", ["Sulfurous Blast", "Nefarox, Overlord of Grixis"])
+def test_a_cast_timing_and_an_attack_alone_are_ones_own(name):
     links = [link for link in counted_links(test_card(name)) if link.conditional]
     assert links
     assert all(link.own_condition for link in links)
+
+
+def test_a_mode_chosen_as_the_card_enters_is_no_condition():
+    """The owner's ruling of 2026-12-04 (the table step's C8): "A mode chosen
+    as the permanent enters (...) is covered by the earlier ruling that such
+    a mode is a free choice, like a modal spell's." Frontier Siege: "As this
+    enchantment enters, choose Khans or Dragons. (...) • Dragons — Whenever a
+    creature you control with flying enters, you may have it fight target
+    creature you don't control." Its fight was the controller's own condition
+    (DEATH L12, deleted); it is none."""
+    links = counted_links(test_card("Frontier Siege"))
+    assert links
+    assert not any(link.conditional or link.own_condition for link in links)
 
 
 def test_a_one_shot_its_player_times_finds_its_target():
