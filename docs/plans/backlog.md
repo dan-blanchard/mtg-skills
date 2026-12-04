@@ -651,16 +651,20 @@ phase-rs issue.
   the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
   the owner of a land the record also holds as a payment, so the table step prices that land by
   one of them only. Slice 4 is built: removal reads it (ADR-0070, "the record, slice 4"), every
-  link fact, number, label, row answer, need page and lane unchanged, its 27 departures the rows
+  link fact, number, label, row answer, need page and lane unchanged, its 28 departures the rows
   of `legacy.DEATH` and the shared use facts' 2 the rows of `legacy.USES` (proofs
-  `~/mtg/tuner-work/cause-graph/impact/terms-4/`). Gaps that block deleting a removal row:
+  `~/mtg/tuner-work/cause-graph/impact/terms-4/` and, over every card the bulk holds,
+  `terms-4-fix1/`). Gaps that block deleting a removal row:
   `DeathLink` holds no outcome fact, so a flip's or clash's arm would read as certain (Boompile,
   L5), and 219 link builds whose record holds an exclusive outcome no fact reads ("instead", a
   die's row, a vote, "if not", labels) already read as no condition; no outcome in the record
   for a flip phase typed with none (Goblin Assassin, L16b); no decider for an opponent's pick
   a parked clause reaches (Oracle en-Vec, L16d); the record's "its controller may" written as
   the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b); a guessed outcome
-  unplaced (The Toymaker's Trap, L28); no payment for a cost leaf phase could not parse (L60).
+  unplaced (The Toymaker's Trap, L28); an ability's own condition the record cannot place kept
+  on the ability's record only, carried to none of its instructions (Outfitted Jouster's
+  replacement "while it's equipped", L28b); no payment for a cost leaf phase could not parse
+  (L60).
   Open for the step that lets a number read the record's payments: an activation cost's
   creatures differ between `deaths.creatures_sacrificed` (the owner) and the record's
   plain-creature payments on 145 abilities of 140 cards (a creature named by a type or quality

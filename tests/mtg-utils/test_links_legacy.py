@@ -774,9 +774,9 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Six removal rows cannot be deleted without a wrong answer by the
+    """Seven removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact) or in the record (L16b, L16d, L17, L17b, L28). The use row
+    outcome fact) or in the record (L16b, L16d, L17, L17b, L28, L28b). The use row
     L60 likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
@@ -786,6 +786,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L17",
         "L17b",
         "L28",
+        "L28b",
     }
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "{T}: Flip a coin. If you win the flip, destroy all nonland
@@ -892,6 +893,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         ("L36", "Fraying Line", "ChangeZone", "own_condition", True, False),
         # "If they guessed right, sacrifice this enchantment.": a guessed outcome
         ("L28", "The Toymaker's Trap", "Sacrifice", "conditional", True, False),
+        # "If damage would be dealt to Outfitted Jouster while it's equipped,
+        # prevent that damage. When damage is prevented this way, sacrifice an
+        # Equipment attached to Outfitted Jouster.": the replacement's own
+        # condition, which the record cannot place (legal in Historic Brawl,
+        # Competitive Brawl, Historic and Timeless)
+        ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
         # "Then that permanent's controller may sacrifice a land of their choice."
         ("L25", "Chain of Vapor", "Sacrifice", "certain", True, False),
         # "Each opponent separates the creatures they control into two piles."

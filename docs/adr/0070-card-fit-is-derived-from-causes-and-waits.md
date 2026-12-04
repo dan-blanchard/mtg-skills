@@ -3778,16 +3778,17 @@ record and its payments are unchanged (the dump byte-identical to main's); the n
 `legacy.random_modes`) are literal, each tested on five cards whose value was written from the
 text first.
 
-**The table** (`legacy.DEATH`, 27 rows; `legacy.USES`, 2):
+**The table** (`legacy.DEATH`, 28 rows; `legacy.USES`, 2; `cards` counts every card the bulk holds
+whose links the row changes, 35,454 cards, since the fix round below):
 
 | flag | facts | shape | cards | blocked by | delete with |
 |---|---|---|---|---|---|
-| L5 | conditional, own | a coin flip's or clash's arm: a condition of chance | 17 | `DeathLink` holds no outcome fact (Boompile's destroy-all would be certain) | |
-| L48 | conditional, own | a trigger's event written as a condition: an intervening "if" | 49 | | L27 |
-| L12 | conditional, own | a label chosen as the permanent entered: an own condition | 3 | | |
-| L3 | conditional, own | an activation restriction: no condition (the whitelist's word) | 69 | | |
+| L5 | conditional, own | a coin flip's or clash's arm: a condition of chance | 19 | `DeathLink` holds no outcome fact (Boompile's destroy-all would be certain) | |
+| L48 | conditional, own | a trigger's event written as a condition: an intervening "if" | 51 | | L27 |
+| L12 | conditional, own | a label chosen as the permanent entered: an own condition | 5 | | |
+| L3 | conditional, own | an activation restriction: no condition (the whitelist's word) | 70 | | |
 | L27 | conditional, own | what grants the ability, its conditions unread | 19 | | |
-| L4 | conditional, own | a reflexive "when you do" after an instruction that is no choice: holds | 19 | | |
+| L4 | conditional, own | a reflexive "when you do" after an instruction that is no choice: holds | 25 | | |
 | L8 | conditional, own | "If X is N or more" on the clause: the X paid (`x_needed`) | 4 | | |
 | L8b | conditional, own | `TargetMatchesFilter` on the clause: a narrowing | 15 | | |
 | L8c | conditional, own | an "instead" with no base form beside it | 15 | | |
@@ -3796,28 +3797,31 @@ text first.
 | L26 | conditional, own | a cost leaf read under its ability's first-clause conditions | 3 | | |
 | L61 | conditional, own | a stated condition no node carries, unread on the planeswalker / battle damage | 6 | | |
 | L62 | conditional, own, cast_elsewhere, decided | a handed-out ability's cost and planeswalker / battle damage: no terms | 10 | | |
-| L15 | the four | the legend rule's link (CR 704.5j): no terms | 10 | | |
+| L15 | the four | the legend rule's link (CR 704.5j): no terms | 13 | | |
 | L32 | the four | a static or handed-out toughness reduction: no condition | 13 | | |
-| L16 | the four | a parked clause reads none of the record's terms but a stated condition | 4 | | |
+| L16 | the four | a parked clause reads none of the record's terms but a stated condition | 7 | | |
 | L16b | conditional | a parked clause after a flip typed with no outcome: a condition | 2 | no outcome in the record (Goblin Assassin's sacrifice would be certain) | |
 | L16c | conditional | a parked "sacrifice it" of a card that is no creature | 2 | | |
 | L16d | decided | a parked clause reaching what an opponent chose: theirs to decide | 1 | no decider in the record (Oracle en-Vec) | |
-| L36 | own | the "otherwise" of an "if you do" on the controller's option: own | 1 | | |
+| L36 | own | the "otherwise" of an "if you do" on the controller's option: own | 2 | | |
 | L28 | conditional | a condition the record cannot place (a guessed outcome) | 1 | no condition in the record (The Toymaker's Trap) | |
+| L28b | conditional | the ability's own condition the record cannot place (`OnlyIfStatic`), kept on the ability's record only | 1 | not carried to its instructions (Outfitted Jouster) | |
 | L25 | decided | another player's "may" on the clause: no other player's decision | 3 | | |
 | L37 | decided | a pile another player splits: no other player's decision | 2 | | |
 | L43 | decided | after another player's option declined: no one else decides | 2 | | |
 | L17 | decided | "Its controller may exile it": that player decides | 2 | the record's "its controller may" is the controller's (Livio, Oathsworn Sentinel) | |
 | L17b | decided | a sacrifice declined at a penalty (`punisher_choice`): another's decision | 8 | the same, Star Athlete | L25 |
 | L30 (USES) | cost words | the mana number's land of any land type: measured | 1 | | (mana) |
-| L60 (USES) | cost words | a cost leaf phase could not parse: "unimplemented" | 6 | no payment in the record | (removal, card draw, mana) |
+| L60 (USES) | cost words | a cost leaf phase could not parse: "unimplemented" | 13 | no payment in the record | (removal, card draw, mana) |
 
-With `DEATH` emptied, the facts are the literal views' alone: 614 field differences
-(conditional 314, own_condition 27, certain 14, count-once words 259) on 270 of the pool's
-cards (12,765 leave links), each explained by a row whose removal alone moves it, and each row's
-removal alone moves exactly its stated cards (`shadow.py`). With `USES` emptied, 7 cards'
-links move (removal 3, card draw 2, mana 2), each by a row naming that family (`usescan.py`).
-The pair scan (`pairscan.py`) finds two rows that undo another: L48 undoes L27 on D-7 Battle
+With `DEATH` emptied, the facts are the literal views' alone: on every card the bulk holds, 668
+field differences (conditional 336, own_condition 38, certain 15, count-once words 279) on 291
+cards (13,626 leave links), each explained by a row whose removal alone moves it, and each row's
+removal alone moves exactly its stated cards (on the Commander-legal pool, as the slice first
+measured with `shadow.py`, 614 on 270 cards of 12,765 leave links). With `USES` emptied, 14
+cards' links move (removal 6, card draw 4, mana 5; Commander-legal, 7), each by a row naming
+that family (the review's `scan.py --all --uses`, `impact/terms-4-fix1/`). The pair scan
+(`pairscan.py`, and the same scan over the whole bulk) finds two rows that undo another: L48 undoes L27 on D-7 Battle
 Cruiser and Dawnsire, Sunstar Dreadnought; L17b undoes L25 on five cards (Braids's Frightful
 Return; Braids, Arisen Nightmare; Fandaniel, Telophoroi Ascian; Pillar Tombs of Aku; Rakdos,
 Patron of Chaos). Across the tables, on the 2,578 trees with links of two or more families, no
@@ -3867,6 +3871,24 @@ reads a leave link (`need_reads`, the lanes over `labels`, the card reads). The 
 code key covers `terms` and `legacy` and changes with this slice (the index is rebuilt in the
 scoring run); the card-reads sidecar's (`card_reads._READERS` holds the leave links) covers
 them; the tree store's covers neither. No lane value moved.
+
+### The record, slice 4, fix round 1 (2026-12-04): every card the bulk holds
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-terms-4.md`) proved the
+slice on every card the bulk holds, not only the Commander-legal ones, and found a link fact
+that moved on a card the tuner serves: Outfitted Jouster (legal in Historic Brawl, Competitive
+Brawl, Historic and Timeless): "If damage would be dealt to Outfitted Jouster while it's
+equipped, prevent that damage. When damage is prevented this way, sacrifice an Equipment
+attached to Outfitted Jouster." Its sacrifice link went from `conditional` True to False while
+its count-once words still said "a condition". The old reading took the replacement's own
+condition (phase's `OnlyIfStatic`, "while it's equipped") from the replacement's root
+(`reads.effect_conditional`); the record keeps a condition it cannot place on the ability's own
+record (`unplaced`) and carries to the ability's instructions only the conditions it places.
+That is row L28b (1 card, none Commander-legal), blocked by the gap. From this round on, a
+removal or use row's `cards` and every proof cover every card `CardPool.by_name` holds (35,454,
+one an oracle id), against main: the whole-bulk facts dump (the review's `facts.py`: every field
+of every leave, death, card-draw, mana and body link, every wait and the labels) differs, after
+this round's fixes, on 0 cards in every family.
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 

@@ -110,19 +110,27 @@ all), the resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
 ``random_modes`` (:func:`random_modes`) off the literal views at the key of
 the instruction each is built from (a keyword's at its keyword's record, a
 token's keyword at the instruction that makes the token, a Saga's at its
-rule's); :func:`death_facts` applies :data:`DEATH` (27 rows) on a
+rule's); :func:`death_facts` applies :data:`DEATH` (28 rows) on a
 :class:`DeathRead` as :func:`mana_facts` applies :data:`MANA`. A flag is the
 census's where it filed the shape for removal (L3, L4, L8, L12, L13, L15 to
 L17, L25 to L28, L32, L36, L37, L43, L48; the design's L5), with a letter
 added where one census flag is several shapes (L8b to L8d: the census's L8,
 ``deaths._conditional``'s private exemptions, is four; L16b to L16d, L17b),
 and a new number where the census filed the shape under another flag (L61,
-L62; L60, a use row). With :data:`DEATH` empty, the facts the views derive
-are the literal views' alone (on the Commander-legal pool, 614 field
-differences from the table's on 270 cards' 12,765 leave links, every one
-named by a row whose removal alone moves it; ``impact/terms-4/shadow.py``);
-its pair scan, ``impact/terms-4/pairscan.py`` (two rows to delete with
-another: L48 with L27, L17b with L25). The
+L62; L60, a use row; L28b, the census's L28 where the condition is the
+ability's own). A row's ``cards`` counts every card the bulk holds whose links
+it changes (35,454 cards, one an oracle id, Commander-legal or not: the tuner
+also serves Brawl, Historic Brawl and Competitive Brawl, so the proofs run over
+the whole bulk since slice 4's first fix round, which found Outfitted Jouster's
+link, legal in Historic and Competitive Brawl, moved with no row; the
+Commander-legal counts stated before it differ on L3, L4, L5, L12, L15, L16,
+L36, L48 and L60, and L28b turns no Commander-legal card). With :data:`DEATH`
+empty, the facts the views derive are the literal views' alone (668 field
+differences from the table's on 291 cards' 13,626 leave links, every one
+named by a row whose removal alone moves it, each row's removal alone moving
+exactly its ``cards``: ``impact/review-terms-4/scan.py --all``, run in
+``impact/terms-4-fix1/``); its pair scan in the same run (two rows to delete
+with another: L48 with L27, L17b with L25). The
 count-once whitelist's cost reads, which the card-draw and mana links share
 (``deaths.ability_blockers``, ``deaths.unit_use_facts``), read the record of
 the card's own activated ability (``deaths.use_record_facts``): its measured
@@ -130,7 +138,7 @@ supplies (``spends``, :func:`terms.supplies_spent`: no departure for the
 removal and card-draw links) and its unmeasured payments, in the whitelist's
 words (:func:`terms.unmeasured_costs`), with :data:`USES` (2 rows, each naming
 the families it turns: L30 the mana number's lands of any land type, 1 card;
-L60 a cost leaf phase could not parse, 6 cards across the three families;
+L60 a cost leaf phase could not parse, 13 cards across the three families;
 :func:`use_facts`). No row of one table turns a link of another family but
 the :data:`USES` rows (``impact/terms-4/usescan.py``: 2,578 trees with links
 of two or more families). Outside the tables (counts on the Commander-legal
@@ -2108,6 +2116,26 @@ def _ability_conditions(rec: tm.Terms, d: DeathRead) -> tm.Terms:
     )
 
 
+def _ability_condition_unplaced(d: DeathRead) -> bool:
+    """L28b: the condition of the ability itself (the root's own: a
+    replacement's, a trigger's, a static's) has a leaf the record cannot place
+    (:data:`terms.UNPLACED_CONDITIONS`: "If damage would be dealt to Outfitted
+    Jouster while it's equipped", phase's ``OnlyIfStatic``), which the record
+    keeps on the ability's own record only (``unplaced``) and carries to none
+    of its instructions, as it carries a condition it places."""
+    if not _reads_conditions(d):
+        return False
+    ab = d.site.record.ability
+    if ab is None or ab not in d.site.terms:
+        return False
+    held = d.site.terms[ab].unplaced
+    return any(
+        f"{tm.UNPLACED_CONDITIONS[tag]} ({tag})" in held
+        for tag in map(tag_of, tm.condition_leaves(getattr(d.root, "condition", None)))
+        if tag in tm.UNPLACED_CONDITIONS
+    )
+
+
 def _after_open_flip(d: DeathRead) -> bool:
     """L16: a clause phase left unparsed after a coin flip phase typed with no
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
@@ -2162,7 +2190,7 @@ DEATH: tuple[Departure, ...] = (
         "a coin flip's or a clash's arm (an 'if you win') is a condition of"
         " chance (reads.effect_conditional reads the flip's outcome), beside"
         " its outcome",
-        17,
+        19,
         lambda d: _reads_conditions(d) and _flip(d),
         reads=_flip_condition,
         blocked_by="DeathLink holds no outcome fact and DEATH_DERIVED reads"
@@ -2174,7 +2202,7 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        49,
+        51,
         lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # undoes L27 on two Station cards (D-7 Battle Cruiser; Dawnsire,
@@ -2189,7 +2217,7 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a mode chosen as the permanent entered (a chosen label) is an own"
         " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
-        3,
+        5,
         lambda d: _reads_conditions(d) and bool(_entered_modes(d, CHOSEN_LABEL)),
         reads=_mode_condition(CHOSEN_LABEL),
     ),
@@ -2199,7 +2227,7 @@ DEATH: tuple[Departure, ...] = (
         "an activation restriction is no condition: the count-once whitelist"
         " reads it as a restriction word or prices it"
         " (deaths._restriction_blockers)",
-        69,
+        70,
         lambda d: (
             _reads_conditions(d) and any(map(_restriction, d.site.record.conditions))
         ),
@@ -2220,7 +2248,7 @@ DEATH: tuple[Departure, ...] = (
         "a reflexive 'when you do' after an instruction that is no choice and"
         " under no condition of its own is read as holding whenever the ability"
         " resolves (reads.reflexive_holds)",
-        19,
+        25,
         _reflexive_holds,
         reads=lambda rec, _d: dataclasses.replace(rec, after=None),
     ),
@@ -2312,7 +2340,7 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition", "cast_elsewhere", "decided"),
         "the legend rule's link (CR 704.5j) is built with no condition and no"
         " other player's decision",
-        10,
+        13,
         lambda d: d.via == VIA_LEGEND,
         sets=_NO_TERMS,
     ),
@@ -2331,7 +2359,7 @@ DEATH: tuple[Departure, ...] = (
         "a clause phase left unparsed (the recovery stage's reading) reads none"
         " of the record's terms but a condition the text states and no node"
         " carries",
-        4,
+        7,
         lambda d: d.via == VIA_RECOVERED,
         reads=lambda rec, _d: dataclasses.replace(
             _without(rec, lambda c: not (_unread(c) and c.leaf == tm.UNREAD_CONDITION)),
@@ -2387,7 +2415,7 @@ DEATH: tuple[Departure, ...] = (
         "the 'otherwise' of an 'if you do' on an option the record gives the"
         " controller is their own condition (reads.condition_owned on the"
         " clause's EffectOutcome, reached from its else arm)",
-        1,
+        2,
         lambda d: (
             _reads_conditions(d)
             and d.site.record.after is not None
@@ -2406,6 +2434,23 @@ DEATH: tuple[Departure, ...] = (
         blocked_by="The Toymaker's Trap's 'If they guessed right, sacrifice"
         " this enchantment' is unplaced (a guessed outcome): the record holds"
         " no condition or outcome for it, so the sacrifice would be certain",
+    ),
+    Departure(
+        "L28b",
+        ("conditional",),
+        "the ability's own condition the record cannot place (a replacement's"
+        " 'while it's equipped', phase's OnlyIfStatic), kept on the ability's"
+        " record only, is a condition of its instructions",
+        1,
+        _ability_condition_unplaced,
+        reads=_unplaced_as_condition,
+        blocked_by="the record carries an ability's own conditions to its"
+        " instructions but not one it cannot place (kept in the ability"
+        " record's unplaced): with L28b deleted, Outfitted Jouster's 'If damage"
+        " would be dealt to Outfitted Jouster while it's equipped, prevent that"
+        " damage. When damage is prevented this way, sacrifice an Equipment"
+        " attached to Outfitted Jouster.' would read as a sacrifice under no"
+        " condition, while its count-once word still says 'a condition'",
     ),
     Departure(
         "L25",
@@ -2564,7 +2609,7 @@ USES: tuple[Departure, ...] = (
         ("cost_words",),
         "a cost leaf phase could not parse is the count-once word"
         " 'unimplemented' (supplies.cost_blockers: its tag)",
-        6,
+        13,
         lambda d: d.via == VIA_USE and _unparsed_cost(d),
         words=lambda _d: ("unimplemented",),
         blocked_by="the record holds no payment for a cost leaf phase could not"
