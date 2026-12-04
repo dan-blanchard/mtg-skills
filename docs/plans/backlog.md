@@ -676,8 +676,49 @@ phase-rs issue.
   plain-creature payments on 145 abilities of 140 cards (a creature named by a type or quality
   counted by the use fact, an X, and the record filing "Sacrifice one or more artifacts" —
   Radiant Lotus — and "Sacrifice up to three permanents" — Baba Lysaga, Night Witch — as a
-  plain creature, which is wrong by the text); a -X loyalty cost is -1 on the link and no count
-  in the record (15 links on 9 cards). Gaps that block deleting a mana row: `ManaLink` holds no outcome fact and
+  plain creature, which is wrong by the text; likewise, found by slice 4's review and checked
+  in `impact/terms-4-fix1/out/payments.txt`, Sandstone Deadfall's "{T}, Sacrifice two lands and
+  this artifact: Destroy target attacking creature." is recorded as two lands and a plain
+  creature, and Urborg Panther's "Sacrifice a creature named Feral Shadow, a creature named
+  Breathstealer, and this creature" as two named sacrifices and a plain creature, where "this
+  artifact" and "this creature" are the card itself); a -X loyalty cost is -1 on the link and
+  no count in the record (15 links on 9 cards). Another player's "unless pays" on a damage
+  route is read by no fact, beside L5's gap: Rhystic Lightning ("Rhystic Lightning deals 4
+  damage to any target unless that permanent's controller or that player pays {2}. If they
+  do, Rhystic Lightning deals 2 damage to the permanent or player.") has the target's
+  controller's "unless" in the record, but `certain` is False on a damage route whoever
+  decides and the removal number's declined read (`impact`) asks a certain route, so the
+  damage counts as if no one could pay. A loose link (no record at its key) raises
+  `LookupError` on the tuner's own path (`extract_signals`, the signals-index build,
+  `deck-tune`), with nothing to catch it: 0 on the whole bulk today, the pin bump's
+  regeneration steps and `test_no_link_of_the_snapshot_is_loose` are the gate (ADR-0070,
+  slice 4's fix round 1); the review suggested production degrade instead (log it, read the
+  link with no terms facts) and leave the raise to tests and the pin bump, for the owner.
+  *Four questions for the owner, undecided* (each an unblocked removal row whose deletion is a
+  ruling; text from `scryfall-lookup`): (L4) is a reflexive "when you do" after a mandatory
+  instruction a condition of what follows? Auron, Venerated Guardian ("Whenever Auron attacks,
+  put a +1/+1 counter on it. When you do, exile target creature defending player controls with
+  power less than Auron's power until Auron leaves the battlefield."), Back for More ("Return
+  target creature card from your graveyard to the battlefield. When you do, it fights up to one
+  target creature you don't control."), Kraven's Last Hunt ("I — Mill five cards. When you do,
+  this Saga deals damage equal to the greatest power among creature cards in your graveyard to
+  target creature."); CR 603.12 says a reflexive trigger triggers "based on whether the trigger
+  event or events occurred earlier during the resolution", not whether a mandatory instruction
+  is a condition; 25 cards. (L37) does an opponent splitting piles decide whether a creature
+  dies, or only which? Make an Example ("Each opponent separates the creatures they control
+  into two piles. For each opponent, you choose one of their piles. Each opponent sacrifices the
+  creatures in their chosen pile."), Boneyard Parley ("An opponent separates those cards into
+  two piles. Put all cards from the pile of your choice onto the battlefield under your control
+  and the rest into their owners' graveyards."). (L16c) is a parked "Sacrifice [this]" of a
+  card that is no creature conditional, as the old reading made it (an Equipment's granted
+  ability, there only while it is attached)? Blazing Torch ("Equipped creature has '{T},
+  Sacrifice Blazing Torch: Blazing Torch deals 2 damage to any target.'"), Ninja's Kunai
+  ("Equipped creature has '{1}, {T}, Sacrifice Ninja's Kunai: Ninja's Kunai deals 3 damage to
+  any target.'"). (L12) is a mode chosen as the permanent entered a condition of that mode's
+  instructions, or a free choice as the record files it? Frontier Siege ("As this enchantment
+  enters, choose Khans or Dragons. … • Dragons — Whenever a creature you control with flying
+  enters, you may have it fight target creature you don't control."), Outpost Siege; 5
+  cards. Gaps that block deleting a mana row: `ManaLink` holds no outcome fact and
   `legacy.MANA_DERIVED` reads none, so a flip's Treasure would read as certain (The Gold Saucer,
   L5), and a die roll's row already reads as certain with the table or without it, no row
   standing for it (Journey to the Lost City's "1—9 | You may put a land card from among those

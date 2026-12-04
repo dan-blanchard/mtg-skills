@@ -126,6 +126,10 @@ uv run bump-phase-pin <tag> --install-phase # also move the cargo clone (playtes
   missing when the machine has no archive or no Arena card database, and a note says so
   when there is no report for the old pin yet (every crosscheck run keeps one, so run
   `arena-crosscheck` before a bump to have a baseline).
+- **Loose links.** A leave, death, card-draw, mana or body link with no terms record at its key
+  raises `LookupError`, which nothing on the tuner's path catches: the regeneration steps (the
+  signals index over the whole pool) and `test_no_link_of_the_snapshot_is_loose` are where a
+  new one shows, so fix the record's walk for it before the bump lands.
 - **Roster counts.** Step 4 rewrites the counts `tests/mtg-utils/test_card_ir_mirror.py`
   pins (its generated block: the Effect roster, zero-instance and observed variants,
   the tagged + struct mirror classes) from the rosters and the substrate fixtures; a

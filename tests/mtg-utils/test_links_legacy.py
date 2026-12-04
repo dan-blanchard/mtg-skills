@@ -22,11 +22,20 @@ import re
 
 import pytest
 
-from mtg_utils._analysis.links import deaths, draws, legacy, mana, supplies
+from mtg_utils._analysis.links import (
+    bodies,
+    deaths,
+    draw_impact,
+    draws,
+    legacy,
+    mana,
+    mana_impact,
+    supplies,
+)
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, tag_of
 from mtg_utils._card_ir.trees import trees_for
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import snapshot_records, test_card
 
 
 def _links(name: str, table: tuple[legacy.Departure, ...]) -> list[draws.DrawLink]:
@@ -1162,6 +1171,32 @@ def test_the_removal_rows_turn_only_removal():
         for family, links in full.items():
             if family != own:
                 assert empty[family] == links, (name, family)
+
+
+def test_no_link_of_the_snapshot_is_loose():
+    """Every link of every family has a record at its key: a leave, death,
+    card-draw, mana or body link with none raises ``LookupError``
+    (``deaths._record_facts``, ``deaths.use_record_facts``, ``draws``,
+    ``mana``), and nothing on the tuner's path catches it, so one loose link
+    would stop ``extract_signals``, the signals-index build and ``deck-tune``.
+    There are none on the whole bulk (35,454 cards, the review's
+    ``impact/review-terms-4/facts.py``); a new one can arrive only with a phase
+    pin bump or a correction-layer edit, whose regeneration steps would show
+    it. This walks every card of the test snapshot."""
+    loose = []
+    for card in snapshot_records():
+        for build in (
+            deaths.card_leave_links,
+            deaths.card_death_links,
+            draw_impact.card_draw_links,
+            mana_impact.card_mana_links,
+            bodies.card_body_links,
+        ):
+            try:
+                build(card)
+            except LookupError as exc:
+                loose.append((card["name"], build.__name__, str(exc)))
+    assert loose == []
 
 
 @pytest.mark.parametrize(

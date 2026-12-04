@@ -1901,7 +1901,8 @@ _READS_CONDITIONS: frozenset[str] = frozenset(
 )
 
 #: The conditions on a spell's first wrapper that say how it was paid for: an
-#: alternative cost (CR 118.9) or an additional one (a kicker).
+#: alternative cost (CR 118.9) or an additional one (CR 118.8: a kicker,
+#: CR 702.33a).
 COST_RIDERS: frozenset[str] = frozenset(
     {"AlternativeManaCostPaid", "AdditionalCostPaid"}
 )
@@ -2077,10 +2078,14 @@ def _instead_of_another_verb(d: DeathRead) -> bool:
 
 def _cost_rider(d: DeathRead) -> bool:
     """L8d: how a spell or an ability was paid for, on its first wrapper,
-    read as a rider of that first instruction only (a kicker's, CR 118.9:
-    "If the {1}{B} cost was paid, an opponent draws a card. Exile target
-    creature or planeswalker" — Baleful Mastery), for an instruction after
-    it with no condition of its own."""
+    read as a rider of that first instruction only, for an instruction after
+    it with no condition of its own: an alternative cost (CR 118.9: "a cost
+    ... that its controller may pay rather than paying the spell's mana
+    cost"; Baleful Mastery's "You may pay {1}{B} rather than pay this
+    spell's mana cost. If the {1}{B} cost was paid, an opponent draws a card.
+    Exile target creature or planeswalker.") or an additional one (CR 118.8;
+    a kicker, CR 702.33a: "You may pay an additional [cost] as you cast this
+    spell")."""
     if d.via != VIA_INSTRUCTION or d.root is None:
         return False
     return (

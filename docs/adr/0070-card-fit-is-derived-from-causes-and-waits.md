@@ -3865,7 +3865,11 @@ full order) are byte-identical; `lanes` changes 0 of 32,573 cards; the record du
 lines) is byte-identical; no link of the whole pool (13,626 on 35,454 cards) is loose. Building
 the leave links over the pool takes 3.32 s on main and 2.79 s on the branch with each tree's
 record already built (6.28 s, once a tree, shared with the card-draw and mana links); one
-`impact` pass over the pool 7.35 s and 7.88 s.
+`impact` pass over the pool 7.35 s and 7.88 s, likewise measured with every tree's record
+already built: in a cold process nothing else builds the record first (no tuner path reads the
+card-draw or mana links), so its first `impact` over a tree pays the record's build too, up to
+about 6.3 s more over the whole pool, once a process (the card-reads sidecar's persisted leave
+links spare a warm run).
 
 **What reads the record now.** `deaths`, `draws`, `mana` and `legacy` import `terms`; the
 numbers, `bodies` and `labels` reach it only through them (a test), and so does everything that
@@ -3950,6 +3954,35 @@ The table after the round: `DEATH` 30 rows, `USES` 2; with `DEATH` emptied the 6
 on 291 cards are each named by a row whose removal alone moves exactly its stated cards, and the
 pair scan over the whole bulk finds no pair of closures that gives a fact neither reading has
 (`impact/terms-4-fix1/out/scan-all-*.txt`).
+
+**A loose link raises on the tuner's own path.** A leave, death, card-draw, mana or body link
+with no record at its key raises `LookupError` (`deaths._record_facts`,
+`deaths.use_record_facts`, `draws`, `mana`), and nothing catches it: one loose link would stop
+`extract_signals` for its card (the lanes over `labels` read the leave links), with it the
+signals-index build, and every `deck-tune` whose pool holds the card. There are 0 on the whole
+bulk today (every link of the five kinds on all 35,454 cards, the review's `facts.py`, re-run
+on this round's code); card trees move only with a phase pin bump or a correction-layer edit,
+and the pin bump's regeneration steps (the signals index over the whole pool) are where a new
+one would show (`docs/phase-pin-bump.md`'s report sections). `test_no_link_of_the_snapshot_is_loose`
+walks every card of the test snapshot.
+
+**Citations.** `legacy._cost_rider` (moved from main's `deaths._conditional`) called Baleful
+Mastery's "If the {1}{B} cost was paid" a kicker's, CR 118.9. CR 118.9 is alternative costs ("a
+cost ... that its controller may pay rather than paying the spell's mana cost"), which Baleful
+Mastery's "You may pay {1}{B} rather than pay this spell's mana cost" is; a kicker is an
+additional cost (CR 118.8: "a cost listed in a spell's rules text ... that its controller must
+pay at the same time they pay the spell's mana cost"; CR 702.33a: "'Kicker [cost]' means 'You
+may pay an additional [cost] as you cast this spell.'"). The docstring now cites each for what
+it is.
+
+**Four questions for the owner, undecided** (each an unblocked row whose deletion would be a
+ruling; the backlog lists them with the cards' text): L4, is a reflexive "when you do" after a
+mandatory instruction a condition (Auron, Venerated Guardian; Back for More; Kraven's Last
+Hunt)? L37, does an opponent splitting piles decide whether a creature dies, or only which (Make
+an Example; Boneyard Parley)? L16c, is a parked self-sacrifice on a card that is no creature (an
+Equipment's granted "Sacrifice [this]": Blazing Torch, Ninja's Kunai) a condition? L12, is a
+mode chosen as the permanent entered (a Siege's "choose Khans or Dragons") a condition of the
+mode's instructions?
 
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
