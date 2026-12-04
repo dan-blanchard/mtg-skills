@@ -95,10 +95,10 @@ shared read of an instruction's player (ADR-0070's amendment "who receives
 the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
-its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7e (deleted by
-the table step's A3), the wrappers it reads
-(``ManaRead.chain``) in L7, L7d, L7f and L7g (as built also in L55, L58
-and L58b, which the table step's A2 deleted).
+its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7e and L7g
+(deleted by the table step's A3 and C1), the wrappers it reads
+(``ManaRead.chain``) in L7, L7d and L7f (as built also in L7g, which the
+table step's C1 deleted, and in L55, L58 and L58b, which its A2 deleted).
 
 Slice 4: removal. The leave and death links (``links.deaths``, every
 builder: an instruction or cost leaf, a made object, a planeswalker or battle
@@ -203,10 +203,18 @@ player and the defending player": Harbor Guardian's and Sibilant Spirit's
 The tables now: :data:`DRAW` 23 rows (eight blocked), :data:`MANA` 24,
 :data:`DEATH` 26 (fourteen blocked), :data:`USES` 2.
 
+Phase C deletes the rows the owner has ruled on, each moving per-card numbers,
+from the smallest effect up; its part one: C1, a condition gates what its
+sentence says (the amendment "a condition is read where the text puts it"),
+deleted MANA L7g (Recross the Paths's land, no longer under the clash's "if
+you win", which gates the return alone). The tables now: :data:`DRAW` 23 rows
+(eight blocked), :data:`MANA` 23, :data:`DEATH` 27 (fifteen blocked),
+:data:`USES` 2.
+
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
-section "the table step, phase A".
+amendments "the table step, phase A" and "the table step, phase C, part one".
 """
 
 from __future__ import annotations
@@ -1198,8 +1206,8 @@ def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
     ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The rows L7, L7d, L7f and L7g each name one shape of it (L7e, a fifth,
-    went with the table step's A3)."""
+    The rows L7, L7d and L7f each name one shape of it (L7e, a fifth, went
+    with the table step's A3, L7g, a fourth, with its C1)."""
     return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
 
 
@@ -1272,21 +1280,6 @@ def _controls_count_target(d: ManaRead) -> bool:
             for n in iter_typed_nodes(getattr(w, "effect", None))
         )
         for w in d.chain
-    )
-
-
-def _condition_after_link(d: ManaRead) -> bool:
-    """L7g: a condition on a clause after the link's own instruction (the walk
-    reads the chain to the first instruction of the mana family's verbs, and
-    the link's is none of them)."""
-    own = next(
-        (i for i, w in enumerate(d.chain) if getattr(w, "effect", None) is d.node),
-        None,
-    )
-    return (
-        _chain_other(d)
-        and own is not None
-        and any(place > own for place, _cond, _previous in _chain_conditions(d))
     )
 
 
@@ -1512,18 +1505,6 @@ MANA: tuple[Departure, ...] = (
         " goes on the stack but no legal choices can be made for it, … the"
         " ability is simply removed from the stack', so with L7f deleted Oath"
         " of Lieges's search would be certain",
-    ),
-    Departure(
-        "L7g",
-        ("conditional",),
-        "a condition on a clause after the link's own instruction gates the"
-        " link (mana._chain_gate 'other': the walk reads the chain to the"
-        " first instruction of the mana family's verbs, and a reveal-until is"
-        " none: Recross the Paths's 'Clash with an opponent. If you win, return"
-        " Recross the Paths to its owner's hand.' after its land is put)",
-        1,
-        _condition_after_link,
-        sets=True,
     ),
     Departure(
         "L7b",

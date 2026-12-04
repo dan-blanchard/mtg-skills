@@ -574,10 +574,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "that player chooses target player who controls more lands than
         # they do and is their opponent. The first player may search …"
         ("L7f", "Oath of Lieges", "SearchLibrary", "conditional", True, False),
-        # "Put that card onto the battlefield … Clash with an opponent. If
-        # you win, return Recross the Paths to its owner's hand.": the
-        # clash's "if" read on the land put before it
-        ("L7g", "Recross the Paths", "RevealUntil", "conditional", True, False),
         # "target opponent may have you create two Lander tokens": another
         # player's option read as a condition
         ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
@@ -1398,6 +1394,17 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # sacrifices the creatures in their chosen pile. (Piles can be
         # empty.)": certain
         ("DEATH", "L37", "Make an Example", "Sacrifice", {}, "certain", True),
+        # The table step, phase C: rows the owner ruled on, each moving a number
+        # (the movers' numbers: test_links_table_step_c.py).
+        # C1, a condition gates what its sentence says (the amendment "a
+        # condition is read where the text puts it", CR 608.2c). "Reveal cards
+        # from the top of your library until you reveal a land card. Put that
+        # card onto the battlefield and the rest on the bottom of your library in
+        # any order. Clash with an opponent. If you win, return Recross the
+        # Paths to its owner's hand.": the clash's "if you win" opens the last
+        # sentence and gates the return alone; the land is put whatever the
+        # clash gives
+        ("MANA", "L7g", "Recross the Paths", "RevealUntil", {}, "conditional", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
