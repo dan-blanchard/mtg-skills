@@ -9,6 +9,8 @@ worked from the card's oracle text.
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.crosswalk.reads import tag_of
 from mtg_utils._card_ir.trees import trees_for
@@ -187,6 +189,46 @@ def test_resolved_reads_an_aligned_decider_as_the_shares_player():
         assert tm.after_is_condition(own, share=share), share
 
 
+def test_resolved_reads_an_aligned_wait_as_the_shares_player():
+    """An "if they do" / "if they don't" on an option of a player who may be
+    the controller, where that player is the instruction's own
+    (``After.aligned``), is read on the share as the decider is
+    (``terms.resolved``'s wait branch). Curse of Chaos: "that attacking player
+    may discard a card. If the player does, they draw a card." On the
+    controller's share the draw waits on the controller's own option: no other
+    player's decision, an own condition; on another player's share, that
+    player's decision and no own condition. Pillar Tombs of Aku: "that player
+    may sacrifice a creature of their choice. If that player doesn't, they
+    lose 5 life": on the controller's share a free decline of their own (no
+    condition), on another player's that player's decision (a condition)."""
+    draw = _site("Curse of Chaos", "Draw")
+    assert draw.record.after is not None
+    assert (draw.record.after.decider, draw.record.after.aligned) == (
+        "each_player",
+        True,
+    )
+    assert (tm.decided(draw, share="you"), tm.own_condition(draw, share="you")) == (
+        False,
+        True,
+    )
+    assert (
+        tm.decided(draw, share="another"),
+        tm.own_condition(draw, share="another"),
+    ) == (True, False)
+    loss = _site("Pillar Tombs of Aku", "LoseLife")
+    assert (
+        tm.conditional(loss, share="you"),
+        tm.decided(loss, share="you"),
+    ) == (False, False)
+    assert (
+        tm.conditional(loss, share="another"),
+        tm.decided(loss, share="another"),
+    ) == (True, True)
+    # as written, another player's decision and a condition on every share
+    for s in (draw, loss):
+        assert (tm.conditional(s), tm.decided(s)) == (True, True)
+
+
 def test_leave_links_are_built_per_share():
     """ "Whenever a player casts a creature spell, that player sacrifices a
     permanent of their choice unless they pay {1}." (Aether Barrier): no row
@@ -212,7 +254,8 @@ def test_no_share_changes_no_fact():
     """With no share every record reads as written, and a tree whose records
     a share changes nowhere (``terms.reads_by_share``) reads the same on
     every share and builds its leave links once: on every testkit card. The
-    removal number and the removal row read by no side ask for no share."""
+    removal number and the removal row, read by no side, are main's values
+    (:data:`AS_WRITTEN`)."""
     from mtg_utils._analysis.links import deaths, impact, labels
     from mtg_utils.testkit import snapshot_records
 
@@ -232,15 +275,29 @@ def test_no_share_changes_no_fact():
                 assert deaths.leave_links(tree, share) is deaths.leave_links(tree)
         assert deaths.card_leave_links(card, None) is deaths.card_leave_links(card)
     assert by_share > 0
-    for name in ("Aether Barrier", "Crystal Shard", "Pillar Tombs of Aku"):
+    for name, (yours, theirs, any_side, row) in AS_WRITTEN.items():
         card = test_card(name)
-        for side in ("yours", "theirs", "any"):
-            assert impact.impact(card, impact.COMMANDER, side) == impact.impact(
-                card, impact.COMMANDER, side, by_side=False
-            )
-        assert labels.removes_for_a_row(card, impact.COMMANDER) == (
-            labels.removes_for_a_row(card, impact.COMMANDER, by_side=False)
-        )
+        got = [
+            impact.impact(card, impact.COMMANDER, side)[0]
+            for side in ("yours", "theirs", "any")
+        ]
+        assert got == pytest.approx([yours, theirs, any_side], abs=5e-4), name
+        assert labels.removes_for_a_row(card, impact.COMMANDER) is row, name
+
+
+#: The removal number on Commander with no share (yours, theirs, any) and the
+#: removal row's answer: main's values (a97cb0dc), read with every record as
+#: written. Each "unless" or "may" below reads as another player's decision
+#: (the condition value) on every side. Aether Barrier: "that player
+#: sacrifices a permanent of their choice unless they pay {1}." Crystal Shard:
+#: "Return target creature to its owner's hand unless its controller pays
+#: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
+#: choice." (its row False on Commander: under half a plain kill a game).
+AS_WRITTEN = {
+    "Aether Barrier": (0.1101, 0.1415, 0.1415, True),
+    "Crystal Shard": (0.5284, 0.5342, 0.5666, True),
+    "Pillar Tombs of Aku": (0.4226, 0.3438, 0.4226, False),
+}
 
 
 def test_the_removal_number_reads_its_sides_build_when_asked():
