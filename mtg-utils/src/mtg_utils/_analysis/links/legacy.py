@@ -1269,7 +1269,11 @@ MANA: tuple[Departure, ...] = (
         blocked_by="ManaLink holds no outcome fact and MANA_DERIVED reads none"
         " (card draw's branch has no mana counterpart): with L5 deleted, The"
         " Gold Saucer's '{2}, {T}: Flip a coin. If you win the flip, create a"
-        " Treasure token.' would read as certain",
+        " Treasure token.' would read as certain. The same gap covers a die"
+        " roll's row, which no row stands for, so it reads as certain with the"
+        " table or without it: Journey to the Lost City's '1—9 | You may put a"
+        " land card from among those cards onto the battlefield.' (the"
+        " record's outcome kind 'die', share 0.45)",
     ),
     Departure(
         "L12",
