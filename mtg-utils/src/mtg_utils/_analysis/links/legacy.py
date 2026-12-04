@@ -215,9 +215,20 @@ sacrificed at every upkeep, which its text does not support, so the row stays,
 blocked by the link's missing narrowing (its ``blocked_by``); C4, a free
 decline is no condition (the amendment "a condition is read where the text
 puts it", fix round 1), deleted MANA L7d (Vaan, Street Thief's Treasure and
-Kellan, the Kid's land after the controller's own "you may cast" declined).
-The tables now: :data:`DRAW` 23 rows (eight blocked), :data:`MANA` 22,
-:data:`DEATH` 27 (sixteen blocked), :data:`USES` 2.
+Kellan, the Kid's land after the controller's own "you may cast" declined);
+C7, a static's or a granted trigger's own condition on a state of the game is
+a condition (the same ruling, "a state of the game"), deleted MANA L39 (Guild
+Artisan's granted "if no opponent has more life than that player") and split
+DEATH L32 by what the static's condition asks, deleting the state of the game
+(Precipitous Drop's dungeon, Patriarch's Desire's threshold, five Djinns'
+most common colour) and keeping L32b, a condition on what the creature it
+applies to is (Gift of Fangs's "as long as it's a Vampire. Otherwise",
+blocked: ``DeathLink.narrowed`` reads the same text), and L32c, a condition on
+whose turn it is (Vibrating Sphere's "During turns other than yours", which no
+ruling yet reads as a condition: the owner's rulings make an activation
+restriction on timing none). The tables now: :data:`DRAW` 23 rows (eight
+blocked), :data:`MANA` 21, :data:`DEATH` 28 (seventeen blocked), :data:`USES`
+2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -1134,17 +1145,6 @@ def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     )
 
 
-def _granted_trigger_if(c: tm.Condition) -> bool:
-    return c.placed == "intervening"
-
-
-def _nested(d: ManaRead) -> bool:
-    """The record's ability is one the card's unit hands out (a granted,
-    token or emblem ability), not the unit itself."""
-    ab = d.site.record.ability
-    return ab is not None and ab.path != ()
-
-
 def _maybe_yours_may(x: tm.Decider) -> bool:
     """A "may" of a player who may be the controller."""
     return x.how == "may" and x.who in MAYBE_YOURS
@@ -1319,16 +1319,6 @@ MANA: tuple[Departure, ...] = (
         6,
         _granting,
         reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
-    ),
-    Departure(
-        "L39",
-        ("conditional", "own_condition"),
-        "a granted trigger is read from its body: its own intervening 'if' unread",
-        1,
-        lambda d: (
-            _nested(d) and any(map(_granted_trigger_if, d.site.record.conditions))
-        ),
-        reads=lambda rec, _d: _without(rec, _granted_trigger_if),
     ),
     Departure(
         "L31",
@@ -1933,6 +1923,16 @@ def _ability_condition_unplaced(d: DeathRead) -> bool:
     )
 
 
+def _static_under(d: DeathRead, asks: str) -> bool:
+    """L32b and L32c: a static toughness reduction (its own or one an effect
+    hands out) whose record holds a condition that asks ``asks``
+    (:attr:`terms.Condition.asks`): ``target_or_event``, what the creature it
+    applies to is; ``turn_or_phase``, whose turn it is."""
+    return d.via in (VIA_STATIC, VIA_HANDED_OUT) and any(
+        c.asks == asks for c in d.site.record.conditions
+    )
+
+
 def _after_open_flip(d: DeathRead) -> bool:
     """L16: a clause phase left unparsed after a coin flip phase typed with no
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
@@ -2187,12 +2187,38 @@ DEATH: tuple[Departure, ...] = (
         sets=_NO_TERMS,
     ),
     Departure(
-        "L32",
+        "L32b",
         ("conditional", "own_condition", "cast_elsewhere", "decided"),
         "a static toughness reduction, its own or one an effect hands out,"
-        " reads no condition (the static's 'as long as', 'otherwise')",
-        13,
-        lambda d: d.via in (VIA_STATIC, VIA_HANDED_OUT),
+        " under a condition on what the creature it applies to is (the"
+        " record's target_or_event: 'Enchanted creature gets +2/+2 as long as"
+        " it's a Vampire. Otherwise, it gets -2/-2.' — Gift of Fangs), reads"
+        " no condition",
+        5,
+        lambda d: _static_under(d, "target_or_event"),
+        sets=_NO_TERMS,
+        blocked_by="DeathLink.narrowed is the reading of what a creature a"
+        " link takes has to be, and the static's own 'as long as it's a"
+        " Vampire. Otherwise' is that, the kind of creature the caster puts"
+        " the Aura on: with L32b deleted, Gift of Fangs's -2/-2 would be read"
+        " as a condition of the game (0.665 to 0.465 on Commander, theirs) and"
+        " never as the narrowing it is (a non-Vampire: 0.665), the same text"
+        " read twice once narrowed reads it: settle first which one owns a"
+        " condition on the creature a static applies to (as L8b's check of a"
+        " target)",
+    ),
+    Departure(
+        "L32c",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "a static toughness reduction under a condition on whose turn it is"
+        " (the record's turn_or_phase: 'During turns other than yours,"
+        " creatures you control get -0/-2.' — Vibrating Sphere) reads no"
+        " condition: it applies on every turn the text names",
+        1,
+        lambda d: (
+            _static_under(d, "turn_or_phase")
+            and not _static_under(d, "target_or_event")
+        ),
         sets=_NO_TERMS,
     ),
     Departure(

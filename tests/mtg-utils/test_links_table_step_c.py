@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
@@ -107,3 +107,69 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
 )
 def test_c4_after_a_free_decline_no_condition(name, board, hand):
     assert mana_made(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+# ── C7: a static's or granted trigger's own condition on a state (MANA L39, DEATH L32)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Guild Artisan: "Commander creatures you own have "Whenever this
+        # creature attacks a player, if no opponent has more life than that
+        # player, you create two Treasure tokens."" The granted trigger's own
+        # intervening "if" is a state of the game, so its two Treasures read the
+        # one condition value, 0.70 (they read none: 1.660, 1.707, 1.755). A
+        # granted ability counts once ("an ability on another permanent or a
+        # token"): two mana, in the share of games that reach each turn.
+        # Limited: 0.70 x 2 x (0.1621 + 0.0893 + 0.1108 + 0.1094 + 0.0981
+        #   + 0.0800 + 0.0602 + 0.0426 + 0.0286 + ...) = 0.70 x 2 x 0.8300
+        #   = 1.162
+        (LIMITED, 1.162),
+        # Brawl: 0.70 x 2 x (0.0110 + 0.2027 + 0.1181 + 0.1079 + 0.0945 + ...)
+        #   = 0.70 x 2 x 0.8533 = 1.195
+        (BRAWL, 1.195),
+        # Commander: 0.70 x 2 x (0.0226 + 0.1845 + 0.1086 + 0.0989 + 0.0883
+        #   + ...) = 0.70 x 2 x 0.8773 = 1.228
+        (COMMANDER, 1.228),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c7_a_granted_triggers_state_is_a_condition(board, hand):
+    assert mana_made(test_card("Guild Artisan"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    [
+        # Precipitous Drop: "Enchanted creature gets -2/-2. It gets -5/-5
+        # instead as long as you've completed a dungeon." The -5/-5 now reads
+        # the one condition value (a state of the game); the -2/-2 reads none,
+        # and the removal number takes the better of the two (it does not
+        # weigh exclusive outcomes), now the -2/-2: the Aura on the one
+        # creature it is aimed at, once, in the share of seen copies cast
+        # (uses), times the creatures one -2/-2 takes there (per use). It read
+        # the -5/-5 with no condition: 0.731 / 0.736 / 0.784 theirs and 0.801 /
+        # 0.806 / 0.839 yours.
+        # Limited theirs: 0.8056 uses x 0.6791 = 0.547 (the -5/-5: 0.8056 x
+        #   0.70 x 0.9079 = 0.512)
+        (LIMITED, "theirs", 0.547),
+        # Brawl theirs: 0.8352 x 0.7409 = 0.619
+        (BRAWL, "theirs", 0.619),
+        # Commander theirs: 0.8691 x 0.7462 = 0.649
+        (COMMANDER, "theirs", 0.649),
+        # Limited yours: 0.8056 x 0.7746 = 0.624
+        (LIMITED, "yours", 0.624),
+        # Brawl yours: 0.8352 x 0.8166 = 0.682
+        (BRAWL, "yours", 0.682),
+        # Commander yours: 0.8691 x 0.6871 = 0.597 (the -5/-5: 0.8691 x 0.70 x
+        #   0.9659 = 0.588)
+        (COMMANDER, "yours", 0.597),
+    ],
+    ids=lambda v: getattr(v, "name", None) or str(v),
+)
+def test_c7_a_static_under_a_state_is_a_condition(board, side, hand):
+    value = impact(test_card("Precipitous Drop"), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)

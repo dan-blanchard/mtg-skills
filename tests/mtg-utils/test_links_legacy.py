@@ -529,10 +529,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as the top card of your library is a land card, this
         # creature has '{T}: Add two mana of any one color.'"
         ("L27", "Mul Daya Channelers", "Mana", "conditional", False, True),
-        # "Commander creatures you own have 'Whenever this creature attacks a
-        # player, if no opponent has more life than that player, you create
-        # two Treasure tokens.'"
-        ("L39", "Guild Artisan", "Treasure", "conditional", False, True),
         # "12+ | {G}, {T}: Add {G} for each creature you control.": the
         # station tier
         ("L31", "Evendo, Waking Haven", "Mana", "conditional", False, True),
@@ -771,7 +767,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Sixteen removal rows cannot be deleted without a wrong answer by the
+    """Seventeen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c: no
     narrowing for the kinds of permanent a sacrifice names), in the
@@ -780,7 +776,8 @@ def test_the_removal_rows_a_gap_blocks():
     who may be the controller, never resolved), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
-    ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
+    ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
+    row L60
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
@@ -798,6 +795,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L25c",
         "L28",
         "L28b",
+        "L32b",
         "L43c",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
@@ -806,6 +804,7 @@ def test_the_removal_rows_a_gap_blocks():
     assert "_restriction_blockers" in blocked["L3"]
     assert "x_needed" in blocked["L8"]
     assert "narrowed" in blocked["L8b"]
+    assert "narrowed" in blocked["L32b"]
     assert "Mythos of Nethroi" in blocked["L13"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "{T}: Flip a coin. If you win the flip, destroy all nonland
@@ -904,8 +903,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # copy of target creature you control.": the legend rule's link
         ("L15", "Elvish Hydromancer", "CopyTokenOf", "conditional", False, True),
         # "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise,
-        # it gets -2/-2."
-        ("L32", "Gift of Fangs", "AddToughness", "conditional", False, True),
+        # it gets -2/-2.": a condition on what the enchanted creature is
+        ("L32b", "Gift of Fangs", "AddToughness", "conditional", False, True),
+        # "During turns other than yours, creatures you control get -0/-2.": a
+        # condition on whose turn it is
+        ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
         # "Spell mastery — If there are two or more instant and/or sorcery cards
         # in your graveyard, …": a clause phase left unparsed
         ("L16", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
@@ -1433,6 +1435,34 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # land card from your hand onto the battlefield.": the land put is
         # unconditional (its own "you may" an option, no condition)
         ("MANA", "L7d", "Kellan, the Kid", "ChangeZone", {}, "conditional", False),
+        # C7, a static's or granted trigger's own condition on a state of the
+        # game is a condition (the ruling "one value for every condition": "a
+        # state of the game"). "Commander creatures you own have 'Whenever this
+        # creature attacks a player, if no opponent has more life than that
+        # player, you create two Treasure tokens.'": the granted trigger's own
+        # intervening "if"
+        ("MANA", "L39", "Guild Artisan", "Treasure", {}, "conditional", True),
+        # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
+        # you've completed a dungeon.": the -5/-5 is under the dungeon, the
+        # -2/-2 under nothing
+        (
+            "DEATH",
+            "L32",
+            "Precipitous Drop",
+            "AddToughness",
+            {"amount": 5},
+            "conditional",
+            True,
+        ),
+        (
+            "DEATH",
+            "L32",
+            "Precipitous Drop",
+            "AddToughness",
+            {"amount": 2},
+            "conditional",
+            False,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
@@ -1454,3 +1484,24 @@ def test_a_deleted_rows_card_reads_the_record(
 
     assert picked(None) == value
     assert picked(()) == value
+
+
+def test_c7_the_state_rows_other_cards_read_their_condition():
+    """C7's state-of-the-game row (DEATH L32, deleted) turned two more shapes
+    whose numbers do not move: "Threshold — Enchanted creature gets an
+    additional +2/-2 as long as there are seven or more cards in your
+    graveyard." (Patriarch's Desire: the additional +2/-2 is conditional, the
+    first "+2/-2" not, and the removal number takes the first) and "This
+    creature gets -2/-2 as long as black is the most common color among all
+    permanents or is tied for most common." (Goham Djinn, one of five such
+    Djinns), each with the table as it stands and with it emptied."""
+    for rows in (legacy.DEATH, ()):
+        desire = _leave_links("Patriarch's Desire", rows)
+        assert sorted(k.conditional for k in desire if k.verb == "AddToughness") == [
+            False,
+            True,
+        ]
+        (djinn,) = [
+            k for k in _leave_links("Goham Djinn", rows) if k.verb == "AddToughness"
+        ]
+        assert djinn.conditional

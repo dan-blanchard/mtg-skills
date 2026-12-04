@@ -95,3 +95,76 @@ share of the turn a spare land is in hand times its mana over the turns counted:
 inputs in `table-c1/probe-c1-worktree.txt`). The land's own "you may" is an option, no
 condition. Nothing the tuner reads moved (the mana number has no reader outside
 `_analysis/links/`). The tables hold DRAW 23 rows, MANA 22, DEATH 27, USES 2.
+
+### C7: a static's or a granted trigger's own condition on a state of the game (rows deleted: MANA L39, DEATH L32 by its state shape; split: DEATH L32b, L32c stay)
+
+**The ruling** ("one value for every condition"): "Every condition in every per-card number
+reads ONE value, 0.70, whoever's the condition is: the controller's own (...), another player's
+choice (...), a state of the game, a count, a flip, a creature of yours given up." MANA L39 read
+a granted trigger from its body with its own intervening "if" unread; DEATH L32 built every
+static toughness reduction with no condition at all.
+
+**First, the measure** (`table-c1/probe_c7.py`, `probe-c7-measure.txt`, on the tree before the
+slice). L32's 13 cards hold three shapes, told apart by what the record's condition on the
+static asks (`terms.Condition.asks`); no link of them carries a `narrowed` today:
+
+- a state of the game (`your_board`, `your_resources`): Precipitous Drop ("Enchanted creature
+  gets -2/-2. It gets -5/-5 instead as long as you've completed a dungeon."), Patriarch's Desire
+  ("Threshold — Enchanted creature gets an additional +2/-2 as long as there are seven or more
+  cards in your graveyard."), and Goham, Halam, Ruham, Sulam and Zanam Djinn ("This creature
+  gets -2/-2 as long as black is the most common color among all permanents or is tied for most
+  common."). The ruling's condition: the row for them is deleted.
+- a characteristic of the creature the card is put on (`target_or_event`, phase's
+  `RecipientMatchesFilter`): Clutch of Undeath ("Enchanted creature gets +3/+3 as long as it's a
+  Zombie. Otherwise, it gets -3/-3."), Gift of Fangs (a Vampire), Nyx Infusion (an
+  enchantment), Phyrexian Boon (black) and Serra's Boon ("Enchanted creature gets +1/+2 as long
+  as it's white. Otherwise, it gets -2/-1."). The caster picks the creature, so the "otherwise"
+  says what the creature it shrinks is: a narrowing. On Commander, theirs / yours, today (no
+  condition), as a condition, and as a narrowing (the link narrowed to the creature the
+  "otherwise" names: `Non:Zombie`, `Non:Vampire`, `Non:Enchantment`, `NotColor:Black`,
+  `NotColor:White`): Clutch of Undeath 0.701 / 0.698, 0.491 / 0.489, 0.701 / 0.683; Gift of
+  Fangs 0.665 / 0.612, 0.465 / 0.428, 0.665 / 0.595; Nyx Infusion 0.649 / 0.597, 0.454 / 0.418,
+  0.649 / 0.583; Phyrexian Boon 0.649 / 0.597, 0.454 / 0.418, 0.649 / 0.519; Serra's Boon 0.504
+  / 0.421, 0.353 / 0.295, 0.504 / 0.353 (the three boards in `probe-c7-measure.txt`). Read as a
+  narrowing their number barely moves on the opponents' side (a timed Aura is aimed at a
+  creature it can shrink) and moves on yours by the share of your creatures that are not of the
+  kind; read as a condition it falls by 0.70 on both. That is the plan's B7 question (one owner
+  for one text: `narrowed` or the condition, as Hydroblast's L8b), so this shape stays as
+  **L32b**, `blocked_by` naming it.
+- whose turn it is (`turn_or_phase`): Vibrating Sphere ("During your turn, creatures you
+  control get +2/+0. During turns other than yours, creatures you control get -0/-2."). The
+  brief for this part named it a state of the game; its -0/-2 applies on every turn that is not
+  its controller's, with certainty, and the record files it with timing, which the owner's
+  latest rulings read as no condition for an activation restriction ("one on timing is none",
+  "four more rulings for the table step"). The slice's ruling does not plainly cover it, and
+  read as a condition its number (your side 1.507 / 2.113 / 2.205 to 0.547 / 0.684 / 0.654, the
+  count-once ceiling holding it to one use: `probe-c7-left-rows.txt`) is not what its text
+  does, so it stays as **L32c**, for the owner.
+
+**What moved** (DEATH L32's state shape and MANA L39): two numbers. Guild Artisan ("Commander
+creatures you own have "Whenever this creature attacks a player, if no opponent has more life
+than that player, you create two Treasure tokens.""): `mana_made` 1.660 / 1.707 / 1.755 to
+1.162 / 1.195 / 1.228 (the plan's 1.755 to 1.228): two Treasures, counted once (a granted
+ability), now at the condition value: on Commander 0.70 x 2 x (0.0226 + 0.1845 + 0.1086 + ...)
+= 0.70 x 2 x 0.8773 = 1.228 (`probe-c7-artisan.txt`). Precipitous Drop: its -5/-5 now reads the
+condition value and the -2/-2 none, and the removal number takes the better arm (it does not
+weigh exclusive outcomes), now the -2/-2: theirs 0.731 / 0.736 / 0.784 to 0.547 / 0.619 /
+0.649, yours 0.801 / 0.806 / 0.839 to 0.624 / 0.682 / 0.597 (the plan's yours 0.839 to 0.597);
+on Commander theirs, 0.8691 uses (the Aura on the creature it is aimed at, once, in the share of
+seen copies cast) x 0.7462 (the creatures a -2/-2 takes there) = 0.649, against the -5/-5's
+0.8691 x 0.70 x 0.9028 = 0.549 (`probe-c7-drop-theirs.txt`, `probe-c7-drop.txt`). Patriarch's
+Desire and the five Djinns turn `conditional` (and the count-once word "a condition") with no
+number moving: Patriarch's Desire's first "+2/-2" carries no condition and is the better arm; a
+Djinn's -2/-2 on itself reads the same either way. Row crossings: none (the plan's "Serra's Boon
+leaves Commander's removal row" belongs to the characteristic shape, which stays: by
+`probe-c7-left-rows.txt` it would leave it at 0.353 as a condition). Of the plan's "8 down", this
+slice keeps Guild Artisan and Precipitous Drop; Clutch of Undeath, Gift of Fangs, Nyx Infusion,
+Phyrexian Boon and Serra's Boon stay behind L32b, and Vibrating Sphere behind L32c. The proof
+(`table-c1/verdict-C7-vs-C4.txt`): numbers moved on Guild Artisan (mana) and Precipitous Drop
+(theirs, yours) alone; link facts on the eight cards above alone, in `conditional` and the
+count-once word; no lane, label or wait; every row's recount equal to its stated cards. The
+commander need pages (against main's, `needs-C7.txt`: C1, C2 and C4 moved no leave or death
+link, which is all the pages read): no page changes in its top 10 or top 25; Precipitous Drop's
+per-card value changes on the 283 pages that list it, below their top 25, shifting the cards
+between its old and new place by one on 278 of them. The tables hold DRAW 23 rows, MANA 21,
+DEATH 28 (seventeen blocked), USES 2.
