@@ -5163,10 +5163,14 @@ own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete
 - **DRAW L25** (39 Commander-legal cards, the plan's census): **L25**, another player's "may"
   on the clause or that of the controller of an object the ability names (18 cards: Shakedown
   Heavy's "defending player may have you draw a card"; Arcane Denial's "Its controller may draw
-  up to two cards"), blocked by who gains, read outside the record: Harbor Guardian's and
-  Sibilant Spirit's "Whenever this creature attacks, defending player may draw a card." is read
-  as the controller's draw (`whose` "yours"), so deleting L25 would put the defending player's
-  decision on the controller's number (the plan's B2, before its C3); and **L25c**, the "may" of
+  up to two cards"), blocked by nothing: on main since the amendment "who gains: the trigger's
+  player and the defending player", Harbor Guardian's and Sibilant Spirit's "Whenever this
+  creature attacks, defending player may draw a card." is the defending player's draw (`whose`
+  "theirs"), so no decision of theirs reaches the controller's number (the fix round's
+  `table-a-fix1/out/l25-ff0ceabd.txt`: deleted alone today, L25 moves one number, Shakedown
+  Heavy's `cards_gained`, "defending player may have you draw a card", from 0.492 / 0.625 /
+  0.595 to 0.344 / 0.438 / 0.416 on the limited, Brawl and Commander boards, as another
+  player's decision at the one condition value; that deletion is the plan's C3); and **L25c**, the "may" of
   a player who may be the controller, each player, either player or a player the controller
   picks (`legacy.MAY_BE_YOU`; 21 cards: Weird Harvest's "Each player may search their library
   for up to X creature cards"), blocked by that decider, never resolved against the link's
@@ -5194,7 +5198,8 @@ own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete
 
 **What moved**: nothing (`factdiff-A5.txt`, `pooldiff-A5.txt`, `lanediff-A5.txt`: every link
 field, number, row answer, label, wait and lane equal on all 35,454 cards). The tables hold DRAW
-23 rows (nine blocked), MANA 23, DEATH 27 (fourteen blocked), USES 2; every row's recount equals
+23 rows (eight blocked: L25's blocker went in the fix round below), MANA 23, DEATH 27 (fourteen
+blocked), USES 2; every row's recount equals
 its stated cards and every closure and pair of closures gives no fact that is neither reading's
 (`scan-A5.txt`).
 
@@ -5230,6 +5235,11 @@ the review's 129 and Demolition Field, whose second search ("You may search your
 basic land card, put it onto the battlefield, then shuffle.", a link main added) A2's deletion
 of MANA L57 turns optional (`out/fix0-cards.txt`, `out/demolition-main0e71.txt`), and every
 row's recount equals its stated cards (`out/scan-ff0ceabd.txt`).
+
+- **DRAW L25 is blocked by nothing.** Its `blocked_by` named who gains, which main has read
+  since the amendment "who gains: the trigger's player and the defending player"; the blocker,
+  and every statement of it, went. Deleted alone today it moves Shakedown Heavy's
+  `cards_gained` only (`out/l25-ff0ceabd.txt`); the deletion is the plan's C3.
 
 ## Consequences
 

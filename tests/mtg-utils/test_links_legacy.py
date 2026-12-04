@@ -80,21 +80,29 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Nine rows cannot be deleted without a wrong answer by the card's text
+    """Eight rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key or a fact outside the record is
-    fixed (each names it; L25's, who gains, is ``draws``' ``whose``); the rest
-    can be deleted once they are ruled on."""
+    fixed (each names it); the rest can be deleted once they are ruled on.
+    L25 is not among them: who gains reads the defending player's draw as
+    theirs (Harbor Guardian, Sibilant Spirit: "Whenever this creature
+    attacks, defending player may draw a card.")."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
         "L12b",
         "L19",
         "L19b",
         "L20",
-        "L25",
         "L25b",
         "L25c",
         "L28",
         "L45b",
     }
+    # the gap L25 was blocked by, closed: with L25 deleted the defending
+    # player's draw is still theirs, so no decision of theirs reaches the
+    # controller's own card-draw number
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25")
+    for name in ("Harbor Guardian", "Sibilant Spirit"):
+        (draw,) = [link for link in _links(name, rest) if link.verb == "Draw"]
+        assert draw.whose == "theirs"
 
 
 def test_an_empty_table_reads_the_record_alone():

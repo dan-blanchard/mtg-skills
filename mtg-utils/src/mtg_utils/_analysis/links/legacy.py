@@ -190,10 +190,12 @@ each player, either player, a player the controller picks;
 :data:`MAY_BE_YOU`), DEATH L25 and L43 likewise (L25c, L43c), and DEATH L4
 into L4 (a "when you do" after a mandatory instruction) and L4x (after an
 optional action of the controller's). L25c and L43c are blocked by the
-undecided decider (as L25b), DRAW L25 by who gains (``draws``' ``whose``), and
-DEATH L17b is now deleted with L25 and L25c. The tables now: :data:`DRAW` 23
-rows (nine blocked), :data:`MANA` 24, :data:`DEATH` 27 (fourteen blocked),
-:data:`USES` 2.
+undecided decider (as L25b), and DEATH L17b is now deleted with L25 and L25c.
+DRAW L25 is blocked by nothing since main's fix of who gains (ADR-0070's
+amendment "who gains: the trigger's player and the defending player": Harbor
+Guardian's and Sibilant Spirit's "defending player may draw a card" read as
+the defending player's draw). The tables now: :data:`DRAW` 23 rows (eight
+blocked), :data:`MANA` 24, :data:`DEATH` 27 (fourteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -793,13 +795,6 @@ DRAW: tuple[Departure, ...] = (
         18,
         lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
         reads=_wrapper_may_yours(_wrapper_may_another),
-        blocked_by="who gains is read outside the record (draws' whose):"
-        " Harbor Guardian's and Sibilant Spirit's 'Whenever this creature"
-        " attacks, defending player may draw a card.' is read as the"
-        " controller's draw (whose 'yours'), so with L25 deleted the"
-        " controller's own card-draw number would take the defending player's"
-        " decision on a card the defending player draws (the plan's B2, before"
-        " its C3)",
     ),
     Departure(
         "L25c",

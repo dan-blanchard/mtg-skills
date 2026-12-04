@@ -732,8 +732,13 @@ phase-rs issue.
   A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved).
   A5 split DRAW L25 (L25, L25c), DEATH L25 (L25, L25c), L43 (L43, L43c) and L4 (L4, L4x),
   nothing moving; DEATH L17b is now deleted with L25 and L25c. The plan's C3 deletes DRAW
-  L25, DEATH L25 and L43 (after B2: Harbor Guardian's and Sibilant Spirit's draws read as
-  yours), C5 DEATH L4, C10 DEATH L4x; L25c and L43c wait on B1. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  L25, DEATH L25 and L43, C5 DEATH L4, C10 DEATH L4x; L25c and L43c wait on B1. DRAW L25 is
+  blocked by nothing since B2 (Harbor Guardian's and Sibilant Spirit's "Whenever this creature
+  attacks, defending player may draw a card." read as the defending player's draw, `whose`
+  "theirs"): deleted alone it moves one number, Shakedown Heavy's `cards_gained` ("Whenever
+  this creature attacks, defending player may have you draw a card."), 0.492 / 0.625 / 0.595
+  to 0.344 / 0.438 / 0.416 on the limited, Brawl and Commander boards
+  (`impact/table-a-fix1/out/l25-ff0ceabd.txt`), C3's mover. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording put right in `links/legacy.py` in phase A's wording commit:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on
