@@ -1,15 +1,18 @@
-"""The legacy departures of card draw (``links.legacy``, terms slice 2).
+"""The legacy departures of card draw and mana (``links.legacy``, terms slices
+2 and 3).
 
-The card-draw links read their condition, option, decider and resolving-cost
-facts off the terms record; every place card draw's reading departs from the
-record is one named row of ``legacy.DRAW``, but for the two the legacy
-docstring names (a search's branch from its deciding put, an activation
-cost's ``sacrifices``). These tests pin the table's shape,
-that every card-draw link is read at a record, and, for each row, a real card
-whose link the row alone turns (the row removed, the fact is the record's).
-The pool-wide proofs (every fact byte-identical to the reading before slice 2,
-the table exhaustive against the literal views) are saved scripts:
-``impact/terms-2-fix1/shadow.py``.
+The card-draw and mana links read their condition, option, decider and
+resolving-cost facts off the terms record; every place a family's reading
+departs from the record is one named row of its table (``legacy.DRAW``,
+``legacy.MANA``), but for the departures the legacy docstring names as kept
+outside it (a search's branch from its deciding put, an activation cost's
+``sacrifices``; the mana links' facts the record does not hold). These tests
+pin each table's shape and, for each row, a real card whose link the row alone
+turns (the row removed, the fact is the record's). The pool-wide proofs
+(every fact byte-identical to the reading before each slice, the table
+exhaustive against the literal views, the pair scan) are saved scripts:
+``impact/terms-2-fix1/shadow.py``, ``impact/terms-2-fix2/pairscan.py``,
+``impact/terms-3/shadow.py`` and ``impact/terms-3/pairscan.py``.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ import re
 
 import pytest
 
-from mtg_utils._analysis.links import draws, legacy
+from mtg_utils._analysis.links import draws, legacy, mana
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -381,3 +384,291 @@ def test_l2_an_optional_trigger_is_held_back():
     (alone,) = [k for k in _links("Academy Raider", rest) if k.verb == "Draw"]
     assert legacy.R6 in full.unpriced
     assert legacy.R6 not in alone.unpriced
+
+
+# ── slice 3: mana ──────────────────────────────────────────────────────────────
+
+
+def _mana_links(name: str, table: tuple[legacy.Departure, ...]) -> list[mana.ManaLink]:
+    """Every mana link of a card, built with ``table`` as the mana legacy
+    table (``mana._held_links``: the memo on the tree is the record's only).
+    A plain helper, not a fixture: the snapshot's scan finds the names it is
+    called with."""
+    saved = legacy.MANA
+    legacy.MANA = table
+    try:
+        return [
+            link
+            for tree in trees_for(test_card(name))
+            for link in mana._held_links(tree)
+        ]
+    finally:
+        legacy.MANA = saved
+
+
+def test_the_mana_table_is_well_formed():
+    """Each mana row names its flag, the derived facts it turns, a reason
+    and the cards it changes, and either rewrites what the derivation reads
+    or sets a value; the rows it is deleted with are rows of its table."""
+    for dep in legacy.MANA:
+        assert re.fullmatch(r"L\d+[a-z]?", dep.flag)
+        assert dep.facts
+        assert set(dep.facts) <= set(legacy.MANA_DERIVED)
+        assert dep.reason
+        assert dep.cards > 0
+        assert (dep.reads is not None) + (dep.sets is not legacy.UNSET) == 1
+        assert dep.words is None
+        if isinstance(dep.sets, dict):
+            assert set(dep.sets) == set(dep.facts)
+        assert dep.flag not in dep.delete_with
+    flags = [dep.flag for dep in legacy.MANA]
+    assert len(set(flags)) == len(flags)
+    assert {f for dep in legacy.MANA for f in dep.delete_with} <= set(flags)
+
+
+def test_the_mana_rows_a_gap_blocks():
+    """Seven mana rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: a gap in the record (L7, L7b, L10,
+    L19, L25) or a fact kept outside the record that reads the same text
+    (L7c's ``delay``, L21's ``lasts``)."""
+    assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
+        "L7",
+        "L7b",
+        "L7c",
+        "L10",
+        "L19",
+        "L21",
+        "L25",
+    }
+
+
+def test_an_empty_mana_table_reads_the_record_alone():
+    """With no row, each mana fact is the record's view. Springbloom Druid:
+    "When this creature enters, you may sacrifice a land. If you do, search
+    your library for up to two basic land cards, put them onto the
+    battlefield tapped, then shuffle." The search waits on an option of the
+    controller's: a condition, their own; the "you may" is the sacrifice's,
+    so the search is no option of its own; no one else decides it; no
+    creature is given up for it."""
+    (link,) = _mana_links("Springbloom Druid", ())
+    tree = trees_for(test_card("Springbloom Druid"))[0]
+    key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
+    found = tm._site(tree, tm.terms(tree), key)
+    assert link.verb == "SearchLibrary"
+    assert link.conditional is tm.conditional(found) is True
+    assert link.own_condition is tm.own_condition(found) is True
+    assert link.optional is tm.optional(found) is False
+    assert link.opponent_pays is tm.decided(found) is False
+    assert link.sacrifices == tm.creatures_given(found) == 0
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "field", "with_row", "without"),
+    [
+        # (flag, card, the link's verb, the field, its value with the table, its
+        # value with that row alone removed). Each card's text is its oracle text
+        # (``scryfall-lookup``); each value the fact the mana links read before
+        # slice 3 (with) and the record's view (without).
+        # "{2}, {T}: Flip a coin. If you win the flip, create a Treasure
+        # token.": the flip's arm read as a condition
+        ("L5", "The Gold Saucer", "Treasure", "conditional", True, False),
+        # "As this enchantment enters, choose Khans or Dragons. • Khans — At the
+        # beginning of each of your main phases, add {G}{G}."
+        ("L12", "Frontier Siege", "Mana", "own_condition", True, False),
+        # "Whenever you tap a land for mana while you're the monarch, add an
+        # additional one mana of any color.": the event read as an "if"
+        ("L48", "Regal Behemoth", "Mana", "conditional", True, False),
+        # "As long as the top card of your library is a land card, this
+        # creature has '{T}: Add two mana of any one color.'"
+        ("L27", "Mul Daya Channelers", "Mana", "conditional", False, True),
+        # "Commander creatures you own have 'Whenever this creature attacks a
+        # player, if no opponent has more life than that player, you create
+        # two Treasure tokens.'"
+        ("L39", "Guild Artisan", "Treasure", "conditional", False, True),
+        # "12+ | {G}, {T}: Add {G} for each creature you control.": the
+        # station tier
+        ("L31", "Evendo, Waking Haven", "Mana", "conditional", False, True),
+        # "{T}: Create a Treasure token. Activate only if you control a
+        # creature that fought this turn."
+        ("L42", "Boxing Ring", "Treasure", "conditional", False, True),
+        # "Put a land card from among them onto the battlefield": the
+        # record's "up to"
+        ("L10", "Cavalier of Thorns", "Dig", "optional", False, True),
+        # "When this creature enters, you may sacrifice a land. If you do,
+        # search …": the trigger's "you may" read on the search too
+        ("L45", "Springbloom Druid", "SearchLibrary", "optional", True, False),
+        # "choose one — • You may put a land card from your hand onto the
+        # battlefield tapped.": an option in a mode
+        ("L55", "Scaretiller", "ChangeZone", "optional", False, True),
+        # "Each player may put a land card from their hand onto the
+        # battlefield"
+        (
+            "L25",
+            "Kynaios and Tiro of Meletis",
+            "ChangeZone",
+            "opponent_pays",
+            False,
+            True,
+        ),
+        # "Counter target spell unless its controller pays {2}. If they do,
+        # you create a Lander token."
+        ("L44", "Divert Disaster", "Lander", "opponent_pays", False, True),
+        # "Gift a Treasure (You may promise an opponent a gift as you cast
+        # this spell. If you do, they create a Treasure token …)"
+        ("L19", "Blooming Blast", "GiftDelivery", "conditional", True, False),
+        # "As long as this card is in your graveyard, lands you control have
+        # '{T}: Add {G} or {W}.'"
+        ("L56", "Riftstone Portal", "Mana", "conditional", True, False),
+        # "If this spell was cast from your hand, add ten mana of any one
+        # color.": a condition the counted cast always meets
+        ("L7", "Apex of Power", "Mana", "conditional", True, False),
+        # "each opponent may create a Treasure token. For each opponent who
+        # does, you create a Treasure token."
+        ("L7b", "Tempting Contract", "Treasure", "opponent_pays", True, False),
+        # "When this land enters, sacrifice it. When you do, search your
+        # library …"
+        ("L4", "Brokers Hideout", "SearchLibrary", "conditional", False, True),
+        # "Then if it has eight or more night counters on it, remove all of
+        # them and create eight … tokens named Replicated Ring"
+        ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
+        # "{T}: Add {C}{C}. Activate only during an opponent's turn."
+        ("L21", "Lavinia, Foil to Conspiracy", "Mana", "conditional", False, True),
+        # "You may put a land card from among them onto the battlefield."
+        ("L57", "Aminatou's Augury", "ChangeZoneAll", "optional", False, True),
+        # "You may cast it. If you don't, create a Treasure token.": the
+        # cast's "may" read on the Treasure
+        ("L58", "Vaan, Street Thief", "Treasure", "optional", True, False),
+        # "that player may pay {2}. If the player doesn't, you create a
+        # Treasure token.": the opponent's option read as the controller's
+        ("L58b", "Smothering Tithe", "Treasure", "optional", True, False),
+        # "Whenever Fire Lord Ozai attacks, you may sacrifice another
+        # creature. If you do, add an amount of {R} …"
+        ("L59", "Fire Lord Ozai", "Mana", "optional", True, False),
+        # "[0]: You may sacrifice a creature. If you do, add {B}{B}{B}."
+        ("L29", "Thomil, the Destroyer", "Mana", "sacrifices", 1, 0),
+    ],
+)
+def test_each_mana_row_turns_a_real_card(flag, name, verb, field, with_row, without):
+    """The row alone turns the fact: with the table it is the mana links'
+    reading before slice 3, with the row removed the record's."""
+    rest = tuple(dep for dep in legacy.MANA if dep.flag != flag)
+    full = [
+        getattr(link, field)
+        for link in _mana_links(name, legacy.MANA)
+        if link.verb == verb
+    ]
+    alone = [
+        getattr(link, field) for link in _mana_links(name, rest) if link.verb == verb
+    ]
+    assert with_row in full
+    assert full != alone
+    assert without in alone
+
+
+def test_every_mana_row_has_a_real_card():
+    """The parametrized cases above cover every mana row."""
+    cases = {
+        mark.args[1][i][0]
+        for mark in test_each_mana_row_turns_a_real_card.pytestmark
+        if mark.name == "parametrize"
+        for i in range(len(mark.args[1]))
+    }
+    assert cases == {dep.flag for dep in legacy.MANA}
+
+
+def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
+    """The facts of a card's mana links that, with the rows ``deleted``, are
+    neither the mana links' reading (the whole table) nor the record's (an
+    empty table): (verb, fact)."""
+    full = _mana_links(name, legacy.MANA)
+    empty = _mana_links(name, ())
+    gone = _mana_links(name, tuple(d for d in legacy.MANA if d.flag not in deleted))
+    assert len(full) == len(empty) == len(gone)
+    words = {w for links in (full, empty, gone) for k in links for w in k.unpriced}
+    return [
+        (link.verb, fact)
+        for link, a, b, c in zip(
+            full,
+            _atoms(full, words),
+            _atoms(empty, words),
+            _atoms(gone, words),
+            strict=True,
+        )
+        for fact in a
+        if c[fact] not in (a[fact], b[fact])
+    ]
+
+
+def test_the_mana_rows_each_row_is_deleted_with():
+    """Two mana rows must be deleted with others: each undoes a row it
+    names on some card."""
+    assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
+        "L45": ("L10",),
+        "L56": ("L27",),
+    }
+    assert legacy.deleted_with("L45", legacy.MANA) == {"L45", "L10"}
+    assert legacy.deleted_with("L10", legacy.MANA) == {"L10"}
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "fact"),
+    [
+        # "Whenever this creature deals combat damage to a player, you may
+        # mill that many cards. Put any number of land cards from among them
+        # onto the battlefield tapped.": L45 puts back the option L10 drops
+        ("L45", "Rampant Frogantua", "ChangeZone", "optional"),
+        # "LEVEL 1-4 … {T}: Add {G}{G}.": L56 sets back the level's condition
+        # L27 drops
+        ("L56", "Joraga Treespeaker", "Mana", "conditional"),
+    ],
+)
+def test_a_mana_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
+    """Deleting the row alone gives a fact that is neither the mana links'
+    reading nor the record's; deleting it with the rows it names gives none,
+    and neither does deleting any other row so on the same card."""
+    assert (verb, fact) in _mana_neither(name, frozenset({flag}))
+    for dep in legacy.MANA:
+        assert _mana_neither(name, legacy.deleted_with(dep.flag, legacy.MANA)) == [], (
+            dep.flag
+        )
+
+
+def test_the_tables_turn_only_their_own_family():
+    """A card-draw row turns no mana link and a mana row no card-draw link
+    (each family reads its own table), so no pair of rows across the two
+    tables gives a fact neither reading holds. "2+ | {1}, {T}, Sacrifice a
+    land: Draw two cards. You may play an additional land this turn."
+    (Hearthhull, the Worldseed) has links of both."""
+    saved = legacy.DRAW
+    legacy.DRAW = ()
+    try:
+        without_draw = _mana_links("Hearthhull, the Worldseed", legacy.MANA)
+    finally:
+        legacy.DRAW = saved
+    assert without_draw == _mana_links("Hearthhull, the Worldseed", legacy.MANA)
+    assert _links("Hearthhull, the Worldseed", legacy.DRAW)
+    saved_mana = legacy.MANA
+    legacy.MANA = ()
+    try:
+        without_mana = _links("Hearthhull, the Worldseed", legacy.DRAW)
+    finally:
+        legacy.MANA = saved_mana
+    assert without_mana == _links("Hearthhull, the Worldseed", legacy.DRAW)
+
+
+def test_a_land_given_up_is_lands_lost_and_no_derived_fact():
+    """The record holds Springbloom Druid's sacrificed land ("you may
+    sacrifice a land. If you do, search …") as a payment given up as the
+    trigger resolves; the mana link holds the same land as ``lands_lost``,
+    which owns it (the mana number subtracts it). No fact the record derives
+    for the link reads a land payment: it gives up no creature and spends no
+    supply."""
+    (link,) = _mana_links("Springbloom Druid", legacy.MANA)
+    tree = trees_for(test_card("Springbloom Druid"))[0]
+    tt = tm.terms(tree)
+    sacrifice = tm.TermsKey(tree.name, "trigger", 0, ("execute", "effect"))
+    assert tt.payments[sacrifice].what == "land"
+    assert tt.payments[sacrifice].when == "resolution"
+    assert link.lands_lost == 1.0
+    assert link.sacrifices == 0
+    assert link.spends == ()
