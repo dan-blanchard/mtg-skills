@@ -726,7 +726,11 @@ phase-rs issue.
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
   A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b, L59 (98 cards' `optional`).
   A3 deleted DRAW L34, MANA L7e and DEATH L26, L61, L62 (25 cards' conditions).
-  A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved).
+  A5 split DRAW L25 (L25, L25c), DEATH L25 (L25, L25c), L43 (L43, L43c) and L4 (L4, L4x),
+  nothing moving; DEATH L17b is now deleted with L25 and L25c. The plan's C3 deletes DRAW
+  L25, DEATH L25 and L43 (after B2: Harbor Guardian's and Sibilant Spirit's draws read as
+  yours), C5 DEATH L4, C10 DEATH L4x; L25c and L43c wait on B1. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording to put right in `links/legacy.py` with the first slice that edits it:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on

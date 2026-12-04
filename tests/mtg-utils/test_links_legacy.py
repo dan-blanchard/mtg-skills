@@ -80,15 +80,18 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Seven rows cannot be deleted without a wrong answer by the card's text
-    until a gap in the record or the link's key is fixed (each names it); the
-    rest can be deleted once they are ruled on."""
+    """Nine rows cannot be deleted without a wrong answer by the card's text
+    until a gap in the record, the link's key or a fact outside the record is
+    fixed (each names it; L25's, who gains, is ``draws``' ``whose``); the rest
+    can be deleted once they are ruled on."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
         "L12b",
         "L19",
         "L19b",
         "L20",
+        "L25",
         "L25b",
+        "L25c",
         "L28",
         "L45b",
     }
@@ -145,6 +148,11 @@ def test_an_empty_table_reads_the_record_alone():
         # carried to the draw is no other player's decision. True is the
         # record's each_player decider read against no player: blocked
         ("L25b", "Snort", "Draw", "opponent_decides", False, True),
+        # "Each player may search their library for up to X creature cards,
+        # reveal those cards, put them into their hand, then shuffle.": each
+        # player's "may" on the clause read as the controller's. True is the
+        # record's each_player decider read against no player: blocked
+        ("L25c", "Weird Harvest", "SearchLibrary", "opponent_decides", False, True),
         # "When this creature enters, each player chooses a creature type and
         # returns any number of cards of that type from their graveyard to their
         # hand.": each player's "any number" is no other player's decision
@@ -744,11 +752,12 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twelve removal rows cannot be deleted without a wrong answer by the
+    """Fourteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names), in the
     record (L8c: the "instead" a condition of the one instruction phase types
-    for both forms; L16b, L16d, L17, L17b, L28, L28b), or a fact kept outside the
+    for both forms; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
+    who may be the controller, never resolved), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
@@ -765,8 +774,10 @@ def test_the_removal_rows_a_gap_blocks():
         "L16d",
         "L17",
         "L17b",
+        "L25c",
         "L28",
         "L28b",
+        "L43c",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
@@ -829,6 +840,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Return target creature card from your graveyard to the battlefield.
         # When you do, it fights up to one target creature you don't control."
         ("L4", "Back for More", "Fight", "conditional", False, True),
+        # "Whenever Ambergris, Agent of Tyranny attacks, you may discard your
+        # hand and draw two cards. When you do, target creature an opponent
+        # controls gets -X/-X until end of turn": the "when you do" after an
+        # optional action read as holding
+        ("L4x", "Ambergris, Agent of Tyranny", "Pump", "conditional", False, True),
         # "Create X 1/1 white Soldier creature tokens. If X is 5 or more,
         # destroy all other creatures."
         ("L8", "Martial Coup", "DestroyAll", "conditional", False, True),
@@ -872,9 +888,18 @@ def test_an_empty_removal_table_reads_the_record_alone():
         ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
         # "Then that permanent's controller may sacrifice a land of their choice."
         ("L25", "Chain of Vapor", "Sacrifice", "certain", True, False),
+        # "At the beginning of each player's upkeep, if this card is suspended,
+        # that player may sacrifice a permanent of their choice.": each player's
+        # "may" (blocked: the decider is never resolved against the link's
+        # player)
+        ("L25c", "Curse of the Cabal", "Sacrifice", "certain", True, False),
         # "Any player may have Breaking Point deal 6 damage to them. If no one
         # does, destroy all creatures."
         ("L43", "Breaking Point", "DestroyAll", "certain", True, False),
+        # "At the beginning of each player's upkeep, that player may sacrifice a
+        # creature of their choice. If that player doesn't, they lose 5 life and
+        # you sacrifice this enchantment.": after each player's option declined
+        ("L43c", "Pillar Tombs of Aku", "Sacrifice", "certain", True, False),
         # "Choose another target creature. Its controller may exile it with an
         # aegis counter on it."
         ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
@@ -941,12 +966,14 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 
 def test_the_removal_rows_each_row_is_deleted_with():
     """Two removal rows must be deleted with others: each undoes a row it
-    names on some card (``impact/terms-4/pairscan.py``, every pair)."""
+    names on some card (``impact/terms-4/pairscan.py``, every pair; L17b
+    undoes L25 on four cards and L25c on Pillar Tombs of Aku, whose "that
+    player may sacrifice" is each player's)."""
     assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {
         "L48": ("L27",),
-        "L17b": ("L25",),
+        "L17b": ("L25", "L25c"),
     }
-    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25"}
+    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25", "L25c"}
     assert legacy.deleted_with("L25", legacy.DEATH) == {"L25"}
 
 

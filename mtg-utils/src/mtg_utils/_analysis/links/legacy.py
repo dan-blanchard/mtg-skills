@@ -182,7 +182,16 @@ settles (the record's place for a condition, the amendment "a condition is
 read where the text puts it", and its counted cast), deleted DRAW L34, MANA
 L7e and DEATH L26, L61 and L62; A4, piles are certain (the owner's ruling of
 2026-12-04: :func:`terms.decided` reads no pile's splitter), deleted DEATH
-L37. The tables now: :data:`DRAW` 22 rows, :data:`MANA` 23, :data:`DEATH` 24,
+L37; A5 split the rows that held two shapes, deleting none: DRAW L25 into
+L25 (another player's "may", or that of the controller of an object the
+ability names) and L25c (the "may" of a player who may be the controller:
+each player, either player, a player the controller picks;
+:data:`MAY_BE_YOU`), DEATH L25 and L43 likewise (L25c, L43c), and DEATH L4
+into L4 (a "when you do" after a mandatory instruction) and L4x (after an
+optional action of the controller's). L25c and L43c are blocked by the
+undecided decider (as L25b), DRAW L25 by who gains (``draws``' ``whose``), and
+DEATH L17b is now deleted with L25 and L25c. The tables now: :data:`DRAW` 23
+rows (nine blocked), :data:`MANA` 23, :data:`DEATH` 27 (fourteen blocked),
 :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -318,6 +327,16 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 #: player's (:attr:`terms.After.decider`).
 MAYBE_YOURS: frozenset[str] = frozenset(
     {"each_player", "chosen_player", "any_player", "either_player", "target_controller"}
+)
+#: The deciders who may be the controller that the record names no side for
+#: (each player in turn, either player, a player the controller picks): no
+#: view resolves them against the link's own player or share (the table
+#: step's plan, "GAP-DECIDER", its slice B1). A "may" or an option of one of
+#: them stands in the rows L25c and L43c; another player's, the controller of
+#: an object the ability names and any player's stand in L25 and L43, as the
+#: plan splits them.
+MAY_BE_YOU: frozenset[str] = frozenset(
+    {"each_player", "either_player", "chosen_player"}
 )
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
@@ -521,14 +540,36 @@ _carried_may_of_another = _may_of_another("carried")
 _up_to_of_another = _may_of_another("up_to")
 
 
-def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    return dataclasses.replace(
-        rec,
-        decides=tuple(
-            dataclasses.replace(x, who="you") if _wrapper_may_of_another(x) else x
-            for x in rec.decides
-        ),
-    )
+def _wrapper_may(*, may_be_you: bool) -> Callable[[tm.Decider], bool]:
+    """Another player's "may" on the instruction's own clause
+    (:func:`_may_of_another`) whose decider may be the controller
+    (:data:`MAY_BE_YOU`) or not."""
+
+    def test(x: tm.Decider) -> bool:
+        return _wrapper_may_of_another(x) and (x.who in MAY_BE_YOU) is may_be_you
+
+    return test
+
+
+def _wrapper_may_yours(
+    test: Callable[[tm.Decider], bool],
+) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
+    """The record with each decider ``test`` names read as the controller's
+    "you may"."""
+
+    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+        return dataclasses.replace(
+            rec,
+            decides=tuple(
+                dataclasses.replace(x, who="you") if test(x) else x for x in rec.decides
+            ),
+        )
+
+    return read
+
+
+_wrapper_may_another = _wrapper_may(may_be_you=False)
+_wrapper_may_maybe_you = _wrapper_may(may_be_you=True)
 
 
 def _dropping(
@@ -751,11 +792,35 @@ DRAW: tuple[Departure, ...] = (
         "L25",
         ("opponent_decides", "optional"),
         "another player's 'may' written on the instruction's own clause (its"
-        " own or a named player's) is the controller's 'you may' (the clause's"
-        " optional flag), no other player's decision",
-        39,
-        lambda d: any(_wrapper_may_of_another(x) for x in d.site.record.decides),
-        reads=_wrapper_may_yours,
+        " own or a named player's: another player's, or the controller of an"
+        " object the ability names) is the controller's 'you may' (the"
+        " clause's optional flag), no other player's decision",
+        18,
+        lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
+        reads=_wrapper_may_yours(_wrapper_may_another),
+        blocked_by="who gains is read outside the record (draws' whose):"
+        " Harbor Guardian's and Sibilant Spirit's 'Whenever this creature"
+        " attacks, defending player may draw a card.' is read as the"
+        " controller's draw (whose 'yours'), so with L25 deleted the"
+        " controller's own card-draw number would take the defending player's"
+        " decision on a card the defending player draws (the plan's B2, before"
+        " its C3)",
+    ),
+    Departure(
+        "L25c",
+        ("opponent_decides", "optional"),
+        "the 'may' written on the instruction's own clause of a player who may"
+        " be the controller (each player's, either player's, a player the"
+        " controller picks) is the controller's 'you may', no other player's"
+        " decision",
+        21,
+        lambda d: any(map(_wrapper_may_maybe_you, d.site.record.decides)),
+        reads=_wrapper_may_yours(_wrapper_may_maybe_you),
+        blocked_by="the record's decider who may be the controller is never"
+        " resolved against the link's own player (as L25b's): Weird Harvest's"
+        " 'Each player may search their library for up to X creature cards'"
+        " (each_player) is the controller's own search, which with L25c deleted"
+        " would be another player's decision and no option of the controller's",
     ),
     Departure(
         "L25b",
@@ -1739,6 +1804,14 @@ def _reflexive_holds(d: DeathRead) -> bool:
     )
 
 
+def _waits_on_mandatory(d: DeathRead) -> bool:
+    """The record's "if you do" / "when you do" waits on a mandatory
+    instruction (:attr:`terms.After.waits_on`): L4's shape, where L4x's waits
+    on an optional action of the controller's."""
+    a = d.site.record.after
+    return a is not None and a.waits_on == "mandatory"
+
+
 def _x_needed(d: DeathRead) -> bool:
     """L8: "If X is N or more" on the instruction's own wrapper (phase's
     ``QuantityCheck`` greater or equal over ``CostXPaid``): the X its caster
@@ -1881,6 +1954,20 @@ def _after_open_flip(d: DeathRead) -> bool:
     return False
 
 
+def _declined_by(d: DeathRead, *, may_be_you: bool) -> bool:
+    """L43 and L43c: the instruction waits on an option declined ("if no
+    one does", "if that player doesn't") whose decider is another player, or
+    one who may be the controller (:data:`MAY_BE_YOU`)."""
+    a = d.site.record.after
+    return (
+        _reads_conditions(d)
+        and a is not None
+        and a.relation == "did_not"
+        and a.decider not in (None, "you")
+        and (a.decider in MAY_BE_YOU) is may_be_you
+    )
+
+
 def _punisher(d: DeathRead) -> bool:
     """L17b and L17c: a sacrifice its player may decline at a penalty
     (``reads.punisher_choice``)."""
@@ -1918,6 +2005,15 @@ def _your_own_punisher(d: DeathRead) -> bool:
 def _another_decides_on_its_wrapper(x: tm.Decider) -> bool:
     return (
         x.who != "you"
+        and x.how == "may"
+        and x.written in ("instruction", "named_player")
+        and x.who not in MAY_BE_YOU
+    )
+
+
+def _maybe_you_decides_on_its_wrapper(x: tm.Decider) -> bool:
+    return (
+        x.who in MAY_BE_YOU
         and x.how == "may"
         and x.written in ("instruction", "named_player")
     )
@@ -2007,10 +2103,22 @@ DEATH: tuple[Departure, ...] = (
         "L4",
         ("conditional", "own_condition"),
         "a reflexive 'when you do' after an instruction that is no choice and"
-        " under no condition of its own is read as holding whenever the ability"
-        " resolves (reads.reflexive_holds)",
-        25,
-        _reflexive_holds,
+        " under no condition of its own (the record's wait: a mandatory"
+        " instruction) is read as holding whenever the ability resolves"
+        " (reads.reflexive_holds)",
+        23,
+        lambda d: _reflexive_holds(d) and _waits_on_mandatory(d),
+        reads=lambda rec, _d: dataclasses.replace(rec, after=None),
+    ),
+    Departure(
+        "L4x",
+        ("conditional", "own_condition"),
+        "a reflexive 'when you do' after an optional action of the controller's"
+        " that gives something up (the record's wait: an action), which"
+        " reads.reflexive_holds takes as no choice, is read as holding whenever"
+        " the ability resolves",
+        2,
+        lambda d: _reflexive_holds(d) and not _waits_on_mandatory(d),
         reads=lambda rec, _d: dataclasses.replace(rec, after=None),
     ),
     Departure(
@@ -2196,10 +2304,11 @@ DEATH: tuple[Departure, ...] = (
         "L25",
         ("decided",),
         "another player's 'may' on the instruction's own clause (its own or a"
-        " named player's) is no other player's decision"
+        " named player's: another player's, or the controller of an object the"
+        " ability names) is no other player's decision"
         " (reads.effect_decided_by_another reads only unless_pay and"
         " optional_for)",
-        3,
+        2,
         lambda d: (
             _reads_conditions(d)
             and any(map(_another_decides_on_its_wrapper, d.site.record.decides))
@@ -2207,19 +2316,50 @@ DEATH: tuple[Departure, ...] = (
         reads=_dropping(_another_decides_on_its_wrapper),
     ),
     Departure(
+        "L25c",
+        ("decided",),
+        "the 'may' on the instruction's own clause of a player who may be the"
+        " controller (each player's, either player's, a player the controller"
+        " picks) is no other player's decision",
+        1,
+        lambda d: (
+            _reads_conditions(d)
+            and any(map(_maybe_you_decides_on_its_wrapper, d.site.record.decides))
+        ),
+        reads=_dropping(_maybe_you_decides_on_its_wrapper),
+        blocked_by="the record's decider who may be the controller is never"
+        " resolved against the link's own player: Curse of the Cabal's 'At the"
+        " beginning of each player's upkeep, if this card is suspended, that"
+        " player may sacrifice a permanent of their choice.' (each_player) is"
+        " the controller's own option on their own upkeep, which with L25c"
+        " deleted would be another player's decision",
+    ),
+    Departure(
         "L43",
         ("decided",),
         "an instruction after another player's option declined ('if no one"
-        " does', 'if that player doesn't') is decided by no one else"
+        " does': any player's, or another player's) is decided by no one else"
         " (reads.effect_decided_by_another reads only 'if a player does')",
-        2,
-        lambda d: (
-            _reads_conditions(d)
-            and d.site.record.after is not None
-            and d.site.record.after.relation == "did_not"
-            and d.site.record.after.decider not in (None, "you")
-        ),
+        1,
+        lambda d: _declined_by(d, may_be_you=False),
         reads=_after_decider(None),
+    ),
+    Departure(
+        "L43c",
+        ("decided",),
+        "an instruction after the declined option of a player who may be the"
+        " controller ('if that player doesn't': each player's, either"
+        " player's, a player the controller picks) is decided by no one else",
+        1,
+        lambda d: _declined_by(d, may_be_you=True),
+        reads=_after_decider(None),
+        blocked_by="the record's decider who may be the controller is never"
+        " resolved against the link's own player: Pillar Tombs of Aku's 'At"
+        " the beginning of each player's upkeep, that player may sacrifice a"
+        " creature of their choice. If that player doesn't, they lose 5 life"
+        " and you sacrifice this enchantment.' (each_player) is the"
+        " controller's own option on their own upkeep, which with L43c deleted"
+        " would be another player's decision",
     ),
     Departure(
         "L17",
@@ -2251,12 +2391,13 @@ DEATH: tuple[Departure, ...] = (
         sets=True,
         blocked_by="Star Athlete's 'choose up to one target nonland permanent."
         " Its controller may sacrifice it. If they don't, …':" + _ITS_CONTROLLER,
-        # undoes L25 on five cards (Braids's Frightful Return; Braids, Arisen
-        # Nightmare; Fandaniel, Telophoroi Ascian; Pillar Tombs of Aku; Rakdos,
-        # Patron of Chaos): L25 drops the record's other-player "may", L17b
-        # sets the decision back; L17b deleted alone, the sacrifice is no
-        # other player's decision where both readings say it is
-        delete_with=("L25",),
+        # undoes L25 on four cards (Braids's Frightful Return; Braids, Arisen
+        # Nightmare; Fandaniel, Telophoroi Ascian; Rakdos, Patron of Chaos) and
+        # L25c on one (Pillar Tombs of Aku): L25 / L25c drops the record's
+        # other-player "may", L17b sets the decision back; L17b deleted alone,
+        # the sacrifice is no other player's decision where both readings say
+        # it is
+        delete_with=("L25", "L25c"),
     ),
     Departure(
         "L17c",

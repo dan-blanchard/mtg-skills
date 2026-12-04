@@ -5152,6 +5152,50 @@ were already certain by L37, and no card-draw or mana link's record holds a pile
 and so are the numbers, row answers, labels, waits, lanes and commander need pages. The tables
 hold DRAW 22 rows, MANA 23, DEATH 24, USES 2.
 
+### A5: the rows that held two shapes, split (no row deleted)
+
+Each split row's predicate is cut in two by the record's decider or wait, so the two rows
+together turn exactly what the one did (the reads compose in table order); each new row has its
+own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete_with`.
+
+- **DRAW L25** (39 Commander-legal cards, the plan's census): **L25**, another player's "may"
+  on the clause or that of the controller of an object the ability names (18 cards: Shakedown
+  Heavy's "defending player may have you draw a card"; Arcane Denial's "Its controller may draw
+  up to two cards"), blocked by who gains, read outside the record: Harbor Guardian's and
+  Sibilant Spirit's "Whenever this creature attacks, defending player may draw a card." is read
+  as the controller's draw (`whose` "yours"), so deleting L25 would put the defending player's
+  decision on the controller's number (the plan's B2, before its C3); and **L25c**, the "may" of
+  a player who may be the controller, each player, either player or a player the controller
+  picks (`legacy.MAY_BE_YOU`; 21 cards: Weird Harvest's "Each player may search their library
+  for up to X creature cards"), blocked by that decider, never resolved against the link's
+  player (as L25b).
+- **DEATH L25** (3): **L25**, Chain of Vapor's "Then that permanent's controller may sacrifice
+  a land of their choice." and Chain of Silence's (2, no blocker); **L25c**, Curse of the
+  Cabal's "At the beginning of each player's upkeep, if this card is suspended, that player may
+  sacrifice a permanent of their choice." (1, blocked as DRAW L25c). L17b now names both in
+  `delete_with`: it undoes L25 on four cards and L25c on Pillar Tombs of Aku, whose "that player
+  may sacrifice" is each player's (with L25 alone in its closure, 4 facts on Pillar Tombs are
+  neither reading's: `out/scan-A5-l17b-only-L25.txt`).
+- **DEATH L43** (2): **L43**, Breaking Point's "Any player may have Breaking Point deal 6
+  damage to them. If no one does, destroy all creatures." (1; any player's, which the plan
+  places with another player's); **L43c**, Pillar Tombs of Aku's "If that player doesn't, they
+  lose 5 life and you sacrifice this enchantment." (1, blocked as L25c; it also holds on Mind
+  Whip, a player the controller picks, without moving it).
+- **DEATH L4** (25): **L4**, a "when you do" after a mandatory instruction (23: Brokers
+  Hideout's "When this land enters, sacrifice it. When you do, search your library", Back for
+  More); **L4x**, after an optional action of the controller's that gives something up, which
+  `reads.reflexive_holds` takes as no choice (2: Ambergris, Agent of Tyranny's "you may discard
+  your hand and draw two cards. When you do, target creature an opponent controls gets -X/-X";
+  Gilded Ambusher's "you may sacrifice another nonland permanent. When you do"). The plan's C5
+  deletes L4 by the owner's ruling on a mandatory "when you do", its C10 L4x by the ruling on
+  costs.
+
+**What moved**: nothing (`factdiff-A5.txt`, `pooldiff-A5.txt`, `lanediff-A5.txt`: every link
+field, number, row answer, label, wait and lane equal on all 35,454 cards). The tables hold DRAW
+23 rows (nine blocked), MANA 23, DEATH 27 (fourteen blocked), USES 2; every row's recount equals
+its stated cards and every closure and pair of closures gives no fact that is neither reading's
+(`scan-A5.txt`).
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per
