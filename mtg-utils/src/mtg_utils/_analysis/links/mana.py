@@ -42,7 +42,6 @@ from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
     card_blockers,
-    cost_spends,
     counter_uses,
     creatures_sacrificed,
     delivery_blockers,
@@ -56,6 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
+from mtg_utils._analysis.links.supplies import cost_spends
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
@@ -689,7 +689,7 @@ class ManaLink:
     #: ``terms.creatures_given``, with ``legacy.MANA``'s L29: Thomil, the
     #: Destroyer's "You may sacrifice a creature. If you do, add {B}{B}{B}"),
     #: and the other supplies its activation cost spends
-    #: (``deaths.cost_spends``): the number counts no more uses than the game
+    #: (``supplies.cost_spends``): the number counts no more uses than the game
     #: holds them.
     sacrifices: int = 0
     spends: tuple[tuple[str, int], ...] = ()

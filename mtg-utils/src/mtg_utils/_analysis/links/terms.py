@@ -3157,6 +3157,14 @@ def keyword_site(tree: ConceptTree, keyword: str) -> Site | None:
     return _site(tree, tt, key) if key in tt else None
 
 
+def rule_site(tree: ConceptTree, rule: str) -> Site | None:
+    """The record a rule's own link (one with no node: a Saga's sacrifice, CR
+    704.5s) is read at, ``None`` for a rule with none (:data:`RULE_RECORDS`)."""
+    tt = terms(tree)
+    key = rule_key(tree, rule)
+    return _site(tree, tt, key) if key in tt else None
+
+
 def _site(tree: ConceptTree, tt: TreeTerms, key: TermsKey) -> Site:
     rec = tt[key]
     ab = rec.ability
@@ -3313,6 +3321,42 @@ def creatures_given(s: Site) -> int:
         op = s.terms.payments.get(a.on) if a.on is not None else None
         n += (op.count or 1) if op else 1
     return n
+
+
+def _activation_payments(s: Site) -> Iterator[Payment]:
+    """The payments the instruction's ability gives up as it is activated,
+    in the order the cost writes them (each a leaf the record places)."""
+    for key in s.record.gives_up:
+        p = s.terms.payments.get(key)
+        if p is not None and p.when == "activation":
+            yield p
+
+
+def creatures_paid(s: Site) -> int:
+    """The plain creatures of the controller's its ability's activation cost
+    gives up (§4.3 ``sacrifices``, the activation part: "{2}{B}, Sacrifice a
+    creature: …"), by each payment's count, one where it states none."""
+    return sum(
+        p.count or 1 for p in _activation_payments(s) if p.what == "plain_creature"
+    )
+
+
+def supplies_spent(s: Site) -> tuple[tuple[str, int], ...]:
+    """The measured supplies its ability's activation cost spends (§4.3
+    ``spends``: a payment whose supply the count-once whitelist measures, by
+    the pool it caps the uses by and its count), summed by pool and sorted."""
+    out: dict[str, int] = {}
+    for p in _activation_payments(s):
+        if p.supply == "measured" and p.pool:
+            out[p.pool] = out.get(p.pool, 0) + (p.count or 1)
+    return tuple(sorted(out.items()))
+
+
+def unmeasured_costs(s: Site) -> tuple[str, ...]:
+    """The cost leaves (phase's tags) its ability's activation cost gives up
+    whose supply the count-once whitelist does not measure (§4.3 ``unpriced``
+    words: a payment ``unmeasured``), in the order the cost writes them."""
+    return tuple(p.leaf for p in _activation_payments(s) if p.supply == "unmeasured")
 
 
 def outcomes(s: Site) -> tuple[Outcome, ...]:

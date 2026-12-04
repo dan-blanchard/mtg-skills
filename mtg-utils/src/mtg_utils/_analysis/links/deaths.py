@@ -12,6 +12,13 @@ CR 700.4: "The term dies means 'is put into a graveyard from the battlefield.'"
   watches.
 * :func:`feeds` — whether a link can make the creature a wait watches die.
 
+A link's condition, decider, resolving-cost, random-mode and activation-cost
+facts are read off the terms record (``links.terms``) at the key of the
+instruction it is built from, with every place removal's reading departs from
+the record a named row of ``links.legacy.DEATH`` (and, for the use facts the
+card-draw and mana links share, ``legacy.USES``): terms slice 4, ADR-0070's
+amendment "a ruling reaches its reason, and the terms of an instruction".
+
 Nothing here rules a card in or out. The rows are rules steps and phase
 vocabulary, each checked against ``rules-lookup``; no row names a card.
 :data:`EFFECT_ROUTES`, :data:`UNREAD_DEATH_EFFECTS` and :data:`NO_DEATH_EFFECTS`
@@ -24,24 +31,23 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.lanes._shared import punisher_choice, sacrificing_side
+from mtg_utils._analysis.lanes._shared import sacrificing_side
+from mtg_utils._analysis.links import legacy, terms
 
 # The count-once whitelist's cost reads and supplies live in ``links.supplies``
 # (shared with the terms record); the names this module and its readers use
 # are kept here.
 from mtg_utils._analysis.links.supplies import (
     SUPPLIES,  # noqa: F401
-    cost_spends,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
 )
-from mtg_utils._analysis.links.supplies import cost_blockers as _cost_blockers
 from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
 )
@@ -60,15 +66,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_with_keyword_name,
     corrected_scope,
     cost_mana_value,
-    counted_cast_zones,
-    counted_read,
     counter_kind_any,
-    creatures_paid_for,
     delayed_trigger_conditions,
-    effect_cast_elsewhere,
-    effect_condition_owned,
-    effect_conditional,
-    effect_decided_by_another,
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
@@ -84,10 +83,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     filter_takes_in_card,
-    gating_wrappers,
     has_fixed_count,
     has_structural_legend_rule_off,
-    is_flip_coin,
     is_self_enters_trigger,
     is_self_leaves_trigger,
     is_zone_fact,
@@ -100,7 +97,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     plain_creatures,
     pt_mod_signs,
     random_mode_count,
-    reflexive_holds,
     removes_its_card,
     sacrifices_every_match,
     static_affected,
@@ -704,6 +700,11 @@ class DeathLink:
     card: str
     route: str  # a ROUTES key
     rule: str
+    #: Whether the route kills for sure (:data:`ROUTES`) and no other player
+    #: decides whether it happens: the terms record's ``terms.decided`` turned
+    #: over, with removal's departures from it (``legacy.DEATH``), on a route
+    #: that is certain at all (on a damage, fight or shrink route another
+    #: player's decision changes no fact).
     certain: bool
     whose: str  # self | yours | theirs | either
     reach: str  # one | all
@@ -735,17 +736,19 @@ class DeathLink:
     #: X or counted off the board, and on a route with no number.
     amount: int | None = None
     #: Whether the instruction happens only under a condition the ability
-    #: states ("if you attacked this turn", ``reads.effect_conditional``).
+    #: states ("if you attacked this turn"): the terms record's view at the
+    #: key of the instruction the link is built from (``terms.conditional``),
+    #: with removal's departures from it (``legacy.DEATH``).
     conditional: bool = False
     #: Whether every condition it happens under is its controller's own to
-    #: meet (``reads.effect_condition_owned``: a cost paid or a way the card
-    #: was cast, raid's "if you attacked this turn", "if you do" after their
-    #: own instruction): a fact, read for no value (``impact`` prices every
-    #: condition at the one ``Board.conditional``).
+    #: meet (``terms.own_condition``: a cost paid or a way the card was cast,
+    #: raid's "if you attacked this turn", "if you do" after their own
+    #: option), as ``conditional`` reads it: a fact, read for no value
+    #: (``impact`` prices every condition at the one ``Board.conditional``).
     own_condition: bool = False
     #: Whether a condition gating it asks for a cast from another zone than
-    #: the hand (``reads.effect_cast_elsewhere``: "if this spell was cast
-    #: from a graveyard"), which the cast the number counts never is.
+    #: the hand (``terms.cast_elsewhere``: "if this spell was cast from a
+    #: graveyard"), which the cast the number counts never is.
     cast_elsewhere: bool = False
     #: What else the permanent has to be, as its filter says, one token a
     #: narrowing (:func:`_narrowing`): ``NotColor:Black``, ``WithKeyword:Flying``,
@@ -823,7 +826,8 @@ class DeathLink:
     #: Hex: 6), 1 for any other link (``reads.effect_target_count``).
     targets: int = 1
     #: Which test of the conservative rule's whitelist the link fails, in
-    #: plain words: its cost (:func:`_cost_blockers`), its activation
+    #: plain words: its cost (the record's payments the whitelist does not
+    #: measure, :func:`use_record_facts`), its activation
     #: restrictions, its trigger (:func:`_event_blockers`), a condition, an
     #: instruction harming its own card (:func:`ability_blockers`), the card
     #: itself (:func:`card_blockers`: it doesn't untap, needs crew, levels or
@@ -832,10 +836,16 @@ class DeathLink:
     #: counts a link with anything here once (Dan's decision, 2026-11-29).
     unpriced: tuple[str, ...] = ()
     #: How many creatures of yours its activation cost sacrifices each use
-    #: ("{2}{B}, Sacrifice a creature: …" — Shattergang Brothers: 1): the
-    #: number counts no more uses than you have creatures to give.
+    #: ("{2}{B}, Sacrifice a creature: …" — Shattergang Brothers: 1;
+    #: :func:`creatures_sacrificed`, the use fact that owns it, read by the
+    #: removal, card-draw and mana numbers; the record's plain-creature
+    #: payments are the other side, read by none), or gives up as a repeating
+    #: trigger resolves ("you may sacrifice another creature. When you do" —
+    #: the record's ``terms.creatures_given``): the number counts no more uses
+    #: than you have creatures to give.
     sacrifices: int = 0
-    #: What else its activation cost spends each use, each a supply the
+    #: What else its activation cost spends each use (the record's measured
+    #: payments, ``terms.supplies_spent``: :func:`use_record_facts`), each a supply the
     #: number caps the uses by (:data:`supplies.SUPPLIES`): ``("graveyard", 2)`` for
     #: "Exile two cards from your graveyard" (Grim Lavamancer), ``("discard",
     #: 1)``, ``("life", 7)`` for "Pay 7 life" (Vona, Butcher of Magan),
@@ -901,7 +911,9 @@ class DeathLink:
     grows: bool = False
     #: For an instruction of a modal ability whose mode is chosen at random
     #: ("choose one at random" — Umaro, Raging Yeti: three modes), how many
-    #: modes it is one of: a use comes that share of the time. 0 otherwise.
+    #: modes it is one of (the record's ``random`` outcome,
+    #: ``legacy.random_modes``): a use comes that share of the time. 0
+    #: otherwise.
     random_modes: int = 0
     #: Whether it takes one target of each opponent ("for each opponent, exile
     #: up to one target permanent that player controls" — King Solomon's Frogs:
@@ -1100,6 +1112,8 @@ def _death_link(
     counted_amount: bool = False,
     counts: str = "",
     gives_up: bool = False,
+    random_modes: int = 0,
+    sacrifices: int = 0,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -1144,7 +1158,35 @@ def _death_link(
         counted_amount=counted_amount,
         counts=counts,
         gives_up=gives_up,
+        random_modes=random_modes,
+        sacrifices=sacrifices,
     )
+
+
+def _record_facts(found: terms.Site | None, read: dict) -> dict[str, Any]:
+    """A leave link's condition, decider, resolving-cost and random-mode facts
+    (``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` as
+    ``decided`` turned over, ``sacrifices`` given up as it resolves,
+    ``random_modes``): the terms record's at the key of the instruction it is
+    built from (``links.terms``' views, the design's §4.3), with removal's
+    departures from it (:func:`legacy.death_facts`, the rows of
+    ``legacy.DEATH``), as keyword arguments of :func:`_death_link`. A link
+    with no record at its key raises: it is a root the record's builder does
+    not walk (the design check's change 8: every link has a record, no
+    legacy path), and any default would be a fact read from nothing. No card
+    of the whole pool hits it (``impact/terms-4/loose.py``)."""
+    if found is None:
+        msg = f"a leave link ({read.get('via')}) with no terms record"
+        raise LookupError(msg)
+    facts = legacy.death_facts(legacy.DeathRead(site=found, **read))
+    return {
+        "conditional": facts["conditional"],
+        "own_condition": facts["own_condition"],
+        "cast_elsewhere": facts["cast_elsewhere"],
+        "certain": not facts["decided"],
+        "sacrifices": facts["sacrifices"],
+        "random_modes": facts["random_modes"],
+    }
 
 
 #: Filter predicates that say whose or where a permanent is, or that it is not
@@ -1746,27 +1788,6 @@ def _link(
         # "Whenever equipped creature is dealt damage, destroy it" (Hot Soup):
         # the creature the Equipment or Aura is on (``host_side``)
         whose = host_side(tree, _watched(unit)) or whose
-    decided = (
-        (
-            role == "effect"
-            and root is not None
-            and effect_decided_by_another(root, node)
-        )
-        or (
-            # "Its controller may exile it" (Livio, Oathsworn Sentinel): the
-            # permanent's controller decides
-            role == "effect" and root is not None and may_by_its_controller(root, node)
-        )
-        or (
-            # "each opponent may sacrifice a nontoken creature … Each opponent who
-            # doesn't loses 2 life for each …" (Fandaniel, Telophoroi Ascian):
-            # the player picks the cheaper loss
-            route == "sacrifice"
-            and role == "effect"
-            and unit is not None
-            and punisher_choice(unit, node)
-        )
-    )
     narrowed = () if whose == "self" else _narrowing(event or target)
     if attached and not on_host:
         # "Destroy target enchanted creature" (Ramses Overdark) on a card that
@@ -1842,20 +1863,24 @@ def _link(
         delivery=delivery,
         repeatable=repeatable,
         verb=tag,
-        certain=not decided,
         types=types,
         to=to,
         back=_comes_back(tree, unit, node) if to == "exile" and unit else "",
         creature=bool(hit),
         amount=amount,
         mana=mana,
-        conditional=root is not None
-        and _conditional(tree, root, node, unit)
-        and not (hit and _holds_for_a_creature(root, node)),
-        own_condition=root is not None
-        and effect_condition_owned(root, node, **counted_read(tree)),
-        cast_elsewhere=root is not None
-        and effect_cast_elsewhere(root, node, chosen_zones=counted_cast_zones(tree)),
+        **_record_facts(
+            terms.site(tree, node),
+            {
+                "via": legacy.VIA_INSTRUCTION,
+                "unit": unit,
+                "root": root,
+                "node": node,
+                "role": role,
+                "route": route,
+                "hit": bool(hit),
+            },
+        ),
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
@@ -2014,21 +2039,6 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     return value if isinstance(value, int) else 0
 
 
-def may_by_its_controller(root: object, node: object) -> bool:
-    """Whether an optional instruction is done by the controller of the
-    object it names, not the ability's controller ("Its controller may exile
-    it": phase's ``actor`` of ``ParentTargetController``)."""
-    player = getattr(node, "actor", None)
-    while isinstance(player, MirrorVariant):
-        player = player.inner
-    if tag_of(player) != "ParentTargetController":
-        return False
-    for holder in iter_typed_nodes(root):
-        if getattr(holder, "effect", None) is node:
-            return getattr(holder, "optional", None) is True
-    return False
-
-
 def _picked_on_resolution(node: object) -> bool:
     """Whether the player who controls the permanent picks it as the
     instruction resolves (phase's ``selection: at_resolution`` on a filter of
@@ -2078,113 +2088,6 @@ def _target_check(root: object, node: object) -> object | None:
         return None
     check = getattr(condition, "filter", None)
     return check if tag_of(check) == "Typed" else None
-
-
-def _conditional(
-    tree: ConceptTree, root: object, node: object, unit: AbilityUnit | None
-) -> bool:
-    """Whether an instruction happens only under a condition
-    (``reads.effect_conditional``), less two conditions that hold whenever the
-    ability resolves: a reflexive "When you do" after an instruction that is
-    no choice (CR 603.12: it triggers on whether the action occurred earlier in
-    the resolution — "Return target creature card from your graveyard to the
-    battlefield. When you do, it fights …": Back for More), and an "instead"
-    form phase types with no base form beside it ("Target creature deals
-    damage to itself equal to its power. If that creature has flying, it deals
-    twice that much damage to itself instead" — Cut Propulsion: one
-    ``DealDamage``, under ``TargetHasKeywordInstead``), which stands for the
-    instruction either way. A condition is read where the text puts it
-    (``reads.effect_conditional``'s ``as_written``, ADR-0070's amendment "a
-    condition is read where the text puts it"): a spell's condition on its
-    first instruction stops at a new sentence ("Target creature you control
-    gets +2/+0 until end of turn if it's night. Then it deals damage equal to
-    its power to target creature you don't control" — Wolf Strike), and one
-    carried down from a clause before the instruction in its sentence is read
-    as that clause's own (:func:`_carried_gate`)."""
-    if not effect_conditional(root, node, **counted_read(tree)):
-        return False
-    if _x_needed(root, node):
-        # "If X is 5 or more" (Martial Coup): the X its caster pays
-        return False
-    condition = effect_wrapper_field(root, node, "condition")
-    clause = node
-    head = getattr(root, "execute", None)
-    if condition is None:
-        gate = _carried_gate(root, node, head)
-        if gate is not None:
-            condition = getattr(gate, "condition", None)
-            clause = getattr(gate, "effect", None)
-    tag = tag_of(condition) or ""
-    outer = any(
-        isinstance(getattr(holder, "condition", None), TypedMirrorNode)
-        and getattr(holder, "condition", None) is not condition
-        for holder in (root, head)
-        if holder is not None
-    )
-    rider = tag_of(getattr(root, "condition", None)) in _COST_RIDERS
-    if (
-        outer
-        and not tag
-        and rider
-        and head is None  # a spell's or an ability's, not a trigger's "if"
-        and getattr(root, "effect", None) is not node
-    ):
-        # "If the {1}{B} cost was paid, an opponent draws a card. Exile target
-        # creature or planeswalker" (Baleful Mastery): how the spell was paid
-        # is a rider of its first instruction (as ``reads.effect_conditional``
-        # reads a kicker's, CR 118.9)
-        return False
-    if (
-        outer
-        and not tag
-        and all(
-            _holds_when_cast(root, getattr(holder, "condition", None))
-            for holder in (root, head)
-            if holder is not None
-            and isinstance(getattr(holder, "condition", None), TypedMirrorNode)
-        )
-    ):
-        return False
-    if outer or not tag:
-        return True
-    if tag == "TargetMatchesFilter" and _target_check(root, node) is not None:
-        return False  # read as a narrowing of the target (``_target_check``)
-    if tag == "WhenYouDo":
-        # a "when you do" after an instruction under a condition of its own
-        # ("Then if it has three or more doom counters on it, sacrifice it.
-        # When you do, it deals 6 damage to each creature" — Lavabrink
-        # Floodgates) holds only when that one does
-        return not reflexive_holds(condition, _wrapper_before(root, clause))
-    if tag.endswith("Instead") and unit is not None:
-        return sum(tag_of(c.node) == tag_of(clause) for c in unit.effects) > 1
-    return True
-
-
-def _carried_gate(root: object, node: object, head: object) -> object | None:
-    """The nearest clause before ``node`` in its sentence whose condition
-    reaches it (``reads.gating_wrappers``), the ability's and the trigger's
-    own conditions aside (:func:`_conditional` reads those as before):
-    "you may pay {2}. When you do, target Dinosaur you control deals damage
-    …" (Itzquinth, Firstborn of Gishath: the damage chained after the
-    reflexive's target), "If you don't, sacrifice ~ and it deals damage …"
-    (Magmasaur)."""
-    return next(
-        (
-            wrapper
-            for wrapper in gating_wrappers(root, node).wrappers[1:]
-            if wrapper is not root
-            and wrapper is not head
-            and isinstance(getattr(wrapper, "condition", None), TypedMirrorNode)
-        ),
-        None,
-    )
-
-
-#: The conditions on a spell's first wrapper that say how it was paid for: an
-#: alternative cost (CR 118.9) or an additional one (a kicker).
-_COST_RIDERS: frozenset[str] = frozenset(
-    {"AlternativeManaCostPaid", "AdditionalCostPaid"}
-)
 
 
 #: The counts an amount can be that the board reads: the X its player picks.
@@ -2361,39 +2264,6 @@ def _x_needed(root: object, node: object) -> int:
         return 0
     value = getattr(getattr(condition, "rhs", None), "value", None)
     return value if isinstance(value, int) else 0
-
-
-def _wrapper_before(root: object, node: object) -> object | None:
-    """The ability wrapper whose ``sub_ability`` is the one that owns ``node``
-    (the instruction a reflexive "When you do" follows), or ``None``."""
-    wrapper = getattr(root, "execute", None) or root
-    while isinstance(wrapper, TypedMirrorNode):
-        sub = getattr(wrapper, "sub_ability", None)
-        if isinstance(sub, TypedMirrorNode) and getattr(sub, "effect", None) is node:
-            return wrapper
-        wrapper = sub
-    return None
-
-
-def _holds_for_a_creature(root: object, node: object) -> bool:
-    """Whether the condition on the instruction's own ability holds whenever
-    its target is a creature: "Destroy target nonland permanent if it's a
-    creature or if {G}{W} was spent to cast this spell" (Mythos of Nethroi:
-    phase's ``Or`` with a ``TargetMatchesFilter`` arm naming creatures)."""
-    if getattr(root, "effect", None) is not node:
-        return False
-    condition = getattr(root, "condition", None)
-    arms = (
-        list_field(condition, "conditions")
-        if tag_of(condition) == "Or"
-        else [condition]
-    )
-    return any(
-        tag_of(arm) == "TargetMatchesFilter"
-        and plain_creatures(getattr(arm, "filter", None))
-        and "Another" not in filter_predicates(getattr(arm, "filter", None))
-        for arm in arms
-    )
 
 
 def _takes_itself(
@@ -2768,23 +2638,23 @@ def _made_link(
         delivery=delivery,
         repeatable=repeatable,
         verb=tag,
-        certain=not (
-            role == "effect"
-            and root is not None
-            and effect_decided_by_another(root, node)
-        ),
         tokens_only=made.tokens,
         types=("Creature",) if route in _CREATURE_ROUTES else made.types,
         to=to,
         creature=made.creature,
         amount=_amount(node),
         mana=mana,
-        conditional=root is not None
-        and effect_conditional(root, node, **counted_read(tree)),
-        own_condition=root is not None
-        and effect_condition_owned(root, node, **counted_read(tree)),
-        cast_elsewhere=root is not None
-        and effect_cast_elsewhere(root, node, chosen_zones=counted_cast_zones(tree)),
+        **_record_facts(
+            terms.site(tree, node),
+            {
+                "via": legacy.VIA_MADE,
+                "unit": unit,
+                "root": root,
+                "node": node,
+                "role": role,
+                "route": route,
+            },
+        ),
     )
 
 
@@ -3014,13 +2884,16 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
-            conditional=unit is not None
-            and effect_conditional(unit.node, node, **counted_read(tree)),
-            own_condition=unit is not None
-            and effect_condition_owned(unit.node, node, **counted_read(tree)),
-            cast_elsewhere=unit is not None
-            and effect_cast_elsewhere(
-                unit.node, node, chosen_zones=counted_cast_zones(tree)
+            **_record_facts(
+                terms.site(tree, node),
+                {
+                    "via": legacy.VIA_DAMAGE_TO,
+                    "unit": unit,
+                    "root": unit.node if unit is not None else None,
+                    "node": node,
+                    "role": role,
+                    "route": route,
+                },
             ),
         )
 
@@ -3174,6 +3047,10 @@ def _legend_link(
         delivery=delivery,
         repeatable=repeatable,
         verb=tag_of(node) or "",
+        **_record_facts(
+            terms.site(tree, node),
+            {"via": legacy.VIA_LEGEND, "unit": unit, "node": node, "role": role},
+        ),
         # CR 704.5j: only a legendary permanent dies to the legend rule, so a
         # copy of a creature the target only names (City of Death's "target
         # non-Saga token you control") takes one where that creature is
@@ -3215,6 +3092,15 @@ def _recovered_link(
     if "Creature" not in reading:
         return None
     route = RECOVERED_ROUTES[cnode.concept]
+    found = terms.site(tree, cnode.node)
+    read = {
+        "via": legacy.VIA_RECOVERED,
+        "unit": unit,
+        "node": cnode.node,
+        "role": role,
+        "route": route,
+        "subject": tuple(reading),
+    }
     if "Self" in reading and route == "sacrifice":
         # "sacrifice ~ unless you exile the top creature card of your
         # graveyard" (Circling Vultures): the card itself
@@ -3234,7 +3120,7 @@ def _recovered_link(
                 delivery=delivery,
                 repeatable=repeatable,
                 verb="Unimplemented",
-                conditional=True,
+                **_record_facts(found, read),
             )
         return _death_link(
             tree,
@@ -3245,7 +3131,7 @@ def _recovered_link(
             delivery=delivery,
             repeatable=repeatable,
             verb="Unimplemented",
-            conditional=_after_an_open_flip(unit, cnode.node),
+            **_record_facts(found, read),
         )
     mass = "Mass" in reading
     if (
@@ -3277,14 +3163,13 @@ def _recovered_link(
         tree,
         route,
         whose=whose,
-        certain=not picked,
         reach="all" if mass and not edict and not picked else "one",
         role=role,
         delivery=delivery,
         repeatable=repeatable,
         verb="Unimplemented",
         each_player=edict,
-        conditional=_after_an_open_flip(unit, cnode.node),
+        **_record_facts(found, {**read, "picked": picked}),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
         one_player=mass
@@ -3323,21 +3208,6 @@ def _an_opponent_chose(unit: AbilityUnit, node: object) -> bool:
     return False
 
 
-def _after_an_open_flip(unit: AbilityUnit, node: object) -> bool:
-    """Whether a coin flip phase typed with no outcome comes before ``node`` in
-    ``unit``'s instructions: the parked clause after it is what the flip
-    decides."""
-    for cnode in unit.effects:
-        if cnode.node is node:
-            return False
-        if is_flip_coin(cnode.node) and not any(
-            getattr(cnode.node, field, None) is not None
-            for field in ("win_effect", "lose_effect")
-        ):
-            return True
-    return False
-
-
 def _static_links(
     tree: ConceptTree, unit: AbilityUnit, *, leaves: bool = False
 ) -> Iterator[DeathLink]:
@@ -3354,7 +3224,7 @@ def _static_links(
         if pt_mod_signs(sdef)[1] < 0 and filter_can_name_creature(
             affected, self_is_creature=tree.is_type("Creature")
         ):
-            link = _static_shrink(tree, affected, unit, _static_amount(sdef))
+            link = _static_shrink(tree, affected, unit, sdef)
             if link.reach == "all" and _fed_by_its_own_counters(tree, sdef):
                 link = replace(link, grows=True)
             yield link
@@ -3399,7 +3269,7 @@ def _fed_by_its_own_counters(tree: ConceptTree, sdef: object) -> bool:
 
 
 def _static_shrink(
-    tree: ConceptTree, affected: object, unit: AbilityUnit, amount: int | None
+    tree: ConceptTree, affected: object, unit: AbilityUnit, sdef: object
 ) -> DeathLink:
     """A static toughness reduction's link: on the card itself, on the one
     creature an Aura or Equipment is attached to (:func:`host_side`), or on
@@ -3421,9 +3291,13 @@ def _static_shrink(
         delivery="static",
         repeatable=True,
         verb="AddToughness",
-        amount=amount,
+        amount=_static_amount(sdef),
         narrowed=_narrowing(affected),
         on_host=one and not is_self,
+        **_record_facts(
+            terms.site(tree, sdef),
+            {"via": legacy.VIA_STATIC, "unit": unit, "node": sdef, "role": "static"},
+        ),
     )
 
 
@@ -3602,7 +3476,11 @@ def _conferred_links(
             and KEYWORD_SACRIFICES[keyword].whose == "yours"
         ):
             yield _keyword_link(
-                tree, keyword, delivery="granted:token", repeatable=repeatable
+                tree,
+                keyword,
+                delivery="granted:token",
+                repeatable=repeatable,
+                node=node,
             )
     for sdef in list_field(node, "static_abilities"):
         affected = getattr(sdef, "affected", None)
@@ -3625,6 +3503,10 @@ def _conferred_links(
                 types=("Creature",),
                 amount=_static_amount(sdef),
                 narrowed=_narrowing(lowered),
+                **_record_facts(
+                    terms.site(tree, sdef),
+                    {"via": legacy.VIA_HANDED_OUT, "unit": unit, "node": sdef},
+                ),
             )
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
             yield from _granted_links(
@@ -4070,8 +3952,10 @@ def ability_blockers(
     rated: frozenset[str] = frozenset(),
 ) -> tuple[str, ...]:
     """What of one ability of the card itself keeps its links from counting
-    every turn: its cost (:func:`_cost_blockers`), its activation
-    restrictions, its trigger (:func:`_event_blockers`), a condition, an
+    every turn: its cost (the record's payments the whitelist does not
+    measure, :func:`use_record_facts`), its activation restrictions
+    (:func:`_restriction_blockers`), its trigger (:func:`_event_blockers`), a
+    condition (:func:`_condition_blockers`), an
     instruction that harms the card, and a limit the ability's text states
     that no node carries (``ConceptNode.unread``, the recovery stage's mark:
     a condition, a narrowing, a parked "Activate no more times each turn than
@@ -4081,7 +3965,8 @@ def ability_blockers(
     rate of its own for (the card-draw number's cast triggers)."""
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
-        words += activation_blockers(tree, unit.node, any_land_type=any_land_type)
+        words += use_record_facts(tree, unit, any_land_type=any_land_type)["cost_words"]
+        words += _restriction_blockers(unit.node)
     elif unit.origin == "trigger":
         words += _event_blockers(tree, unit, rated)
     words += _condition_blockers(unit)
@@ -4428,17 +4313,32 @@ def delivery_blockers(delivery: str, *, repeatable: bool) -> tuple[str, ...]:
     return ()
 
 
-def activation_blockers(
-    tree: ConceptTree, ability: object, *, any_land_type: bool = False
-) -> tuple[str, ...]:
-    """The cost leaves (:func:`_cost_blockers`) and activation restrictions
-    (:func:`_restriction_blockers`) of one activated ability the number does
-    not price."""
-    return (
-        *_cost_blockers(
-            tree, getattr(ability, "cost", None), any_land_type=any_land_type
-        ),
-        *_restriction_blockers(ability),
+def use_record_facts(
+    tree: ConceptTree, unit: AbilityUnit, *, any_land_type: bool = False
+) -> dict[str, Any]:
+    """What the card's own activated ability's cost asks that the terms record
+    holds: the supplies it spends (``cost_spends``, ``DeathLink.spends``: the
+    removal and card-draw links') and the count-once whitelist's words for the
+    cost leaves it does not price (``cost_words``: the record's unmeasured
+    payments, ``supplies.cost_blockers``' standing, in the whitelist's words),
+    read at the record of the ability (``links.terms``' views) with the
+    departures of ``legacy.DEATH`` that name them (``any_land_type``: the mana
+    number's read of a land given up, ``supplies.lands_only``). The creatures
+    the cost sacrifices are not read here: :func:`creatures_sacrificed` owns
+    them (the record's plain-creature payments are the other side, read by no
+    number). A unit with no record raises, as :func:`_record_facts`."""
+    found = terms.site(tree, unit.node)
+    if found is None:
+        msg = f"{tree.name}: an activated ability with no terms record"
+        raise LookupError(msg)
+    return legacy.use_facts(
+        legacy.DeathRead(
+            site=found,
+            via=legacy.VIA_USE,
+            unit=unit,
+            root=unit.node,
+            any_land_type=any_land_type,
+        )
     )
 
 
@@ -4490,9 +4390,11 @@ _UNREAD_NARROWINGS: dict[str, str] = {
 
 def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     """``link`` with the limits its ability's text states and no node carries
-    (``ConceptNode.unread``): a condition (``conditional``), a narrowing
-    (:data:`_UNREAD_NARROWINGS`). The ability's words for them are its
-    ``unpriced`` (:func:`ability_blockers`)."""
+    (``ConceptNode.unread``): a narrowing (:data:`_UNREAD_NARROWINGS`), the
+    creatures kept, whose, one player. A stated condition is the record's
+    (``terms.open_conditions`` reads the "a condition" mark, so
+    ``conditional`` already holds it); its word is added here. The ability's
+    words for them are its ``unpriced`` (:func:`ability_blockers`)."""
     tokens = {_UNREAD_NARROWINGS[w] for w in unread if w in _UNREAD_NARROWINGS}
     keeps = next(
         (int(w.split()[1]) for w in unread if w.startswith("keeps ")), link.keeps
@@ -4507,9 +4409,6 @@ def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     return replace(
         _with_unpriced(link, words),
         keeps=keeps,
-        conditional=link.conditional or "a condition" in unread,
-        # a condition the text states and no node carries is of no kind read
-        own_condition=link.own_condition and "a condition" not in unread,
         narrowed=tuple(sorted({*link.narrowed, *tokens})),
         one_player=link.one_player or ("one player" in unread and link.reach == "all"),
     )
@@ -4650,8 +4549,8 @@ def unit_use_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     (:func:`event_facts`: its step, a Saga chapter's number, a mode chosen at
     random among how many), and for an activated ability its cost past its
     mana (:func:`ability_cost`), the creatures it sacrifices
-    (:func:`creatures_sacrificed`), the supplies it spends
-    (:func:`cost_spends`), the counters it is paid from (:func:`counter_uses`),
+    (:func:`creatures_sacrificed`), the supplies it spends (the record's,
+    :func:`use_record_facts`), the counters it is paid from (:func:`counter_uses`),
     what untaps a card that doesn't untap (:func:`untapped_by`) and a second
     copy it discards (:func:`discards_its_namesake`). Only the keys of
     :data:`USE_FACTS`; the card-draw links carry them (``links.draws``)."""
@@ -4662,7 +4561,7 @@ def unit_use_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     facts.update(ability_cost(tree, unit)._asdict())
     facts.update(
         sacrifices=creatures_sacrificed(cost),
-        spends=cost_spends(cost),
+        spends=use_record_facts(tree, unit)["cost_spends"],
         counter_uses=counter_uses(tree, unit),
         untapped_by=untapped_by(tree, unit),
         needs_copy=discards_its_namesake(tree, cost),
@@ -5207,13 +5106,16 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
             else 0
         )
         activated = delivery == "activated"
-        spends = cost_spends(getattr(unit.node, "cost", None)) if activated else ()
+        spends = use_record_facts(tree, unit)["cost_spends"] if activated else ()
         namesake = activated and discards_its_namesake(
             tree, getattr(unit.node, "cost", None)
         )
         facts = event_facts(tree, unit)
         if activated and _taps_itself(unit) and _doesnt_untap(tree):
             facts = {**facts, "untapped_by": untapped_by(tree, unit)}
+        # a mode chosen at random is the record's, read on each link as it is
+        # built (``legacy.random_modes``)
+        unit_facts = {k: v for k, v in facts.items() if k != "random_modes"}
         own = (delivery, "delayed")
         unit_links = [
             replace(
@@ -5221,16 +5123,14 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 # a creature of yours given up as a repeating trigger resolves
                 # is a cost, as one in an activation cost is (the owner's
                 # ruling of 2026-12-02; ``reads.creatures_paid_for``)
-                sacrifices=sacrificed
-                if activated
-                else link.sacrifices or creatures_paid_for(tree, unit.node, source),
+                sacrifices=sacrificed if activated else link.sacrifices,
                 spends=spends if activated else link.spends,
                 needs_copy=namesake or link.needs_copy,
-                **(facts if link.delivery == delivery else {}),
+                **(unit_facts if link.delivery == delivery else {}),
             )
             if link.delivery in own
             else link
-            for link, source in zip(unit_links, link_nodes, strict=True)
+            for link in unit_links
         ]
         if paid is not None and paid != AbilityCost():
             # a delayed link the ability sets up is paid for by it too (Jaya,
@@ -5372,6 +5272,10 @@ def death_links(tree: ConceptTree, *, leaves: bool = False) -> list[DeathLink]:
                 delivery="state",
                 repeatable=False,
                 verb="Saga",
+                **_record_facts(
+                    terms.rule_site(tree, "Saga"),
+                    {"via": legacy.VIA_RULE, "route": "sacrifice"},
+                ),
             )
         )
         links[-1] = replace(links[-1], ability=f"{tree.name}|saga")
@@ -5412,11 +5316,14 @@ def _keyword_link(
     *,
     delivery: str | None = None,
     repeatable: bool | None = None,
+    node: object = None,
 ) -> DeathLink:
     """The sacrifice a keyword's own rule makes (:data:`KEYWORD_SACRIFICES`):
     on the card as printed, or — with ``delivery`` and ``repeatable`` stated
     — as the card hands the keyword out (to a spell you cast, to a token it
-    makes)."""
+    makes). Its record is the keyword's (``terms.KEYWORD_TERMS``), or, for a
+    keyword of a token the card makes (``node``, the instruction that makes
+    it), that instruction's: the record holds no keyword of a token."""
     rule, whose, how, again = KEYWORD_SACRIFICES[keyword]
     types, creature = (
         _keyword_types(tree, keyword) if whose == "yours" else (("Creature",), True)
@@ -5434,6 +5341,12 @@ def _keyword_link(
         tokens_only=keyword in KEYWORD_TOKEN_SACRIFICES,
         types=types,
         creature=creature,
+        **_record_facts(
+            terms.keyword_site(tree, keyword)
+            if node is None
+            else terms.site(tree, node),
+            {"via": legacy.VIA_KEYWORD, "route": "sacrifice", "node": node},
+        ),
     )
 
 

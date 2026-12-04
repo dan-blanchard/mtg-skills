@@ -100,9 +100,44 @@ derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
 (``ManaRead.chain``) in L7, L7d, L7f, L7g, L55, L58 and L58b.
 
+Slice 4: removal. The leave and death links (``links.deaths``, every
+builder: an instruction or cost leaf, a made object, a planeswalker or battle
+damaged, the legend rule, a clause phase left unparsed, a static or handed-out
+toughness reduction, a keyword's or a rule's own sacrifice) read
+``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` (the
+record's :func:`terms.decided` turned over, on a route that is certain at
+all), the resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
+``random_modes`` (:func:`random_modes`) off the literal views at the key of
+the instruction each is built from (a keyword's at its keyword's record, a
+token's keyword at the instruction that makes the token, a Saga's at its
+rule's); :func:`death_facts` applies :data:`DEATH` (27 rows) on a
+:class:`DeathRead` as :func:`mana_facts` applies :data:`MANA`. A flag is the
+census's where it filed the shape for removal (L3, L4, L8, L12, L13, L15 to
+L17, L25 to L28, L32, L36, L37, L43, L48; the design's L5), with a letter
+added where one census flag is several shapes (L8b to L8d: the census's L8,
+``deaths._conditional``'s private exemptions, is four; L16b to L16d, L17b),
+and a new number where the census filed the shape under another flag (L61,
+L62; L60, a use row). With :data:`DEATH` empty, the facts the views derive
+are the literal views' alone (on the Commander-legal pool, 614 field
+differences from the table's on 270 cards' 12,765 leave links, every one
+named by a row whose removal alone moves it; ``impact/terms-4/shadow.py``);
+its pair scan, ``impact/terms-4/pairscan.py`` (two rows to delete with
+another: L48 with L27, L17b with L25). The
+count-once whitelist's cost reads, which the card-draw and mana links share
+(``deaths.ability_blockers``, ``deaths.unit_use_facts``), read the record of
+the card's own activated ability (``deaths.use_record_facts``): its measured
+supplies (``spends``, :func:`terms.supplies_spent`: no departure for the
+removal and card-draw links) and its unmeasured payments, in the whitelist's
+words (:func:`terms.unmeasured_costs`), with :data:`USES` (2 rows, each naming
+the families it turns: L30 the mana number's lands of any land type, 1 card;
+L60 a cost leaf phase could not parse, 6 cards across the three families;
+:func:`use_facts`). No row of one table turns a link of another family but
+the :data:`USES` rows (``impact/terms-4/usescan.py``: 2,578 trees with links
+of two or more families).
+
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
-instruction", sections "slice 2: card draw reads the record" and "slice 3:
-mana reads the record".
+instruction", sections "slice 2: card draw reads the record", "slice 3:
+mana reads the record" and "slice 4: removal reads the record".
 """
 
 from __future__ import annotations
@@ -113,7 +148,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import terms as tm
-from mtg_utils._analysis.links.deaths import may_by_its_controller
+from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     TypedMirrorNode,
@@ -125,16 +160,23 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_doer,
     effect_owner_optional,
     effect_owner_player_scope,
+    effect_wrapper_field,
     find_owner_wrapper,
     gating_reads,
+    gating_wrappers,
     instruction_player,
+    is_flip_coin,
     iter_typed_nodes,
     memo_on,
     offered_to_controller,
+    plain_creatures,
     present,
+    punisher_choice,
+    reflexive_holds,
     restricting_conditions,
     tag_of,
 )
+from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -160,6 +202,10 @@ class DrawRead:
     own_unit: bool
     static: bool = False
 
+
+#: What a row's predicate reads: one card-draw, mana or leave link (or, for a
+#: removal use row, an ability), as the three tables read it.
+type Read = DrawRead | ManaRead | DeathRead
 
 #: A row that sets no value (:attr:`Departure.sets`).
 UNSET: Any = object()
@@ -195,9 +241,14 @@ class Departure:
     applies: Callable[[Any], bool]
     reads: Callable[[tm.Terms, Any], tm.Terms] | None = None
     sets: object = UNSET
-    words: Callable[[DrawLink], tuple[str, ...]] | None = None
+    words: Callable[[Any], tuple[str, ...]] | None = None
     blocked_by: str = ""
     delete_with: tuple[str, ...] = ()
+    #: The link families a row of :data:`DEATH` on the shared use facts turns
+    #: besides removal (``deaths.use_record_facts``: the activation cost's
+    #: creatures, read by the card-draw and mana links too); empty: its own
+    #: table's family alone.
+    families: tuple[str, ...] = ()
 
 
 #: Each card-draw fact the record derives, by the link field it fills; the
@@ -275,7 +326,7 @@ CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
 RING_BEARER: frozenset[str] = tm.MODE_AS_ENTERED - CHOSEN_LABEL
 
 
-def _entered_modes(d: DrawRead | ManaRead, tags: frozenset[str]) -> list[object]:
+def _entered_modes(d: Read, tags: frozenset[str]) -> list[object]:
     """The modes chosen as the permanent entered (of ``tags``) that gate the
     instruction as the shared reads find them (``reads.gating_reads``), on a
     record that holds such a choice."""
@@ -299,12 +350,12 @@ def _entered_modes(d: DrawRead | ManaRead, tags: frozenset[str]) -> list[object]
 
 def _mode_condition(
     tags: frozenset[str],
-) -> Callable[[tm.Terms, DrawRead | ManaRead], tm.Terms]:
+) -> Callable[[tm.Terms, Read], tm.Terms]:
     """The modes of ``tags`` read as conditions where they gate the
     instruction: the controller's own for a chosen label, the game's for a
     Ring-bearer chosen (``reads.condition_owned``)."""
 
-    def read(rec: tm.Terms, d: DrawRead | ManaRead) -> tm.Terms:
+    def read(rec: tm.Terms, d: Read) -> tm.Terms:
         return _with(
             rec,
             *(
@@ -342,18 +393,18 @@ def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None) if _otherwise_after(rec) else rec
 
 
-def _granting(d: DrawRead | ManaRead) -> bool:
+def _granting(d: Read) -> bool:
     return any(c.placed == "granting" for c in d.site.record.conditions)
 
 
-def _unplaced_condition(d: DrawRead) -> bool:
+def _unplaced_condition(d: Read) -> bool:
     return any(
         u in tm.UNPLACED_CONDITIONS.values() or u.startswith(_GUESSED)
         for u in d.site.record.unplaced
     )
 
 
-def _unplaced_as_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+def _unplaced_as_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     return _with(rec, tm.Condition("unread", "unplaced", "game", "clause", "open"))
 
 
@@ -400,7 +451,7 @@ def _never_as_open(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-def _event_condition(d: DrawRead | ManaRead) -> object:
+def _event_condition(d: Read) -> object:
     """The condition of the trigger the walk started from, where it is the
     trigger's event (:func:`terms.trigger_event`), else ``MISSING``."""
     root = d.root
@@ -410,7 +461,7 @@ def _event_condition(d: DrawRead | ManaRead) -> object:
     return cond if present(cond) and tm.trigger_event(cond) else MISSING
 
 
-def _event_as_intervening(rec: tm.Terms, d: DrawRead | ManaRead) -> tm.Terms:
+def _event_as_intervening(rec: tm.Terms, d: Read) -> tm.Terms:
     cond = _event_condition(d)
     whose = "yours" if condition_owned(d.root, d.node, cond) else "game"
     return _with(
@@ -428,8 +479,8 @@ def _after_maybe_yours(d: DrawRead) -> bool:
     )
 
 
-def _after_decider(who: tm.Who | None) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
-    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+def _after_decider(who: tm.Who | None) -> Callable[[tm.Terms, Read], tm.Terms]:
+    def read(rec: tm.Terms, _d: Read) -> tm.Terms:
         assert rec.after is not None
         return dataclasses.replace(
             rec, after=dataclasses.replace(rec.after, decider=who)
@@ -478,10 +529,10 @@ def _wrapper_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 
 def _dropping(
     test: Callable[[tm.Decider], bool],
-) -> Callable[[tm.Terms, DrawRead | ManaRead], tm.Terms]:
+) -> Callable[[tm.Terms, Read], tm.Terms]:
     """The record with no decider ``test`` names: card draw read none."""
 
-    def read(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
+    def read(rec: tm.Terms, _d: Read) -> tm.Terms:
         return dataclasses.replace(
             rec, decides=tuple(x for x in rec.decides if not test(x))
         )
@@ -980,7 +1031,7 @@ def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, .
     return tm.outcomes(_read_for("branch", rows, d))
 
 
-def _read_for(fact: str, rows: list[Departure], d: DrawRead | ManaRead) -> tm.Site:
+def _read_for(fact: str, rows: list[Departure], d: Read) -> tm.Site:
     """The link's site with its record as ``rows`` (each holding on the link)
     that name ``fact`` rewrite it, in table order."""
     rec = d.site.record
@@ -1047,11 +1098,11 @@ def _trigger_own(d: ManaRead) -> bool:
     return d.own and d.unit is not None and d.unit.origin == "trigger"
 
 
-def _flip(d: ManaRead) -> bool:
+def _flip(d: Read) -> bool:
     return any(o.kind in ("flip", "won") for o in d.site.record.outcome)
 
 
-def _flip_condition(rec: tm.Terms, _d: ManaRead) -> tm.Terms:
+def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     """The flip read as a condition of chance beside its outcome."""
     return _with(
         rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
@@ -1102,12 +1153,30 @@ def _off_chain_may(d: ManaRead) -> Callable[[tm.Decider], bool]:
     return test
 
 
+def may_by_its_controller(root: object, node: object) -> bool:
+    """Whether an optional instruction is done by the controller of the
+    object it names, not the ability's controller ("Its controller may exile
+    it": phase's ``actor`` of ``ParentTargetController``). Moved from
+    ``links.deaths`` in slice 4: the mana family's chain option
+    (:func:`_controllers_option`) and the removal family's L17 read it, no
+    link module."""
+    player = getattr(node, "actor", None)
+    while isinstance(player, MirrorVariant):
+        player = player.inner
+    if tag_of(player) != "ParentTargetController":
+        return False
+    for holder in iter_typed_nodes(root):
+        if getattr(holder, "effect", None) is node:
+            return getattr(holder, "optional", None) is True
+    return False
+
+
 def _controllers_option(root: object, effect: object) -> bool:
     """Whether ``effect`` is an option the mana family read as its
     controller's own: its wrapper is optional (``reads.effect_owner_optional``)
     and names no player to act (``reads.effect_owner_player_scope``), no
     other player decides it (``reads.effect_decided_by_another``), and
-    phase's actor names no other player (``deaths.may_by_its_controller``,
+    phase's actor names no other player (:func:`may_by_its_controller`,
     ``reads.effect_doer``)."""
     return (
         effect_owner_optional(root, effect)
@@ -1703,6 +1772,827 @@ def mana_facts(d: ManaRead) -> dict[str, Any]:
     for dep in rows:
         if isinstance(dep.sets, Mapping):
             facts.update(dep.sets)
+        elif callable(dep.sets):
+            facts.update(dict.fromkeys(dep.facts, dep.sets(d)))
+        elif dep.sets is not UNSET:
+            facts.update(dict.fromkeys(dep.facts, dep.sets))
+    return facts
+
+
+# ── slice 4: removal (the leave and death links) ───────────────────────────────
+
+#: The builders of ``links.deaths`` a leave link comes from (:attr:`DeathRead.via`).
+VIA_INSTRUCTION = "instruction"  # deaths._link: an instruction or a cost leaf
+VIA_MADE = "made"  # deaths._made_link: an instruction on what the ability made
+VIA_DAMAGE_TO = "damage_to"  # deaths._counter_damage_links: a planeswalker / battle
+VIA_LEGEND = "legend"  # deaths._legend_link: the legend rule (CR 704.5j)
+VIA_RECOVERED = "recovered"  # deaths._recovered_link: a clause phase left unparsed
+VIA_STATIC = "static"  # deaths._static_shrink: a static toughness reduction
+VIA_HANDED_OUT = (
+    "handed_out"  # deaths._conferred_links: a reduction an effect hands out
+)
+VIA_KEYWORD = "keyword"  # deaths._keyword_link: a keyword's own sacrifice
+VIA_RULE = "rule"  # a rule's own link (a Saga's sacrifice, CR 704.5s)
+#: Not a link: the card's own activated ability, read for its use facts
+#: (:func:`use_facts`, ``deaths.use_record_facts``).
+VIA_USE = "use"
+
+
+@dataclass(frozen=True)
+class DeathRead:
+    """What a departure's predicate reads of one leave link: the record it is
+    read at (``site``), the builder of ``links.deaths`` that made it
+    (``via``), the card's unit whose walk built it (``None`` for an ability
+    the card hands out and a keyword's or a rule's own link), the root the
+    removal reading before slice 4 read its conditions from (the unit's node,
+    a granted definition, ``None``), the instruction (``None`` for a keyword's
+    or a rule's link), its role, route and verb, and whether it names a
+    creature (``hit``)."""
+
+    site: tm.Site
+    via: str
+    unit: AbilityUnit | None = None
+    root: object = None
+    node: object = None
+    role: str = "effect"
+    route: str = ""
+    hit: bool = True
+    #: For a clause phase left unparsed, the recovery stage's reading of it
+    #: (``ConceptNode.subject``), and whether an opponent picks which of
+    #: theirs it reaches (``deaths._recovered_link``'s ``picked``).
+    subject: tuple[str, ...] = ()
+    picked: bool = False
+    #: For a use read (:data:`VIA_USE`), the mana number's read of a land
+    #: given up (``supplies.lands_only``'s ``any_land_type``).
+    any_land_type: bool = False
+
+
+def random_modes(s: tm.Site) -> int:
+    """The modes of a mode chosen at random the instruction is one of (the
+    record's ``random`` outcome, its ``arms``), 0 for none: the removal
+    link's ``random_modes`` (the design's §4.3)."""
+    return next((o.arms for o in s.record.outcome if o.kind == "random"), 0)
+
+
+#: Each removal fact the record derives, by the name :func:`death_facts`
+#: gives it: ``decided`` is the link's ``certain`` turned over (on a route
+#: that is certain at all, ``deaths.ROUTES``), ``sacrifices`` the resolving
+#: part (an activation cost's are the use facts', :func:`use_facts`).
+DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
+    "conditional": tm.conditional,
+    "own_condition": tm.own_condition,
+    "cast_elsewhere": tm.cast_elsewhere,
+    "decided": tm.decided,
+    "sacrifices": tm.creatures_given,
+    "random_modes": random_modes,
+}
+
+#: The builders that read the shared condition reads (``reads.effect_conditional``
+#: and its kin) at an instruction of the card's own unit or of a granted body.
+_READS_CONDITIONS: frozenset[str] = frozenset(
+    {VIA_INSTRUCTION, VIA_MADE, VIA_DAMAGE_TO}
+)
+
+#: The conditions on a spell's first wrapper that say how it was paid for: an
+#: alternative cost (CR 118.9) or an additional one (a kicker).
+COST_RIDERS: frozenset[str] = frozenset(
+    {"AlternativeManaCostPaid", "AdditionalCostPaid"}
+)
+
+_NO_TERMS: Mapping[str, Any] = {
+    "conditional": False,
+    "own_condition": False,
+    "cast_elsewhere": False,
+    "decided": False,
+}
+
+
+def _reads_conditions(d: DeathRead) -> bool:
+    """A builder that reads the shared condition reads, from a root it has."""
+    return d.via in _READS_CONDITIONS and d.root is not None
+
+
+def _restriction(c: tm.Condition) -> bool:
+    return c.placed == "restriction"
+
+
+def _unread(c: tm.Condition) -> bool:
+    return c.placed == "unread"
+
+
+def _own_wrapper_condition(d: DeathRead) -> tuple[object, object]:
+    """The condition on the instruction's own wrapper, else the condition of
+    the nearest clause before it in its sentence that reaches it
+    (``reads.gating_wrappers``, the ability's and the trigger's own aside),
+    with that clause's instruction: what removal's reading before slice 4
+    tested its exemptions on (``deaths._conditional``)."""
+    cond = effect_wrapper_field(d.root, d.node, "condition")
+    if cond is not None:
+        return cond, d.node
+    head = getattr(d.root, "execute", None)
+    gate = next(
+        (
+            w
+            for w in gating_wrappers(d.root, d.node).wrappers[1:]
+            if w is not d.root
+            and w is not head
+            and isinstance(getattr(w, "condition", None), TypedMirrorNode)
+        ),
+        None,
+    )
+    if gate is None:
+        return None, d.node
+    return getattr(gate, "condition", None), getattr(gate, "effect", None)
+
+
+def _wrapper_before(root: object, node: object) -> object | None:
+    """The ability wrapper whose ``sub_ability`` is the one that owns ``node``
+    (the instruction a reflexive "When you do" follows), or ``None``."""
+    wrapper = getattr(root, "execute", None) or root
+    while isinstance(wrapper, TypedMirrorNode):
+        sub = getattr(wrapper, "sub_ability", None)
+        if isinstance(sub, TypedMirrorNode) and getattr(sub, "effect", None) is node:
+            return wrapper
+        wrapper = sub
+    return None
+
+
+def _outer_condition(d: DeathRead, cond: object) -> bool:
+    """A condition on the ability or its trigger's ``execute`` other than
+    ``cond`` (``deaths._conditional``'s ``outer``)."""
+    head = getattr(d.root, "execute", None)
+    return any(
+        isinstance(getattr(h, "condition", None), TypedMirrorNode)
+        and getattr(h, "condition", None) is not cond
+        for h in (d.root, head)
+        if h is not None
+    )
+
+
+def _reflexive_holds(d: DeathRead) -> bool:
+    """L4: the instruction's "when you do" (its own wrapper's, or carried to
+    it) follows an instruction that is no choice and under no condition of
+    its own (``reads.reflexive_holds``), with no other condition on the
+    ability."""
+    if d.via != VIA_INSTRUCTION or d.root is None:
+        return False
+    cond, clause = _own_wrapper_condition(d)
+    return (
+        tag_of(cond) == "WhenYouDo"
+        and not _outer_condition(d, cond)
+        and reflexive_holds(cond, _wrapper_before(d.root, clause))
+    )
+
+
+def _x_needed(d: DeathRead) -> bool:
+    """L8: "If X is N or more" on the instruction's own wrapper (phase's
+    ``QuantityCheck`` greater or equal over ``CostXPaid``): the X its caster
+    pays (``DeathLink.x_needed``)."""
+    if d.via != VIA_INSTRUCTION or d.root is None:
+        return False
+    cond = effect_wrapper_field(d.root, d.node, "condition")
+    return (
+        tag_of(cond) == "QuantityCheck"
+        and getattr(cond, "comparator", None) == "GE"
+        and tag_of(getattr(getattr(cond, "lhs", None), "qty", None)) == "CostXPaid"
+        and isinstance(getattr(getattr(cond, "rhs", None), "value", None), int)
+    )
+
+
+def _target_checked(d: DeathRead) -> bool:
+    """L8b: the instruction's own wrapper checks its target against a filter
+    before it acts (phase's ``TargetMatchesFilter`` over a ``Typed`` filter:
+    "If it's an artifact, destroy it" — Topple the Statue), with no other
+    condition on the ability: read as a narrowing of the target
+    (``deaths._target_check``)."""
+    if d.via != VIA_INSTRUCTION or d.root is None or d.role != "effect":
+        return False
+    cond, _clause = _own_wrapper_condition(d)
+    own = effect_wrapper_field(d.root, d.node, "condition")
+    return (
+        cond is own
+        and tag_of(cond) == "TargetMatchesFilter"
+        and tag_of(getattr(cond, "filter", None)) == "Typed"
+        and not _outer_condition(d, cond)
+    )
+
+
+def _single_instead(d: DeathRead) -> bool:
+    """L8c: an "instead" phase types with no base form beside it (one
+    instruction of its kind in the unit: "Target creature deals damage to
+    itself equal to its power. If that creature has flying, it deals twice
+    that much damage to itself instead" — Cut Propulsion), with no other
+    condition on the ability: it stands for the instruction either way."""
+    if d.via != VIA_INSTRUCTION or d.root is None or d.unit is None:
+        return False
+    cond, clause = _own_wrapper_condition(d)
+    tag = tag_of(cond) or ""
+    return (
+        tag.endswith("Instead")
+        and not _outer_condition(d, cond)
+        and sum(tag_of(c.node) == tag_of(clause) for c in d.unit.effects) <= 1
+    )
+
+
+def _cost_rider(d: DeathRead) -> bool:
+    """L8d: how a spell or an ability was paid for, on its first wrapper,
+    read as a rider of that first instruction only (a kicker's, CR 118.9:
+    "If the {1}{B} cost was paid, an opponent draws a card. Exile target
+    creature or planeswalker" — Baleful Mastery), for an instruction after
+    it with no condition of its own."""
+    if d.via != VIA_INSTRUCTION or d.root is None:
+        return False
+    cond, _clause = _own_wrapper_condition(d)
+    return (
+        cond is None
+        and getattr(d.root, "execute", None) is None
+        and getattr(d.root, "effect", None) is not d.node
+        and tag_of(getattr(d.root, "condition", None)) in COST_RIDERS
+    )
+
+
+def _holds_for_a_creature(d: DeathRead) -> bool:
+    """L13: the condition on the instruction's own ability holds whenever its
+    target is a creature ("Destroy target nonland permanent if it's a
+    creature or if {G}{W} was spent to cast this spell" — Mythos of Nethroi:
+    phase's ``Or`` with a ``TargetMatchesFilter`` arm naming creatures), on a
+    link that names a creature."""
+    if d.via != VIA_INSTRUCTION or d.root is None or not d.hit:
+        return False
+    if getattr(d.root, "effect", None) is not d.node:
+        return False
+    cond = getattr(d.root, "condition", None)
+    arms = (
+        list(getattr(cond, "conditions", None) or [])
+        if tag_of(cond) == "Or"
+        else [cond]
+    )
+    return any(
+        tag_of(arm) == "TargetMatchesFilter"
+        and plain_creatures(getattr(arm, "filter", None))
+        and "Another" not in _predicates(getattr(arm, "filter", None))
+        for arm in arms
+    )
+
+
+def _predicates(filt: object) -> list[str]:
+    return [tag_of(p) or "" for p in getattr(filt, "properties", None) or []]
+
+
+def _conditions_over_a_cost(d: DeathRead) -> list[tuple[object, object]]:
+    """The conditions the shared read finds for a cost leaf of the card's own
+    ability, read from the ability's root (``reads.gating_reads`` as the
+    per-card numbers ask it, ``reads.counted_read``; a condition every cast
+    from the hand meets left out): the ability's own and its first clause's,
+    which reach no instruction of the cost. Each with the instruction it is
+    read for."""
+    if d.via != VIA_INSTRUCTION or d.role != "cost" or d.root is None:
+        return []
+    counted = counted_read(d.site.tree)
+    return [
+        (subject, cond)
+        for subject, cond, held in gating_reads(
+            d.root,
+            d.node,
+            as_written=counted["as_written"],
+            otherwise=True,
+            chosen_zones=counted["chosen_zones"],
+            met_scopes=counted["met_scopes"],
+            paid_clauses=counted["paid_clauses"],
+        )
+        if held is not True
+    ]
+
+
+def _ability_conditions(rec: tm.Terms, d: DeathRead) -> tm.Terms:
+    """The record with the conditions :func:`_conditions_over_a_cost` finds,
+    each the controller's own where ``reads.condition_owned`` says so (what
+    the condition asks is not read: the views read whose, where and whether
+    it is settled)."""
+    return _with(
+        rec,
+        *(
+            tm.Condition(
+                "mixed",
+                tm.condition_leaf(cond),
+                "yours" if condition_owned(d.root, subject, cond) else "game",
+                "clause",
+                "open",
+            )
+            for subject, cond in _conditions_over_a_cost(d)
+        ),
+    )
+
+
+def _after_open_flip(d: DeathRead) -> bool:
+    """L16: a clause phase left unparsed after a coin flip phase typed with no
+    outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
+    Assassin's "Each player whose coin comes up tails sacrifices a
+    creature")."""
+    if d.via != VIA_RECOVERED or d.unit is None:
+        return False
+    for cnode in d.unit.effects:
+        if cnode.node is d.node:
+            return False
+        if is_flip_coin(cnode.node) and not any(
+            getattr(cnode.node, f, None) is not None
+            for f in ("win_effect", "lose_effect")
+        ):
+            return True
+    return False
+
+
+def _after_relation(rec: tm.Terms, relation: tm.Relation) -> tm.Terms:
+    """The record with its "if you do" read as ``relation``."""
+    assert rec.after is not None
+    return dataclasses.replace(
+        rec, after=dataclasses.replace(rec.after, relation=relation)
+    )
+
+
+def _another_decides_on_its_wrapper(x: tm.Decider) -> bool:
+    return (
+        x.who != "you"
+        and x.how == "may"
+        and x.written in ("instruction", "named_player")
+    )
+
+
+#: What blocks deleting L17 and L17b: the record's decider of "its controller
+#: may".
+_ITS_CONTROLLER = (
+    " the record writes the 'may' of the controller of the object an"
+    " instruction names (phase's actor ParentTargetController) as the"
+    " controller's own 'you may', so with the row deleted it would be no other"
+    " player's decision"
+)
+
+#: Every departure of removal's reading from the record: the rewrites of what
+#: it read (each on the facts it names), then the values it set, in table
+#: order. ``cards`` and the table's exhaustiveness are measured by
+#: ``impact/terms-4/shadow.py``, ``delete_with`` by ``impact/terms-4/pairscan.py``.
+DEATH: tuple[Departure, ...] = (
+    Departure(
+        "L5",
+        ("conditional", "own_condition"),
+        "a coin flip's or a clash's arm (an 'if you win') is a condition of"
+        " chance (reads.effect_conditional reads the flip's outcome), beside"
+        " its outcome",
+        17,
+        lambda d: _reads_conditions(d) and _flip(d),
+        reads=_flip_condition,
+        blocked_by="DeathLink holds no outcome fact and DEATH_DERIVED reads"
+        " none: with L5 deleted, Boompile's '{T}: Flip a coin. If you win the"
+        " flip, destroy all nonland permanents.' would read as certain",
+    ),
+    Departure(
+        "L48",
+        ("conditional", "own_condition"),
+        "a trigger's event written as a condition (EventTime, MinCoAttackers,"
+        " ExceptFirstDrawInDrawStep) is an intervening 'if'",
+        49,
+        lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
+        reads=_event_as_intervening,
+        # undoes L27 on two Station cards (D-7 Battle Cruiser; Dawnsire,
+        # Sunstar Dreadnought): L27 drops the condition of the static that
+        # grants the trigger, L48 reads the trigger's event as one; L48
+        # deleted alone, the link is unconditional where both readings say
+        # conditional
+        delete_with=("L27",),
+    ),
+    Departure(
+        "L12",
+        ("conditional", "own_condition"),
+        "a mode chosen as the permanent entered (a chosen label) is an own"
+        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
+        3,
+        lambda d: _reads_conditions(d) and bool(_entered_modes(d, CHOSEN_LABEL)),
+        reads=_mode_condition(CHOSEN_LABEL),
+    ),
+    Departure(
+        "L3",
+        ("conditional", "own_condition"),
+        "an activation restriction is no condition: the count-once whitelist"
+        " reads it as a restriction word or prices it"
+        " (deaths._restriction_blockers)",
+        69,
+        lambda d: (
+            _reads_conditions(d) and any(map(_restriction, d.site.record.conditions))
+        ),
+        reads=lambda rec, _d: _without(rec, _restriction),
+    ),
+    Departure(
+        "L27",
+        ("conditional", "own_condition"),
+        "a granted, token or emblem ability is read from its own body: the"
+        " static's 'as long as' or the granting instruction's conditions unread",
+        19,
+        lambda d: _reads_conditions(d) and _granting(d),
+        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+    ),
+    Departure(
+        "L4",
+        ("conditional", "own_condition"),
+        "a reflexive 'when you do' after an instruction that is no choice and"
+        " under no condition of its own is read as holding whenever the ability"
+        " resolves (reads.reflexive_holds)",
+        19,
+        _reflexive_holds,
+        reads=lambda rec, _d: dataclasses.replace(rec, after=None),
+    ),
+    Departure(
+        "L8",
+        ("conditional", "own_condition"),
+        "'If X is N or more' on the instruction's own clause (phase's"
+        " QuantityCheck over CostXPaid) is the X its caster pays"
+        " (DeathLink.x_needed), no condition",
+        4,
+        _x_needed,
+        sets={"conditional": False, "own_condition": False},
+    ),
+    Departure(
+        "L8b",
+        ("conditional", "own_condition"),
+        "a check of the instruction's target on its own clause (phase's"
+        " TargetMatchesFilter over a typed filter: 'If it's an artifact,"
+        " destroy it') is a narrowing of the target (deaths._target_check), no"
+        " condition",
+        15,
+        _target_checked,
+        reads=lambda rec, _d: _without(
+            rec, lambda c: _tag(c.leaf) == "TargetMatchesFilter"
+        ),
+    ),
+    Departure(
+        "L8c",
+        ("conditional", "own_condition"),
+        "an 'instead' phase types with no base form beside it (one instruction"
+        " of its kind in the unit) stands for the instruction either way, no"
+        " condition",
+        15,
+        _single_instead,
+        sets={"conditional": False, "own_condition": False},
+    ),
+    Departure(
+        "L8d",
+        ("conditional", "own_condition"),
+        "how a spell was paid for, on its first clause (an alternative cost, CR"
+        " 118.9, or an additional one), is a rider of that first instruction"
+        " only, no condition of the instructions after it",
+        1,
+        _cost_rider,
+        sets={"conditional": False, "own_condition": False},
+    ),
+    Departure(
+        "L13",
+        ("conditional", "own_condition"),
+        "a condition that holds whenever the target is a creature ('if it's a"
+        " creature or …') is no condition of a link that names a creature",
+        1,
+        _holds_for_a_creature,
+        sets={"conditional": False, "own_condition": False},
+    ),
+    Departure(
+        "L26",
+        ("conditional", "own_condition"),
+        "a cost leaf of the card's own ability is read under the conditions the"
+        " shared read finds for it from the ability's root (its first clause's)",
+        3,
+        lambda d: bool(_conditions_over_a_cost(d)),
+        reads=_ability_conditions,
+    ),
+    Departure(
+        "L61",
+        ("conditional", "own_condition"),
+        "a condition the text states and no node carries (the recovery stage's"
+        " 'a condition' mark) is read on the instruction's own link only, not"
+        " on its planeswalker or battle damage",
+        6,
+        lambda d: (
+            d.via == VIA_DAMAGE_TO and any(map(_unread, d.site.record.conditions))
+        ),
+        reads=lambda rec, _d: _without(rec, _unread),
+    ),
+    Departure(
+        "L62",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "an ability the card hands out reads no terms on its cost and on its"
+        " planeswalker or battle damage (deaths._granted_links builds them with"
+        " no root)",
+        10,
+        lambda d: d.via in _READS_CONDITIONS and d.root is None,
+        sets=_NO_TERMS,
+    ),
+    Departure(
+        "L15",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "the legend rule's link (CR 704.5j) is built with no condition and no"
+        " other player's decision",
+        10,
+        lambda d: d.via == VIA_LEGEND,
+        sets=_NO_TERMS,
+    ),
+    Departure(
+        "L32",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "a static toughness reduction, its own or one an effect hands out,"
+        " reads no condition (the static's 'as long as', 'otherwise')",
+        13,
+        lambda d: d.via in (VIA_STATIC, VIA_HANDED_OUT),
+        sets=_NO_TERMS,
+    ),
+    Departure(
+        "L16",
+        ("conditional", "own_condition", "cast_elsewhere", "decided"),
+        "a clause phase left unparsed (the recovery stage's reading) reads none"
+        " of the record's terms but a condition the text states and no node"
+        " carries",
+        4,
+        lambda d: d.via == VIA_RECOVERED,
+        reads=lambda rec, _d: dataclasses.replace(
+            _without(rec, lambda c: not (_unread(c) and c.leaf == tm.UNREAD_CONDITION)),
+            decides=(),
+            after=None,
+            outcome=(),
+        ),
+    ),
+    Departure(
+        "L16b",
+        ("conditional",),
+        "a clause phase left unparsed after a coin flip phase typed with no"
+        " outcome is that flip's outcome: a condition",
+        2,
+        _after_open_flip,
+        sets=True,
+        blocked_by="the record holds no outcome for a coin flip phase typed"
+        " with none: with L16b deleted, Goblin Assassin's 'each player flips a"
+        " coin. Each player whose coin comes up tails sacrifices a creature of"
+        " their choice.' would read as certain",
+    ),
+    Departure(
+        "L16c",
+        ("conditional",),
+        "a clause phase left unparsed that sacrifices the card itself, on a card"
+        " that is no creature, is conditional (read as an Equipment's creature)",
+        2,
+        lambda d: (
+            d.via == VIA_RECOVERED
+            and d.route == "sacrifice"
+            and "Self" in d.subject
+            and not d.site.tree.is_type("Creature")
+        ),
+        sets=True,
+    ),
+    Departure(
+        "L16d",
+        ("decided",),
+        "a clause phase left unparsed that reaches the permanents an opponent"
+        " chose is that opponent's decision",
+        1,
+        lambda d: d.via == VIA_RECOVERED and d.picked,
+        sets=True,
+        blocked_by="the record holds no decider for an opponent's choice of which"
+        " of their creatures a parked clause reaches: with L16d deleted, Oracle"
+        " en-Vec's 'Target opponent chooses any number of creatures they"
+        " control. … destroy each of the chosen creatures that didn't attack"
+        " this turn.' would be no other player's decision",
+    ),
+    Departure(
+        "L36",
+        ("own_condition",),
+        "the 'otherwise' of an 'if you do' on an option the record gives the"
+        " controller is their own condition (reads.condition_owned on the"
+        " clause's EffectOutcome, reached from its else arm)",
+        1,
+        lambda d: (
+            _reads_conditions(d)
+            and d.site.record.after is not None
+            and d.site.record.after.relation == "otherwise_of"
+        ),
+        reads=lambda rec, _d: _after_relation(rec, "did"),
+    ),
+    Departure(
+        "L28",
+        ("conditional",),
+        "a condition the record cannot place (phase could not parse it, a"
+        " guessed outcome) is a condition",
+        1,
+        lambda d: _reads_conditions(d) and _unplaced_condition(d),
+        reads=_unplaced_as_condition,
+        blocked_by="The Toymaker's Trap's 'If they guessed right, sacrifice"
+        " this enchantment' is unplaced (a guessed outcome): the record holds"
+        " no condition or outcome for it, so the sacrifice would be certain",
+    ),
+    Departure(
+        "L25",
+        ("decided",),
+        "another player's 'may' on the instruction's own clause (its own or a"
+        " named player's) is no other player's decision"
+        " (reads.effect_decided_by_another reads only unless_pay and"
+        " optional_for)",
+        3,
+        lambda d: (
+            _reads_conditions(d)
+            and any(map(_another_decides_on_its_wrapper, d.site.record.decides))
+        ),
+        reads=_dropping(_another_decides_on_its_wrapper),
+    ),
+    Departure(
+        "L37",
+        ("decided",),
+        "a pile another player splits is no other player's decision",
+        2,
+        lambda d: (
+            _reads_conditions(d)
+            and any(x.how == "splits_pile" for x in d.site.record.decides)
+        ),
+        reads=_dropping(lambda x: x.how == "splits_pile"),
+    ),
+    Departure(
+        "L43",
+        ("decided",),
+        "an instruction after another player's option declined ('if no one"
+        " does', 'if that player doesn't') is decided by no one else"
+        " (reads.effect_decided_by_another reads only 'if a player does')",
+        2,
+        lambda d: (
+            _reads_conditions(d)
+            and d.site.record.after is not None
+            and d.site.record.after.relation == "did_not"
+            and d.site.record.after.decider not in (None, "you")
+        ),
+        reads=_after_decider(None),
+    ),
+    Departure(
+        "L17",
+        ("decided",),
+        "an optional instruction the controller of the object it names does"
+        " ('Its controller may exile it': phase's actor ParentTargetController)"
+        " is that player's decision",
+        2,
+        lambda d: (
+            d.via == VIA_INSTRUCTION
+            and d.role == "effect"
+            and d.root is not None
+            and may_by_its_controller(d.root, d.node)
+        ),
+        sets=True,
+        blocked_by="Livio, Oathsworn Sentinel's 'Choose another target"
+        " creature. Its controller may exile it':" + _ITS_CONTROLLER,
+    ),
+    Departure(
+        "L17b",
+        ("decided",),
+        "a sacrifice the sacrificing player may decline at a penalty"
+        " (reads.punisher_choice: an optional sacrifice whose next step goes"
+        " off only if it was not made) is another player's decision",
+        8,
+        lambda d: (
+            d.via == VIA_INSTRUCTION
+            and d.route == "sacrifice"
+            and d.role == "effect"
+            and d.unit is not None
+            and punisher_choice(d.unit, d.node)
+        ),
+        sets=True,
+        blocked_by="Star Athlete's 'choose up to one target nonland permanent."
+        " Its controller may sacrifice it. If they don't, …':" + _ITS_CONTROLLER,
+        # undoes L25 on five cards (Braids's Frightful Return; Braids, Arisen
+        # Nightmare; Fandaniel, Telophoroi Ascian; Pillar Tombs of Aku; Rakdos,
+        # Patron of Chaos): L25 drops the record's other-player "may", L17b
+        # sets the decision back; L17b deleted alone, the sacrifice is no
+        # other player's decision where both readings say it is
+        delete_with=("L25",),
+    ),
+)
+
+
+def _cost_words(s: tm.Site) -> tuple[str, ...]:
+    """The count-once whitelist's words for the cost leaves the record holds
+    unmeasured (:func:`terms.unmeasured_costs`, ``supplies.COST_WORDS``)."""
+    return tuple(
+        dict.fromkeys(COST_WORDS.get(t, t.lower()) for t in tm.unmeasured_costs(s))
+    )
+
+
+#: Each use fact of the card's own activated ability the record derives, by
+#: the name :func:`use_facts` gives it (``deaths.use_record_facts``).
+USE_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
+    "cost_spends": tm.supplies_spent,
+    "cost_words": _cost_words,
+}
+
+
+def _any_land_type(rec: tm.Terms, d: DeathRead) -> tm.Terms:
+    """The record without the lands of a land type the mana number reads as a
+    measured supply (``supplies.cost_spend`` with ``any_land_type``)."""
+    pay = d.site.terms.payments
+    return dataclasses.replace(
+        rec,
+        gives_up=tuple(
+            k
+            for k in rec.gives_up
+            if not (
+                (p := pay.get(k)) is not None
+                and p.what == "land"
+                and p.supply == "unmeasured"
+            )
+        ),
+    )
+
+
+def _lands_of_a_type(d: DeathRead) -> bool:
+    pay = d.site.terms.payments
+    return (
+        d.via == VIA_USE
+        and d.any_land_type
+        and any(
+            (p := pay.get(k)) is not None
+            and p.when == "activation"
+            and p.what == "land"
+            and p.supply == "unmeasured"
+            for k in d.site.record.gives_up
+        )
+    )
+
+
+#: What the record writes for a cost leaf phase could not parse.
+_UNPARSED_COST = tm.UNPLACED_COSTS["Unimplemented"]
+
+
+def _unparsed_cost(d: DeathRead) -> bool:
+    """A cost leaf of the ability phase could not parse: its own record holds
+    the reason it is unplaced, and the ability's record gives it up as no
+    payment (it is left out of the ability's ``gives_up``)."""
+    ab = d.site.key
+    return any(
+        _UNPARSED_COST in rec.unplaced
+        for key, rec in d.site.terms.items()
+        if key.origin == ab.origin
+        and key.unit == ab.unit
+        and key.path[:1] == ("costs",)
+        and rec.role == "cost"
+    )
+
+
+USES: tuple[Departure, ...] = (
+    Departure(
+        "L30",
+        ("cost_words",),
+        "the mana number reads a land of any land type given up ('Sacrifice a"
+        " Forest or Plains' — Knight of the Reliquary) as a measured supply,"
+        " no count-once word (supplies.lands_only any_land_type)",
+        1,
+        _lands_of_a_type,
+        reads=_any_land_type,
+        families=("mana",),
+    ),
+    Departure(
+        "L60",
+        ("cost_words",),
+        "a cost leaf phase could not parse is the count-once word"
+        " 'unimplemented' (supplies.cost_blockers: its tag)",
+        6,
+        lambda d: d.via == VIA_USE and _unparsed_cost(d),
+        words=lambda _d: ("unimplemented",),
+        blocked_by="the record holds no payment for a cost leaf phase could not"
+        " parse (unplaced: 'a cost phase could not parse'), so with L60 deleted"
+        " the ability would read as priced",
+        families=("removal", "card draw", "mana"),
+    ),
+)
+
+
+def use_facts(d: DeathRead) -> dict[str, Any]:
+    """The use facts of the card's own activated ability the record derives
+    (:data:`USE_DERIVED`), each read as every row of :data:`USES` whose
+    predicate holds and that names it rewrites the record, then the words
+    the rows add (after the record's, as the whitelist wrote them)."""
+    rows = [dep for dep in USES if dep.applies(d)]
+    facts: dict[str, Any] = {
+        name: derive(_read_for(name, rows, d)) for name, derive in USE_DERIVED.items()
+    }
+    for dep in rows:
+        if dep.words is not None:
+            facts["cost_words"] = tuple(
+                dict.fromkeys((*facts["cost_words"], *dep.words(d)))
+            )
+    return facts
+
+
+def death_facts(d: DeathRead) -> dict[str, Any]:
+    """The removal facts of one leave link (:data:`DEATH_DERIVED`): each
+    derived from the record as every row of :data:`DEATH` whose predicate
+    holds and that names the fact reads it, then the rows' values in table
+    order (one value for every fact a row names, a value per fact, or one a
+    row computes from the read)."""
+    rows = [dep for dep in DEATH if dep.applies(d)]
+    facts: dict[str, Any] = {
+        name: derive(_read_for(name, rows, d)) for name, derive in DEATH_DERIVED.items()
+    }
+    for dep in rows:
+        if isinstance(dep.sets, Mapping):
+            facts.update({k: v for k, v in dep.sets.items() if k in dep.facts})
         elif callable(dep.sets):
             facts.update(dict.fromkeys(dep.facts, dep.sets(d)))
         elif dep.sets is not UNSET:
