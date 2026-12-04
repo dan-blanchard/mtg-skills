@@ -3619,6 +3619,99 @@ with their counts on the Commander-legal pool, measured by patching each away
 Inventor, Scholar of New Horizons), and the activation cost's `sacrifices` from the use facts
 (`deaths.unit_use_facts`) on 65 links of 63 cards.
 
+### The record, slice 3 (2026-12-03): mana reads the record
+
+The mana links are the second family to read the record, as a pure refactor: every field of
+every link and wait of the four families, and every per-card number, is byte-identical on the
+Commander-legal pool (proofs in `~/mtg/tuner-work/cause-graph/impact/terms-3/`).
+
+**What is derived.** `mana` reads each link's `conditional`, `own_condition`,
+`cast_elsewhere`, `optional`, `opponent_pays` (`terms.decided`: another player decides it) and
+the resolving part of `sacrifices` (`terms.creatures_given`) off the record at the key of the
+instruction it is built from (`terms.site`; firebending's own link at its keyword's record,
+`terms.keyword_site`), through the same literal, family-neutral views card draw reads; no view
+was added and the record is unchanged (its dump byte-identical to main's). Each link is built
+with where it is read (`mana._Built`: the instruction, the root the old reading started from,
+the activated ability whose restriction it read on a `Mana` effect, whether a conditional grant
+hands it out) and its facts come from `legacy.mana_facts` on a `legacy.ManaRead`, which also
+carries the unit's chain walk (`mana._chain_gate` and the wrappers it reads,
+`mana._chain_to_mana`) for the rows that stand for it. A mana link with no record at its key
+raises, as a card-draw link does: none on the whole pool, and nothing outside
+`_analysis/links/` builds mana links yet.
+
+**The table** (`legacy.MANA`, 24 rows, the `Departure` shape of `legacy.DRAW`; a row may now
+set one value per fact or a value it computes from the read). Flags are the census's where it
+filed the shape for mana, its card-draw flag where mana departs the same way (L10, L45), the
+design's L5 for a flip, and new numbers where the census compared no such fact (it never
+compared mana's `optional`):
+
+| flag | facts | predicate | cards | blocked by |
+|---|---|---|---|---|
+| L5 | conditional, own | a coin flip's arm or an "if you win": a condition of chance | 1 | |
+| L12 | conditional, own | a label chosen as the permanent entered | 1 | |
+| L48 | conditional, own | a trigger's event written as a condition ("while you're the monarch") | 1 | |
+| L27 | conditional, own | a condition of what grants the ability (`granting`) unread | 6 | |
+| L39 | conditional, own | a granted trigger's own intervening "if" unread | 1 | |
+| L31 | conditional, own | an activation restriction on the card's own state (station, level) | 4 | |
+| L42 | conditional, own | an "Activate only if" read only on a `Mana` effect, not a token or land the ability makes | 3 | |
+| L10 | optional | an "up to" of the controller's | 19 | the record's up_to where the text has none (Cavalier of Thorns) |
+| L45 | optional | the trigger's own "you may" read on every link it delivers | 20 | |
+| L55 | optional | a "you may" in a mode or a die's row, off the trigger's clause chain | 2 | |
+| L25 | opponent_pays | a "may" of a player who may be the controller (each, either, a target's controller) | 9 | the decider never resolved against the link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field) |
+| L44 | opponent_pays | an "unless" another player pays on the spell's first clause | 1 | |
+| L19 | conditional | a gift's delivery, by its verb | 2 | no "if its gift cost was paid" at the delivery (card draw's L19) |
+| L56 | conditional, own | a grant with a condition of its own: conditional, never own | 5 | |
+| L7 | conditional | a condition on the unit's clause chain at or above its first mana instruction (`_chain_gate` "other"), but a gift's | 7 | Canoptek Wraith's "Then" (two readings), Vile Redeemer's tokens' ability, Oath of Lieges's target |
+| L7b | conditional, own, opponent_pays | another player's option on the chain (`_chain_gate` "opponent") | 5 | no decider for an amount others' choices count (Tempting Contract) |
+| L4 | conditional | a reflexive "when you do" after an instruction that is no choice holds | 6 | |
+| L7c | conditional, own | a counter threshold the card's own step trigger counts to: a delay | 1 | `delay`, outside the record, reads the same condition (Replicating Ring) |
+| L21 | conditional | "Activate only during an opponent's turn": a timing | 1 | `lasts`, outside the record, reads the same restriction (Lavinia, Foil to Conspiracy) |
+| L57 | optional | a "you may" on a link no trigger delivers itself (a spell's, an activated, loyalty, delayed or granted body's) | 33 | |
+| L58 | optional | the controller's option on the trigger's clause chain, read on every link it delivers | 3 | |
+| L58b | optional | another player's option on the chain read as the controller's (Smothering Tithe, Snowfall) | 2 | |
+| L59 | optional | the option a creature is given up for on a repeating trigger | 3 | |
+| L29 | sacrifices | a creature given up as any unit's option resolves, not only a repeating trigger's | 2 | |
+
+With the table emptied, the facts are the literal views' alone: 170 field differences
+(conditional 41, opponent_pays 11, optional 80, own_condition 1, sacrifices 2, count-once
+words 35) on 126 of the pool's cards (3,668 mana links), each explained by exactly one row
+whose removal alone moves it, and each row's removal alone moves exactly its stated cards
+(`impact/terms-3/shadow.py`). The pair scan (`impact/terms-3/pairscan.py`) finds two rows that
+undo another: L45 undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride, L56 undoes L27
+on four cards (Alchemist's Talent, Joraga Treespeaker, Sorcerer Class, The World Tree); each
+names it in `delete_with`, and deleted with it no row gives a fact neither reading has. No row
+of one table turns a link of the other family, so no pair across `DRAW` and `MANA` does.
+
+**What was deleted.** From `mana.py` (2,782 to 2,764 lines; 245 removed, 227 added, the most
+of them docs): the condition, own-condition and cast-elsewhere reads at eight link
+constructors, the gift's forced `conditional`, `_gated`, `_stated_condition` (the record's
+"a condition" mark gives the same answer), `_creatures_given` (the record's payments, L29),
+`_chooses` and `_controllers_option` (L58's predicate in `legacy`), `_opponent_pays` (the
+record's decider gives the same answer), and `_unit_facts`' condition, opponent and option
+overrides. The chain walk stays (`_chain_gate`, now over `_chain_to_mana`): `delay` and
+`lands_lost` read it.
+
+**What stays outside, by design** (`impact/terms-3/outside.py`). An activation cost's
+creatures in `sacrifices` (`deaths.creatures_sacrificed`, a use fact added to the record's
+resolving ones, as card draw's: 24 links on 24 cards). The lands a use takes: `lands_lost` is
+the owner of a land the record also holds as a payment (15 links on 15 cards: Springbloom
+Druid's "you may sacrifice a land. If you do", Harrow's additional cost, Knight of the
+Reliquary's activation cost); no derived mana fact reads a land payment as a cost (the "if you
+do" on it is still a condition), the mana number subtracts `lands_lost` once, and a table step
+that prices a land by supply reads one of the two, never both; an activation cost's land is
+also in `spends`, the cap on uses, which is no second loss. The facts the record does not hold:
+who receives (`whose` other than yours on 130 links, 31 of them a token's; `chosen` on 42),
+how much (`amount` none on 279, `counts` on 40), what the mana pays for (`restricted`, 200),
+how long it lasts (`lasts` past a step, 50), when it starts and stops (`delay` 1, `temporary`
+4), what a use asks (`mana_in` on 575, `spends` on 87), and the count-once words of cost,
+delivery and amount. Of the pool's 3,668 mana links, 511 are a token maker's.
+
+**What reads the record now.** `draws`, `mana` and `legacy` import `terms`; removal (`deaths`,
+`impact`), the numbers and `bodies` reach it only through `draws` or `mana` (a test). The
+signals index's and the card-reads sidecar's code keys (`card_reads._READERS` holds
+`links.mana`) cover `terms` and `legacy`, so both invalidate by themselves; the tree store's
+covers neither. No lane value moved.
+
 ## Amendment, 2026-12-03: the Commander floor's stopgap
 
 **The ruling** (Dan, 2026-12-03). Commander's removal floor (`Board.removal_floor` on

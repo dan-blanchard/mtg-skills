@@ -593,9 +593,9 @@ phase-rs issue.
   record could not place (bargain and gift spells), and gift's promise is recorded twice (an
   optional cast payment and the keyword's), its `GiftDelivery` with no decider; (d) Warehouse
   Thief's "you may play that card" (`GrantCastingPermission`) carries no option, where Boros
-  Strike-Captain's `CastFromZone` does. For the next slices: mana's `ManaLink.lands_lost` holds
-  the same land the record holds as a payment (Springbloom Druid's sacrificed land), so the mana
-  slice prices it by supply in the record or subtracts it in `mana_impact`, never both. Open for the slices that fold
+  Strike-Captain's `CastFromZone` does. Settled in slice 3: mana's `ManaLink.lands_lost` holds
+  the same land the record holds as a payment (Springbloom Druid's sacrificed land); `lands_lost`
+  owns it (`mana_impact` subtracts it once) and no derived mana fact reads the payment. Open for the slices that fold
   the reads into the record: the record's two departures from shared reads (`terms._Builder.
   _departs`: an "unless" payer, a sacrifice by another permanent's controller; `_reaches`: a first
   clause's condition carried to its own sentence) belong in the shared reads as their own answer
@@ -603,8 +603,18 @@ phase-rs issue.
   "the record, slice 2" and its fix round 1), every link fact unchanged, the views literal and
   family-neutral, its 29 departures the rows of `legacy.DRAW` (`_analysis/links/legacy.py`;
   proofs `~/mtg/tuner-work/cause-graph/impact/terms-2/` and `terms-2-fix1/`),
-  `chooser` still computed apart (no term says who splits a search's cards). Next mana, then
-  removal, token makers in step 2. The drafted slice
+  `chooser` still computed apart (no term says who splits a search's cards). Slice 3 is built:
+  mana reads it (ADR-0070, "the record, slice 3"), every link fact unchanged, its 24 departures
+  the rows of `legacy.MANA` (proofs `~/mtg/tuner-work/cause-graph/impact/terms-3/`), `lands_lost`
+  the owner of a land the record also holds as a payment, so the table step prices that land by
+  one of them only. Gaps that block deleting a mana row: the record's up_to where the text has
+  none (Cavalier of Thorns, L10); a decider who may be the controller never resolved against the
+  link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field, L25); the gift
+  delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
+  does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
+  Redeemer), and Oath of Lieges's target that only some games hold (CR 603.3d), L7; no decider
+  for an amount others' choices count (Tempting Contract, L7b); `delay` and `lasts` reading the
+  same text as L7c and L21. Next removal, token makers in step 2. The drafted slice
   brief `drafts/brief-slice-2d-arms-everywhere.md` is superseded by it. (2) *The reads outside
   it*: who gains (less what the same card takes from a chosen
   player); the card-draw shapes; self-reducing costs; keyword copies. (3) *Three
