@@ -3654,7 +3654,7 @@ compared mana's `optional`):
 | L39 | conditional, own | a granted trigger's own intervening "if" unread | 1 | |
 | L31 | conditional, own | an activation restriction on the card's own state (station, level) | 4 | |
 | L42 | conditional, own | an "Activate only if" read only on a `Mana` effect, not a token or land the ability makes | 3 | |
-| L10 | optional | an "up to" of the controller's | 19 | the record's up_to where the text has none (Cavalier of Thorns) |
+| L10 | optional | an "up to" of the controller's; on eight of its cards the text says "You may put" the land (Bounty of Skemfar, Eivor, Wolf-Kissed, Elvish Rejuvenator, Freestrider Lookout, Ignis Scientia, Kaslem's Stonetree, Shigeki, Jukai Visionary, Silverback Elder), where the record's optional is the right one by the text | 19 | the record's up_to where the text has none (Cavalier of Thorns, Hit It!: "Put a land card from among them onto the battlefield") |
 | L45 | optional | the trigger's own "you may" read on every link it delivers | 20 | |
 | L55 | optional | a "you may" in a mode or a die's row, off the trigger's clause chain | 2 | |
 | L25 | opponent_pays | a "may" of a player who may be the controller (each, either, a target's controller) | 9 | the decider never resolved against the link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Demolition Field) |
@@ -3668,7 +3668,7 @@ compared mana's `optional`):
 | L7g | conditional | a condition on a clause after the link's own instruction (Recross the Paths's clash, after its land is put) | 1 | |
 | L7b | conditional, own | another player's option on the chain (`_chain_gate` "opponent"): a condition, not the controller's | 5 | no condition on an amount others' choices count: Tempting Contract's Treasure would be unconditional |
 | L7h | opponent_pays | the same option: every link the unit delivers is that player's to decline | 1 | no decider for an amount others' choices count: Tempting Contract's Treasure would be no one else's decision |
-| L4 | conditional | a reflexive "when you do" after an instruction that is no choice holds | 6 | |
+| L4 | conditional | a reflexive "when you do" after an instruction that is no choice, read as holding whenever the ability resolves (`reads.reflexive_holds`; CR 603.12 says only that a reflexive trigger triggers on whether its event occurred earlier in the resolution) | 6 | |
 | L7c | conditional, own | a counter threshold the card's own step trigger counts to: a delay | 1 | `delay`, outside the record, reads the same condition (Replicating Ring) |
 | L21 | conditional | "Activate only during an opponent's turn": a timing | 1 | `lasts`, outside the record, reads the same restriction (Lavinia, Foil to Conspiracy) |
 | L57 | optional | a "you may" on a link no trigger delivers itself (a spell's, an activated, loyalty, delayed or granted body's) | 33 | |
@@ -3679,9 +3679,11 @@ compared mana's `optional`):
 
 With the table emptied, the facts are the literal views' alone: 170 field differences
 (conditional 41, opponent_pays 11, optional 80, own_condition 1, sacrifices 2, count-once
-words 35) on 126 of the pool's cards (3,668 mana links), each explained by exactly one row
-whose removal alone moves it, and each row's removal alone moves exactly its stated cards
-(`impact/terms-3/shadow.py`). The pair scan (`impact/terms-3/pairscan.py`) finds two rows that
+words 35) on 126 of the pool's cards (3,668 mana links), each explained by a row whose
+removal alone moves it, one of them by two (Oath of Lieges's count-once word "a condition":
+L7f sets the condition it needs, L25 drops the `opponent_pays` that would withhold it), and each
+row's removal alone moves exactly its stated cards (`impact/terms-3/shadow.py`; again after
+fix round 1, `impact/terms-3-fix1/`). The pair scan (`impact/terms-3/pairscan.py`) finds two rows that
 undo another: L45 undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride, L56 undoes L27
 on four cards (Alchemist's Talent, Joraga Treespeaker, Sorcerer Class, The World Tree); each
 names it in `delete_with`, and deleted with it no row gives a fact neither reading has. No row
@@ -3693,8 +3695,11 @@ constructors, the gift's forced `conditional`, `_gated`, `_stated_condition` (th
 "a condition" mark gives the same answer), `_creatures_given` (the record's payments, L29),
 `_chooses` and `_controllers_option` (L58's predicate in `legacy`), `_opponent_pays` (the
 record's decider gives the same answer), and `_unit_facts`' condition, opponent and option
-overrides. The chain walk stays (`_chain_gate`, now over `_chain_to_mana`): `delay` and
-`lands_lost` read it.
+overrides. The chain walk stays (`_chain_gate`, now over `_chain_to_mana`): `delay` reads
+it. `lands_lost` reads the unit's clause chain (`mana._chain`) and `_waits_on` (whether the
+next clause is an "if you do" on the instruction that takes the land), not the gate walk. The
+derived facts read the walk only through rows: its verdict (`ManaRead.gate`) in L4 and L7 to
+L7h, the wrappers it reads (`ManaRead.chain`) in L7, L7d, L7f, L7g, L55, L58 and L58b.
 
 **What stays outside, by design** (`impact/terms-3/outside.py`). An activation cost's
 creatures in `sacrifices` (`deaths.creatures_sacrificed`, a use fact added to the record's

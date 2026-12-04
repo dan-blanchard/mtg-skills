@@ -59,7 +59,10 @@ Each row's ``cards`` and the table's exhaustiveness are measured by
 ``impact/terms-3/shadow.py`` (run again on the split rows,
 ``impact/terms-3-fix1/``): with :data:`MANA` empty, 170 field differences
 from the table's on 126 Commander-legal cards' 3,668 mana links, every one
-named by exactly one row; its pair scan, ``impact/terms-3/pairscan.py``.
+named by a row whose removal alone moves it, one of them by two (Oath of
+Lieges's count-once word "a condition": L7f sets the condition it needs, L25
+drops the ``opponent_pays`` that would withhold it); its pair scan,
+``impact/terms-3/pairscan.py``.
 No row of one table turns a link of the other family (each family reads its
 own table). Outside :data:`MANA`, by design (counts on the Commander-legal
 pool, ``impact/terms-3/outside.py``): an activation cost's creatures in
@@ -79,9 +82,10 @@ open or not parsed; ``counts`` on 40), what the mana pays for
 it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
 (``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
 delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
-``mana._link_words``). The chain walk whose verdict L4 and L7 to L7h
-read (``mana._chain_gate``, ``ManaRead.gate``) stays in ``mana``:
-``delay`` reads it.
+``mana._link_words``). The chain walk (``mana._chain_gate``) stays in
+``mana``: ``delay`` reads it. The derived facts read it only through rows:
+its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
+(``ManaRead.chain``) in L7, L7d, L7f, L7g, L55, L58 and L58b.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record" and "slice 3:
@@ -1338,8 +1342,15 @@ MANA: tuple[Departure, ...] = (
         reads=_dropping(_your_up_to),
         blocked_by="the record writes phase's effect-level up_to as an option"
         " of the controller's where the text has no 'may' or 'up to': Cavalier"
-        " of Thorns's 'Put a land card from among them onto the battlefield'"
-        " would be optional",
+        " of Thorns's 'Put a land card from among them onto the battlefield and"
+        " the rest into your graveyard' and Hit It!'s 'Put a land card from"
+        " among them onto the battlefield tapped and the rest into your"
+        " graveyard' would be optional",
+        # on eight of its 19 cards the text says "You may put" for the land
+        # (Bounty of Skemfar, Eivor, Wolf-Kissed, Elvish Rejuvenator,
+        # Freestrider Lookout, Ignis Scientia, Kaslem's Stonetree, Shigeki,
+        # Jukai Visionary, Silverback Elder): there the record's optional
+        # (True) is the right one by the text, the mana reading's False not
     ),
     Departure(
         "L45",
@@ -1524,8 +1535,11 @@ MANA: tuple[Departure, ...] = (
         "L4",
         ("conditional",),
         "a reflexive 'when you do' after an instruction that is no choice, on"
-        " the unit's clause chain, holds whenever the ability resolves (CR"
-        " 603.12): every link the unit delivers is unconditional"
+        " the unit's clause chain, is read as holding whenever the ability"
+        " resolves (reads.reflexive_holds: a mandatory instruction is read as"
+        " occurring, and CR 603.12's reflexive triggers 'trigger based on"
+        " whether the trigger event or events occurred earlier during the"
+        " resolution'): every link the unit delivers is unconditional"
         " (mana._chain_gate 'holds', with no activation restriction)",
         6,
         lambda d: (
