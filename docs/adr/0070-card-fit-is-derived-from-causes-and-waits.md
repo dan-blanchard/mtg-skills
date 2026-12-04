@@ -4840,6 +4840,75 @@ L25 or L20b's closure no longer moves Harbor Guardian and Sibilant Spirit (20 to
 movers), nor L2's closure (61 to 59); with L2 deleted Oath of Ghouls reads 2.981 on Commander,
 not 14.423.
 
+## Amendment, 2026-12-04: who receives the land, the token or the mana
+
+A read fault, not a ruling: the mana links read who receives what a card makes with their own
+code, and cards were wrong by their text (the backlog's "facts kept outside the record that are
+wrong by the text", and item (a) of the review of B2). Scripts and outputs:
+`~/mtg/tuner-work/cause-graph/impact/mana-who-receives/` (`who.py`: every mana link of every
+card the bulk holds against the shared read of the instruction it is built from;
+`chain.sh`: the whole-bulk proofs; `compare.py` and `factdiff.py`: the movers).
+
+**The measure** (`out/who-074c60d5.txt`, on the commit before): of 3,915 mana links on 35,454
+cards, 3,864 are built from an instruction, and on 82 links of 80 cards `whose` differs from
+what `reads.instruction_player` answers for it. 47 cards are an ability handed to another
+object (an Aura's land, a Sliver, a token's own ability): the link reads the holder's
+controller, the shared read, given the handed-out body, the ability's controller, and the
+holder read is the one that fits. 14 are the enchanted-land Auras ("Whenever enchanted land is
+tapped for mana, its controller adds an additional {G}" — Wild Growth), where the shared read
+answers `each` and the links `either` with `chosen` (the review's item (d), no decision taken).
+2 are a delayed trigger ("Until end of turn, whenever a player taps an Island for mana, that
+player adds an additional {U}" — High Tide), where the shared read does not see the trigger the
+spell sets up and answers `any`. These are kept. The rest are the two causes below and the
+cards left.
+
+**Cause 1: a search, a reveal and a put read their player with their own code.** A land search
+was `yours` whatever its searcher (`mana._search_link`), another player's search read its
+wrapper's actor itself (`_others_search_link`), a unit kept one search link whatever its
+searches were, and a revealed land was `either` unless you revealed it. Now a search is its
+searcher's, the shared read of its `target_player` under its wrapper (`mana._searcher_whose`,
+`mana._player_whose`; the controller of an object the ability names by that object's side); a
+search by another player than the unit's first is a link of its own, one player's alternative
+searches (a kicker's "instead") staying one link; a found land the searcher puts "under your
+control" (phase's `enters_under: You`) is a link of yours taken out of the search
+(`mana._given_land`); a revealed land that enters under your control is yours, else its
+revealer's; and a put's wrapper actor is the shared read's (`_land_put_whose`). CR 110.2: "A
+permanent's controller is, by default, the player under whose control it entered the
+battlefield." The texts and rulings (`scryfall-lookup`, `rulings-lookup`):
+
+- Oath of Lieges: "At the beginning of each player's upkeep, that player chooses target player
+  who controls more lands than they do and is their opponent. The first player may search their
+  library for a basic land card, put that card onto the battlefield, then shuffle." Ruling
+  2004-10-04: "The land card enters under the current player's control." Now `each` (yours on
+  your own upkeep, CR 102.1 and 500.1, as the card-draw links read Oath of Ghouls). The number
+  counts uses on your own turns only and does not move: 2.1217 / 2.3922 / 2.8318.
+- Demolition Field: "{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent
+  controls. That land's controller may search their library for a basic land card, put it onto
+  the battlefield, then shuffle. You may search your library for a basic land card, put it onto
+  the battlefield, then shuffle." The first search now reads `theirs`, and the second, which
+  phase parses as a second `SearchLibrary` (no parse fault), is a link of yours. Its number
+  stays 0: the land the activation sacrifices nets against yours.
+- Rootweaver Druid: "When this creature enters, each opponent may search their library for up
+  to three basic land cards. They each put one of those cards onto the battlefield tapped under
+  your control and the rest onto the battlefield tapped under their control." Ruling
+  2020-11-10: "If they find only one, they put it onto the battlefield tapped under your
+  control." Now one land yours and up to two theirs; phase writes the put of "the rest" with
+  `enters_under: You` too, onto a tracked set no land read reads, so it moves nothing.
+- Sméagol, Helpful Guide: "Whenever the Ring tempts you, target opponent reveals cards from the
+  top of their library until they reveal a land card. Put that card onto the battlefield tapped
+  under your control and the rest into their graveyard." Now yours.
+- "Each player searches" (Field of Ruin), "Each player who controls four or fewer lands may
+  search" (Natural Balance) and Scholarship Sponsor's "each player who controls fewer lands"
+  read `each` for `yours`; Tempt with Discovery's "Each opponent may search their library for a
+  land card and put it onto the battlefield" is a link of theirs beside yours. None moves a
+  number: `each` counts as yours, `theirs` not at all.
+
+**Movers** (limited / Brawl / Commander, `mana_made`): Rootweaver Druid 0 to 2.3711 / 2.8121 /
+3.3997 (one tapped land as each copy arrives, at the condition value 0.70: `legacy.MANA` L7b
+reads the opponents' option as a condition, unchanged here), Sméagol, Helpful Guide 0 to
+3.3873 / 4.0173 / 4.8567 (one tapped land, counted once: its event has no rate the board
+reads). Rootweaver Druid enters the mana family's label (`labels.makes_mana`), by its text.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

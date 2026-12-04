@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     fixed_count,
+    instruction_player,
     is_self_enters_trigger,
     is_self_leaves_trigger,
     iter_cost_leaves,
@@ -539,6 +540,39 @@ _WHOSE: dict[str | None, str] = {
     "any": "either",
     None: "either",
 }
+
+#: The player an instruction acts for (``reads.instruction_player``'s side) ->
+#: ``whose``: the controller of an object the ability names is read by
+#: :func:`_player_whose` off the object's side.
+_PLAYER_WHOSE: dict[str, str] = {
+    "you": "yours",
+    "each": "each",
+    "opponents": "theirs",
+    "chosen": "either",
+    "object_controller": "either",
+    "any": "either",
+}
+
+
+def _player_whose(
+    tree: ConceptTree, unit: AbilityUnit, root: object, node: object, slot: object
+) -> tuple[str, bool]:
+    """``(whose, chosen)`` of the player an instruction acts for: the shared
+    read of an instruction's player (``reads.instruction_player``: its slot
+    with the ``player_scope`` of the wrapper that owns it, a trigger's "that
+    player", "The first player" at every player's step — Oath of Lieges: each
+    player, on their own upkeep). ``chosen`` where the card's controller picks
+    that player (a target player). The controller of an object the ability
+    names is that object's side where the chain's first target names one
+    ("That land's controller" of "target nonbasic land an opponent controls"
+    — Demolition Field: an opponent), else a player who can be anyone."""
+    who = instruction_player(unit, root, node, slot, tree)
+    if who.side == "object_controller":
+        named = root_target_filter(unit)
+        side = filter_controller_side(named) if named is not None else None
+        return _WHOSE[side] if side in ("you", "opponents") else "either", False
+    return _PLAYER_WHOSE[who.side], who.side == "chosen"
+
 
 #: The count phase writes for a number an instruction leaves open (u32's
 #: largest value).
@@ -1409,18 +1443,22 @@ def _gift_link(tree: ConceptTree, node: object, way: _Way) -> ManaLink | None:
     )
 
 
-def _land_put_whose(root: object, node: TypedMirrorNode, filt: object) -> str:
-    """Whose battlefield a put land enters: ``enters_under`` you, the moved
-    card's controller filter, or the wrapper's actor ("Each player may put a
-    land card from their hand onto the battlefield" — Kynaios and Tiro of
-    Meletis). The ability's controller by default."""
+def _land_put_whose(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    root: object,
+    node: TypedMirrorNode,
+    filt: object,
+) -> str:
+    """Whose battlefield a put land enters: ``enters_under`` you, the player
+    the wrapper names (:func:`_player_whose`: "Each player may put a land card
+    from their hand onto the battlefield" — Kynaios and Tiro of Meletis), or
+    the moved card's controller filter. The ability's controller by
+    default."""
     if getattr(node, "enters_under", None) == "You":
         return "yours"
-    actor = effect_owner_player_scope(root, node)
-    if actor in OPPONENT_WRAPPER_ACTORS:
-        return "theirs"
-    if actor is not None and actor not in YOUR_ACTORS:
-        return "each"
+    if effect_owner_player_scope(root, node) not in YOUR_ACTORS:
+        return _player_whose(tree, unit, root, node, None)[0]
     side = filter_controller_side(filt)
     if side == "opponents":
         return "theirs"
@@ -1481,6 +1519,7 @@ def _land_link(
 
 def _land_put(
     tree: ConceptTree,
+    unit: AbilityUnit,
     node: TypedMirrorNode,
     way: _Way,
     *,
@@ -1515,7 +1554,7 @@ def _land_put(
         tree,
         way,
         rule=KINDS["land"],
-        whose=_land_put_whose(root, node, filt),
+        whose=_land_put_whose(tree, unit, root, node, filt),
         amount=amount,
         counted=amount is None,
         verb=tag or "",
@@ -1526,11 +1565,13 @@ def _land_put(
 
 
 def _revealed_land(
-    tree: ConceptTree, node: TypedMirrorNode, way: _Way
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode, way: _Way
 ) -> ManaLink | None:
     """The link of "reveal cards from the top of your library until you reveal
     a land card. Put that card onto the battlefield" (Clifftop Lookout): phase's
-    ``RevealUntil`` kept onto the battlefield with a land filter (CR 305.4)."""
+    ``RevealUntil`` kept onto the battlefield with a land filter (CR 305.4),
+    the revealer's (:func:`_player_whose` of its ``player``) unless it enters
+    under your control."""
     filt = getattr(node, "filter", None)
     if getattr(node, "kept_destination", None) != "Battlefield" or set(
         filter_core_types(filt)
@@ -1538,12 +1579,21 @@ def _revealed_land(
         return None
     count = getattr(node, "count", None)
     amount = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
-    player = tag_of(getattr(node, "player", None))
-    return _land_link(
+    if getattr(node, "enters_under", None) == "You":
+        # "target opponent reveals cards … Put that card onto the battlefield
+        # tapped under your control" (Sméagol, Helpful Guide): CR 110.2, a
+        # permanent's controller is "the player under whose control it
+        # entered the battlefield"
+        whose, chosen = "yours", False
+    else:
+        whose, chosen = _player_whose(
+            tree, unit, unit.node, node, getattr(node, "player", None)
+        )
+    link = _land_link(
         tree,
         way,
         rule=KINDS["land"],
-        whose="yours" if player in (None, "Controller") else "either",
+        whose=whose,
         amount=amount if isinstance(amount, int) else None,
         counted=not isinstance(amount, int),
         verb="RevealUntil",
@@ -1551,6 +1601,7 @@ def _revealed_land(
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
     )
+    return replace(link, chosen=chosen)
 
 
 def _land_colors(colors: object) -> int:
@@ -1561,12 +1612,27 @@ def _land_colors(colors: object) -> int:
     return len(colors) if isinstance(colors, frozenset) else 0
 
 
+def _searcher_whose(
+    tree: ConceptTree, unit: AbilityUnit, node: object
+) -> tuple[str, bool]:
+    """``(whose, chosen)`` of the player a ``SearchLibrary`` is made by, who
+    puts the land found onto their own battlefield (CR 110.2: a permanent's
+    controller is "the player under whose control it entered the
+    battlefield"): :func:`_player_whose` of its ``target_player``."""
+    return _player_whose(
+        tree, unit, unit.node, node, getattr(node, "target_player", None)
+    )
+
+
 def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> _Built | None:
-    """The link of a unit's search of your library that puts a land onto the
+    """The link of a unit's search of a library that puts a land onto the
     battlefield (CR 701.23a + 305.4; ``reads.unit_land_search``): Cultivate's
     one land tapped, Nature's Lore's untapped Forest, Harrow's two, Scapeshift's
-    "that many" (counted). A landcycling search ends in your hand and makes no
-    link."""
+    "that many" (counted). Whose by its searcher (:func:`_searcher_whose`:
+    "The first player may search their library" at each player's upkeep —
+    Oath of Lieges — is each player's on their own upkeep; "Each player
+    searches" — Field of Ruin — every player's). A landcycling search ends in
+    your hand and makes no link."""
     search = unit_land_search(unit)
     if search is None or not search.to_battlefield or search.cycling:
         return None
@@ -1586,11 +1652,12 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> _Built | No
         # your graveyard and the rest onto the battlefield" (Elemental
         # Teachings): what the opponent chooses away does not arrive
         amount = max(0, amount - chosen_away)
+    whose, chosen = _searcher_whose(tree, unit, node)
     link = _land_link(
         tree,
         way,
         rule="CR 701.23a + 305.4",
-        whose="yours",
+        whose=whose,
         amount=amount,
         counted=search.counted,
         verb="SearchLibrary",
@@ -1599,7 +1666,7 @@ def _search_link(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> _Built | No
         basic=search.colors != "any",
         colors=_land_colors(search.colors),
     )
-    return _Built(link, node, unit.node)
+    return _Built(replace(link, chosen=chosen), node, unit.node)
 
 
 def _others_search_link(
@@ -1613,36 +1680,120 @@ def _others_search_link(
     landings = [d for d, _tapped in iter_search_landings(unit)]
     if "Battlefield" not in landings:
         return None
+    for node, colors in _land_searches(unit):
+        if effect_owner_player_scope(unit.node, node) in YOUR_ACTORS:
+            continue
+        return _node_search_link(tree, unit, way, node, colors)
+    return None
+
+
+def _land_searches(
+    unit: AbilityUnit,
+) -> Iterator[tuple[TypedMirrorNode, object]]:
+    """Each ``SearchLibrary`` of the unit's instructions for a land, with what
+    it can find (``reads.land_search_colors``)."""
     for cnode in unit.effects:
         node = cnode.node
         if tag_of(node) != "SearchLibrary" or not isinstance(node, TypedMirrorNode):
             continue
         colors = land_search_colors(getattr(node, "filter", None))
-        if colors is None:
+        if colors is not None:
+            yield node, colors
+
+
+def _node_search_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    way: _Way,
+    node: TypedMirrorNode,
+    colors: object,
+) -> _Built:
+    """The link of one search ``node`` of the unit, read off the node itself:
+    its count, what it finds, whose by its searcher (:func:`_searcher_whose`),
+    and the unit's landings."""
+    whose, chosen = _searcher_whose(tree, unit, node)
+    counted = search_count_is_counted(node)
+    link = _land_link(
+        tree,
+        way,
+        rule="CR 701.23a + 305.4",
+        whose=whose,
+        amount=None if counted else search_count(node),
+        counted=counted,
+        verb="SearchLibrary",
+        from_zone="Library",
+        tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
+        basic=colors != "any",
+        colors=_land_colors(colors),
+    )
+    return _Built(replace(link, chosen=chosen), node, unit.node)
+
+
+def _search_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> list[_Built]:
+    """The links of a unit's searches that put a land onto the battlefield:
+    its search (:func:`_search_link`, else :func:`_others_search_link`); a
+    search of the unit by another player than that one's, a link of its own
+    ("That land's controller may search their library for a basic land card,
+    put it onto the battlefield, then shuffle. You may search your library
+    for a basic land card, put it onto the battlefield" — Demolition Field:
+    an opponent's land and yours), where one player's alternative searches
+    (a kicker's "instead") stay one link; and a found land the searcher puts
+    under your control (:func:`_given_land`)."""
+    first = _search_link(tree, unit, way) or _others_search_link(tree, unit, way)
+    if first is None:
+        return []
+    out = [first]
+    receivers = {first.link.whose}
+    for node, colors in _land_searches(unit):
+        if node is first.node:
             continue
-        actor = effect_owner_player_scope(unit.node, node)
-        if actor in OPPONENT_WRAPPER_ACTORS:
-            whose = "theirs"
-        elif actor is not None and actor not in YOUR_ACTORS:
-            whose = "each"
-        else:
-            continue
-        counted = search_count_is_counted(node)
-        link = _land_link(
-            tree,
-            way,
-            rule="CR 701.23a + 305.4",
-            whose=whose,
-            amount=None if counted else search_count(node),
-            counted=counted,
-            verb="SearchLibrary",
-            from_zone="Library",
-            tapped=any(d == "Battlefield" and t for d, t in iter_search_landings(unit)),
-            basic=colors != "any",
-            colors=_land_colors(colors),
-        )
-        return _Built(link, node, unit.node)
-    return None
+        built = _node_search_link(tree, unit, way, node, colors)
+        if built.link.whose not in receivers:
+            receivers.add(built.link.whose)
+            out.append(built)
+    return _given_land(unit, out)
+
+
+def _given_land(unit: AbilityUnit, searches: list[_Built]) -> list[_Built]:
+    """``searches`` with a found land another player puts onto the battlefield
+    under your control taken out of their search as a link of yours: "each
+    opponent may search their library for up to three basic land cards. They
+    each put one of those cards onto the battlefield tapped under your
+    control and the rest onto the battlefield tapped under their control"
+    (Rootweaver Druid: one land yours, the rest theirs). phase writes the
+    put of one of the found cards as a move from the library with
+    ``enters_under: You``; CR 110.2, a permanent's controller is "the player
+    under whose control it entered the battlefield". One land a put, as
+    :func:`_land_put` reads a ``ChangeZone``."""
+    if any(built.link.whose == "yours" for built in searches):
+        return searches
+    put = next(
+        (
+            c.node
+            for c in unit.effects
+            if tag_of(c.node) == "ChangeZone"
+            and getattr(c.node, "origin", None) == "Library"
+            and getattr(c.node, "destination", None) == "Battlefield"
+            and getattr(c.node, "enters_under", None) == "You"
+        ),
+        None,
+    )
+    if put is None:
+        return searches
+    base = searches[0]
+    rest = base.link.amount
+    given = replace(
+        base.link,
+        whose="yours",
+        chosen=False,
+        amount=1,
+        counted=False,
+        tapped=getattr(put, "enter_tapped", False) is True,
+    )
+    kept = base._replace(
+        link=replace(base.link, amount=None if rest is None else max(0, rest - 1))
+    )
+    return [kept, *searches[1:], _Built(given, put, unit.node)]
 
 
 def _land_play_count(sdef: object) -> int:
@@ -1842,9 +1993,9 @@ def _unit_links(
         if id(token) not in in_token and id(token) not in claimed:
             yield from _token_links(tree, unit, token, way, root=root)
 
-    search = _search_link(tree, unit, way) or _others_search_link(tree, unit, way)
-    if search is not None:
-        yield search
+    searches = _search_links(tree, unit, way)
+    yield from searches
+    search = searches[0] if searches else None
     for cnode in unit.effects:
         node = cnode.node
         tag = tag_of(node)
@@ -1852,9 +2003,11 @@ def _unit_links(
             continue
         link: ManaLink | None = None
         if tag in ("ChangeZone", "ChangeZoneAll", "Dig"):
-            link = _land_put(tree, node, way, root=root, searched=search is not None)
+            link = _land_put(
+                tree, unit, node, way, root=root, searched=search is not None
+            )
         elif tag == "RevealUntil":
-            link = _revealed_land(tree, node, way)
+            link = _revealed_land(tree, unit, node, way)
         elif tag == "GiftDelivery":
             link = _gift_link(tree, node, way)
         elif (

@@ -91,10 +91,10 @@ number reads the link's fact and never the record's, and the four are to be
 settled together before a number reads the record's payments (on 23 of the 24
 creature links the counts agree; Springjack Pasture's "Sacrifice X Goats" is
 3 on the link and has no count in the record); and ``whose`` is wrong by the
-text on three cards (Tempting Contract's opponents' Treasure reads yours,
-Rootweaver Druid's search theirs where "They each put one of those cards onto
-the battlefield tapped under your control", and Demolition Field's one search
-link, the opponent's, yours, with no link for its "You may search"). The
+text on one card (Tempting Contract's opponents' Treasure reads yours;
+Rootweaver Druid's and Demolition Field's searches are read by their
+searcher and where the land is put, ADR-0070's amendment "who receives the
+land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
@@ -1526,10 +1526,9 @@ MANA: tuple[Departure, ...] = (
         # the row also turns Demolition Field, where its reason is not true:
         # "That land's controller may search" names the controller of "target
         # nonbasic land an opponent controls", always an opponent, so the
-        # record's target_controller decider is right by the text; what is
-        # wrong there is outside the record, the link's whose (yours) and no
-        # link for "You may search your library for a basic land card, put it
-        # onto the battlefield" (the backlog)
+        # record's target_controller decider is right by the text; the link
+        # it turns, that opponent's search, reads theirs (ADR-0070's
+        # amendment "who receives the land, the token or the mana")
     ),
     Departure(
         "L44",

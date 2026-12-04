@@ -604,14 +604,9 @@ phase-rs issue.
   every player's turn lands.
 - **What the review of the table step's B2 (who gains) left** (2026-12-04,
   `~/mtg/tuner-work/cause-graph/drafts/review-table-b2.md`: merge; card text and rulings
-  from the lookups). (a) THE SAME FAULT REMAINS IN THE MANA FAMILY: Oath of Lieges ("At the
-  beginning of each player's upkeep, that player chooses target player who controls more
-  lands than they do and is their opponent. The first player may search their library for a
-  basic land card, put that card onto the battlefield, then shuffle"; its ruling: "The land
-  card enters under the current player's control") has a land link read as yours on every
-  player's upkeep (2.1217 / 2.3922 / 2.8318 mana on limited / Brawl / Commander) where the
-  card-draw links now read the same Oath shape as each player's own: the mana links' own
-  read of who receives, to fix the same way. (b) Three texts still say `either_player` for
+  from the lookups). (a) Fixed: Oath of Lieges's land is each player's on their own upkeep
+  (ADR-0070's amendment "who receives the land, the token or the mana"; its number does not
+  move). (b) Three texts still say `either_player` for
   the Oaths' decider, which the record now gives as `each_player`: DRAW L25b's and MANA
   L25's `blocked_by` in `links/legacy.py`, and the `Who` comment in `links/terms.py`. (c)
   The Oaths' targeting requirement is read as a condition by the mana links (row L7f, CR
@@ -648,10 +643,12 @@ phase-rs issue.
   `blocked_by` in `links/legacy.py` still says Oath of Scholars's decider is
   `either_player` and its link the controller's own draw (the record now reads
   `each_player`, the link `each`); Shakedown Heavy ("defending player may have you draw a
-  card") stays read as your own draw, its decider for B1 / C3; Oath of Lieges's search, put
-  and shuffle and the 33 mana triggers on "that player" (Mana Flare: "that player adds one
-  mana of any type that land produced") are the mana links' own read of who receives, which
-  this fix did not touch.
+  card") stays read as your own draw, its decider for B1 / C3. The mana triggers on "that
+  player" (Mana Flare: "that player adds one mana of any type that land produced") read as
+  the shared read does, but for (d) and a delayed trigger ("Until end of turn, whenever a
+  player taps an Island for mana, that player adds an additional {U}" — High Tide,
+  Bubbling Muck), where the shared read does not see the trigger it sets up and answers
+  `any` (`impact/mana-who-receives/out/who-074c60d5.txt`).
 - **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
   its reason, and the terms of an instruction"; facts in
   `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
@@ -803,14 +800,9 @@ phase-rs issue.
   verification of slice 3's fix round 1 found* (`drafts/verify-terms-3-fix1.md`; older than the
   slice, moved by none of it; text from `scryfall-lookup`, rules from `rules-lookup`, rules file
   2026-06-19): (i) facts kept outside the record that are wrong by the text: Tempting
-  Contract's "each opponent may create a Treasure token" reads `whose` yours; Rootweaver Druid's
-  search reads `whose` theirs, though "They each put one of those cards onto the battlefield
-  tapped under your control and the rest onto the battlefield tapped under their control";
-  Demolition Field ("Destroy target nonbasic land an opponent controls. That land's controller
-  may search their library for a basic land card, put it onto the battlefield, then shuffle. You
-  may search your library for a basic land card, put it onto the battlefield, then shuffle.")
-  has one search link, the opponent's, marked `whose` yours, and no link for "You may search".
-  L25 turns Demolition Field, but its reason (a decider who may be the controller) is not true
+  Contract's "each opponent may create a Treasure token" reads `whose` yours (Rootweaver
+  Druid's and Demolition Field's searches are fixed: ADR-0070's amendment "who receives the
+  land, the token or the mana"). L25 turns Demolition Field, but its reason (a decider who may be the controller) is not true
   there: that land's controller is always an opponent; L25's blocker now names Natural Balance
   in its place. (ii) A use's mana (`mana_in`), `spends` and the activation cost's creatures in
   `sacrifices` are costs the record also holds as payments, the same trap as `lands_lost`: the
