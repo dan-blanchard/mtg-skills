@@ -39,8 +39,27 @@ Horizons), and an activation cost's creature in ``sacrifices``, the use
 facts' (``deaths.unit_use_facts``, the removal slice's: 65 links on 63
 cards). Every other departure is a row.
 
+Slice 3: mana. The mana links (``links.mana``) read ``conditional``,
+``own_condition``, ``cast_elsewhere``, ``optional``, ``opponent_pays``
+(:func:`terms.decided`) and the resolving part of ``sacrifices`` off the same
+literal views at the key of the instruction each is built from (a keyword's
+own link, firebending's, at its keyword's record); :func:`mana_facts` applies
+:data:`MANA` (24 rows) as :func:`draw_facts` applies :data:`DRAW`, its rows
+read on a :class:`ManaRead`. A flag is the census's where it filed the shape
+for mana (L4, L7 to L7c, L12, L19, L21, L25, L27, L29, L31, L39, L42, L44,
+L48), the census's card-draw flag where mana departs the same way (L10,
+L45), the design's L5 for a flip read as a condition, and a new number where
+the census compared no such fact (``optional``: L55, L57 to L59; a grant's
+own condition: L56). Each row's ``cards`` and the table's exhaustiveness are
+measured by ``impact/terms-3/shadow.py``: with :data:`MANA` empty, 170 field
+differences from the table's on 126 Commander-legal cards' 3,668 mana links,
+every one named by exactly one row; its pair scan, ``impact/terms-3/pairscan.py``.
+No row of one table turns a link of the other family (each family reads its
+own table).
+
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
-instruction", section "slice 2: card draw reads the record".
+instruction", sections "slice 2: card draw reads the record" and "slice 3:
+mana reads the record".
 """
 
 from __future__ import annotations
@@ -51,23 +70,32 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.deaths import may_by_its_controller
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     TypedMirrorNode,
+    activation_restriction_conditions,
     choice_before,
     condition_owned,
     counted_read,
+    effect_decided_by_another,
+    effect_doer,
+    effect_owner_optional,
+    effect_owner_player_scope,
     find_owner_wrapper,
     gating_reads,
     instruction_player,
     iter_typed_nodes,
     memo_on,
+    offered_to_controller,
     present,
+    restricting_conditions,
     tag_of,
 )
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.mana import ManaLink
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 
@@ -96,28 +124,33 @@ UNSET: Any = object()
 
 @dataclass(frozen=True)
 class Departure:
-    """One legacy departure, where ``applies`` holds: the record as card
-    draw read it for ``facts`` (``reads``), the value it set each of
-    ``facts`` to after the derivation (``sets``), or the count-once words it
-    adds to a finished link (``words``; read on every link, ``applies``
-    unasked). ``blocked_by`` names what must be fixed before the row can be
-    deleted without a wrong answer by the card's text (a gap in the record
-    or in the link's key), empty where the row can simply be deleted once it
-    is ruled on. ``delete_with`` names the rows this one must be deleted with
-    or after: on some card, deleting this row alone gives a fact that is
-    neither card draw's reading (the whole table) nor the record's (no
-    table), because the row undoes a named row there or a named row reads
-    the fact it turns (L2 reads the finished link's ``optional``). Deleted
-    with them (closed, :func:`deleted_with`), no row gives such a fact on any
-    Commander-legal card (``impact/terms-2-fix2/pairscan.py``, which tries
-    every pair of rows)."""
+    """One legacy departure, where ``applies`` holds (on a :class:`DrawRead`
+    in :data:`DRAW`, a :class:`ManaRead` in :data:`MANA`): the record as the
+    family read it for ``facts`` (``reads``), the value it set ``facts`` to
+    after the derivation (``sets``: one value for every fact it names, a
+    mapping of a value per fact, or a callable of the read), or the
+    count-once words it adds to a finished link (``words``; card draw's,
+    read on every link, ``applies`` unasked). ``blocked_by`` names what must
+    be fixed before the row can be deleted without a wrong answer by the
+    card's text (a gap in the record or in the link's key, or a fact kept
+    outside the record that reads the same text), empty where the row can
+    simply be deleted once it is ruled on. ``delete_with`` names the rows
+    of its table this one must be deleted with or after: on some card,
+    deleting this row alone gives a fact that is neither the family's
+    reading (the whole table) nor the record's (no table), because the row
+    undoes a named row there or a named row reads the fact it turns (L2
+    reads the finished link's ``optional``). Deleted with them (closed,
+    :func:`deleted_with`), no row gives such a fact on any Commander-legal
+    card (``impact/terms-2-fix2/pairscan.py`` for card draw,
+    ``impact/terms-3/pairscan.py`` for mana, each trying every pair of
+    rows)."""
 
     flag: str
     facts: tuple[str, ...]
     reason: str
     cards: int
-    applies: Callable[[DrawRead], bool]
-    reads: Callable[[tm.Terms, DrawRead], tm.Terms] | None = None
+    applies: Callable[[Any], bool]
+    reads: Callable[[tm.Terms, Any], tm.Terms] | None = None
     sets: object = UNSET
     words: Callable[[DrawLink], tuple[str, ...]] | None = None
     blocked_by: str = ""
@@ -862,10 +895,13 @@ DRAW: tuple[Departure, ...] = (
 )
 
 
-def deleted_with(flag: str) -> frozenset[str]:
-    """The rows deleted together when row ``flag`` is: the row and the rows
-    its ``delete_with`` names, closed (L45 takes L10 and L10c, and they L2)."""
-    rows = {dep.flag: dep for dep in DRAW}
+def deleted_with(
+    flag: str, table: tuple[Departure, ...] | None = None
+) -> frozenset[str]:
+    """The rows of ``table`` (:data:`DRAW` by default) deleted together when
+    row ``flag`` is: the row and the rows its ``delete_with`` names, closed
+    (card draw's L45 takes L10 and L10c, and they L2)."""
+    rows = {dep.flag: dep for dep in (DRAW if table is None else table)}
     out: set[str] = set()
     todo = [flag]
     while todo:
@@ -916,3 +952,507 @@ def draw_words(link: DrawLink) -> list[str]:
     card-draw link: a repeatable trigger with a measured rate
     (``draws._number_words`` asks)."""
     return [w for dep in DRAW if dep.words is not None for w in dep.words(link)]
+
+
+# ── slice 3: mana ──────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ManaRead:
+    """What a departure's predicate reads of one mana link: the record it is
+    read at (``site``), the card's unit whose walk built it (``None`` for a
+    keyword's own link), the root the mana family's reading before slice 3
+    read its conditions from (the unit's node, an activated ability, a
+    granted body), the instruction (``None`` for a keyword's own link), the
+    link as built (its derived facts not yet set), whether its unit
+    delivers it (``own``: before slice 3 the unit's facts reached only such a
+    link), the activated ability whose restrictions that reading read on a
+    ``Mana`` effect (else ``None``), whether a static or an Aura's grant
+    with a condition of its own hands it out, and the mana family's walk of
+    the unit's clause chain (``gate``: ``mana._chain_gate``, which ``mana``
+    keeps for ``ManaLink.delay``; ``chain``: the wrappers it reads,
+    ``mana.chain_to_mana``)."""
+
+    site: tm.Site
+    unit: AbilityUnit | None
+    root: object
+    node: object
+    link: ManaLink
+    own: bool
+    ability: object = None
+    granting: bool = False
+    gate: str = ""
+    chain: tuple[object, ...] = ()
+
+
+#: Each mana fact the record derives, by the link field it fills. The
+#: activation cost's creatures (``deaths.creatures_sacrificed``, a use fact)
+#: are added to ``sacrifices`` by ``mana`` (the legacy docstring's "outside
+#: the table").
+MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
+    "conditional": tm.conditional,
+    "own_condition": tm.own_condition,
+    "cast_elsewhere": tm.cast_elsewhere,
+    "optional": tm.optional,
+    "opponent_pays": tm.decided,
+    "sacrifices": tm.creatures_given,
+}
+
+
+def _trigger_own(d: ManaRead) -> bool:
+    """A link its trigger delivers itself."""
+    return d.own and d.unit is not None and d.unit.origin == "trigger"
+
+
+def _flip(d: ManaRead) -> bool:
+    return any(o.kind in ("flip", "won") for o in d.site.record.outcome)
+
+
+def _flip_condition(rec: tm.Terms, _d: ManaRead) -> tm.Terms:
+    """The flip read as a condition of chance beside its outcome."""
+    return _with(
+        rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
+    )
+
+
+def _granted_trigger_if(c: tm.Condition) -> bool:
+    return c.placed == "intervening"
+
+
+def _nested(d: ManaRead) -> bool:
+    """The record's ability is one the card's unit hands out (a granted,
+    token or emblem ability), not the unit itself."""
+    ab = d.site.record.ability
+    return ab is not None and ab.path != ()
+
+
+def _maybe_yours_may(x: tm.Decider) -> bool:
+    """A "may" of a player who may be the controller."""
+    return x.how == "may" and x.who in MAYBE_YOURS
+
+
+def _others_unless(x: tm.Decider) -> bool:
+    return x.how == "unless" and x.who != "you"
+
+
+def _your_may_not_up_to(x: tm.Decider) -> bool:
+    return tm.your_option(x) and x.written != "up_to"
+
+
+def _opponents_turn_only(d: ManaRead) -> bool:
+    """ "Activate only during an opponent's turn" on the unit's ability."""
+    return d.unit is not None and any(
+        tag_of(cond) == "IsOpponentsTurn"
+        for cond in activation_restriction_conditions(d.unit.node)
+    )
+
+
+def _off_chain_may(d: ManaRead) -> Callable[[tm.Decider], bool]:
+    """A "you may" of the controller's on the instruction itself where the
+    trigger's clause chain, read to its first mana instruction, does not
+    reach the instruction (a mode's, a die's row)."""
+    reached = any(getattr(w, "effect", None) is d.node for w in d.chain)
+
+    def test(x: tm.Decider) -> bool:
+        return tm.your_option(x) and x.written == "instruction" and not reached
+
+    return test
+
+
+def _controllers_option(root: object, effect: object) -> bool:
+    """Whether ``effect`` is an option the mana family read as its
+    controller's own: its wrapper is optional (``reads.effect_owner_optional``)
+    and names no player to act (``reads.effect_owner_player_scope``), no
+    other player decides it (``reads.effect_decided_by_another``), and
+    phase's actor names no other player (``deaths.may_by_its_controller``,
+    ``reads.effect_doer``)."""
+    return (
+        effect_owner_optional(root, effect)
+        and effect_owner_player_scope(root, effect) is None
+        and not effect_decided_by_another(root, effect)
+        and not may_by_its_controller(root, effect)
+        and effect_doer(effect) in (None, "You")
+    )
+
+
+def _chain_option(d: ManaRead, *, yours: bool) -> bool:
+    """An option on the trigger's clause chain at or before its first mana
+    instruction that the mana family read as the controller's own
+    (:func:`_controllers_option`), whose own record gives it to the
+    controller (``yours``: a "you may" of theirs, :func:`terms.your_option`)
+    or not."""
+    root = d.unit.node if d.unit is not None else None
+    for w in d.chain:
+        effect = getattr(w, "effect", None)
+        if effect is None or not _controllers_option(root, effect):
+            continue
+        key = d.site.terms.key_of(effect)
+        rec = d.site.terms.get(key) if key is not None else None
+        if (rec is not None and any(map(tm.your_option, rec.decides))) is yours:
+            return True
+    return False
+
+
+def _trigger_may_offered(d: ManaRead) -> bool:
+    """The trigger's own "may" (its root's ``optional``), offered to no other
+    player (``reads.offered_to_controller``)."""
+    root = d.unit.node if d.unit is not None else None
+    return getattr(root, "optional", False) is True and offered_to_controller(root)
+
+
+def _given_once(d: ManaRead) -> bool:
+    """An "if you do" / "when you do" on a plain creature of the
+    controller's given up as the unit's option resolves, on a link the unit
+    delivers, where the record prices none (:func:`terms.creatures_given`
+    prices one only on a repeating trigger)."""
+    a = d.site.record.after
+    return (
+        d.own
+        and a is not None
+        and a.relation in ("did", "when_did")
+        and a.what == ("plain_creature",)
+        and not tm.creatures_given(d.site)
+    )
+
+
+def _given_count(d: ManaRead) -> int:
+    """The creatures the option an "if you do" waits on gives up: its
+    payment's count, one where the record holds none."""
+    a = d.site.record.after
+    op = d.site.terms.payments.get(a.on) if a is not None and a.on else None
+    return (op.count or 1) if op is not None else 1
+
+
+#: What blocks deleting L7 (gate "other").
+_CHAIN_GAPS = (
+    "the record does not carry a condition the clause chain holds to every"
+    " link it gates: Canoptek Wraith's 'If you do, choose a land you control."
+    " Then search …' reaches no instruction past 'Then' (two readings of the"
+    " text: the search is in the 'if you do' or not); Vile Redeemer's 'If you"
+    ' do, create … tokens. Those tokens have "Sacrifice this token: Add'
+    " {C}.\"' does not reach the tokens' ability; Oath of Lieges's 'target"
+    " player who controls more lands than they do' is no condition (CR 603.3d:"
+    " with no legal choice the ability is removed from the stack)"
+)
+
+#: Every departure of the mana family's reading from the record: the
+#: rewrites of what it read (each on the facts it names), then the values it
+#: set, in the order the mana links set them before slice 3.
+MANA: tuple[Departure, ...] = (
+    Departure(
+        "L5",
+        ("conditional", "own_condition"),
+        "a coin flip's arm or an 'if you win' is a condition of chance"
+        " (reads.effect_conditional reads the flip's outcome; the design's L5:"
+        " mana reads a flip as the one condition value), beside its outcome",
+        1,
+        _flip,
+        reads=_flip_condition,
+    ),
+    Departure(
+        "L12",
+        ("conditional", "own_condition"),
+        "a mode chosen as the permanent entered (a chosen label) is an own"
+        " condition (reads.condition_owned's ChosenLabelIs), not a free choice",
+        1,
+        lambda d: d.root is not None and bool(_entered_modes(d, CHOSEN_LABEL)),
+        reads=_mode_condition(CHOSEN_LABEL),
+    ),
+    Departure(
+        "L48",
+        ("conditional", "own_condition"),
+        "a trigger's event written as a condition (EventTime: 'while you're"
+        " the monarch') is an intervening 'if'",
+        1,
+        lambda d: d.root is not None and _event_condition(d) is not MISSING,
+        reads=_event_as_intervening,
+    ),
+    Departure(
+        "L27",
+        ("conditional", "own_condition"),
+        "a granted, token or emblem ability is read from its own body: the"
+        " static's 'as long as' or the granting instruction's conditions unread",
+        6,
+        _granting,
+        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+    ),
+    Departure(
+        "L39",
+        ("conditional", "own_condition"),
+        "a granted trigger is read from its body: its own intervening 'if' unread",
+        1,
+        lambda d: (
+            _nested(d) and any(map(_granted_trigger_if, d.site.record.conditions))
+        ),
+        reads=lambda rec, _d: _without(rec, _granted_trigger_if),
+    ),
+    Departure(
+        "L31",
+        ("conditional", "own_condition"),
+        "an activation restriction on the card's own state (a station or level"
+        " threshold) is no condition (reads.restricting_conditions reads"
+        " RequiresCondition only)",
+        4,
+        lambda d: any(_state_restriction(c) for c in d.site.record.conditions),
+        reads=lambda rec, _d: _without(rec, _state_restriction),
+    ),
+    Departure(
+        "L42",
+        ("conditional", "own_condition"),
+        "an 'Activate only if' is read only on a Mana effect of the ability"
+        " (mana._mana_link's _gated before slice 3): a token or a land the"
+        " ability makes reads none",
+        3,
+        lambda d: (
+            d.ability is None
+            and any(_activation_condition(c) for c in d.site.record.conditions)
+        ),
+        reads=lambda rec, _d: _without(rec, _activation_condition),
+    ),
+    Departure(
+        "L10",
+        ("optional",),
+        "an 'up to' of the controller's (phase's effect-level up_to) is no"
+        " option of the link's: mana's optional reads the trigger's 'may' and"
+        " an option on its clause chain",
+        19,
+        lambda d: any(_your_up_to(x) for x in d.site.record.decides),
+        reads=_dropping(_your_up_to),
+        blocked_by="the record writes phase's effect-level up_to as an option"
+        " of the controller's where the text has no 'may' or 'up to': Cavalier"
+        " of Thorns's 'Put a land card from among them onto the battlefield'"
+        " would be optional",
+    ),
+    Departure(
+        "L45",
+        ("optional",),
+        "a trigger's own 'you may', offered to its controller, is read on every"
+        " link the trigger delivers, where the record holds it once",
+        20,
+        lambda d: _trigger_own(d) and _trigger_may_offered(d),
+        reads=_trigger_may_here,
+        # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10
+        # drops the record's "up to" on the put, L45 adds the trigger's "you
+        # may"; L45 deleted alone, the put is not optional where both
+        # readings say optional
+        delete_with=("L10",),
+    ),
+    Departure(
+        "L55",
+        ("optional",),
+        "a 'you may' on an instruction the trigger's clause chain, read to its"
+        " first mana instruction, does not reach (a mode's, a die's row) is no"
+        " option of the link's",
+        2,
+        lambda d: (
+            _trigger_own(d) and any(map(_off_chain_may(d), d.site.record.decides))
+        ),
+        reads=lambda rec, d: _dropping(_off_chain_may(d))(rec, d),
+    ),
+    Departure(
+        "L25",
+        ("opponent_pays",),
+        "a 'may' of a player who may be the controller (each player's, either"
+        " player's, a target's controller's) is no other player's decision",
+        9,
+        lambda d: any(_maybe_yours_may(x) for x in d.site.record.decides),
+        reads=_dropping(_maybe_yours_may),
+        blocked_by="the record's decider who may be the controller is never"
+        " resolved against the link's own player, as card draw's L25b:"
+        " Kynaios and Tiro of Meletis's 'Each player may put a land card from"
+        " their hand onto the battlefield' (each_player), Oath of Lieges's"
+        " 'The first player may search' (either_player) and Demolition Field's"
+        " 'That land's controller may search' (target_controller) would be"
+        " another player's decision for the player who decides it",
+    ),
+    Departure(
+        "L44",
+        ("opponent_pays",),
+        "an 'unless' another player pays on the spell's first clause is no"
+        " other player's decision: mana reads another player's payment only on"
+        " the unit's clause chain (L7b)",
+        1,
+        lambda d: any(_others_unless(x) for x in d.site.record.decides),
+        reads=_dropping(_others_unless),
+    ),
+    Departure(
+        "L19",
+        ("conditional",),
+        "a gift's delivery is conditional by its verb (CR 702.174b: 'If this"
+        " spell's gift cost was paid, [effect]')",
+        2,
+        lambda d: d.link.verb == "GiftDelivery",
+        sets=True,
+        blocked_by="the gift delivery's record holds no 'if its gift cost was"
+        " paid' (Bilbo's Gambit, Blooming Blast), as card draw's L19",
+    ),
+    Departure(
+        "L56",
+        ("conditional", "own_condition"),
+        "an ability a grant with a condition of its own hands out is"
+        " conditional and never the controller's own (mana._grant_links read"
+        " the static's condition, whatever it is)",
+        5,
+        lambda d: d.granting,
+        sets={"conditional": True, "own_condition": False},
+        # undoes L27 on four cards (Alchemist's Talent, Joraga Treespeaker,
+        # Sorcerer Class, The World Tree): L27 drops the grant's condition the
+        # record holds, L56 sets it back; L56 deleted alone, the link is
+        # unconditional where both readings say conditional
+        delete_with=("L27",),
+    ),
+    Departure(
+        "L7",
+        ("conditional",),
+        "a condition on the unit's clause chain at or above its first mana"
+        " instruction gates every link the unit delivers (mana._chain_gate"
+        " 'other': across a sentence, an 'if you don't' after a free option, a"
+        " condition the counted cast always meets, a target only some games"
+        " hold); a gift's delivery is L19's",
+        7,
+        lambda d: d.own and d.gate == "other" and d.link.verb != "GiftDelivery",
+        sets=True,
+        blocked_by=_CHAIN_GAPS,
+    ),
+    Departure(
+        "L7b",
+        ("conditional", "own_condition", "opponent_pays"),
+        "another player's option on the unit's clause chain gates every link"
+        " the unit delivers: a condition, not the controller's, theirs to"
+        " decline (mana._chain_gate 'opponent')",
+        5,
+        lambda d: d.own and d.gate == "opponent",
+        sets={"conditional": True, "own_condition": False, "opponent_pays": True},
+        blocked_by="the record holds no decider for an amount other players'"
+        " choices count: Tempting Contract's 'For each opponent who does, you"
+        " create a Treasure token' would be no one's decision",
+    ),
+    Departure(
+        "L4",
+        ("conditional",),
+        "a reflexive 'when you do' after an instruction that is no choice, on"
+        " the unit's clause chain, holds whenever the ability resolves (CR"
+        " 603.12): every link the unit delivers is unconditional"
+        " (mana._chain_gate 'holds', with no activation restriction)",
+        6,
+        lambda d: (
+            d.own
+            and d.gate == "holds"
+            and d.unit is not None
+            and next(restricting_conditions(d.unit.node), MISSING) is MISSING
+        ),
+        sets=False,
+    ),
+    Departure(
+        "L7c",
+        ("conditional", "own_condition"),
+        "a counter threshold the card's own step trigger counts up to is a"
+        " delay (ManaLink.delay), no condition",
+        1,
+        lambda d: d.own and d.gate.startswith("delay:"),
+        sets=False,
+        blocked_by="ManaLink.delay, outside the record, reads the same"
+        " condition as the turns before the first use: Replicating Ring's"
+        " 'Then if it has eight or more night counters on it' would be both a"
+        " delay and a condition",
+    ),
+    Departure(
+        "L21",
+        ("conditional",),
+        "'Activate only during an opponent's turn' is a timing, no condition",
+        1,
+        lambda d: d.own and _opponents_turn_only(d),
+        sets=False,
+        blocked_by="ManaLink.lasts ('opponent_turn') and its count-once word,"
+        " outside the record, read the same restriction: Lavinia, Foil to"
+        " Conspiracy's mana would be both an opponent's-turn mana and a"
+        " condition",
+    ),
+    Departure(
+        "L57",
+        ("optional",),
+        "a 'you may' (not an 'up to') is read only on a link its trigger"
+        " delivers itself: a spell's, an activated or loyalty ability's (CR"
+        " 117.1b: 'A player may activate an activated ability any time they"
+        " have priority'; the number reads the choice off its delivery), a"
+        " delayed or granted body's is no option of the link's",
+        33,
+        lambda d: (
+            not _trigger_own(d) and any(map(_your_may_not_up_to, d.site.record.decides))
+        ),
+        sets=False,
+    ),
+    Departure(
+        "L58",
+        ("optional",),
+        "an option of the controller's on the trigger's clause chain at or"
+        " before its first mana instruction is read on every link the trigger"
+        " delivers (where the trigger has no 'may' of its own, L45's, and no"
+        " creature is priced for it, L59's)",
+        3,
+        lambda d: (
+            _trigger_own(d)
+            and not _trigger_may_offered(d)
+            and not tm.creatures_given(d.site)
+            and _chain_option(d, yours=True)
+        ),
+        sets=True,
+    ),
+    Departure(
+        "L58b",
+        ("optional",),
+        "another player's option on the trigger's clause chain at or before"
+        " its first mana instruction, which the record gives that player"
+        " ('that player may pay', 'its controller may add'), is read as the"
+        " controller's option on every link the trigger delivers",
+        2,
+        lambda d: (
+            _trigger_own(d)
+            and not _trigger_may_offered(d)
+            and not tm.creatures_given(d.site)
+            and not _chain_option(d, yours=True)
+            and _chain_option(d, yours=False)
+        ),
+        sets=True,
+    ),
+    Departure(
+        "L59",
+        ("optional",),
+        "the option a creature is given up for as a repeating trigger"
+        " resolves, which the record prices as a cost and no option"
+        " (terms.optional), is the link's option",
+        3,
+        lambda d: _trigger_own(d) and tm.creatures_given(d.site) > 0,
+        sets=True,
+    ),
+    Departure(
+        "L29",
+        ("sacrifices",),
+        "a creature given up as any unit's option resolves ('you may"
+        " sacrifice a creature. If you do') is a sacrifice, not only on a"
+        " repeating trigger",
+        2,
+        _given_once,
+        sets=_given_count,
+    ),
+)
+
+
+def mana_facts(d: ManaRead) -> dict[str, Any]:
+    """The mana facts of one link (:data:`MANA_DERIVED`): each derived from
+    the record as every row of :data:`MANA` whose predicate holds and that
+    names the fact reads it, then the rows' values in table order (one value
+    for every fact a row names, a value per fact, or one a row computes from
+    the read)."""
+    rows = [dep for dep in MANA if dep.applies(d)]
+    facts: dict[str, Any] = {
+        name: derive(_read_for(name, rows, d)) for name, derive in MANA_DERIVED.items()
+    }
+    for dep in rows:
+        if isinstance(dep.sets, Mapping):
+            facts.update(dep.sets)
+        elif callable(dep.sets):
+            facts.update(dict.fromkeys(dep.facts, dep.sets(d)))
+        elif dep.sets is not UNSET:
+            facts.update(dict.fromkeys(dep.facts, dep.sets))
+    return facts
