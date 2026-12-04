@@ -868,7 +868,11 @@ phase-rs issue.
   a trigger's `ChosenLabelIs` as a condition, so a Siege's step trigger counts once (Frontier
   Siege's "each of your main phases" {G}{G} 1.668 on Commander); and a free choice read at its
   best in each number over-counts the pair on Frontier Siege, Outpost Siege, Mirrodin Besieged
-  and Phenomenon Investigators.
+  and Phenomenon Investigators. C9 deleted DEATH L15 (the legend rule's link reads the copy's
+  terms: ten cards down on your side, Aurora Shifter 0.225 to 0.158 on Commander); two of them,
+  Dutiful Replicator's "you may pay {1}. When you do" and Felhide Spiritbinder's "you may pay
+  {1}{R}. If you do", read a mana payment on resolution as a condition, as every link of theirs
+  does until the ruling on costs prices mana given up as an ability resolves.
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none

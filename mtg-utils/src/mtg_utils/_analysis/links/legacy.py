@@ -231,9 +231,10 @@ free choice (the ruling of 2026-12-04), deleted DRAW L12 and MANA L12 and the
 Sieges' and Phenomenon Investigators's DEATH L12, keeping DEATH L12c for a
 label another player chooses in the ability itself (Feed the Machine's "target
 opponent chooses self or others"), which the record files as the
-controller's mode (blocked). The tables now: :data:`DRAW` 22 rows (eight
-blocked), :data:`MANA` 20, :data:`DEATH` 28 (eighteen blocked), :data:`USES`
-2.
+controller's mode (blocked); C9, the legend rule's link reads the copy's
+terms (the ruling "one value for every condition"), deleted DEATH L15. The
+tables now: :data:`DRAW` 22 rows (eight blocked), :data:`MANA` 20,
+:data:`DEATH` 27 (eighteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2196,15 +2197,6 @@ DEATH: tuple[Departure, ...] = (
         " spell.' would be conditional on a creature too, which always meets"
         " 'if it's a creature': settle first how a link holds a condition that"
         " some of the permanents it names always meet",
-    ),
-    Departure(
-        "L15",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "the legend rule's link (CR 704.5j) is built with no condition and no"
-        " other player's decision",
-        13,
-        lambda d: d.via == VIA_LEGEND,
-        sets=_NO_TERMS,
     ),
     Departure(
         "L32b",

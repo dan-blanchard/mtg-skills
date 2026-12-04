@@ -18,8 +18,9 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
-#: The half-width of the range around a hand value: well inside every move
-#: below (the smallest, Aurora Shifter's, is 0.067 on Commander).
+#: The half-width of the range around a hand value: well inside every move of
+#: C1 to C8 (the smallest, Monastery Siege's on limited, is 0.043); C9's
+#: smaller moves take :data:`C9_WITHIN`.
 WITHIN = 0.002
 
 
@@ -315,3 +316,127 @@ def test_c8_a_label_chosen_as_it_enters_removes_with_no_condition(
 ):
     value = impact(test_card(name), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)
+
+
+# ── C9: the legend rule's link reads the copy's terms (DEATH L15) ──────────────
+#
+# CR 704.5j: "If two or more legendary permanents with the same name are
+# controlled by the same player, that player chooses one of them, and the rest
+# are put into their owners' graveyards." A copy of a legendary creature of
+# yours puts one of the two into the graveyard: the removal number on your
+# side, the copy's uses times the creatures one use takes there (a legendary
+# creature of yours, ``HasSupertype:Legendary``, at the condition value, which
+# the per-use figures below hold). The link read no condition; it reads the
+# copy instruction's now, so each figure is its figure before times 0.70. The
+# figures are the probe's (``probe-c9-after.txt``): uses x per use (the 0.70
+# in it) = value. A range of 0.0005: the smallest move, Dutiful Replicator's on
+# limited, is 0.0045.
+
+C9_WITHIN = 0.0005
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Aurora Shifter: "At the beginning of combat on your turn, you may pay
+        # {E}{E}. When you do, this creature becomes a copy of another target
+        # creature you control (...)": the copy waits on energy, a cost the board
+        # does not price (a condition). Was 0.1738 / 0.1648 / 0.2251.
+        # limited: 0.8713 x 0.1396 = 0.1217
+        ("Aurora Shifter", LIMITED, 0.1217),
+        # brawl: 0.9034 x 0.1277 = 0.1153
+        ("Aurora Shifter", BRAWL, 0.1153),
+        # commander: 0.9189 x 0.1715 = 0.1576
+        ("Aurora Shifter", COMMANDER, 0.1576),
+        # Dutiful Replicator: "When this creature enters, you may pay {1}. When
+        # you do, create a token that's a copy of target token you control not
+        # named Dutiful Replicator.": the copy waits on the {1}, which the record
+        # reads as a condition for every link of the card (pricing mana given up
+        # on resolution by supply is the ruling on costs' build, not yet made).
+        # Was 0.0149 / 0.0205 / 0.0333.
+        # limited: 0.8372 x 0.0125 = 0.0104
+        ("Dutiful Replicator", LIMITED, 0.0104),
+        # brawl: 0.8760 x 0.0164 = 0.0144
+        ("Dutiful Replicator", BRAWL, 0.0144),
+        # commander: 0.9013 x 0.0258 = 0.0233
+        ("Dutiful Replicator", COMMANDER, 0.0233),
+        # Elvish Hydromancer: "When this creature enters, if it was kicked, create
+        # a token that's a copy of target creature you control.": the copy waits
+        # on the kicker, the controller's own condition. Was 0.1810 / 0.1820 /
+        # 0.2208.
+        # limited: 0.8372 x 0.1514 = 0.1267
+        ("Elvish Hydromancer", LIMITED, 0.1267),
+        # brawl: 0.8760 x 0.1455 = 0.1274
+        ("Elvish Hydromancer", BRAWL, 0.1274),
+        # commander: 0.9013 x 0.1715 = 0.1546
+        ("Elvish Hydromancer", COMMANDER, 0.1546),
+        # Esix, Fractal Bloom: "The first time you would create one or more tokens
+        # during each of your turns, you may instead choose a creature other than
+        # Esix and create that many tokens that are copies of that creature.": the
+        # replacement's own "the first time ... each of your turns". Was 0.1184 /
+        # 0.1342 / 0.2025.
+        # limited: 0.5937 x 0.1396 = 0.0829
+        ("Esix, Fractal Bloom", LIMITED, 0.0829),
+        # brawl: 0.7358 x 0.1277 = 0.0939
+        ("Esix, Fractal Bloom", BRAWL, 0.0939),
+        # commander: 0.8264 x 0.1715 = 0.1417
+        ("Esix, Fractal Bloom", COMMANDER, 0.1417),
+        # Felhide Spiritbinder: "Inspired — Whenever this creature becomes
+        # untapped, you may pay {1}{R}. If you do, create a token that's a copy of
+        # another target creature (...)": the copy waits on the {1}{R}, a
+        # condition for every link of the card as the record reads it. Was 0.1573
+        # / 0.1538 / 0.2163.
+        # limited: 0.7885 x 0.1396 = 0.1101
+        ("Felhide Spiritbinder", LIMITED, 0.1101),
+        # brawl: 0.8433 x 0.1277 = 0.1077
+        ("Felhide Spiritbinder", BRAWL, 0.1077),
+        # commander: 0.8831 x 0.1715 = 0.1514
+        ("Felhide Spiritbinder", COMMANDER, 0.1514),
+        # Saheeli, Radiant Creator: "At the beginning of combat on your turn, you
+        # may pay {E}{E}{E}. When you do, create a token that's a copy of target
+        # permanent you control (...)": energy, a condition. Was 0.1573 / 0.1538 /
+        # 0.2163.
+        # limited: 0.7885 x 0.1396 = 0.1101
+        ("Saheeli, Radiant Creator", LIMITED, 0.1101),
+        # brawl: 0.8433 x 0.1277 = 0.1077
+        ("Saheeli, Radiant Creator", BRAWL, 0.1077),
+        # commander: 0.8831 x 0.1715 = 0.1514
+        ("Saheeli, Radiant Creator", COMMANDER, 0.1514),
+        # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
+        # target permanent card in your graveyard until end of turn. Activate only
+        # if there are four or more card types among cards in your graveyard.": an
+        # activation restriction on a state, a condition (the ruling of
+        # 2026-12-04). Was 0.1720 / 0.1813 / 0.2182.
+        # limited: 0.7955 x 0.1514 = 0.1204
+        ("Shifting Woodland", LIMITED, 0.1204),
+        # brawl: 0.8726 x 0.1455 = 0.1269
+        ("Shifting Woodland", BRAWL, 0.1269),
+        # commander: 0.8905 x 0.1715 = 0.1527
+        ("Shifting Woodland", COMMANDER, 0.1527),
+        # Sliver Queen Avatar: "Whenever you cast a non-Sliver creature spell,
+        # exile that spell. If you do, create a token that's a copy of a random
+        # non-Shapeshifter Sliver creature card (...)": the copy waits on the
+        # exile of the spell, something given up the board does not price (legal
+        # nowhere). Was 0.1402 / 0.1085 / 0.1580.
+        # limited: 0.7955 x 0.1233 = 0.0981
+        ("Sliver Queen Avatar", LIMITED, 0.0981),
+        # brawl: 0.8726 x 0.0870 = 0.0759
+        ("Sliver Queen Avatar", BRAWL, 0.0759),
+        # commander: 0.8905 x 0.1242 = 0.1106
+        ("Sliver Queen Avatar", COMMANDER, 0.1106),
+        # Thousand-Faced Shadow: "When this creature enters from your hand, if
+        # it's attacking, create a token that's a copy of another target attacking
+        # creature.": the trigger's own "if it's attacking". Was 0.1241 / 0.1169 /
+        # 0.1679.
+        # limited: 0.9017 x 0.0964 = 0.0869
+        ("Thousand-Faced Shadow", LIMITED, 0.0869),
+        # brawl: 0.9287 x 0.0881 = 0.0818
+        ("Thousand-Faced Shadow", BRAWL, 0.0818),
+        # commander: 0.9384 x 0.1253 = 0.1175
+        ("Thousand-Faced Shadow", COMMANDER, 0.1175),
+    ],
+    ids=lambda v: getattr(v, "name", None) or str(v),
+)
+def test_c9_the_legend_rules_link_reads_the_copys_terms(name, board, hand):
+    value = impact(test_card(name), board, "yours")[0]
+    assert value == pytest.approx(hand, abs=C9_WITHIN)

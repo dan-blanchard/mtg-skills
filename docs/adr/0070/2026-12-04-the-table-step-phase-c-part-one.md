@@ -238,3 +238,50 @@ top 25; the three removal movers' values rise on the pages that list them (Outpo
 largest move, Phenomenon Investigators on a "creatures that leaves" page of 8,444 cards, rank
 2,012 to 1,127), every move up as the ruling says. The tables hold DRAW 22 rows, MANA 20, DEATH
 28 (eighteen blocked), USES 2.
+
+### C9: the legend rule's link reads the copy's terms (row deleted: DEATH L15)
+
+**The ruling** ("one value for every condition"): every condition, whoever's, reads the one
+value. CR 704.5j: "If two or more legendary permanents with the same name are controlled by the
+same player, that player chooses one of them, and the rest are put into their owners'
+graveyards. This is called the "legend rule."" The legend rule's link stands for the copy that
+makes the second legendary permanent, so it happens only when the copy does; L15 built it with
+no terms at all, and the record reads the copy instruction's, so the row goes.
+
+**What moved**: the removal number on your side, down by 0.70, on the plan's ten cards (limited /
+Brawl / Commander): Aurora Shifter ("you may pay {E}{E}. When you do, this creature becomes a
+copy of another target creature you control"; energy, a cost the board does not price) 0.174 /
+0.165 / 0.225 to 0.122 / 0.115 / 0.158; Dutiful Replicator ("you may pay {1}. When you do,
+create a token that's a copy of target token you control not named Dutiful Replicator") 0.0149 /
+0.0205 / 0.0333 to 0.0104 / 0.0144 / 0.0233; Elvish Hydromancer ("if it was kicked") 0.181 /
+0.182 / 0.221 to 0.127 / 0.127 / 0.155; Esix, Fractal Bloom ("The first time you would create
+one or more tokens during each of your turns, you may instead ...") 0.118 / 0.134 / 0.203 to
+0.083 / 0.094 / 0.142; Felhide Spiritbinder ("you may pay {1}{R}. If you do") 0.157 / 0.154 /
+0.216 to 0.110 / 0.108 / 0.151; Saheeli, Radiant Creator ("you may pay {E}{E}{E}. When you do")
+the same; Shifting Woodland ("Activate only if there are four or more card types among cards in
+your graveyard", a restriction on a state, a condition by the ruling of 2026-12-04) 0.172 /
+0.181 / 0.218 to 0.120 / 0.127 / 0.153; Sliver Queen Avatar (legal nowhere: "exile that spell.
+If you do, create a token that's a copy of ...") 0.140 / 0.109 / 0.158 to 0.098 / 0.076 /
+0.111; The Disciple of Nissa (an Un-card, legal nowhere; "you may pay {X}{X}{X}{G}{G}. When you
+do") 0.103 / 0.120 / 0.153 to 0.072 / 0.084 / 0.107; Thousand-Faced Shadow ("When this
+creature enters from your hand, if it's attacking") 0.124 / 0.117 / 0.168 to 0.087 / 0.082 /
+0.118 (the plan's Aurora Shifter 0.225 to 0.158). By hand, the copy's uses times the creatures a
+use takes (a legendary creature of yours there, at the condition value): Aurora Shifter on
+Commander 0.9189 x 0.1715 = 0.158 (`probe-c9-after.txt`). The row's other three cards keep their
+numbers while their legend links turn conditional: Rite of Replication's kicked "create five of
+those tokens instead" and Krothuss's "create two of those tokens instead" beside a plain copy
+that is not, the number taking the better; Call Up Emrakul to Help's one copy is the kicked one
+("If Call Up Emrakul to Help was kicked, instead create a token that's a copy of Emrakul, the
+Promised End"), and its number on your side is its exile of a nonland permanent, the larger. Two of the movers wait on an optional mana payment,
+Dutiful Replicator's {1} and Felhide Spiritbinder's {1}{R}, which the ruling on costs prices by
+the board's supply of mana; the record reads such a payment on resolution as a condition for
+every link of the card today, so the legend link now agrees with the copy it stands for, and
+both rise together when that pricing is built. No row crossing. The proof
+(`table-c1/verdict-C9.txt`, against C8's dump): the removal number on your side moved on the
+ten cards alone, the link facts (`conditional`, `own_condition`, the count-once word) on the
+thirteen cards of the row alone, no lane, label or wait, every row's recount equal to its stated
+cards. The commander need pages (`needs-C9.txt`, `needs-C9-movers.txt`): no page changes in its
+top 10 or top 25; the movers' values fall on the 252 pages that list them, far below the top 25
+(the largest move, Aurora Shifter on "the commander leaving the battlefield", 6,657 cards,
+rank 5,671 to 5,800), each down as the ruling says. The tables hold DRAW 22 rows, MANA 20,
+DEATH 27 (eighteen blocked), USES 2.

@@ -908,9 +908,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Destroy target nonland permanent if it's a creature or if {G}{W} was
         # spent to cast this spell."
         ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),
-        # "When this creature enters, if it was kicked, create a token that's a
-        # copy of target creature you control.": the legend rule's link
-        ("L15", "Elvish Hydromancer", "CopyTokenOf", "conditional", False, True),
         # "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise,
         # it gets -2/-2.": a condition on what the enchanted creature is
         ("L32b", "Gift of Fangs", "AddToughness", "conditional", False, True),
@@ -1480,6 +1477,14 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # "• Khans — At the beginning of each of your main phases, add {G}{G}."
         ("MANA", "L12", "Frontier Siege", "Mana", {}, "conditional", False),
         ("MANA", "L12", "Frontier Siege", "Mana", {}, "own_condition", False),
+        # C9, the legend rule's link reads the copy's terms (the ruling "one
+        # value for every condition"; CR 704.5j: "If two or more legendary
+        # permanents with the same name are controlled by the same player,
+        # that player chooses one of them, and the rest are put into their
+        # owners' graveyards."). "When this creature enters, if it was kicked,
+        # create a token that's a copy of target creature you control.": the
+        # copy waits on the kicker, and so does the legend rule's link
+        ("DEATH", "L15", "Elvish Hydromancer", "CopyTokenOf", {}, "conditional", True),
         # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
         # you've completed a dungeon.": the -5/-5 is under the dungeon, the
         # -2/-2 under nothing
