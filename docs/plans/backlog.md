@@ -606,9 +606,7 @@ phase-rs issue.
   `~/mtg/tuner-work/cause-graph/drafts/review-table-b2.md`: merge; card text and rulings
   from the lookups). (a) Fixed: Oath of Lieges's land is each player's on their own upkeep
   (ADR-0070's amendment "who receives the land, the token or the mana"; its number does not
-  move). (b) Three texts still say `either_player` for
-  the Oaths' decider, which the record now gives as `each_player`: DRAW L25b's and MANA
-  L25's `blocked_by` in `links/legacy.py`, and the `Who` comment in `links/terms.py`. (c)
+  move). (c)
   The Oaths' targeting requirement is read as a condition by the mana links (row L7f, CR
   603.3d: with no legal choice the ability "is simply removed from the stack") and by no
   card-draw link: Oath of Ghouls at the condition value would read 0.4141 / 0.4248 / 0.4448
@@ -639,8 +637,62 @@ phase-rs issue.
   CR 113.8: a triggered ability's controller is "the player who controlled the ability's
   source when it triggered") read the holder by its target filter (`either` / `theirs`), so
   count nothing. A gift of a land or Treasure for each opponent (Rootweaver Druid, Tempting
-  Contract) counts one. Phase writes Rootweaver Druid's "the rest onto the battlefield tapped
-  under their control" with `enters_under: You` on a tracked set no read takes as a land.
+  Contract) counts one (its own entry below). Phase writes Rootweaver Druid's "the rest onto
+  the battlefield tapped under their control" with `enters_under: You` on a tracked set no read
+  takes as a land.
+- **What the review of the mana links' read of who receives left** (2026-12-04,
+  `~/mtg/tuner-work/cause-graph/drafts/review-mana-who-receives.md`: merge after text fixes,
+  made; outputs in `impact/review-mana-who-receives/out/`; card text from `scryfall-lookup`,
+  rulings from `rulings-lookup`).
+  (a) A PER-OPPONENT AMOUNT COUNTS ONE OPPONENT in the mana number on a multiplayer board. A
+  read gap: fix it against the board's opponents, each opponent's choice at the board's one
+  condition value. Rootweaver Druid: "When this creature enters, each opponent may search
+  their library for up to three basic land cards. They each put one of those cards onto the
+  battlefield tapped under your control and the rest onto the battlefield tapped under their
+  control." Its ruling (2020-11-10): "Each opponent who searches their library may find
+  between zero and three basic land cards. If they find only one, they put it onto the
+  battlefield tapped under your control." The link's amount is 1 (`mana._given_land`), so on
+  Commander (three opponents) it reads 3.3997 where one land per opponent reads 3 × 3.3997 =
+  10.1991 (`hand-values.txt`); limited and Brawl (one opponent) are right. Tempting Contract:
+  "At the beginning of your upkeep, each opponent may create a Treasure token. For each
+  opponent who does, you create a Treasure token." It reads 1.1012 / 1.4633 / 1.8014 today,
+  older than this slice, with the same undercount on Commander.
+  (b) A land search by the controller of an object the ability names gets no link unless the
+  same unit also holds a search of your own library (Demolition Field).
+  `mana._search_link` takes only searches of your own library (`reads.unit_land_search`), and
+  `mana._others_search_link` skips a search with no wrapper (`None` is among `YOUR_ACTORS`),
+  so such a search falls between the two. 21 cards have one that puts a land onto the
+  battlefield and no land link, before the slice and after it, so no number of theirs moved
+  (`rowreach-head.txt`): Assassin's Trophy, Avengers Disassembled, Boseiju, Who Endures,
+  Cleansing Wildfire, Dire-Strain Rampage, Erode, From the Ashes, Geomancer's Gambit, Ghost
+  Quarter, Krenko's Buzzcrusher, Magmatic Hellkite, Murasa, Path to Exile, Price of Freedom,
+  Sandworm, Settle the Wreckage, Sundering Eruption, Volatile Fault, Wave of Vitriol, White
+  Orchid Phantom, Winds of Abandon. Some give you a land by their text: From the Ashes
+  ("Destroy all nonbasic lands. For each land destroyed this way, its controller may search
+  their library for a basic land card and put it onto the battlefield."), Wave of Vitriol
+  ("Each player sacrifices all artifacts, enchantments, and nonbasic lands they control. For
+  each land sacrificed this way, its controller may search their library for a basic land
+  card and put it onto the battlefield tapped."), Krenko's Buzzcrusher ("for each player,
+  destroy up to one nonbasic land that player controls. For each land destroyed this way, its
+  controller may search their library for a basic land card, put it onto the battlefield
+  tapped, then shuffle"), each player's, yours included; Settle the Wreckage ("Exile all
+  attacking creatures target player controls. That player may search their library for that
+  many basic land cards, put those cards onto the battlefield tapped, then shuffle."), a
+  target player; Ghost Quarter ("Destroy target land. Its controller may search their library
+  for a basic land card, put it onto the battlefield, then shuffle.") and Path to Exile
+  ("Exile target creature. Its controller may search their library for a basic land card, put
+  that card onto the battlefield tapped, then shuffle."), the target's controller, the text
+  naming no controller for the target. Links for them would move the numbers of the "each
+  player" and target-player cards.
+  (c) Two fragilities in `links/mana.py`, right on the bulk today. `_search_link` takes count,
+  colours and tapped from your own search (`unit_land_search`) but `whose` and the link's node
+  from the unit's first `SearchLibrary`, which can be another player's: on Demolition Field
+  the two searches agree (one basic, untapped), so a future card whose two searches differ
+  would get wrong facts on its first link. `_given_land` takes the first `ChangeZone` from
+  the library with `enters_under: You`, and it works only by the order of a phase misparse:
+  both of Rootweaver Druid's puts carry `enters_under: You`, "the rest onto the battlefield
+  tapped under their control" included. Nothing corrects that misparse, so it has no ledger
+  row and no canary.
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now
@@ -662,10 +714,8 @@ phase-rs issue.
   battlefield" link its text does not support (0.788 on Commander), and its piles are cards
   from graveyards, not creatures on the battlefield; Tahngarth's Rage and Homarid have
   Outfitted Jouster's record gap (both readings call their -X/-X unconditional). Left by B2
-  (ADR-0070's amendment "who gains: the trigger's player and the defending player"): L25b's
-  `blocked_by` in `links/legacy.py` still says Oath of Scholars's decider is
-  `either_player` and its link the controller's own draw (the record now reads
-  `each_player`, the link `each`); Shakedown Heavy ("defending player may have you draw a
+  (ADR-0070's amendment "who gains: the trigger's player and the defending player"):
+  Shakedown Heavy ("defending player may have you draw a
   card") stays read as your own draw, its decider for B1 / C3. The mana triggers on "that
   player" (Mana Flare: "that player adds one mana of any type that land produced") read as
   the shared read does, but for (d) and a delayed trigger ("Until end of turn, whenever a

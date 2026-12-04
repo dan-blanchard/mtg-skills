@@ -4865,9 +4865,12 @@ cards left.
 **Cause 1: a search, a reveal and a put read their player with their own code.** A land search
 was `yours` whatever its searcher (`mana._search_link`), another player's search read its
 wrapper's actor itself (`_others_search_link`), a unit kept one search link whatever its
-searches were, and a revealed land was `either` unless you revealed it. Now a search is its
-searcher's, the shared read of its `target_player` under its wrapper (`mana._searcher_whose`,
-`mana._player_whose`; the controller of an object the ability names by that object's side); a
+searches were, and a revealed land was `either` unless you revealed it. Now a search that has
+a link is its searcher's, the shared read of its `target_player` under its wrapper
+(`mana._searcher_whose`, `mana._player_whose`; the controller of an object the ability names by
+that object's side). A search by the controller of an object the ability names has a link only
+where the same unit also holds a search of your own library (Demolition Field); with no such
+search it has no link, before this slice and after it (see "Left"). A
 search by another player than the unit's first is a link of its own, one player's alternative
 searches (a kicker's "instead") staying one link; a found land the searcher puts "under your
 control" (phase's `enters_under: You`) is a link of yours taken out of the search
@@ -4892,7 +4895,9 @@ battlefield." The texts and rulings (`scryfall-lookup`, `rulings-lookup`):
   to three basic land cards. They each put one of those cards onto the battlefield tapped under
   your control and the rest onto the battlefield tapped under their control." Ruling
   2020-11-10: "If they find only one, they put it onto the battlefield tapped under your
-  control." Now one land yours and up to two theirs; phase writes the put of "the rest" with
+  control." Each opponent who searches puts one land under your control. The link now reads
+  one land yours and up to two theirs, so it counts one opponent (see the movers); phase writes
+  the put of "the rest" with
   `enters_under: You` too, onto a tracked set no land read reads, so it moves nothing.
 - Sméagol, Helpful Guide: "Whenever the Ring tempts you, target opponent reveals cards from the
   top of their library until they reveal a land card. Put that card onto the battlefield tapped
@@ -4905,7 +4910,11 @@ battlefield." The texts and rulings (`scryfall-lookup`, `rulings-lookup`):
 
 **Movers** (limited / Brawl / Commander, `mana_made`): Rootweaver Druid 0 to 2.3711 / 2.8121 /
 3.3997 (one tapped land as each copy arrives, at the condition value 0.70: `legacy.MANA` L7b
-reads the opponents' option as a condition, unchanged here), Sméagol, Helpful Guide 0 to
+reads the opponents' option as a condition, unchanged here; on limited and Brawl, one opponent,
+one land is the text's; on Commander, three opponents, 3.3997 is a stated reading that counts
+one opponent, not the text's, which gives one land for each opponent who searches: 3 × 3.3997 =
+10.1991 with each opponent's choice at the board's one condition value, not built), Sméagol,
+Helpful Guide 0 to
 3.3873 / 4.0173 / 4.8567 (one tapped land, counted once: its event has no rate the board
 reads). Rootweaver Druid enters the mana family's label (`labels.makes_mana`), by its text.
 
@@ -4959,7 +4968,40 @@ creature you gain control of (Grilka, Widowed Warrior; Furnace Reins) and a mana
 token or permanent the card makes yours (Glimpse the Impossible's Eldrazi Spawn, Vraska, the
 Silencer's Treasure) read the holder by its target filter, not its controller after the
 effect: the holder read's, outside this slice. The number of a land or Treasure an opponent
-gives you for each opponent (Rootweaver Druid, Tempting Contract) counts one opponent.
+gives you for each opponent (Rootweaver Druid, Tempting Contract) counts one opponent: on
+Commander it is a stated reading, not the text's (the movers).
+
+A land search by the controller of an object the ability names has a link only on Demolition
+Field. `mana._search_link` takes only searches of your own library, and
+`mana._others_search_link` skips a search with no wrapper, so such a search with no wrapper
+falls between the two (Demolition Field's is read only because its unit also holds "You may
+search"). 21 cards have such a search that puts
+a land onto the battlefield and no land link, before this slice and after it, so no number of
+theirs moved (`impact/review-mana-who-receives/out/rowreach-head.txt`): Assassin's Trophy,
+Avengers Disassembled, Boseiju, Who Endures, Cleansing Wildfire, Dire-Strain Rampage, Erode,
+From the Ashes, Geomancer's Gambit, Ghost Quarter, Krenko's Buzzcrusher, Magmatic Hellkite,
+Murasa, Path to Exile, Price of Freedom, Sandworm, Settle the Wreckage, Sundering Eruption,
+Volatile Fault, Wave of Vitriol, White Orchid Phantom, Winds of Abandon. Some give you a land by
+their text (`scryfall-lookup`):
+
+- From the Ashes: "Destroy all nonbasic lands. For each land destroyed this way, its controller
+  may search their library for a basic land card and put it onto the battlefield." Every
+  player's nonbasic lands, yours included.
+- Wave of Vitriol: "Each player sacrifices all artifacts, enchantments, and nonbasic lands they
+  control. For each land sacrificed this way, its controller may search their library for a
+  basic land card and put it onto the battlefield tapped." Each player's, yours included.
+- Krenko's Buzzcrusher: "When this creature enters, for each player, destroy up to one nonbasic
+  land that player controls. For each land destroyed this way, its controller may search their
+  library for a basic land card, put it onto the battlefield tapped, then shuffle." Each
+  player's, yours included.
+- Settle the Wreckage: "Exile all attacking creatures target player controls. That player may
+  search their library for that many basic land cards, put those cards onto the battlefield
+  tapped, then shuffle." A target player.
+- Ghost Quarter ("{T}, Sacrifice this land: Destroy target land. Its controller may search their
+  library for a basic land card, put it onto the battlefield, then shuffle.") and Path to Exile
+  ("Exile target creature. Its controller may search their library for a basic land card, put
+  that card onto the battlefield tapped, then shuffle."): the target's controller, and the text
+  names no controller for the target.
 
 
 ## Consequences

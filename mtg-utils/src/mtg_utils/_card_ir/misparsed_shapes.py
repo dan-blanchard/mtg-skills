@@ -2226,8 +2226,9 @@ def _opponent_option_tokens(rec: dict) -> list[dict]:
     in an ability or trigger whose description the clause grammar reads as an
     opponent's option to have you create it
     (:func:`~mtg_utils._card_ir.clause_grammar.opponent_has_you_create`): 1
-    card at v0.133.0. The structure alone over-matches: 11 cards carry a
-    ``Token`` owned by ``Controller`` under ``player_scope: Opponent`` ("each
+    card at v0.133.0. The structure alone over-matches: 11 bodies on 10 cards
+    (Tribute to Horobi has two chapters) carry a ``Token`` owned by
+    ``Controller`` under ``player_scope: Opponent`` ("each
     opponent creates" — Akroan Horse; "each opponent may create" — Tempting
     Contract, Tempt with Vengeance), all the opponents' tokens but this one
     (``impact/mana-who-receives/out/scan-shapes-074c60d5.txt``)."""

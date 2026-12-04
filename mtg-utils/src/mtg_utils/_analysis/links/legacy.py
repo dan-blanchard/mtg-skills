@@ -836,9 +836,10 @@ DRAW: tuple[Departure, ...] = (
         blocked_by="the record's decider of a 'may' that may be the controller's"
         " (each_player: 'Each player may discard their hand and draw five"
         " cards' — Snort; 'Each player may exile their hand and draw …' —"
-        " Wheel of Potential; either_player on Oath of Scholars) is never"
-        " resolved against the link's own player: the link is the"
-        " controller's own draw (whose 'yours'), so with L25b deleted the"
+        " Wheel of Potential; each_player on Oath of Scholars) is never"
+        " resolved against the link's own player: the link names the"
+        " controller's own draw (whose 'yours', or 'each' on Oath of"
+        " Scholars), so with L25b deleted the"
         " views give opponent_decides True and optional False for the"
         " controller's own discard-and-draw",
     ),
@@ -1517,7 +1518,7 @@ MANA: tuple[Departure, ...] = (
         " resolved against the link's own player, as card draw's L25b:"
         " Kynaios and Tiro of Meletis's 'Each player may put a land card from"
         " their hand onto the battlefield' (each_player), Oath of Lieges's"
-        " 'The first player may search' (either_player) and Natural Balance's"
+        " 'The first player may search' (each_player) and Natural Balance's"
         " 'Each player who controls four or fewer lands may search'"
         " (each_player, on the controller's own search) would be another"
         " player's decision for the player who decides it",

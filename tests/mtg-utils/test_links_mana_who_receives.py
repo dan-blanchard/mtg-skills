@@ -4,7 +4,8 @@ links read the player an instruction acts for through the shared read
 (ADR-0056) through the public entry (``mana_made``) on the real boards, each
 worked by hand from its oracle text and the board's inputs within a
 two-sided range, and beside them three that must not move. The literal hand
-values are limited / Brawl / Commander."""
+values are limited / Brawl / Commander. One is stated, not the text's:
+Rootweaver Druid's on Commander counts one opponent (its test says why)."""
 
 from __future__ import annotations
 
@@ -64,13 +65,20 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
     They each put one of those cards onto the battlefield tapped under your
     control and the rest onto the battlefield tapped under their control."
     Its ruling: "If they find only one, they put it onto the battlefield
-    tapped under your control." One land is yours (phase's move from the
-    library ``enters_under: You``), the rest theirs: up to two. The
+    tapped under your control." Each opponent who searches puts one land
+    under your control. The link reads one land yours (phase's move from the
+    library ``enters_under: You``, amount 1), the rest theirs: up to two. The
     opponents' option reads as a condition (``legacy.MANA`` L7b, unchanged),
     so one tapped land on the creature's arrival at the condition value
     0.70: 0.70 x the board's land turns from the turn after each copy
     arrives, 3.3873 on limited, 4.0173 on Brawl, 4.8567 on Commander:
-    2.3711, 2.8121 and 3.3997. It read 0 (the whole search the opponents')."""
+    2.3711, 2.8121 and 3.3997. It read 0 (the whole search the opponents').
+    On limited and Brawl (one opponent) one land is the text's. On Commander
+    (three opponents) 3.3997 is a stated reading that counts one opponent,
+    not the text's: the text gives one land for each opponent who searches,
+    3 x 3.3997 = 10.1991 with each opponent's choice at the board's one
+    condition value. That per-opponent reading is not built (the backlog's
+    "a per-opponent amount counts one opponent")."""
     card = test_card("Rootweaver Druid")
     assert sorted(_whose("Rootweaver Druid")) == [
         ("land", "theirs", False, 2),

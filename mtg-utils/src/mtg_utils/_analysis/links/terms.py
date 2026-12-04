@@ -64,8 +64,9 @@ from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 #: player who chooses to ("any player may"); the controller of an object the
 #: ability names; a player the controller picks (a target player, who may be
 #: the controller); a player the shared read names no side for (either
-#: player: "that player" of a trigger on each player's upkeep the read cannot
-#: resolve — Oath of Lieges).
+#: player: the read's ``"any"``, such as the tags of
+#: :data:`UNSIDED_PLAYERS`), or an option more than one of these players
+#: decides.
 Who = Literal[
     "you",
     "another",
