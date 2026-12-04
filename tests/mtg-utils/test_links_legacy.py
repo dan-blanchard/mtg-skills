@@ -427,14 +427,15 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Eight mana rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: a gap in the record (L7, L7b, L10,
-    L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or a
-    fact kept outside the record that reads the same text (L7c's
+    """Nine mana rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
+    L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or
+    a fact kept outside the record that reads the same text (L7c's
     ``delay``, L21's ``lasts``)."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L5",
         "L7",
+        "L7f",
         "L7b",
         "L7c",
         "L10",
@@ -521,9 +522,23 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as this card is in your graveyard, lands you control have
         # '{T}: Add {G} or {W}.'"
         ("L56", "Riftstone Portal", "Mana", "conditional", True, False),
+        # "you may pay {3} and sacrifice it. If you do, choose a land you
+        # control. Then search your library …": the "if you do" read past
+        # "Then"
+        ("L7", "Canoptek Wraith", "SearchLibrary", "conditional", True, False),
+        # "You may cast it. If you don't, create a Treasure token.": the "if
+        # you don't" after a free option read as a condition
+        ("L7d", "Vaan, Street Thief", "Treasure", "conditional", True, False),
         # "If this spell was cast from your hand, add ten mana of any one
         # color.": a condition the counted cast always meets
-        ("L7", "Apex of Power", "Mana", "conditional", True, False),
+        ("L7e", "Apex of Power", "Mana", "conditional", True, False),
+        # "that player chooses target player who controls more lands than
+        # they do and is their opponent. The first player may search …"
+        ("L7f", "Oath of Lieges", "SearchLibrary", "conditional", True, False),
+        # "Put that card onto the battlefield … Clash with an opponent. If
+        # you win, return Recross the Paths to its owner's hand.": the
+        # clash's "if" read on the land put before it
+        ("L7g", "Recross the Paths", "RevealUntil", "conditional", True, False),
         # "each opponent may create a Treasure token. For each opponent who
         # does, you create a Treasure token."
         ("L7b", "Tempting Contract", "Treasure", "opponent_pays", True, False),

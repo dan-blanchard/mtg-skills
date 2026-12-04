@@ -3639,7 +3639,7 @@ carries the unit's chain walk (`mana._chain_gate` and the wrappers it reads,
 raises, as a card-draw link does: none on the whole pool, and nothing outside
 `_analysis/links/` builds mana links yet.
 
-**The table** (`legacy.MANA`, 24 rows, the `Departure` shape of `legacy.DRAW`; a row may now
+**The table** (`legacy.MANA`, 28 rows, the `Departure` shape of `legacy.DRAW`; a row may now
 set one value per fact or a value it computes from the read). Flags are the census's where it
 filed the shape for mana, its card-draw flag where mana departs the same way (L10, L45), the
 design's L5 for a flip, and new numbers where the census compared no such fact (it never
@@ -3661,7 +3661,11 @@ compared mana's `optional`):
 | L44 | opponent_pays | an "unless" another player pays on the spell's first clause | 1 | |
 | L19 | conditional | a gift's delivery, by its verb | 2 | no "if its gift cost was paid" at the delivery (card draw's L19) |
 | L56 | conditional, own | a grant with a condition of its own: conditional, never own | 5 | |
-| L7 | conditional | a condition on the unit's clause chain at or above its first mana instruction (`_chain_gate` "other"), but a gift's | 7 | Canoptek Wraith's "Then" (two readings), Vile Redeemer's tokens' ability, Oath of Lieges's target |
+| L7 | conditional | an "if you do" on the controller's option on the chain (`_chain_gate` "other"), the link's own record waiting on nothing | 2 | the record does not carry it past "Then" (Canoptek Wraith, two readings) or to the tokens' ability (Vile Redeemer) |
+| L7d | conditional | an "if you don't" on the chain after the controller's own free option (Vaan, Street Thief; Kellan, the Kid), which the record reads as none | 2 | |
+| L7e | conditional | a condition the counted cast always meets (Apex of Power's "If this spell was cast from your hand") | 1 | |
+| L7f | conditional | a target chosen by how many lands a player controls: a target only some games hold | 1 | no condition for it in the record; with no legal target the trigger is removed (CR 603.3d), so the search would be certain (Oath of Lieges) |
+| L7g | conditional | a condition on a clause after the link's own instruction (Recross the Paths's clash, after its land is put) | 1 | |
 | L7b | conditional, own, opponent_pays | another player's option on the chain (`_chain_gate` "opponent") | 5 | no decider for an amount others' choices count (Tempting Contract) |
 | L4 | conditional | a reflexive "when you do" after an instruction that is no choice holds | 6 | |
 | L7c | conditional, own | a counter threshold the card's own step trigger counts to: a delay | 1 | `delay`, outside the record, reads the same condition (Replicating Ring) |

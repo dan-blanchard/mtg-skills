@@ -44,16 +44,21 @@ Slice 3: mana. The mana links (``links.mana``) read ``conditional``,
 (:func:`terms.decided`) and the resolving part of ``sacrifices`` off the same
 literal views at the key of the instruction each is built from (a keyword's
 own link, firebending's, at its keyword's record); :func:`mana_facts` applies
-:data:`MANA` (24 rows) as :func:`draw_facts` applies :data:`DRAW`, its rows
+:data:`MANA` (28 rows) as :func:`draw_facts` applies :data:`DRAW`, its rows
 read on a :class:`ManaRead`. A flag is the census's where it filed the shape
 for mana (L4, L7 to L7c, L12, L19, L21, L25, L27, L29, L31, L39, L42, L44,
-L48), the census's card-draw flag where mana departs the same way (L10,
-L45), the design's L5 for a flip read as a condition, and a new number where
-the census compared no such fact (``optional``: L55, L57 to L59; a grant's
-own condition: L56). Each row's ``cards`` and the table's exhaustiveness are
-measured by ``impact/terms-3/shadow.py``: with :data:`MANA` empty, 170 field
-differences from the table's on 126 Commander-legal cards' 3,668 mana links,
-every one named by exactly one row; its pair scan, ``impact/terms-3/pairscan.py``.
+L48), with a letter added where one census flag is several shapes (L7d to
+L7g: the census's L7, the chain walk's "other" verdict, is five shapes, one
+row each; on the 53 other cards the walk reads "other" the record already
+reads the link conditional, so no row stands for them), the census's
+card-draw flag where mana departs the same way (L10, L45), the design's L5
+for a flip read as a condition, and a new number where the census compared
+no such fact (``optional``: L55, L57 to L59; a grant's own condition: L56).
+Each row's ``cards`` and the table's exhaustiveness are measured by
+``impact/terms-3/shadow.py`` (run again on the split rows,
+``impact/terms-3-fix1/``): with :data:`MANA` empty, 170 field differences
+from the table's on 126 Commander-legal cards' 3,668 mana links, every one
+named by exactly one row; its pair scan, ``impact/terms-3/pairscan.py``.
 No row of one table turns a link of the other family (each family reads its
 own table). Outside :data:`MANA`, by design (counts on the Commander-legal
 pool, ``impact/terms-3/outside.py``): an activation cost's creatures in
@@ -73,8 +78,9 @@ open or not parsed; ``counts`` on 40), what the mana pays for
 it starts and stops (``delay`` 1, ``temporary`` 4), what a use asks
 (``mana_in`` on 575, ``spends`` on 87) and the count-once words of its cost,
 delivery and amount (``deaths.ability_blockers``, ``deaths.delivery_blockers``,
-``mana._link_words``). The chain walk whose answers L4 and L7 to L7c read
-(``mana._chain_gate``) stays in ``mana``: ``delay`` reads it.
+``mana._link_words``). The chain walk whose verdict L4, L7 to L7g, L7b and
+L7c read (``mana._chain_gate``, ``ManaRead.gate``) stays in ``mana``:
+``delay`` reads it.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record" and "slice 3:
@@ -1142,17 +1148,105 @@ def _given_count(d: ManaRead) -> int:
     return (op.count or 1) if op is not None else 1
 
 
-#: What blocks deleting L7 (gate "other").
-_CHAIN_GAPS = (
-    "the record does not carry a condition the clause chain holds to every"
-    " link it gates: Canoptek Wraith's 'If you do, choose a land you control."
-    " Then search …' reaches no instruction past 'Then' (two readings of the"
-    " text: the search is in the 'if you do' or not); Vile Redeemer's 'If you"
-    ' do, create … tokens. Those tokens have "Sacrifice this token: Add'
-    " {C}.\"' does not reach the tokens' ability; Oath of Lieges's 'target"
-    " player who controls more lands than they do' is no condition (CR 603.3d:"
-    " with no legal choice the ability is removed from the stack)"
-)
+def _chain_other(d: ManaRead) -> bool:
+    """The mana family's chain walk read a condition on the unit's clause
+    chain that gates every link the unit delivers (``mana._chain_gate``
+    ``other``), on a link its unit delivers and not a gift's delivery (L19's).
+    The rows L7 to L7g each name one shape of it."""
+    return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
+
+
+def _chain_conditions(d: ManaRead) -> list[tuple[int, object, object]]:
+    """The conditions on the unit's clause chain (``ManaRead.chain``) the
+    chain walk counts, each with its wrapper's place in the chain and the
+    wrapper before it: a clause given up as a repeating trigger resolves
+    (``reads.paid_on_resolution``) is no condition to the walk."""
+    paid = counted_read(d.site.tree)["paid_clauses"]
+    out: list[tuple[int, object, object]] = []
+    previous: object = None
+    for place, wrapper in enumerate(d.chain):
+        cond = getattr(wrapper, "condition", None)
+        if isinstance(cond, TypedMirrorNode) and id(wrapper) not in paid:
+            out.append((place, cond, previous))
+        previous = wrapper
+    return out
+
+
+def _yours_to_decide(previous: object) -> bool:
+    """The option a wrapper's "if you do / don't" waits on is no payment of
+    another player's (``mana._condition_kind``'s payer test)."""
+    effect = getattr(previous, "effect", None)
+    return tag_of(getattr(effect, "payer", None)) in (None, "Controller")
+
+
+def _unheld_if_you_do(d: ManaRead) -> bool:
+    """L7: an "if you do" on an option of the controller's on the chain,
+    where the link's own record waits on nothing (no ``After``)."""
+    return (
+        _chain_other(d)
+        and d.site.record.after is None
+        and any(
+            tag_of(cond) == "EffectOutcome" and _yours_to_decide(previous)
+            for _place, cond, previous in _chain_conditions(d)
+        )
+    )
+
+
+def _free_decline(d: ManaRead) -> bool:
+    """L7d: an "if you don't" on the chain after an option of the
+    controller's, which the link's record says waits on a free option of
+    theirs (``reads.free_decline``)."""
+    a = d.site.record.after
+    return (
+        _chain_other(d)
+        and a is not None
+        and a.relation == "did_not"
+        and a.waits_on == "free_option"
+        and a.decider == "you"
+        and any(
+            tag_of(cond) == "Not"
+            and tag_of(getattr(cond, "condition", None)) == "EffectOutcome"
+            and _yours_to_decide(previous)
+            for _place, cond, previous in _chain_conditions(d)
+        )
+    )
+
+
+def _cast_always_meets(d: ManaRead) -> bool:
+    """L7e: a condition the record settles as always met by the counted
+    cast (``Condition.settled`` ``always``)."""
+    return _chain_other(d) and any(
+        c.settled == "always" for c in d.site.record.conditions
+    )
+
+
+def _lands_count_target(d: ManaRead) -> bool:
+    """L7f: a target on the chain chosen by how many lands a player controls
+    (a ``TargetOnly`` counting with ``ControlsCount``)."""
+    return _chain_other(d) and any(
+        tag_of(getattr(w, "effect", None)) == "TargetOnly"
+        and any(
+            tag_of(n) == "ControlsCount"
+            for n in iter_typed_nodes(getattr(w, "effect", None))
+        )
+        for w in d.chain
+    )
+
+
+def _condition_after_link(d: ManaRead) -> bool:
+    """L7g: a condition on a clause after the link's own instruction (the walk
+    reads the chain to the first instruction of the mana family's verbs, and
+    the link's is none of them)."""
+    own = next(
+        (i for i, w in enumerate(d.chain) if getattr(w, "effect", None) is d.node),
+        None,
+    )
+    return (
+        _chain_other(d)
+        and own is not None
+        and any(place > own for place, _cond, _previous in _chain_conditions(d))
+    )
+
 
 #: Every departure of the mana family's reading from the record: the
 #: rewrites of what it read (each on the facts it names), then the values it
@@ -1327,15 +1421,70 @@ MANA: tuple[Departure, ...] = (
     Departure(
         "L7",
         ("conditional",),
-        "a condition on the unit's clause chain at or above its first mana"
-        " instruction gates every link the unit delivers (mana._chain_gate"
-        " 'other': across a sentence, an 'if you don't' after a free option, a"
-        " condition the counted cast always meets, a target only some games"
-        " hold); a gift's delivery is L19's",
-        7,
-        lambda d: d.own and d.gate == "other" and d.link.verb != "GiftDelivery",
+        "an 'if you do' on an option of the controller's, on the unit's clause"
+        " chain, gates every link the unit delivers, where the link's own"
+        " record waits on nothing (mana._chain_gate 'other')",
+        2,
+        _unheld_if_you_do,
         sets=True,
-        blocked_by=_CHAIN_GAPS,
+        blocked_by="the record does not carry the 'if you do' to every link it"
+        " gates: Canoptek Wraith's 'If you do, choose a land you control. Then"
+        " search your library …' reaches no instruction past 'Then' (two"
+        " readings of the text: the search is in the 'if you do' or not); Vile"
+        " Redeemer's 'If you do, create … tokens … Those tokens have"
+        " \"Sacrifice this token: Add {C}.\"' does not reach the tokens'"
+        " ability, so their mana would be certain",
+    ),
+    Departure(
+        "L7d",
+        ("conditional",),
+        "an 'if you don't' after the controller's own free option, on the"
+        " unit's clause chain ('You may cast it. If you don't, create a"
+        " Treasure token.' — Vaan, Street Thief), is a condition of every link"
+        " the unit delivers (mana._chain_gate 'other'); the record reads it as"
+        " none (reads.free_decline)",
+        2,
+        _free_decline,
+        sets=True,
+    ),
+    Departure(
+        "L7e",
+        ("conditional",),
+        "a condition the counted cast always meets ('If this spell was cast"
+        " from your hand, add ten mana of any one color.' — Apex of Power) is a"
+        " condition of every link the unit delivers (mana._chain_gate 'other');"
+        " the record settles it as met",
+        1,
+        _cast_always_meets,
+        sets=True,
+    ),
+    Departure(
+        "L7f",
+        ("conditional",),
+        "a target chosen by how many lands a player controls, on the unit's"
+        " clause chain ('target player who controls more lands than they do'"
+        " — Oath of Lieges), is a condition of every link the unit delivers"
+        " (mana._chain_gate 'other'): a target only some games hold",
+        1,
+        _lands_count_target,
+        sets=True,
+        blocked_by="the record holds no condition for a target only some games"
+        " hold: CR 603.3d, 'If a choice is required when the triggered ability"
+        " goes on the stack but no legal choices can be made for it, … the"
+        " ability is simply removed from the stack', so with L7f deleted Oath"
+        " of Lieges's search would be certain",
+    ),
+    Departure(
+        "L7g",
+        ("conditional",),
+        "a condition on a clause after the link's own instruction gates the"
+        " link (mana._chain_gate 'other': the walk reads the chain to the"
+        " first instruction of the mana family's verbs, and a reveal-until is"
+        " none: Recross the Paths's 'Clash with an opponent. If you win, return"
+        " Recross the Paths to its owner's hand.' after its land is put)",
+        1,
+        _condition_after_link,
+        sets=True,
     ),
     Departure(
         "L7b",
