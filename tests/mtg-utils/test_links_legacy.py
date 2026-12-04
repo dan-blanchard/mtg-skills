@@ -774,9 +774,10 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Fifteen removal rows cannot be deleted without a wrong answer by the
+    """Sixteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact; L13: one condition for every permanent it names), in the
+    outcome fact; L13: one condition for every permanent it names; L17c: no
+    narrowing for the kinds of permanent a sacrifice names), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
     who may be the controller, never resolved), or a fact kept outside the
@@ -796,6 +797,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L16d",
         "L17",
         "L17b",
+        "L17c",
         "L25c",
         "L28",
         "L28b",
@@ -815,6 +817,24 @@ def test_the_removal_rows_a_gap_blocks():
     (sweep,) = [k for k in _leave_links("Boompile", rest) if k.verb == "DestroyAll"]
     assert not sweep.conditional
     assert "Boompile" in next(d for d in legacy.DEATH if d.flag == "L5").blocked_by
+    # L17c's gap (the table step's C2): "At the beginning of your upkeep, you
+    # may sacrifice an artifact, enchantment, or token. If you don't, tap this
+    # creature." With L17c deleted the sacrifice is certain (the controller's
+    # own "you may", no condition), but the link names no narrowing for the
+    # three kinds it may take, so the removal number on your side would take a
+    # creature of yours at every upkeep, the card itself (a nontoken Horror)
+    # counted among them
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L17c")
+    (sacrifice,) = [
+        k
+        for k in _leave_links("Devouring Sugarmaw // Have for Dinner", rest)
+        if k.verb == "Sacrifice"
+    ]
+    assert sacrifice.certain
+    assert sacrifice.creature
+    assert sacrifice.narrowed == ()
+    assert {"Artifact", "Enchantment"} <= set(sacrifice.types)
+    assert "Devouring Sugarmaw" in blocked["L17c"]
 
 
 def test_an_empty_removal_table_reads_the_record_alone():

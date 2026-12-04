@@ -207,9 +207,13 @@ Phase C deletes the rows the owner has ruled on, each moving per-card numbers,
 from the smallest effect up; its part one: C1, a condition gates what its
 sentence says (the amendment "a condition is read where the text puts it"),
 deleted MANA L7g (Recross the Paths's land, no longer under the clash's "if
-you win", which gates the return alone). The tables now: :data:`DRAW` 23 rows
-(eight blocked), :data:`MANA` 23, :data:`DEATH` 27 (fifteen blocked),
-:data:`USES` 2.
+you win", which gates the return alone); C2, the controller's own "you may" is
+no condition (the ruling "one value for every condition"), deleted nothing:
+DEATH L17c's one mover, Devouring Sugarmaw, would read a creature of yours
+sacrificed at every upkeep, which its text does not support, so the row stays,
+blocked by the link's missing narrowing (its ``blocked_by``). The tables now:
+:data:`DRAW` 23 rows (eight blocked), :data:`MANA` 23, :data:`DEATH` 27
+(sixteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2417,6 +2421,18 @@ DEATH: tuple[Departure, ...] = (
         2,
         _your_own_punisher,
         sets=True,
+        blocked_by="the removal number reads what the sacrifice takes off the"
+        " link, not the record: with L17c deleted, Devouring Sugarmaw's 'At the"
+        " beginning of your upkeep, you may sacrifice an artifact, enchantment,"
+        " or token. If you don't, tap this creature.' would count one creature"
+        " of yours sacrificed at every upkeep it is out (0.425 to 1.695 on"
+        " Commander, your side), because the link holds no narrowing for 'an"
+        " artifact, enchantment, or token' (narrowed is empty) and"
+        " impact.per_use counts the card itself among the creatures of yours a"
+        " use can take (its out), though a nontoken Horror is none of the three:"
+        " a creature is found at every upkeep, where by the text one leaves only"
+        " when the controller picks an artifact or enchantment creature or a"
+        " creature token",
     ),
 )
 

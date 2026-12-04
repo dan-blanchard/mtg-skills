@@ -36,3 +36,37 @@ on the turn the sorcery is cast, worth one mana each later turn it stays; on Com
 nothing the tuner reads moved: no removal number, row answer, lane or label (the need pages
 were not dumped for this slice, which touches only the mana links). The tables hold DRAW 23
 rows, MANA 23, DEATH 27, USES 2.
+
+### C2: the controller's own "you may" is no condition (no row deleted: DEATH L17c stays, blocked)
+
+**The ruling** ("one value for every condition", 2026-12-02): "A choice the controller makes
+("you may") is NOT a condition: an optional effect reads as unconditional." L17c read the
+controller's own punisher option ("you may sacrifice ... If you don't, ...") as another
+player's decision (the link not `certain`, so the removal number took the condition value and
+held the repeating trigger to one use, "an opponent's choice"); the record reads the
+controller's "you may", no other player's decision.
+
+**Why the row stays.** Deleted, it moves one number, Devouring Sugarmaw's ("At the beginning of
+your upkeep, you may sacrifice an artifact, enchantment, or token. If you don't, tap this
+creature."; a nontoken Creature — Horror whose adventure, Have for Dinner, makes a Human token
+and a Food), the removal number on your side, 0.320 / 0.434 / 0.425 to 1.173 / 1.882 / 1.695 on
+the limited, Brawl and Commander boards (the plan's 0.425 to 1.695; Yawgmoth Demon, the row's
+other card, moves no number: it sacrifices an artifact, no creature). Worked by hand
+(`table-c1/probe_leave.py`, `probe-c2-before.txt`, `probe-c2-after.txt`): after, the trigger
+goes off at each of your upkeeps the card is out (Commander: 0.0847 + 0.2073 + 0.2525 + 0.2553
++ 0.2302 + 0.1872 + 0.1495 + ... = 1.695 uses), and each use takes one creature of yours with
+certainty (`impact.per_use` 1.000 on every turn), capped by every creature you have over the
+game (5.566 on Commander: 2.730 on the battlefield and 2.836 arriving over its 2.578 turns
+out); before, the trigger counted once (0.607 uses, the share of games that reach its first
+upkeep), each use at the condition value: 0.607 x 0.70 = 0.425. The new value takes a creature at every upkeep because the link holds
+no narrowing for "an artifact, enchantment, or token" (`narrowed` is empty; its `types` name
+artifact, enchantment and permanent) and `per_use` counts the card itself among the creatures
+of yours a use can take (its `out`: on the turns a creature card of yours is out, one of your
+creatures is there), though a nontoken Horror is none of the three. By the text a creature of
+yours leaves only when the controller picks an artifact or enchantment creature or a creature
+token, and the controller may pick a noncreature one (the Food). That value cannot be justified
+from the card's text, so, as the brief for this part requires, the row is not deleted: it is
+back, with a `blocked_by` naming the gap (the link reads no narrowing for the kinds of permanent
+a sacrifice names, and the number counts the card itself), and the gap is pinned by
+`test_the_removal_rows_a_gap_blocks`. Nothing moved: the commit changes no code a fact or a
+number reads. The tables hold DRAW 23 rows, MANA 23, DEATH 27 (sixteen blocked), USES 2.

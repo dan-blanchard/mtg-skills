@@ -842,7 +842,15 @@ phase-rs issue.
   Phase C, part one is under way on branch `overhaul/table-c1` (ADR-0070, "the table step,
   phase C, part one"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c1/`): C1 deleted
   MANA L7g (Recross the Paths's land no longer under the clash's "if you win": `mana_made`
-  3.295 to 4.707 on Commander).
+  3.295 to 4.707 on Commander). C2 deleted nothing: DEATH L17c, the controller's own punisher
+  option read as another player's, stays, blocked: deleted, Devouring Sugarmaw ("At the
+  beginning of your upkeep, you may sacrifice an artifact, enchantment, or token. If you don't,
+  tap this creature.") would read a creature of yours sacrificed at every upkeep (your side
+  0.425 to 1.695 on Commander), because the link has no narrowing for "an artifact, enchantment,
+  or token" and `impact.per_use` counts the card itself (a nontoken Horror) among the creatures
+  the use can take. To fix before the row goes: the link reads the kinds of permanent a
+  sacrifice names as a narrowing (or a share of the board's), and the card's own `out` counts
+  only where the card is one of them.
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none
