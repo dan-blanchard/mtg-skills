@@ -11623,11 +11623,6 @@ def _every_players_step(unit: AbilityUnit) -> bool:
     )
 
 
-#: :func:`_every_players_step` by its public name (the terms record reads it:
-#: ``links.terms._step_players_payment``).
-every_players_step = _every_players_step
-
-
 def triggering_actor_side(unit: AbilityUnit) -> str | None:
     """The side of a trigger's "that player" (phase's ``TriggeringPlayer``),
     read off the trigger's own filters, ``None`` where none says.

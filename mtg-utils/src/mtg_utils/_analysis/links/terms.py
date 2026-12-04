@@ -1696,49 +1696,6 @@ def _declared(named: object, effect: object, root: object) -> object:
     return own if isinstance(own, TypedMirrorNode) else named
 
 
-def _step_players_payment(ctx: _Ctx, node: object, wrapper: object) -> bool:
-    """A payment phase writes as the controller's ("payer: Controller") that
-    the text offers to the player whose step it is: an optional ``PayCost``
-    in a trigger at a step of every player's turn (``valid_target: Player``,
-    CR 500.1: "Each of these phases takes place every turn"; CR 102.1: "The
-    active player is the player whose turn it is"), whose "if the player
-    does" / "if they don't" clause acts for that player (names phase's
-    ``ScopedPlayer``): "At the beginning of each player's upkeep, that player
-    may pay {2}. If they do, they put a rope counter on a creature they
-    control." (Fraying Line); "that player may pay {R}{R} or 2 life. If the
-    player does, they gain control of this creature." (Emberwilde Djinn);
-    "that player may pay 2 life. If they don't, they return a permanent they
-    control to its owner's hand." (Umbilicus). Such an option is the step's
-    player's, each player on their own turn, as the record writes "that
-    player may draw" at each player's draw step (Academy Loremaster). The
-    look-alike "you may tap two untapped creatures you control. When you do,
-    target creature that player controls gets +2/+2" (Kitt Kanto, Mayhem
-    Diva) waits with a "when you do" and stays the controller's. A phase
-    parse this departs from (``payer: Controller``) is pinned by a
-    ``retirement_canary`` test."""
-    if (
-        tag_of(node) != "PayCost"
-        or tag_of(getattr(node, "payer", None)) != "Controller"
-    ):
-        return False
-    unit = ctx.unit
-    if (
-        unit is None
-        or unit.origin != "trigger"
-        or not r.every_players_step(unit)
-        or getattr(wrapper, "optional", None) is not True
-    ):
-        return False
-    after = getattr(wrapper, "sub_ability", None)
-    found = _done_part(getattr(after, "condition", None))
-    if found is None or found[0] not in ("did", "did_not"):
-        return False
-    return any(
-        tag_of(n) == "ScopedPlayer" or getattr(n, "controller", None) == "ScopedPlayer"
-        for n in r.iter_typed_nodes(getattr(after, "effect", None))
-    )
-
-
 #: The ``target`` tags that name no player an instruction acts for: an object
 #: (a filter, any target, an object an earlier clause or the event named, the
 #: card itself).
@@ -2425,8 +2382,6 @@ class _Builder:
             in _TARGETED_SACRIFICERS
         ):
             return "you"
-        if _step_players_payment(ctx, node, wrapper):
-            return _SIDE_WHO["each"]
         return self._who(ctx, node, slot)
 
     def _payer(self, ctx: _Ctx, effect: object, tax: object) -> Who:
@@ -2462,9 +2417,8 @@ class _Builder:
         """Where the record's ``who`` departs from the shared player reads
         because the read names you and the text names another player (census
         flag L46; the record's other departures: a payer named any player,
-        :meth:`_payer`; a step's player's payment, :func:`_step_players_payment`;
-        a declared player read at the clause that declares it,
-        :func:`_declared`):
+        :meth:`_payer`; a declared player read at the clause that declares
+        it, :func:`_declared`):
 
         * the payer of an "unless" where ``reads.effect_decided_by_another``
           says another player pays but ``reads.instruction_player`` reads

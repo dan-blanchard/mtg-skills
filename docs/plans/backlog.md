@@ -682,6 +682,13 @@ phase-rs issue.
   plane legal nowhere ("Each player who does can't attack you during their next turn."), whose
   `AddRestriction` it reads as each player's; no link is built from a restriction, so no fact
   reads it. Settle before B1-3 (`table-b1a/out/reach-*.txt`).
+  (i) Fraying Line, Emberwilde Djinn and Umbilicus ("At the beginning of each player's upkeep,
+  that player may pay ...") are recorded as the controller's option: phase writes the payer
+  `Controller`. B1-0 c read them as the step's player's and was put back: it moved no number,
+  only Fraying Line's two leave links' `certain` (True to False) and count-once word, but that
+  moved Fraying Line on 36 commander need pages (its order on 4: `table-b1a/out/
+  needdiff-b84020de-vs-baseline.txt`). Take it with Q1 (below), whose decline Fraying Line's
+  "otherwise" is on the controller's own upkeep.
   OPEN QUESTIONS for the owner (the design's §7, both readings measured there; no ruling made):
   Q1, a decision that falls to whichever player's turn it is, on a link that is not that
   player's own (Pillar Tombs of Aku's "If that player doesn't, they lose 5 life and you

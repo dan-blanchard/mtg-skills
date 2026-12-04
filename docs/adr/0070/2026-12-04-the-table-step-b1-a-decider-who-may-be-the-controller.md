@@ -60,7 +60,7 @@ The rules and rulings it stands on:
 
 ### B1-0: the record names the decider the text names
 
-Four kinds of record error, each found on every card the bulk holds (`scan_b10.py` →
+Four kinds of record error, each found on every card the bulk holds; three kept, one put back (`scan_b10.py` →
 `out/scan-b10-main.txt`, `scan_step_pay.py` → `out/scan-step-pay-main.txt`), each its own
 commit, each proved against the commit before (`kit/verdict.py`, `out/verdict-*.txt`; the
 records' deciders card by card, `records.py` + `recdiff.py`, `out/recdiff-*.txt`). No number,
@@ -85,27 +85,23 @@ lane or table row moved on any; the link facts that moved are named.
   Command ("Choose target player. They may discard up to X cards.") stays a player the
   controller picks. Link facts moved: none; the five draw cards move from DRAW L25c to DRAW L25
   (20 and 19 Commander-legal cards).
-- **c. "that player may pay" at each player's upkeep is the step's player's**
-  (`terms._step_players_payment`, a departure from phase's parse pinned by a
-  `retirement_canary` test). phase writes "At the beginning of each player's upkeep, that
-  player may pay {2}." with the payer `Controller`; the record reads such a payment (an
-  optional `PayCost` with payer `Controller`, in a trigger at a step of every player's turn,
-  whose "if the player does" / "if they don't" clause acts for that player) as each player's on
-  their own turn (CR 500.1, 102.1, above), as it writes "that player may draw" at each player's
-  draw step (Academy Loremaster). Three cards: Fraying Line, Emberwilde Djinn ("that player may
-  pay {R}{R} or 2 life. If the player does, they gain control of this creature."), Umbilicus
-  ("that player may pay 2 life. If they don't, they return a permanent they control to its
-  owner's hand."): `you` → `each_player`. Kitt Kanto, Mayhem Diva ("you may tap two untapped
-  creatures you control. When you do, target creature that player controls gets +2/+2") is the
-  look-alike its "when you do" tells apart. Link facts moved: Fraying Line's two leave links
-  ("Otherwise, exile this artifact and each creature without a rope counter on it"), `certain`
-  True → False and the count-once word "an opponent's choice" added; they already read the
-  condition value (an "otherwise"), so no number moved. Umbilicus's return now stands in DEATH
-  L43c (2 cards), its facts unchanged (a declined payment was already a condition). Four more
-  cards write the same text as a choice and a payment ("that player may choose any number of
-  tapped ... creatures they control and pay {2} for each creature chosen this way": Dream
-  Tides, Magnetic Mountain, Mudslide, Thelon's Curse), with the payer named and a "you may"
-  carried to it: no link reads it (the backlog).
+- **c. "that player may pay" at each player's upkeep: built, proved, and put back.** phase
+  writes "At the beginning of each player's upkeep, that player may pay {2}." with the payer
+  `Controller`, so the record reads the payment as the controller's option. The fix read such a
+  payment (an optional `PayCost` with payer `Controller`, in a trigger at a step of every
+  player's turn, whose "if the player does" / "if they don't" clause acts for that player) as
+  each player's on their own turn (CR 500.1, 102.1, above), on three cards of the bulk: Fraying
+  Line, Emberwilde Djinn ("that player may pay {R}{R} or 2 life. If the player does, they gain
+  control of this creature."), Umbilicus ("that player may pay 2 life. If they don't, they
+  return a permanent they control to its owner's hand."); Kitt Kanto, Mayhem Diva ("you may tap
+  two untapped creatures you control. When you do, ...") was the look-alike its "when you do"
+  told apart. It moved no number and only Fraying Line's two leave links ("Otherwise, exile
+  this artifact and each creature without a rope counter on it": `certain` True → False, "an
+  opponent's choice" added), but the commander need pages read `certain` (`need_reads
+  .death_strength`): Fraying Line's place and values moved on 36 need pages and its order on 4
+  (`out/needdiff-b84020de-vs-baseline.txt`). A tuner-read value moved, so the fix was put back
+  (its own commit) and stays in the backlog with that measurement: whose decline Fraying Line's
+  "otherwise" is on your own upkeep is the design's Q1.
 - **d. "that permanent's controller may sacrifice" is that controller's** (`terms._departs`).
   The record's one departure from the shared read named Chain of Vapor's "Then that
   permanent's controller may sacrifice a land of their choice." another player's, where Chain
@@ -208,5 +204,5 @@ fact while the share is off):
 **Proved** (`~/mtg/tuner-work/cause-graph/impact/table-b1a/out/`; the kit,
 `impact/kit/`): every B1 commit against the one before and the last against main's baseline
 (the source tree of 818ac186): no number, row answer, lane or table row moved; the link facts
-moved only where B1-0 c names them; the need pages, dumped on the last commit, are identical
-in full order (its verdict, `out/verdict-<last commit>-vs-baseline.txt`).
+moved nowhere on the last commit; the need pages, dumped on the last commit, are identical in
+full order (its verdict, `out/verdict-<last commit>-vs-baseline.txt`).

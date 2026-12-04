@@ -2368,11 +2368,8 @@ DEATH: tuple[Departure, ...] = (
         "an instruction after the declined option of a player who may be the"
         " controller ('if that player doesn't': each player's, either"
         " player's, a player the controller picks, the controller of an object"
-        " the ability names; 'that player may pay 2 life. If they don't, they"
-        " return a permanent they control to its owner's hand.' at each"
-        " player's upkeep — Umbilicus, since the table step's B1-0 c reads that"
-        " player's payment as theirs) is decided by no one else",
-        2,
+        " the ability names) is decided by no one else",
+        1,
         lambda d: _declined_by(d, may_be_you=True),
         reads=_after_no_decider,
         blocked_by="the record's decider who may be the controller is never"
