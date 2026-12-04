@@ -650,7 +650,12 @@ phase-rs issue.
   (-1.1430 / -1.2946 / -1.3686, its card 0, which a decline also gives), and a per-turn floor
   would raise Snort and Will of the Jeskai by 0.0057 / 0.0081 / 0.0104 (`handwork-fix1.txt`,
   "declined-floor"); Knollspine Dragon's and Oath of Scholars's links read below nothing too.
-  A ruling for the owner. (b) Imposing Grandeur's "the greatest mana value of a commander they
+  The principle is already ruled (`mtg-utils/CONTEXT.md`, "Free choice": "declining an option.
+  The number reads the outcome that is best for the thing it counts"; the mana number's "a use
+  its controller chooses ... worth no less on any turn than declining it leaves"); what is
+  left is to build the floor in the card-draw number, and it needs the controller's own share
+  of an each-player "may" read as their option first (`optional` reads False on all six
+  movers: the table step's B1-3). (b) Imposing Grandeur's "the greatest mana value of a commander they
   own" is a count no board holds, read at the stated one card (`UNCOUNTED`). (c) The other
   actors of an optional clause's second half are not taken by `reads.instruction_player`
   (`census.txt`, phase's actor tags: `Opponent` on 12 cards — Tempt with Bunnies, Rootweaver
@@ -1150,8 +1155,15 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   of Obsession's and Song of Creation's end step); Thought-Knot Seer's "target player draws"
   read as another player's only; another player's gain or cast read as yours (Wheel and
   Deal's targeted opponents' seven; Allure of the Unknown's and Itazura, Lingering Wick's
-  opponent's free cast); wheels that net no hand, "shuffle their hand" or "exile their hand"
-  (Sway of the Stars, Wheel and Deal, Wheel of Potential; "Each player may discard their hand
+  opponent's free cast); a sentence of its own under the optional clause that
+  `reads.optional_clause_actor` also answers "every player" for (The Second Doctor's "each
+  player may draw a card. Each opponent who does can't attack you or permanents you control
+  during their next turn."; Zagorka, Mother of Sanctum's "Each opponent who does can't attack
+  you during their next turn."): on those nodes `instruction_player` would now answer `each`
+  where main answered `you` and the text names the opponents who did; no caller asks the read
+  about them today, to settle before the decider slice (B1-3) does (the review of B1-2,
+  `~/mtg/tuner-work/cause-graph/drafts/review-table-b1-2.md`, finding 1); wheels that net no hand, "shuffle their hand" or "exile their hand"
+  (Sway of the Stars, Wheel of Potential; "Each player may discard their hand
   and draw …" nets since ADR-0070's amendment "who gains: every player's own optional
   wheel"); discards missed
   (Breakthrough); Careful Consideration's "instead that player draws" (`ParentTarget`) read
