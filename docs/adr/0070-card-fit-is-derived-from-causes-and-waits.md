@@ -5161,32 +5161,42 @@ together turn exactly what the one did (the reads compose in table order); each 
 own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete_with`.
 
 - **DRAW L25** (39 Commander-legal cards, the plan's census): **L25**, another player's "may"
-  on the clause or that of the controller of an object the ability names (18 cards: Shakedown
-  Heavy's "defending player may have you draw a card"; Arcane Denial's "Its controller may draw
-  up to two cards"), blocked by nothing: on main since the amendment "who gains: the trigger's
-  player and the defending player", Harbor Guardian's and Sibilant Spirit's "Whenever this
-  creature attacks, defending player may draw a card." is the defending player's draw (`whose`
-  "theirs"), so no decision of theirs reaches the controller's number (the fix round's
-  `table-a-fix1/out/l25-ff0ceabd.txt`: deleted alone today, L25 moves one number, Shakedown
-  Heavy's `cards_gained`, "defending player may have you draw a card", from 0.492 / 0.625 /
-  0.595 to 0.344 / 0.438 / 0.416 on the limited, Brawl and Commander boards, as another
-  player's decision at the one condition value; that deletion is the plan's C3); and **L25c**, the "may" of
-  a player who may be the controller, each player, either player or a player the controller
-  picks (`legacy.MAY_BE_YOU`; 21 cards: Weird Harvest's "Each player may search their library
-  for up to X creature cards"), blocked by that decider, never resolved against the link's
-  player (as L25b).
-- **DEATH L25** (3): **L25**, Chain of Vapor's "Then that permanent's controller may sacrifice
-  a land of their choice." and Chain of Silence's (2, no blocker); **L25c**, Curse of the
-  Cabal's "At the beginning of each player's upkeep, if this card is suspended, that player may
-  sacrifice a permanent of their choice." (1, blocked as DRAW L25c). L17b now names both in
-  `delete_with`: it undoes L25 on four cards and L25c on Pillar Tombs of Aku, whose "that player
-  may sacrifice" is each player's (with L25 alone in its closure, 4 facts on Pillar Tombs are
-  neither reading's: `out/scan-A5-l17b-only-L25.txt`).
+  on the clause, a target opponent's, each opponent's or each other player's, the defending
+  player's (15 cards since the fix round below: Shakedown Heavy's "defending player may have you
+  draw a card"; Tempt with Bunnies's "Then each opponent may draw a card"), blocked by nothing:
+  on main since the amendment "who gains: the trigger's player and the defending player", Harbor
+  Guardian's and Sibilant Spirit's "Whenever this creature attacks, defending player may draw a
+  card." is the defending player's draw (`whose` "theirs"), so no decision of theirs reaches the
+  controller's number (the fix round's `table-a-fix1/out/l25-ff0ceabd.txt`: deleted alone today,
+  L25 moves one number, Shakedown Heavy's `cards_gained` from 0.492 / 0.625 / 0.595 to 0.344 /
+  0.438 / 0.416 on the limited, Brawl and Commander boards, as another player's decision at the
+  one condition value; that deletion is the plan's C3); and **L25c**, the "may" of a player who
+  may be the controller, each player, either player, a player the controller picks or the
+  controller of an object the ability names (`legacy.MAY_BE_YOU`; 24 cards since the fix round:
+  Weird Harvest's "Each player may search their library for up to X creature cards"; Arcane
+  Denial's "Counter target spell. Its controller may draw up to two cards ...", whose countered
+  spell may be its controller's own), blocked by that decider, never resolved against the
+  link's player (as L25b). Five of L25c's cards are there by a record error, not their text:
+  Kuroki, Thief of Talents; Phelddagrif; Questing Phelddagrif; Soldevi Heretic and Tataru Taru
+  write "target opponent may draw", which the record names `chosen_player` (a player the
+  controller picks); the next slice, B1, fixes the record.
+- **DEATH L25** (3): **L25**, a "may" the record gives another player (1 since the fix round:
+  Chain of Vapor's "Then that permanent's controller may sacrifice a land of their choice.",
+  there by a record error, `another` where the text names the controller of the returned
+  permanent, which may be the controller's own; blocked by it); **L25c**, a player who may be
+  the controller (2 since the fix round: Curse of the Cabal's "At the beginning of each player's
+  upkeep, if this card is suspended, that player may sacrifice a permanent of their choice.";
+  Chain of Silence's "That creature's controller may sacrifice a land of their choice."; blocked
+  as DRAW L25c). L17b names both in `delete_with`: it undoes L25 on four cards and L25c on Pillar
+  Tombs of Aku, whose "that player may sacrifice" is each player's (with L25 alone in its
+  closure, 4 facts on Pillar Tombs are neither reading's: `out/scan-A5-l17b-only-L25.txt`).
 - **DEATH L43** (2): **L43**, Breaking Point's "Any player may have Breaking Point deal 6
   damage to them. If no one does, destroy all creatures." (1; any player's, which the plan
-  places with another player's); **L43c**, Pillar Tombs of Aku's "If that player doesn't, they
-  lose 5 life and you sacrifice this enchantment." (1, blocked as L25c; it also holds on Mind
-  Whip, a player the controller picks, without moving it).
+  places with another player's: the creatures are destroyed only if no player takes the damage,
+  and each opponent may take it, so it is never the controller's choice alone); **L43c**, Pillar
+  Tombs of Aku's "If that player doesn't, they lose 5 life and you sacrifice this enchantment."
+  (1, blocked as L25c; it also holds on Mind Whip, whose "that player" is the enchanted
+  creature's controller, without moving it).
 - **DEATH L4** (25): **L4**, a "when you do" after a mandatory instruction (23: Brokers
   Hideout's "When this land enters, sacrifice it. When you do, search your library", Back for
   More); **L4x**, after an optional action of the controller's that gives something up, which
@@ -5198,8 +5208,8 @@ own reason, count (`tablescan.py`, each removal alone), `blocked_by` and `delete
 
 **What moved**: nothing (`factdiff-A5.txt`, `pooldiff-A5.txt`, `lanediff-A5.txt`: every link
 field, number, row answer, label, wait and lane equal on all 35,454 cards). The tables hold DRAW
-23 rows (eight blocked: L25's blocker went in the fix round below), MANA 23, DEATH 27 (fourteen
-blocked), USES 2; every row's recount equals
+23 rows (eight blocked: L25's blocker went in the fix round below), MANA 23, DEATH 27 (fifteen
+blocked since the fix round), USES 2; every row's recount equals
 its stated cards and every closure and pair of closures gives no fact that is neither reading's
 (`scan-A5.txt`).
 
@@ -5240,6 +5250,19 @@ row's recount equals its stated cards (`out/scan-ff0ceabd.txt`).
   since the amendment "who gains: the trigger's player and the defending player"; the blocker,
   and every statement of it, went. Deleted alone today it moves Shakedown Heavy's
   `cards_gained` only (`out/l25-ff0ceabd.txt`); the deletion is the plan's C3.
+
+- **The split follows who can be the controller** (the decider design, `drafts/design-b1-decider.md`
+  §2: "any player may" is another player's decision on every share, rule 3; each player, either
+  player, a player the controller picks and the controller of an object the ability names are
+  deciders who may be the controller, rule 4). `legacy.MAY_BE_YOU` now holds
+  `target_controller`, so its "may" moves from the base rows to L25c: DRAW L25 18 to 15
+  Commander-legal cards and L25c 21 to 24 (70,000 Light-Years from Home, Arcane Denial, Vex),
+  DEATH L25 2 to 1 and L25c 1 to 2 (Chain of Silence); L43 and L43c hold no such decider and
+  stay. Chain of Vapor stays in DEATH L25, its "that permanent's controller" recorded
+  `another`, a record error named in the row, which is now blocked by it (DEATH: fifteen rows
+  blocked). Breaking Point's L43 says why any player's option is another player's decision;
+  DRAW L25c names its five "target opponent may draw" cards as a record error. Every row keeps
+  one shape; the `delete_with` rows are unchanged (`out/scan-wip2.txt`). No fact moves.
 
 ## Consequences
 

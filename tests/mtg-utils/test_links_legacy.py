@@ -152,6 +152,9 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
+        # "Whenever this creature attacks, defending player may draw a card.":
+        # another player's "may" on the clause read as the controller's
+        ("L25", "Harbor Guardian", "Draw", "opponent_decides", False, True),
         # "Each player may discard their hand and draw five cards.": the "may"
         # carried to the draw is no other player's decision. True is the
         # record's each_player decider read against no player: blocked
@@ -344,11 +347,23 @@ def test_l9_an_if_you_win_is_an_outcome_of_the_record():
     assert [b.kind for b in alone.branch] == ["won"]
 
 
-def test_l25_another_players_may_on_the_clause():
-    """ "Its controller may draw up to two cards at the beginning of the next
-    turn's upkeep." (Arcane Denial): card draw read the clause's "may" as the
-    link's own option and no other player's decision (L25)."""
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25")
+def test_l25c_the_may_of_a_named_objects_controller():
+    """ "Counter target spell. Its controller may draw up to two cards at the
+    beginning of the next turn's upkeep." (Arcane Denial): the countered
+    spell's controller, who may be the controller of Arcane Denial (the record's
+    target_controller, a decider who may be the controller: L25c, not L25).
+    Card draw read the clause's "may" as the link's own option and no other
+    player's decision."""
+    assert "target_controller" in legacy.MAY_BE_YOU
+    assert "any_player" not in legacy.MAY_BE_YOU
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25c")
+    assert [
+        link.opponent_decides
+        for link in _links(
+            "Arcane Denial", tuple(d for d in legacy.DRAW if d.flag != "L25")
+        )
+        if link.verb == "Draw"
+    ] == [False, False]
     full = [
         link for link in _links("Arcane Denial", legacy.DRAW) if link.verb == "Draw"
     ]
@@ -763,12 +778,14 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Fourteen removal rows cannot be deleted without a wrong answer by the
+    """Fifteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
-    who may be the controller, never resolved), or a fact kept outside the
+    who may be the controller, never resolved; L25: Chain of Vapor's "that
+    permanent's controller", who may be the controller, which the record names
+    another player), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b: ``DeathLink.narrowed``). The use row L60
@@ -785,6 +802,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L16d",
         "L17",
         "L17b",
+        "L25",
         "L25c",
         "L28",
         "L28b",

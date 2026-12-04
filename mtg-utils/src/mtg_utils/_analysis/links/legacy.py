@@ -184,18 +184,22 @@ cast), deleted DRAW L34, MANA
 L7e and DEATH L26, L61 and L62; A4, piles are certain (the owner's ruling of
 2026-12-04: :func:`terms.decided` reads no pile's splitter), deleted DEATH
 L37; A5 split the rows that held two shapes, deleting none: DRAW L25 into
-L25 (another player's "may", or that of the controller of an object the
-ability names) and L25c (the "may" of a player who may be the controller:
-each player, either player, a player the controller picks;
-:data:`MAY_BE_YOU`), DEATH L25 and L43 likewise (L25c, L43c), and DEATH L4
-into L4 (a "when you do" after a mandatory instruction) and L4x (after an
-optional action of the controller's). L25c and L43c are blocked by the
-undecided decider (as L25b), and DEATH L17b is now deleted with L25 and L25c.
-DRAW L25 is blocked by nothing since main's fix of who gains (ADR-0070's
-amendment "who gains: the trigger's player and the defending player": Harbor
-Guardian's and Sibilant Spirit's "defending player may draw a card" read as
-the defending player's draw). The tables now: :data:`DRAW` 23 rows (eight
-blocked), :data:`MANA` 24, :data:`DEATH` 27 (fourteen blocked), :data:`USES` 2.
+L25 (another player's "may") and L25c (the "may" of a player who may be the
+controller: each player, either player, a player the controller picks, the
+controller of an object the ability names; :data:`MAY_BE_YOU`, which since
+the phase's fix round 1 holds that controller too, as the decider design's
+rule 4 reads it), DEATH L25 and L43 likewise (L25c, L43c; any player's "may"
+stays with another player's, the design's rule 3), and DEATH L4 into L4 (a
+"when you do" after a mandatory instruction) and L4x (after an optional
+action of the controller's). L25c and L43c are blocked by the undecided
+decider (as L25b), DEATH L25 by its one card's decider the record names
+another player (Chain of Vapor), and DEATH L17b is now deleted with L25 and
+L25c. DRAW L25 is blocked by nothing since main's fix of who gains
+(ADR-0070's amendment "who gains: the trigger's player and the defending
+player": Harbor Guardian's and Sibilant Spirit's "defending player may draw a
+card" read as the defending player's draw). The tables now: :data:`DRAW` 23
+rows (eight blocked), :data:`MANA` 24, :data:`DEATH` 27 (fifteen blocked),
+:data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -332,13 +336,15 @@ MAYBE_YOURS: frozenset[str] = frozenset(
     {"each_player", "chosen_player", "any_player", "either_player", "target_controller"}
 )
 #: The deciders who may be the controller that the record names no side for
-#: (each player in turn, either player, a player the controller picks): no
-#: view resolves them against the link's own player or share (the table
-#: step's plan, "GAP-DECIDER", its slice B1). A "may" or an option of one of
-#: them stands in the rows L25c and L43c; another player's, the controller of
-#: an object the ability names and any player's stand in L25 and L43, as the
-#: plan splits them.
-MAY_BE_YOU: frozenset[str] = MAYBE_YOURS - {"any_player", "target_controller"}
+#: (each player in turn, either player, a player the controller picks, the
+#: controller of an object the ability names, which may be the controller's
+#: own): no view resolves them against the link's own player or share (the
+#: table step's plan, "GAP-DECIDER", its slice B1; its design,
+#: ``drafts/design-b1-decider.md`` §2, rule 4). A "may" or an option of one of
+#: them stands in the rows L25c and L43c; another player's and any player's
+#: (another player's decision on every share, an opponent always able to take
+#: it: the design's rule 3) stand in L25 and L43.
+MAY_BE_YOU: frozenset[str] = MAYBE_YOURS - {"any_player"}
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
 OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
@@ -789,10 +795,11 @@ DRAW: tuple[Departure, ...] = (
         "L25",
         ("opponent_decides", "optional"),
         "another player's 'may' written on the instruction's own clause (its"
-        " own or a named player's: another player's, or the controller of an"
-        " object the ability names) is the controller's 'you may' (the"
-        " clause's optional flag), no other player's decision",
-        18,
+        " own or a named player's: a target opponent's, each opponent's or"
+        " each other player's, the defending player's; 'defending player may"
+        " have you draw a card' — Shakedown Heavy) is the controller's 'you"
+        " may' (the clause's optional flag), no other player's decision",
+        15,
         lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
         reads=_wrapper_may_yours(_wrapper_may_another),
     ),
@@ -801,9 +808,16 @@ DRAW: tuple[Departure, ...] = (
         ("opponent_decides", "optional"),
         "the 'may' written on the instruction's own clause of a player who may"
         " be the controller (each player's, either player's, a player the"
-        " controller picks) is the controller's 'you may', no other player's"
-        " decision",
-        21,
+        " controller picks, the controller of an object the ability names:"
+        " 'Its controller may draw up to two cards' — Arcane Denial, whose"
+        " countered spell may be the controller's own) is the controller's"
+        " 'you may', no other player's decision. Five cards are here by a"
+        " record error, not their text: Kuroki, Thief of Talents; Phelddagrif;"
+        " Questing Phelddagrif; Soldevi Heretic and Tataru Taru write 'target"
+        " opponent may draw', which the record names chosen_player, a player"
+        " the controller picks, where the text names an opponent (the next"
+        " slice, B1, fixes the record)",
+        24,
         lambda d: any(map(_wrapper_may_maybe_you, d.site.record.decides)),
         reads=_wrapper_may_yours(_wrapper_may_maybe_you),
         blocked_by="the record's decider who may be the controller is never"
@@ -2304,25 +2318,37 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L25",
         ("decided",),
-        "another player's 'may' on the instruction's own clause (its own or a"
-        " named player's: another player's, or the controller of an object the"
-        " ability names) is no other player's decision"
+        "a 'may' the record gives another player on the instruction's own"
+        " clause (its own or a named player's) is no other player's decision"
         " (reads.effect_decided_by_another reads only unless_pay and"
-        " optional_for)",
-        2,
+        " optional_for). Its one card is here by a record error, not its text:"
+        " Chain of Vapor's 'Return target nonland permanent to its owner's"
+        " hand. Then that permanent's controller may sacrifice a land of their"
+        " choice.' names the controller of an object the ability names, which"
+        " may be the controller's own, and the record names another player"
+        " (the next slice, B1, fixes the record)",
+        1,
         lambda d: (
             _reads_conditions(d)
             and any(map(_wrapper_may_another, d.site.record.decides))
         ),
         reads=_dropping(_wrapper_may_another),
+        blocked_by="the record names the decider of Chain of Vapor's 'that"
+        " permanent's controller may sacrifice a land of their choice' another"
+        " player, where the target may be the controller's own permanent: with"
+        " L25 deleted, the controller's own land sacrifice after returning"
+        " their own permanent would be another player's decision",
     ),
     Departure(
         "L25c",
         ("decided",),
         "the 'may' on the instruction's own clause of a player who may be the"
         " controller (each player's, either player's, a player the controller"
-        " picks) is no other player's decision",
-        1,
+        " picks, the controller of an object the ability names: Chain of"
+        " Silence's 'That creature's controller may sacrifice a land of their"
+        " choice.', its target creature any creature) is no other player's"
+        " decision",
+        2,
         lambda d: (
             _reads_conditions(d)
             and any(map(_wrapper_may_maybe_you, d.site.record.decides))
@@ -2340,7 +2366,12 @@ DEATH: tuple[Departure, ...] = (
         ("decided",),
         "an instruction after another player's option declined ('if no one"
         " does': any player's, or another player's) is decided by no one else"
-        " (reads.effect_decided_by_another reads only 'if a player does')",
+        " (reads.effect_decided_by_another reads only 'if a player does')."
+        " Any player's is another player's decision whoever controls the card:"
+        " Breaking Point's 'Any player may have Breaking Point deal 6 damage to"
+        " them. If no one does, destroy all creatures.' destroys only if no"
+        " player takes the damage, and each opponent may take it, so whether"
+        " the creatures are destroyed is never the controller's choice alone",
         1,
         lambda d: _declined_by(d, may_be_you=False),
         reads=_after_no_decider,
@@ -2350,7 +2381,8 @@ DEATH: tuple[Departure, ...] = (
         ("decided",),
         "an instruction after the declined option of a player who may be the"
         " controller ('if that player doesn't': each player's, either"
-        " player's, a player the controller picks) is decided by no one else",
+        " player's, a player the controller picks, the controller of an object"
+        " the ability names) is decided by no one else",
         1,
         lambda d: _declined_by(d, may_be_you=True),
         reads=_after_no_decider,

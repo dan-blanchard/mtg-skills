@@ -738,7 +738,14 @@ phase-rs issue.
   "theirs"): deleted alone it moves one number, Shakedown Heavy's `cards_gained` ("Whenever
   this creature attacks, defending player may have you draw a card."), 0.492 / 0.625 / 0.595
   to 0.344 / 0.438 / 0.416 on the limited, Brawl and Commander boards
-  (`impact/table-a-fix1/out/l25-ff0ceabd.txt`), C3's mover. From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
+  (`impact/table-a-fix1/out/l25-ff0ceabd.txt`), C3's mover. Since the fix round's split
+  by who can be the controller (`target_controller` in `legacy.MAY_BE_YOU`), DEATH L25 holds
+  Chain of Vapor alone ("Then that permanent's controller may sacrifice a land of their
+  choice."), whose decider the record names `another` where the returned permanent may be the
+  controller's own: blocked by that record error, which B1 fixes with the five "target
+  opponent may draw" cards DRAW L25c holds by the opposite error (Kuroki, Thief of Talents;
+  Phelddagrif; Questing Phelddagrif; Soldevi Heretic; Tataru Taru: `chosen_player` where the
+  text names an opponent). From `~/mtg/tuner-work/cause-graph/drafts/verify-terms-4-fix1.md`
   (merge): wording put right in `links/legacy.py` in phase A's wording commit:
   L17b's reason counts Pillar Tombs of Aku ("At the beginning of each player's upkeep, that
   player may sacrifice a creature of their choice") as another player's decision, which on
