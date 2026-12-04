@@ -141,9 +141,10 @@ the families it turns: L30 the mana number's lands of any land type, 1 card;
 L60 a cost leaf phase could not parse, 13 cards across the three families;
 :func:`use_facts`, which puts a row's word in its cost leaf's place among the
 record's, so the words and their order are the whitelist's on all 26,024
-activated-ability readings of the bulk, ``impact/terms-4-fix1/wordsorder.py``). No row of one table turns a link of another family but
-the :data:`USES` rows (``impact/terms-4/usescan.py``: 2,578 trees with links
-of two or more families). Outside the tables (counts on the Commander-legal
+activated-ability readings of the bulk, ``impact/terms-4-fix1/wordsorder.py``).
+No row of one table turns a link of another family but the :data:`USES` rows
+(``impact/terms-4/usescan.py``: 2,578 trees with links of two or more
+families). Outside the tables (counts on the Commander-legal
 pool, ``impact/terms-4/outside.py``), each with its one owner: an activation
 cost's creatures (``deaths.creatures_sacrificed``, the use fact, read by the
 removal, card-draw and mana numbers; the record's plain-creature payments,
