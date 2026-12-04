@@ -95,7 +95,8 @@ shared read of an instruction's player (ADR-0070's amendment "who receives
 the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
-its verdict (``ManaRead.gate``) in L4 and L7 to L7h, the wrappers it reads
+its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7e (deleted by
+the table step's A3), the wrappers it reads
 (``ManaRead.chain``) in L7, L7d, L7f and L7g (as built also in L55, L58
 and L58b, which the table step's A2 deleted).
 
@@ -176,8 +177,11 @@ the link facts ``own_condition`` and ``gives_up`` stay as facts, nothing reads
 them for a value), deleted DRAW L9b, L53, L41 and L54 and DEATH L8d and L36;
 A2, an option is no condition (the same ruling: "A choice the controller
 makes ("you may") is NOT a condition"), deleted DRAW L10b and L10d and MANA L55,
-L57, L58, L58b and L59. The tables now: :data:`DRAW` 23 rows, :data:`MANA` 24,
-:data:`DEATH` 28, :data:`USES` 2.
+L57, L58, L58b and L59; A3, a condition the counted cast or its sentence
+settles (the record's place for a condition, the amendment "a condition is
+read where the text puts it", and its counted cast), deleted DRAW L34, MANA
+L7e and DEATH L26, L61 and L62. The tables now: :data:`DRAW` 22 rows,
+:data:`MANA` 23, :data:`DEATH` 25, :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -470,21 +474,6 @@ def _unread_condition(c: tm.Condition) -> bool:
     return c.placed == "unread" and c.leaf == tm.UNREAD_CONDITION
 
 
-def _never_met(d: DrawRead) -> bool:
-    return any(c.settled == "never" for c in d.site.record.conditions)
-
-
-def _never_as_open(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    return _with(
-        rec,
-        *(
-            dataclasses.replace(c, settled="open")
-            for c in rec.conditions
-            if c.settled == "never"
-        ),
-    )
-
-
 def _event_condition(d: Read) -> object:
     """The condition of the trigger the walk started from, where it is the
     trigger's event (:func:`terms.trigger_event`), else ``MISSING``."""
@@ -740,15 +729,6 @@ DRAW: tuple[Departure, ...] = (
         5,
         lambda d: any(_unread_condition(c) for c in d.site.record.conditions),
         reads=lambda rec, _d: _without(rec, _unread_condition),
-    ),
-    Departure(
-        "L34",
-        ("conditional", "own_condition"),
-        "a condition the counted cast never meets is an open condition too"
-        " (reads._gating_pairs keeps it), beside cast_elsewhere",
-        5,
-        _never_met,
-        reads=_never_as_open,
     ),
     Departure(
         "L48",
@@ -1139,7 +1119,8 @@ def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
     ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The rows L7 and L7d to L7g each name one shape of it."""
+    The rows L7, L7d, L7f and L7g each name one shape of it (L7e, a fifth,
+    went with the table step's A3)."""
     return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
 
 
@@ -1198,14 +1179,6 @@ def _free_decline(d: ManaRead) -> bool:
             and _yours_to_decide(previous)
             for _place, cond, previous in _chain_conditions(d)
         )
-    )
-
-
-def _cast_always_meets(d: ManaRead) -> bool:
-    """L7e: a condition the record settles as always met by the counted
-    cast (``Condition.settled`` ``always``)."""
-    return _chain_other(d) and any(
-        c.settled == "always" for c in d.site.record.conditions
     )
 
 
@@ -1442,17 +1415,6 @@ MANA: tuple[Departure, ...] = (
         " none (reads.free_decline)",
         2,
         _free_decline,
-        sets=True,
-    ),
-    Departure(
-        "L7e",
-        ("conditional",),
-        "a condition the counted cast always meets ('If this spell was cast"
-        " from your hand, add ten mana of any one color.' — Apex of Power) is a"
-        " condition of every link the unit delivers (mana._chain_gate 'other');"
-        " the record settles it as met",
-        1,
-        _cast_always_meets,
         sets=True,
     ),
     Departure(
@@ -1879,51 +1841,6 @@ def _holds_for_a_creature(d: DeathRead) -> bool:
     )
 
 
-def _conditions_over_a_cost(d: DeathRead) -> list[tuple[object, object]]:
-    """The conditions the shared read finds for a cost leaf of the card's own
-    ability, read from the ability's root (``reads.gating_reads`` as the
-    per-card numbers ask it, ``reads.counted_read``; a condition every cast
-    from the hand meets left out): the ability's own and its first clause's,
-    which reach no instruction of the cost. Each with the instruction it is
-    read for."""
-    if d.via != VIA_INSTRUCTION or d.role != "cost" or d.root is None:
-        return []
-    counted = counted_read(d.site.tree)
-    return [
-        (subject, cond)
-        for subject, cond, held in gating_reads(
-            d.root,
-            d.node,
-            as_written=counted["as_written"],
-            otherwise=True,
-            chosen_zones=counted["chosen_zones"],
-            met_scopes=counted["met_scopes"],
-            paid_clauses=counted["paid_clauses"],
-        )
-        if held is not True
-    ]
-
-
-def _ability_conditions(rec: tm.Terms, d: DeathRead) -> tm.Terms:
-    """The record with the conditions :func:`_conditions_over_a_cost` finds,
-    each the controller's own where ``reads.condition_owned`` says so (what
-    the condition asks is not read: the views read whose, where and whether
-    it is settled)."""
-    return _with(
-        rec,
-        *(
-            tm.Condition(
-                "mixed",
-                tm.condition_leaf(cond),
-                "yours" if condition_owned(d.root, subject, cond) else "game",
-                "clause",
-                "open",
-            )
-            for subject, cond in _conditions_over_a_cost(d)
-        ),
-    )
-
-
 def _ability_condition_unplaced(d: DeathRead) -> bool:
     """L28b: the condition of the ability itself (the root's own: a
     replacement's, a trigger's, a static's) has a leaf the record cannot place
@@ -2169,37 +2086,6 @@ DEATH: tuple[Departure, ...] = (
         " spell.' would be conditional on a creature too, which always meets"
         " 'if it's a creature': settle first how a link holds a condition that"
         " some of the permanents it names always meet",
-    ),
-    Departure(
-        "L26",
-        ("conditional", "own_condition"),
-        "a cost leaf of the card's own ability is read under the conditions the"
-        " shared read finds for it from the ability's root (its first clause's)",
-        3,
-        lambda d: bool(_conditions_over_a_cost(d)),
-        reads=_ability_conditions,
-    ),
-    Departure(
-        "L61",
-        ("conditional", "own_condition"),
-        "a condition the text states and no node carries (the recovery stage's"
-        " 'a condition' mark) is read on the instruction's own link only, not"
-        " on its planeswalker or battle damage",
-        6,
-        lambda d: (
-            d.via == VIA_DAMAGE_TO and any(map(_unread, d.site.record.conditions))
-        ),
-        reads=lambda rec, _d: _without(rec, _unread),
-    ),
-    Departure(
-        "L62",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "an ability the card hands out reads no terms on its cost and on its"
-        " planeswalker or battle damage (deaths._granted_links builds them with"
-        " no root)",
-        10,
-        lambda d: d.via in _READS_CONDITIONS and d.root is None,
-        sets=_NO_TERMS,
     ),
     Departure(
         "L15",

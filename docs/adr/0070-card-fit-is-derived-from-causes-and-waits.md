@@ -5110,6 +5110,33 @@ optional creature cost is a cost"). No number, count-once word, leave or death l
 wait or lane moved (the need pages read no card-draw or mana link). The tables hold DRAW 23
 rows, MANA 24, DEATH 28, USES 2.
 
+### A3: a condition the counted cast or its sentence settles (rows deleted: DRAW L34; MANA L7e; DEATH L26, L61, L62)
+
+**The rulings**: the amendment "a condition is read where the text puts it" (a condition gates
+the clause it opens and what that clause goes on to do in the same sentence, and a condition on
+the zone the card was cast from is settled by the cast counted, from the hand) and "one value
+for every condition". Each row read a condition the record settles or places, so they go.
+
+**What moved** (`factdiff-A3.txt`), exactly the plan's 25 cards, in `conditional` and
+`own_condition`, and the count-once word "a condition" that reads `conditional`: five card-draw
+links whose condition the counted cast never meets, now `cast_elsewhere` alone and no open
+condition too (L34: Increasing Ambition's "If this spell was cast from a graveyard, instead
+search your library for two cards"); Apex of Power's mana, whose condition the counted cast
+always meets (L7e: "If this spell was cast from your hand, add ten mana of any one color.");
+three cost sacrifices no longer under the condition written on the effect (L26: Lyzolda, the
+Blood Witch's "{2}, Sacrifice a creature: Lyzolda deals 2 damage to any target if the
+sacrificed creature was red."; Edge of Autumn, Roadside Reliquary); the planeswalker and
+battle damage of six cards now under the condition the text states, as their creature damage
+already was (L61: Cursed Scroll's "If that card has the chosen name, this artifact deals 2
+damage to any target."; Rose Room Treasurer's turns the controller's own condition to none);
+and ten abilities the cards hand out, whose cost and planeswalker and battle damage now read the
+record's terms (L62: Spare Dagger's granted "you may sacrifice Spare Dagger. When you do, this
+creature deals 1 damage to any target."). The card-level labels are unchanged (the outlet links
+of Alchemist's Talent, Gourmand's Talent and Lyzolda carry their moved facts, the same three
+cards are outlets); no number, row answer, lane or commander need page moved (the need pages
+compared with A1's: A2 moved no leave or death link). The tables hold DRAW 22 rows, MANA 23,
+DEATH 25, USES 2.
+
 ## Consequences
 
 - A dispute over this family becomes "is this what the rule says", settled once per

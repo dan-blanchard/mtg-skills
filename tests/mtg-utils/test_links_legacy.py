@@ -343,23 +343,24 @@ def test_l25_another_players_may_on_the_clause():
     assert [link.opponent_decides for link in alone] == [True, False]
 
 
-def test_l34_a_cast_from_a_graveyard_is_a_condition_too():
-    """ "If this spell was cast from a graveyard, instead search your library
-    for two cards" (Increasing Ambition): card draw read the condition the
-    counted cast never meets as an open one as well (L34)."""
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L34")
-    full = [
-        link.own_condition
-        for link in _links("Increasing Ambition", legacy.DRAW)
-        if link.verb == "SearchLibrary"
-    ]
-    alone = [
-        link.own_condition
-        for link in _links("Increasing Ambition", rest)
-        if link.verb == "SearchLibrary"
-    ]
-    assert full == [False, True]
-    assert alone == [False, False]
+def test_l34_a_cast_from_a_graveyard_is_cast_elsewhere_alone():
+    """ "Search your library for a card and put that card into your hand. If
+    this spell was cast from a graveyard, instead search your library for two
+    cards and put those cards into your hand." (Increasing Ambition): the
+    condition the counted cast (from the hand) never meets makes the second
+    search ``cast_elsewhere``, and no open condition too, since the table step
+    deleted L34 (A3): neither search is conditional or the controller's own
+    condition, with the table or without it."""
+    assert "L34" not in {dep.flag for dep in legacy.DRAW}
+    for table in (legacy.DRAW, ()):
+        links = [
+            link
+            for link in _links("Increasing Ambition", table)
+            if link.verb == "SearchLibrary"
+        ]
+        assert [link.cast_elsewhere for link in links] == [False, True]
+        assert [link.conditional for link in links] == [False, False]
+        assert [link.own_condition for link in links] == [False, False]
 
 
 def test_l2_an_optional_trigger_is_held_back():
@@ -539,9 +540,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "You may cast it. If you don't, create a Treasure token.": the "if
         # you don't" after a free option read as a condition
         ("L7d", "Vaan, Street Thief", "Treasure", "conditional", True, False),
-        # "If this spell was cast from your hand, add ten mana of any one
-        # color.": a condition the counted cast always meets
-        ("L7e", "Apex of Power", "Mana", "conditional", True, False),
         # "that player chooses target player who controls more lands than
         # they do and is their opponent. The first player may search …"
         ("L7f", "Oath of Lieges", "SearchLibrary", "conditional", True, False),
@@ -847,19 +845,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Destroy target nonland permanent if it's a creature or if {G}{W} was
         # spent to cast this spell."
         ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),
-        # "{2}, Sacrifice a creature: Lyzolda deals 2 damage to any target if
-        # the sacrificed creature was red.": the cost read under the first
-        # clause's condition
-        ("L26", "Lyzolda, the Blood Witch", "Sacrifice", "conditional", True, False),
-        # "Choose a card name, then reveal a card at random from your hand. If
-        # that card has the chosen name, this artifact deals 2 damage to any
-        # target.": the stated condition no node carries, unread on the
-        # planeswalker and battle damage
-        ("L61", "Cursed Scroll", "DealDamage", "conditional", False, True),
-        # "Equipped creature … has 'Whenever this creature attacks, you may
-        # sacrifice Spare Dagger. When you do, this creature deals 1 damage to
-        # any target.'"
-        ("L62", "Spare Dagger", "DealDamage", "conditional", False, True),
         # "When this creature enters, if it was kicked, create a token that's a
         # copy of target creature you control.": the legend rule's link
         ("L15", "Elvish Hydromancer", "CopyTokenOf", "conditional", False, True),
@@ -1268,6 +1253,26 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # power.": the creature given up is a cost, no option (the owner's
         # ruling "an optional creature cost is a cost")
         ("MANA", "L59", "Fire Lord Ozai", "Mana", "optional", False),
+        # A3, a condition the counted cast or its sentence settles (the
+        # amendment "a condition is read where the text puts it").
+        # "Exile the top seven cards of your library. Until end of turn, you may
+        # cast spells from among them. If this spell was cast from your hand,
+        # add ten mana of any one color.": the counted cast is from the hand, so
+        # the mana is no condition's
+        ("MANA", "L7e", "Apex of Power", "Mana", "conditional", False),
+        # "{2}, Sacrifice a creature: Lyzolda deals 2 damage to any target if
+        # the sacrificed creature was red.": the sacrifice is in the cost; the
+        # "if" is written on the damage
+        ("DEATH", "L26", "Lyzolda, the Blood Witch", "Sacrifice", "conditional", False),
+        # "{3}, {T}: Choose a card name, then reveal a card at random from your
+        # hand. If that card has the chosen name, this artifact deals 2 damage
+        # to any target.": the damage, to a planeswalker or a battle too, waits
+        # on the name
+        ("DEATH", "L61", "Cursed Scroll", "DealDamage", "conditional", True),
+        # "Equipped creature gets +1/+0 and has "Whenever this creature attacks,
+        # you may sacrifice Spare Dagger. When you do, this creature deals 1
+        # damage to any target."": the handed-out damage waits on the sacrifice
+        ("DEATH", "L62", "Spare Dagger", "DealDamage", "conditional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(table, flag, name, verb, field, value):
