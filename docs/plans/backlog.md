@@ -640,6 +640,23 @@ phase-rs issue.
   Contract) counts one (its own entry below). Phase writes Rootweaver Druid's "the rest onto
   the battlefield tapped under their control" with `enters_under: You` on a tracked set no read
   takes as a land.
+- **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
+  ADR-0070's amendment "who gains: every player's own optional wheel";
+  `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
+  floor for a use its controller may decline: an optional "discard your hand and draw" that
+  loses cards on a turn reads below nothing there, and a link below nothing is added to the
+  card's other abilities; only the card's total is floored at 0 (the mana number has one,
+  `mana_impact.chooses`). On the movers only Imposing Grandeur's link is below nothing
+  (-1.1430 / -1.2946 / -1.3686, its card 0, which a decline also gives), and a per-turn floor
+  would raise Snort and Will of the Jeskai by 0.0057 / 0.0081 / 0.0104 (`handwork-fix1.txt`,
+  "declined-floor"); Knollspine Dragon's and Oath of Scholars's links read below nothing too.
+  A ruling for the owner. (b) Imposing Grandeur's "the greatest mana value of a commander they
+  own" is a count no board holds, read at the stated one card (`UNCOUNTED`). (c) The other
+  actors of an optional clause's second half are not taken by `reads.instruction_player`
+  (`census.txt`, phase's actor tags: `Opponent` on 12 cards — Tempt with Bunnies, Rootweaver
+  Druid, Braids, Arisen Nightmare —, `ControlsCount` on Natural Balance,
+  `ParentObjectTargetController` on Pattern of Rebirth and Verdant Succession); their links' `whose`
+  already reads by other paths (`structure-links-fix1.txt`) and moved nothing.
 - **What the review of the mana links' read of who receives left** (2026-12-04,
   `~/mtg/tuner-work/cause-graph/drafts/review-mana-who-receives.md`: merge after text fixes,
   made; outputs in `impact/review-mana-who-receives/out/`; card text from `scryfall-lookup`,
@@ -1133,9 +1150,10 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   of Obsession's and Song of Creation's end step); Thought-Knot Seer's "target player draws"
   read as another player's only; another player's gain or cast read as yours (Wheel and
   Deal's targeted opponents' seven; Allure of the Unknown's and Itazura, Lingering Wick's
-  opponent's free cast); wheels that net no hand, "may discard their hand" or "shuffle their
-  hand" (7 cards: Variable Chaser // Arc of Fortune, Raphael's Technique, Snort, Sway of the
-  Stars, Ruin Grinder, Sail into the West's embark, Wheel and Deal); discards missed
+  opponent's free cast); wheels that net no hand, "shuffle their hand" or "exile their hand"
+  (Sway of the Stars, Wheel and Deal, Wheel of Potential; "Each player may discard their hand
+  and draw …" nets since ADR-0070's amendment "who gains: every player's own optional
+  wheel"); discards missed
   (Breakthrough); Careful Consideration's "instead that player draws" (`ParentTarget`) read
   as a player the parse gives no side, so its instead arm counts nothing; "up to N" read as
   N (26 cards with N of three or more; Atraxa, Grand Unifier at eight); a play's amount read

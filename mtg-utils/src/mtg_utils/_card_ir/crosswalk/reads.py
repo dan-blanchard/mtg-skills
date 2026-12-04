@@ -12059,15 +12059,15 @@ def instruction_player(
     actor = effect_owner_player_scope(root, node)
     if actor is None:
         clause = optional_clause_actor(root, node)
-        if clause in THAT_PLAYER_TAGS:
-            # the second half of the trigger's player's one optional choice
-            # ("The first player may discard their hand and draw three cards"
-            # — Oath of Scholars), whose draw phase writes with no actor. Only
-            # the trigger's player: "Each player may discard their hand and
-            # draw seven cards" (Snort, Ruin Grinder) stays the controller's
-            # draw here until the decider slice resolves an each-player "may"
-            # against the link's own player (the card-advantage lane reads it
-            # ungated, ``_draw_owner_scope``)
+        if clause in THAT_PLAYER_TAGS or clause in _EVERY_PLAYER_TAGS:
+            # the second half of one player's one optional choice, whose draw
+            # phase writes with no actor: the trigger's player's ("The first
+            # player may discard their hand and draw three cards" — Oath of
+            # Scholars) or every player's ("Each player may discard their hand
+            # and draw seven cards" — Snort, Ruin Grinder: each player
+            # chooses for themselves in turn order, CR 101.4), so the draw is
+            # the player's who discards, as the card-advantage lane reads it
+            # (``_draw_owner_scope``). Who decides the "may" is the record's.
             actor = clause
     if actor == YOU_AND_OPPONENT_SCOPE:
         return InstructionPlayer("you", with_opponent=True)
