@@ -2422,7 +2422,8 @@ DEATH: tuple[Departure, ...] = (
         " type): with L13 deleted, Mythos of Nethroi's 'Destroy target nonland"
         " permanent if it's a creature or if {G}{W} was spent to cast this"
         " spell.' would be conditional on a creature too, which always meets"
-        " 'if it's a creature'",
+        " 'if it's a creature': settle first how a link holds a condition that"
+        " some of the permanents it names always meet",
     ),
     Departure(
         "L26",
