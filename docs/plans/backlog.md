@@ -850,7 +850,9 @@ phase-rs issue.
   or token" and `impact.per_use` counts the card itself (a nontoken Horror) among the creatures
   the use can take. To fix before the row goes: the link reads the kinds of permanent a
   sacrifice names as a narrowing (or a share of the board's), and the card's own `out` counts
-  only where the card is one of them.
+  only where the card is one of them. C4 deleted MANA L7d (Vaan, Street Thief's Treasure and
+  Kellan, the Kid's land after the controller's own declined cast: 0.631 to 0.901 and 0.536 to
+  0.766 on Commander).
   Three facts phase A's deletions left reading against the text, by the review of phase A
   (`drafts/review-table-a.md`, findings 3 and 4; on the fix round's head,
   `impact/table-a-fix1/out/probe-fix4-head.txt`), each the decider gap B1 resolves and none

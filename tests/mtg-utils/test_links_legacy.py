@@ -568,9 +568,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # control. Then search your library …": the "if you do" read past
         # "Then"
         ("L7", "Canoptek Wraith", "SearchLibrary", "conditional", True, False),
-        # "You may cast it. If you don't, create a Treasure token.": the "if
-        # you don't" after a free option read as a condition
-        ("L7d", "Vaan, Street Thief", "Treasure", "conditional", True, False),
         # "that player chooses target player who controls more lands than
         # they do and is their opponent. The first player may search …"
         ("L7f", "Oath of Lieges", "SearchLibrary", "conditional", True, False),
@@ -1425,6 +1422,17 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # sentence and gates the return alone; the land is put whatever the
         # clash gives
         ("MANA", "L7g", "Recross the Paths", "RevealUntil", {}, "conditional", False),
+        # C4, a free decline is no condition (the amendment "a condition is read
+        # where the text puts it", fix round 1: "An "if you don't" after the
+        # controller's own free option is no condition"). "exile the top card
+        # of that player's library. You may cast it. If you don't, create a
+        # Treasure token.": the Treasure is unconditional
+        ("MANA", "L7d", "Vaan, Street Thief", "Treasure", {}, "conditional", False),
+        # "you may cast a permanent spell with equal or lesser mana value from
+        # your hand without paying its mana cost. If you don't, you may put a
+        # land card from your hand onto the battlefield.": the land put is
+        # unconditional (its own "you may" an option, no condition)
+        ("MANA", "L7d", "Kellan, the Kid", "ChangeZone", {}, "conditional", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

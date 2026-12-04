@@ -70,3 +70,28 @@ back, with a `blocked_by` naming the gap (the link reads no narrowing for the ki
 a sacrifice names, and the number counts the card itself), and the gap is pinned by
 `test_the_removal_rows_a_gap_blocks`. Nothing moved: the commit changes no code a fact or a
 number reads. The tables hold DRAW 23 rows, MANA 23, DEATH 27 (sixteen blocked), USES 2.
+
+### C4: a free decline is no condition (row deleted: MANA L7d)
+
+**The ruling** (the amendment "a condition is read where the text puts it", fix round 1,
+2026-12-02): "An "if you don't" after the controller's own free option is no condition (the
+owner's ruling, "No condition: a free choice")." L7d read such an "if you don't" on the unit's
+clause chain as a condition of every link the unit delivers; the record reads it as none
+(`reads.free_decline`), so the row goes.
+
+**What moved**: the plan's two cards, in `conditional` and the count-once word "a condition"
+that reads it, and their `mana_made`, each up by 1/0.70 on the limited, Brawl and Commander
+boards. Vaan, Street Thief ("Whenever one or more Scouts, Pirates, and/or Rogues you control
+deal combat damage to a player, exile the top card of that player's library. You may cast it.
+If you don't, create a Treasure token."): 0.586 / 0.613 / 0.631 to 0.837 / 0.876 / 0.901 (the
+plan's 0.631 to 0.901); by hand, a Treasure, one mana once, made once (the trigger's event has
+no measured rate) in the share of games reaching each turn after the 3-drop arrives: on
+Commander 0.0866 + 0.2082 + 0.1212 + 0.0988 + ... = 0.901. Kellan, the Kid ("... you may cast a
+permanent spell with equal or lesser mana value from your hand without paying its mana cost. If
+you don't, you may put a land card from your hand onto the battlefield."): 0.466 / 0.530 /
+0.536 to 0.666 / 0.757 / 0.766 (the plan's 0.536 to 0.766); by hand, a land played early, the
+share of the turn a spare land is in hand times its mana over the turns counted: on Commander
+0.0866 x 1.799 + 0.2082 x 1.423 + 0.1212 x 1.015 + 0.0988 x 0.682 + ... = 0.766 (the per-turn
+inputs in `table-c1/probe-c1-worktree.txt`). The land's own "you may" is an option, no
+condition. Nothing the tuner reads moved (the mana number has no reader outside
+`_analysis/links/`). The tables hold DRAW 23 rows, MANA 22, DEATH 27, USES 2.

@@ -95,10 +95,11 @@ shared read of an instruction's player (ADR-0070's amendment "who receives
 the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
-its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7e and L7g
-(deleted by the table step's A3 and C1), the wrappers it reads
-(``ManaRead.chain``) in L7, L7d and L7f (as built also in L7g, which the
-table step's C1 deleted, and in L55, L58 and L58b, which its A2 deleted).
+its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7d, L7e and L7g
+(deleted by the table step's C4, A3 and C1), the wrappers it reads
+(``ManaRead.chain``) in L7 and L7f (as built also in L7d and L7g, which
+the table step's C4 and C1 deleted, and in L55, L58 and L58b, which its A2
+deleted).
 
 Slice 4: removal. The leave and death links (``links.deaths``, every
 builder: an instruction or cost leaf, a made object, a planeswalker or battle
@@ -211,9 +212,12 @@ you win", which gates the return alone); C2, the controller's own "you may" is
 no condition (the ruling "one value for every condition"), deleted nothing:
 DEATH L17c's one mover, Devouring Sugarmaw, would read a creature of yours
 sacrificed at every upkeep, which its text does not support, so the row stays,
-blocked by the link's missing narrowing (its ``blocked_by``). The tables now:
-:data:`DRAW` 23 rows (eight blocked), :data:`MANA` 23, :data:`DEATH` 27
-(sixteen blocked), :data:`USES` 2.
+blocked by the link's missing narrowing (its ``blocked_by``); C4, a free
+decline is no condition (the amendment "a condition is read where the text
+puts it", fix round 1), deleted MANA L7d (Vaan, Street Thief's Treasure and
+Kellan, the Kid's land after the controller's own "you may cast" declined).
+The tables now: :data:`DRAW` 23 rows (eight blocked), :data:`MANA` 22,
+:data:`DEATH` 27 (sixteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -1210,8 +1214,8 @@ def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
     ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The rows L7, L7d and L7f each name one shape of it (L7e, a fifth, went
-    with the table step's A3, L7g, a fourth, with its C1)."""
+    The rows L7 and L7f each name one shape of it (L7e went with the table
+    step's A3, L7g with its C1, L7d with its C4)."""
     return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
 
 
@@ -1248,26 +1252,6 @@ def _unheld_if_you_do(d: ManaRead) -> bool:
         and d.site.record.after is None
         and any(
             tag_of(cond) == "EffectOutcome" and _yours_to_decide(previous)
-            for _place, cond, previous in _chain_conditions(d)
-        )
-    )
-
-
-def _free_decline(d: ManaRead) -> bool:
-    """L7d: an "if you don't" on the chain after an option of the
-    controller's, which the link's record says waits on a free option of
-    theirs (``reads.free_decline``)."""
-    a = d.site.record.after
-    return (
-        _chain_other(d)
-        and a is not None
-        and a.relation == "did_not"
-        and a.waits_on == "free_option"
-        and a.decider == "you"
-        and any(
-            tag_of(cond) == "Not"
-            and tag_of(getattr(cond, "condition", None)) == "EffectOutcome"
-            and _yours_to_decide(previous)
             for _place, cond, previous in _chain_conditions(d)
         )
     )
@@ -1480,18 +1464,6 @@ MANA: tuple[Departure, ...] = (
         " Redeemer's 'If you do, create … tokens … Those tokens have"
         " \"Sacrifice this token: Add {C}.\"' does not reach the tokens'"
         " ability, so their mana would be certain",
-    ),
-    Departure(
-        "L7d",
-        ("conditional",),
-        "an 'if you don't' after the controller's own free option, on the"
-        " unit's clause chain ('You may cast it. If you don't, create a"
-        " Treasure token.' — Vaan, Street Thief), is a condition of every link"
-        " the unit delivers (mana._chain_gate 'other'); the record reads it as"
-        " none (reads.free_decline)",
-        2,
-        _free_decline,
-        sets=True,
     ),
     Departure(
         "L7f",
