@@ -9,6 +9,8 @@ worked from the card's oracle text.
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.crosswalk.reads import tag_of
 from mtg_utils._card_ir.trees import trees_for
@@ -78,3 +80,45 @@ def test_target_opponent_may_is_another_players():
     assert ("chosen_player", "may", "named_player") in {
         d for rec in _whos("Mishra's Command", "Discard") for d in rec
     }
+
+
+def test_that_player_may_pay_at_each_players_upkeep_is_each_players():
+    """ "At the beginning of each player's upkeep, that player may pay {2}. If
+    they do, they put a rope counter on a creature they control." (Fraying
+    Line): the payment is offered to the player whose upkeep it is (CR
+    102.1: "The active player is the player whose turn it is"), each player
+    on their own turn, as the record writes "that player may draw" at each
+    player's draw step (Academy Loremaster). "At the beginning of combat on
+    each player's turn, you may tap two untapped creatures you control."
+    (Kitt Kanto, Mayhem Diva) stays the controller's."""
+    assert _whos("Fraying Line", "PayCost") == [
+        (("each_player", "may", "instruction"),)
+    ]
+    assert _whos("Academy Loremaster", "Draw") == [
+        (("each_player", "may", "named_player"),)
+    ]
+    assert _whos("Kitt Kanto, Mayhem Diva", "PayCost") == [
+        (("you", "may", "instruction"),)
+    ]
+
+
+@pytest.mark.retirement_canary
+def test_step_players_payment_canary():
+    """phase writes Fraying Line's "that player may pay {2}" with the payer
+    ``Controller``, which the record reads as the step's player
+    (``terms._step_players_payment``). Once phase names that player, this
+    fails and the departure can go."""
+    from mtg_utils._card_ir.crosswalk.reads import iter_typed_nodes
+
+    tree = trees_for(test_card("Fraying Line"))[0]
+    payers = {
+        tag_of(getattr(n, "payer", None))
+        for unit in tree.units
+        for n in iter_typed_nodes(unit.node)
+        if tag_of(n) == "PayCost"
+    }
+    assert payers == {"Controller"}, (
+        "terms._step_players_payment: RETIRE-READY — phase names the player "
+        "whose upkeep it is as Fraying Line's payer. Delete the departure and "
+        "this canary."
+    )
