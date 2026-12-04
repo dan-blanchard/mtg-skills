@@ -693,8 +693,18 @@ phase-rs issue.
   `deck-tune`), with nothing to catch it: 0 on the whole bulk today, the pin bump's
   regeneration steps and `test_no_link_of_the_snapshot_is_loose` are the gate (ADR-0070,
   slice 4's fix round 1); the review suggested production degrade instead (log it, read the
-  link with no terms facts) and leave the raise to tests and the pin bump, for the owner.
-  *Four questions for the owner, undecided* (each an unblocked removal row whose deletion is a
+  link with no terms facts): the owner ruled on 2026-12-04 that it fails loudly.
+  *The four questions below were ANSWERED on 2026-12-04* (ADR-0070's amendment "rulings for
+  the table step"): L4, a "when you do" after a mandatory instruction is no condition (the
+  rows go, nothing moves); L37, piles are certain and the other player shapes the amount;
+  L16c, an Equipment's carried ability keeps the condition value; L12, covered by the ruling
+  on a mode chosen as the card enters. With them: an event's qualifier (rows L48) keeps the
+  condition value until the event's rate reads it, a state condition on a trigger for good
+  (Regal Behemoth, the mana table's open question). They stay here for their text. One card
+  the whole-bulk check found moved by slice 3: Mad Science Fair Project, legal in no format
+  (its d6 mana link's `conditional` True to False: row L5's die-roll gap in a shape the
+  predicate misses); left.
+  *Four questions for the owner* (each an unblocked removal row whose deletion is a
   ruling; text from `scryfall-lookup`): (L4) is a reflexive "when you do" after a mandatory
   instruction a condition of what follows? Auron, Venerated Guardian ("Whenever Auron attacks,
   put a +1/+1 counter on it. When you do, exile target creature defending player controls with
