@@ -199,9 +199,9 @@ the card went to L25c, and L25, turning no fact on any card, was deleted
 (L17b is now deleted with L25c alone). DRAW L25 is blocked by nothing since
 main's fix of who gains (ADR-0070's amendment "who gains: the trigger's
 player and the defending player": Harbor Guardian's and Sibilant Spirit's
-"defending player may draw a card" read as the defending player's draw). The tables now: :data:`DRAW` 23
-rows (eight blocked), :data:`MANA` 24, :data:`DEATH` 26 (fourteen blocked),
-:data:`USES` 2.
+"defending player may draw a card" read as the defending player's draw).
+The tables now: :data:`DRAW` 23 rows (eight blocked), :data:`MANA` 24,
+:data:`DEATH` 26 (fourteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2401,8 +2401,13 @@ DEATH: tuple[Departure, ...] = (
         " before slice 4; on Pillar Tombs of Aku, 'At the beginning of each"
         " player's upkeep, that player may sacrifice a creature of their"
         " choice', the option on the controller's own upkeep is the"
-        " controller's, which that reading does not tell apart)",
-        6,
+        " controller's, which that reading does not tell apart). It turns two"
+        " cards (Pillar Tombs of Aku, Star Athlete): on the four whose other"
+        " player's 'may' the record already names (Braids, Arisen Nightmare;"
+        " Braids's Frightful Return; Fandaniel, Telophoroi Ascian; Rakdos,"
+        " Patron of Chaos) it sets the decision the record gives since DEATH"
+        " L25 went (the table step's B1-0 d)",
+        2,
         lambda d: _punisher(d) and not _your_own_punisher(d),
         sets=True,
         blocked_by="Star Athlete's 'choose up to one target nonland permanent."
