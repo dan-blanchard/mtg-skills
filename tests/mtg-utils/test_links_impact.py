@@ -651,13 +651,20 @@ def test_a_supply_caps_the_uses():
 
 def test_each_players_upkeep_goes_off_each_turn_of_a_round():
     """The Abyss destroys a creature at each player's upkeep: on the
-    opponents' side three a round, against Royal Assassin's one a turn."""
+    opponents' side three a round, against Royal Assassin's one a turn; on
+    your side one a round, your own upkeep, which the turn the card arrives
+    has passed (``impact.passed_step_share``): one use fewer in the games that
+    reach that turn, the arrival weight (``impact.once_after`` with no
+    wait)."""
+    from mtg_utils._analysis.links.impact import once_after
+
     (abyss,) = counted_links(test_card("The Abyss"))
     assert uses(abyss, 4, COMMANDER, "theirs") == pytest.approx(
         3 * uses(abyss, 4, COMMANDER)
     )
+    arrived = sum(weight for _turn, weight in once_after(4, COMMANDER, "", 0))
     assert uses(abyss, 4, COMMANDER, "yours") == pytest.approx(
-        uses(abyss, 4, COMMANDER)
+        uses(abyss, 4, COMMANDER) - arrived
     )
 
 

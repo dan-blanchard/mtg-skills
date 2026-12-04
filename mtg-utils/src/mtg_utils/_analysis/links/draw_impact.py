@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.impact import (
     on_its_leaving,
     own_turn_step,
     paced,
+    passed_step_share,
     printed_value,
     repeat_reading,
     sick_wait,
@@ -558,6 +559,13 @@ def uses(
     if repeatable and activated and not link.use_kind and link.loyalty is None:
         _note(note, "Board.spare_mana")
     wait, arrival_share = sick_wait(link, board)
+    step = _own_step(link)
+    phase_step = repeatable and link.delivery == "triggered:phase"
+    each = _step_rate(link, board) if phase_step else 1.0
+    if phase_step and not step:
+        # counted on every player's turn (:func:`_step_rate`): the arrival
+        # turn's own passed step is not
+        arrival_share = passed_step_share(link, each, share=arrival_share)
     profile = use_turns(
         link.delivery,
         start,
@@ -572,14 +580,13 @@ def uses(
         stays=stays,
         wait=wait,
         arrival_share=arrival_share,
-        step=_own_step(link),
+        step=step,
         landfall=link.landfall,
         event=link.rate_event,
         use_kind=link.use_kind,
         arrival_rate=arrival,
     )
-    if repeatable and link.delivery == "triggered:phase":
-        each = _step_rate(link, board)
+    if phase_step:
         profile = tuple((turn, count * each) for turn, count in profile)
     profile = at_chapter(profile, link.chapter, board)
     total = sum(count for _turn, count in profile)

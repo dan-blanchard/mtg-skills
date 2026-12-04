@@ -2981,10 +2981,45 @@ def own_turn_step(link: _Stepped) -> str:
     only (``turns`` ``""``: "At the beginning of your upkeep"), else ``""``:
     a step on an opponent's turn, or on each player's ("At the beginning of
     each upkeep" — Verdant Force), comes round after the cast and does not
-    wait (:func:`use_turns`). The one test for the removal number and
-    ``bodies``; the mana number passes its step whoever's turn it is, since
-    the mana it counts is made on your own."""
+    wait (:func:`use_turns`), though on each player's the arrival round loses
+    your own use of a passed step (:func:`passed_step_share`). The one test
+    for the removal number and ``bodies``; the mana number passes its step
+    whoever's turn it is, since the mana it counts is made on your own."""
     return link.step if link.turns == "" else ""
+
+
+def passed_step_share(
+    link: _Stepped,
+    turns: float,
+    *,
+    yours: bool = True,
+    share: float | None = None,
+) -> float | None:
+    """The share of a round's uses that a step trigger on every player's turn
+    (``turns`` ``"each"``: "At the beginning of each upkeep" — Verdant Force)
+    still has in the round its card arrives, where a round holds ``turns``
+    uses, your own turn's among them where ``yours``: :func:`use_turns`'
+    ``arrival_share`` (times ``share``, one the link already has). The
+    numbers cast a permanent in its controller's main phase (a creature,
+    an artifact, an enchantment "during a main phase of their turn when the
+    stack is empty": CR 302.1, 301.1, 303.1), after that turn's upkeep and
+    draw step (CR 500.1: "beginning, precombat main, combat, postcombat
+    main, and ending"; CR 501.1: "untap, upkeep, and draw"), and an "at the
+    beginning of" trigger triggers as its step begins (CR 603.2b), so at a
+    step :data:`PASSED_STEPS` names the arrival turn's own use is gone and
+    each opponent's in that round is still to come: the round counts
+    ``turns - 1``, the later rounds ``turns``. ``share`` where nothing is
+    lost: a step the cast turn has not passed (beginning of combat, the end
+    step), a trigger on your own turns (it waits a turn,
+    :func:`own_turn_step`), on each opponent's or one player's, or a round
+    without your turn in it. The removal and card-draw numbers read it where
+    they count such a trigger on every player's turn; ``bodies``, which
+    counts it once a round, does not (held by the owner's ruling of
+    2026-12-03)."""
+    if link.turns != "each" or link.step not in PASSED_STEPS or not yours or turns <= 0:
+        return share
+    left = (turns - 1.0) / turns
+    return left if share is None else share * left
 
 
 class _Sick(Protocol):
@@ -3112,10 +3147,12 @@ def use_turns(
     2026-12-02). With ``arrival_share``, a repeatable use goes off on the
     turn each copy arrives at that share of its rate (:func:`sick_wait`: a
     trigger its block sets off as well as its attack, of a creature that
-    can't attack yet). With ``cap``, a repeatable use goes off no more than
-    that many times a turn on any turn it is out: a supply each use gives up
-    (the mana number's creatures to sacrifice for a trigger,
-    ``links.mana_impact``) caps its own rate rather than multiplying it.
+    can't attack yet; :func:`passed_step_share`: a trigger on every player's
+    turn at a step the cast turn has passed). With ``cap``, a repeatable use
+    goes off no more than that many times a turn on any turn it is out: a
+    supply each use gives up (the mana number's creatures to sacrifice for a
+    trigger, ``links.mana_impact``) caps its own rate rather than
+    multiplying it.
     With ``own_tap``, the use asks mana and taps a land the turn's mana
     counts, the card itself (on curve the turn's mana is one land a turn,
     :meth:`Arrival.first`): "The tap symbol in an activation cost means 'Tap
@@ -3520,6 +3557,15 @@ def uses_by_turn(
             return (0.0, ())
         return (reached, ((turn, reached),))
     wait, arrival_share = sick_wait(link, board)
+    if repeatable and side is not None and not link.via:
+        # counted on every player's turn (:func:`_turns`): the arrival turn's
+        # own passed step is not
+        arrival_share = passed_step_share(
+            link,
+            _turns(link, board, side),
+            yours=_yours_in_round(link, side),
+            share=arrival_share,
+        )
     profile = use_turns(
         link.via or link.delivery,
         start,
@@ -3753,6 +3799,16 @@ def _turns(link: DeathLink, board: Board, side: Side) -> float:
     if link.active_player and side == "yours":
         return 0.0
     return float(board.opponents)
+
+
+def _yours_in_round(link: DeathLink, side: Side) -> bool:
+    """Whether :func:`_turns`' round counts a use on your own turn: not for a
+    link that takes the active player's creature on their side, nor for one
+    that fights in one combat a round at most (its one use can come on an
+    opponent's turn)."""
+    if "CombatRelation" in link.narrowed:
+        return False
+    return not (link.active_player and side == "theirs")
 
 
 def bodies(card: dict, board: Board) -> float:

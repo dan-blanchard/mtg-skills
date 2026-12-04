@@ -567,15 +567,30 @@ phase-rs issue.
   scored as N102). It waits for two slices of their own: (1) `bodies` reads a trigger's
   condition (22 of the 34 cards carry one: the list by card text is in the review; four of
   the 12 the parser calls unconditional depend on whose turn it is: Octomancer, Thalisse,
-  Vren, Tombstone Stairwell); (2) the shared step count (`impact.step_turns` on that branch;
-  the removal and card-draw numbers share the convention today) counts the card's own upkeep
-  on the turn it arrives, which the card has already missed when cast in a main phase. Then
-  the commit is rebuilt on top. Also from that slice: `mana_made` has the same once-a-round
-  fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae Offering; Relic
+  Vren, Tombstone Stairwell); (2) the shared step count (`impact.step_turns` on that branch)
+  counted the card's own upkeep on the turn it arrives, which the card has already missed
+  when cast in a main phase: LANDED for the removal and card-draw numbers (branch
+  `overhaul/arrival-upkeep`, ADR-0070's amendment "a card has already missed its own upkeep
+  on the turn it arrives": the shared read `impact.passed_step_share`, for the rebuilt count
+  in `bodies` to read). Prerequisite (1) remains. Then the commit is rebuilt on top. Also
+  from that slice: `mana_made` has the same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae Offering; Relic
   Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep Quarry is the
   one land whose `bodies` is timed one land early (the removal, card-draw and `bodies`
   numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies` too and
   was not recounted.
+- **A trigger on other players' turns is counted at your own turn's reach** (2026-12-03,
+  ADR-0070's amendment "a card has already missed its own upkeep on the turn it arrives";
+  `~/mtg/tuner-work/cause-graph/impact/slice-arrival-upkeep/handwork.py`, its last section).
+  The removal and card-draw numbers count a step trigger on each opponent's turns (or every
+  player's) at the reach and stay of your own turn in the same round, but the game may end, or
+  the card leave, after your turn and before theirs. Unfixed; measured on the uses of five
+  cards as a bound: read at your next own turn's reach, they fall by at most 13.6% to 24.8%
+  (Magmatic Force and Baleful Force 15.9 / 13.6 / 15.2% on limited / Brawl / Commander, The
+  Abyss on the opponents' side 21.4 / 18.6 / 15.8%, Sheoldred, Whispering One 24.8 / 22.3 /
+  18.3%, Call to the Grave 23.1 / 20.1 / 17.2%), and with the next turn's stay as well by at
+  most 21.6% to 44.3%; the truth is between none and the bound, by when in a round games end
+  and cards leave, which the boards do not hold. `bodies` will meet it too once its count on
+  every player's turn lands.
 - **The plan from the seventh grilling** (2026-12-03; ADR-0070's amendment "a ruling reaches
   its reason, and the terms of an instruction"; facts in
   `~/mtg/tuner-work/cause-graph/drafts/grill-facts-2026-12-02.md` and `-12-03.md`). In order:
