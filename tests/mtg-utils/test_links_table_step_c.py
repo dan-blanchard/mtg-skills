@@ -24,6 +24,11 @@ from mtg_utils.testkit import test_card
 WITHIN = 0.002
 
 
+def _id(value: object) -> str:
+    """A parametrized case's id: a board by its name, anything else as is."""
+    return getattr(value, "name", None) or str(value)
+
+
 # ── C1: a condition gates what its sentence says (MANA L7g) ────────────────────
 
 
@@ -105,7 +110,7 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
         #   + 0.0988 x 0.682 + 0.0835 x 0.455 + 0.0704 x 0.325 + ... = 0.766
         ("Kellan, the Kid", COMMANDER, 0.766),
     ],
-    ids=lambda v: getattr(v, "name", None) or str(v),
+    ids=_id,
 )
 def test_c4_after_a_free_decline_no_condition(name, board, hand):
     assert mana_made(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
@@ -170,7 +175,7 @@ def test_c7_a_granted_triggers_state_is_a_condition(board, hand):
         #   0.9659 = 0.588)
         (COMMANDER, "yours", 0.597),
     ],
-    ids=lambda v: getattr(v, "name", None) or str(v),
+    ids=_id,
 )
 def test_c7_a_static_under_a_state_is_a_condition(board, side, hand):
     value = impact(test_card("Precipitous Drop"), board, side)[0]
@@ -247,7 +252,7 @@ def test_c7_a_static_under_a_state_is_a_condition(board, side, hand):
         ("Struggle for Project Purity", BRAWL, 0.536),
         ("Struggle for Project Purity", COMMANDER, 0.593),
     ],
-    ids=lambda v: getattr(v, "name", None) or str(v),
+    ids=_id,
 )
 def test_c8_a_label_chosen_as_it_enters_draws_with_no_condition(name, board, hand):
     assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
@@ -309,7 +314,7 @@ def test_c8_a_label_chosen_as_it_enters_makes_mana_with_no_condition(board, hand
         ("Phenomenon Investigators", BRAWL, "yours", 0.843),
         ("Phenomenon Investigators", COMMANDER, "yours", 0.883),
     ],
-    ids=lambda v: getattr(v, "name", None) or str(v),
+    ids=_id,
 )
 def test_c8_a_label_chosen_as_it_enters_removes_with_no_condition(
     name, board, side, hand
@@ -435,7 +440,7 @@ C9_WITHIN = 0.0005
         # commander: 0.9384 x 0.1253 = 0.1175
         ("Thousand-Faced Shadow", COMMANDER, 0.1175),
     ],
-    ids=lambda v: getattr(v, "name", None) or str(v),
+    ids=_id,
 )
 def test_c9_the_legend_rules_link_reads_the_copys_terms(name, board, hand):
     value = impact(test_card(name), board, "yours")[0]

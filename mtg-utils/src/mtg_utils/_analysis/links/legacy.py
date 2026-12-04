@@ -490,7 +490,9 @@ def _label_chosen_by_another(d: Read) -> bool:
     other than the controller (phase's ``Choose`` with a ``chooser``:
     "target opponent chooses self or others" — Feed the Machine), not as the
     permanent entered (a Siege's "As this enchantment enters, choose", a
-    replacement of its own with no chooser)."""
+    replacement of its own with no chooser). The read belongs in the record,
+    where ``terms`` files every such label as ``Choice("mode_as_entered",
+    "you")``: once it reads the chooser there, this helper and L12c go."""
     if d.unit is None:
         return False
     for node in iter_typed_nodes(d.unit.node):
@@ -2059,8 +2061,8 @@ DEATH: tuple[Departure, ...] = (
         2,
         lambda d: (
             _reads_conditions(d)
-            and _label_chosen_by_another(d)
             and bool(_entered_modes(d, CHOSEN_LABEL))
+            and _label_chosen_by_another(d)
         ),
         reads=_mode_condition(CHOSEN_LABEL),
         blocked_by="the record files a label another player chooses (phase's"
