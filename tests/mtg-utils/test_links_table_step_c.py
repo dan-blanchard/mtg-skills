@@ -1197,7 +1197,8 @@ def test_fix1_a_restriction_met_as_it_enters_is_no_condition():
         # Skarrgan Hellkite: no condition, so main's reading again: the use is
         # held once by its restriction word (the count-once whitelist reads no
         # counter on the card), the number's own figure for that use, an
-        # intermediate. Was 0.70 of it (theirs 0.1020 / 0.1847 / 0.3780, yours
+        # intermediate, not a hand value: the values below are main's, which
+        # the fix restores. Was 0.70 of it (theirs 0.1020 / 0.1847 / 0.3780, yours
         # 0.1197 / 0.2793 / 0.2540), out of Commander's removal row (line
         # 0.43); it is back in.
         # commander: theirs 0.3780 / 0.70 = 0.5400
@@ -1244,7 +1245,10 @@ def test_fix2_a_restriction_its_cost_always_meets_is_no_condition():
         # on main: the number's own figures, intermediates (Commander: the
         # sacrifice 0.1109, the pump 0.3765). Was the sacrifice plus 0.70 of
         # the pump: 0.3009 / 0.3630 / 0.3745. No row: the side is yours.
-        # commander: 0.1109 + 0.3765 = 0.4874
+        # commander: 0.1109 + 0.3765 = 0.4874. The pump from the board's
+        # inputs (the round's verification): 2.73 creatures of yours x 0.69
+        # attacking x 0.23 with toughness 1 x 0.8691 uses = 0.3765; the
+        # sacrifice's 0.1109 is the number's own figure.
         (LIMITED, 0.3955),
         (BRAWL, 0.4858),
         (COMMANDER, 0.4874),

@@ -213,9 +213,10 @@ cards, MANA L42's 3, L21's 1):
   (threshold's graveyard, hellbent's empty hand, metalcraft, delirium, coven, max speed, the
   city's blessing, an opponent's graveyard, poison counters, a creature died this turn), the
   card's own state (Bloodshot Trainee's "if this creature's power is 4 or greater",
-  Skarrgan Hellkite's "+1/+1 counter on it", Fungus Elemental's "entered this turn", Sawback
+  Skarrgan Hellkite's "+1/+1 counter on it" (fix round 1: met by the card's own choice as it
+  enters, no condition), Fungus Elemental's "entered this turn", Sawback
   Manticore's "attacking or blocking", which no price reads, Tourach's Gate's "if enchanted
-  land is untapped"), a level or a tier or "Solved" (Brimstone Mage, Guul Draz Assassin,
+  land is untapped" (fix round 1: met by the ability's own cost, no condition)), a level or a tier or "Solved" (Brimstone Mage, Guul Draz Assassin,
   Hearthhull, the Worldseed, Kavaron, Memorial World, Susur Secundi, Void Altar, the four
   Cases: the ruling of 2026-12-04 on them), and the state part beside a timing (Kongming's
   Contraptions' "only during the declare attackers step and only if you've been attacked
@@ -266,13 +267,14 @@ cards:
   0.5093, Sawback Manticore 0.6587 to 0.4611, Barbarian Ring and Cabal Pit 0.6645 to 0.4652,
   Ayli, Eternal Pilgrim 0.6270 to 0.4389, Bloodthirsty Ogre 0.5726 to 0.4008; also Bloodshot
   Trainee, Brimstone Mage, Guul Draz Assassin, Heidar, Rimewind Master, Keldon Megaliths,
-  Kongming's Contraptions, Skarrgan Hellkite, Vengeful Devil, Chittering Skitterling,
+  Kongming's Contraptions, Skarrgan Hellkite (fix round 1: back at main's value), Vengeful
+  Devil, Chittering Skitterling,
   Falkenrath Pit Fighter, Gas Guzzler, Loot, the Anomaly, Ragamuffyn, Susur Secundi, Tomb
   Tyrant (all three boards in `p2-classes.txt`). Two are not 0.70 of main, each by its text:
   Chainflinger ("{1}{R}, {T}: ... 1 damage to any target." beside the threshold "{2}{R}, {T}:
   ... 2 damage"), whose two {T} abilities are alternatives and whose plain one now wins
   (Commander theirs 0.4532 to 0.3911), and Tourach's Gate, whose conditional ability is added
-  to its Thrull sacrifice (yours 0.4874 to 0.3745).
+  to its Thrull sacrifice (yours 0.4874 to 0.3745; fix round 1: back at 0.4874).
 - mana, down by 0.70: Boxing Ring 0.8773 to 0.6141 (0.8773 x 0.70), Sanar 0.6417 to 0.4492,
   Undercity Scrounger 0.6258 to 0.4381 (Commander).
 - card draw, UP by 1 / 0.70 (no card-draw link on the bulk sits under a timing restriction;
@@ -287,7 +289,7 @@ cards:
 
 Row crossings: Commander's removal row (line 0.43) loses Bloodshot Trainee, Bloodthirsty
 Ogre, Brimstone Mage, Chainflinger, Guul Draz Assassin, Keldon Megaliths, Skarrgan Hellkite
-and Vengeful Devil; limited's (0.16) loses Chainflinger; no Brawl crossing, no wipe row (the
+(fix round 1: it stays in the row) and Vengeful Devil; limited's (0.16) loses Chainflinger; no Brawl crossing, no wipe row (the
 plan's nine and its Eradicator Valkyrie: the price read as a condition, class (iii)). Cards
 whose facts move with no number: the link takes nothing the number counts (a noncreature
 card sacrificing itself, a land destroyed, a player damaged), or a plainer ability sharing
@@ -412,3 +414,25 @@ yours 0.3009 / 0.3630 / 0.3745 to 0.3955 / 0.4858 / 0.4874. Both are main's figu
 The proof of the round's last commit against main's baseline, its need pages, CI's checks
 and the standing checks are in `table-c3-fix1/` (`verdict-final-vs-main.txt`,
 `needtop-commander.txt`, `needtop-brawl.txt`, `ci-final.txt`, `standing-checks-final.txt`).
+
+**The part against main after the round** (`table-c3-fix1/verdict-final-vs-main.txt`, main
+8fbb071c): 41 cards' numbers move (the slice's 43 less Skarrgan Hellkite and Tourach's Gate):
+the removal row on 10 cards, the wipe row on 3, theirs on 21, yours on 27, the card-draw
+number on 8, the mana number on 3; link facts on 166 cards; no lane; every table row's recount
+equal to its stated count.
+
+### What the verification left
+
+`~/mtg/tuner-work/cause-graph/drafts/verify-table-c3-fix1.md`: merge after text fixes; no
+code, fact or number to change. The rebase moved nothing of its own (the slice's 43 cards in
+the same cells at the same values, the link-fact changes equal); each fix disabled makes
+exactly its own tests fail. Tourach's Gate's pump worked from the board's inputs on Commander:
+2.73 creatures of yours x 0.69 attacking x 0.23 of toughness 1 x 0.8691 uses = 0.3765, with
+the Thrull sacrifice's 0.1109, 0.4874. The read behind fix 1 reaches 27 riot and unleash cards
+(CR 702.136a, 702.98a: "You may have this permanent enter with an additional +1/+1 counter on
+it."), of which Skarrgan Hellkite alone has a restriction the counter meets; the other 21
+restrictions on the card's own counters stay conditions, rightly (brick, oil, quest, unlock
+and hatchling counters, "no counters", station tiers). Left for the next slice of this lane:
+Olórin's Searing Light's each-opponent exile (the backlog, with its seven cards), whose side
+alone could be read at once (yours to nothing on seven cards, no theirs and no row moving)
+and whose count of each opponent needs the edict path.

@@ -1009,7 +1009,9 @@ phase-rs issue.
   opponent, no wrapper scope; Early Winter's creature mode is "Exile target creature", either
   side rightly). Alone it takes every such card's yours to nothing and moves no theirs
   (Olórin's link read as theirs gives the same 0.6692 / 0.6824 / 0.7697; yours 0.5561 /
-  0.5398 / 0.6388 to 0; Strategic Betrayal yours 0.7891 / 0.8034 / 0.8650 to 0), no row.
+  0.5398 / 0.6388 to 0; Strategic Betrayal yours 0.7891 / 0.8034 / 0.8650 to 0; the other
+  five's yours on Commander, by the round's verification: Blot Out 0.6554, End of the Hunt
+  0.6569, Debt to the Kami 0.8631, Doomfall 0.8631, Azula, Cunning Usurper 0.7610), no row.
   How many needs more than the read: Liliana's Triumph's "Each opponent sacrifices a creature
   of their choice" takes one of each opponent's by the sacrifice path alone
   (`DeathLink.each_player`, set only for a sacrifice; `impact._edict`, `_edict_takes`,
