@@ -64,7 +64,28 @@ they were numbers counted along one walk.
 
 **Nothing reads the new fact yet, and no number moves.** Proved on every card the bulk holds
 (35,454, one an oracle id) with the proof kit (`~/mtg/tuner-work/cause-graph/impact/kit/`;
-outputs in `~/mtg/tuner-work/cause-graph/impact/outcomes-s0-s1/`): PROOFS.
+outputs in `~/mtg/tuner-work/cause-graph/impact/outcomes-s0-s1/`, one folder a dump):
+
+- Numbers: the removal number on either side, `mana_made`, `bodies`, `cards_gained` and the
+  removal and wipe row answers on the three boards equal main's raw, after S0 and after the
+  slice's last commit (`pool.json` byte for byte; `verdict-s0.txt`,
+  `verdict-final-vs-main.txt`). Lanes: equal. Commander need pages (505 needs) and Historic
+  Brawl's (344): none changed in order or value. The table scan: all 58 rows ok, the same
+  rows. The kit's verdict: "nothing the tuner reads moved".
+- Link facts: the one difference is the new field (`facts_cmp.py` → `facts-cmp-s0.txt`):
+  with `branch` removed from the death, leave and mana links (and the outlet links among the
+  labels), every card's facts equal main's; card draw's `branch` equal field by field, the
+  three vote fields added, and its groups the same: no two links of one unit sit in one
+  group on one side and in two on the other. After S1 the facts equal S0's byte for byte.
+- The population: 332 of 13,623 leave links, 202 of 6,999 death links and 71 of 3,943 mana
+  links carry a non-empty `branch` (every link built, counted or not), each kind as the
+  design's section 1 counts it on the death and mana links (die 12 / 15, flip 11 / 2,
+  random 8 / 1, vote 4, labels 2 / 1, "instead" 140 / 39, "otherwise" 2 / 6, "if you don't"
+  20 / 7, "if you win" 3); no group holds outcomes of two kinds.
+- The design's `ident.py` (its 950 candidates against its base at 9d661038) finds 46
+  differences on main f409b3a8 and the same 46 on this branch (`ident-main-f409b3a8.txt`,
+  `ident-7295ef35.txt`): every one is main's move since 9d661038 (Outpost Siege, Frontier
+  Siege, Creepy Doll, Vaan, Street Thief and five more cards), none this branch's.
 
 The persisted caches' keys: every write-back sidecar's code key (`write_back.content_key`,
 over the signal path's import closure: card reads, provenance, job reads, quality) and the
