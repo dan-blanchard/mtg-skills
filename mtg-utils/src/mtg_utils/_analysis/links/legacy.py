@@ -1961,9 +1961,10 @@ def _toughness_taken(sdef: object) -> int | None:
         for mod in list_field(sdef, "modifications")
         if tag_of(mod) == "AddToughness"
     ]
-    if not values or not all(isinstance(value, int) for value in values):
+    fixed = [value for value in values if isinstance(value, int)]
+    if not values or len(fixed) != len(values):
         return None
-    taken = -sum(values)
+    taken = -sum(fixed)
     return taken if taken > 0 else None
 
 
