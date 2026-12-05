@@ -188,6 +188,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-04: [the table step, B1: a decider who may be the controller](0070/2026-12-04-the-table-step-b1-a-decider-who-may-be-the-controller.md)
 - 2026-12-04: [the table step, phase C, part one](0070/2026-12-04-the-table-step-phase-c-part-one.md)
 - 2026-12-04: [the table step, phase C, part two](0070/2026-12-04-the-table-step-phase-c-part-two.md)
+- 2026-12-04: [the table step, B1-3: the share, turned on](0070/2026-12-04-the-table-step-b1-3-the-share-turned-on.md)
 
 ## Consequences
 
