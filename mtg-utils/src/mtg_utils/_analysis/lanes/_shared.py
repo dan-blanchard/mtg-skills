@@ -411,9 +411,12 @@ def sacrificing_side(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
     yourself as well as each other player" — Virtus's Maneuver's ruling); "you
     and that player each sacrifice" is both of you; a sacrifice the player may
     decline (Braids, Arisen Nightmare's "each opponent may sacrifice") is still
-    theirs; and the "that player" of a trigger watching an opponent is that
-    opponent. With no ``unit`` (an ability a static grants), the sacrificed
-    filter's controller alone. A "keep some, sacrifice the rest" is every
+    theirs; the "that player" of a trigger watching an opponent is that
+    opponent; and the controller of the object a trigger watches, where the
+    ability names no object of its own, is an opponent when the trigger's
+    filter gives that object to one (Michiko Konda, Truth Seeker's "a source
+    an opponent controls"). With no ``unit`` (an ability a static grants),
+    the sacrificed filter's controller alone. A "keep some, sacrifice the rest" is every
     player's, you among them, whoever chooses (Cataclysm; Tragic Arrogance)."""
     if tag_of(node) == "ChooseAndSacrificeRest":
         return "either"

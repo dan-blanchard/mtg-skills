@@ -2312,10 +2312,6 @@ _ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
 #: fixed (the backlog); ``test_links_terms_deciders`` fails once a link reads
 #: another player's permanent alone, and the row goes.
 FREE_CHOICE_HELD: Mapping[str, str] = {
-    # "Whenever a source an opponent controls deals damage to you, that player
-    # sacrifices a permanent of their choice." phase writes "that player" as
-    # ParentTargetController, in a trigger with no target
-    "Michiko Konda, Truth Seeker": "the sacrificer is an opponent",
     # "Enchant creature or planeswalker an opponent controls / At the
     # beginning of your upkeep, enchanted permanent's controller sacrifices a
     # nonland permanent of their choice": ParentTargetController again

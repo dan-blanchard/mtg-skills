@@ -11828,6 +11828,15 @@ def _sac_actor_scope(
         if ctrl == "DefendingPlayer":
             return "opponents"
         if ctrl in ("ParentTargetController", "EventTargetController"):
+            if (
+                rules
+                and ctrl == "ParentTargetController"
+                and (_parent_is_an_opponents_watched_object(unit, node))
+            ):
+                # "Whenever a source an opponent controls deals damage to you,
+                # that player sacrifices a permanent of their choice" (Michiko
+                # Konda, Truth Seeker): the source's controller, an opponent
+                return "opponents"
             return "each"
     elif unit is not None and ctrl == "ParentTargetController":
         # A spell's or ability's "its controller sacrifices" — the controller of
@@ -11844,6 +11853,30 @@ def _sac_actor_scope(
         # Veil's "Separate all permanents target player controls")
         return TARGETED_PLAYERS if rules else "opponents"
     return None
+
+
+def _parent_is_an_opponents_watched_object(
+    unit: AbilityUnit, node: TypedMirrorNode
+) -> bool:
+    """Whether the object a trigger's sacrifice names by its controller
+    (phase's ``ParentTargetController``: "that player", "its controller") is
+    the object the trigger watches, given to an opponent by the trigger's
+    filter. No instruction before it names an object
+    (:func:`_names_the_watched_object`; the ability has no target of its
+    own), so its parent is the watched object, and that object's filter
+    names an opponent's (:func:`_watched_object_side`, the read
+    :func:`instruction_player` resolves the same player by): Michiko Konda,
+    Truth Seeker's "a source an opponent controls". A watched object whose
+    filter names no controller stays every player's ("Whenever a creature
+    dies, that creature's controller sacrifices a land" — Burning Sands;
+    "Whenever a source deals damage to this creature" — Phyrexian
+    Obliterator), and so does a trigger that watches no object but the card
+    (Lava Runner's "that spell or ability's controller"), which
+    :func:`_watched_object_side` reads as yours by default."""
+    return (
+        _names_the_watched_object(unit, node)
+        and _watched_object_side(unit) == "opponents"
+    )
 
 
 #: :func:`sacrificing_side`'s actor for a player the ability targets or picks

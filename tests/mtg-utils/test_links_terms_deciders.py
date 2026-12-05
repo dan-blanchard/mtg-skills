@@ -572,11 +572,10 @@ def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
 
 #: Item 4's held links (``impact.FREE_CHOICE_HELD``): on Commander, (face, your
 #: side's value, held). Each link reads ``whose`` "either" where its text gives
-#: only another player's permanent: "that player" is the opponent whose source
-#: dealt the damage (Michiko Konda); the enchanted permanent is an opponent's
+#: only another player's permanent: the enchanted permanent is an opponent's
 #: (Strangling Grasp: "Enchant creature or planeswalker an opponent
 #: controls"); "Each opponent returns ..." (Dispersal). With the free choice
-#: they would read 0.8831, 0.6417, 0.5733 (``impact/table-b1-3/
+#: they would read 0.6417, 0.5733 (``impact/table-b1-3/
 #: verdict-wip-item4-nohold-vs-8a22ebca.txt``). The test fails once the read
 #: gives such a link another player's permanent alone, and the hold goes.
 
@@ -584,7 +583,6 @@ def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
 @pytest.mark.parametrize(
     ("name", "face", "held"),
     [
-        ("Michiko Konda, Truth Seeker", "Michiko Konda, Truth Seeker", 0.2208),
         ("Vengeful Strangler // Strangling Grasp", "Strangling Grasp", 0.1604),
         ("Discovery // Dispersal", "Dispersal", 0.1433),
     ],
@@ -602,6 +600,40 @@ def test_a_held_link_keeps_the_victims_share(name, face, held):
     assert whose == {"either"}, whose
     got = impact.impact(card, impact.COMMANDER, "yours")[0]
     assert got == pytest.approx(held, abs=5e-4)
+
+
+def test_an_opponents_watched_source_makes_its_controller_sacrifice():
+    """Michiko Konda, Truth Seeker: "Whenever a source an opponent controls
+    deals damage to you, that player sacrifices a permanent of their choice."
+    (its ruling: "One permanent is sacrificed each time an opponent's source
+    deals damage to Michiko Konda's controller"). Phase writes "that player"
+    as the controller of the parent object (``ParentTargetController``) in an
+    ability that names no object of its own, so the parent is the source the
+    trigger watches, which its filter gives to an opponent: the sacrifice is
+    theirs alone (CR 701.21a: "A player can't sacrifice ... something that's
+    a permanent they don't control"). Your side reads none of it (0.2208 on
+    Commander before, the victim's share held), the opponents' side is
+    unchanged, and the "any" side, the better of the two sides before
+    (``impact.per_use``: one player sacrifices, whichever side), is the
+    opponents' alone. A watched object whose filter names no controller stays
+    every player's (Phyrexian Obliterator's "a source", Burning Sands's "a
+    creature")."""
+    from mtg_utils._analysis.links import deaths, impact
+
+    card = test_card("Michiko Konda, Truth Seeker")
+    for share in ("you", "another"):
+        assert {lk.whose for lk in deaths.card_leave_links(card, share)} == {
+            "theirs"
+        }, share
+    for board in (impact.COMMANDER, impact.BRAWL, impact.LIMITED):
+        assert impact.impact(card, board, "yours")[0] == 0.0
+        theirs = impact.impact(card, board, "theirs")[0]
+        assert theirs > 0.0
+        assert impact.impact(card, board, "any")[0] == theirs
+    for name in ("Phyrexian Obliterator", "Burning Sands"):
+        assert {lk.whose for lk in deaths.card_leave_links(test_card(name), "you")} == {
+            "either"
+        }, name
 
 
 def test_any_side_reads_another_players_share():
