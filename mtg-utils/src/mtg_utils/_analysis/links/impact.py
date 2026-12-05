@@ -4330,6 +4330,35 @@ def _ceilinged(
     )
 
 
+def once_and_again(
+    card: dict,
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    *,
+    yours_to_pick: bool | None = None,
+) -> tuple[float, float | None]:
+    """:func:`card_link_impact`'s two readings of ``link``, before the
+    count-once ceiling takes the smaller: counted once, and repeating at its
+    own rate (:func:`_at_its_rate`; ``None`` where a route has no such
+    reading), each route at its weight (:func:`wait_routes`). The ceiling on
+    what an "instead" upgrade adds reads them (:func:`upgrade_worths`)."""
+    once = again = 0.0
+    rated = True
+    for weight, read in wait_routes(link, board, link.skip_wait):
+        once += weight * _card_link_impact(
+            card, read, board, side, yours_to_pick=yours_to_pick
+        )
+        repeating = _at_its_rate(read, board)
+        if repeating is None:
+            rated = False
+        else:
+            again += weight * _card_link_impact(
+                card, repeating, board, side, yours_to_pick=yours_to_pick
+            )
+    return once, (again if rated else None)
+
+
 def _card_link_impact(
     card: dict,
     link: DeathLink,
@@ -4591,7 +4620,13 @@ def impact(
         return (0.0, None)
     total = sum_by_ability(
         outcomes_weighed(
-            [(got, link) for got, link in scored if link.whose != "self"], board
+            _upgrades_read(
+                card,
+                [(got, link) for got, link in scored if link.whose != "self"],
+                board,
+                side,
+            ),
+            board,
         ),
         event_rate=board.event_rate,
     )
@@ -4656,8 +4691,10 @@ def unread_arms(
       "they get -2/-2 instead", typed on one target beside the -1/-1 to
       "creatures target player controls"; Shatterskull Smashing's "twice X
       damage divided as you choose among" its two targets, read on one).
-    * (until the ceiling's reading of the upgrade, S8b) a repeating ability's
-      better version, held back by the conservative rule.
+    * a repeating ability's upgrade held back by the conservative rule
+      (:func:`held_back`) where an arm holds more than one link: the owner's
+      ruling G57 reads one upgrade over one plain version
+      (:func:`upgrade_worths`).
 
     A held group keeps the reading before either/or outcomes' S8
     (:func:`arms_held`): its outcome is not on its links, the ability's
@@ -4674,10 +4711,74 @@ def unread_arms(
         if (
             any(reads and arm not in linked for arm, reads in given.items())
             or _fewer_objects(taken, rest)
-            or any(link.repeatable and link.unpriced for link in taken)
+            or (
+                any(held_back(link) for link in taken)
+                and (len(taken) != 1 or len(rest) != 1)
+            )
         ):
             held.add(group)
     return frozenset(held)
+
+
+def held_back(link: DeathLink | ManaLink) -> bool:
+    """Whether a link is a repeating use the conservative rule holds back,
+    counted once with its repeating reading the ceiling (its words,
+    ``unpriced``; the owner's ruling of 2026-12-02)."""
+    return bool(link.repeatable and link.unpriced)
+
+
+def upgrade_worths[L: (DeathLink, ManaLink)](
+    scored: list[tuple[float, L]],
+    full: Callable[[L], float],
+    readings: Callable[[L], tuple[float, float | None]],
+) -> list[tuple[float, L]]:
+    """``scored`` with each "instead" on a repeating ability read by the
+    owner's ruling G57 of 2026-12-04: "A repeating ability with a better
+    version "instead": the plain part in full, the ceiling on what the
+    upgrade adds." "A card never reads below what it does with no condition
+    met." Where the arm its condition gives is one link held back by the
+    conservative rule (:func:`held_back`) beside one link of the other arm:
+    the plain link read whole, its arm's chance off (``full``: what it does
+    with no condition met, repeating as it reads with no upgrade), and the
+    upgrade link worth what it adds over it, the count-once ceiling on that
+    add: the smaller of the upgrade counted once less the plain version
+    counted once and the upgrade repeating less the plain version repeating
+    (``readings``), the plain version read under the upgrade's condition
+    and words, never below nothing. Added by the shared weighing (each worth
+    taken as it is), the use reads the plain part plus the add. On a one-shot
+    the two readings are one and the sum is R13's weighing (the arm at the
+    value, the other at the rest). ``full`` and ``readings`` are the
+    number's own reads of a link (the removal number's on its side, the mana
+    number's)."""
+    pairs: dict[GroupKey, dict[str, list[int]]] = {}
+    for at, (_got, link) in enumerate(scored):
+        for one in link.branch:
+            if one.kind == "instead" and one.group is not None:
+                pairs.setdefault(one.group, {}).setdefault(one.arm, []).append(at)
+    out = list(scored)
+    for group, arms in pairs.items():
+        taken, rest = arms.get("taken", []), arms.get("rest", [])
+        if len(taken) != 1 or len(rest) != 1:
+            continue
+        upgrade, plain = scored[taken[0]][1], scored[rest[0]][1]
+        if not held_back(upgrade):
+            continue
+        whole = replace(
+            plain, branch=tuple(b for b in plain.branch if b.group != group)
+        )
+        under = replace(
+            whole,
+            conditional=True,
+            unpriced=tuple(dict.fromkeys((*plain.unpriced, *upgrade.unpriced))),
+        )
+        once, again = readings(upgrade)
+        once_plain, again_plain = readings(under)
+        added = once - once_plain
+        if again is not None and again_plain is not None:
+            added = min(added, again - again_plain)
+        out[rest[0]] = (full(whole), plain)
+        out[taken[0]] = (max(0.0, added), upgrade)
+    return out
 
 
 def _fewer_objects(taken: Sequence[Any], rest: Sequence[Any]) -> bool:
@@ -4788,6 +4889,33 @@ def outcomes_weighed[L](
             continue
         out.append((use_value(items, board, kinds), items[0][1]))
     return out
+
+
+def _upgrades_read(
+    card: dict, scored: list[tuple[float, DeathLink]], board: Board, side: Side
+) -> list[tuple[float, DeathLink]]:
+    """``scored`` (the card's links on ``side``, each its worth) with each
+    "instead" on a repeating ability read by G57 (:func:`upgrade_worths`), on
+    ``side`` as :func:`card_link_impact` reads a link there. On the ``"any"``
+    side a link read by each share (:func:`_each_share`) keeps the weighing's
+    reading: its worth is two sides' and their caps, not one reading."""
+    if side == "any" and any(
+        (link.active_player and link.turns == "each") or _each_side(link)
+        for _got, link in scored
+    ):
+        return scored
+
+    def full(link: DeathLink) -> float:
+        return card_link_impact(
+            card, link, board, side, yours_to_pick=_your_pick(card, link, side)
+        )
+
+    def readings(link: DeathLink) -> tuple[float, float | None]:
+        return once_and_again(
+            card, link, board, side, yours_to_pick=_your_pick(card, link, side)
+        )
+
+    return upgrade_worths(scored, full, readings)
 
 
 def _chooser_unread(scored: Sequence[tuple[float, Any]]) -> set[object]:

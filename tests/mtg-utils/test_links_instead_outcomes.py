@@ -245,3 +245,91 @@ def test_an_instead_crosses_the_rows():
     assert labels.sweeps_for_a_row(test_card("Gangrenous Zombies"), BRAWL)
     for name in ("Arrow Storm", "Twinstrike"):
         assert labels.removes_for_a_row(test_card(name), COMMANDER), name
+
+
+# ── S8b: an "instead" on a repeating ability (the owner's ruling G57) ──────────
+
+
+def test_a_repeating_upgrade_reads_the_plain_part_and_its_capped_add():
+    """G57: "A repeating ability with a better version "instead": the plain
+    part in full, the ceiling on what the upgrade adds." The plain link reads
+    whole (1.0 repeating, its arm's chance off); the upgrade, held back by the
+    conservative rule, reads counted once 0.4 and repeating 1.4 at its
+    condition, the plain version under that condition 0.2 and 0.7: the add is
+    the smaller of 0.4 - 0.2 and 1.4 - 0.7, 0.2, so the use reads 1.0 + 0.2.
+    Taken out (R13 alone) the plain link would read at the rest of the
+    value and the upgrade at its ceiling."""
+    plain = _death(_arm("rest"), verb="plain", repeatable=True)
+    up = replace(
+        _death(_arm("taken"), verb="up", repeatable=True),
+        conditional=True,
+        unpriced=("a condition",),
+    )
+    reads = {"plain": (0.0, 0.0), "up": (0.4, 1.4)}
+
+    def readings(link):
+        if link.verb == "plain":
+            assert link.conditional
+            assert "a condition" in link.unpriced
+            assert link.branch == ()
+            return (0.2, 0.7)
+        return reads[link.verb]
+
+    out = removal.upgrade_worths([(0.3, plain), (0.4, up)], lambda _l: 1.0, readings)
+    assert [got for got, _link in out] == pytest.approx([1.0, 0.2])
+    # a one-shot upgrade (not held back) keeps R13's weighing
+    once = replace(up, repeatable=False, unpriced=())
+    assert removal.upgrade_worths(
+        [(0.3, plain), (0.4, once)], lambda _l: 1.0, readings
+    ) == [
+        (0.3, plain),
+        (0.4, once),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "want", "tol"),
+    [
+        # "At the beginning of your upkeep, this enchantment deals 2 damage to
+        # any target. If you're the monarch, it deals 7 damage instead." The 2
+        # damage each upkeep, 2.221 on Commander, in full; the 7 damage counted
+        # once at the value 0.399 less the 2 damage the same way 0.327, against
+        # repeating 1.661 less 1.555: the add the smaller, 0.072: 2.293 (main
+        # 2.221; the arms weighed with no ceiling on the add, 1.065).
+        ("Court of Ire", COMMANDER, 2.293, 0.01),
+        ("Court of Ire", LIMITED, 0.886, 0.01),
+    ],
+)
+def test_a_repeating_instead_in_the_removal_number(name, board, want, tol):
+    _within(impact(test_card(name), board, "theirs")[0], want, tol)
+
+
+@pytest.mark.parametrize(
+    ("name", "want"),
+    [
+        # "{T}: Add one mana of any color. If you control a creature with power
+        # 4 or greater, add two mana of any one color instead." The one mana
+        # each turn, 3.233 on Commander, in full; a mana ability is read each
+        # turn with no repeating reading, so the conditional upgrade counts
+        # once: 0.998 at the value, less the one mana once at the value, 0.499:
+        # 3.233 + 0.499 = 3.731 (the owner's ruling names the card: "The
+        # unconditional version repeats as it reads today (3.23 mana)").
+        ("Ilysian Caryatid", 3.731),
+        # "{T}: Add one mana ... If this creature has a +1/+1 counter on it,
+        # add three mana of that type instead": 3.233 + (1.497 - 0.499) = 4.230
+        ("Incubation Druid", 4.230),
+    ],
+)
+def test_a_repeating_instead_in_the_mana_number(name, want):
+    _within(mana_made(test_card(name), COMMANDER), want, 0.01)
+
+
+def test_a_repeating_instead_crosses_the_rows():
+    """Akoum Hellkite ("Whenever a land you control enters, this creature
+    deals 1 damage to any target. If that land is a Mountain, this creature
+    deals 2 damage instead") enters limited's removal row: the 1 damage in
+    full, 0.146, and the 2 damage's add, 0.042, 0.188 (main read the 1 damage
+    alone)."""
+    card = test_card("Akoum Hellkite")
+    _within(impact(card, LIMITED, "theirs")[0], 0.188, 0.003)
+    assert labels.removes_for_a_row(card, LIMITED)

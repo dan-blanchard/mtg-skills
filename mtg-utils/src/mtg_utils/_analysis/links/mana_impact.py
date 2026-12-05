@@ -74,6 +74,7 @@ from mtg_utils._analysis.links.impact import (
     sum_by_ability,
     transformed_once,
     turn_weights,
+    upgrade_worths,
     use_turns,
     wait_routes,
 )
@@ -789,10 +790,53 @@ def link_mana(
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
     what is known of the deck the card is in (:class:`ManaDeck`)."""
+    return (
+        sum(
+            weight * (once if again is None else min(once, again))
+            for weight, once, again in _route_reads(
+                link, card, board, cast_on=cast_on, gross=gross, deck=deck
+            )
+        )
+        or 0.0
+    )
+
+
+def link_once_and_again(
+    link: ManaLink, card: dict, board: Board, *, deck: ManaDeck | None = None
+) -> tuple[float, float | None]:
+    """:func:`link_mana`'s two readings of ``link``, before the count-once
+    ceiling takes the smaller: counted once, and repeating at its own rate
+    (``None`` where a route has no such reading), each route at its weight.
+    ``impact.upgrade_worths`` reads the ceiling on what an "instead" upgrade
+    adds from them (the owner's ruling G57)."""
+    once = again = 0.0
+    rated = True
+    for weight, one, more in _route_reads(link, card, board, deck=deck):
+        once += weight * one
+        if more is None:
+            rated = False
+        else:
+            again += weight * more
+    return once, (again if rated else None)
+
+
+def _route_reads(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    *,
+    cast_on: float | None = None,
+    gross: bool = False,
+    deck: ManaDeck | None = None,
+) -> list[tuple[float, float, float | None]]:
+    """Each route of a use of ``link`` (``impact.wait_routes``): its weight,
+    its mana counted once and repeating at its own rate (``None`` where it has
+    no such reading); none where the mana is another player's or waits on a
+    cast from another zone than the hand."""
     if not counts_as_yours(link) or link.cast_elsewhere:
         # another player's, or gated on a cast from another zone than the
         # hand, which the cast counted never is
-        return 0.0
+        return []
     sunburst = isinstance(link.counter_uses, int) and link.counter_uses < 0
     if sunburst and "{X}" not in (card.get("mana_cost") or ""):
         # counters it enters with by the colours spent to cast it (sunburst —
@@ -821,17 +865,16 @@ def link_mana(
         profile = uses(read, when, board, stays)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
-    def ceilinged(route: ManaLink) -> float:
-        once = made(route)
+    def readings(route: ManaLink) -> tuple[float, float | None]:
         repeating = _at_its_rate(route, board, stays)
         # counting once is a ceiling (the owner's ruling of 2026-12-02)
-        return once if repeating is None else min(once, made(repeating))
+        return made(route), (None if repeating is None else made(repeating))
 
     # each route of a use that waits out summoning sickness at its weight
-    return sum(
-        weight * ceilinged(read)
+    return [
+        (weight, *readings(read))
         for weight, read in wait_routes(link, board, link.skip_wait)
-    )
+    ]
 
 
 def _at_its_rate(link: ManaLink, board: Board, stays: Stays) -> ManaLink | None:
@@ -875,8 +918,15 @@ def mana_impact(
     if not links:
         return (0.0, None)
     scored = [(link_mana(link, card, board, deck=deck), link) for link in links]
+    # an "instead" on a repeating ability: the plain part in full, the
+    # ceiling on what the upgrade adds (the owner's ruling G57)
+    read = upgrade_worths(
+        scored,
+        lambda link: link_mana(link, card, board, deck=deck),
+        lambda link: link_once_and_again(link, card, board, deck=deck),
+    )
     total = sum_by_ability(
-        outcomes_weighed(scored, board, WEIGHED), event_rate=board.event_rate
+        outcomes_weighed(read, board, WEIGHED), event_rate=board.event_rate
     ) - land_losses(card, board)
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1]) if total > 0 else (0.0, None)
