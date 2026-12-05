@@ -1344,7 +1344,8 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
     earlier during the resolution"). Not the same relation as "III — Sacrifice
     a Mountain. If you do, this Saga deals 3 damage to each creature." (The
     First Eruption): an "if you do" after a mandatory instruction, a cost by
-    the owner's ruling (CR 118.12), still a condition here."""
+    the owner's ruling (CR 118.12), priced by its supply since costs part one
+    (item 3: a Mountain, a land the board measures), no condition."""
     (fight,) = _waits("Back for More")
     assert (fight.relation, fight.waits_on) == ("when_did", "mandatory")
     assert tm.reflexive_on_mandatory(fight)
@@ -1356,7 +1357,7 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         for k in counted_links(test_card("The First Eruption"))
         if k.verb == "DamageAll" and k.amount == 3
     ]
-    assert link.conditional
+    assert not link.conditional
 
 
 @pytest.mark.parametrize(

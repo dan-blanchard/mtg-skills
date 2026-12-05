@@ -1070,9 +1070,9 @@ phase-rs issue.
   "otherwise" arm after another player's option (Zur's Weirding), until the card-draw number
   reads that option once there: `draw_impact._weighed` exempts only an "if you don't" from a
   second reading, so deleting the row would read it twice (0.2377 to 0.1664 cards on
-  Commander). Divert Disaster's record reads its "If they do" as waiting on the counter (a
-  mandatory instruction) where the text asks about the payment; the condition it gives is the
-  same. C5 gave the record's view the reading of a "when you do" after a mandatory instruction
+  Commander). Divert Disaster's record read its "If they do" as waiting on the counter (a
+  mandatory instruction) where the text asks about the payment (fixed by costs part one,
+  item 3: an "unless" makes it the payer's option, `terms._Builder._mandatory_referent`). C5 gave the record's view the reading of a "when you do" after a mandatory instruction
   (no condition; `terms.reflexive_on_mandatory`) and deleted MANA L4 and DEATH L4 (five numbers
   up by 1 / 0.70: Calibrated Blast's removal, Rewrite History, U.S.S. Farragut, Bold Explorer,
   The Last Ronin, Glissa's Retriever). Left: the record reads Yotia Declares War's "II — Tap any

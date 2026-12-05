@@ -128,3 +128,92 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
     )
+
+
+# Item 3: a mandatory "Do X. If you do, Y" is a cost priced by its supply (the
+# owner's ruling of 2026-12-04; CR 118.12): the card itself is always payable, a
+# plain creature, a land of a basic land type, the card's own counters it enters
+# with and mana are supplies the board measures, so the "if you do" is no
+# condition. Each mover read the one condition value on the link it gates: main's
+# value over 0.70 (main's, quoted from the proof kit, the number's intermediate).
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Mystery Key: "When equipped creature deals combat damage to a player,
+        # sacrifice this Equipment. If you do, draw three cards."
+        # main: 1.6558, 1.7023, 1.7502
+        ("Mystery Key", "gained", (2.3654, 2.4318, 2.5003)),
+        # Standstill: "When a player casts a spell, sacrifice this enchantment. If
+        # you do, each of that player's opponents draws three cards."
+        # main: 1.6558, 1.7023, 1.7502
+        ("Standstill", "gained", (2.3654, 2.4318, 2.5003)),
+        # Garruk, the Veil-Cursed: "[-1]: Sacrifice a creature. If you do, search
+        # your library for a creature card, reveal it, put it into your hand,
+        # then shuffle." main: 0.6490, 0.6450, 0.6643
+        (
+            "Garruk Relentless // Garruk, the Veil-Cursed",
+            "gained",
+            (0.9272, 0.9215, 0.9490),
+        ),
+        # Aang's Iceberg: "Waterbend {3}: Sacrifice this enchantment. If you do,
+        # scry 2." main: 0.2679, 0.2777, 0.2890
+        ("Aang's Iceberg", "gained", (0.3827, 0.3967, 0.4128)),
+        # Flame-Kin War Scout: "When another creature enters, sacrifice this
+        # creature. If you do, this creature deals 4 damage to that creature."
+        # main: 0.3776, 0.2740, 0.5564
+        ("Flame-Kin War Scout", "theirs", (0.5394, 0.3914, 0.7949)),
+        # The First Eruption: "I — This Saga deals 1 damage to each creature
+        # without flying. ... III — Sacrifice a Mountain. If you do, this Saga
+        # deals 3 damage to each creature." The two chapters add up; only III
+        # moves: main 0.9668, 0.9318, 2.5551, of which III (the move over
+        # 0.30/0.70) 0.5416, 0.4923, 1.5505 and I 0.4252, 0.4395, 1.0046;
+        # III over 0.70: 0.7737, 0.7033, 2.2150; added to I:
+        ("The First Eruption", "theirs", (1.1989, 1.1428, 3.2196)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_3_a_mandatory_cost_priced_by_its_supply(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
+
+
+def _wait(name: str, verb: str):
+    from mtg_utils._analysis.links import terms as tm
+    from mtg_utils._card_ir.crosswalk.reads import tag_of
+    from mtg_utils._card_ir.trees import trees_for
+
+    for tree in trees_for(test_card(name)):
+        tt = tm.terms(tree)
+        nodes = {tt._index[id(n)]: n for n in tt._nodes if id(n) in tt._index}
+        for key, rec in tt.items():
+            if rec.after is not None and tag_of(nodes.get(key)) == verb:
+                return rec.after
+    raise AssertionError(name)
+
+
+def test_item_3_the_record_errors_another_players_choice():
+    """The two record errors the ruling names, and their kin. "Counter target
+    spell unless its controller pays {2}. If they do, you create a Lander
+    token." (Divert Disaster; CR 118.12a: "[Do something] unless [a player does
+    something else]" means "[A player may do something else]. If [that player
+    doesn't], [do something]."): the "If they do" waits on the payer's option,
+    no mandatory instruction. "Target player discards a card unless they put a
+    card from their hand on top of their library. If that player discards a
+    card this way" (Tainted Specter): an instruction phase could not parse, a
+    wait the record cannot read. Recover's "you may pay {2}{U}{U}. If you do,
+    return this card ... Otherwise, exile this card." (Controvert): the
+    controller's own payment. "that player discards a card at random. If the
+    player does, they draw a card." (Skullknocker Ogre): the damaged player's
+    discard, no payment of yours."""
+    divert = _wait("Divert Disaster", "Token")
+    assert (divert.waits_on, divert.decider) == ("free_option", "target_controller")
+    assert _wait("Tainted Specter", "DamageAll").waits_on == "unknown"
+    controvert = _wait("Controvert", "ChangeZone")
+    assert (controvert.waits_on, controvert.decider, controvert.what) == (
+        "payment",
+        "you",
+        ("mana",),
+    )
+    ogre = _wait("Skullknocker Ogre", "Draw")
+    assert ogre.what == ()

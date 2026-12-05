@@ -2722,8 +2722,11 @@ GOLDEN = [
     # one or more creatures, that attacking player may discard a card. If the
     # player does, they draw a card." (Curse of Chaos): the attacking player's
     # option, each player's on their own attack (you when you attack). The
-    # discard is a payment of the record (the option's action); the arm names
-    # nothing of yours given up, the option not being yours alone.
+    # discard is the attacking player's (its target names who discards), no
+    # payment of yours, as Gix, Yawgmoth Praetor's "its controller may pay 1
+    # life" (costs part one, item 3: a player action's player is its
+    # target, terms.PLAYER_ACTIONS); the arm names nothing of yours given up,
+    # the option not being yours alone.
     (
         "Curse of Chaos",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2740,17 +2743,7 @@ GOLDEN = [
                 aligned=True,
             ),
         ),
-        {
-            K("trigger", 0, ("execute", "effect")): Payment(
-                what="discard",
-                when="resolution",
-                supply="unmeasured",
-                count=1,
-                surface="optional",
-                leaf="Discard",
-                pool="",
-            )
-        },
+        {},
     ),
     # "Whenever a creature deals combat damage to one of your opponents, its
     # controller may pay 1 life. If they do, they draw a card." (Gix, Yawgmoth

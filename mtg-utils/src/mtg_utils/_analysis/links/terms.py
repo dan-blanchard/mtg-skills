@@ -929,6 +929,11 @@ COST_WHAT: Mapping[str, What] = {
     "UnattachFrom": "other",
 }
 
+#: The instructions of :data:`COST_WHAT` whose ``target`` names the player who
+#: performs them, not an object they act on (a discard, a payment of life or
+#: energy, a mill).
+PLAYER_ACTIONS: frozenset[str] = frozenset({"Discard", "PayLife", "PayEnergy", "Mill"})
+
 #: The cost combinators ``reads.iter_cost_leaves`` opens into their leaves: a
 #: ``Composite`` (each paid), a ``OneOf`` (one paid: its leaves' surface
 #: ``one_of``).
@@ -2843,6 +2848,11 @@ class _Builder:
         if tag_of(node) == "PayCost":
             return tag_of(getattr(node, "payer", None)) in (None, "Controller", "You")
         target = getattr(node, "target", None)
+        if tag_of(node) in PLAYER_ACTIONS:
+            # the player who acts is the target ("that player discards a card
+            # at random. If the player does" — Skullknocker Ogre: the damaged
+            # opponent's discard, no payment of yours)
+            return tag_of(target) in (None, "Controller", "You")
         if tag_of(target) in (None, "SelfRef", "Controller"):
             return True
         return r.filter_controller(target) in ("You", None)
@@ -3069,8 +3079,11 @@ class _Builder:
             option, waits, decider = self._referent(start, wrapper)
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
+        if waits == "mandatory" and option is not None:
+            waits, decider, payment = self._mandatory_referent(ctx, option)
         if (
-            okey is not None
+            payment is None
+            and okey is not None
             and option is not None
             and decider in ("you", None)
             and waits in ("free_option", "mandatory")
@@ -3097,6 +3110,43 @@ class _Builder:
         what = (payment.what,) if payment is not None else ()
         supply = (payment.supply,) if payment is not None else ()
         return After(okey, relation, waits, what, supply, decider)
+
+    def _mandatory_referent(
+        self, ctx: _Ctx, option: object
+    ) -> tuple[WaitsOn, Who | None, Payment | None]:
+        """What an "if [a player] does" refers to where the instruction before
+        it is no option of its own: an "unless" on that instruction (CR
+        118.12a: "[Do something] unless [a player does something else]" means
+        "[A player may do something else]. If [that player doesn't], [do
+        something]") makes it the payer's option, so "If they do" asks whether
+        the payer paid ("Counter target spell unless its controller pays {2}.
+        If they do, you create a Lander token." — Divert Disaster: another
+        player's option, no payment of yours; recover's "exile it unless you
+        pay": your payment); an instruction phase could not parse
+        (:data:`UNPLACED_COSTS`: "Target player discards a card unless they
+        put a card from their hand on top of their library. If that player
+        discards a card this way" — Tainted Specter) is no instruction the
+        record can read, so the wait is ``unknown``; else the instruction is
+        mandatory, as it reads (its payment, if any, read by the caller)."""
+        if (tag_of(option) or "") in UNPLACED_COSTS:
+            return "unknown", None, None
+        owner = r.find_owner_wrapper(ctx.root, option)
+        tax = getattr(owner, "unless_pay", None)
+        if not isinstance(tax, TypedMirrorNode):
+            return "mandatory", None, None
+        who = self._payer(ctx, option, tax)
+        if who != "you":
+            return "free_option", who, None
+        paid = next(
+            (
+                self.payments[key]
+                for leaf in r.iter_cost_leaves(getattr(tax, "cost", None))
+                if (key := self.index.get(id(leaf))) is not None
+                and key in self.payments
+            ),
+            None,
+        )
+        return "payment", "you", paid
 
     def _settle_afters(self) -> None:
         """Each "if you do" / "if you don't" / "when you do" carries the
@@ -3643,20 +3693,48 @@ def open_conditions(s: Site) -> tuple[Condition, ...]:
     )
 
 
+def _your_cost(a: After) -> bool:
+    """The wait is on an option of the controller's own that gives something
+    up (an ``action`` or a ``payment``, :meth:`_Builder._after`)."""
+    return a.waits_on in ("action", "payment") and a.decider == "you"
+
+
+def _mandatory_cost(a: After) -> bool:
+    """An "if you do" on a mandatory instruction ("Do X. If you do, Y" with X
+    mandatory): the owner's ruling of 2026-12-04, "a cost priced by its
+    supply" (CR 118.12: the clause "checks whether the player chose to pay an
+    optional cost or started to pay a mandatory cost")."""
+    return a.relation == "did" and a.waits_on == "mandatory"
+
+
+def paid_mandatory(a: After) -> bool:
+    """A mandatory "Do X. If you do, Y" whose X the board prices
+    (:func:`_mandatory_cost`): the card itself, "always payable" (the owner's
+    ruling: "sacrifice this Equipment. If you do, draw three cards" — Mystery
+    Key), or a payment whose supply the count-once whitelist measures (a
+    plain creature, a land of a basic land type, the card's own counters it
+    entered with, mana: "Sacrifice a Mountain. If you do" — The First
+    Eruption; "remove a hope counter from this enchantment. If you do" — Dawn
+    of a New Age): no condition. What the board cannot price (an artifact, a
+    creature of a named kind) keeps the condition value."""
+    return _mandatory_cost(a) and (a.what == ("the_card",) or a.supply == ("measured",))
+
+
 def _priced_wait(a: After) -> bool:
     """An "if you do" / "when you do" on a plain creature of the controller's
     given up as the ability resolves, at the controller's own option ("you
     may sacrifice a creature. If you do" — Thomil, the Destroyer's [0]; "you
     may sacrifice another creature. When you do" — Cavalier of Night's enters
-    trigger): a cost priced by the creatures you have (the owner's rulings on
-    an optional creature cost and on costs, "whether the ability is one-shot
-    or repeating"; CR 118.12: "The action [do something] is a cost, paid when
-    the spell or ability resolves"), no condition and no option."""
+    trigger) or by a mandatory instruction ("Sacrifice a creature. If you do"
+    — Garruk, the Veil-Cursed's -1): a cost priced by the creatures you have
+    (the owner's rulings on an optional creature cost and on costs, "whether
+    the ability is one-shot or repeating", and on "Do X. If you do, Y" with X
+    mandatory; CR 118.12: "The action [do something] is a cost, paid when the
+    spell or ability resolves"), no condition and no option."""
     return (
         a.relation in ("did", "when_did")
         and a.what == ("plain_creature",)
-        and a.waits_on in ("action", "payment")
-        and a.decider == "you"
+        and (_your_cost(a) or _mandatory_cost(a))
     )
 
 
@@ -3702,13 +3780,14 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
     ``reads.free_decline``), a creature priced as a cost
-    (:func:`_priced_after`) and a "when you do" after a mandatory instruction
-    (:func:`reflexive_on_mandatory`).
+    (:func:`_priced_after`), a mandatory cost the board prices
+    (:func:`paid_mandatory`) and a "when you do" after a mandatory
+    instruction (:func:`reflexive_on_mandatory`).
     Read on ``share`` (:func:`resolved`; ``None``: as written), as every
     view below."""
     s = _at(s, share)
     a = s.record.after
-    if a is None or _priced_after(s) or reflexive_on_mandatory(a):
+    if a is None or _priced_after(s) or reflexive_on_mandatory(a) or paid_mandatory(a):
         return False
     return not (
         a.relation == "did_not"
@@ -3784,7 +3863,17 @@ def may_decline(s: Site, *, share: Share | None = None) -> bool:
     the player chose to pay an optional cost"). The mana number's floor on a
     use its controller chooses (``mana_impact.chooses``) reads it."""
     s = _at(s, share)
-    return any(map(your_option, s.record.decides)) or creatures_given(s) > 0
+    if any(map(your_option, s.record.decides)):
+        return True
+    a = s.record.after
+    asked = (
+        rec.after
+        for rec in s.terms.values()
+        if rec.after is not None and rec.after.on == s.key
+    )
+    return creatures_given(s) > 0 and (
+        (a is not None and _your_cost(a)) or any(map(_your_cost, asked))
+    )
 
 
 def your_option(d: Decider, *, share: Share | None = None) -> bool:

@@ -361,8 +361,20 @@ after one still is) and deleted MANA L4 and DEATH L4, which then turned
 nothing (Brokers Hideout's "sacrifice it. When you do, search", Back for
 More's "When you do, it fights"); DEATH L4x, after an optional action of the
 controller's, stays for the slice on costs.
-The tables as the code has them now: :data:`DRAW` 19 rows (twelve blocked),
-:data:`MANA` 14 (ten blocked), :data:`DEATH` 23 (eighteen blocked),
+Costs, part one (ADR-0070's amendment "costs, part one: what a card makes its
+controller give up on resolution"): item 2, a plain creature given up at the
+controller's option is a cost on any unit (:func:`terms._priced_wait`), deleted
+MANA L29 and L59 (the mana links' ``optional`` read off
+:func:`terms.may_decline`); item 3, a mandatory "Do X. If you do, Y" whose X the
+board prices is no condition (:func:`terms.paid_mandatory`), with the record's
+errors on another player's choice fixed first (an "unless" makes the "if
+they do" the payer's option; an instruction phase could not parse is a wait
+the record cannot read; a player action's player is its target), and added
+DRAW L63 and DEATH L63, blocked: such a cost on a repeating ability no link
+fact caps by its supply (Dawn of a New Age's hope counters, Clockwork Hydra's
++1/+1 counters) keeps its condition.
+The tables as the code has them now: :data:`DRAW` 20 rows (thirteen blocked),
+:data:`MANA` 12 (ten blocked), :data:`DEATH` 24 (nineteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -370,7 +382,8 @@ instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
 amendments "the table step, phase A", "the table step, phase C, part one",
 "the table step, phase C, part two", "the table step, phase C, part
-three" and "the table step, phase C, part four".
+three" and "the table step, phase C, part four"; its amendment "costs, part
+one: what a card makes its controller give up on resolution".
 """
 
 from __future__ import annotations
@@ -406,6 +419,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     reflexive_holds,
     static_affected,
     tag_of,
+    unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
@@ -487,6 +501,45 @@ class Departure:
     #: read by the removal, card-draw and mana links); empty: its own table's
     #: family alone.
     families: tuple[str, ...] = ()
+
+
+def _uncapped_resolving_cost(d: Read) -> bool:
+    """A mandatory "Do X. If you do" whose X the record prices by its supply
+    (:func:`terms.paid_mandatory`), where X is neither the card itself (given
+    up once) nor a plain creature (``sacrifices``, capped by the creatures
+    you have), on an ability that goes again (an activated ability, a
+    repeating trigger): no link fact caps its uses by that supply
+    (``spends`` and ``counter_uses`` are the activation cost's,
+    ``deaths.unit_use_facts``), so the cost read as no condition would let
+    the link repeat with no limit ("Whenever this creature attacks or
+    blocks, remove a +1/+1 counter from it. If you do, it deals 1 damage to
+    any target." — Clockwork Hydra; "At the beginning of your end step,
+    remove a hope counter from this enchantment. If you do, draw a card." —
+    Dawn of a New Age)."""
+    a = d.site.record.after
+    unit = d.site.unit
+    if (
+        a is None
+        or unit is None
+        or not tm.paid_mandatory(a)
+        or a.what in (("the_card",), ("plain_creature",))
+    ):
+        return False
+    if unit.origin == "ability":
+        return unit.kind == "Activated"
+    return unit.origin == "trigger" and unit_repeats(
+        unit, d.site.tree, attacks_again=True
+    )
+
+
+_UNCAPPED_COST_GAP = (
+    "no link fact caps the uses of a repeating ability by a supply its"
+    " instruction gives up as it resolves (spends and counter_uses read the"
+    " activation cost alone, deaths.unit_use_facts): with the row deleted,"
+    " the owner's ruling on a mandatory 'Do X. If you do' (a cost priced by"
+    " its supply) would read no condition and no limit, the link repeating"
+    " past the counters the card has"
+)
 
 
 #: Each card-draw fact the record derives, by the link field it fills; the
@@ -1346,6 +1399,17 @@ DRAW: tuple[Departure, ...] = (
         207,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
+    ),
+    Departure(
+        "L63",
+        ("conditional",),
+        "a mandatory cost the board prices, given up as a repeating ability"
+        " resolves and capped by no link fact (the card's own counters), keeps"
+        " the condition it read before costs part one",
+        1,
+        _uncapped_resolving_cost,
+        sets=True,
+        blocked_by=_UNCAPPED_COST_GAP,
     ),
 )
 
@@ -2643,6 +2707,17 @@ DEATH: tuple[Departure, ...] = (
         " a creature is found at every upkeep, where by the text one leaves only"
         " when the controller picks an artifact or enchantment creature or a"
         " creature token",
+    ),
+    Departure(
+        "L63",
+        ("conditional", "own_condition"),
+        "a mandatory cost the board prices, given up as a repeating ability"
+        " resolves and capped by no link fact (the card's own counters), keeps"
+        " the condition it read before costs part one",
+        1,
+        _uncapped_resolving_cost,
+        sets={"conditional": True, "own_condition": False},
+        blocked_by=_UNCAPPED_COST_GAP,
     ),
 )
 

@@ -191,3 +191,85 @@ cost, item 3's.
 Tests: `test_links_costs_part_one.py` (every mover on the three boards; Thomil and Cavalier of
 Night worked in full in `test_links_count_once_ceiling.py`), the deleted rows' cards in
 `test_links_legacy.py::test_a_deleted_rows_card_reads_the_record`.
+
+### Item 3: a mandatory "Do X. If you do, Y" is a cost priced by its supply (added: DRAW L63, DEATH L63, both blocked)
+
+**First, the record errors.** The ruling names two: "An "If they do" that is another
+player's choice is not this shape (Divert Disaster, Tainted Specter: record errors to fix
+first)." The measurement found every card of each error among the mandatory waits
+(`measure-main.json`, the X's tag and the payer of an "unless" on it):
+
+- an "unless" on the instruction before the "if they do" (CR 118.12a: "[Do something]
+  unless [a player does something else]." means "[A player may do something else]. If [that
+  player doesn't], [do something]."): the wait is now the payer's option
+  (`terms._Builder._mandatory_referent`): another player's on Divert Disaster, Assimilate
+  Essence, Don't Make a Sound ("Counter target spell unless its controller pays {2}. If they
+  do, surveil 2."), Rhystic Lightning and Tibalt, Wicked Tormentor's first +1; the
+  controller's own payment on recover's "exile it unless you pay" (Controvert, Grim Harvest,
+  Icefall, Krovikan Rot, Resize, Sun's Bounty) and Great Desert Hellion's "sacrifice Great
+  Desert Hellion unless you discard a card. If you discard a card this way" (their
+  `own_condition` turns True; no number moves, a payment of mana or of a card being a
+  condition the board does not price in an option, left below);
+- an instruction phase could not parse (`Unimplemented`): the wait is `unknown`, no
+  mandatory instruction (Tainted Specter, Bewitching Leechcraft, Channel, Chiss-Goria,
+  Frenzied Geistblaster, Goldberry, Jeweled Bird, Modular Monstrosity, Scavenger Hunt, Soul
+  Servitude, Squirrel Dealer, Takklemaggot, Vendilion Clique, Yavimaya Bloomsage); it still
+  reads the condition value;
+- a player action whose player is another (`terms.PLAYER_ACTIONS`: a discard, a payment of
+  life or energy, a mill, whose `target` names the player who acts): no payment of yours
+  ("that player discards a card at random. If the player does, they draw a card." —
+  Skullknocker Ogre; Curse of Chaos's attacking player's discard, as Gix, Yawgmoth Praetor's
+  "its controller may pay 1 life" already read).
+
+No number moves by the fixes (Divert Disaster's and Rhystic Lightning's waits read another
+player's decision before them by other reads).
+
+**What changed.** `terms.paid_mandatory`: a mandatory "if you do" (relation `did`, the wait
+`mandatory`) whose X is the card itself (always payable: the ruling) or a payment whose
+supply the count-once whitelist measures (a plain creature, a land of a basic land type, the
+card's own counters it enters with, mana) is no condition (`terms.after_is_condition`); a
+plain creature is carried on the link (`terms._priced_wait`, `sacrifices`). What the board
+does not price keeps the condition value: a creature or permanent of a named kind (Basalt
+Golem, Transmute Artifact), counters of another kind, and every resolving discard (the
+whitelist reads a discard effect's `filter`, `MISSING`, as a filter: all 13 mandatory
+discards are "unmeasured"; left below). DRAW L63 and DEATH L63 keep the condition where such
+a cost is given up by an ability that goes again and is neither the card nor a creature
+(`legacy._uncapped_resolving_cost`): no link fact caps those uses by the supply
+(`spends` and `counter_uses` are the activation cost's), so with the rows deleted Dawn of a
+New Age ("At the beginning of your end step, remove a hope counter from this enchantment. If
+you do, draw a card.") would read 0.5519 / 0.5674 / 0.5834 to 2.9562 / 3.3779 / 3.8140 cards
+and Clockwork Hydra ("Whenever this creature attacks or blocks, remove a +1/+1 counter from
+it. If you do, it deals 1 damage to any target.") 0.1637 / 0.1625 / 0.3546 to 0.2339 /
+0.3806 / 0.6973 theirs, 0.2144 / 0.3303 / 0.2915 to 0.3063 / 0.5877 / 0.4797 yours, past
+the counters each has (`costs-1/rowless-wip3.txt`). Needed: a resolving payment's supply on
+the link (the counters it enters with, as `counter_uses` reads an activation cost's).
+
+**Movers** (`costs-1/movers-item3.txt`; the commit before against this one), limited / Brawl
+/ Commander:
+
+- card draw (4 up, main's over 0.70): Mystery Key and Standstill 1.6558 / 1.7023 / 1.7502 to
+  2.3654 / 2.4318 / 2.5003 (the ruling's 1.750 to 2.500); Garruk, the Veil-Cursed's "[−1]:
+  Sacrifice a creature. If you do, search your library for a creature card" 0.6490 / 0.6450
+  / 0.6643 to 0.9272 / 0.9215 / 0.9490; Aang's Iceberg's "Waterbend {3}: Sacrifice this
+  enchantment. If you do, scry 2." 0.2679 / 0.2777 / 0.2890 to 0.3827 / 0.3967 / 0.4128.
+- removal theirs (3 up): Flame-Kin War Scout 0.3776 / 0.2740 / 0.5564 to 0.5394 / 0.3914 /
+  0.7949 and Bloodletter 0.5095 / 0.5421 / 1.2726 to 0.7279 / 0.7744 / 1.8180 (main's over
+  0.70); The First Eruption 0.9668 / 0.9318 / 2.5551 to 1.1989 / 1.1428 / 3.2196 (chapter
+  III, 0.5416 / 0.4923 / 1.5505, over 0.70, added to chapter I's unchanged 0.4252 / 0.4395 /
+  1.0046).
+- removal yours (3 up): The First Eruption 1.0946 / 1.1993 / 1.3241 to 1.3973 / 1.4972 /
+  1.6928, Bloodletter 1.5018 / 1.6413 / 1.6074 to 1.7866 / 1.9692 / 1.9100, Flame-Kin War
+  Scout 1.3297 / 1.3928 / 1.4557 to 1.5616 / 1.6283 / 1.7011: the damage now leads the
+  card's own sacrifice within its ability.
+- ROW CROSSINGS: Bloodletter (legal in no format: the lookup says "legal in: nowhere") enters the
+  wipe row on the limited, Brawl and Commander boards ("it deals 2 damage to each creature
+  and each player", now no condition).
+- link facts only: Grave Peril and Yuna's Decision (`conditional` False; the number takes
+  another link of the card), Victimize and Yuna's Decision (`sacrifices` 1), the recover and
+  Great Desert Hellion `own_condition`s above. Lanes: 0 changed; the table scan holds.
+
+The plan's Q3 reading (no condition for every mandatory "if you do") moved 52 cards; the
+ruling (a cost priced by its supply) moves these seven, keeps the condition on the
+unmeasured ones (Kindle the Carnage's discard, Clockwork Hydra and Dawn of a New Age by the
+rows) and fixes Tainted Specter's record, so neither Clockwork Hydra nor Tainted Specter
+enters the Commander removal row.

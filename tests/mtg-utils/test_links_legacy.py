@@ -102,6 +102,7 @@ def test_the_rows_a_gap_blocks():
         "L33b",
         "L43b",
         "L45b",
+        "L63",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
@@ -216,6 +217,10 @@ def test_an_empty_table_reads_the_record_alone():
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
+        # "At the beginning of your end step, remove a hope counter from this
+        # enchantment. If you do, draw a card.": a mandatory cost the board
+        # prices, on a repeating trigger no link fact caps by its counters
+        ("L63", "Dawn of a New Age", "Draw", "conditional", True, False),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -774,6 +779,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L28b",
         "L32b",
         "L32d",
+        "L63",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
@@ -950,6 +956,10 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+        # "Whenever this creature attacks or blocks, remove a +1/+1 counter
+        # from it. If you do, it deals 1 damage to any target.": a mandatory
+        # cost the board prices, on a repeating trigger no link fact caps
+        ("L63", "Clockwork Hydra", "DealDamage", "conditional", True, False),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
