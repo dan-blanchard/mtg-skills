@@ -10805,7 +10805,11 @@ def met_by_its_cost(node: object, condition: object) -> bool:
         target = getattr(tap, "target", None)
         if (
             (
-                (tag_of(tap) == "SetTapState" and settap_state(tap) == "Tap")
+                (
+                    isinstance(tap, TypedMirrorNode)
+                    and tag_of(tap) == "SetTapState"
+                    and settap_state(tap) == "Tap"
+                )
                 or tag_of(tap) == "Tap"
             )
             and names_attached_object(target)
