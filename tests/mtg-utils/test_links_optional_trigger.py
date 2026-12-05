@@ -21,6 +21,7 @@ import pytest
 from mtg_utils._analysis.links import draw_impact, draws, legacy, mana, mana_impact
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import terms as tm
+from mtg_utils._card_ir.crosswalk.reads import iter_typed_nodes, present, tag_of
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -366,3 +367,32 @@ def test_a_keyword_actions_give_up_is_a_cost():
     assert not naga.conditional
     assert naga.sacrifices == 0
     assert 0.3613 < _commander("Watchful Naga") < 0.3653
+
+
+def test_known_wrong_yennetts_cast_has_no_parity_constraint():
+    """KNOWN WRONG (G77; the backlog): "Whenever Yennett attacks, reveal the
+    top card of your library. You may cast it without paying its mana cost if
+    its mana value is odd. If you don't cast it, draw a card." Phase drops "if
+    its mana value is odd": the cast carries no constraint and no condition,
+    and phase's cast constraint has no parity form (the strict loader rejects
+    one), so the link reads every revealed card castable. Carried as a
+    known-wrong fact, not built as a condition: no number moves (each attack
+    gives one card either way; the draw, the better outcome, reads 0.6190 on
+    Commander). Fails once phase types the parity."""
+    trees = trees_for(test_card("Yennett, Cryptic Sovereign"))
+    casts = [
+        node
+        for tree in trees
+        for unit in tree.units
+        for node in iter_typed_nodes(unit.node)
+        if tag_of(node) == "CastFromZone"
+    ]
+    assert casts
+    assert not any(present(getattr(node, "constraint", None)) for node in casts)
+    (cast,) = [
+        k
+        for k in _links("Yennett, Cryptic Sovereign", legacy.DRAW)
+        if k.verb == "CastFromZone"
+    ]
+    assert not cast.conditional
+    assert 0.6170 < _commander("Yennett, Cryptic Sovereign") < 0.6210
