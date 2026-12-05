@@ -258,9 +258,9 @@ L32d out of the deleted state shape: an "instead" upgrade's condition
 (Precipitous Drop's "-5/-5 instead as long as you've completed a dungeon"),
 which the removal number, taking the better link and weighing no "instead",
 would read as if the dungeon were never completed, so it reads no condition
-until the number weighs one (blocked). With B1-3's deletions above, the tables
-now: :data:`DRAW` 19 rows (six blocked), :data:`MANA` 19 (nine blocked),
-:data:`DEATH` 25 (sixteen blocked), :data:`USES` 2 (one blocked).
+until the number weighs one (blocked). The tables then (without B1-3's deletions above):
+:data:`DRAW` 22 rows (eight blocked), :data:`MANA` 20, :data:`DEATH` 27
+(eighteen blocked), :data:`USES` 2.
 
 Phase C, part two: C-G53, a level, a station tier or "Solved" is a condition
 for now (the owner's ruling of 2026-12-04: the ability waits on a payment
@@ -298,6 +298,9 @@ creature") and L27d (on whose turn it is: Bello, Bard of the Brambles's
 "During your turn"). The L48 rows, deleted with L27 until then, are deleted
 alone. The tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 19
 (twelve blocked), :data:`DEATH` 30 (twenty-three blocked), :data:`USES` 2.
+Those are phase C's counts on their own; with B1-3's six deletions above, the
+tables hold :data:`DRAW` 20 rows (ten blocked), :data:`MANA` 18 (eleven
+blocked), :data:`DEATH` 28 (twenty-one blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
