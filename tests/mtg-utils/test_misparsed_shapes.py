@@ -2325,3 +2325,30 @@ def test_opponent_option_token_canary():
     assert fixed["execute"]["effect"]["owner"] == {"type": "OriginalController"}
     contract = test_phase_records("Tempting Contract")[0]
     assert correct_misparsed_shapes(contract) is contract
+
+
+@pytest.mark.retirement_canary
+def test_restated_bite_canary():
+    """Chocobo Kick: "Target creature you control deals damage equal to its
+    power to target creature an opponent controls. If this spell was kicked,
+    the creature you control deals twice that much damage instead." Phase
+    types the kicked damage on ``ParentTarget`` with no source, so the doubled
+    damage reads as dealt by the spell to the creature of yours. The stage
+    writes the replaced bite's target and source on it (CR 614.1a, 614.6):
+    the creature of yours deals it to the opponent's creature, so no creature
+    of yours dies to the card (0 on Commander; 0.607 before the row)."""
+    (rec,) = test_phase_records("Chocobo Kick")
+    bite = rec["abilities"][0]["sub_ability"]
+    instead = bite["sub_ability"]["effect"]
+    assert instead["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes restated bite: RETIRE-READY — phase types Chocobo "
+        "Kick's kicked damage on the bite's target. Delete the restated-bite row "
+        "and this canary."
+    )
+    assert not instead.get("damage_source")
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]
+    assert fixed["sub_ability"]["effect"]["target"] == bite["effect"]["target"]
+    assert fixed["sub_ability"]["effect"]["damage_source"] == "Target"
+    from mtg_utils._analysis.links.impact import impact
+
+    assert impact(test_card("Chocobo Kick"), COMMANDER, "yours")[0] == 0.0

@@ -438,6 +438,19 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   player takes the token as yours, the opponent deciding.
   ``test_opponent_option_token_canary`` fails once phase types the creator.
 
+* **A bite's "instead" written on the creature dealing it.** "Target creature
+  you control deals damage equal to its power to target creature an opponent
+  controls. If this spell was kicked, the creature you control deals twice
+  that much damage instead" (Chocobo Kick) types the kicked damage as an
+  "instead" ``DealDamage`` on ``ParentTarget`` with no ``damage_source``,
+  under the bite it replaces (``DealDamage`` with ``damage_source: Target``
+  on the opponent's creature). The replaced event is the bite's (CR 614.1a,
+  614.6): the same creature of yours deals the doubled damage to the same
+  target; an "it" with no source reads as damage the spell deals to the first
+  object the spell named, the creature of yours. The bite's ``target`` and
+  ``damage_source`` are written on the "instead". One card at v0.133.0.
+  ``test_restated_bite_canary`` fails once phase types it.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -478,6 +491,7 @@ from mtg_utils._card_ir.clause_grammar import (
     untargeted_object_effects,
     verb_list_pump,
 )
+from mtg_utils._card_ir.crosswalk.reads import INSTEAD_CONDITIONS
 from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, add_keyword, static_def
 from mtg_utils._card_ir.perpetual_rules import (
     PERPETUAL_RESIDUES,
@@ -2246,6 +2260,32 @@ def _opponent_option_tokens(rec: dict) -> list[dict]:
     return out
 
 
+def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
+    """``(bite, instead)`` for each bite (``DealDamage`` with
+    ``damage_source: Target``) whose ``sub_ability`` is an "instead"
+    (``reads.INSTEAD_CONDITIONS``) ``DealDamage`` on ``ParentTarget`` with no
+    ``damage_source``: 1 card at v0.133.0 (Chocobo Kick), the one such
+    "instead" of every bite of the bulk
+    (``impact/outcomes-s2-s3/item3/census-raw.json``, shape A)."""
+    out: list[tuple[dict, dict]] = []
+    for body in _ability_bodies(rec):
+        effect = body["effect"]
+        sub = body.get("sub_ability")
+        if not isinstance(sub, dict):
+            continue
+        replaced = sub.get("effect") or {}
+        if (
+            effect.get("type") == "DealDamage"
+            and effect.get("damage_source") == "Target"
+            and (sub.get("condition") or {}).get("type") in INSTEAD_CONDITIONS
+            and replaced.get("type") == "DealDamage"
+            and (replaced.get("target") or {}).get("type") == "ParentTarget"
+            and not replaced.get("damage_source")
+        ):
+            out.append((body, sub))
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2322,7 +2362,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     opponent_options = _opponent_option_tokens(rec)
     reissues = _kicked_reissues(rec)
     sacrificed = _sacrificed_guards(rec)
+    restated_bites = _restated_bites(rec)
     found = (
+        restated_bites,
         reissues,
         sacrificed,
         moved_reveals,
@@ -2359,6 +2401,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for body, sub in restated_bites:
+        instead = memo[id(sub)]
+        assert isinstance(instead, dict)
+        instead["effect"]["target"] = copy.deepcopy(body["effect"]["target"])
+        instead["effect"]["damage_source"] = "Target"
     for body in sweeps:
         target = memo[id(body)]
         assert isinstance(target, dict)
