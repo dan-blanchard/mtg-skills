@@ -1,10 +1,11 @@
 """Exclusive outcomes (``_analysis.links.outcomes``) on real cards (ADR-0056):
 the one fact the card-draw, mana and leave links share (``branch``), read off
 the terms record by one conversion (``legacy.branches``), and the shared
-weighing of them (``arm_chance``, ``combine``), which only the card-draw
-number calls. Each expected value is written from the card's text first;
-the mana and removal numbers read none of it yet (ADR-0070's amendment "either/or outcomes: the shared fact
-and the shared weighing")."""
+weighing of them (``arm_chance``, ``combine``), which the card-draw number
+calls for every outcome and the removal number for a mode chosen at random
+(machinery tests on fictional links, below). Each expected value is written
+from the card's text first; the mana number reads none of it yet (ADR-0070's
+amendment "either/or outcomes: the shared fact and the shared weighing")."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from mtg_utils._analysis.links import impact as removal
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
@@ -265,6 +267,122 @@ def test_the_card_draw_number_is_unchanged(name, before):
     for board, was in zip((LIMITED, BRAWL, COMMANDER), before, strict=True):
         got = cards_gained(test_card(name), board)
         assert was * (1 - 1e-9) <= got <= was * (1 + 1e-9), board.name
+
+
+# ── S3: the removal number adds the modes chosen at random, on fictional links ─
+#
+# Machinery tests of ``impact.impact``'s path from scored links to the number
+# (``_random_modes_added``, then ``sum_by_ability``). The links are fictional
+# (the one real card the step moves is legal nowhere and is no test card): the
+# link builder is stood in for (``counted_links``), and each link reads a
+# literal worth times the number's own chance of a use (``impact._chance``,
+# which gives a mode chosen at random its share), so every expected value is
+# worked from literals.
+
+_YETI = {"name": "Imaginary Rampaging Yeti", "type_line": "Creature — Yeti", "cmc": 4}
+
+
+def _death(ability: str, *branch: Branch, verb: str) -> DeathLink:
+    """A fictional destroy of an opponent's creature by ``ability`` of the
+    fictional card, in the outcomes ``branch``; ``verb`` names it."""
+    return DeathLink(
+        card=_YETI["name"],
+        route="destroy",
+        rule="",
+        certain=True,
+        whose="theirs",
+        reach="one",
+        role="effect",
+        delivery="triggered:enters",
+        repeatable=False,
+        verb=verb,
+        ability=f"{_YETI['name']}|{ability}",
+        branch=branch,
+    )
+
+
+def _random(group: int, arm: int, arms: int) -> Branch:
+    """Arm ``arm`` of the fictional ability's ``group``-th mode chosen at
+    random among ``arms``, each ``1 / arms`` of the time."""
+    key = (_YETI["name"], "trigger", 0, ("effect", group))
+    return Branch(key, "random", str(arm), arms, 1 / arms, own=False)
+
+
+def _removal(monkeypatch, worths: dict[DeathLink, float]) -> float:
+    """``impact.impact`` of the fictional card on the opponents' side of the
+    Commander board, its counted links ``worths``' keys, each read at its
+    literal worth times the number's chance of a use (``_chance``)."""
+
+    def links(_card, **_kwargs):
+        return list(worths)
+
+    def worth(_card, link, board, _side, **_kwargs):
+        return worths[link] * removal._chance(link, board)
+
+    monkeypatch.setattr(removal, "counted_links", links)
+    monkeypatch.setattr(removal, "card_link_impact", worth)
+    # the cap on the creatures ever there is far above every sum below
+    assert removal._ever(_YETI, COMMANDER, "theirs") > 2.0
+    got, _best = removal.impact(_YETI, COMMANDER, "theirs")
+    return got
+
+
+def test_three_modes_chosen_at_random_are_added_at_a_third_each(monkeypatch):
+    """One ability, "choose one at random" of three destroys worth 0.3, 0.6
+    and 0.9: each happens a third of the time, so the modes are added at
+    their shares (the owner's ruling R13 of 2026-12-02), 0.3 / 3 + 0.6 / 3 +
+    0.9 / 3 = 0.1 + 0.2 + 0.3 = 0.6, never the best mode's 0.3 alone."""
+    worths = {
+        _death("enters", _random(0, arm, 3), verb=f"mode {arm}"): worth
+        for arm, worth in enumerate((0.3, 0.6, 0.9))
+    }
+    for link in worths:
+        assert removal._chance(link, COMMANDER) == pytest.approx(1 / 3)
+    assert _removal(monkeypatch, worths) == pytest.approx(0.6)
+
+
+def test_links_in_no_random_mode_read_as_before(monkeypatch):
+    """Beside the random modes of the first test (0.6 together), a second
+    ability whose destroys sit in an "instead" (worth 0.5 for the arm its
+    condition gives, 0.2 the rest) and a plain destroy (0.4): that ability
+    keeps its best link, 0.5, as the number read it before random modes were
+    added (an "instead" is a later slice's), and is added to the first: 0.6 +
+    0.5 = 1.1. The second ability alone reads 0.5, its best link, exactly."""
+    group = (_YETI["name"], "activated", 1, ("effect",))
+    other = {
+        _death(
+            "attack", Branch(group, "instead", "taken", 2, None, own=True), verb="up"
+        ): 0.5,
+        _death(
+            "attack", Branch(group, "instead", "rest", 2, None, own=True), verb="plain"
+        ): 0.2,
+        _death("attack", verb="apart"): 0.4,
+    }
+    assert _removal(monkeypatch, other) == 0.5
+    modes = {
+        _death("enters", _random(0, arm, 3), verb=f"mode {arm}"): worth
+        for arm, worth in enumerate((0.3, 0.6, 0.9))
+    }
+    assert _removal(monkeypatch, {**modes, **other}) == pytest.approx(1.1)
+
+
+def test_two_random_groups_on_one_ability_do_not_mix(monkeypatch):
+    """One ability with two modes chosen at random: a first of three destroys
+    worth 0.3, 0.6 and 0.9 (0.1 + 0.2 + 0.3 = 0.6 at a third each) and a
+    second of two worth 0.4 and 1.6 (0.2 + 0.8 = 1.0 at a half each). Each
+    group adds its own arms; the two groups resolve together, so the number
+    keeps the better (the removal number's ``together``, max): 1.0. Mixing
+    the five arms into one group would read 0.1 + 0.2 + 0.3 + 0.2 + 0.8 =
+    1.6; the best single link alone 0.8."""
+    first = {
+        _death("enters", _random(0, arm, 3), verb=f"first {arm}"): worth
+        for arm, worth in enumerate((0.3, 0.6, 0.9))
+    }
+    second = {
+        _death("enters", _random(1, arm, 2), verb=f"second {arm}"): worth
+        for arm, worth in enumerate((0.4, 1.6))
+    }
+    assert _removal(monkeypatch, {**first, **second}) == pytest.approx(1.0)
 
 
 def test_friend_or_foe_puts_each_label_in_one_group():
