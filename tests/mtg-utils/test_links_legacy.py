@@ -673,15 +673,18 @@ def test_a_land_given_up_is_lands_lost_and_no_derived_fact():
 # ── slice 4: removal (the leave and death links) ───────────────────────────────
 
 
-def _leave_links(name: str, table: tuple[legacy.Departure, ...]) -> list:
-    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``."""
+def _leave_links(
+    name: str, table: tuple[legacy.Departure, ...], share: tm.Share | None = None
+) -> list:
+    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``
+    (on ``share``, the record as written with none)."""
     saved = legacy.DEATH
     legacy.DEATH = table
     try:
         return [
             link
             for tree in trees_for(test_card(name))
-            for link in deaths.death_links(tree, leaves=True)
+            for link in deaths.death_links(tree, leaves=True, share=share)
         ]
     finally:
         legacy.DEATH = saved
@@ -716,12 +719,13 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Sixteen removal rows cannot be deleted without a wrong answer by the
+    """Seventeen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's; L32d: the removal number weighs no
-    "instead"), in the
+    "instead"; L17b: it reads no card's own exit on another player's
+    decline, the owner's ruling G67), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L5c:
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:
@@ -751,6 +755,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L16b",
         "L16e",
         "L17",
+        "L17b",
         "L17c",
         "L27c",
         "L28c",
@@ -944,11 +949,47 @@ def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, w
     assert without in alone
 
 
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "share", "field", "with_row", "without"),
+    [
+        # "At the beginning of each player's upkeep, that player may sacrifice a
+        # creature of their choice. If that player doesn't, they lose 5 life and
+        # you sacrifice this enchantment.": on the controller's own share the
+        # record reads their own option; the row keeps another player's decision
+        # (blocked: the number reads no card's own exit on another player's
+        # decline)
+        ("L17b", "Pillar Tombs of Aku", "Sacrifice", "you", "certain", False, True),
+    ],
+)
+def test_each_removal_row_turns_a_real_card_on_a_share(
+    flag, name, verb, share, field, with_row, without
+):
+    """A row that turns a fact on one share's build only, alone, as above."""
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != flag)
+    full = [
+        getattr(link, field)
+        for link in _leave_links(name, legacy.DEATH, share)
+        if link.verb == verb
+    ]
+    alone = [
+        getattr(link, field)
+        for link in _leave_links(name, rest, share)
+        if link.verb == verb
+    ]
+    assert with_row in full
+    assert full != alone
+    assert without in alone
+
+
 def test_every_removal_row_has_a_real_card():
     """The parametrized cases above cover every removal row."""
     cases = {
         mark.args[1][i][0]
-        for mark in test_each_removal_row_turns_a_real_card.pytestmark
+        for test in (
+            test_each_removal_row_turns_a_real_card,
+            test_each_removal_row_turns_a_real_card_on_a_share,
+        )
+        for mark in test.pytestmark
         if mark.name == "parametrize"
         for i in range(len(mark.args[1]))
     }
@@ -981,10 +1022,12 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 def test_the_removal_rows_each_row_is_deleted_with():
     """One removal row must be deleted with another: it undoes a row it names
     on some card (``impact/terms-4/pairscan.py``, every pair). None is left:
-    L17b was deleted with L25c until the table step's B1-3 deleted L25c (and
-    went itself with record fixes, part two, fix 6), and L48 with L27 until
+    L17b was deleted with L25c until the table step's B1-3 deleted L25c (it
+    went with record fixes, part two, fix 6, and came back narrowed, deleted
+    alone, in its fix round 1), and L48 with L27 until
     the table step's C12 deleted L27's station tiers."""
     assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {}
+    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b"}
     assert legacy.deleted_with("L48", legacy.DEATH) == {"L48"}
     # "3+ | At the beginning of combat on your turn, create a 2/1 red Klingon
     # Warrior creature token with haste. Sacrifice it at the beginning of the
@@ -1868,19 +1911,6 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # chosen creatures that didn't attack this turn.": the opponent picks
         # which of theirs it reaches, none among them, their decision
         ("DEATH", "L16d", "Oracle en-Vec", "Unimplemented", {}, "certain", False),
-        # Fix 6: "Whenever this creature attacks, choose up to one target nonland
-        # permanent. Its controller may sacrifice it. If they don't, this creature
-        # deals 5 damage to that player.": the target's controller decides, who
-        # may be the controller (read as written with no share: not certain)
-        (
-            "DEATH",
-            "L17b",
-            "Star Athlete",
-            "Sacrifice",
-            {"whose": "either"},
-            "certain",
-            False,
-        ),
         # Fix 7: "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only
         # if Skyblade's Boon is on the battlefield or in your graveyard.": the
         # zones the ability states it works from (CR 113.6b), no condition

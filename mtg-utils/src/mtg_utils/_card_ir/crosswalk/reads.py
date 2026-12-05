@@ -12262,20 +12262,43 @@ def _punisher_choice(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     2 life and you draw a card". The player picks the cheaper branch, so it
     forces nothing: no edict (Blood Rites, 2026-11-02). "You may have each
     opponent sacrifice" has no such branch and stays one."""
+    return _punisher_decline(unit, node) is not None
+
+
+def _punisher_decline(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
+    """The step a punisher sacrifice's decline sets off (:func:`_punisher_choice`):
+    the wrapper after the optional ``Sacrifice`` whose condition is that it was
+    not performed (``Not`` an ``EffectOutcome`` ``OptionalEffectPerformed``);
+    ``None`` where ``node`` is no such sacrifice."""
     for wrapper in iter_typed_nodes(getattr(unit, "node", None)):
         if getattr(wrapper, "effect", None) is not node:
             continue
         if getattr(wrapper, "optional", False) is not True:
-            return False
+            return None
         nxt = getattr(wrapper, "sub_ability", None)
         cond = getattr(nxt, "condition", None)
-        return (
+        declined = (
             tag_of(cond) == "Not"
             and tag_of(getattr(cond, "condition", None)) == "EffectOutcome"
             and getattr(getattr(cond, "condition", None), "signal", None)
             == "OptionalEffectPerformed"
         )
-    return False
+        return nxt if declined else None
+    return None
+
+
+def declining_removes_its_card(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether declining a punisher sacrifice (:func:`punisher_choice`) removes
+    the ability's own card: the decline's instruction happens only as the
+    ability removes its card (:func:`with_its_removal`). Pillar Tombs of Aku:
+    "that player may sacrifice a creature of their choice. If that player
+    doesn't, they lose 5 life and you sacrifice this enchantment." A decline
+    whose penalty leaves the card in play (Star Athlete's 5 damage) is not
+    one."""
+    decline = _punisher_decline(unit, node)
+    return decline is not None and id(getattr(decline, "effect", None)) in (
+        with_its_removal(unit)
+    )
 
 
 def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str | None:

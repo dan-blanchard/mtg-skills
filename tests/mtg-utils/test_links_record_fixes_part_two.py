@@ -36,8 +36,11 @@ Fix 6: "Its controller may ..." of the object the ability names is the controlle
 that object (``terms._Builder._object_controller``): a decider who may be the
 controller, read on the share (the table step's B1-3). DEATH L17b went and L17 narrowed
 to an object the parse names as the controller's own (Disorienting Choice). On the
-controller's own share the option is theirs, no condition: Livio, Oathsworn Sentinel,
-Star Athlete and Pillar Tombs of Aku move on your side.
+controller's own share the option is theirs, no condition: Livio, Oathsworn Sentinel
+and Star Athlete move on your side. Its fix round 1 put DEATH L17b back, narrowed and
+blocked: a punisher sacrifice on a trigger at a step of every player's turn whose decline
+removes the card itself keeps main's reading (Pillar Tombs of Aku) until the removal
+number reads the card's own exit on another player's decline (the owner's ruling G67).
 
 Fix 7: an "or" of the zones an ability states it works from is the zone fact it
 carries (``reads.is_zone_fact``, CR 113.6b), no condition, as one such zone is. DEATH
@@ -49,13 +52,14 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import deaths, legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._card_ir.crosswalk import reads
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -263,17 +267,99 @@ def test_fix_6_its_controller_is_the_controller_of_the_object(name, verb, path):
         # sacrifice of your own permanent at its uses, 0.7645, one of your
         # creatures a use (the number's own pieces, ``pieces.py``)
         ("Star Athlete", 0.9013 + 0.7645),
-        # "At the beginning of each player's upkeep, that player may sacrifice a
-        # creature of their choice. If that player doesn't, they lose 5 life and
-        # you sacrifice this enchantment.": on your upkeep your own option, a
-        # creature every time (the owner's ruling G58), at every upkeep of yours
-        # it is out, capped by your creatures (2.3849 from 2.5735 uses)
-        ("Pillar Tombs of Aku", 2.3849),
     ],
 )
 def test_fix_6_your_own_option_on_your_share(name, hand):
     got = impact(test_card(name), BOARDS["commander"], "yours")[0]
     assert hand - WITHIN < got < hand + WITHIN
+
+
+PILLAR = "Pillar Tombs of Aku"
+
+
+def _sacrifices(
+    name: str, table: tuple[legacy.Departure, ...], share: tm.Share | None
+) -> list:
+    """A card's sacrifices of a creature other than itself, its leave links built
+    on ``share`` with ``table`` as ``legacy.DEATH``."""
+    saved = legacy.DEATH
+    legacy.DEATH = table
+    try:
+        return [
+            k
+            for tree in trees_for(test_card(name))
+            for k in deaths.death_links(tree, leaves=True, share=share)
+            if k.verb == "Sacrifice" and k.creature and k.whose != "self"
+        ]
+    finally:
+        legacy.DEATH = saved
+
+
+def _pillar_sacrifices(table: tuple[legacy.Departure, ...], share: tm.Share) -> list:
+    return _sacrifices(PILLAR, table, share)
+
+
+def test_fix_round_1_l17b_holds_the_decline_that_ends_the_card():
+    """ "At the beginning of each player's upkeep, that player may sacrifice a creature
+    of their choice. If that player doesn't, they lose 5 life and you sacrifice this
+    enchantment." The step's player's sacrifice is a punisher choice on a trigger at a
+    step of every player's turn whose decline removes the card itself: DEATH L17b reads
+    it as another player's decision on every share (not certain). With the row deleted
+    the controller's own share reads their own option, certain at every upkeep of
+    theirs, which ignores the card's exit on another player's decline (G67)."""
+    (row,) = [d for d in legacy.DEATH if d.flag == "L17b"]
+    assert row.blocked_by
+    assert "G67" in row.blocked_by
+    for share in ("you", "another"):
+        held = _pillar_sacrifices(legacy.DEATH, share)
+        assert held
+        assert all(k.certain is False for k in held)
+    rest = tuple(d for d in legacy.DEATH if d.flag != "L17b")
+    mine = _pillar_sacrifices(rest, "you")
+    assert mine
+    assert all(k.certain is True for k in mine)
+
+
+def test_fix_round_1_l17b_holds_no_other_punisher():
+    """A punisher whose decline leaves the card in play (Star Athlete: "Its controller
+    may sacrifice it. If they don't, this creature deals 5 damage to that player.") or
+    whose trigger is at one player's step (Yawgmoth Demon: "At the beginning of your
+    upkeep, you may sacrifice an artifact. If you don't, tap this creature and it deals
+    2 damage to you.") is not the held shape."""
+    (row,) = [d for d in legacy.DEATH if d.flag == "L17b"]
+    for name in ("Star Athlete", "Yawgmoth Demon"):
+        for tree in trees_for(test_card(name)):
+            for unit in tree.iter_units():
+                for c in unit.effects:
+                    if reads.punisher_choice(unit, c.node):
+                        assert not (
+                            reads.every_players_step(tree, unit)
+                            and reads.declining_removes_its_card(unit, c.node)
+                        )
+    assert row.cards == 1
+    # Star Athlete reads the record on every share, with the table and without it
+    # (fix 6: the target's controller decides, who may be the controller)
+    for share in (None, "you", "another"):
+        built = _sacrifices("Star Athlete", legacy.DEATH, share)
+        assert built
+        assert [k.certain for k in built] == [
+            k.certain for k in _sacrifices("Star Athlete", (), share)
+        ]
+
+
+@pytest.mark.parametrize(
+    ("board", "main"),
+    [
+        # main 5f0c0d94's reading, your side (the kit's baseline c56a9933): the
+        # sacrifice another player's decision, the one condition value, once
+        ("limited", 0.3929),
+        ("brawl", 0.3279),
+        ("commander", 0.4226),
+    ],
+)
+def test_fix_round_1_pillar_tombs_keeps_main_s_reading(board, main):
+    got = impact(test_card(PILLAR), BOARDS[board], "yours")[0]
+    assert main - 0.0005 < got < main + 0.0005
 
 
 def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
