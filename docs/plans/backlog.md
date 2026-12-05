@@ -171,16 +171,8 @@ phase-rs issue.
   loss); an activated ability with no use-rate kind (Alquist Proft, Master Sleuth 1.692 / 1.088
   cards); a trigger at the stated `Board.event_rate` (Mishra, Lost to Phyrexia 1.713 / 1.231 and
   Savra, Queen of the Golgari 1.092 / 0.462 on Commander). For the owner: whether a stated rate
-  is a rate the board can read. (b) *A restriction "Activate only if …" is a condition in the
-  card-draw family and not in the removal family*: the card-draw links mark it `conditional`
-  (Arch of Orazca, Endless Atlas, Magus of the Library …), so both readings take 0.70; the
-  removal links only hold it back (`deaths._restriction_blockers`), so neither reading takes it.
-  Read as a condition, 21 removal cards would move (Bloodshot Trainee 0.677 to 0.474 on
-  Commander, Chainflinger 0.204 to 0.143 on limited, Skarrgan Hellkite 0.540 to 0.378 on
-  Commander, Keldon Megaliths, Sawback Manticore, Heidar, Rimewind Master, Tomb Tyrant, Greater
-  Gargadon …; `review-slice-2c/probe3-summary.txt`, A) and three row changes follow (Chainflinger
-  leaves the limited and Commander removal rows, Skarrgan Hellkite Commander's). The next
-  slice's, under "one value for every condition". (c) *The ceiling compares uses only in the
+  is a rate the board can read. (b) *A restriction "Activate only if …"*: closed by phase C part three's P2 (one owner: a
+  state is the record's condition in every number, a timing none, a priced attack its price). (c) *The ceiling compares uses only in the
   card-draw number* (the fix round, `impact.count_once_ceiling`: the 16 links that lose cards —
   Narset, Jeskai Waymaster, Vaultguard Trooper, Duplicity … — now take the reading with fewer
   uses; no card moved). In the removal and mana numbers a use's worth differs between the two
@@ -971,7 +963,14 @@ phase-rs issue.
   creature.") is a parked clause read as a sweep (reach "all": `Mass` marks the two dealers),
   theirs 1.228 / 1.076 / 4.216, in every removal and wipe row, where the text damages one
   target creature; Olórin's Searing Light's exile ("Each opponent exiles a creature (...)")
-  reads 0.556 / 0.540 / 0.639 yours, the exile read as either side's.
+  reads 0.556 / 0.540 / 0.639 yours, the exile read as either side's. P2 gave an activation
+  restriction one owner (the record holds a state as a condition, never a timing or a priced
+  attack; the count-once whitelist adds no second word) and deleted DEATH L3, MANA L42 and L21
+  (27 removal numbers, 3 mana down by 0.70; five card-draw numbers up by 1 / 0.70, a priced
+  attack no longer read as a condition too; eight cards out of Commander's removal row). Left:
+  DEATH L3b, an "or" of the zones the ability works from held open by the record (Skyblade's
+  Boon, no number either way), until the record settles such an "or" as it settles one zone or
+  the owner rules.
 - **The table step's phase C, part two** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part two"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c2/`). C-G53 deleted
   DRAW L31 and MANA L31 (a level, a station tier or "Solved" is a condition for now: eight
@@ -1219,10 +1218,9 @@ phase-rs issue.
   replacement "while it's equipped", L28b); no payment for a cost leaf phase could not parse
   (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
-  L8c); and three
-  rows whose text a fact outside the record also reads, so one owner must be settled first: an
-  activation restriction (the whitelist's restriction word and `attacked`: Ancient Hellkite,
-  Greater Gargadon, L3), "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
+  L8c); and two
+  rows whose text a fact outside the record also reads, so one owner must be settled first:
+  "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
   target on its own clause (`narrowed`: Hydroblast, L8b).
   Open for the step that lets a number read the record's payments: an activation cost's
   creatures differ between `deaths.creatures_sacrificed` (the owner) and the record's

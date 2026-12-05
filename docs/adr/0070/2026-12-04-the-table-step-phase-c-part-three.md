@@ -165,3 +165,138 @@ each deal damage equal to their power to target creature."): its parked clause r
 player, and the link is a sweep (reach "all") where the text damages one target creature:
 theirs 1.2280 / 1.0764 / 4.2155, yours 1.6018 / 1.5197 / 2.3391, in the removal and wipe rows
 on every board. Not this slice's read (no player is the recipient); the backlog.
+
+### P2: an activation restriction on a state is a condition in every number; one on timing is none (deleted: DEATH L3, MANA L42, MANA L21; split: DEATH L3b, blocked)
+
+**The ruling** ("four more rulings for the table step", 2026-12-04): "An activation
+restriction on a state is a condition in every number; one on timing is none. Infected
+Vermin's "Activate only if there are seven or more cards in your graveyard" takes the
+condition value (3.108 to 2.176 on Commander); Desert's "Activate only during the end of
+combat step" is its controller choosing when, and takes none. The card-draw links read a
+restriction as a condition and the removal links only held it to one use: one reading now,
+in the four numbers." The rules: "A player can't begin to activate an ability that's
+prohibited from being activated." (CR 602.5); "Activate only as a sorcery" means "the player
+must follow the timing rules for casting a sorcery spell" (CR 602.5d); boast's ""Boast —
+[Cost]: [Effect]" means "[Cost]: [Effect]. Activate only if this creature attacked this turn
+and only once each turn."" (CR 702.142a).
+
+**First, every card of the three rows, by what its restriction asks** (`table-c3/p2-classes.txt`
+from `scripts/classify_p2.py` over `shapes-main.json`, texts in `cards/p2.txt`; DEATH L3's 70
+cards, MANA L42's 3, L21's 1):
+
+- (ii) a timing its controller chooses (a step, a phase, whose turn): Desert ("Activate only
+  during the end of combat step"), Dwarven Armory ("only during any upkeep step"), Nettling
+  Imp ("only during an opponent's turn, before attackers are declared"), Ghost Town ("only if
+  it's not your turn"), Lavinia, Foil to Conspiracy ("{T}: Add {C}{C}. Activate only during an
+  opponent's turn."). No number moves on any of them: the removal number already read a step
+  or an opponent's turn as once a turn, and Lavinia's mana is read by `ManaLink.lasts`
+  ("opponent_turn") and its own count-once word, which stay.
+- (iii) a restriction the numbers price: boast's "Activate only if this creature attacked
+  this turn" (Broadside Bombardiers, Eradicator Valkyrie, Hagi Mob) and "Activate only if
+  this creature is attacking" (Ancient Hellkite, Forgestoker Dragon), each priced at the
+  board's attack rate (`deaths.ability_cost`'s `attacked`, `DeathLink.attacked`, the board's
+  `attack_rate`; boast's "only once each turn" its own priced restriction). Read once, by that
+  price: no number moves in removal (DEATH L3 had held them to it); the plan's Eradicator
+  Valkyrie wipe-row crossing was the price read twice.
+- (iv) an "or" of the zones the ability works from: Skyblade's Boon ("{2}{W}: Return
+  Skyblade's Boon to its owner's hand. Activate only if Skyblade's Boon is on the battlefield
+  or in your graveyard."). The record settles one such zone (`reads.is_zone_fact`) and holds
+  an "or" of two open; no ruling plainly covers it. It stays behind **DEATH L3b** (blocked),
+  read as before: no condition, its count-once word kept; its number is 0 either way (the
+  card returning itself to a hand removes no creature).
+- (i) a state of the game: every other card. The counts the controller does not choose
+  (threshold's graveyard, hellbent's empty hand, metalcraft, delirium, coven, max speed, the
+  city's blessing, an opponent's graveyard, poison counters, a creature died this turn), the
+  card's own state (Bloodshot Trainee's "if this creature's power is 4 or greater",
+  Skarrgan Hellkite's "+1/+1 counter on it", Fungus Elemental's "entered this turn", Sawback
+  Manticore's "attacking or blocking", which no price reads, Tourach's Gate's "if enchanted
+  land is untapped"), a level or a tier or "Solved" (Brimstone Mage, Guul Draz Assassin,
+  Hearthhull, the Worldseed, Kavaron, Memorial World, Susur Secundi, Void Altar, the four
+  Cases: the ruling of 2026-12-04 on them), and the state part beside a timing (Kongming's
+  Contraptions' "only during the declare attackers step and only if you've been attacked
+  this step": the step is none, being attacked a condition; Coffin Puppets' "only during
+  your upkeep and only if you control a Swamp" and Tomb Tyrant's "only during your turn and
+  only if there are at least three Zombie creature cards in your graveyard" likewise). MANA L42's three ("{T}: Create a Treasure token. Activate
+  only if ...": Boxing Ring, Sanar, Unfinished Genius, Undercity Scrounger) are states.
+
+**The one owner** (`terms.restriction_parts`, `terms.holds_restriction`,
+`deaths._restriction_blockers`). Before: the record held every "Activate only if" as a
+condition, card draw and mana read it as one (mana only on a `Mana` effect, MANA L42), and
+the removal links read none (DEATH L3) and were held to one use by the count-once word
+"the restriction RequiresCondition" (or priced at the attack rate, or once a turn for a
+timing): the same text read twice in card draw (condition and price, or condition and word)
+and not at all in removal. Now the record holds a restriction's state parts alone, never a
+timing (`terms.TIMING_RESTRICTIONS`) nor an attack the numbers price
+(`terms.ATTACK_RESTRICTIONS`, which `deaths.ability_cost` now reads too), and
+`_restriction_blockers` adds no word for a restriction the record holds open (the
+condition's own "a condition" word holds the use once, and the value is read once: the
+count-once ceiling as the owner's ruling states it, the smaller of once and the repeating
+reading, times the value), nor for a timing or a priced attack. So in every family: (i) the
+condition value once; (ii) none, once a turn as before; (iii) the attack rate alone. MANA
+L21 turned nothing and went with no number moving; the count-once whitelist kept its other
+words (a limit, "Activate only once", the priced tags).
+
+**What moved** (`table-c3/verdict-P2-vs-P3.txt`, `facts-P2-vs-P3.txt`, `hand-p2.txt`). Link
+facts on 160 cards, only `conditional` (removal and mana links False to True; five card-draw
+links True to False) and the count-once words (the restriction words gone where a condition
+or a price holds the use; "a condition" added where the condition is new). Numbers on 35
+cards:
+
+- removal, down by 0.70 (each held once as before, now at the value), 27 cards on one side
+  or both; the ten largest moves (Commander, theirs unless said): Infected Vermin 3.1081 to
+  2.1757 (the ruling's figure), Underhanded Designs 0.8027 to 0.5619 (0.8773 x 0.915 x 0.70,
+  worked from the arrival row), Candletrap 0.7952 to 0.5567 (0.8691 x 0.915 x 0.70),
+  Reaper of Flight Moonsilver yours 0.8235 to 0.5765, Greater Gargadon yours 0.7276 to
+  0.5093, Sawback Manticore 0.6587 to 0.4611, Barbarian Ring and Cabal Pit 0.6645 to 0.4652,
+  Ayli, Eternal Pilgrim 0.6270 to 0.4389, Bloodthirsty Ogre 0.5726 to 0.4008; also Bloodshot
+  Trainee, Brimstone Mage, Guul Draz Assassin, Heidar, Rimewind Master, Keldon Megaliths,
+  Kongming's Contraptions, Skarrgan Hellkite, Vengeful Devil, Chittering Skitterling,
+  Falkenrath Pit Fighter, Gas Guzzler, Loot, the Anomaly, Ragamuffyn, Susur Secundi, Tomb
+  Tyrant (all three boards in `p2-classes.txt`). Two are not 0.70 of main, each by its text:
+  Chainflinger ("{1}{R}, {T}: ... 1 damage to any target." beside the threshold "{2}{R}, {T}:
+  ... 2 damage"), whose two {T} abilities are alternatives and whose plain one now wins
+  (Commander theirs 0.4532 to 0.3911), and Tourach's Gate, whose conditional ability is added
+  to its Thrull sacrifice (yours 0.4874 to 0.3745).
+- mana, down by 0.70: Boxing Ring 0.8773 to 0.6141 (0.8773 x 0.70), Sanar 0.6417 to 0.4492,
+  Undercity Scrounger 0.6258 to 0.4381 (Commander).
+- card draw, UP by 1 / 0.70 (no restriction of theirs is a timing on the bulk; these five
+  are outside the three rows, each a priced attack restriction card draw read twice): Horizon
+  Seeker 0.1614 to 0.2305, Draugr Recruiter 0.1241 to 0.1772, Tuskeri Firewalker 0.0989 to
+  0.1413, Varragoth, Bloodsky Sire 0.0403 to 0.0576 (boast), Glint-Horn Buccaneer 0.0491 to
+  0.0702 ("{1}{R}, Discard a card: Draw a card. Activate only if this creature is
+  attacking.").
+
+Row crossings: Commander's removal row (line 0.43) loses Bloodshot Trainee, Bloodthirsty
+Ogre, Brimstone Mage, Chainflinger, Guul Draz Assassin, Keldon Megaliths, Skarrgan Hellkite
+and Vengeful Devil; limited's (0.16) loses Chainflinger; no Brawl crossing, no wipe row (the
+plan's nine and its Eradicator Valkyrie: the price read as a condition, class (iii)). Cards
+whose facts move with no number: the link takes nothing the number counts (a noncreature
+card sacrificing itself, a land destroyed, a player damaged), or a plainer ability sharing
+the tap wins either way (Cabal Torturer). Lanes: none. The tables: DRAW 23 rows (twelve
+blocked), MANA 17 (eleven blocked), DEATH 27 (twenty blocked), USES 2.
+
+### The part's simplify pass and its proof against main
+
+A simplify pass (`c63868e1`) gives a restriction's condition one reader
+(`terms.restriction_condition`, read by the record builder and the count-once whitelist) and
+DEATH L3b's shape one test (`terms.restriction_on_own_zones`), and builds `legacy._holds` /
+`_unread` on their per-read forms; with the L3b commit before it, its dump differs from P2's
+on one card's facts alone (Skyblade's Boon's link back to main's reading,
+`table-c3/verdict-final-vs-P2.txt`). The full dump of `c63868e1` against main's baseline
+(`table-c3/verdict-final-vs-main-oldkit.txt`; the kit changed after these dumps, and they
+are compared with main's baseline under the kit they were made with): the numbers moved on
+the three slices' cards alone (card draw 8 cards, mana 3, removal 22 theirs and 29 yours);
+the removal row on 11 cards (Zurzoth, Chaos Rider; Mjölnir, Storm Hammer and Searing Rays;
+P2's eight on Commander and Chainflinger on limited too), the wipe row on 3 (P3's); link
+facts on 168 cards; no lane, no loose link; every table row's recount equal to its stated
+count, closures and pairs clean.
+
+**The need pages** (`needtop.txt`, `needtop-brawl.txt`, `needmoves-*.txt`). On the Commander
+board 315 pages change in order and 316 in values; on the Historic Brawl board 186 and 189.
+No page changes in its top 10 on either board. In the top 25: 26 Commander pages, each a
+commander's "opponents' creatures dying" need, all by P3 (Mjölnir, Storm Hammer leaves from
+rank 21, its misread sweep gone; the cards below move up one and Anowon, the Ruin Sage enters
+at 25); none by P1 or P2; no Brawl page. The pages changing most are "creatures that leaves"
+and "creatures that dies" (11,129 cards on Commander): every mover falls, as its slice says
+(Zurzoth, Chaos Rider 658 to 756; Gas Guzzler 2,084 to 4,452; Searing Rays and Mjölnir off
+the page; Olórin's Searing Light 7,036 to 9,459), none rises.
