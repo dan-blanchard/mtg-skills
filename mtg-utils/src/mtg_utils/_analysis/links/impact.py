@@ -41,6 +41,7 @@ from mtg_utils._analysis.links.deaths import (
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    names_its_own_tokens,
     sacrificer_unread,
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
@@ -4076,7 +4077,12 @@ def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float
         )
         out.append(
             _per_use_on(
-                read, board, side, stays, by_turn, itself=_its_own_victim(card, read)
+                read,
+                board,
+                side,
+                stays,
+                by_turn,
+                itself=_its_own_victim(card, read, side),
             )
         )
     return min(out)
@@ -4295,7 +4301,6 @@ def _card_link_impact(
 ) -> float:
     """:func:`card_link_impact` for one reading of the link."""
     made = bodies(card, board) if link.watched_made else None
-    itself = _its_own_victim(card, link)
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)
     if face is not None:
@@ -4330,7 +4335,7 @@ def _card_link_impact(
                     stays,
                     made,
                     yours_to_pick=yours_to_pick,
-                    itself=itself,
+                    itself=_its_own_victim(card, unmarked, side),
                 ),
                 placed,
             )
@@ -4344,29 +4349,43 @@ def _card_link_impact(
             made,
             cast_turn=turn,
             yours_to_pick=yours_to_pick,
-            itself=itself,
+            itself=_its_own_victim(card, read, side),
         )
         for read, at, turn in _readings(card, link, board, value)
     )
 
 
-def _its_own_victim(card: dict, link: DeathLink) -> bool | None:
+def _its_own_victim(card: dict, link: DeathLink, side: Side) -> bool | None:
     """Whether ``card``, a creature of yours while out, is one of the
     creatures ``link``'s own filter names (``deaths.card_meets_narrowing``
     on the face the link is read from, with that face's colours): Woebringer
     Demon's "a creature of their choice" names it; Defiler of Souls's "a
     monocolored creature" and Ruthless Winnower's "a non-Elf creature" do not
     (:func:`_edict_takes`). ``None`` where the read can't tell (a token it
-    can't check against the card) or the face is no creature (Kuon's Essence,
+    can't check against the card), where the creatures the filter names are
+    the card's own tokens (``deaths.names_its_own_tokens``: "sacrifice a
+    Homunculus" on Puppet Conjurer, read among your creatures out at the
+    board's share, not the tokens it makes), or the face is no creature (Kuon's Essence,
     a flip card's enchantment face, read as its creature front by
     :func:`stays_as`'s stated simplification): today's reading, every
-    creature out one it can take."""
+    creature out one it can take. Read only where :func:`_edict_takes` can
+    use it, a sacrifice-like link on a side that holds yours."""
+    if side == "theirs" or not _edict(link):
+        return None
     for tree in trees_for(dict(card)):
         if tree.name != link.card:
             continue
         if not tree.is_type("Creature"):
             return None
-        return card_meets_narrowing(tree, link.narrowed, _face_colours(card, tree.name))
+        meets = card_meets_narrowing(
+            tree, link.narrowed, _face_colours(card, tree.name)
+        )
+        if meets is False and names_its_own_tokens(tree, link.narrowed):
+            # the creatures it names are the card's own tokens (Puppet
+            # Conjurer's Homunculi), which this read of the creatures out
+            # does not count: today's reading
+            return None
+        return meets
     return None
 
 

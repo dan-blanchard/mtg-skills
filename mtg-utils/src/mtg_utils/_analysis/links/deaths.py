@@ -58,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chai
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
     BLINK_RETURNS,
+    COLOR_WORDS,
     MISSING,
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
@@ -1859,9 +1860,6 @@ def _link(
         else None
     )
     floor = _count_floor(root, node) if counted == "" else 0
-    # what a player choosing the permanent can give up instead: an edict's,
-    # and any move each player makes of a permanent they pick ("each player
-    # returns a permanent they control to its owner's hand" — Words of Wind)
     # a move each player of an opponent or every-player scope makes of a
     # permanent they pick, read as the sacrifice form of the same sentence is
     # (``each_player``: "Each player returns a creature they control to its
@@ -1873,6 +1871,9 @@ def _link(
         and not active
         and _moved_by_each_scoped_player(root, node, target, unit)
     )
+    # what a player choosing the permanent can give up instead: an edict's,
+    # and any move each player makes of a permanent they pick ("each player
+    # returns a permanent they control to its owner's hand" — Words of Wind)
     picked = route == "sacrifice" or _picked_on_resolution(node) or moved_by_each
     spares = _noncreature_arms(target) if picked else ()
     chosen = unit is not None and any(tag_of(c.node) == "Choose" for c in unit.effects)
@@ -1996,7 +1997,7 @@ def _the_damaged_players(unit: AbilityUnit | None, target: object) -> bool:
 
 
 def _chosen_by_a_scoped_player(
-    root: object, node: object, target: object, unit: AbilityUnit | None = None
+    root: object, node: object, target: object, unit: AbilityUnit | None
 ) -> str | None:
     """Whose permanent an instruction takes where each player of the wrapper's
     player scope chooses one they control as it resolves ("each opponent
@@ -2515,33 +2516,20 @@ def _all_predicates(filt: object) -> set[str]:
     return set(filter_predicates(filt))
 
 
-#: The colour words of a narrowing token, by the letter a card record's
-#: ``colors`` holds.
-_COLOUR_WORDS: dict[str, str] = {
-    "W": "White",
-    "U": "Blue",
-    "B": "Black",
-    "R": "Red",
-    "G": "Green",
-}
-
-#: The narrowing kinds :func:`_card_meets` checks against the card (the
-#: colour kinds given its colours).
-_CARD_KINDS: frozenset[str] = frozenset(
-    {
-        "Non",
-        "Subtype",
-        "NonToken",
-        "WithKeyword",
-        "WithoutKeyword",
-        "HasSupertype",
-        "NotSupertype",
-        "Cmc",
-        "Power",
-        "Toughness",
-    }
-)
+#: The narrowing kinds that name a colour, checked given the card's colours.
 _COLOUR_KINDS: frozenset[str] = frozenset({"HasColor", "NotColor", "ColorCount"})
+
+
+def _compares(value: int, comparator: str, n: int) -> bool:
+    """``value`` against ``n`` by a narrowing's comparator (``LE``, ``LT``,
+    ``GE``, ``GT``, ``EQ``); ``False`` for any other."""
+    return {
+        "LE": value <= n,
+        "LT": value < n,
+        "GE": value >= n,
+        "GT": value > n,
+        "EQ": value == n,
+    }.get(comparator, False)
 
 
 def card_meets_narrowing(
@@ -2549,55 +2537,45 @@ def card_meets_narrowing(
 ) -> bool | None:
     """Whether the card itself (the face ``tree`` reads, of ``colors``, its
     record's colour letters) is what every narrowing token of a link asks
-    (:func:`_card_meets`): "a non-Elf creature" leaves out an Elf (Ruthless
+    (:func:`_card_check`): "a non-Elf creature" leaves out an Elf (Ruthless
     Winnower, an Elf Rogue), "a monocolored creature" a card of two colours
     (Defiler of Souls, {3}{B}{B}{R}; CR 105.2a: "A monocolored object is
     exactly one of the five colors."). ``None`` where a token is one the read
     can't check against the card (a combat state, a counted bound, a chosen
     colour, a colour with no colours given)."""
-    for token in narrowed:
-        kind, _, rest = token.partition(":")
-        if kind in _COLOUR_KINDS:
-            if colors is None:
-                return None
-            continue
-        if kind not in _CARD_KINDS:
-            return None
-        if kind in ("Cmc", "Power", "Toughness"):
-            number = rest.partition(":")[2]
-            stat = {"Cmc": tree.cmc, "Power": tree.power, "Toughness": tree.toughness}
-            if stat[kind] is None or not number.lstrip("-").isdigit():
-                return None
-    return all(_card_meets(tree, token, colors) for token in narrowed)
+    checks = [_card_check(tree, token, colors) for token in narrowed]
+    return None if None in checks else all(checks)
 
 
 def _card_meets(
     tree: ConceptTree, token: str, colors: tuple[str, ...] | None = None
 ) -> bool:
+    """Whether the card itself is what a narrowing token asks
+    (:func:`_card_check`); ``False`` for a token the read can't check against
+    the card."""
+    return _card_check(tree, token, colors) is True
+
+
+def _card_check(
+    tree: ConceptTree, token: str, colors: tuple[str, ...] | None
+) -> bool | None:
     """Whether the card itself is what a narrowing token asks (``Non:Land``,
     ``Subtype:Goblin|Orc``, ``Cmc:LE:3``, ``NonToken``; given the card's
-    ``colors``, ``NotColor:Black``, ``ColorCount:EQ:1``); ``False`` for a token
+    ``colors``, ``NotColor:Black``, ``ColorCount:EQ:1``); ``None`` for a token
     the read can't check against the card."""
     kind, _, rest = token.partition(":")
     if kind in _COLOUR_KINDS:
         if colors is None:
-            return False
-        words = {_COLOUR_WORDS.get(c, c) for c in colors}
+            return None
+        words = {COLOR_WORDS.get(c, c) for c in colors}
         if kind == "HasColor":
             return rest in words
         if kind == "NotColor":
             return rest not in words
         comparator, _, number = rest.partition(":")
         if not number.isdigit():
-            return False
-        n, have = int(number), len(words)
-        return {
-            "LE": have <= n,
-            "LT": have < n,
-            "GE": have >= n,
-            "GT": have > n,
-            "EQ": have == n,
-        }.get(comparator, False)
+            return None
+        return _compares(len(words), comparator, int(number))
     words = {*tree.card_types, *tree.card_subtypes, *tree.card_supertypes}
     if kind == "Non":
         return rest not in words
@@ -2612,18 +2590,13 @@ def _card_meets(
         has = rest in tree.card_supertypes
         return has if kind == "HasSupertype" else not has
     stat = {"Cmc": tree.cmc, "Power": tree.power, "Toughness": tree.toughness}
+    if kind not in stat:
+        return None
     comparator, _, number = rest.partition(":")
-    value = stat.get(kind)
+    value = stat[kind]
     if value is None or not number.lstrip("-").isdigit():
-        return False
-    n = int(number)
-    return {
-        "LE": value <= n,
-        "LT": value < n,
-        "GE": value >= n,
-        "GT": value > n,
-        "EQ": value == n,
-    }.get(comparator, False)
+        return None
+    return _compares(value, comparator, int(number))
 
 
 class _Made(NamedTuple):
@@ -4048,6 +4021,20 @@ def _made_subtypes(tree: ConceptTree) -> frozenset[str]:
             for word in list_field(c.node, "types")
             if isinstance(word, str) and word != "Creature"
         ),
+    )
+
+
+def names_its_own_tokens(tree: ConceptTree, narrowed: tuple[str, ...]) -> bool:
+    """Whether a link's narrowing names a creature type the card's own tokens
+    have (:func:`_made_subtypes`): "sacrifice a Homunculus" on Puppet
+    Conjurer, which makes Homunculus tokens; "sacrifice an Egg" on Palani's
+    Hatcher, which makes Dinosaur Egg tokens."""
+    made = _made_subtypes(tree)
+    return any(
+        name in made
+        for token in narrowed
+        if token.startswith("Subtype:")
+        for name in token.partition(":")[2].split("|")
     )
 
 

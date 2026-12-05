@@ -207,3 +207,26 @@ def test_a_card_its_filter_names_is_its_own_victim():
     assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
         2.2259, abs=2e-3
     )
+
+
+def test_a_colourless_card_is_no_coloured_victim():
+    """Ugin's Construct ("When this creature enters, sacrifice a permanent
+    that's one or more colors."), a colourless artifact creature: it is not
+    the permanent it sacrifices; by hand (``hand4b.txt``) a coloured creature
+    of yours among the others out, Commander 0.5607 (0.8831 before)."""
+    card = test_card("Ugin's Construct")
+    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
+        0.5607, abs=2e-3
+    )
+
+
+def test_a_card_making_its_own_victims_keeps_todays_reading():
+    """Puppet Conjurer ("{U}, {T}: Create a 0/1 blue Homunculus artifact
+    creature token." / "At the beginning of your upkeep, sacrifice a
+    Homunculus.") is no Homunculus, but the creatures its filter names are
+    its own tokens, which the read of your creatures out does not count: it
+    keeps today's reading (Commander "yours" 1.9255)."""
+    card = test_card("Puppet Conjurer")
+    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
+        1.9255, abs=2e-3
+    )

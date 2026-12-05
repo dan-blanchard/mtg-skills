@@ -994,6 +994,11 @@ _COLOR_LETTERS = {
     "Red": "R",
     "Green": "G",
 }
+
+#: The letters a card record's ``colors`` holds → phase's color words
+#: (``links.deaths``' colour narrowings read against the card itself).
+COLOR_WORDS: dict[str, str] = {letter: word for word, letter in _COLOR_LETTERS.items()}
+
 #: A filter's player word (a ``controller`` or ``Owned``) → the side it names.
 _PLAYER_SIDES = {"You": "you", "Opponent": "opponents"}
 
@@ -11847,7 +11852,7 @@ def _sac_actor_scope(
             return _edict_scope(facing)
         if rules:
             if unit is None or unit.origin != "trigger":
-                return _targeted_players(unit)
+                return targeted_players(unit)
             if trigger_scope(unit.node) == "opponents":
                 # "Whenever an opponent searches their library, that player
                 # sacrifices …" (Ob Nixilis, Unshackled)
@@ -11955,10 +11960,6 @@ def targeted_players(unit: AbilityUnit | None) -> str:
         if tag_of(c.node) == "TargetOnly"
     }
     return "opponents" if chosen == {"Opponent"} else TARGETED_PLAYERS
-
-
-#: The old name, kept (:func:`targeted_players`).
-_targeted_players = targeted_players
 
 
 def sacrifice_actor(
