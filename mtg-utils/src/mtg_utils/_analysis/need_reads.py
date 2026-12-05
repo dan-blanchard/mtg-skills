@@ -156,8 +156,8 @@ def _death_places(
 ) -> list[tuple[int, DeathLink, DeathWait]]:
     """Each link that feeds a wait, with its rung. Each wait reads the links
     built for the share of the side it watches (``impact.side_share``: a wait
-    on your creatures your share, on an opponent's another player's, on any
-    creature none, the B1 design's question Q2)."""
+    on your creatures your share, on an opponent's or on any creature another
+    player's, the cautious reading of the B1 design's open question Q2)."""
     own_types = _type_words(card)
     shares = [side_share(_wait_side(wait)) for wait in waits]
     links = {share: _links_for(waits, card, share) for share in set(shares)}

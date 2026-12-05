@@ -4095,16 +4095,19 @@ def cast_value(card: dict, link: DeathLink) -> float:
 #: The share each side's number reads its links on (the table step's B1: a
 #: link is counted for a player, ADR-0070's amendment "the table step, B1-3:
 #: the share, turned on"): your creatures are yours, an opponent's another
-#: player's. The ``"any"`` side has none of its own (the B1 design's question
-#: Q2, not ruled): it reads the record as written.
-SIDE_SHARE: Mapping[str, Share | None] = {
+#: player's. The ``"any"`` side (a commander need page on any creature dying)
+#: has no player of its own, and no ruling says which share it reads (the B1
+#: design's question Q2, open): it reads another player's, the cautious one,
+#: where a decider who may be you is not your own option (with the rows the
+#: share replaced gone, the same facts as the record as written).
+SIDE_SHARE: Mapping[str, Share] = {
     "yours": "you",
     "theirs": "another",
-    "any": None,
+    "any": "another",
 }
 
 
-def side_share(side: Side) -> Share | None:
+def side_share(side: Side) -> Share:
     """The share ``side``'s number asks its links for (:data:`SIDE_SHARE`)."""
     return SIDE_SHARE[side]
 

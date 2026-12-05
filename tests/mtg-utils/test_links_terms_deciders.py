@@ -602,3 +602,26 @@ def test_a_held_link_keeps_the_victims_share(name, face, held):
     assert whose == {"either"}, whose
     got = impact.impact(card, impact.COMMANDER, "yours")[0]
     assert got == pytest.approx(held, abs=5e-4)
+
+
+def test_any_side_reads_another_players_share():
+    """A wait on any creature dying has no player of its own (the B1 design's
+    question Q2, open): the number on the "any" side and the need pages read
+    another player's share, the cautious one. With the rows the share
+    replaced deleted, that build reads every fact as the record as written:
+    on every testkit card. Aether Barrier's "any" side is main's 0.1415 on
+    Commander (its sacrifice another player's decision there, and a
+    permanent of their choice at the victim's share)."""
+    from mtg_utils._analysis.links import deaths, impact
+    from mtg_utils.testkit import snapshot_records
+
+    assert impact.side_share("any") == "another"
+    for rec in snapshot_records():
+        card = test_card(rec["name"])
+        assert deaths.card_leave_links(card, "another") == deaths.card_leave_links(
+            card
+        ), rec["name"]
+    card = test_card("Aether Barrier")
+    assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
+        0.1415, abs=5e-4
+    )
