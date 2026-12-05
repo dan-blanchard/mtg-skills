@@ -203,14 +203,18 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
     """What a cost leaf spends of a supply the number counts (:data:`SUPPLIES`),
     or ``None``: a fixed amount of life (CR 118.3: a player can't pay a cost
     without the resources to pay it fully), a fixed number of any cards from
-    your hand or your graveyard, lands with nothing narrower named than a basic
-    land type, other untapped creatures you control. With ``any_land_type``
-    (the mana number's read), lands of any land type, and lands returned to
-    your hand as well as sacrificed (:func:`lands_only`)."""
+    your hand or your graveyard (a card moved from your hand into your
+    library a discard's: :func:`from_hand_to_library`), lands with nothing
+    narrower named than a basic land type, other untapped creatures you
+    control. With ``any_land_type`` (the mana number's read), lands of any
+    land type, and lands returned to your hand as well as sacrificed
+    (:func:`lands_only`)."""
     tag = tag_of(leaf)
     if tag == "PayLife":
         life = cost_count(getattr(leaf, "amount", None))
         return ("life", life) if life is not None else None
+    if from_hand_to_library(leaf):
+        return ("discard", 1)
     if tag == "Discard" and getattr(leaf, "self_ref", None) is not True:
         count = cost_count(getattr(leaf, "count", None))
         if _any_card(leaf) and count is not None:
@@ -238,6 +242,33 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
         ):
             return ("tapped", count)
     return None
+
+
+def from_hand_to_library(leaf: object) -> bool:
+    """Whether an instruction moves any one card of its controller's from
+    their hand into their library ("Shuffle a card from your hand into your
+    library. If you do, draw two cards at the beginning of the next turn's
+    upkeep." — Lat-Nam's Legacy: phase's ``ChangeZone`` from ``Hand`` to
+    ``Library`` of a card of yours in your hand, no type narrower than a
+    card named). As a cost it is priced like a discard, by the spare cards
+    the player holds (the owner's ruling G63 of 2026-12-06): a card given up
+    from the hand either way."""
+    if (
+        tag_of(leaf) != "ChangeZone"
+        or getattr(leaf, "origin", None) != "Hand"
+        or getattr(leaf, "destination", None) != "Library"
+    ):
+        return False
+    target = getattr(leaf, "target", None)
+    return (
+        tag_of(target) == "Typed"
+        and filter_controller(target) in ("You", None)
+        and set(list_field(target, "type_filters")) <= {"Card"}
+        and all(
+            tag_of(prop) == "InZone" and getattr(prop, "zone", None) == "Hand"
+            for prop in list_field(target, "properties")
+        )
+    )
 
 
 def _any_card(leaf: object) -> bool:

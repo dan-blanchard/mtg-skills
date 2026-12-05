@@ -1675,6 +1675,20 @@ def _asks(cond: object) -> tuple[str | None, list[str]]:
     return (groups.pop() if len(groups) == 1 else "mixed"), unknown
 
 
+def _completes_a_move(move: object, shuffle: object) -> bool:
+    """Whether ``shuffle`` is the library shuffle that completes the move of
+    cards from a hand into a library just before it ("Shuffle a card from your
+    hand into your library": phase's ``ChangeZone`` from ``Hand`` to
+    ``Library`` and a ``Shuffle``), so the two are one action an "if you do"
+    asks about (CR 701.24a: to shuffle a library is to randomize it)."""
+    return (
+        tag_of(shuffle) == "Shuffle"
+        and tag_of(move) == "ChangeZone"
+        and getattr(move, "origin", None) == "Hand"
+        and getattr(move, "destination", None) == "Library"
+    )
+
+
 def _done_part(cond: object) -> tuple[Relation, object] | None:
     """An "if you do" / "if you don't" / "when you do" a condition is (or one
     part of an ``And`` is): the shared reads' conditions on an earlier
@@ -1768,8 +1782,12 @@ def _guessed(cond: object) -> bool:
 
 
 def _what(leaf: object) -> What | None:
-    """What one cost leaf (or a resolving action read as one) gives up."""
+    """What one cost leaf (or a resolving action read as one) gives up: a card
+    moved from your hand into your library a discard's
+    (``supplies.from_hand_to_library``, the owner's ruling G63)."""
     tag = tag_of(leaf) or ""
+    if supplies.from_hand_to_library(leaf):
+        return "discard"
     if tag not in COST_WHAT:
         return None
     if tag == "PerCounter":
@@ -3055,7 +3073,7 @@ class _Builder:
             ):
                 first = first or pkey
             return first
-        if tag_of(node) in COST_WHAT and self._asked_about(wrapper):
+        if _what(node) is not None and self._asked_about(wrapper):
             return key if not self._payment(key, node, "resolution", surface) else None
         return None
 
@@ -3566,7 +3584,16 @@ class _Builder:
             if r.present(cond):
                 return getattr(before, "effect", None), "conditional_option", None
             return getattr(before, "effect", None), "free_option", "another"
-        return getattr(chain[-1], "effect", None), "mandatory", None
+        last = getattr(chain[-1], "effect", None)
+        if len(chain) > 1 and _completes_a_move(
+            getattr(chain[-2], "effect", None), last
+        ):
+            # "Shuffle a card from your hand into your library. If you do"
+            # (Lat-Nam's Legacy): phase writes the move and the shuffle that
+            # completes it as two instructions; the "if you do" asks about the
+            # move (the owner's ruling G63 prices it as a discard)
+            return getattr(chain[-2], "effect", None), "mandatory", None
+        return last, "mandatory", None
 
     def _outcomes(
         self, root: object, node: object, unit: AbilityUnit | None = None

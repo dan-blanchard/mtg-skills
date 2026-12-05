@@ -1065,11 +1065,7 @@ _DELAYED_WAIT_GAP = (
     " creature you control get +2/+0 and gain haste until end of turn. If you"
     " do, sacrifice it at the beginning of the next end step.' would read your"
     " creatures leaving at the condition value, 0.629 to 0.440 on Commander;"
-    " Junkyo Bell 0.604 to 0.423); a card shuffled from the hand, which the"
-    " record holds as no payment and the ruling on costs names no supply for"
-    " (Lat-Nam's Legacy, 'Shuffle a card from your hand into your library. If"
-    " you do, draw two cards at the beginning of the next turn's upkeep.':"
-    " 1.648 to 1.153 cards on Commander); and a payer the record cannot name"
+    " Junkyo Bell 0.604 to 0.423); and a payer the record cannot name"
     " (Winter's Chill's 'its controller may pay {1} or {2}. If that player"
     " doesn't, destroy that creature at end of combat', a wait on nothing the"
     " record places: another player's choice on their creature, 0.770 to"
@@ -1307,25 +1303,6 @@ DRAW: tuple[Departure, ...] = (
         # trigger's; L45 deleted alone, the link is not optional where
         # both readings say optional
         delete_with=("L10", "L10c"),
-    ),
-    Departure(
-        "L64",
-        (
-            "conditional",
-            "own_condition",
-            "optional",
-            "opponent_decides",
-            "sacrifices",
-            "spends",
-            "counter_uses",
-        ),
-        "an instruction in a delayed trigger's body reads no 'if you do' of the"
-        " clause that creates it, where that wait is on the controller's own"
-        " free option, a mandatory instruction or one the record cannot read",
-        1,
-        _held_delayed_wait,
-        reads=_no_delayed_wait,
-        blocked_by=_DELAYED_WAIT_GAP,
     ),
     Departure(
         "L19b",

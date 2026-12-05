@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Eight rows cannot be deleted without a wrong answer by the card's text
+    """Seven rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -97,7 +97,6 @@ def test_the_rows_a_gap_blocks():
         "L27d",
         "L33b",
         "L43b",
-        "L64",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
@@ -189,11 +188,6 @@ def test_an_empty_table_reads_the_record_alone():
         # this creature exploits a creature, you draw two cards and you lose 2
         # life."
         ("L10c", "Vulturous Aven", "Draw", "optional", False, True),
-        # "Shuffle a card from your hand into your library. If you do, draw two
-        # cards at the beginning of the next turn's upkeep.": the creating
-        # clause's "if you do" on a mandatory shuffle, unread in the delayed
-        # trigger's body (blocked)
-        ("L64", "Lat-Nam's Legacy", "Draw", "conditional", False, True),
         # "Whenever this Vehicle deals combat damage to a player, you may cast the
         # exiled card without paying its mana cost.": the hideaway's linked
         # play, gated only by its trigger's event, which the link does not read

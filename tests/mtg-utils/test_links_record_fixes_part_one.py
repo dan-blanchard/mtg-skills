@@ -154,3 +154,45 @@ def test_fix_3_a_hideaway_link_reads_its_linked_plays_record(name, own_condition
     ]
     assert (link.conditional, link.optional) == (True, True)
     assert link.own_condition is own_condition
+
+
+def test_a_card_shuffled_from_the_hand_is_paid_as_a_discard():
+    """Lat-Nam's Legacy ({1}{U}): "Shuffle a card from your hand into your
+    library. If you do, draw two cards at the beginning of the next turn's
+    upkeep." The "if you do" asks about the move of a card from the hand (the
+    shuffle completes it: CR 701.24a), a mandatory instruction that gives a
+    card up, priced like a discard by the spare cards the player holds (the
+    owner's ruling G63 of 2026-12-06): a payment the board measures, so no
+    condition (``terms.paid_mandatory``), and the delayed draw carries it as
+    the supply it spends. DRAW L64, which held it with no wait, went."""
+    (tree,) = trees_for(test_card("Lat-Nam's Legacy"))
+    (draw,) = [
+        node for node in iter_typed_nodes(tree.units[0].node) if tag_of(node) == "Draw"
+    ]
+    after = tm.site(tree, draw).record.after
+    assert after is not None
+    assert after.delayed
+    assert (after.waits_on, after.what, after.supply) == (
+        "mandatory",
+        ("discard",),
+        ("measured",),
+    )
+    assert tm.paid_mandatory(after)
+    (link,) = card_draw_links(test_card("Lat-Nam's Legacy"))
+    assert not link.conditional
+    assert link.spends == (("discard", 1),)
+
+
+@pytest.mark.parametrize(
+    ("board", "cards"),
+    [("limited", 1.4863), ("brawl", 1.5448), ("commander", 1.6476)],
+)
+def test_a_card_shuffled_from_the_hand_keeps_its_number(board, cards):
+    """Lat-Nam's Legacy: the two cards at the next upkeep, no condition (G63:
+    the shuffled card priced as a discard, a one-shot's spare card always
+    there), times the delivered share 0.95 and the share of seen copies of a
+    2-mana instant cast (limited 0.7823, Brawl 0.8131, Commander 0.8672):
+    1.4863, 1.5448, 1.6476, main's (the shuffle read as a condition would give
+    0.70 of them: 1.153 on Commander)."""
+    got = cards_gained(test_card("Lat-Nam's Legacy"), BOARDS[board])
+    assert cards - WITHIN < got < cards + WITHIN
