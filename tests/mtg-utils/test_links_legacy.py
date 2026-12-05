@@ -716,7 +716,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seventeen removal rows cannot be deleted without a wrong answer by the
+    """Sixteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -726,7 +726,7 @@ def test_the_removal_rows_a_gap_blocks():
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
-    forms; L3b: an "or" of the zones the ability works from held open;
+    forms;
     L16b; L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
@@ -741,7 +741,6 @@ def test_the_removal_rows_a_gap_blocks():
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
-        "L3b",
         "L5",
         "L5b",
         "L5c",
@@ -861,11 +860,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only if
-        # Skyblade's Boon is on the battlefield or in your graveyard.": the
-        # ability's own zones joined by "or", read as no condition (blocked: the
-        # record settles one such zone, not two)
-        ("L3b", "Skyblade's Boon", "Bounce", "conditional", False, True),
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
@@ -1887,6 +1881,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "certain",
             False,
         ),
+        # Fix 7: "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only
+        # if Skyblade's Boon is on the battlefield or in your graveyard.": the
+        # zones the ability states it works from (CR 113.6b), no condition
+        ("DEATH", "L3b", "Skyblade's Boon", "Bounce", {}, "conditional", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

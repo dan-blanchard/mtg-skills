@@ -2315,24 +2315,6 @@ DEATH: tuple[Departure, ...] = (
         # condition, which L48 alone gives it
     ),
     Departure(
-        "L3b",
-        ("conditional", "own_condition"),
-        "an activation restriction on the ability's own zones joined by 'or' is"
-        " no condition (the count-once whitelist's restriction word holds it)",
-        1,
-        _holds(tm.restriction_on_own_zones, _reads_conditions),
-        reads=_unread(tm.restriction_on_own_zones),
-        blocked_by="the record settles an activation restriction on one zone"
-        " the ability works from (reads.is_zone_fact: 'Activate only if this"
-        " card is in your graveyard' is no condition) but holds an 'or' of two"
-        " such zones open: with L3b deleted, Skyblade's Boon's '{2}{W}: Return"
-        " Skyblade's Boon to its owner's hand. Activate only if Skyblade's Boon"
-        " is on the battlefield or in your graveyard.' would read a condition"
-        " on where the card is, which neither the owner's ruling on"
-        " activation restrictions (a state of the game, or a timing) nor the"
-        " ruling on a zone the ability's own (settled) plainly covers",
-    ),
-    Departure(
         "L27c",
         ("conditional", "own_condition"),
         "a granted ability under a condition on the target or the event (what"

@@ -38,6 +38,11 @@ controller, read on the share (the table step's B1-3). DEATH L17b went and L17 n
 to an object the parse names as the controller's own (Disorienting Choice). On the
 controller's own share the option is theirs, no condition: Livio, Oathsworn Sentinel,
 Star Athlete and Pillar Tombs of Aku move on your side.
+
+Fix 7: an "or" of the zones an ability states it works from is the zone fact it
+carries (``reads.is_zone_fact``, CR 113.6b), no condition, as one such zone is. DEATH
+L3b went; an eminence trigger's "if ~ is in the command zone or on the battlefield"
+reads no condition (Sidar Jabari of Zhalfir's card draw moves).
 """
 
 from __future__ import annotations
@@ -268,4 +273,34 @@ def test_fix_6_its_controller_is_the_controller_of_the_object(name, verb, path):
 )
 def test_fix_6_your_own_option_on_your_share(name, hand):
     got = impact(test_card(name), BOARDS["commander"], "yours")[0]
+    assert hand - WITHIN < got < hand + WITHIN
+
+
+def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
+    """ "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only if
+    Skyblade's Boon is on the battlefield or in your graveyard." The restriction
+    names the zones the ability works from: settled, no condition."""
+    (tree,) = trees_for(test_card("Skyblade's Boon"))
+    held = [
+        c
+        for rec in tm.terms(tree).values()
+        for c in rec.conditions
+        if c.placed == "restriction"
+    ]
+    assert held
+    assert all((c.asks, c.settled) == ("zone_fact", "always") for c in held)
+
+
+@pytest.mark.parametrize(
+    ("board", "before"),
+    [("limited", 0.1311), ("brawl", 0.1402), ("commander", 0.1468)],
+)
+def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, before):
+    """ "Eminence — Whenever you attack with one or more Knights, if Sidar Jabari
+    is in the command zone or on the battlefield, draw a card, then discard a
+    card." The trigger works from those two zones (CR 113.6b): the "if" is its
+    zone fact, so the draw loses the one condition value 0.70 it read before
+    (each board's reading before over 0.70)."""
+    got = cards_gained(test_card("Sidar Jabari of Zhalfir"), BOARDS[board])
+    hand = before / 0.70
     assert hand - WITHIN < got < hand + WITHIN

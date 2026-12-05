@@ -918,11 +918,11 @@ def restriction_condition(restriction: object) -> object:
 
 def restriction_on_own_zones(c: Condition) -> bool:
     """An activation restriction the record holds open on the zones the card
-    is in ("Activate only if Skyblade's Boon is on the battlefield or in your
-    graveyard": phase's ``Or`` of two ``SourceInZone``), where the record
-    settles one such zone (``reads.is_zone_fact``) but not an "or" of two.
-    The removal links read it as no condition (``legacy`` DEATH L3b), and
-    :func:`holds_restriction` leaves its count-once word."""
+    is in: one the zones the ability works from do not settle
+    (``reads.is_zone_fact`` settles one such zone and, since record fixes part
+    two's fix 7, an "or" of them: "Activate only if Skyblade's Boon is on the
+    battlefield or in your graveyard"). :func:`holds_restriction` leaves its
+    count-once word."""
     return c.placed == "restriction" and c.asks == "zone_fact" and c.settled == "open"
 
 

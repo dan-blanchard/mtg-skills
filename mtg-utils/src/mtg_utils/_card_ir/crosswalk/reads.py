@@ -10934,14 +10934,33 @@ def ability_zones(node: object) -> frozenset[str]:
     return frozenset(zones)
 
 
+def _either_zone(condition: object) -> frozenset[str]:
+    """The zones an ``Or`` of ``SourceInZone`` names; empty for any other
+    condition."""
+    parts = list_field(condition, "conditions") if tag_of(condition) == "Or" else []
+    zones = frozenset(getattr(p, "zone", None) for p in parts)
+    if parts and all(tag_of(p) == "SourceInZone" for p in parts):
+        return frozenset(z for z in zones if isinstance(z, str))
+    return frozenset()
+
+
 def is_zone_fact(node: object, condition: object) -> bool:
     """Whether a condition of an ability (its own, its trigger's ``execute``'s
     or an activation restriction's) only says the card is in the zone the
     ability works from: a ``SourceInZone`` of the one zone it functions in
     (:func:`ability_zones`, CR 113.6b) — "if this card is in your graveyard"
     on a trigger that works only from there (Genesis, Bridge from Below),
-    "Activate only if this card is in your graveyard" (Loathsome Troll). It is
-    the zone fact the ability already carries, not a condition."""
+    "Activate only if this card is in your graveyard" (Loathsome Troll), or an
+    ``Or`` of zones (:func:`_either_zone`) among which are all it is otherwise
+    known to function in ("{2}{W}: Return Skyblade's Boon to its owner's hand.
+    Activate only if Skyblade's Boon is on the battlefield or in your
+    graveyard.": the ability states the zones it functions in, CR 113.6b: "An
+    ability that states which zones it functions in functions only from those
+    zones"). It is the zone fact the ability already carries, not a
+    condition."""
+    either = _either_zone(condition)
+    if either:
+        return ability_zones(node) <= either
     zone = getattr(condition, "zone", None)
     return (
         tag_of(condition) == "SourceInZone"

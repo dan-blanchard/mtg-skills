@@ -1296,7 +1296,7 @@ phase-rs issue.
   attack no longer read as a condition too; eight cards out of Commander's removal row). Left:
   DEATH L3b, an "or" of the zones the ability works from held open by the record (Skyblade's
   Boon, no number either way), until the record settles such an "or" as it settles one zone or
-  the owner rules.
+  the owner rules. (Closed by record fixes, part two, fix 7: `reads.is_zone_fact` settles it.)
   Its fix round 1 (proofs `~/mtg/tuner-work/cause-graph/impact/table-c3-fix1/`) read a
   restriction the card's own choice as it enters meets (Skarrgan Hellkite) and one the
   ability's own cost always meets (Tourach's Gate) as met, both back at main's figures, and
