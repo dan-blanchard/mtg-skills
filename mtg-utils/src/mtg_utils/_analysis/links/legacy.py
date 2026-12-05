@@ -430,8 +430,11 @@ dice, "otherwise", votes and coin flips, weighed"): the record's view drops an
 the removal and mana numbers weigh a typed coin flip at its half, so MANA L5
 turned nothing and was deleted and DEATH L5 was narrowed to an "if you win"
 whose chance nobody knows (a clash's), 19 cards to 6; DEATH L16b stays.
+Their fix round 1: DEATH L5b holds a coin flip the record holds in part (an
+outcome the text gives holding no instruction, ``terms.Outcome.missing``) at
+removal's reading before S7, 2 cards.
 The tables as the code has them now: :data:`DRAW` 16 rows (ten blocked),
-:data:`MANA` 10 (eight blocked), :data:`DEATH` 23 (nineteen blocked),
+:data:`MANA` 10 (eight blocked), :data:`DEATH` 24 (twenty blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -2289,6 +2292,27 @@ _ITS_CONTROLLER = (
 )
 
 
+def _flip_held_in_part(d: DeathRead) -> bool:
+    """L5b: the instruction sits in a coin flip the record holds in part, an
+    outcome the text gives holding no instruction
+    (:attr:`terms.Outcome.missing`, ``reads.flip_outcomes_missing``: the
+    loss phase types and the walk skips as the card's own drawback, or the
+    loss a clause parked as "Otherwise" gives)."""
+    return any(o.missing for o in d.site.record.outcome)
+
+
+def _flip_as_before(rec: tm.Terms, d: DeathRead) -> tm.Terms:
+    """A coin flip the record holds in part read as removal read every typed
+    coin flip before either/or outcomes' S7: no outcome of it, so no number
+    weighs it (the link's ``branch`` without it), and, where the builder
+    reads the shared condition reads, its condition of chance (L5's)."""
+    if _reads_conditions(d):
+        rec = _flip_condition(rec, d)
+    return dataclasses.replace(
+        rec, outcome=tuple(o for o in rec.outcome if not o.missing)
+    )
+
+
 #: Every departure of removal's reading from the record: the rewrites of what
 #: it read (each on the facts it names), then the values it set, in table
 #: order. ``cards`` and the table's exhaustiveness are measured by
@@ -2310,6 +2334,24 @@ DEATH: tuple[Departure, ...] = (
         " creature becomes blocked, clash with an opponent. If you win, this"
         " creature deals 4 damage to each creature blocking it.' would read"
         " as certain",
+    ),
+    Departure(
+        "L5b",
+        ("conditional", "own_condition", "branch"),
+        "a coin flip the record holds in part (an outcome the text gives holds"
+        " no instruction: terms.Outcome.missing) is read as before either/or"
+        " outcomes' S7, its condition of chance and no outcome, so neither"
+        " number weighs it: weighed, its typed outcome alone would read at its"
+        " half beside the outcome it lacks (the slices' rule: a card the fact"
+        " does not cover keeps today's reading)",
+        2,
+        _flip_held_in_part,
+        reads=_flip_as_before,
+        blocked_by="the record holds no outcome for the flip's other outcome:"
+        " with L5b deleted, Plasma Caster's 'Flip a coin. If you win the flip,"
+        " exile the chosen creature. Otherwise, this Equipment deals 1 damage"
+        " to it.' would read its exile at a half, its 1 damage outside the"
+        " flip at the condition value",
     ),
     Departure(
         "L64",

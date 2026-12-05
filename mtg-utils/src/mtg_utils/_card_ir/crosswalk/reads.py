@@ -3922,6 +3922,10 @@ class ExclusiveArm(NamedTuple):
     #: you don't" after a free option of the controller's own is their choice
     #: of outcome, no condition (:func:`free_decline`: ``True``).
     held: bool | None = None
+    #: For a coin flip: the outcomes the text gives that the walk enters no
+    #: node for, so no instruction sits in them (:func:`flip_outcomes_missing`);
+    #: ``()`` for every other group.
+    missing: tuple[str, ...] = ()
 
 
 def instead_kind(wrapper: object) -> str:
@@ -4003,6 +4007,58 @@ def flip_count(root: object, flip: object) -> int | None:
     return None
 
 
+#: phase's name for a clause it parks as "Otherwise" (an ``Unimplemented``
+#: node's ``name``), the mark the recovery stage reads for the instruction
+#: after it (``recovery._mark_untyped_shapes``: "a condition").
+PARKED_OTHERWISE = "otherwise"
+
+
+def flip_outcomes_missing(root: object, flip: object) -> tuple[str, ...]:
+    """The outcomes of the coin flip ``flip`` under ``root``
+    (:data:`FLIP_OUTCOME_FIELDS`) the text gives that the walk over the
+    ability's effects (:func:`effect_child_items`, as :func:`effect_arms`
+    walks) enters no node for, so no instruction sits in them: one phase
+    types and the walk skips as the card's own drawback
+    (:func:`is_own_drawback`: Crooked Scales's "If you lose the flip, destroy
+    target creature you control unless you pay {3} and repeat this
+    process"), and one phase leaves untyped where the flip's chain after it
+    holds a clause parked as "Otherwise" (:data:`PARKED_OTHERWISE`: Plasma
+    Caster's "Otherwise, this Equipment deals 1 damage to it", typed as a
+    plain next step after a flip with no ``lose_effect``). A flip whose text
+    gives one outcome only (Creepy Doll's "If you win the flip, destroy that
+    creature") misses none."""
+    entered = {field for field, _i, _child in effect_child_items(flip)} & set(
+        FLIP_OUTCOME_FIELDS
+    )
+    typed = {
+        field
+        for field in FLIP_OUTCOME_FIELDS
+        if isinstance(getattr(flip, field, None), TypedMirrorNode)
+    }
+    missing = typed - entered
+    if len(typed) < len(FLIP_OUTCOME_FIELDS) and _parked_otherwise_after(root, flip):
+        missing |= set(FLIP_OUTCOME_FIELDS) - typed
+    return tuple(field for field in FLIP_OUTCOME_FIELDS if field in missing)
+
+
+def _parked_otherwise_after(root: object, node: object) -> bool:
+    """Whether the chain of instructions after ``node`` (its wrapper's
+    ``sub_ability`` and theirs) holds a clause phase parked as "Otherwise"
+    (:data:`PARKED_OTHERWISE`)."""
+    sub = getattr(_find_owner_wrapper(root, node), "sub_ability", None)
+    for _ in range(40):
+        if not isinstance(sub, TypedMirrorNode):
+            return False
+        effect = getattr(sub, "effect", None)
+        if (
+            tag_of(effect) == "Unimplemented"
+            and getattr(effect, "name", None) == PARKED_OTHERWISE
+        ):
+            return True
+        sub = getattr(sub, "sub_ability", None)
+    return False
+
+
 def random_mode_count(node: object) -> int:
     """How many modes a modal ability chooses one of at random (``modal``
     with ``selection: Random`` on the ability or its trigger's ``execute`` —
@@ -4074,6 +4130,7 @@ def exclusive_arms(
                 len(FLIP_OUTCOME_FIELDS),
                 share,
                 times=flips or 1,
+                missing=flip_outcomes_missing(root, node),
             )
         )
     elif field == "mode_abilities" and index is not None:

@@ -316,6 +316,12 @@ class Outcome:
     tie_rule: TieRule
     tie_arm: str | None
     settled_by: SettledBy
+    #: The group's outcomes the text gives that no instruction sits in, so
+    #: the record holds no outcome for them (a coin flip's: an outcome phase
+    #: types that the walk skips as the card's own drawback, or one a clause
+    #: parked as "Otherwise" gives: ``reads.flip_outcomes_missing``); ``()``
+    #: where the record holds every one.
+    missing: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -3460,6 +3466,7 @@ class _Builder:
                 tie_rule,
                 tie_arm,
                 _SETTLED_BY.get(arm.kind, "condition"),
+                arm.missing,
             )
 
     def _modes(self, ctx: _Ctx, node: object, unit: AbilityUnit) -> Iterator[Choice]:

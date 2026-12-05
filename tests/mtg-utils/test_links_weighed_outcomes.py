@@ -17,8 +17,9 @@ from dataclasses import dataclass, replace
 import pytest
 
 from mtg_utils._analysis.links import impact as removal
-from mtg_utils._analysis.links import labels
+from mtg_utils._analysis.links import labels, legacy
 from mtg_utils._analysis.links import mana_impact as mana
+from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import DeathLink
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
@@ -533,6 +534,64 @@ def test_a_flip_whose_arms_take_creatures_of_other_sides_is_not_added(monkeypatc
     assert _removal(monkeypatch, worths) == pytest.approx(0.4)
 
 
+def _held_by_row(rec: tm.Terms, flag: str, **read: object) -> DeathLink:
+    """The fictional destroy whose instruction the record ``rec`` holds, its
+    ``branch`` and ``conditional`` read as the removal table's row ``flag``
+    alone reads them where it holds (``legacy._read_for``, as
+    ``legacy.death_facts`` reads every row); ``read`` the rest of what the
+    row's predicate reads of the link (its unit)."""
+    site = tm.Site(None, None, tm.TermsKey(*_FLIP), rec, None)  # type: ignore[arg-type]
+    d = legacy.DeathRead(
+        site=site, via=legacy.VIA_INSTRUCTION, root=object(), node=object(), **read
+    )
+    rows = [dep for dep in legacy.DEATH if dep.flag == flag and dep.applies(d)]
+    return replace(
+        _death(*legacy.branches(legacy._read_for("branch", rows, d)), verb="win"),
+        conditional=tm.conditional(legacy._read_for("conditional", rows, d)),
+    )
+
+
+def _flip_record(*missing: str) -> tm.Terms:
+    """The record of the fictional "Flip a coin. If you win the flip, destroy
+    target creature." instruction: the flip's win outcome, ``missing`` the
+    outcomes the text gives that hold no instruction
+    (``terms.Outcome.missing``)."""
+    win = tm.Outcome(
+        group=tm.TermsKey(*_FLIP),
+        kind="flip",
+        arm="win_effect",
+        arms=2,
+        share=0.5,
+        times=1,
+        own=False,
+        held=None,
+        voters="",
+        tie_rule="",
+        tie_arm=None,
+        settled_by="chance",
+        missing=missing,
+    )
+    return tm.Terms(
+        role="instruction", ability=tm.TermsKey(*_FLIP[:3], ()), outcome=(win,)
+    )
+
+
+def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
+    """A win that destroys 0.8 a use, in a flip whose loss the text gives and
+    the record holds no outcome for ("Otherwise, this Equipment deals 1 damage
+    to it" parked after the flip; a loss skipped as the card's own drawback):
+    held by row DEATH L5b, read as before either/or outcomes' S7, the flip a
+    condition and no outcome: 0.7 x 0.8 = 0.56, not the win's half, 0.4,
+    beside a loss the number cannot see. A flip whose text gives the win
+    alone ("If you win the flip, destroy that creature") is weighed: 0.4."""
+    held = _held_by_row(_flip_record("lose_effect"), "L5b")
+    assert held.branch == ()
+    assert _removal(monkeypatch, {held: 0.8}) == pytest.approx(0.7 * 0.8)
+    whole = _held_by_row(_flip_record(), "L5b")
+    assert whole.branch == (_side("win_effect"),)
+    assert _removal(monkeypatch, {whole: 0.8}) == pytest.approx(0.4)
+
+
 @pytest.mark.parametrize(
     ("name", "side", "want", "tol"),
     [
@@ -555,16 +614,19 @@ def test_a_flip_whose_arms_take_creatures_of_other_sides_is_not_added(monkeypatc
         ("Puppet's Verdict", "theirs", 2.909, 0.01),
         # "{4}, {T}: Flip a coin. If you win the flip, destroy target creature
         # an opponent controls. If you lose the flip, destroy target creature
-        # you control unless you pay {3} and repeat this process." One flip
-        # (the owner's ruling): 0.749 repeating, a half, 0.374 (0.524 before).
-        # The loss has no link (the record types no outcome for it).
-        ("Crooked Scales", "theirs", 0.374, 0.005),
+        # you control unless you pay {3} and repeat this process." The loss,
+        # which phase types, is skipped as the card's own drawback, so the
+        # record holds no outcome for it: held (row DEATH L5b), the flip read
+        # as before S7, a condition: 0.70 x 0.749 repeating = 0.524 (weighed it
+        # read 0.374).
+        ("Crooked Scales", "theirs", 0.524, 0.005),
         # "Flip a coin. If you win the flip, exile the chosen creature.
-        # Otherwise, this Equipment deals 1 damage to it": the exile 0.803 a
-        # half, 0.401; the 1 damage, which the record holds in no outcome,
-        # reads its own 0.356 at its condition, the better of the ability
-        # 0.401 (0.562 before).
-        ("Plasma Caster", "theirs", 0.401, 0.005),
+        # Otherwise, this Equipment deals 1 damage to it": the loss parked
+        # after the flip, the record holding no outcome for it: held (row
+        # DEATH L5b), the better link of the ability at the condition value,
+        # the exile's 0.70 x 0.803 = 0.562 (weighed it read the exile's half,
+        # 0.401, beside the 1 damage outside the flip at its condition, 0.356).
+        ("Plasma Caster", "theirs", 0.562, 0.005),
         # "Flip a coin. If you win the flip, Winter Sky deals 1 damage to each
         # creature and each player": 1.378 a half, 0.689.
         ("Winter Sky", "theirs", 0.689, 0.005),
@@ -610,16 +672,17 @@ def test_a_clash_and_an_untyped_flip_keep_the_condition_value(name, want):
 
 
 def test_coin_flips_cross_the_rows():
-    """Crooked Scales leaves the removal row on limited and Commander, Plasma
-    Caster Commander's, Creepy Doll limited's; Mogg Assassin, held, stays out
-    of Commander's. Boompile leaves Brawl's wipe row (0.68 a use at its half,
-    under 0.75), Volatile Rig Brawl's and Commander's (0.578, 1.968).
-    Puppet's Verdict stays in Brawl's: one use is both sweeps, 0.656 + 0.329
-    = 0.985 (each alone under the line)."""
-    scales = test_card("Crooked Scales")
-    assert not labels.removes_for_a_row(scales, LIMITED)
-    assert not labels.removes_for_a_row(scales, COMMANDER)
-    assert not labels.removes_for_a_row(test_card("Plasma Caster"), COMMANDER)
+    """Creepy Doll leaves limited's removal row; Mogg Assassin, held, stays
+    out of Commander's; Crooked Scales and Plasma Caster, held by row DEATH
+    L5b, stay in every removal row, as before S7 (weighed, Crooked Scales
+    left limited's and Commander's, Plasma Caster Commander's). Boompile
+    leaves Brawl's wipe row (0.68 a use at its half, under 0.75), Volatile
+    Rig Brawl's and Commander's (0.578, 1.968). Puppet's Verdict stays in
+    Brawl's: one use is both sweeps, 0.656 + 0.329 = 0.985 (each alone under
+    the line)."""
+    for name in ("Crooked Scales", "Plasma Caster"):
+        card = test_card(name)
+        assert all(labels.removes_for_a_row(card, b) for b in _BOARDS), name
     assert not labels.removes_for_a_row(test_card("Creepy Doll"), LIMITED)
     assert not labels.removes_for_a_row(test_card("Mogg Assassin"), COMMANDER)
     assert not labels.sweeps_for_a_row(test_card("Boompile"), BRAWL)

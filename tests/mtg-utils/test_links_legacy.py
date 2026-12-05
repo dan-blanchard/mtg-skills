@@ -732,8 +732,9 @@ def test_the_removal_rows_a_gap_blocks():
     every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
     (L32d: the removal number weighs no "instead"), in the
-    record (L8c: the "instead" a condition of the one instruction phase types
-    for both forms; L12c: another player's label filed as the controller's
+    record (L5b: no outcome for a coin flip's outcome the text gives; L8c:
+    the "instead" a condition of the one instruction phase types for both
+    forms; L12c: another player's label filed as the controller's
     mode; L3b: an "or" of the zones the ability works from held open;
     L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
@@ -749,6 +750,7 @@ def test_the_removal_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
         "L3b",
         "L5",
+        "L5b",
         "L8",
         "L8b",
         "L8c",
@@ -865,6 +867,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # you win, this creature deals 4 damage to each creature blocking
         # it.": the clash's "if you win" read as a condition
         ("L5", "Fire Juggler", "DamageAll", "conditional", True, False),
+        # "Pay {E}{E}: Choose target creature that's blocking equipped
+        # creature. Flip a coin. If you win the flip, exile the chosen
+        # creature. Otherwise, this Equipment deals 1 damage to it.": a flip
+        # whose loss the record holds no outcome for (parked "Otherwise"), read
+        # as a condition (blocked: the record lacks the loss's outcome)
+        ("L5b", "Plasma Caster", "ChangeZone", "conditional", True, False),
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
