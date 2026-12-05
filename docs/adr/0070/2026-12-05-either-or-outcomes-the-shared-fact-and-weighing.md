@@ -42,14 +42,18 @@ they were numbers counted along one walk.
   `blocked_by` now say that no number reads the fact.
 - S1, the shared weighing: `draw_impact`'s `_taken`, `_arm_value`, `_weighed`, `_expected` and
   `_outcomes` moved to `outcomes` (`taken`, `arm_value`, `weighed`, `combine`, `arm_chance`);
-  card draw calls `combine` with `together=sum` and its two hooks (`_reads_its_own_doing`,
+  card draw calls `combine` with `together=outcomes.add` and its two hooks (`_reads_its_own_doing`,
   the exception `weighed` makes in an "if you don't" for a link that reads its own doing at a
   value of its own, and `_found_dig`). Each link's chance is its `arm_chance`; `combine`
   applies it to the links of an arm that share it once they are combined, not to each link
   before: a link at a time is the same number in exact arithmetic but moved Once and
   Future's `cards_gained` in its last digit (0.26293031250000010 to 0.26293031250000004 on
   limited; `outcomes-s0-s1/quick-s1-perlink.txt`), so the sums keep card
-  draw's order and the proof stays raw. The vote's tie arm on one opponent and a free decline
+  draw's order and the proof stays raw. `add` adds left to right from 0.0, as card draw
+  did: Python's `sum` of floats compensates its rounding (Python 3.12 and later), which
+  moved Cryptic Annelid's three scries ("scry 1, then scry 2, then scry 3") in their last
+  digit on limited (1.1236695 to 1.1236694999999999) in the slice's first commit, fixed in
+  its next. The vote's tie arm on one opponent and a free decline
   at its best are not read: they move numbers (S6, S8).
 - One placement differs from the design: the design put the conversion in `outcomes`
   (`outcomes.branches`). There it would make the numbers that import `outcomes`

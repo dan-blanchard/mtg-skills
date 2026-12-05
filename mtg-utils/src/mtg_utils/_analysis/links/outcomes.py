@@ -20,7 +20,7 @@ amendment "either/or outcomes: the shared fact and the shared weighing").
   is read), the links in no outcome combined by the family's ``together``.
 
 Only the card-draw number weighs them (``links.draw_impact``, ``together``
-``sum``); the mana and removal numbers do not read ``branch`` yet.
+:func:`add`); the mana and removal numbers do not read ``branch`` yet.
 
 This module imports no link module and not the record (``links.terms``): the
 numbers that will weigh outcomes import it, and reach the record only through
@@ -164,11 +164,21 @@ def _never(_link: object) -> bool:
     return False
 
 
+def add(parts: list[float]) -> float:
+    """``parts`` added one after another from 0.0, as card draw always added
+    them: Python's ``sum`` of floats compensates its rounding (Python 3.12),
+    which moves a number in its last digit (Cryptic Annelid's three scries)."""
+    total = 0.0
+    for part in parts:
+        total += part
+    return total
+
+
 def combine[L: Branched](
     items: Sequence[tuple[float, L]],
     *,
     value: float,
-    together: Callable[[list[float]], float] = sum,
+    together: Callable[[list[float]], float] = add,
     reads_its_own_doing: Callable[[L], bool] = _never,
     found: Callable[[L], bool] = _never,
     depth: int = 0,
@@ -177,7 +187,7 @@ def combine[L: Branched](
     their exclusive outcomes (``branch``, outermost first) weighed by
     chance, never added (the owner's ruling R13 of 2026-12-02): the links in
     no outcome at ``depth`` and each group of outcomes there (:func:`_group`)
-    combined by ``together`` (card draw adds them: ``sum``), each arm the
+    combined by ``together`` (card draw adds them: :func:`add`), each arm the
     same way one level in. ``value`` is the one condition value; the two
     hooks are a family's: a link that reads the doing an "if you don't" asks
     about at a value of its own (:func:`weighed`), and one read as found, so

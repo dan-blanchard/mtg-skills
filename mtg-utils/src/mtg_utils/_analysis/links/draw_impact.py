@@ -87,6 +87,7 @@ from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
+    add,
     combine,
     taken,
     weighed,
@@ -780,7 +781,7 @@ def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink
                     combine(
                         pairs,
                         value=value,
-                        together=sum,
+                        together=add,
                         reads_its_own_doing=_reads_its_own_doing,
                         found=_found_dig,
                     ),

@@ -16,7 +16,13 @@ from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.mana import card_mana_links
-from mtg_utils._analysis.links.outcomes import Branch, arm_chance, combine, taken
+from mtg_utils._analysis.links.outcomes import (
+    Branch,
+    add,
+    arm_chance,
+    combine,
+    taken,
+)
 from mtg_utils.testkit import test_card
 
 
@@ -221,22 +227,41 @@ def test_an_instead_reads_the_rest_of_its_condition():
     assert arm_chance(if_not, value=_VALUE, reads_its_own_doing=True) == 1.0
 
 
+def test_links_resolving_together_are_added_one_after_another():
+    """Card draw's ``together`` adds left to right from 0.0, as it always
+    did; Python's ``sum`` of floats compensates its rounding and would move
+    a number in its last digit."""
+    parts = [0.1] * 10
+    total = 0.0
+    for part in parts:
+        total += part
+    assert add(parts) == total
+    assert _combine(*((0.1, _Link(())) for _ in parts)) == total
+
+
 # ── S1: the card-draw number unchanged on real cards ─────────────────────────
 
 
-#: ``cards_gained`` before the weighing moved (main f409b3a8's dump), a
-#: worked hand value of each in ``test_links_draw_impact``.
-_PINNED = {
-    "Contact Other Plane": (1.63893228125, 1.7025753937499999, 1.8688779999999996),
-    "Winter Sky": (0.37087999999999993, 0.38228474999999995, 0.4087375),
-    "Sail into the West": (1.402295, 1.4567489999999998, 1.5990399999999998),
-}
-
-
-@pytest.mark.parametrize("name", sorted(_PINNED))
-def test_the_card_draw_number_is_unchanged(name):
-    """Contact Other Plane's d20 rows, Winter Sky's coin flip and Sail into
-    the West's vote read what they read before the weighing moved here."""
-    for board, before in zip((LIMITED, BRAWL, COMMANDER), _PINNED[name], strict=True):
+@pytest.mark.parametrize(
+    ("name", "before"),
+    [
+        # ``cards_gained`` before the weighing moved (main f409b3a8's dump) on
+        # the limited, Brawl and Commander boards; the first three are worked
+        # by hand in ``test_links_draw_impact``
+        (
+            "Contact Other Plane",
+            (1.63893228125, 1.7025753937499999, 1.8688779999999996),
+        ),
+        ("Winter Sky", (0.37087999999999993, 0.38228474999999995, 0.4087375)),
+        ("Sail into the West", (1.402295, 1.4567489999999998, 1.5990399999999998)),
+        ("Cryptic Annelid", (1.1236695, 1.2017167500000001, 1.2584317499999997)),
+    ],
+)
+def test_the_card_draw_number_is_unchanged(name, before):
+    """Contact Other Plane's d20 rows, Winter Sky's coin flip, Sail into the
+    West's vote and Cryptic Annelid's three scries ("scry 1, then scry 2,
+    then scry 3", added in one unit) read what they read before the
+    weighing moved here."""
+    for board, was in zip((LIMITED, BRAWL, COMMANDER), before, strict=True):
         got = cards_gained(test_card(name), board)
-        assert before * (1 - 1e-9) <= got <= before * (1 + 1e-9), board.name
+        assert was * (1 - 1e-9) <= got <= was * (1 + 1e-9), board.name
