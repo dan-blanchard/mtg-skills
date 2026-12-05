@@ -220,6 +220,13 @@ table scan 63 rows ok on both. Need pages (`topn-*-01a7bc03-vs-baseline.txt`,
   its "yours" 1.929 → 1.241 on Brawl), Daemogoth Woe-Eater enters 60, Redcap Gutter-Dweller
   4. Top 25: 169 needs (165 in membership), Dreadfeast Demon leaving 165, the rest moving up.
 
+### Checks
+
+CI's checks the way CI sees the machine (`tools/ci.sh` on fba8beb0, `ci-fba8beb0.txt`): ruff,
+format and ty clean; mtg-utils 13,986 passed (952 skipped), every skill's suite passed. The
+standing checks on fba8beb0 (`standing-checks-fba8beb0.txt`, moved into the slice's folder
+with `standing-tree-fba8beb0.json`): PASS (a/b: 40 PASS, 0 known fail, 0 fail; c: PASS).
+
 ### Left, and why
 
 - Target-opponent moves (shape 4) keep their "theirs": read as one target of either side

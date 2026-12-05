@@ -901,6 +901,22 @@ phase-rs issue.
   `reads.effect_doer`, `reads.targeted_players`). Blot Out, End of the Hunt, Strategic
   Betrayal, Debt to the Kami, Doomfall and Azula, Cunning Usurper read "yours" 0, "theirs"
   as before; Early Winter's creature mode ("Exile target creature.") stays either.
+- **What the slice "a move a player must make of their own permanent is an edict, whatever
+  the verb" left** (2026-12-05; ADR-0070's amendment of that title;
+  `~/mtg/tuner-work/cause-graph/impact/edict-moves/`). (a) A target opponent's own move
+  ("Target opponent exiles a creature they control" — Strategic Betrayal, Blot Out, End of
+  the Hunt, Debt to the Kami, Doomfall, Azula, Cunning Usurper) reads "theirs" as a target
+  aimed at the kill level (Strategic Betrayal 0.722 / 0.735 / 0.791) where "Target opponent
+  sacrifices" reads one creature whenever the opponent has one, no level (0.789 / 0.803 /
+  0.865): whether another player's pick by another verb takes the level is unruled. (b)
+  Foreboding Steamboat's "each player chooses two ... Exile them" (a `TargetOnly` under
+  `player_scope: All` with no count, then an exile of `ParentTarget`) and Summon: Valefor's
+  chapter I (a `Bounce` of a `TrackedSet`, no leave link) need the count and the chosen set
+  read, not the edict read. (c) A card whose edict names its own tokens' creature type
+  (Puppet Conjurer's Homunculus, Palani's Hatcher's Egg, Celestine Cave Witch's Insect)
+  still counts itself as a victim on your side (`impact._its_own_victim` returns None):
+  reading it out needs the card's own tokens among your creatures out. (d) Kuon's Essence:
+  the flip card's enchantment face is read as its creature front (`impact.stays_as`).
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
