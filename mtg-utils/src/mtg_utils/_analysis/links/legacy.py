@@ -340,7 +340,8 @@ an "or" of the zones the ability works from, which the record holds open
 where it settles one zone (Skyblade's Boon's "Activate only if Skyblade's
 Boon is on the battlefield or in your graveyard"; no number moves either
 way). The tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 17
-(eleven blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2.
+(eleven blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2 (one
+blocked).
 The tables as the code has them now, phase C's three parts on main's B1-3:
 :data:`DRAW` 20 rows (ten blocked), :data:`MANA` 16 (ten blocked),
 :data:`DEATH` 25 (eighteen blocked), :data:`USES` 2 (one blocked).
@@ -690,6 +691,11 @@ def _met_or_a_quality(d: Read, flt: object) -> bool:
     card does not print ("If this creature is an Angel" on a Snow Creature —
     Spirit, reached by its own earlier activations) is neither."""
     if list_field(flt, "properties"):
+        # any filter with a property is kept as a quality, with no check that
+        # a plain form of the same effect stands beside it: in phase C part
+        # three's census of granting conditions that is Orochi Merge-Keeper
+        # alone, and Taigam, Ojutai Master's "if Taigam attacked this turn",
+        # which gives a spell rebound and carries no link of the families
         return True
     words = list_field(flt, "type_filters")
     tree = d.site.tree

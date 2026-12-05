@@ -3804,7 +3804,16 @@ def _restriction_blockers(node: object, *, held: bool) -> tuple[str, ...]:
     .restriction_parts` gives none); a state is the record's condition, read
     by the condition value and, as the ability's ``held`` (its record holds
     an open restriction condition), by the count-once word that condition
-    adds (``_link_blockers``' "a condition"), never by a second word here."""
+    adds (``_link_blockers``' "a condition"), never by a second word here. A
+    state the record holds met (``Condition.settled`` "always": the zone the
+    ability works from; a counter the card's own choice as it enters places,
+    ``terms.met_as_it_enters``; an object the ability's own cost taps,
+    ``reads.met_by_its_cost``) is no condition and keeps this word, the use
+    held once as before. One text keeps two such words on a level card: its
+    level's restriction is the record's condition ("a condition") and the
+    card levels (:func:`card_blockers`' "it levels"); both only hold the use
+    once, and the condition value is read once, so the number is the same as
+    with one."""
     out = []
     for restriction in list_field(node, "activation_restrictions"):
         tag = tag_of(restriction) or ""
@@ -4401,6 +4410,9 @@ def _card_blockers(tree: ConceptTree) -> tuple[str, ...]:
     if "Crew" in keywords:
         out.append("it needs crew")
     if keywords & {"LevelUp", "Level up", "Class"}:
+        # beside a level's own restriction, which the record holds as a
+        # condition ("a condition"): two words for one text, each only
+        # holding the use once (:func:`_restriction_blockers`)
         out.append("it levels")
     if "Champion" in keywords:
         # "When this permanent enters, sacrifice it unless you exile another

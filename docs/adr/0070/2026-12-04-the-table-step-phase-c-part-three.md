@@ -190,7 +190,12 @@ cards, MANA L42's 3, L21's 1):
   it's not your turn"), Lavinia, Foil to Conspiracy ("{T}: Add {C}{C}. Activate only during an
   opponent's turn."). No number moves on any of them: the removal number already read a step
   or an opponent's turn as once a turn, and Lavinia's mana is read by `ManaLink.lasts`
-  ("opponent_turn") and its own count-once word, which stay.
+  ("opponent_turn") and its own count-once word, which stay. One fact moves (fix round 1, from
+  the review's T2): Ghost Town's own bounce ("{0}: Return this land to its owner's hand.
+  Activate only if it's not your turn.") loses its count-once word "the restriction
+  RequiresCondition", its `Not(IsYourTurn)` now a timing the whitelist reads as none; its
+  `repeatable` stays False (the use returns the card itself) and no number moves, a land
+  returning itself removing no creature.
 - (iii) a restriction the numbers price: boast's "Activate only if this creature attacked
   this turn" (Broadside Bombardiers, Eradicator Valkyrie, Hagi Mob) and "Activate only if
   this creature is attacking" (Ancient Hellkite, Forgestoker Dragon), each priced at the
@@ -231,8 +236,19 @@ timing (`terms.TIMING_RESTRICTIONS`) nor an attack the numbers price
 `_restriction_blockers` adds no word for a restriction the record holds open (the
 condition's own "a condition" word holds the use once, and the value is read once: the
 count-once ceiling as the owner's ruling states it, the smaller of once and the repeating
-reading, times the value), nor for a timing or a priced attack. So in every family: (i) the
-condition value once; (ii) none, once a turn as before; (iii) the attack rate alone. MANA
+reading, times the value), nor for a timing or a priced attack. So in the removal,
+card-draw and mana numbers: (i) the condition value once; (ii) none, once a turn as before;
+(iii) the attack rate alone. Not in every family (fix round 1, from the review's T1): the
+token count (`bodies`) reads no condition and no count-once word at all (`BodyLink` carries
+neither), so a state restriction on a token maker is read zero times there: Luminarch
+Ascension ("{1}{W}: Create a 4/4 white Angel creature token with flying. Activate only if
+this enchantment has four or more quest counters on it.", 1.159 bodies on Commander) and
+Kavaron, Memorial World ("12+ | {1}{R}, {T}, Sacrifice a land: Create a 2/2 colorless Robot
+artifact creature token ...", a station tier, 1.125); the review's third, Mirrex, carries its
+restriction ("Activate only if this land entered this turn") on its mana ability, not on
+"{3}, {T}: Create a 1/1 colorless Phyrexian Mite artifact creature token ...". A priced
+attack is read there by `BodyLink.attacked`. The owner's ruling on the count-once ceiling
+names "the four numbers"; the token count's reading of a condition is the backlog's. MANA
 L21 turned nothing and went with no number moving; the count-once whitelist kept its other
 words (a limit, "Activate only once", the priced tags).
 
@@ -311,3 +327,88 @@ standing checks pass on the part's last commit (`table-c3/ci-final.txt`,
 Rebased onto main's table step B1-3 (its six deletions, DRAW L25c, L25b, L49, MANA L25,
 DEATH L25c and L43c, each a blocked row), the tables, counted from the code: DRAW 20 rows
 (ten blocked), MANA 16 (ten blocked), DEATH 25 (eighteen blocked), USES 2 (one blocked).
+
+### Fix round 1
+
+**What the review found** (`~/mtg/tuner-work/cause-graph/drafts/review-table-c3.md`): the
+one-owner change right and read once in the removal, card-draw and mana numbers, P1 and P3
+right, every mover accounted for; two P2 movers the rulings do not justify (N1, N2), Greater
+Gargadon's older misread multiplied by the condition value (F1), Chainflinger's reading
+against the ruling on an upgrade (F2), Olórin's Searing Light's exile read on either side and
+once (P3's leftovers), and four text faults (T1 to T4). The round's outputs:
+`~/mtg/tuner-work/cause-graph/impact/table-c3-fix1/` (each dump against the commit before it;
+the shapes' census `census-fix0.json` from `scripts/census.py`).
+
+**Fix 0, the rebase holds.** Rebased onto main's table step B1-3, the slice's dump against
+main's baseline moves the same 43 cards in the same cells as the slice's against the main it
+was built on (`verdict-fix0-vs-main.txt`, `movers-fix0.txt`), the table scan clean; the tables
+are counted from the code in the section above.
+
+**Fix 1, a restriction the card's own choice as it enters meets is no condition** (N1). Skarrgan
+Hellkite: "Riot (This creature enters with your choice of a +1/+1 counter or haste.)" and
+"{3}{R}: This creature deals 2 damage divided as you choose among one or two targets. Activate
+only if this creature has a +1/+1 counter on it." CR 702.136a: "Riot is a static ability.
+"Riot" means "You may have this permanent enter with an additional +1/+1 counter on it. If you
+don't, it gains haste."" By the ruling on a mode chosen as the card enters (a free choice,
+`CONTEXT.md`: "The number reads the outcome that is best for the thing it counts") the
+restriction is met by that choice. The record holds such a part met (`terms.met_as_it_enters`:
+a `QuantityComparison` of `CountersOn` the card, reached by the counters of that kind its own
+entering replacement places at its controller's option, `supplies.entering_counters` with
+`chosen`, phase's `Optional` mode on the card's own move to the battlefield), so no family
+reads a condition and the use is held once by its restriction word, main's reading. Every
+card of the shape: of the 22 restrictions on the bulk that read counters on the card itself,
+Skarrgan Hellkite is the only one whose card places them as it enters (`census-fix0.json`'s
+`counters`; no other carries an entering replacement that puts counters). It moves, limited /
+Brawl / Commander, theirs 0.1020 / 0.1847 / 0.3780 to 0.1457 / 0.2639 / 0.5400, yours 0.1197
+/ 0.2793 / 0.2540 to 0.1710 / 0.3990 / 0.3628 (each 1 / 0.70 of the slice's, main's figures),
+and is back in Commander's removal row (line 0.43); `verdict-fix1-vs-fix0.txt`: that card
+alone, its links' `conditional` and count-once word.
+
+**Fix 2, a restriction the ability's own cost always meets is no condition** (N2). Tourach's
+Gate: "Tap enchanted land: Attacking creatures you control get +2/-1 until end of turn.
+Activate only if enchanted land is untapped." CR 118.3: "A player can't pay a cost without
+having the necessary resources to pay it fully. For example, (...) a permanent that's already
+tapped can't be tapped to pay a cost." Every use that pays the cost meets the restriction, a
+condition the counted use always meets, which the ruling on a granting condition's "Not this"
+reads as none. The record holds such a part met (`reads.met_by_its_cost`: phase's
+`SourceUntappedAttachedTo` of a type beside a cost that taps the object the card is attached
+to, of that type). Every card of the shape (`census-fix0.json`'s `tapped`, every restriction
+on a tapped state): Tourach's Gate and Earthlore ("Tap enchanted land: Target blocking creature
+gets +1/+2 until end of turn. Activate only if enchanted land is untapped.", no link of the
+families). Tourach's Gate moves, yours only (its pump's -1 toughness to your attackers, now in
+full beside its Thrull sacrifice, held once by its restriction word as on main): 0.3009 /
+0.3630 / 0.3745 to 0.3955 / 0.4858 / 0.4874 (Commander: the sacrifice 0.1109 plus the pump
+0.3765); no row (`verdict-fix2-vs-fix1.txt`).
+
+**Fix 3, Olórin's Searing Light's exile: stopped.** "Each opponent exiles a creature with the
+greatest power among creatures that player controls." Its side is a read of the shared kind
+(phase leaves the exile's controller unset, under `player_scope: Opponent`, chosen on
+resolution, with a power bound over the scoped player's creatures), and so is Strategic
+Betrayal's ("Target opponent exiles a creature they control and their graveyard.": the
+scoped player's filter under a heading target opponent, the actor phase's `ParentTarget`,
+no wrapper scope). Counting each opponent as Liliana's Triumph's "Each opponent sacrifices a
+creature of their choice" is counted is not: the number reads one creature of each player
+only for a sacrifice (`impact._edict`, `_edict_takes`, `_each_side`; `DeathLink.each_player`
+and the wipe label `labels.sweeps` read it for a sacrifice), and the link fact the number
+reads as one target of each opponent's (`per_opponent`) gives another figure (Commander
+1.206 where the slice reads 0.770, limited and Brawl down to 0.485 and 0.488, against the
+sacrifice form's reading), and no wipe row (`sweeps` reads no `per_opponent`). By the brief's
+stop rule the cards are left as they are; the backlog has the entry, with the row
+consequence.
+
+**Fix 4, text** (T1 to T4): the P2 section's "every family" (the token count reads no
+condition), Ghost Town's moved fact, `legacy.py`'s tables line for USES, `_met_or_a_quality`'s
+comment, and the two count-once words on a level card (`deaths._restriction_blockers`'
+docstring, `card_blockers`' "it levels": each only holds the use once and the value is read
+once, so the number is the one either word gives).
+
+**Fix 5, the backlog**: Greater Gargadon (F1), Chainflinger (F2), Combo Attack, and what fix 3
+left.
+
+**The round's movers**, before (the slice) to after, limited / Brawl / Commander: Skarrgan
+Hellkite theirs 0.1020 / 0.1847 / 0.3780 to 0.1457 / 0.2639 / 0.5400 and yours 0.1197 /
+0.2793 / 0.2540 to 0.1710 / 0.3990 / 0.3628, into Commander's removal row; Tourach's Gate
+yours 0.3009 / 0.3630 / 0.3745 to 0.3955 / 0.4858 / 0.4874. Both are main's figures again.
+The proof of the round's last commit against main's baseline, its need pages, CI's checks
+and the standing checks are in `table-c3-fix1/` (`verdict-final-vs-main.txt`,
+`needtop-commander.txt`, `needtop-brawl.txt`, `ci-final.txt`, `standing-checks-final.txt`).
