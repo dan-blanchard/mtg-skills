@@ -870,6 +870,20 @@ phase-rs issue.
   target is damage to that player, no creature link. Also older than the slice: My Forces Are
   Innumerable's "they may sacrifice two creatures of their choice" (the opponents') is read as a
   sacrifice of yours.
+  C12 deleted DRAW L27, MANA L27 with L56 and DEATH L27 for a granting condition on a state of
+  the game (threshold, lieutenant, a level or a station tier: 20 numbers down by 0.70, Mul Daya
+  Channelers 5.966 to 0.973 mana counted once; Maestros Diabolist, Possessed Barbarian and
+  Raphael, Fiendish Savior out of Commander's removal row) and kept three shapes, each
+  blocked, for a ruling: L27b, a condition on the granting card's own state (Kellan, Planar
+  Trailblazer's "If Kellan is a Scout", met by its printed type; Ascendant Spirit's "If this
+  creature is an Angel", reached by earlier activations as a level is; Orochi Merge-Keeper's
+  "modified", 6.465 to 3.233 mana if read as a condition; soulbond's "paired"; Freewind
+  Equenaut's "enchanted"); L27c, a condition on the target or the event (backup's "If that's
+  another creature", the controller's own pick; "When [it] dies, if it was a creature", met
+  on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue); L27d, whose
+  turn it is (Bello, Bard of the Brambles's "During your turn"; Zurzoth, Chaos Rider's "if
+  it's not their turn", which would take it out of Commander's removal row, 0.531 to 0.372).
+  The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now

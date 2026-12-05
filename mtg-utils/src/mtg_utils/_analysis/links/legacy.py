@@ -268,7 +268,19 @@ blocked, L16e (an "if you do" of the controller's own: Ib Halfheart, Goblin
 Tactician's "sacrifice it. If you do") and L16g (damage to players read as
 damage to every creature: Olórin's Searing Light, whose exile spell mastery
 does not gate). The tables now: :data:`DRAW` 21 rows (nine blocked),
-:data:`MANA` 19, :data:`DEATH` 28 (twenty blocked), :data:`USES` 2.
+:data:`MANA` 19, :data:`DEATH` 28 (twenty blocked), :data:`USES` 2. C12,
+what grants an ability: its condition is the ability's (the same ruling),
+deleted DRAW L27, MANA L27 with MANA L56 and DEATH L27 for a granting
+condition on a state of the game (threshold's "seven or more cards in your
+graveyard", lieutenant's "As long as you control your commander", Mul Daya
+Channelers's "As long as the top card of your library is a land card", a
+level or a station tier), and split out, each blocked, L27b (a condition on
+the granting card's own state: Kellan, Planar Trailblazer's "If Kellan is a
+Scout"), L27c (on the target or the event: backup's "If that's another
+creature") and L27d (on whose turn it is: Bello, Bard of the Brambles's
+"During your turn"). The L48 rows, deleted with L27 until then, are deleted
+alone. The tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 19
+(twelve blocked), :data:`DEATH` 30 (twenty-three blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -562,8 +574,51 @@ def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None) if _otherwise_after(rec) else rec
 
 
-def _granting(d: Read) -> bool:
-    return any(c.placed == "granting" for c in d.site.record.conditions)
+#: The granting conditions on the card's own state the owner's ruling of
+#: 2026-12-04 makes a condition for now (a level, a station tier: a Class's
+#: level, a Spacecraft's or Planet's charge counters, a leveler's level
+#: counters; CR 716, 721.2a, 711.2a).
+G53_CARD_STATES: frozenset[str] = frozenset(
+    {"ClassLevelGE", "CounterThreshold", "HasCounters"}
+)
+
+
+def _granting_on(asks: str) -> Callable[[tm.Condition], bool]:
+    """A condition of what grants the ability (``granting``) that asks
+    ``asks`` (:attr:`terms.Condition.asks`); for ``the_card``, a state of the
+    card other than a level or a station tier (:data:`G53_CARD_STATES`)."""
+
+    def test(c: tm.Condition) -> bool:
+        return (
+            c.placed == "granting"
+            and c.asks == asks
+            and not (asks == "the_card" and _tag(c.leaf) in G53_CARD_STATES)
+        )
+
+    return test
+
+
+#: The granting conditions that stay unread (C12's split rows): on the card's
+#: own state, on the target or the event, on whose turn it is.
+_GRANTING_CARD = _granting_on("the_card")
+_GRANTING_TARGET = _granting_on("target_or_event")
+_GRANTING_TURN = _granting_on("turn_or_phase")
+
+
+def _holds(test: Callable[[tm.Condition], bool]) -> Callable[[Read], bool]:
+    """A row's predicate: a condition of the record ``test`` names."""
+
+    def applies(d: Read) -> bool:
+        return any(test(c) for c in d.site.record.conditions)
+
+    return applies
+
+
+def _unread(
+    test: Callable[[tm.Condition], bool],
+) -> Callable[[tm.Terms, Read], tm.Terms]:
+    """A row's reading: the record without the conditions ``test`` names."""
+    return lambda rec, _d: _without(rec, test)
 
 
 def _unplaced_condition(d: Read) -> bool:
@@ -798,6 +853,46 @@ _HORN = (
     " decision"
 )
 
+#: What blocks deleting L27b, L27c and L27d of the three tables (the table
+#: step's C12: the owner's ruling "one value for every condition" reads a
+#: state of the game; these granting conditions are no state of the game, and
+#: no ruling yet reads them).
+_GRANTING_CARD_GAP = (
+    "no ruling reads a condition on the granting card's own state but a level,"
+    " a station tier and 'Solved' (the owner's ruling of 2026-12-04, a payment"
+    " made earlier, a condition for now): with the row deleted, Kellan, Planar"
+    " Trailblazer's '{1}{R}: If Kellan is a Scout, it becomes a Human Faerie"
+    ' Detective and gains "Whenever Kellan deals combat damage to a player,'
+    " exile the top card of your library. You may play that card this turn.\"'"
+    " would read the condition value though the card's printed type, Scout,"
+    " meets it on the use the number counts; Ascendant Spirit's 'If this"
+    " creature is an Angel' waits on earlier activations, as a level does;"
+    " Orochi Merge-Keeper's 'As long as this creature is modified' and Freewind"
+    " Equenaut's 'As long as this creature is enchanted' on an Aura, Equipment"
+    " or counter put on it; a soulbond pair (Tandem Lookout) on another"
+    " creature entering"
+)
+_GRANTING_TARGET_GAP = (
+    "no ruling reads a granting condition on the target or the event as a"
+    " condition of the game: with the row deleted, backup's 'If that's another"
+    " creature, it also gains the non-backup abilities of this creature printed"
+    " below this one until end of turn' (CR 702.165a; Doomskar Warrior) would"
+    " read the controller's own pick of the target at"
+    " the condition value, and Harold and Bob, First Numens's 'When Harold and"
+    " Bob dies, if it was a creature, return it to the battlefield.' the"
+    " condition value though the creature card meets it on the death the number"
+    " counts"
+)
+_GRANTING_TURN_GAP = (
+    "no ruling reads a condition on whose turn it is (as DEATH L32c): with the"
+    " row deleted, Bello, Bard of the Brambles's 'During your turn, each"
+    " non-Equipment artifact and non-Aura enchantment you control with mana"
+    ' value 4 or greater is a 4/4 Elemental creature (...) and has "Whenever'
+    " this creature deals combat damage to a player, draw a card.\"' would read"
+    " the condition value though the trigger can go off only on that turn"
+    " (it is a creature only then, and attacks then)"
+)
+
 #: Every departure of card draw's reading from the record: the rewrites of
 #: what it read (each on the facts it names), then the values it set, then the
 #: words it adds.
@@ -839,13 +934,37 @@ DRAW: tuple[Departure, ...] = (
         " condition (Call of the Ring's is the trigger's event)",
     ),
     Departure(
-        "L27",
+        "L27b",
         ("conditional", "own_condition"),
-        "a granted, token or emblem ability is read from its own body: the"
-        " static's 'as long as' or the granting instruction's conditions unread",
-        15,
-        _granting,
-        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+        "a granted ability under a condition on the granting card's own state"
+        " (its creature type, its pairing, an Aura or a modification on it;"
+        " not a level or a station tier) is read from its own body, that"
+        " condition unread",
+        5,
+        _holds(_GRANTING_CARD),
+        reads=_unread(_GRANTING_CARD),
+        blocked_by=_GRANTING_CARD_GAP,
+    ),
+    Departure(
+        "L27c",
+        ("conditional", "own_condition"),
+        "a granted ability under a condition on the target or the event (what"
+        " the backup creature is, what the dying object was) is read from its"
+        " own body, that condition unread",
+        3,
+        _holds(_GRANTING_TARGET),
+        reads=_unread(_GRANTING_TARGET),
+        blocked_by=_GRANTING_TARGET_GAP,
+    ),
+    Departure(
+        "L27d",
+        ("conditional", "own_condition"),
+        "a granted ability under a condition on whose turn it is is read from"
+        " its own body, that condition unread",
+        1,
+        _holds(_GRANTING_TURN),
+        reads=_unread(_GRANTING_TURN),
+        blocked_by=_GRANTING_TURN_GAP,
     ),
     Departure(
         "L28",
@@ -888,15 +1007,15 @@ DRAW: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        39,
+        35,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
-        # undoes L27 on four Station cards (H.M.S. Bounty, Unlikely Timeship;
-        # Starship Enterprise): L27 drops the condition of the static that
-        # grants the trigger, L48 reads the trigger's event as one; L48
-        # deleted alone, the draw is unconditional where both readings say
-        # conditional
-        delete_with=("L27",),
+        # was deleted with L27, which undid it on four Station cards (H.M.S.
+        # Bounty, Unlikely Timeship; Infinite Guideline Station; Starship
+        # Enterprise; Uthros Research Craft): the table step's C12 deleted L27
+        # for a station tier, the record's condition of the static that grants
+        # the trigger, so L48 alone turns no fact there now (39 cards to 35),
+        # and it is deleted alone
     ),
     Departure(
         "L25",
@@ -1381,13 +1500,27 @@ MANA: tuple[Departure, ...] = (
         reads=_event_as_intervening,
     ),
     Departure(
-        "L27",
+        "L27b",
         ("conditional", "own_condition"),
-        "a granted, token or emblem ability is read from its own body: the"
-        " static's 'as long as' or the granting instruction's conditions unread",
-        6,
-        _granting,
-        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+        "a granted ability under a condition on the granting card's own state"
+        " (its creature type, its pairing, an Aura or a modification on it;"
+        " not a level or a station tier) is read from its own body, that"
+        " condition unread",
+        1,
+        _holds(_GRANTING_CARD),
+        reads=_unread(_GRANTING_CARD),
+        blocked_by=_GRANTING_CARD_GAP,
+    ),
+    Departure(
+        "L27c",
+        ("conditional", "own_condition"),
+        "a granted ability under a condition on the target or the event (what"
+        " the backup creature is, what the dying object was) is read from its"
+        " own body, that condition unread",
+        3,
+        _holds(_GRANTING_TARGET),
+        reads=_unread(_GRANTING_TARGET),
+        blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
         "L42",
@@ -1480,21 +1613,6 @@ MANA: tuple[Departure, ...] = (
         sets=True,
         blocked_by="the gift delivery's record holds no 'if its gift cost was"
         " paid' (Bilbo's Gambit, Blooming Blast), as card draw's L19",
-    ),
-    Departure(
-        "L56",
-        ("conditional", "own_condition"),
-        "an ability a grant with a condition of its own hands out is"
-        " conditional and never the controller's own (mana._grant_links read"
-        " the static's condition, whatever it is)",
-        5,
-        lambda d: d.granting,
-        sets={"conditional": True, "own_condition": False},
-        # undoes L27 on four cards (Alchemist's Talent, Joraga Treespeaker,
-        # Sorcerer Class, The World Tree): L27 drops the grant's condition the
-        # record holds, L56 sets it back; L56 deleted alone, the link is
-        # unconditional where both readings say conditional
-        delete_with=("L27",),
     ),
     Departure(
         "L7",
@@ -2177,15 +2295,13 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        51,
+        49,
         lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
-        # undoes L27 on two Station cards (D-7 Battle Cruiser; Dawnsire,
-        # Sunstar Dreadnought): L27 drops the condition of the static that
-        # grants the trigger, L48 reads the trigger's event as one; L48
-        # deleted alone, the link is unconditional where both readings say
-        # conditional
-        delete_with=("L27",),
+        # was deleted with L27, which undid it on two Station cards (D-7
+        # Battle Cruiser; Dawnsire, Sunstar Dreadnought): the table step's C12
+        # deleted L27 for a station tier, so L48 alone turns no fact there now
+        # (51 cards to 49), and it is deleted alone
     ),
     Departure(
         "L12c",
@@ -2231,13 +2347,37 @@ DEATH: tuple[Departure, ...] = (
         " twice: settle first which one owns an activation restriction",
     ),
     Departure(
-        "L27",
+        "L27b",
         ("conditional", "own_condition"),
-        "a granted, token or emblem ability is read from its own body: the"
-        " static's 'as long as' or the granting instruction's conditions unread",
-        19,
-        lambda d: _reads_conditions(d) and _granting(d),
-        reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
+        "a granted ability under a condition on the granting card's own state"
+        " (its creature type, its pairing, an Aura or a modification on it;"
+        " not a level or a station tier) is read from its own body, that"
+        " condition unread",
+        2,
+        lambda d: _reads_conditions(d) and _holds(_GRANTING_CARD)(d),
+        reads=_unread(_GRANTING_CARD),
+        blocked_by=_GRANTING_CARD_GAP,
+    ),
+    Departure(
+        "L27c",
+        ("conditional", "own_condition"),
+        "a granted ability under a condition on the target or the event (what"
+        " the backup creature is, what the dying object was) is read from its"
+        " own body, that condition unread",
+        2,
+        lambda d: _reads_conditions(d) and _holds(_GRANTING_TARGET)(d),
+        reads=_unread(_GRANTING_TARGET),
+        blocked_by=_GRANTING_TARGET_GAP,
+    ),
+    Departure(
+        "L27d",
+        ("conditional", "own_condition"),
+        "a granted ability under a condition on whose turn it is is read from"
+        " its own body, that condition unread",
+        1,
+        lambda d: _reads_conditions(d) and _holds(_GRANTING_TURN)(d),
+        reads=_unread(_GRANTING_TURN),
+        blocked_by=_GRANTING_TURN_GAP,
     ),
     Departure(
         "L4",

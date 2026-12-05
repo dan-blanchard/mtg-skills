@@ -721,3 +721,156 @@ def test_c11_a_marked_condition_gates_the_return(board, hand):
 def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
     value = impact(test_card(name), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Part two. C12: what grants an ability: its condition is the ability's
+# (DRAW L27, MANA L27 with L56, DEATH L27; L27b, L27c, L27d stay, blocked)
+#
+# The ruling "one value for every condition" ("a state of the game"): a granted
+# ability exists only while its static holds, or once the instruction that
+# grants it happened, so the granting condition is the ability's. Each granted
+# ability counts once ("an ability on another permanent or a token"), as
+# before, now at the one condition value 0.70; a conditional mana ability that
+# read every turn now counts once (the owner's ruling "The count-once ceiling
+# is one rule in the four numbers": "for a conditional mana ability (which
+# read every turn: Mul Daya Channelers 5.966 to 0.973)"). Hand workings:
+# ``table-c2/scripts/hand_c12.py``, ``hand-c12.txt``.
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Stormsurge Kraken ({3}{U}{U}): "Lieutenant — As long as you control
+        # your commander, this creature gets +2/+2 and has "Whenever this
+        # creature becomes blocked, you may draw two cards."" Once as it arrives
+        # ("creature|5" summed: 0.7298 / 0.7998 / 0.8599), two cards. Was
+        # 1.3867 / 1.5197 / 1.6337 (the plan's 1.634 to 1.144).
+        # commander: 0.8599 x 2 x 0.95 x 0.70 = 1.1436
+        ("Stormsurge Kraken", LIMITED, 0.9707),
+        ("Stormsurge Kraken", BRAWL, 1.0638),
+        ("Stormsurge Kraken", COMMANDER, 1.1436),
+        # Cephalid Sage ({3}{U}): "Threshold — As long as there are seven or
+        # more cards in your graveyard, this creature has "When this creature
+        # enters, draw three cards, then discard two cards."" Once as it
+        # arrives ("creature|4": 0.7885 / 0.8433 / 0.8831): three gained, two
+        # taken, the two filtered at the stated quarter: 1.5 cards. Was 1.1237 /
+        # 1.2017 / 1.2584.
+        # commander: 0.8831 x 1.5 x 0.95 x 0.70 = 0.8809
+        ("Cephalid Sage", LIMITED, 0.7866),
+        ("Cephalid Sage", BRAWL, 0.8412),
+        ("Cephalid Sage", COMMANDER, 0.8809),
+        # Darkblade Agent ({1}{U}{B}): "As long as you've surveilled this turn,
+        # this creature has deathtouch and "Whenever this creature deals combat
+        # damage to a player, you draw a card."" Once as it arrives
+        # ("creature|3": 0.8372 / 0.8760 / 0.9013), one card. Was 0.7954 /
+        # 0.8322 / 0.8562.
+        # commander: 0.9013 x 0.95 x 0.70 = 0.5993
+        ("Darkblade Agent", LIMITED, 0.5568),
+        ("Darkblade Agent", BRAWL, 0.5825),
+        ("Darkblade Agent", COMMANDER, 0.5993),
+        # Expedition Diviner ({3}{U}): "As long as you control another Wizard,
+        # this creature has "When this creature dies, draw a card."" Once
+        # ("creature|4": 0.7885 / 0.8433 / 0.8831), one card. Was 0.7491 /
+        # 0.8011 / 0.8390; Oculus Whelp ({3}{U}, "As long as you control a
+        # transformed permanent") the same.
+        # commander: 0.8831 x 0.95 x 0.70 = 0.5873
+        ("Expedition Diviner", LIMITED, 0.5244),
+        ("Expedition Diviner", BRAWL, 0.5608),
+        ("Expedition Diviner", COMMANDER, 0.5873),
+        ("Oculus Whelp", COMMANDER, 0.5873),
+        # Nimble Trapfinder ({1}{U}): "At the beginning of combat on your turn,
+        # if you have a full party, creatures you control gain "Whenever this
+        # creature deals combat damage to a player, draw a card" until end of
+        # turn." Once ("creature|2": 0.8713 / 0.9034 / 0.9189), one card. Was
+        # 0.8277 / 0.8582 / 0.8730.
+        # commander: 0.9189 x 0.95 x 0.70 = 0.6111
+        ("Nimble Trapfinder", LIMITED, 0.5794),
+        ("Nimble Trapfinder", BRAWL, 0.6008),
+        ("Nimble Trapfinder", COMMANDER, 0.6111),
+    ],
+    ids=_id,
+)
+def test_c12_a_granting_state_is_the_granted_draws_condition(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Mul Daya Channelers ({1}{G}{G}): "As long as the top card of your
+        # library is a land card, this creature has "{T}: Add two mana of any
+        # one color."" The condition (what the top card is, a state of the
+        # game) makes the granted mana ability count once: the turn after each
+        # copy arrives (summoning sickness, CR 302.6), while still out (a mana
+        # creature's curve: 0.6224 / 0.6606 / 0.6951 uses), two mana at the
+        # condition value. Was 4.4392 / 5.0679 / 5.9656, read every turn.
+        # commander: 0.6951 x 2 x 0.70 = 0.9731
+        (LIMITED, 0.8713),
+        (BRAWL, 0.9248),
+        (COMMANDER, 0.9731),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c12_a_conditional_mana_ability_counts_once(board, hand):
+    assert mana_made(test_card("Mul Daya Channelers"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Each card's granted ability counts once, as before; its use is now at
+        # the condition value. The per-use and use figures are the number's
+        # own (main's values, intermediates), times 0.70.
+        # Possessed Barbarian ({2}{R}{R}): "Threshold — As long as there are seven
+        # or more cards in your graveyard, this creature gets +1/+1, is black,
+        # and has "{2}{B}, {T}: Destroy target red creature."" Was theirs
+        # 0.2694 / 0.2881 / 0.6092; it leaves Commander's removal row.
+        # commander: 0.70 x 0.6092 = 0.4265
+        ("Possessed Barbarian", LIMITED, "theirs", 0.1886),
+        ("Possessed Barbarian", BRAWL, "theirs", 0.2017),
+        ("Possessed Barbarian", COMMANDER, "theirs", 0.4265),
+        # Gloomdrifter ({3}{B}): "Threshold — (...) this creature has "When this
+        # creature enters, nonblack creatures get -2/-2 until end of turn."" Was
+        # theirs 0.5347 / 0.5815 / 1.3895 (the plan's 1.389 to 0.973).
+        # commander: 0.70 x 1.3895 = 0.9726
+        ("Gloomdrifter", LIMITED, "theirs", 0.3743),
+        ("Gloomdrifter", BRAWL, "theirs", 0.4070),
+        ("Gloomdrifter", COMMANDER, "theirs", 0.9726),
+        # Demon of Wailing Agonies: "Lieutenant — As long as you control your
+        # commander, this creature gets +2/+2 and has "Whenever this creature
+        # deals combat damage to a player, that player sacrifices a creature of
+        # their choice."" Was theirs 0.8001, yours 0.8599 on Commander.
+        ("Demon of Wailing Agonies", COMMANDER, "theirs", 0.5600),
+        ("Demon of Wailing Agonies", COMMANDER, "yours", 0.6019),
+        # Tyrant's Familiar: "Lieutenant — (...) has "Whenever this creature
+        # attacks, it deals 7 damage to target creature defending player
+        # controls."" Was theirs 0.4310 / 0.3367 / 0.7633.
+        ("Tyrant's Familiar", COMMANDER, "theirs", 0.5343),
+        # Pardic Arsonist: "Threshold — (...) has "When this creature enters, it
+        # deals 3 damage to any target."" Was theirs 0.7551 on Commander.
+        ("Pardic Arsonist", COMMANDER, "theirs", 0.5286),
+        # Wayward Angel: "Threshold — (...) has "At the beginning of your upkeep,
+        # sacrifice a creature."" Was yours 0.5937 / 0.7358 / 0.8264.
+        ("Wayward Angel", COMMANDER, "yours", 0.5785),
+        # Maestros Diabolist: "Whenever this creature attacks, if you don't
+        # control a Devil token, create a tapped and attacking 1/1 red Devil
+        # creature token with "When this token dies, it deals 1 damage to any
+        # target."" The token's ability is under the condition its making was.
+        # Was theirs 0.5310 on Commander; it leaves Commander's removal row.
+        ("Maestros Diabolist", COMMANDER, "theirs", 0.3717),
+        # Raphael, Fiendish Savior: "At the beginning of each end step, if a
+        # creature card was put into your graveyard from anywhere this turn,
+        # create a 1/1 red Devil creature token with "When this token dies, it
+        # deals 1 damage to any target."" Was theirs 0.5066 on Commander; it
+        # leaves Commander's removal row.
+        ("Raphael, Fiendish Savior", COMMANDER, "theirs", 0.3546),
+    ],
+    ids=_id,
+)
+def test_c12_a_granting_state_is_the_granted_removals_condition(
+    name, board, side, hand
+):
+    value = impact(test_card(name), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)

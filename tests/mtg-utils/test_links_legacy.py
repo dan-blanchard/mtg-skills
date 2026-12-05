@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Nine rows cannot be deleted without a wrong answer by the card's text
+    """Twelve rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key or a fact outside the record is
     fixed (each names it); the rest can be deleted once they are ruled on.
     L25 is not among them: who gains reads the defending player's draw as
@@ -93,6 +93,9 @@ def test_the_rows_a_gap_blocks():
         "L20",
         "L25b",
         "L25c",
+        "L27b",
+        "L27c",
+        "L27d",
         "L28",
         "L33b",
         "L45b",
@@ -133,9 +136,20 @@ def test_an_empty_table_reads_the_record_alone():
         ("L12b", "Call of the Ring", "Draw", "own_condition", False, True),
         # "As long as Tandem Lookout is paired with another creature, each of
         # those creatures has 'Whenever this creature deals damage to an
-        # opponent, draw a card.'": the granted trigger read apart from the "as
-        # long as"
-        ("L27", "Tandem Lookout", "Draw", "conditional", False, True),
+        # opponent, draw a card.'": the granted trigger read apart from a
+        # condition on the granting card's own state (blocked)
+        ("L27b", "Tandem Lookout", "Draw", "conditional", False, True),
+        # "Backup 1" (CR 702.165a: "If that's another creature, it also gains
+        # the non-backup abilities of this creature printed below this one until
+        # end of turn"): the backup copy read apart from what its target is
+        # (blocked)
+        ("L27c", "Doomskar Warrior", "Dig", "conditional", False, True),
+        # "During your turn, each non-Equipment artifact and non-Aura
+        # enchantment you control with mana value 4 or greater is a 4/4
+        # Elemental creature (...) and has "Whenever this creature deals combat
+        # damage to a player, draw a card."": read apart from whose turn it is
+        # (blocked)
+        ("L27d", "Bello, Bard of the Brambles", "Draw", "conditional", False, True),
         # "{4}: Scry 1, then reveal the top card of your library. If it's a land
         # card, put it onto the battlefield tapped. Otherwise, draw a card.": the
         # "otherwise" arm is a branch, no condition too
@@ -257,10 +271,11 @@ def _neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_rows_each_row_is_deleted_with():
-    """Six rows must be deleted with or after others: each undoes a row it
-    names on some card, or a row it names (L2) reads the fact it turns."""
+    """Five rows must be deleted with or after others: each undoes a row it
+    names on some card, or a row it names (L2) reads the fact it turns. L48,
+    deleted with L27 until the table step's C12 deleted L27's station tiers,
+    is deleted alone."""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
-        "L48": ("L27",),
         "L10": ("L2",),
         "L10c": ("L2",),
         "L45": ("L10", "L10c"),
@@ -277,10 +292,6 @@ def test_the_rows_each_row_is_deleted_with():
         # (row, card, the link's verb, the fact that row alone gives neither
         # reading's value). Each card's text is its oracle text
         # (``scryfall-lookup``).
-        # "Whenever H.M.S. Bounty deals combat damage to a player, draw a
-        # card." on the "8+" station line: L48 reads the event as the
-        # condition L27 drops
-        ("L48", "H.M.S. Bounty, Unlikely Timeship", "Draw", "conditional"),
         # "Whenever Weatherlight deals combat damage to a player, look at the
         # top five cards of your library. You may reveal a historic card from
         # among them and put it into your hand.": with L10 gone, the "up to"
@@ -441,11 +452,12 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Ten mana rows cannot be deleted without a wrong answer by the
+    """Twelve mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h, L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact) or
+    L7h, L10, L19, L25), in the link (L5: ``ManaLink`` holds no outcome fact),
     a fact kept outside the record that reads the same text (L7c's
-    ``delay``, L21's ``lasts``). L7b's gap is pinned on both its cards."""
+    ``delay``, L21's ``lasts``), or a granting condition no ruling reads yet
+    (L27b, L27c). L7b's gap is pinned on both its cards."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L5",
         "L7",
@@ -457,6 +469,8 @@ def test_the_mana_rows_a_gap_blocks():
         "L19",
         "L21",
         "L25",
+        "L27b",
+        "L27c",
     }
     # L7b's gap, on both cards it names: with the row deleted the controller's
     # own tokens read no condition, so the mana number counts them as certain.
@@ -519,9 +533,21 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "Whenever you tap a land for mana while you're the monarch, add an
         # additional one mana of any color.": the event read as an "if"
         ("L48", "Regal Behemoth", "Mana", "conditional", True, False),
-        # "As long as the top card of your library is a land card, this
-        # creature has '{T}: Add two mana of any one color.'"
-        ("L27", "Mul Daya Channelers", "Mana", "conditional", False, True),
+        # "As long as this creature is modified, it has "{T}: Add {G}{G}.""
+        # (blocked: a condition on the granting card's own state)
+        ("L27b", "Orochi Merge-Keeper", "Mana", "conditional", False, True),
+        # "When Harold and Bob dies, if it was a creature, return it to the
+        # battlefield. It's an Aura enchantment with (...) "Enchanted Forest has
+        # '{T}: Add three mana of any one color. (...)'"" (blocked: a condition
+        # on what the dying object was)
+        (
+            "L27c",
+            "Harold and Bob, First Numens",
+            "Mana",
+            "conditional",
+            False,
+            True,
+        ),
         # "{T}: Create a Treasure token. Activate only if you control a
         # creature that fought this turn."
         ("L42", "Boxing Ring", "Treasure", "conditional", False, True),
@@ -547,9 +573,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "Gift a Treasure (You may promise an opponent a gift as you cast
         # this spell. If you do, they create a Treasure token …)"
         ("L19", "Blooming Blast", "GiftDelivery", "conditional", True, False),
-        # "As long as this card is in your graveyard, lands you control have
-        # '{T}: Add {G} or {W}.'"
-        ("L56", "Riftstone Portal", "Mana", "conditional", True, False),
         # "you may pay {3} and sacrifice it. If you do, choose a land you
         # control. Then search your library …": the "if you do" read past
         # "Then"
@@ -631,12 +654,11 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_mana_rows_each_row_is_deleted_with():
-    """Three mana rows must be deleted with others: each undoes a row it
+    """Two mana rows must be deleted with others: each undoes a row it
     names on some card, or (L7h) another row's fact reads the one it
-    turns."""
+    turns (L56 went with L27 in the table step's C12)."""
     assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
         "L45": ("L10",),
-        "L56": ("L27",),
         "L7h": ("L7b",),
     }
     assert legacy.deleted_with("L45", legacy.MANA) == {"L45", "L10"}
@@ -650,9 +672,6 @@ def test_the_mana_rows_each_row_is_deleted_with():
         # mill that many cards. Put any number of land cards from among them
         # onto the battlefield tapped.": L45 puts back the option L10 drops
         ("L45", "Rampant Frogantua", "ChangeZone", "optional"),
-        # "LEVEL 1-4 … {T}: Add {G}{G}.": L56 sets back the level's condition
-        # L27 drops
-        ("L56", "Joraga Treespeaker", "Mana", "conditional"),
         # "For each opponent who does, you create a Treasure token.": with L7h
         # alone deleted, L7b's condition on a link no other player decides
         # takes the count-once word "a condition"
@@ -757,7 +776,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty removal rows cannot be deleted without a wrong answer by the
+    """Twenty-three removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L16g: the
     recovered link reads damage to players as damage to every creature; L17c:
@@ -768,7 +787,8 @@ def test_the_removal_rows_a_gap_blocks():
     mode; L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L25c and L43c: a decider who may be the controller, never
-    resolved), or a fact kept outside the
+    resolved), a granting condition no ruling reads yet (L27b, L27c, L27d), or
+    a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
@@ -791,6 +811,9 @@ def test_the_removal_rows_a_gap_blocks():
         "L17b",
         "L17c",
         "L25c",
+        "L27b",
+        "L27c",
+        "L27d",
         "L28",
         "L28b",
         "L32b",
@@ -898,10 +921,17 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "{R}: This creature deals 1 damage to target creature defending player
         # controls. Activate only if this creature is attacking."
         ("L3", "Ancient Hellkite", "DealDamage", "conditional", False, True),
-        # "Threshold — As long as there are seven or more cards in your
-        # graveyard, this creature … has 'When this creature becomes the target
-        # of a spell or ability, sacrifice it.'"
-        ("L27", "Boneshard Slasher", "Sacrifice", "conditional", False, True),
+        # "As long as this creature is enchanted, it has "{T}: This creature
+        # deals 2 damage to target attacking or blocking creature."" (blocked: a
+        # condition on the granting card's own state)
+        ("L27b", "Freewind Equenaut", "DealDamage", "conditional", False, True),
+        # "Backup 2 (...) If that's another creature, it gains the following
+        # ability until end of turn.)" (blocked: what the target is)
+        ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
+        # "Whenever an opponent draws their first card each turn, if it's not
+        # their turn, you create a 1/1 red Devil creature token with "When this
+        # token dies, it deals 1 damage to any target."" (blocked: whose turn)
+        ("L27d", "Zurzoth, Chaos Rider", "DealDamage", "conditional", False, True),
         # "Return target creature card from your graveyard to the battlefield.
         # When you do, it fights up to one target creature you don't control."
         ("L4", "Back for More", "Fight", "conditional", False, True),
@@ -1051,26 +1081,36 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 
 
 def test_the_removal_rows_each_row_is_deleted_with():
-    """Two removal rows must be deleted with others: each undoes a row it
-    names on some card (``impact/terms-4/pairscan.py``, every pair; L17b
-    undoes L25c on Pillar Tombs of Aku, whose "that player may sacrifice" is
-    each player's)."""
+    """One removal row must be deleted with another: it undoes a row it names
+    on some card (``impact/terms-4/pairscan.py``, every pair; L17b undoes L25c
+    on Pillar Tombs of Aku, whose "that player may sacrifice" is each
+    player's). L48, deleted with L27 until the table step's C12 deleted L27's
+    station tiers, is deleted alone."""
     assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {
-        "L48": ("L27",),
         "L17b": ("L25c",),
     }
     assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b", "L25c"}
     assert legacy.deleted_with("L25c", legacy.DEATH) == {"L25c"}
+    assert legacy.deleted_with("L48", legacy.DEATH) == {"L48"}
+    # "3+ | At the beginning of combat on your turn, create a 2/1 red Klingon
+    # Warrior creature token with haste. Sacrifice it at the beginning of the
+    # next end step.": the station tier is the record's condition now, so L48
+    # deleted alone gives no fact neither reading holds
+    assert _removal_neither("D-7 Battle Cruiser", frozenset({"L48"})) == []
+
+
+def test_l48_of_card_draw_is_deleted_alone():
+    """Card draw's L48 likewise, since the table step's C12 deleted L27's
+    station tiers: "8+ | (...) Whenever H.M.S. Bounty deals combat damage to a
+    player, draw a card." (H.M.S. Bounty, Unlikely Timeship) gives no fact
+    neither reading holds with L48 deleted alone."""
+    assert legacy.deleted_with("L48") == {"L48"}
+    assert _neither("H.M.S. Bounty, Unlikely Timeship", frozenset({"L48"})) == []
 
 
 @pytest.mark.parametrize(
     ("flag", "name", "verb", "fact"),
     [
-        # "3+ | At the beginning of combat on your turn, create a 2/1 red
-        # Klingon Warrior creature token with haste. Sacrifice it at the
-        # beginning of the next end step.": L48 reads the event as the
-        # condition L27 drops
-        ("L48", "D-7 Battle Cruiser", "Sacrifice", "conditional"),
         # "At the beginning of each player's upkeep, that player may sacrifice
         # a creature of their choice. If that player doesn't, …": L17b gives
         # back the decision L25c takes away
@@ -1594,6 +1634,33 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # destroy that creature unless its controller pays 2 life": another
         # player's decision, so not certain
         ("DEATH", "L16", "Giant Albatross", "Unimplemented", {}, "certain", False),
+        # C12, what grants an ability: its condition is the ability's (the same
+        # ruling), on a state of the game. "Lieutenant — As long as you control
+        # your commander, this creature gets +2/+2 and has "Whenever this
+        # creature becomes blocked, you may draw two cards.""
+        ("DRAW", "L27", "Stormsurge Kraken", "Draw", {}, "conditional", True),
+        # "As long as the top card of your library is a land card, this
+        # creature has "{T}: Add two mana of any one color.""
+        ("MANA", "L27", "Mul Daya Channelers", "Mana", {}, "conditional", True),
+        # "As long as you control six or more lands, lands you control have
+        # "{T}: Add one mana of any color."" (MANA L56, deleted with L27, set
+        # the same value: the record's now)
+        (
+            "MANA",
+            "L56",
+            "The World Tree",
+            "Mana",
+            {"delivery": "granted:activated"},
+            "conditional",
+            True,
+        ),
+        # "Threshold — As long as there are seven or more cards in your
+        # graveyard, this creature gets +1/+1, is black, and has "{2}{B}, {T}:
+        # Destroy target red creature.""
+        ("DEATH", "L27", "Possessed Barbarian", "Destroy", {}, "conditional", True),
+        # "Threshold — (...) has "When this creature becomes the target of a
+        # spell or ability, sacrifice it.""
+        ("DEATH", "L27", "Boneshard Slasher", "Sacrifice", {}, "conditional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

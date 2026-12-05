@@ -204,3 +204,120 @@ none (a label's link facts moved on My Forces Are Innumerable, its answers did n
 turned False on two cards' links (Giant Albatross, My Forces Are Innumerable), which the need
 pages read: see the last section. The tables hold DRAW 21 rows (nine blocked), MANA
 19 (ten), DEATH 28 (twenty), USES 2.
+
+### C12: what grants an ability: its condition is the ability's (rows deleted: DRAW L27, MANA L27 with L56, DEATH L27 by their ruled shape; split: L27b, L27c, L27d of each table stay, blocked)
+
+**The ruling** ("one value for every condition"): "Every condition in every per-card number
+reads ONE value, 0.70, (...) a state of the game". A granted, token or emblem ability
+exists only while the static that grants it holds, or once the instruction that grants it
+happened; the record carries that condition to the ability (placed `granting`), and the
+L27 rows read it as none (MANA L56, deleted with its L27, set it back to a condition on a
+grant's mana ability whatever it was). And the ruling on the ceiling ("The count-once
+ceiling is one rule in the four numbers. A conditional repeating use reads the smaller of
+once and the condition value times its repeating reading (...) for a conditional mana
+ability (which read every turn: Mul Daya Channelers 5.966 to 0.973)").
+
+**First, each granting condition classified** (`table-c2/cards/l27.txt`; the record's
+conditions in `probe-l27-full.txt`), as part one split DEATH L32, by what it asks
+(`terms.Condition.asks`), on every card of the four rows:
+
+- a state of the game (`your_board`, `your_resources`, `action_this_turn`,
+  `random_or_revealed`; a level or a station tier, the ruling of 2026-12-04; a zone
+  that is the ability's own, settled): threshold's "As long as there are seven or more cards
+  in your graveyard" (Cephalid Sage, Boneshard Slasher, Gloomdrifter, Pardic Arsonist, the
+  four Possessed creatures, Repentant Vampire, Wayward Angel), lieutenant's "As long as you
+  control your commander" (Stormsurge Kraken, Demon of Wailing Agonies, Tyrant's
+  Familiar), Darkblade Agent's "As long as you've surveilled this turn", Expedition
+  Diviner's "As long as you control another Wizard", Oculus Whelp's "As long as you control
+  a transformed permanent", Nimble Trapfinder's "if you have a full party", Mul Daya
+  Channelers's "As long as the top card of your library is a land card", The World Tree's
+  "As long as you control six or more lands", Maestros Diabolist's "if you don't control a
+  Devil token" and Raphael, Fiendish Savior's "if a creature card was put into your
+  graveyard from anywhere this turn" (each the condition under which the Devil token whose
+  "When this token dies, it deals 1 damage to any target." is made), Cruel Deceiver's "If
+  it's a land card", Alchemist's Talent's and Sorcerer Class's Level 2 (CR 716.2a: "As long
+  as this Class is level N or greater, it has [abilities]"), Joraga Treespeaker's LEVEL 5+,
+  Hearthhull, the Worldseed's "8+", Riftstone Portal's "As long as this card is in your
+  graveyard" (the record's own: settled, no condition). The rows go for them.
+- the granting card's own state, no level or tier (`the_card`): Kellan, Planar Trailblazer's
+  "{1}{R}: If Kellan is a Scout, it becomes (...)" and Nog, Ambitious Cadet's "{1}: If Nog
+  is a Rogue, (...)", met by the card's printed type (Scout, Rogue) on the use the number
+  counts; Ascendant Spirit's "{S}{S}{S}{S}: If this creature is an Angel", reached by
+  earlier activations as a level is, which no ruling names; Orochi Merge-Keeper's "As long
+  as this creature is modified" (CR 700.9: "A permanent is modified if it has one or more
+  counters on it (...), if it is equipped (...), or if it is enchanted by an Aura that is
+  controlled by that permanent's controller"), Freewind Equenaut's "As long as this creature
+  is enchanted", and soulbond's "As long as [it] is paired with another creature" (Doom
+  Weaver, Tandem Lookout, Mirage Phalanx; CR 702.95a). Kept as **L27b** (DRAW, MANA,
+  DEATH), blocked: the slice's ruling does not plainly cover a state of the card itself.
+- the target or the event (`target_or_event`): backup's grant (CR 702.165a: "If that's
+  another creature, it also gains the non-backup abilities of this creature printed below
+  this one until end of turn": Doomskar Warrior, Hangar Scrounger, Scorn-Blade Berserker,
+  Mirror-Style Master, Voldaren Thrillseeker), the controller's own pick of the target;
+  "When [it] dies, if it was a creature" (Harold and Bob, First Numens; Old-Growth Troll)
+  and "if she was a nonland creature" (Princess Yue), met by the creature card on the death
+  the number counts. Kept as **L27c**, blocked.
+- whose turn it is (`turn_or_phase`): Bello, Bard of the Brambles's "During your turn,
+  each non-Equipment artifact and non-Aura enchantment you control with mana value 4 or
+  greater is a 4/4 Elemental creature (...) and has "Whenever this creature deals combat
+  damage to a player, draw a card."" (the trigger can go off only on that turn) and Zurzoth,
+  Chaos Rider's "if it's not their turn" on the Devil token it makes. Kept as **L27d**,
+  blocked, as DEATH L32c.
+
+What the numbers read with a row gone, beside the record (the brief's check (b)): the
+condition value once, by `conditional`, and the count-once word "a condition", which adds
+no second value; the granted ability was already held to one use ("an ability on another
+permanent or a token"), so the movers fall by exactly 0.70 but Mul Daya Channelers, whose
+granted mana ability was read every turn and now reads 0.70 times once, as the ruling on
+the ceiling states. No upgrade reads below its plain form (check (c)): of the movers only
+Orochi Merge-Keeper has a plain form beside its grant ("{T}: Add {G}."), and it stays
+behind L27b.
+
+**What moved** (`table-c2/verdict-C12-vs-C11.txt`), limited / Brawl / Commander, before to
+after, by hand (`hand-c12.txt`: the arrival row summed, a granted ability once as its card
+arrives, 0.95 delivered):
+
+- card draw: Stormsurge Kraken 1.3867 / 1.5197 / 1.6337 to 0.9707 / 1.0638 / 1.1436 (0.8599
+  x 2 x 0.95 x 0.70 on Commander; the plan's 1.634 to 1.144); Cephalid Sage 1.1237 /
+  1.2017 / 1.2584 to 0.7866 / 0.8412 / 0.8809 (three drawn, two discarded, filtered at the
+  stated quarter: 1.5 cards a use); Darkblade Agent 0.7954 / 0.8322 / 0.8562 to 0.5568 /
+  0.5825 / 0.5993; Expedition Diviner and Oculus Whelp 0.7491 / 0.8011 / 0.8390 to 0.5244 /
+  0.5608 / 0.5873; Nimble Trapfinder 0.8277 / 0.8582 / 0.8730 to 0.5794 / 0.6008 / 0.6111.
+- mana: Mul Daya Channelers 4.4392 / 5.0679 / 5.9656 to 0.8713 / 0.9248 / 0.9731 (once, the
+  turn after each copy arrives while it is still out, 0.6951 uses on Commander, two mana,
+  0.70); Hearthhull, the Worldseed 0.0002 to 0.0001 on Brawl and Commander (its "8+"
+  tier's grant). Orochi Merge-Keeper (the plan's 6.465 to 3.233) stays behind L27b, as do
+  Harold and Bob (2.704 to 1.893), Old-Growth Troll and Princess Yue behind L27c.
+- removal, theirs / yours, Commander (each 0.70 of its value; all three boards in the
+  verdict): Demon of Wailing Agonies 0.8001 / 0.8599 to 0.5600 / 0.6019; Gloomdrifter 1.3895
+  / 0.7710 to 0.9726 / 0.5397; Maestros Diabolist 0.5310 / 0.4365 to 0.3717 / 0.3055;
+  Pardic Arsonist 0.7551 / 0.7392 to 0.5286 / 0.5174; Possessed Aven, Barbarian, Centaur,
+  Nomad 0.6218, 0.6092, 0.6490, 0.6553 / 0.4149 to 0.4353, 0.4265, 0.4543, 0.4587 / 0.2904;
+  Raphael, Fiendish Savior 0.5066 / 0.4164 to 0.3546 / 0.2915; Repentant Vampire 0.6246 /
+  0.4039 to 0.4372 / 0.2828; Tyrant's Familiar 0.7633 to 0.5343 theirs; Wayward Angel 0.8264
+  to 0.5785 yours.
+
+Row crossings: Maestros Diabolist, Possessed Barbarian and Raphael, Fiendish Savior leave
+Commander's removal row (the plan's fourth, Zurzoth, Chaos Rider, stays behind L27d).
+Left behind the split rows, before and with the row deleted (Commander): Ascendant Spirit
+0.891 / 0.624, Kellan 0.446 / 0.312, Nog 0.437 / 0.306, Doom Weaver 0.785 / 0.550, Tandem
+Lookout 0.856 / 0.599 cards; Orochi Merge-Keeper 6.465 / 3.233 mana; Freewind Equenaut
+theirs 0.690 / 0.483 (L27b); Doomskar Warrior 0.839 / 0.587 cards, Harold and Bob 2.704 /
+1.893, Old-Growth Troll 1.803 / 1.262, Princess Yue 0.901 / 0.631 mana (L27c); Bello 0.856
+/ 0.599 cards, Zurzoth theirs 0.531 / 0.372 (L27d; Zurzoth would leave Commander's removal
+row) (`probe-l27-full.txt` against `probe-l27-no.txt`).
+
+**The L48 rows.** DRAW L48 and DEATH L48 were deleted with L27 (`delete_with`): on six
+Station cards (card draw: H.M.S. Bounty, Unlikely Timeship; Infinite Guideline Station;
+Starship Enterprise; Uthros Research Craft; removal: D-7 Battle Cruiser; Dawnsire, Sunstar
+Dreadnought; each a trigger in a station striation, CR 721.2a) L27 dropped the station tier
+that grants the trigger and L48 read the trigger's event as a condition in its place. A
+station tier is a state the rows now read, so the record's condition stands there, L48
+alone turns no fact on those six cards, and deleted alone it gives the record's reading:
+its `delete_with` is empty (closure {L48}), no pair of rows gives a fact neither reading
+holds (`scan.txt`), and its count falls by those cards, DRAW L48 39 to 35, DEATH L48 51 to
+49 (MANA L48, Regal Behemoth's monarch, was never deleted with L27 and keeps 1). The L48
+rows stay, as the owner ruled ("An event's qualifier keeps the condition value until the
+event's rate reads it"). Every row's recount equals its stated count; no loose link; lanes:
+none changed. The tables hold DRAW 23 rows (twelve blocked), MANA 19 (twelve blocked), DEATH
+30 (twenty-three blocked), USES 2.
