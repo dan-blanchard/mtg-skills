@@ -1271,7 +1271,31 @@ phase-rs issue.
   one's L2h) is built for the optional ones the design measured (seven cards); by its reason it
   reaches the Equipment triggers with no "may" too (29 cards on the bulk with such a repeating
   card-draw link: Skullclamp, Sword of Fire and Ice, Trepanation Blade, ...), which read at
-  their rate with no condition: not built, to measure and confirm first. (d) The "any"
+  their rate with no condition: not built, to measure and confirm first.
+  (c2) LEFT BY C13 PART ONE'S REVIEW (`drafts/review-c13-part1.md`). (i) S1a (Yennett, Cryptic
+  Sovereign): carried as a known-wrong fact (G77): phase drops 'if its mana value is odd' and
+  its cast constraint has no parity form; no number moves (each attack gives one card either
+  way), until phase types the parity (`test_known_wrong_yennetts_cast_has_no_parity_constraint`
+  fails then). (ii) CREW UNPRICED IN CARD DRAW: `draws._tree_links` does not hold "it needs
+  crew", so a Vehicle's trigger reads as a creature's at its combat rate with no crew paid
+  (G78): Smuggler's Copter ("Whenever this Vehicle attacks or blocks, you may draw a card. If
+  you do, discard a card. Crew 1"), Great Gilded Boat ("Whenever you attack, recruit. ...
+  Crew 2"), Boosted Sloop ("Whenever you attack, draw a card, then discard a card. Crew 1");
+  COST lists untapped creatures to tap as a measured supply. (iii) L2b's family misses a play
+  from the card's own exile pile: Kylox's Voltstrider ("Whenever this Vehicle attacks, you may
+  cast an instant or sorcery spell from among cards exiled with it."), Goliath Daydreamer
+  ("you may cast a spell from among cards you own in exile with dream counters on them"),
+  Jeleva, Nephalia's Scourge ("you may cast an instant or sorcery spell from among cards
+  exiled with Jeleva"), Boiling Rock Rioter ("you may cast an Ally spell from among cards you
+  own exiled with this creature"); "an amount counted off the board" holds them today, so no
+  number moves; widen W2 before that word goes (G72). (iv) Isperia, Supreme Judge's "Whenever
+  a creature attacks you or a planeswalker you control, you may draw a card" is rated as its
+  own attack (`board.attack_rate`); the text needs the rate of opponents' creatures attacking
+  you: an undercount. (v) Sylvan Library's number reads only the put-back arm ("pay 4 life or
+  put the card on top of your library": 2 drawn, 2 filtered) and never the life arm. (vi)
+  Shadrix Silverquill's "Each mode must target a different player" gives another player a
+  mode (a card, an Inkling or counters) the number does not price; it reads only the draw
+  mode on you. (d) The "any"
   side of a decider who may be the controller and is not each player's reads another player's
   share whole (`impact._read_by_share` reads a one-take link whose target's controller decides
   as another player's share): Livio, Oathsworn Sentinel's "any" 0.508 sits below its your side

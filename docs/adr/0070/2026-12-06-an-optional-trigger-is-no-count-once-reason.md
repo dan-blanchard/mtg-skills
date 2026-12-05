@@ -102,7 +102,7 @@ Dreamer L2d's), so every word is one row's:
 | L2f | a draw only with the card's own removal | `reads.with_its_removal` | card draw reading it | 1 |
 | L2g | a cast's unread constraint or cost | `CastFromZone` with a constraint or alternative/additional cost | the record reading them | 6 |
 | L2h | an Equipment's trigger on its creature | `hosted` | G73 (built: see below) | 7, then 6 |
-| L2i | a noncreature's own combat | combat trigger watching the card itself (`reads.trigger_watched`), no Creature, no Vehicle | the animation read | 1 |
+| L2i | a noncreature's own combat | combat trigger watching the card itself (`reads.trigger_watched`), no Creature, no Vehicle (a Vehicle reads as a creature at its combat rate, its crew unpriced: G78) | the animation read | 1 |
 
 `reads.trigger_watched` is the shared read of the object a trigger watches (`deaths._watched`
 calls it). L10's and L10c's `delete_with` L2 went (the holds read the frozen option); L45's
@@ -213,10 +213,10 @@ commit's stale L2h count).
 
 ### What is left, and what it needs
 
-- S1a (Yennett, Cryptic Sovereign): a question for the owner. Phase cannot type a cast
-  constraint of parity; the condition form moves its number up, away from its text (above).
-  Carry its cast link's missing parity as a known-wrong fact (no number moves today), or
-  build the condition form with a reading of "If you don't cast it" after a conditional cast?
+- S1a (Yennett, Cryptic Sovereign): carried as a known-wrong fact (G77): phase drops 'if its
+  mana value is odd' and its cast constraint has no parity form; no number moves (each attack
+  gives one card either way). Pinned by
+  `test_known_wrong_yennetts_cast_has_no_parity_constraint`, on the backlog.
 - The nine rows' blockers (their `blocked_by`); L2a, L2b, L2c are ruled (G72) and wait on a
   measured supply; L2h is ruled (G73) and waits on an Equipment's carrier read as a supply.
 - G73 by its reason reaches an Equipment's trigger with no "may" (29 cards on the bulk with
@@ -243,3 +243,35 @@ commit's stale L2h count).
   Academy Wall (1.511) and Wharf Infiltrator (0.750) are among its rows.
 - The tables (from the code): DRAW 19 rows (seventeen blocked), MANA 8 (seven blocked), DEATH
   21 (eighteen blocked), USES 2 (one blocked).
+
+### What the review left (`drafts/review-c13-part1.md`, MERGE AFTER TEXT FIXES)
+
+- F1: G77 (the coordinator's, under the owner's delegation) carries Yennett, Cryptic
+  Sovereign's dropped parity as a known-wrong fact: phase drops 'if its mana value is odd' and
+  its cast constraint has no parity form; no number moves (each attack gives one card either
+  way). A test pins it; the backlog holds it until phase types the parity.
+- F2: W9 and L2i said "no Vehicle (whose crew the number reads)"; the card-draw number does not
+  read crew (`draws._tree_links` does not hold "it needs crew"), so a Vehicle's trigger reads
+  as a creature's at its combat rate, crew unpriced, as mandatory Vehicle triggers already did
+  on main (Great Gilded Boat, Boosted Sloop). Smuggler's Copter's 0.208 to 0.408 on Commander
+  is that reading, by G78 ("A Vehicle's own optional trigger repeats as every other Vehicle's
+  trigger already does in card draw; its crew stays unpriced there for now"). Corrected in the
+  row's reason and W9's docstring; "crew unpriced in card draw" is on the backlog.
+- F3: L2b's family (`to_hand` from exile) misses a cast from the card's own exile pile
+  (Kylox's Voltstrider, Goliath Daydreamer, Jeleva, Nephalia's Scourge, Boiling Rock Rioter:
+  "you may cast ... from among cards exiled with it"), G72's reason; "an amount counted off
+  the board" holds them today, so no number moves. On the backlog.
+- F4: Isperia, Supreme Judge's "Whenever a creature attacks you or a planeswalker you control"
+  is rated as its own attack; the text needs the rate at which opponents' creatures attack
+  you: an undercount. On the backlog.
+- The reviewer read all 26 risers and found each a free "you may" on a rated trigger, nothing
+  given up, no supply needed. The yardstick (limited, predicted over measured) has no rows for
+  the big step-trigger risers (Peace in Our Time, Mirri's Guile, Bringer of the Blue Dawn,
+  Sylvan Library); the kinds it does measure read at or under measured: combat damage to a
+  player 0.75 (17 rows), attack triggers 0.78 (16), narrow cast triggers 0.80 (14), end step
+  0.90 (5), broad cast triggers 1.06 (7); the two beginning-of-combat rows lean high (1.33,
+  1.45).
+- Sylvan Library's number reads only the put-back arm (2 drawn, 2 put back: filtered) and never
+  "pay 4 life"; Shadrix Silverquill's reads the draw mode targeting you and leaves unpriced the
+  mode another player must get ("Each mode must target a different player."). Both on the
+  backlog.

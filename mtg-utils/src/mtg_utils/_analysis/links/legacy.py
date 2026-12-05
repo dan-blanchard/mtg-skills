@@ -1206,8 +1206,10 @@ def _equipment_trigger(d: DrawRead) -> bool:
 def _noncreature_own_combat(d: DrawRead) -> bool:
     """W9: a trigger on the card's own combat (the trigger watches the card
     itself, ``reads.trigger_watched``) on a card that is no creature and no
-    Vehicle (whose crew the number reads): it fights only after an
-    animation the number does not price."""
+    Vehicle (which the card-draw number reads as a creature at its combat
+    rate, its crew unpriced: ``draws._tree_links`` does not hold "it needs
+    crew"; Smuggler's Copter repeats so, by the coordinator's G78): it fights
+    only after an animation the number does not price."""
     tree = d.site.tree
     return (
         bool(_link_of(d).combat)
@@ -1384,9 +1386,11 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "L2i",
         ("unpriced",),
         "an optional repeating trigger on the card's own combat on a card that"
-        " is no creature and no Vehicle ('Whenever this artifact deals combat"
-        " damage to a player, you may draw a card.' — Izzet Keyrune, a"
-        " creature only after its activated animation) is held to one use",
+        " is no creature and no Vehicle (a Vehicle's trigger card draw reads as"
+        " a creature's at its combat rate, its crew unpriced: G78) ('Whenever"
+        " this artifact deals combat damage to a player, you may draw a card.'"
+        " — Izzet Keyrune, a creature only after its activated animation) is"
+        " held to one use",
         1,
         _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W6, _W7, _W8),
         words=_r6,
