@@ -3907,9 +3907,8 @@ def _repeats(link: DeathLink, board: Board) -> bool:
 
 def timed(link: DeathLink, board: Board) -> bool:
     """Whether a link is a one-shot its player times (Dan's rule,
-    2026-12-01): a spell or a permanent spell's own resolution (an escape's
-    "when it enters this way": Pharika's Spawn), the card's own enters or
-    cast trigger and the other
+    2026-12-01): a spell or a permanent spell's own resolution, the card's
+    own enters or cast trigger and the other
     triggers of its own that come when its controller picks
     (``DeathLink.own_moment``), an activated ability :func:`uses` counts once
     (a loyalty ability with a minus is used once: :func:`use_turns`), and

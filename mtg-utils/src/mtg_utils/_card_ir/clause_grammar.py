@@ -3306,3 +3306,51 @@ def opponent_has_you_create(description: str) -> bool:
     may create a Treasure token" (Tempting Contract), the opponents' own
     tokens, is not this."""
     return _HAVE_YOU_CREATE_RX.search(description) is not None
+
+
+# ── An escape's counters and the trigger linked to them ────────────────────────
+
+
+@dataclass(frozen=True)
+class EscapeTrigger:
+    """An "escapes with" clause and the trigger linked to it, read off a clause
+    phase parks whole: the +1/+1 counters the card escapes with, the sentence
+    saying so, the trigger's sentence and its instruction, as written."""
+
+    counters: int
+    escapes_with: str
+    trigger: str
+    instruction: str
+
+
+_ESCAPES_WITH = comb.seq(
+    comb.preceded(comb.ws(), comb.tag("~")),
+    comb.phrase({"escapes"}, {"with"}),
+    comb.keyword(_NUMBER_WORDS),
+    comb.phrase({"1/1"}, {"counter", "counters"}, {"on"}, {"it"}),
+)
+_ENTERS_THIS_WAY = comb.phrase({"when"}, {"it"}, {"enters"}, {"this"}, {"way"})
+
+
+def escape_trigger(text: str) -> EscapeTrigger | None:
+    """An escape's +1/+1 counters and the trigger linked to them, where a
+    clause says that and nothing before it: "~ escapes with two +1/+1 counters
+    on it. When it enters this way, each opponent sacrifices a non-Gorgon
+    creature of their choice." (Pharika's Spawn: 2, its instruction "each
+    opponent sacrifices a non-Gorgon creature of their choice."). CR
+    702.138c: such an ability means "If this permanent escaped, it enters
+    with [those counters]", and "may have a triggered ability linked to it
+    that triggers 'When it enters this way.'" ``None`` for anything else."""
+    head = _ESCAPES_WITH.run(text)
+    if head is None:
+        return None
+    trigger = head[1].strip()
+    linked = _ENTERS_THIS_WAY.run(trigger)
+    if linked is None or not linked[1].strip():
+        return None
+    return EscapeTrigger(
+        counters=_NUMBER_WORDS[head[0][2]],
+        escapes_with=text[: len(text) - len(head[1])].strip(),
+        trigger=trigger,
+        instruction=linked[1].strip(),
+    )

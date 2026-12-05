@@ -2484,3 +2484,82 @@ def test_a_keyword_if_leaves_the_first_instruction_out_of_any_outcome():
         link for link in card_leave_links(test_card("Hexgold Slash")) if link.creature
     ]
     assert sorted(b.arm for link in slash for b in link.branch) == ["rest", "taken"]
+
+
+@pytest.mark.retirement_canary
+def test_parked_escape_trigger_canary():
+    """Pharika's Spawn: "This creature escapes with two +1/+1 counters on it.
+    When it enters this way, each opponent sacrifices a non-Gorgon creature of
+    their choice." Phase parks the paragraph whole as a ``Spell`` ability's
+    ``enters_with_clause``, so its edict reads as the cast's own effect. The
+    stage writes the replacement phase types on the other escape faces (Woe
+    Strider's ``Moved`` under ``CastViaEscape``) and the linked trigger under
+    the condition phase writes on a trigger that asks whether the card
+    escaped (Kroxa's ``CastVariantPaid`` ``Escape``), its instruction the
+    parked clause; a typed escape face is left alone."""
+    (rec,) = test_phase_records("Pharika's Spawn")
+    (parked,) = rec["abilities"]
+    assert parked["effect"]["type"] == "Unimplemented", (
+        "misparsed_shapes parked escape trigger: RETIRE-READY — phase types "
+        "Pharika's Spawn's escape and its linked trigger. Delete the row and "
+        "this canary."
+    )
+    assert parked["effect"]["name"] == "enters_with_clause"
+    assert not rec.get("replacements")
+    fixed = correct_misparsed_shapes(rec)
+    assert not fixed.get("abilities")
+    (repl,) = fixed["replacements"]
+    assert repl["condition"] == {"type": "CastViaEscape"}
+    assert repl["execute"]["effect"]["count"] == {"type": "Fixed", "value": 2}
+    assert repl["execute"]["effect"]["counter_type"] == "P1P1"
+    (trig,) = fixed["triggers"]
+    assert trig["condition"] == {"type": "CastVariantPaid", "variant": "Escape"}
+    assert trig["valid_card"] == {"type": "SelfRef"}
+    assert trig["destination"] == "Battlefield"
+    assert trig["execute"]["effect"]["description"] == (
+        "each opponent sacrifices a non-Gorgon creature of their choice."
+    )
+    sibling = test_phase_records("Woe Strider")[0]
+    assert correct_misparsed_shapes(sibling) is sibling
+
+
+def test_escape_trigger_grammar():
+    """The clause grammar reads an escape's counters and its linked trigger,
+    and nothing else."""
+    from mtg_utils._card_ir.clause_grammar import escape_trigger
+
+    read = escape_trigger(
+        "~ escapes with two +1/+1 counters on it. When it enters this way, "
+        "each opponent sacrifices a non-Gorgon creature of their choice."
+    )
+    assert read is not None
+    assert read.counters == 2
+    assert read.escapes_with == "~ escapes with two +1/+1 counters on it."
+    assert read.instruction == (
+        "each opponent sacrifices a non-Gorgon creature of their choice."
+    )
+    assert escape_trigger("~ escapes with two +1/+1 counters on it.") is None
+    assert (
+        escape_trigger(
+            "~ enters with two +1/+1 counters on it. When it enters this way, draw a card."
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
+def test_an_escape_only_trigger_is_never_on_the_counted_cast(board):
+    """Pharika's Spawn's edict triggers only when it entered by escape (CR
+    702.138c), and escape casts it from a graveyard (CR 702.138a), never the
+    cast from the hand the numbers count (the owner's ruling G71: "Never, like
+    mayhem"). By hand: 0 of the opponents' creatures on every board (main read
+    the edict as the cast's own effect: 0.789 / 0.843 / 1.923 on limited /
+    Brawl / Commander), and the card leaves the removal and wipe rows it sat
+    in on all three."""
+    from mtg_utils._analysis.links.impact import impact
+    from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
+
+    card = test_card("Pharika's Spawn")
+    assert impact(card, board, "theirs")[0] == pytest.approx(0.0, abs=0.005)
+    assert not removes_for_a_row(card, board)
+    assert not sweeps_for_a_row(card, board)

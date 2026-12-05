@@ -1943,8 +1943,9 @@ def test_uses_that_share_a_tap_or_your_mana_are_alternatives():
 
 def test_the_players_own_moments_are_timed():
     """Exploit's "when ~ exploits" (CR 702.110b), a "when you cycle this
-    card" trigger (CR 702.29c) and a permanent spell's own resolution (an
-    escape's "when it enters this way") each come when the player picks."""
+    card" trigger (CR 702.29c) and an escape's "when it enters this way" (CR
+    702.138c: the card's own enters trigger) each come when the player
+    picks."""
     for name in ("Sidisi's Faithful", "Gempalm Incinerator", "Pharika's Spawn"):
         card = test_card(name)
         assert any(

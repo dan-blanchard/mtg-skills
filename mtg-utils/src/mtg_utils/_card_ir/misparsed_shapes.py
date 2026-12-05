@@ -496,6 +496,30 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   are left (``impact/outcomes-s2-s3/item3/census-thki.json``).
   ``test_keyword_if_canary`` fails once phase types it.
 
+* **An escape's linked trigger parked whole.** "This creature escapes with
+  two +1/+1 counters on it. When it enters this way, each opponent
+  sacrifices a non-Gorgon creature of their choice" (Pharika's Spawn) is
+  parked as one ``Spell`` ability whose effect is an ``Unimplemented``
+  ``enters_with_clause``, so its edict reads as the cast's own effect, on
+  the cast from the hand. "Escapes with" means "If this permanent escaped,
+  it enters with [those counters]", and such an ability "may have a
+  triggered ability linked to it that triggers 'When it enters this way'"
+  (CR 702.138c); escape casts the card from a graveyard (CR 702.138a).
+  Where the shared clause grammar reads the parked clause as an escape's
+  +1/+1 counters and its linked trigger
+  (``clause_grammar.escape_trigger``), on a face with escape, the ability
+  is replaced by the two nodes phase types for the pair elsewhere: the
+  ``Moved`` replacement under ``CastViaEscape`` that puts the counters on
+  the card (Woe Strider and the ten other typed escape faces), and an
+  enters trigger of the card under ``CastVariantPaid`` ``Escape`` (phase's
+  condition on a trigger asking whether the card escaped: Kroxa, Titan of
+  Death's Hunger), its instruction the parked clause, which the recovery
+  stage reads as before. ``reads.cast_zone_holds`` reads both conditions as
+  never met on the cast from the hand. One card at v0.133.0 (of the 13
+  "escapes with" faces, the only one with a linked trigger:
+  ``impact/small-fixes-1/probe/census-escape.txt``).
+  ``test_parked_escape_trigger_canary`` fails once phase types the pair.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -510,6 +534,7 @@ from typing import NamedTuple
 from mtg_utils._card_ir.clause_grammar import (
     CardGroup,
     ChosenCreature,
+    EscapeTrigger,
     ParkedPump,
     PerpetualSubject,
     PowerDamageTarget,
@@ -521,6 +546,7 @@ from mtg_utils._card_ir.clause_grammar import (
     chooses_without_target,
     chosen_creature,
     drawn_card_subtype,
+    escape_trigger,
     guard_sentence,
     lead_object,
     opens_with_choice,
@@ -2412,6 +2438,110 @@ def _keyword_ifs(rec: dict) -> list[dict]:
     return out
 
 
+#: The body phase writes for an instruction with no cost, condition or option
+#: (Woe Strider's escape replacement's ``execute``).
+_PLAIN_BODY = {
+    "kind": "Spell",
+    "cost": None,
+    "sub_ability": None,
+    "duration": None,
+    "description": None,
+    "target_prompt": None,
+    "condition": None,
+    "optional_targeting": False,
+    "optional": False,
+    "forward_result": False,
+}
+
+
+def _parked_escape_triggers(rec: dict) -> list[tuple[dict, EscapeTrigger]]:
+    """``(body, read)`` for each ability phase parks whole as an
+    ``enters_with_clause`` (a ``Spell`` body whose effect is that
+    ``Unimplemented``, nothing else on it) on a face with escape, whose clause
+    the clause grammar reads as the +1/+1 counters the card escapes with and
+    the trigger linked to them
+    (:func:`~mtg_utils._card_ir.clause_grammar.escape_trigger`): 1 card at
+    v0.133.0 (Pharika's Spawn). Of the 13 "escapes with" faces, phase types 11
+    as a ``Moved`` replacement under ``CastViaEscape`` and parks Skyway
+    Robber's quoted ability as ``effect_structure``; this is the only one with
+    a "When it enters this way" trigger
+    (``impact/small-fixes-1/probe/census-escape.txt``)."""
+    if "Escape" not in {_raw_keyword(k) for k in rec.get("keywords") or ()}:
+        return []
+    out: list[tuple[dict, EscapeTrigger]] = []
+    for body in rec.get("abilities") or ():
+        if not isinstance(body, dict) or body.get("kind") != "Spell":
+            continue
+        effect = body.get("effect") or {}
+        if (
+            effect.get("type") == "Unimplemented"
+            and effect.get("name") == "enters_with_clause"
+            and body.get("sub_ability") is None
+            and body.get("condition") is None
+            and body.get("cost") is None
+            and (read := escape_trigger(str(effect.get("description") or "")))
+        ):
+            out.append((body, read))
+    return out
+
+
+def _escape_replacement(read: EscapeTrigger) -> dict:
+    """ "~ escapes with N +1/+1 counters on it" as phase types it on the other
+    escape faces (Woe Strider): a ``Moved`` replacement of the card onto the
+    battlefield under ``CastViaEscape`` that puts the counters on it."""
+    return {
+        "event": "Moved",
+        "execute": {
+            **_PLAIN_BODY,
+            "effect": {
+                "type": "PutCounter",
+                "counter_type": "P1P1",
+                "count": {"type": "Fixed", "value": read.counters},
+                "target": {"type": "SelfRef"},
+            },
+        },
+        "mode": {"type": "Mandatory"},
+        "valid_card": {"type": "SelfRef"},
+        "description": read.escapes_with,
+        "condition": {"type": "CastViaEscape"},
+        "destination_zone": "Battlefield",
+    }
+
+
+def _escape_trigger(read: EscapeTrigger) -> dict:
+    """ "When it enters this way, …" (CR 702.138c) as phase types an enters
+    trigger of the card itself (Woe Strider's), under the condition phase
+    writes on a trigger that asks whether the card escaped (Kroxa, Titan of
+    Death's Hunger's ``CastVariantPaid`` ``Escape``); its instruction stays
+    the clause phase parked, now the trigger's own, for the recovery stage to
+    read as it read it before."""
+    return {
+        "mode": "ChangesZone",
+        "execute": {
+            **_PLAIN_BODY,
+            "effect": {
+                "type": "Unimplemented",
+                "name": "enters_with_clause",
+                "description": read.instruction,
+            },
+        },
+        "valid_card": {"type": "SelfRef"},
+        "origin": None,
+        "destination": "Battlefield",
+        "trigger_zones": ["Battlefield"],
+        "phase": None,
+        "optional": False,
+        "damage_kind": "Any",
+        "secondary": False,
+        "valid_target": None,
+        "valid_source": None,
+        "description": read.trigger,
+        "constraint": None,
+        "condition": {"type": "CastVariantPaid", "variant": "Escape"},
+        "batched": False,
+    }
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2492,7 +2622,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     flip_self_damages = _flip_self_damages(rec)
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
+    escapes = _parked_escape_triggers(rec)
     found = (
+        escapes,
         keyword_ifs,
         flip_targets,
         flip_self_damages,
@@ -2724,6 +2856,19 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         out["static_abilities"] = [
             *(out.get("static_abilities") or ()),
             *(static for _body, static in static_lines),
+        ]
+    if escapes:
+        parked = {id(memo[id(body)]) for body, _read in escapes}
+        out["abilities"] = [
+            b for b in out.get("abilities") or () if id(b) not in parked
+        ]
+        out["replacements"] = [
+            *(out.get("replacements") or ()),
+            *(_escape_replacement(read) for _body, read in escapes),
+        ]
+        out["triggers"] = [
+            *(out.get("triggers") or ()),
+            *(_escape_trigger(read) for _body, read in escapes),
         ]
     if grants:
         parked = {id(memo[id(body)]) for body, _static in grants}
