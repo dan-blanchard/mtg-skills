@@ -829,6 +829,17 @@ phase-rs issue.
   0.5156 theirs on Commander), the ADR's amendment "costs, part one", item 4. (iii) `terms.reflexive_on_mandatory`
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
+  (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
+  controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) DRAW L63 and
+  DEATH L63: a mandatory cost the board prices on an ability that goes again is capped by no
+  link fact (Dawn of a New Age 0.5834 to 3.8140 cards on Commander without the row; Clockwork
+  Hydra 0.3546 to 0.6973 theirs): the resolving payment's supply on the link (`counter_uses`
+  from the counters the card enters with, `spends`). (ii) The optional costs of a measured
+  supply other than a creature (mana 529 records, cards from hand 150, life 36, a land 10, a
+  graveyard 4): COST prices them, the record reads the controller's own condition. (iii)
+  `supplies.cost_spend` reads a resolving discard's `filter` (`MISSING`) as a filter: every
+  resolving discard is "unmeasured" (Akoum Flameseeker). (iv) An optional give-up of the card
+  itself (40 records) reads a condition where G54's reason and ONE-VALUE read none.
   (e8) LEFT BY THE REVIEW OF "A FORCED MOVE IS AN EDICT" (`drafts/review-edict-moves.md`). (i)
   BANE OF BALA GED ("Whenever this creature attacks, defending player exiles two permanents
   they control."): the defending player's forced exile is not read as the sacrifice form
@@ -1080,7 +1091,8 @@ phase-rs issue.
   The Last Ronin, Glissa's Retriever). Left: the record reads Yotia Declares War's "II — Tap any
   number of untapped artifacts you control. When you do" as a mandatory instruction, where "any
   number" lets its controller tap none; main's L4 read it the same way, so nothing moved.
-  C13 (an optional trigger is no count-once reason: DRAW L2 with L10, L10c, L45) was measured
+  C13 (an optional trigger is no count-once reason: DRAW L2 with L10, L10c, L45; measured again
+  by costs part one, item 5: with its items 2 to 4 none of the eight is right yet) was measured
   and stopped, no row deleted (`table-c4/c13-wip.patch`, 58 card-draw numbers up): eight
   movers read what their text does not support once the word goes, and a `words` row cannot be
   split to keep them (its predicate sees only the finished link). Needed first, or a word
@@ -1191,7 +1203,9 @@ phase-rs issue.
   outcome; DEATH L16e, an "if you do" of the controller's own on a parked clause (Ib
   Halfheart's mandatory sacrifice, Lurking Spinecrawler's free option, a mana payment), until
   the record prices such a cost by its supply (the rulings on costs and on a mandatory "Do X.
-  If you do") and the free option's "if you do" is ruled; DEATH L16g, Olórin's Searing Light's
+  If you do") and the free option's "if you do" is ruled (costs part one measured it again,
+  item 5: still needed, the optional measured costs and a ruling on sacrificing the very
+  creature the trigger names, Ib Halfheart 0.1810 to 0.1267 theirs on Commander); DEATH L16g, Olórin's Searing Light's
   "deals damage to each opponent equal to the power of the creature they exiled", which
   `deaths._recovered_link` read as damage to every creature (closed by phase C part three's
   P3, below). The part's review also left: Riftstone Portal's granted mana link ("As long as this

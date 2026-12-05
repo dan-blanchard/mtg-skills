@@ -310,3 +310,56 @@ measured supply (Teferi's −3, Nihiloor: no condition either way) and one of ar
 Yotia Declares War would read 0.6102 / 0.4416 / 0.7366 theirs to 0.4272 / 0.3091 / 0.5156,
 0.6850 / 0.5115 / 0.6431 yours to 0.4795 / 0.3581 / 0.4502; Nyssa's draw is conditional
 already (0.3039 / 0.4121 / 0.4039 cards).
+### Item 5: left, measured, not built
+
+Each row's cards with the row and with it (and the rows it is deleted with) taken out, on the
+tree of item 3 (`costs-1/rowless.py`, `rowless-wip3.txt`; item 4 changes none of them):
+
+- **DEATH L16e** (a parked clause's "if you do" of the controller's own instruction): Ib
+  Halfheart, Goblin Tactician theirs 0.1617 / 0.1729 / 0.1810 to 0.1132 / 0.1210 / 0.1267
+  ("Whenever another Goblin you control becomes blocked, sacrifice it. If you do, it deals 4
+  damage to each creature blocking it": a creature of a named kind, which COST reads at the
+  condition value, but the one the trigger names and has there to sacrifice: no ruling plainly
+  covers it); Lurking Spinecrawler 0.7885 / 0.8433 / 1.9231 to 0.5520 / 0.5903 / 1.3461 (its
+  free option, "you may choose a nonland card in your hand. If you do", which ONE-VALUE reads
+  as no condition: deleting the row would be wrong); Which of You Burns Brightest? 1.2807 /
+  1.1867 / 1.4605 to 0.8965 / 0.8307 / 1.0223 (a payment of mana: an option of a measured
+  supply, which no item here prices). Needed: the optional measured costs below, and a ruling
+  on a sacrifice of the very creature the trigger names.
+- **USES L30** (a land of any land type given up, Knight of the Reliquary's "{T}, Sacrifice a
+  Forest or Plains"): mana 0.9331 / 2.1027 / 1.8203 with the row, 0.5180 / 0.6582 / 0.6258
+  without (the count-once word for an unmeasured cost). COST reads a sacrifice naming a type
+  at the one condition value, a reading no number has (today an unmeasured cost is a count-once
+  word): the build b-COST-2, an unmeasured cost read as the condition value in every number
+  (the plan's 1,366 cards), a slice of its own.
+- **DRAW L2** with L10, L10c and L45 (the optional trigger's count-once word, part four's
+  C13): with items 2 to 4 built none of its eight wrong cards is right yet. Without the rows:
+  Party Thrasher 0.5625 / 0.6536 / 0.6096 to 1.8420 / 2.2208 / 1.8292, Ardent Dustspeaker
+  0.3685 / 0.5419 / 0.5529 to 0.3685 / 0.6594 / 0.6190, Redcap Gutter-Dweller 0.2171 / 0.2944 /
+  0.2885 to 0.5572 / 0.8939 / 0.8050, Neera, Wild Mage 0.4230 / 0.5243 / 0.5888 to 0.5192 /
+  0.9553 / 0.9604, Elfhame Sanctuary and Oath of Ghouls 0.5916 / 0.6069 / 0.6355 to 2.2177 /
+  2.5673 / 2.9805, Oblivious Bookworm 0.8277 / 0.8582 / 0.8730 to 2.6323 / 3.0790 / 2.7022,
+  Lim-Dûl's Paladin 0.4342 / 0.5888 / 0.5770 to 1.1144 / 1.7878 / 1.6099. Redcap
+  Gutter-Dweller's creature is a cost now, but on its own "if you do" clause: the "You may
+  play" in the next sentence is not gated by it, so the give-up still has to be read on the
+  later sentences the option gates; the other seven need what part four listed (a skipped draw
+  step as a card taken, a discard under an "unless", a draw only with the card's own
+  sacrifice, a player target's comparison as a condition).
+- **The optional costs of a measured supply other than a creature** (item 1's cells "you may
+  X" with mana, 529 records; cards from hand, 150; life, 36; a land, 10; cards from a
+  graveyard, 4): COST prices each by its supply; they read the condition value today, as the
+  record's own condition. A one-shot needs only the view; a repeating one needs the supply on
+  the link (`spends` for a resolving payment), as DRAW L63 / DEATH L63 do.
+- **The record's standing of a resolving discard**: `supplies.cost_spend` reads a discard
+  effect's `filter` (`MISSING`) as a filter, so every resolving discard is "unmeasured" (all
+  13 mandatory ones, Akoum Flameseeker's "Discard a card. If you do, draw a card" among them);
+  with it fixed they would be priced by spare cards (item 3's view), the repeating ones behind
+  L63.
+- **An optional give-up of the card itself** (37 + 3 records: "you may sacrifice this. If you
+  do"): G54's reason ("always payable") and ONE-VALUE both read no condition; the record reads
+  the controller's own condition; not built here.
+
+### What the slice leaves for the record
+
+The table counts, from the code: DRAW 20 rows (13 blocked), MANA 12 (10 blocked), DEATH 23
+(19 blocked), USES 2 (1 blocked).
