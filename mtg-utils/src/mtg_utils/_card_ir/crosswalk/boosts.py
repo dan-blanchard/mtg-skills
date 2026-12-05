@@ -247,6 +247,29 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
     return memo_on(unit, "_xw_boost_anaphora", build)
 
 
+def _dealt_combat_damage_by_yours(unit: AbilityUnit) -> bool:
+    """Whether ``unit`` is a trigger on combat damage dealt to a creature by
+    the card itself or a creature its controller controls (phase's
+    ``DamageDone`` with ``damage_kind`` ``CombatOnly``, a ``valid_source`` of
+    ``SelfRef`` or a filter of yours, a ``valid_target`` naming creatures): the
+    damaged creature blocks the source or is blocked by it, so another player
+    controls it (CR 509.1a: "The defending player chooses which creatures they
+    control, if any, will block"; 510.1c, 510.1d). A source of either side's
+    ("Whenever a Sliver deals combat damage to a creature" — Toxin Sliver)
+    is not it."""
+    trig = unit.node
+    if (
+        unit.trigger_event != "deals_damage"
+        or getattr(trig, "damage_kind", None) != "CombatOnly"
+        or not filter_names_creatures(getattr(trig, "valid_target", None))
+    ):
+        return False
+    source = getattr(trig, "valid_source", None)
+    return tag_of(source) in (None, "SelfRef") or (
+        tag_of(source) in OBJECT_FILTER_TAGS and filter_controller(source) == "You"
+    )
+
+
 def _event_object(unit: AbilityUnit, node: object) -> BoostRecipient:
     """Whose creature a ``TriggeringSource`` names: the object of the trigger
     whose firing performs ``node`` — a delayed trigger's own, when it watches an
@@ -413,6 +436,14 @@ def object_recipient(
         # Spiritualist's "Cleric creature you control … it gets +0/+2").
         if unit.origin != "trigger":
             return "unknown"
+        if _dealt_combat_damage_by_yours(unit):
+            # The creature the card (or a creature of yours) dealt combat
+            # damage to ("Whenever this creature deals combat damage to a
+            # creature, destroy that creature unless its controller pays {2}"
+            # — Plague Fiend): one blocking it or blocked by it, another
+            # player's, as the creature in combat with the card is
+            # (:func:`_event_object`; CR 509.1a, 510.1c, 510.1d).
+            return "opponents"
         watched = getattr(unit.node, "valid_card", None)
         return "unknown" if watched is None else object_recipient(unit, watched)
     if tag == "TrackedSet":

@@ -838,11 +838,11 @@ phase-rs issue.
   theirs: Fade Away 0.151 / 0.776, Words of Wind 0.334 / 1.557. Slow Motion ("that player sacrifices that creature unless they pay
   {2}") takes the one creature it is on: another player's share is a right interim (0.608; 0.629
   if you pick the creature it goes on, which no ruling reads).
-  (f2) PLAGUE FIEND'S OWN SIDE ("Whenever this creature deals combat damage to a creature,
-  destroy that creature unless its controller pays {2}."): the creature is one in combat with
-  it, another player's (CR 509.1a), but the link reads either side and yours 0.487 on
-  Commander; the combat-damage trigger's other creature read as the opponents', as
-  `boosts.object_recipient` reads the creature in combat with the card.
+  (f2) Plague Fiend's own side: CLOSED by the slice "the any side: each share on its own",
+  item 5 (`boosts._dealt_combat_damage_by_yours`: the creature the card or a creature of yours
+  deals combat damage to is another player's; 14 cards' "yours" to 0). Left: an Equipment's
+  or Aura's creature dealing combat damage to a creature ("equipped creature", `AttachedTo`:
+  no card of the shape has a leave link on the bulk today) keeps either side.
   (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL" (fix 1b's census,
   `census/scoped_census.txt`): Blot Out, End of the Hunt, Strategic Betrayal, Debt to the
   Kami, Doomfall and Early Winter name the scoped player through a heading target opponent

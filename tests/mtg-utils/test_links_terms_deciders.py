@@ -322,9 +322,9 @@ AS_WRITTEN = {
 #: sacrifices a permanent of their choice unless they pay {1}." 0.1149 / 0.70
 #: = 0.1641; 0.0875 / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573 (item 1); times
 #: 4: 0.6564; 0.4998; 0.6291.
-#: Plague Fiend: "Whenever this creature deals combat damage to a creature,
-#: destroy that creature unless its controller pays {2}." 0.3365 / 0.70 =
-#: 0.4807; 0.3987 / 0.70 = 0.5696; 0.3406 / 0.70 = 0.4866.
+#: Plague Fiend moved here too (0.3406 to 0.4866 on Commander) until the "any"
+#: side's item 5 read its damaged creature as another player's: no number on
+#: your side (:func:`test_combat_damaged_creature_is_another_players`).
 #: Slow Motion: "At the beginning of the upkeep of enchanted creature's
 #: controller, that player sacrifices that creature unless they pay {2}."
 #: 0.4595 / 0.70 = 0.6564; 0.3498 / 0.70 = 0.4998; 0.4403 / 0.70 = 0.6291.
@@ -345,7 +345,6 @@ AS_WRITTEN = {
 #: (``impact/table-b1-3/handwork.py``, Board fields only; ``handwork.txt``).
 SWITCH_MOVERS = {
     "Aether Barrier": ((0.1149, 0.0875, 0.1101), (0.6564, 0.4998, 0.6291)),
-    "Plague Fiend": ((0.3365, 0.3987, 0.3406), (0.4807, 0.5696, 0.4866)),
     "Slow Motion": ((0.4595, 0.3498, 0.4403), (0.6564, 0.4998, 0.6291)),
     "Possessed Portal": ((0.0783, 0.0678, 0.0994), (2.6138, 2.9855, 5.6683)),
 }
@@ -358,7 +357,7 @@ def test_the_switch_moves_your_side():
     from mtg_utils._analysis.links import impact
 
     boards = (impact.BOARDS["limited"], impact.BOARDS["brawl"], impact.COMMANDER)
-    for name in ("Aether Barrier", "Plague Fiend", "Slow Motion", "Possessed Portal"):
+    for name in ("Aether Barrier", "Slow Motion", "Possessed Portal"):
         main, hand = SWITCH_MOVERS[name]
         card = test_card(name)
         got = [impact.impact(card, b, "yours")[0] for b in boards]
@@ -810,6 +809,41 @@ def test_any_side_reads_no_more_than_each_share_on_each_turn():
         sides = [impact.impact(card, board, s)[0] for s in ("yours", "theirs")]
         assert impact.impact(card, board, "any")[0] == pytest.approx(sum(sides))
     assert impact.impact(card, impact.COMMANDER, "any")[0] < 11.0
+
+
+@pytest.mark.parametrize(
+    ("name", "theirs"),
+    [
+        ("Plague Fiend", (0.3365, 0.3987, 0.3406)),
+        ("Voracious Cobra", (0.3157, 0.4701, 0.4357)),
+        ("Ohran Viper", (0.5869, 0.4383, 0.8386)),
+    ],
+)
+def test_combat_damaged_creature_is_another_players(name, theirs):
+    """The creature a card deals combat damage to blocks it or is blocked by
+    it (CR 509.1a: "The defending player chooses which creatures they
+    control, if any, will block."; CR 510.1c, 510.1d), so another player
+    controls it (``boosts.object_recipient``'s ``EventTarget``, as the
+    creature in combat with the card is read): your side reads nothing, the
+    opponents' side as before (limited / Brawl / Commander), and the "any"
+    side the opponents'. Plague Fiend: "Whenever this creature deals combat
+    damage to a creature, destroy that creature unless its controller pays
+    {2}." (yours 0.4866 on Commander before); Voracious Cobra: "Whenever this
+    creature deals combat damage to a creature, destroy that creature."
+    (0.4357); Ohran Viper: "Whenever this creature deals combat damage to a
+    creature, destroy that creature at end of combat." (0.9013). Toxin
+    Sliver's "Whenever a Sliver deals combat damage to a creature" watches any
+    player's Sliver, so its creature can be yours: either side."""
+    from mtg_utils._analysis.links import impact
+
+    boards = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
+    card = test_card(name)
+    for board, them in zip(boards, theirs, strict=True):
+        assert impact.impact(card, board, "yours")[0] == 0.0, name
+        assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=5e-4)
+        assert impact.impact(card, board, "any")[0] == pytest.approx(them, abs=5e-4)
+    sliver = test_card("Toxin Sliver")
+    assert impact.impact(sliver, impact.COMMANDER, "yours")[0] > 0.5
 
 
 def test_your_option_reads_the_share_as_resolved_does():
