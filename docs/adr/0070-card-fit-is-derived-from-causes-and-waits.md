@@ -191,6 +191,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-04: [the table step, B1-3: the share, turned on](0070/2026-12-04-the-table-step-b1-3-the-share-turned-on.md)
 - 2026-12-04: [the table step, phase C, part three](0070/2026-12-04-the-table-step-phase-c-part-three.md)
 - 2026-12-05: [the "any" side: each share on its own, added](0070/2026-12-05-the-any-side-each-share-on-its-own.md)
+- 2026-12-05: [the table step, phase C, part four](0070/2026-12-05-the-table-step-phase-c-part-four.md)
 
 ## Consequences
 
