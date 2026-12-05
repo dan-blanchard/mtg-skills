@@ -1376,10 +1376,15 @@ def holds_restriction(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether the record of one of the card's own abilities holds an open
     condition from its activation restrictions (placed ``restriction``,
     :func:`restriction_parts`): a state of the game the ability waits on,
-    which every number reads by that condition alone."""
+    which every number reads by that condition alone. Not an "or" of the
+    zones the ability works from, which the record holds open where it
+    settles one zone ("Activate only if Skyblade's Boon is on the battlefield
+    or in your graveyard"): the removal links read it as no condition
+    (``legacy`` DEATH L3b) and the count-once word still holds it."""
     rec = terms(tree).get(TermsKey(tree.name, unit.origin, unit.index, ()))
     return rec is not None and any(
-        c.placed == "restriction" and c.settled == "open" for c in rec.conditions
+        c.placed == "restriction" and c.settled == "open" and c.asks != "zone_fact"
+        for c in rec.conditions
     )
 
 

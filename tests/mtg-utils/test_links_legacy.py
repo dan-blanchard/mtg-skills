@@ -749,14 +749,15 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Nineteen removal rows cannot be deleted without a wrong answer by the
+    """Twenty removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
     (L32d: the removal number weighs no "instead"), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L12c: another player's label filed as the controller's
-    mode; L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
+    mode; L3b: an "or" of the zones the ability works from held open;
+    L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply), a granting condition on the target or the event (L27c), or
     a fact kept outside the
@@ -766,6 +767,7 @@ def test_the_removal_rows_a_gap_blocks():
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
+        "L3b",
         "L5",
         "L8",
         "L8b",
@@ -880,6 +882,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # creatures of their choice.": the opponent's label read as a condition
         # (blocked: the record files it as the controller's own mode)
         ("L12c", "Feed the Machine", "Sacrifice", "conditional", True, False),
+        # "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only if
+        # Skyblade's Boon is on the battlefield or in your graveyard.": the
+        # ability's own zones joined by "or", read as no condition (blocked: the
+        # record settles one such zone, not two)
+        ("L3b", "Skyblade's Boon", "Bounce", "conditional", False, True),
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
