@@ -647621,6 +647621,196 @@
     "type_line": "Creature — Goblin Assassin"
    }
   },
+  "Goblin Bangchuckers": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Flip a coin. If you win the flip, ~ deals 2 damage to any target. If you lose the flip, ~ deals 2 damage to itself.",
+       "duration": null,
+       "effect": {
+        "flips": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Exactly"
+        },
+        "lose_effect": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "amount": {
+           "type": "Fixed",
+           "value": 2
+          },
+          "damage_source": "Target",
+          "target": {
+           "type": "ParentTarget"
+          },
+          "type": "DealDamage"
+         },
+         "forward_result": false,
+         "kind": "Activated",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "type": "FlipCoins",
+        "win_effect": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "amount": {
+           "type": "Fixed",
+           "value": 2
+          },
+          "target": {
+           "type": "Any"
+          },
+          "type": "DealDamage"
+         },
+         "forward_result": false,
+         "kind": "Activated",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        }
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Goblin",
+       "Warrior"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red",
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "wrong_object",
+      "source_printing_ids": [
+       "b56ddad0-23ea-4139-a200-c76c9c46e8c5"
+      ]
+     },
+     "name": "Goblin Bangchuckers",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Flip a coin. If you win the flip, this creature deals 2 damage to any target. If you lose the flip, this creature deals 2 damage to itself.",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "M12"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2011-09-22",
+       "text": "If the permanent or player is an illegal target when Goblin Bangchuckers’ ability tries to resolve, it won’t resolve and none of its effects will happen. You won’t flip a coin and no damage will be dealt."
+      },
+      {
+       "date": "2011-09-22",
+       "text": "You choose the target when you activate the ability. You don’t flip the coin until the ability resolves. Players may respond to the ability, but they won’t know the results of the coin flip."
+      }
+     ],
+     "scryfall_oracle_id": "f2561cc9-3840-4bd7-ad8b-a85d35e47f71",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 4.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}{R}",
+    "name": "Goblin Bangchuckers",
+    "oracle_id": "f2561cc9-3840-4bd7-ad8b-a85d35e47f71",
+    "oracle_text": "{T}: Flip a coin. If you win the flip, this creature deals 2 damage to any target. If you lose the flip, this creature deals 2 damage to itself.",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Creature — Goblin Warrior"
+   }
+  },
   "Goblin Barrage": {
    "phase_records": [
     {
@@ -650477,6 +650667,321 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Creature — Goblin Scout"
+   }
+  },
+  "Goblin Kaboomist": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Goblin",
+       "Warrior"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "wrong_object",
+      "related_token_ids": [
+       "b4034a1c-afa9-56a2-ad50-d96ffdf03db0"
+      ],
+      "source_printing_ids": [
+       "3768c769-0b8d-46df-847b-0cf4df45decc",
+       "80e1d85a-18e5-4c6a-85fd-a009bd8fda38"
+      ]
+     },
+     "name": "Goblin Kaboomist",
+     "non_ability_text": null,
+     "oracle_text": "At the beginning of your upkeep, create a colorless artifact token named Land Mine with \"{R}, Sacrifice this token: This token deals 2 damage to target attacking creature without flying.\" Then flip a coin. If you lose the flip, this creature deals 2 damage to itself.",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "M15",
+      "PLST"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2014-07-18",
+       "text": "The Land Mine tokens have the ability even if Goblin Kaboomist blows himself up or otherwise leaves the battlefield."
+      },
+      {
+       "date": "2014-07-18",
+       "text": "You flip the coin after the Land Mine token is created, not after you sacrifice a Land Mine. The token is created even if you lose the flip."
+      }
+     ],
+     "scryfall_oracle_id": "5209e1da-aeed-45b3-9640-c2db121d6612",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": {
+        "type": "OnlyDuringYourTurn"
+       },
+       "damage_kind": "Any",
+       "description": "At the beginning of your upkeep, create a colorless artifact token named Land Mine with \"{R}, Sacrifice ~: ~ deals 2 damage to target attacking creature without flying.\" Then flip a coin. If you lose the flip, ~ deals 2 damage to itself.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "keywords": [],
+         "name": "Land Mine",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 0
+         },
+         "static_abilities": [
+          {
+           "active_zones": [],
+           "affected": {
+            "type": "SelfRef"
+           },
+           "affected_zone": null,
+           "characteristic_defining": false,
+           "condition": null,
+           "description": null,
+           "effect_zone": null,
+           "mode": "Continuous",
+           "modifications": [
+            {
+             "definition": {
+              "condition": null,
+              "cost": {
+               "costs": [
+                {
+                 "cost": {
+                  "generic": 0,
+                  "shards": [
+                   "Red"
+                  ],
+                  "type": "Cost"
+                 },
+                 "type": "Mana"
+                },
+                {
+                 "count": 1,
+                 "target": {
+                  "type": "SelfRef"
+                 },
+                 "type": "Sacrifice"
+                }
+               ],
+               "type": "Composite"
+              },
+              "description": "{R}, Sacrifice ~: ~ deals 2 damage to target attacking creature without flying.",
+              "duration": null,
+              "effect": {
+               "amount": {
+                "type": "Fixed",
+                "value": 2
+               },
+               "target": {
+                "controller": null,
+                "properties": [
+                 {
+                  "type": "Attacking"
+                 },
+                 {
+                  "type": "WithoutKeyword",
+                  "value": "Flying"
+                 }
+                ],
+                "type": "Typed",
+                "type_filters": [
+                 "Creature"
+                ]
+               },
+               "type": "DealDamage"
+              },
+              "forward_result": false,
+              "kind": "Activated",
+              "optional": false,
+              "optional_targeting": false,
+              "sub_ability": null,
+              "target_prompt": null
+             },
+             "type": "GrantAbility"
+            }
+           ]
+          }
+         ],
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 0
+         },
+         "type": "Token",
+         "types": [
+          "Artifact"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "flips": {
+           "count": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "type": "Exactly"
+          },
+          "lose_effect": {
+           "condition": null,
+           "cost": null,
+           "description": null,
+           "duration": null,
+           "effect": {
+            "amount": {
+             "type": "Fixed",
+             "value": 2
+            },
+            "damage_source": "Target",
+            "target": {
+             "type": "ParentTarget"
+            },
+            "type": "DealDamage"
+           },
+           "forward_result": false,
+           "kind": "Spell",
+           "optional": false,
+           "optional_targeting": false,
+           "sub_ability": null,
+           "target_prompt": null
+          },
+          "type": "FlipCoins",
+          "win_effect": null
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "30093c6e-505e-4902-b535-707e364059b4",
+      "name": "Land Mine",
+      "oracle_id": "b143de5d-1be5-4f12-a367-9e1d33ac5e05",
+      "type_line": "Token Artifact"
+     }
+    ],
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{R}",
+    "name": "Goblin Kaboomist",
+    "oracle_id": "5209e1da-aeed-45b3-9640-c2db121d6612",
+    "oracle_text": "At the beginning of your upkeep, create a colorless artifact token named Land Mine with \"{R}, Sacrifice this token: This token deals 2 damage to target attacking creature without flying.\" Then flip a coin. If you lose the flip, this creature deals 2 damage to itself.",
+    "power": "1",
+    "toughness": "2",
+    "type_line": "Creature — Goblin Warrior"
    }
   },
   "Goblin King": {

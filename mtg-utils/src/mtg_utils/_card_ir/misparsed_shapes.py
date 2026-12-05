@@ -451,6 +451,20 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``damage_source`` are written on the "instead". One card at v0.133.0.
   ``test_restated_bite_canary`` fails once phase types it.
 
+* **"This creature deals N damage to itself" in a coin flip's outcome.** "Then
+  flip a coin. If you lose the flip, this creature deals 2 damage to itself"
+  (Goblin Kaboomist; Goblin Bangchuckers' "If you lose the flip") types the
+  damage as the targeted form's ("Target creature deals damage to itself" —
+  a ``DealDamage`` on ``ParentTarget`` with ``damage_source: Target``) in an
+  ability that targets no creature before its flip, so the "it" reads as the
+  last object anything named (Kaboomist's Land Mine's attacking creature,
+  Bangchuckers' winning flip's "any target"), either side's creature. Phase
+  types the card dealing damage to itself as a ``DealDamage`` on ``SelfRef``
+  with no source ("and 3 damage to itself" — Psionic Entity): written so.
+  Two cards at v0.133.0, the only flip outcomes of that form
+  (``impact/outcomes-s2-s3/item3/census-raw.json``, shape C).
+  ``test_flip_self_damage_canary`` fails once phase types it.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2286,6 +2300,31 @@ def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
     return out
 
 
+def _flip_self_damages(rec: dict) -> list[dict]:
+    """Each ``DealDamage`` on ``ParentTarget`` with ``damage_source: Target``
+    in a coin flip's outcome, the flip's ability chain targeting nothing
+    before it (no ``TargetOnly``): the card dealing damage to itself."""
+    out: list[dict] = []
+    for head in _head_bodies(rec):
+        targeted = False
+        for body in _chain(head):
+            effect = body.get("effect") or {}
+            if effect.get("type") == "TargetOnly":
+                targeted = True
+            if effect.get("type") != "FlipCoins" or targeted:
+                continue
+            for arm in ("win_effect", "lose_effect"):
+                for inner in _ability_bodies(effect.get(arm)):
+                    damage = inner["effect"]
+                    if (
+                        damage.get("type") == "DealDamage"
+                        and (damage.get("target") or {}).get("type") == "ParentTarget"
+                        and damage.get("damage_source") == "Target"
+                    ):
+                        out.append(damage)
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2363,7 +2402,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     reissues = _kicked_reissues(rec)
     sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
+    flip_self_damages = _flip_self_damages(rec)
     found = (
+        flip_self_damages,
         restated_bites,
         reissues,
         sacrificed,
@@ -2401,6 +2442,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for damage in flip_self_damages:
+        target = memo[id(damage)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "SelfRef"}
+        del target["damage_source"]
     for body, sub in restated_bites:
         instead = memo[id(sub)]
         assert isinstance(instead, dict)

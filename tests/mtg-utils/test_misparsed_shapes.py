@@ -2352,3 +2352,53 @@ def test_restated_bite_canary():
     from mtg_utils._analysis.links.impact import impact
 
     assert impact(test_card("Chocobo Kick"), COMMANDER, "yours")[0] == 0.0
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Goblin Kaboomist", "Goblin Bangchuckers"])
+def test_flip_self_damage_canary(name):
+    """ "If you lose the flip, this creature deals 2 damage to itself" (Goblin
+    Kaboomist's upkeep trigger, Goblin Bangchuckers' {T}): phase types the
+    targeted form's damage (``ParentTarget``, ``damage_source: Target``) in
+    an ability that targets nothing before its flip. The stage writes phase's
+    own form of a card damaging itself (``SelfRef``, Psionic Entity)."""
+    (rec,) = test_phase_records(name)
+    bodies = [*(rec.get("abilities") or ()), *(t["execute"] for t in rec["triggers"])]
+    flips = [
+        body["effect"]
+        for head in bodies
+        for body in _chain_of(head)
+        if body["effect"].get("type") == "FlipCoins"
+    ]
+    (lose,) = [flip["lose_effect"]["effect"] for flip in flips]
+    assert (lose["target"], lose.get("damage_source")) == (
+        {"type": "ParentTarget"},
+        "Target",
+    ), (
+        f"misparsed_shapes flip self-damage: RETIRE-READY — phase types {name}'s "
+        "damage to itself. Delete the flip self-damage row and this canary."
+    )
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    selves = [
+        link for link in card_leave_links(test_card(name)) if link.whose == "self"
+    ]
+    assert [(link.route, link.amount) for link in selves] == [("damage", 2)]
+
+
+def _chain_of(body: dict | None):
+    while isinstance(body, dict):
+        yield body
+        body = body.get("sub_ability")
+
+
+def test_a_flip_that_damages_the_card_counts_the_card_once():
+    """Goblin Kaboomist (1/2): its Land Mine token's "2 damage to target
+    attacking creature without flying" reads 0.377 of your creatures on
+    Commander, as before the row; the lost flip's 2 damage now kills the card
+    itself, counted once (``impact``: a card takes itself once), read 0.642
+    at the flip's condition value, so 0.377 + 0.642 = 1.018."""
+    from mtg_utils._analysis.links.impact import impact
+
+    got = impact(test_card("Goblin Kaboomist"), COMMANDER, "yours")[0]
+    assert got == pytest.approx(1.018, abs=0.005)
