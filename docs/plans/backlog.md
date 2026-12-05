@@ -854,7 +854,10 @@ phase-rs issue.
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
-  controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) DRAW L63 and
+  controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
+  part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:
+  Dawn of a New Age 0.5834 to 2.5003 cards, Clockwork Hydra 0.3546 to 0.6973 theirs on
+  Commander, into its removal row). It read: DRAW L63 and
   DEATH L63: a mandatory cost the board prices on an ability that goes again is capped by no
   link fact (Dawn of a New Age 0.5834 to 3.8140 cards on Commander without the row; Clockwork
   Hydra 0.3546 to 0.6973 theirs): the resolving payment's supply on the link (`counter_uses`

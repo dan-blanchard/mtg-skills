@@ -240,6 +240,16 @@ def add_spends(
     return tuple(sorted(out.items()))
 
 
+def fewer_uses(*uses: int | None) -> int | None:
+    """Of the uses counters pay for (:func:`counted_counter_uses`: ``-1`` an
+    X, read as ``costs.X_COST_VALUE``), the fewest; ``None`` where none is
+    read: an activation cost's and those given up as the ability resolves."""
+    read = [n for n in uses if n is not None]
+    if not read:
+        return None
+    return min(read, key=lambda n: X_COST_VALUE if n < 0 else n)
+
+
 def cost_spends(
     cost: object, *, any_land_type: bool = False
 ) -> tuple[tuple[str, int], ...]:
@@ -260,7 +270,10 @@ def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
     it enters with X of them and each use removes one (read as
     ``costs.X_COST_VALUE`` uses); ``None`` where the read counts none (it
     enters with none, or gets them later: Karlov, Fire Nation Turret)."""
-    data = getattr(getattr(leaf, "counter_type", None), "data", None)
+    named = getattr(leaf, "counter_type", None)
+    # a cost leaf names its kind as a variant's data, an instruction as a
+    # string ("remove a +1/+1 counter from it" — Guiding Hydra's ``P1P1``)
+    data = named if isinstance(named, str) else getattr(named, "data", None)
     kind = data if isinstance(data, str) else None
     entering = entering_counters(tree, kind)
     if entering is None:

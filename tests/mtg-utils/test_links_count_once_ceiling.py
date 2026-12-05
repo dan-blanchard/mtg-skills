@@ -110,16 +110,17 @@ def test_a_gated_combat_trigger_reads_its_rate(board):
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_land_bought_on_attack_reads_its_rate(board):
-    """Purestrain Genestealer ({2}{G}): "Whenever this creature attacks, you
-    may remove a +1/+1 counter from it. If you do, search your library for a
-    basic land card, put it onto the battlefield tapped, then shuffle." The
-    land is gated by the "if you do". Once, the turn after its cast (it can't
-    attack sooner, CR 302.6), the land a mana each of your later turns from
-    the next: 0.70 x the sum of the copy's weight that turn x the land's
-    turns there = 1.2962 on limited (1.8760 on Brawl, 2.1145 in Commander).
-    At its rate, each attack from the turn after its cast: 0.70 x the sum of
-    0.42 x a turn's weight x the land's turns there = 1.2732 on limited, the
-    smaller there (2.1277 on Brawl, 2.1531 in Commander, where once stands)."""
+    """Purestrain Genestealer ({2}{G}): "This creature enters with two +1/+1
+    counters on it. / Whenever this creature attacks, you may remove a +1/+1
+    counter from it. If you do, search your library for a basic land card,
+    put it onto the battlefield tapped, then shuffle." The counter removed is
+    a cost priced by the counters it enters with (ADR-0070's amendment
+    "costs, part two"), so no condition holds it to once: each attack from
+    the turn after its cast (it can't attack sooner, CR 302.6), the sum of
+    0.42 x a turn's weight x the land's turns there = 1.8189 on limited
+    (3.0396 on Brawl, 3.0759 in Commander), the two counters not binding
+    (no more uses than 2 x the copies cast). Before: 0.70 times the smaller
+    of that and once (1.2732, 1.8760, 2.1145)."""
 
     def worth(weights) -> float:
         return sum(
@@ -127,11 +128,13 @@ def test_a_land_bought_on_attack_reads_its_rate(board):
             for turn, weight in weights
         )
 
-    once = COND * worth(once_after(3, board, "creature", 1))
-    rep = COND * board.attack_rate * worth(turn_weights(3, board, "creature", wait=1))
+    rep = board.attack_rate * worth(turn_weights(3, board, "creature", wait=1))
     card = test_card("Purestrain Genestealer")
-    assert mana_made(card, board) == pytest.approx(min(once, rep), rel=WITHIN)
-    assert (rep < once) == (board is LIMITED)
+    assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
+    uses = board.attack_rate * sum(
+        w for _t, w in turn_weights(3, board, "creature", wait=1)
+    )
+    assert uses < 2 * cast_by(3, board, "creature")
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

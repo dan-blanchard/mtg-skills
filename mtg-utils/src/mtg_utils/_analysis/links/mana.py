@@ -56,7 +56,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
-from mtg_utils._analysis.links.supplies import add_spends, cost_spends
+from mtg_utils._analysis.links.supplies import add_spends, cost_spends, fewer_uses
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
@@ -2842,6 +2842,10 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                 derived["spends"] = add_spends(
                     cast("tuple[tuple[str, int], ...]", facts.get("spends", ())),
                     derived["spends"],
+                )
+                derived["counter_uses"] = fewer_uses(
+                    cast("int | None", facts.get("counter_uses")),
+                    derived["counter_uses"],
                 )
                 link = replace(link, **facts)  # type: ignore[arg-type]
             if link.repeatable and _ends_its_card(tree, built.node):

@@ -250,6 +250,9 @@ class Payment:
     #: The supply the count-once whitelist caps the uses by (one of
     #: ``supplies.SUPPLIES``, from ``supplies.cost_spend``), else "".
     pool: str = ""
+    #: For the card's own counters, how many uses the counters it enters with
+    #: pay for (``supplies.counted_counter_uses``: ``-1`` an X), else ``None``.
+    uses: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2024,6 +2027,11 @@ class _Builder:
             surface=surface,
             leaf=tag,
             pool=spend[0] if spend is not None else "",
+            uses=(
+                supplies.counted_counter_uses(self.tree, leaf)
+                if what == "own_counters"
+                else None
+            ),
         )
         return ""
 
@@ -3786,9 +3794,10 @@ def _priced_wait(a: After) -> bool:
 #: on a mandatory "Do X. If you do": "always payable"), cards from your hand
 #: (a discard, by spare cards), life (by the life above the winners' lower
 #: quartile), a land (by the lands past those kept), cards exiled from your
-#: graveyard (by the cards put there) and untapped creatures of yours tapped
+#: graveyard (by the cards put there), untapped creatures of yours tapped
 #: (by the share of turns you have them; the whitelist measures a tap of
-#: plain creatures alone). A plain creature is :func:`_priced_wait`'s.
+#: plain creatures alone) and the card's own counters (by the counters it
+#: enters with). A plain creature is :func:`_priced_wait`'s.
 #: Mana is not among them: a trigger's or a spell's payment has no reading in
 #: the use-rate table (measured on activated abilities), the amendment's
 #: item 4.
@@ -3800,6 +3809,7 @@ PRICED_ON_RESOLUTION: frozenset[What] = frozenset(
         "land",
         "graveyard_cards",
         "other_permanents_tapped",
+        "own_counters",
     }
 )
 
@@ -4050,6 +4060,32 @@ def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
             ((p.pool, p.count or 1),)
             for p in s.terms.given_with.get(a.on, ())
             if p.supply == "measured" and p.pool
+        )
+    )
+
+
+def counters_given(s: Site) -> int | None:
+    """How many uses the card's own counters pay for where the instruction
+    waits on the option priced as a cost (:func:`priced_option`) or the
+    mandatory cost the board prices (:func:`paid_mandatory`) that removes
+    them as the ability resolves (§4.3 ``counter_uses``, the resolving part;
+    an activation cost's is the use facts'): "At the beginning of your end
+    step, remove a hope counter from this enchantment. If you do, draw a
+    card." (Dawn of a New Age) draws no more often than the counters it
+    enters with pay for, as a cost removing them in an activation cost does;
+    ``None`` for any other."""
+    a = s.record.after
+    if (
+        a is None
+        or a.on is None
+        or not (priced_option(s.terms, a) or paid_mandatory(a))
+    ):
+        return None
+    return supplies.fewer_uses(
+        *(
+            p.uses
+            for p in s.terms.given_with.get(a.on, ())
+            if p.what == "own_counters" and p.supply == "measured"
         )
     )
 

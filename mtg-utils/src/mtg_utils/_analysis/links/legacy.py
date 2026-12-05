@@ -433,7 +433,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     punisher_choice,
     static_affected,
     tag_of,
-    unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
@@ -517,47 +516,6 @@ class Departure:
     families: tuple[str, ...] = ()
 
 
-def _uncapped_resolving_cost(d: Read) -> bool:
-    """A mandatory "Do X. If you do" whose X the record prices by its supply
-    (:func:`terms.paid_mandatory`), where X is neither the card itself (given
-    up once) nor a plain creature (``sacrifices``, capped by the creatures
-    you have) nor a supply the link's ``spends`` carries (cards from your
-    hand, ...: :func:`terms.supplies_given`, costs part two), on an ability
-    that goes again (an activated ability, a repeating trigger): no link
-    fact caps its uses by that supply (``counter_uses`` is the activation
-    cost's, ``deaths.unit_use_facts``), so the cost read as no condition would let
-    the link repeat with no limit ("Whenever this creature attacks or
-    blocks, remove a +1/+1 counter from it. If you do, it deals 1 damage to
-    any target." — Clockwork Hydra; "At the beginning of your end step,
-    remove a hope counter from this enchantment. If you do, draw a card." —
-    Dawn of a New Age)."""
-    a = d.site.record.after
-    unit = d.site.unit
-    if (
-        a is None
-        or unit is None
-        or not tm.paid_mandatory(a)
-        or a.what in (("the_card",), ("plain_creature",))
-        or tm.supplies_given(d.site)
-    ):
-        return False
-    if unit.origin == "ability":
-        return unit.kind == "Activated"
-    return unit.origin == "trigger" and unit_repeats(
-        unit, d.site.tree, attacks_again=True
-    )
-
-
-_UNCAPPED_COST_GAP = (
-    "no link fact caps the uses of a repeating ability by a supply its"
-    " instruction gives up as it resolves (spends and counter_uses read the"
-    " activation cost alone, deaths.unit_use_facts): with the row deleted,"
-    " the owner's ruling on a mandatory 'Do X. If you do' (a cost priced by"
-    " its supply) would read no condition and no limit, the link repeating"
-    " past the counters the card has"
-)
-
-
 #: Each card-draw fact the record derives, by the link field it fills; the
 #: exclusive outcomes (``branch``) are read apart (:func:`draw_outcomes`).
 DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
@@ -568,6 +526,7 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "opponent_decides": tm.decided,
     "sacrifices": tm.creatures_given,
     "spends": tm.supplies_given,
+    "counter_uses": tm.counters_given,
 }
 
 #: The deciders who may be the controller (each player in turn, either
@@ -1355,8 +1314,9 @@ DRAW: tuple[Departure, ...] = (
         # Bitter Reunion, Erebos's Titan, Keldon Raider, …), 173 before its
         # life priced above the quartile (8 cards: Bringer of the Black Dawn,
         # Seymour Flux, Voracious Tome-Skimmer, …), 165 before its land
-        # (Excavating Anurid, Yuma, Proud Protector)
-        163,
+        # (Excavating Anurid, Yuma, Proud Protector), 163 before its counters
+        # (Ingenious Prodigy)
+        162,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
         # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger, until
@@ -1431,21 +1391,11 @@ DRAW: tuple[Departure, ...] = (
         # spare cards (16 cards: Akki Ronin, Artist's Talent, Wandering
         # Champion, …), 188 before its life (5 cards: Bringer of the Black
         # Dawn, Erebos, Bleak-Hearted, Seymour Flux, Shessra, Death's Whisper,
-        # Voracious Tome-Skimmer)
-        183,
+        # Voracious Tome-Skimmer), 183 before its counters (Ingenious
+        # Prodigy)
+        182,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
-    ),
-    Departure(
-        "L63",
-        ("conditional",),
-        "a mandatory cost the board prices, given up as a repeating ability"
-        " resolves and capped by no link fact (the card's own counters), keeps"
-        " the condition it read before costs part one",
-        1,
-        _uncapped_resolving_cost,
-        sets=True,
-        blocked_by=_UNCAPPED_COST_GAP,
     ),
 )
 
@@ -1605,6 +1555,7 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "opponent_pays": tm.decided,
     "sacrifices": tm.creatures_given,
     "spends": _spends_but_lands,
+    "counter_uses": tm.counters_given,
     "branch": branches,
 }
 
@@ -1794,8 +1745,9 @@ MANA: tuple[Departure, ...] = (
         # 20 before costs part one's item 2, whose cost priced on any unit is
         # read by terms.may_decline whatever the row (Ruthless Technomancer);
         # 19 before costs part two's life, priced as a cost the same way
-        # (Zhentarim Bandit), 18 before its land (Springbloom Druid)
-        17,
+        # (Zhentarim Bandit), 18 before its land (Springbloom Druid), 17
+        # before its counters (Purestrain Genestealer)
+        16,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
         # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10
@@ -2003,6 +1955,7 @@ DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "decided": tm.decided,
     "sacrifices": tm.creatures_given,
     "spends": tm.supplies_given,
+    "counter_uses": tm.counters_given,
     "branch": branches,
 }
 
@@ -2704,17 +2657,6 @@ DEATH: tuple[Departure, ...] = (
         " a creature is found at every upkeep, where by the text one leaves only"
         " when the controller picks an artifact or enchantment creature or a"
         " creature token",
-    ),
-    Departure(
-        "L63",
-        ("conditional", "own_condition"),
-        "a mandatory cost the board prices, given up as a repeating ability"
-        " resolves and capped by no link fact (the card's own counters), keeps"
-        " the condition it read before costs part one",
-        1,
-        _uncapped_resolving_cost,
-        sets={"conditional": True, "own_condition": False},
-        blocked_by=_UNCAPPED_COST_GAP,
     ),
 )
 

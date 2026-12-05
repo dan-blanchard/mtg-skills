@@ -102,7 +102,6 @@ def test_the_rows_a_gap_blocks():
         "L33b",
         "L43b",
         "L45b",
-        "L63",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
@@ -219,10 +218,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
-        # "At the beginning of your end step, remove a hope counter from this
-        # enchantment. If you do, draw a card.": a mandatory cost the board
-        # prices, on a repeating trigger no link fact caps by its counters
-        ("L63", "Dawn of a New Age", "Draw", "conditional", True, False),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -784,7 +779,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L28b",
         "L32b",
         "L32d",
-        "L63",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
@@ -956,10 +950,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
-        # "Whenever this creature attacks or blocks, remove a +1/+1 counter
-        # from it. If you do, it deals 1 damage to any target.": a mandatory
-        # cost the board prices, on a repeating trigger no link fact caps
-        ("L63", "Clockwork Hydra", "DealDamage", "conditional", True, False),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -1745,6 +1735,37 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             {},
             "conditional",
             True,
+        ),
+        # Costs, part two, item 4: a mandatory cost of the card's own counters
+        # on a repeating ability is capped by the counters it enters with
+        # (``terms.counters_given``, the link's ``counter_uses``), as such a
+        # cost in an activation cost is, and reads no condition (the owner's
+        # ruling on "Do X. If you do"). "At the beginning of your end step,
+        # remove a hope counter from this enchantment. If you do, draw a
+        # card." (Dawn of a New Age: it enters with a hope counter for each
+        # creature you control, a count read as an X, -1)
+        ("DRAW", "L63", "Dawn of a New Age", "Draw", {}, "conditional", False),
+        ("DRAW", "L63", "Dawn of a New Age", "Draw", {}, "counter_uses", -1),
+        # "This creature enters with four +1/+1 counters on it. / Whenever this
+        # creature attacks or blocks, remove a +1/+1 counter from it. If you
+        # do, it deals 1 damage to any target." (Clockwork Hydra)
+        (
+            "DEATH",
+            "L63",
+            "Clockwork Hydra",
+            "DealDamage",
+            {"route": "damage"},
+            "conditional",
+            False,
+        ),
+        (
+            "DEATH",
+            "L63",
+            "Clockwork Hydra",
+            "DealDamage",
+            {"route": "damage"},
+            "counter_uses",
+            4,
         ),
     ],
 )

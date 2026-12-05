@@ -349,3 +349,38 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
     assert _value(
         "Raff, Weatherlight Stalwart", "gained", BOARD_NAMES[board]
     ) == pytest.approx(hand[board], rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Item 4, the card's own counters: a cost removing them as the ability
+        # resolves is capped by the counters the card enters with, as such a cost
+        # in an activation cost is (the link's ``counter_uses``: no more uses
+        # than those counters times the copies cast). DRAW and DEATH L63, which
+        # kept the condition while no link fact capped them, are deleted.
+        # Dawn of a New Age: "This enchantment enters with a hope counter on it
+        # for each creature you control. / At the beginning of your end step,
+        # remove a hope counter from this enchantment. If you do, draw a card."
+        # (G54: no condition). The counters it enters with are a count read as
+        # an X, the stated 3 (``costs.X_COST_VALUE``), so 3 x the copies cast
+        # by its turns out (0.8300 / 0.8533 / 0.8773, the number's
+        # intermediate) x 0.95: 2.3654, 2.4318, 2.5003 (main: 0.5519, 0.5674,
+        # 0.5834; uncapped 2.9562, 3.3779, 3.8140)
+        ("Dawn of a New Age", "gained", (2.3654, 2.4318, 2.5003)),
+        # Clockwork Hydra: "This creature enters with four +1/+1 counters on
+        # it. / Whenever this creature attacks or blocks, remove a +1/+1 counter
+        # from it. If you do, it deals 1 damage to any target." Its attacks and
+        # blocks over its turns out stay under four a copy, so the cap does not
+        # bind: its repeating reading with no condition (the number's own;
+        # main: 0.1637, 0.1625, 0.3546)
+        ("Clockwork Hydra", "theirs", (0.2339, 0.3806, 0.6973)),
+        # its damage on your side (main: 0.2144, 0.3303, 0.2915)
+        ("Clockwork Hydra", "yours", (0.3063, 0.5877, 0.4797)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_the_cards_own_counters(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )

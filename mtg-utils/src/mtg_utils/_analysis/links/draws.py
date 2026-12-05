@@ -53,7 +53,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
-from mtg_utils._analysis.links.supplies import add_spends
+from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
@@ -2970,7 +2970,13 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                     # search …"), as ``mana`` adds them
                     paid = facts["sacrifices"] + link.sacrifices
                     spent = add_spends(facts["spends"], link.spends)
-                    used = {**facts, "sacrifices": paid, "spends": spent}
+                    uses = fewer_uses(facts["counter_uses"], link.counter_uses)
+                    used = {
+                        **facts,
+                        "sacrifices": paid,
+                        "spends": spent,
+                        "counter_uses": uses,
+                    }
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
             if link.conditional:
                 words.append("a condition")

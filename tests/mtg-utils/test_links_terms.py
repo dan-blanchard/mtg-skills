@@ -1063,6 +1063,9 @@ GOLDEN = [
                 surface="optional",
                 leaf="RemoveCounter",
                 pool="",
+                # "This creature enters with five +1/+1 counters on it.": five
+                # uses, one counter each (costs part two)
+                uses=5,
             )
         },
     ),

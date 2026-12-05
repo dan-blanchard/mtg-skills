@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import (
     SUPPLIES,  # noqa: F401
     add_spends,
+    fewer_uses,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -1131,6 +1132,7 @@ def _death_link(
     gives_up: bool = False,
     sacrifices: int = 0,
     spends: tuple[tuple[str, int], ...] = (),
+    counter_uses: int | None = None,
     branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
@@ -1178,6 +1180,7 @@ def _death_link(
         gives_up=gives_up,
         sacrifices=sacrifices,
         spends=spends,
+        counter_uses=counter_uses,
         branch=branch,
     )
 
@@ -1215,6 +1218,7 @@ def _record_facts(
         "certain": not facts["decided"],
         "sacrifices": facts["sacrifices"],
         "spends": facts["spends"],
+        "counter_uses": facts["counter_uses"],
         "branch": facts["branch"],
     }
 
@@ -5520,8 +5524,10 @@ def death_links(
         if delivery == "activated":
             uses = counter_uses(tree, unit)
             if uses is not None:
+                # the counters its activation cost removes and those a cost
+                # paid as it resolves removes (``terms.counters_given``)
                 unit_links = [
-                    replace(link, counter_uses=uses)
+                    replace(link, counter_uses=fewer_uses(uses, link.counter_uses))
                     if "activated" in (link.delivery, link.via)
                     else link
                     for link in unit_links
