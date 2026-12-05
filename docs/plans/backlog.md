@@ -1267,11 +1267,9 @@ phase-rs issue.
   the record holds the "may" on the ticket, not on the Treasure; no number moves
   (`mana_impact.chooses` never binds on a use that adds mana);
   `test_known_wrong_done_for_the_days_treasure_reads_no_option` fails once the record writes
-  the "may" on both arms. G73 (an Equipment's own trigger at the condition value, C13 part
-  one's L2h) is built for the optional ones the design measured (seven cards); by its reason it
-  reaches the Equipment triggers with no "may" too (29 cards on the bulk with such a repeating
-  card-draw link: Skullclamp, Sword of Fire and Ice, Trepanation Blade, ...), which read at
-  their rate with no condition: not built, to measure and confirm first.
+  the "may" on both arms. G73 (an Equipment's own trigger at the condition value) reaches the
+  triggers with no "may" too: BUILT by small fixes, part one (L2h went; the word is the shared
+  whitelist's in the three numbers, 33 cards down).
   (c2) LEFT BY C13 PART ONE'S REVIEW (`drafts/review-c13-part1.md`). (i) S1a (Yennett, Cryptic
   Sovereign): carried as a known-wrong fact (G77): phase drops 'if its mana value is odd' and
   its cast constraint has no parity form; no number moves (each attack gives one card either
@@ -4796,34 +4794,31 @@ from Open)**
   counted cast; `terms._completes_a_move` and `supplies.from_hand_to_library` each test a move
   from a hand into a library (the slice's quality review). (f) CLOSED by G75 (Uro's mana reads
   its land once).
-- **Pharika's Spawn: an "escapes with ... When it enters this way" trigger counted on the cast
-  from the hand (MOVES ROWS WHEN FIXED; the review of the five rulings built, finding 2).**
-  "This creature escapes with two +1/+1 counters on it. When it enters this way, each opponent
-  sacrifices a non-Gorgon creature of their choice." phase types no escape condition on its
-  trigger (no `CastViaEscape`; the edict is a recovered reading delivered on resolution), so
-  its edict is counted on the cast from the hand: the opponents' side 0.789 / 0.843 / 1.923
-  (limited / Brawl / Commander), in every removal and wipe row. CR 702.138c: "An ability that
-  reads "[This permanent] escapes with [one or more of a kind of counter]" means "If this
-  permanent escaped, it enters with [those counters]" That ability may have a triggered ability
-  linked to it that triggers "When it enters this way."" With G71's reason (escape is never the
-  counted cast) it reads 0 there. The fix is a parser-correction row keyed on phase's structure
-  (a `misparsed_shapes` row giving the "when it enters this way" trigger the escape condition,
-  `CastViaEscape`, with its retirement canary), for every "escapes with ... When it enters this
-  way" card: of the thirteen "escapes with" cards by text (the eleven phase types
-  `CastViaEscape` — Chainweb Aracnir, Charred Graverobber, Loathsome Chimera, Ox of Agonas,
-  Phoenix of Ash, Polukranos, Unchained, Tizerus Charger, Underworld Charger, Underworld
-  Rage-Hound, Voracious Typhon, Woe Strider — and Pharika's Spawn and Skyway Robber), Pharika's
-  Spawn alone has the linked trigger today.
-- **`reads.leaves_as_it_enters` is true on three cards it should not be (no number moves; the
-  review of the five rulings built, finding 3).** It is read only on an "enters or attacks"
-  trigger (`reads.unit_repeats`), which only the three titans have, so nothing moves, but the
-  read is wrong for: Stangg ("When Stangg enters, create Stangg Twin … Sacrifice Stangg when
-  that token leaves the battlefield.": the sacrifice is in a delayed trigger the enters trigger
-  creates, not the enters trigger's own instruction), Treacherous Pit-Dweller ("When this
-  creature enters from a graveyard, target opponent gains control of it.": a trigger on
-  entering from a graveyard, which the cast from the hand never sets off) and Sleeper Agent
-  ("When this creature enters, target opponent gains control of it.": a gain of control, which
-  `_removes_self` counts as the card's end on purpose, not a leaving). The read should test only
-  the enters trigger's own instructions (not a delayed trigger's body), only a trigger the
-  counted cast sets off (no origin zone other than the stack and hand), and say "leaves the
-  battlefield or its control" where it keeps the control change.
+- **Left by small fixes, part one** (ADR-0070, "small fixes, part one", 2026-12-06). Pharika's
+  Spawn CLOSED (a `misparsed_shapes` row types its parked escape replacement and linked trigger;
+  0 on the counted cast). `reads.leaves_as_it_enters` narrowed to an enters trigger the cast
+  sets off (Treacherous Pit-Dweller out; 13 cards to 12); Sleeper Agent kept on purpose (a gain
+  of control ends its own triggers for its controller, CR 603.3a). Open: (a) STANGG, KNOWN
+  WRONG: "Exile that token when Stangg leaves the battlefield. Sacrifice Stangg when that token
+  leaves the battlefield." phase types both delayed triggers as the enters trigger's own
+  instructions (no delayed form for "when … leaves the battlefield" anywhere on its card data;
+  Mysterio, Master of Illusion's "Exile those tokens when ~ leaves the battlefield" likewise),
+  so the read stays true on it and every number reads Stangg sacrificed as it enters (your side
+  0.594 / 0.736 / 0.826 limited / Brawl / Commander, the token exiled at once);
+  `test_known_wrong_stanggs_delayed_sacrifice_reads_as_it_enters` fails once the read leaves the
+  sacrifice out. (b) Lanes do not read a cast-variant condition on an enters trigger: Pharika's
+  Spawn now carries `self_etb_payload` and `recast_etb` for an edict only an escape sets off, as
+  Earwig Squad (prowl) and the evoke cards already do. (c) The parked edict's "non-Gorgon" is
+  not read (the recovered link has no narrowing), moot on the counted cast. (d) An Equipment's
+  carrier as a supply (G51, G73): the shared whitelist word (`deaths.waits_for_its_carrier`)
+  goes when it is read; the removal and mana numbers already read the share of turns you have a
+  creature to carry it (`Board.carried`), card draw does too through `impact.paced`.
+  (e) `reads.set_off_by_its_cast` (an enters trigger naming no origin zone) is read only by
+  `leaves_as_it_enters`; the other readers of `reads.is_self_enters_trigger` (`deaths`'
+  `own_moment`, `reads.unit_repeats`, `mana`, `job_quality.ramp`, `_tuner.metrics`) still take
+  "When this creature enters from a graveyard" (5 cards) or "from your hand" (1) as set off by
+  the cast: to measure. (f) The slice's quality review (no behaviour): `_PLAIN_BODY` and the
+  escape trigger's fields repeat `_sub_body` / `_creature_spell_boon`'s dicts; the
+  "AttachedTo on an Equipment" test is written four times in `deaths`; the literal "a
+  condition" beside `legacy.A_CONDITION` there; the parked-ability drop repeats the `grants`
+  block in `correct_misparsed_shapes`.
