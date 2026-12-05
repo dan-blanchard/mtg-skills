@@ -477,7 +477,9 @@ the controller's own decline, never met on the use counted,
 ends at another player's decline, ``impact.own_stay``), and DRAW L64 went (G63:
 a card shuffled from the hand is a discard's payment,
 ``supplies.from_hand_to_library``); DEATH L64's ``blocked_by`` no longer names
-Lat-Nam's Legacy.
+Lat-Nam's Legacy. Its follow-ups changed no row: the removal row's floor in events
+reads ``outcomes.never`` (G64), and a vote whose every outcome removes is never
+"never" for a row's label (G76).
 The tables as the code has them now: :data:`DRAW` 13 rows (seven blocked),
 :data:`MANA` 9 (seven blocked), :data:`DEATH` 19 (sixteen blocked),
 :data:`USES` 2 (one blocked).

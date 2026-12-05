@@ -23,6 +23,10 @@ is a later slice's.
   board), confirmed: "Yes, it stands".
 - G63: a card shuffled from the hand as a cost is priced like a discard, from the spare cards
   the player holds.
+- G75 (the coordinator's, under the owner's delegation): G71's reason reaches every number of
+  a card that is sacrificed as it enters on the counted cast (Uro's mana reads its land once).
+- G76 (the same): "For a row's label, a vote's arm is "never" only where the outcome the
+  rulings read does not remove."
 
 ### 1. What each item measured, built and moved
 
@@ -46,11 +50,20 @@ every family. Link facts move on the three titans (`conditional` of the sacrific
 | Phlage | yours | 1.906 / 2.237 / 2.026 | 1.612 / 1.664 / 1.656 | the card itself once, plus the 3 damage once |
 | Uro, Titan of Nature's Wrath | mana | 0.650 / 0.866 / 0.822 | 0.666 / 0.757 / 0.766 | one land from the hand the turn it arrives: arrival x reach x a spare land in hand that turn x 2 turns of one mana |
 
-Kroxa's numbers and Uro's removal and card draw do not move. Uro's mana does: the digest's
-gloss ("Kroxa's and Uro's numbers do not move either way") was the verification's mutation of
-the condition alone, before the stay was read; by the ruling's reason the land comes once, as
-it enters (on limited one use on the turn it arrives reads above main's attacks from the next
-turn on). No row answer moves.
+Kroxa's numbers and Uro's removal number and cards gained do not move; Uro's mana does, by
+G75 (the coordinator's ruling: G71's reason reaches every number of a card sacrificed as it
+enters; the verification's "does not move" was about Uro's removal number). Uro's mana goes UP
+on limited and down on the other two because main's repeating reading spread its uses over the
+turns after it arrives at the attack rate (1.136, 1.496, 1.361 uses), reading only 0.123,
+0.144, 0.137 of a use on the turn it arrives, where a land played early is worth most (1.419
+on that turn against 0.671 two turns on, as the spare land in hand runs out); the once reading
+puts a whole use on the turn it arrives (0.256, 0.245, 0.208 there, 0.837, 0.876, 0.901 in all),
+which outweighs the lost attacks on limited, where a 3-drop creature's stay is short, and not
+on Brawl and Commander, where its longer stay gave more attacks. Uro's cards gained (0.856 on
+Commander) does not move because its draw link was counted once already: the conservative
+rule held it back for its event ("no measured rate for its event", plan E35 R6), so main read
+one draw at the cast share, 0.95 x 0.9013, the reading the stay now gives. No row answer
+moves.
 
 **G61, Fraying Line** ("At the beginning of each player's upkeep, that player may pay {2}. If
 they do, they put a rope counter on a creature they control. Otherwise, exile this artifact
@@ -100,10 +113,21 @@ deleted.
 its controller forces: against one opponent their own vote and the tie rule, against more
 none, R13's smaller outcome), read by the shared weighing (`outcomes._group`, where it picks
 the forced arm) and by the rows' labels (`labels.takes_another_permanent` on a board, and the
-sweep label's noncreature path). A coin flip's, a die's, a random mode's and a label the
-controller gives happen. The census (every noncreature removal or sweep link in an outcome, the
-kit's facts on main): Coercive Portal is the only one in a vote. It leaves the removal row on
-every board (limited, Brawl, Commander); no number, link fact or lane moves.
+sweep label's noncreature path), and, in a follow-up commit, by the removal row's floor in
+events (`roles.removals_a_game`, which counted a noncreature removal as one removal a game by
+the label with no board). A coin flip's, a die's, a random mode's and a label the controller
+gives happen. The census (every noncreature removal or sweep link in an outcome, the kit's
+facts on main): Coercive Portal is the only one in a vote. It leaves the removal row on every
+board (limited, Brawl, Commander); no number, link fact or lane moves. The floor in events
+(`probe/events.py`, the 1,461 cards with the noncreature label, each board): Coercive Portal
+alone, 1.0 to 0.0 removals a game on every board; the interaction row's `events` for a deck
+holding it do not move (its roles since G64 hold no removal role, card draw alone, and the row
+reads removals a game only for those: a deck of it and Murder reads 0.3 / 0.2 / 0.1 events
+before and after, `probe/events_row.py`). G76 (a second follow-up commit): `outcomes.never`
+takes the arms of the vote's group holding a link of the same reading; where the controller
+forces no outcome, none is never if every arm holds one (whichever comes removes), and the
+labels pass the card's links of the label. No card on the bulk has the shape: the dump moves
+nothing; a machinery test on fictional links pins it.
 
 **G63, Lat-Nam's Legacy** ("Shuffle a card from your hand into your library. If you do, draw two
 cards at the beginning of the next turn's upkeep."). phase writes the move and the shuffle that
@@ -122,8 +146,10 @@ Winter's Chill on a record fix).
 
 ### 2. What the whole of it moved
 
-The kit's full dump of the last code commit, 70233054, against main's baseline
-(`verdict-70233054-vs-main.txt`): numbers move on five cards (the opponents' side 2: Fraying
+The kit's full dump of the last code commit, e82d5d76 (the G64 floor's 9abc41be and G76's
+e82d5d76 after the five items; each moves nothing in the dump against the commit before, and
+the dump of e82d5d76 equals 70233054's need pages byte for byte), against main's baseline
+(`verdict-e82d5d76-vs-main.txt`): numbers move on five cards (the opponents' side 2: Fraying
 Line, Phlage, Titan of Fire's Fury; your side 3: those and Pillar Tombs of Aku; mana 1: Uro,
 Titan of Nature's Wrath), the removal row on one (Coercive Portal, every board), the wipe row
 on none; link facts on five (death 3, draw 2, leave 4, mana 1: the three titans, Fraying Line,
@@ -138,25 +164,14 @@ Maze-Warden 3, Nahiri's Resolve 2). The three most changed pages are that one "c
 dies" page under different commanders: Phlage at rank 7 (2.237) leaves and ranks 8 to 13 move
 up one (Dreamshaper Shaman 2.155, Ziatora, the Incinerator 2.155, Greed's Gambit 2.070,
 Daemogoth Woe-Eater 1.882, Redcap Gutter-Dweller 1.882, Chaos Balor 1.864). CI's every step
-passes on 70233054 (`ci-70233054.log`: ruff, the format check, `uvx ty check src/` clean,
-every suite under an empty HOME and cache, mtg-utils 14,400 passed); the standing checks PASS
-(`standing-checks-70233054.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output
-files moved into the proof folder. The docs commit changes `legacy.py`'s docstring alone in
-the source. The tables as the code has them: DRAW 13 rows (seven blocked), MANA 9 (seven
+passes on e82d5d76 (`ci-e82d5d76.log`: ruff, the format check, `uvx ty check src/` clean,
+every suite under an empty HOME and cache, mtg-utils 14,402 passed); the standing checks PASS
+(`standing-checks-e82d5d76.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output
+files moved into the proof folder (70233054's too). The docs commits change `legacy.py`'s docstring alone in the source. The tables as the code has them: DRAW 13 rows (seven blocked), MANA 9 (seven
 blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked).
 
 ### 3. Left, and questions
 
-- **Uro's mana** moves by the ruling's reason, where the digest's gloss said it would not
-  (above): the owner's to confirm (0.822 to 0.766 on Commander).
-- **The removal row's floor in events** (`roles.removals_a_game`) still counts a card that takes
-  a noncreature permanent as one removal a game by `labels.takes_another_permanent(card)` with
-  no board, so G64 is not read there: Coercive Portal still adds 1 event to the interaction
-  row's floor on every board. Not built (the review of this slice found it after the last code
-  commit): passing the board's opponents there is the change, a slice of its own.
-- **G64 with more than one opponent** reads every outcome of a vote as never (no outcome is
-  forced there; the numbers take the smaller), so a noncreature removal in every arm of a vote
-  would leave the row too; Coercive Portal is the only vote with such a link on the bulk.
 - **Fraying Line's rope counter**: its "without a rope counter" narrowing reads the board's
   stated share on both sides, not the counter it puts on a creature of yours as it enters.
 - **The stay read** (`impact.own_stay`) scales every stay the board holds, a made token's

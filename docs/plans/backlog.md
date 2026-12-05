@@ -4741,14 +4741,9 @@ from Open)**
   you cast and an optional shield you aim stay in.
 - **Every strong candidate from the 2026-09-12 review shipped** (ADR-0045 to 0050,
   plus ADR-0041 and ADR-0013 finished).
-- **Left by the five rulings built** (ADR-0070, "five rulings built", 2026-12-06): (a) the
-  removal row's floor in events (`roles.removals_a_game`) counts a card that takes a
-  noncreature permanent as one removal a game by `labels.takes_another_permanent(card)` with no
-  board, so the owner's ruling G64 is not read there: Coercive Portal still adds one event a
-  game to the interaction row's floor on every board (pass the board's opponents there, its own
-  slice, proved by a dump that reads the floor). (b) G64 against more than one opponent reads
-  every outcome of a vote as never (`outcomes.never`; the numbers take the smaller), so a
-  noncreature removal in every arm of a vote would leave the row too: none on the bulk.
+- **Left by the five rulings built** (ADR-0070, "five rulings built", 2026-12-06): (a) and (b)
+  CLOSED in the slice's follow-up commits (the removal row's floor in events reads
+  `outcomes.never`; G76: a vote whose every arm removes is never "never" for a row's label);
   (c) Fraying Line's "without a rope counter" reads the board's stated share on both sides
   (`Board.with_counter`), not the rope counter it puts on a creature of yours as it enters (your
   side loses one fewer creature: not read). (d) `impact.own_stay` scales every stay the board
@@ -4756,6 +4751,5 @@ from Open)**
   no other number); a per-card stay factor where the card's own stay is read would be narrower.
   (e) `reads.leaves_as_it_enters` repeats part of `reads.removes_its_card`'s walk, read for the
   counted cast; `terms._completes_a_move` and `supplies.from_hand_to_library` each test a move
-  from a hand into a library (the slice's quality review). (f) Uro, Titan of Nature's Wrath's
-  mana moves by G71's reason (0.822 to 0.766 on Commander), where the digest's gloss said it
-  would not: the owner's to confirm.
+  from a hand into a library (the slice's quality review). (f) CLOSED by G75 (Uro's mana reads
+  its land once).
