@@ -717,14 +717,12 @@ phase-rs issue.
   sacrifice this enchantment."; Fraying Line's "Otherwise, exile this artifact and each
   creature without a rope counter on it"; Carrionette's own exile): another player's decision
   on every use (today, and the rule as built), or each player's turn weighed (your own upkeep
-  your free decline)? Q2, a commander need page on "any creature dies" (a wait with
-  `whose` any) for a link whose certainty differs by share (Pillar Tombs of Aku, Curse of the
-  Cabal, Aether Barrier, Possessed Portal, Slow Motion, Plague Fiend): read your share (sure
-  suppliers), the opponents' (unsure), or the better? B1-3 built the opponents' (cautious)
-  reading (`impact.SIDE_SHARE["any"]`) and measured the pages under yours (its ADR file and
-  `impact/table-b1-3/`); Q1 kept today's reading (another player's decision on every use;
+  your free decline)? Q1 kept today's reading (another player's decision on every use;
   Pillar Tombs of Aku's own sacrifice reads `certain` False on every share since DEATH L43c
-  went). Both stay the owner's.
+  went) and stays the owner's. Q2 (a need page on "any creature dies") the owner answered with
+  G59 ("Each share on its own"): built in B1-3's fix round 1 for a link one use of which takes
+  from each side (Possessed Portal); the one-creature links are below, "What the table step's
+  B1-3 fix round 1 left" (f).
 - **What the table step's B1-3 (the share, turned on) left** (2026-12-04; ADR-0070's
   amendment "the table step, B1-3: the share, turned on"; proofs
   `~/mtg/tuner-work/cause-graph/impact/table-b1-3/`). (a) Strangling Grasp's sacrifice ("Enchant
@@ -754,6 +752,79 @@ phase-rs issue.
   battlefield (older than B1; its value on your side is that link plus the creature's). (e)
   `draws._base` takes `whose` and every caller passes it to `DrawLink` again (the review's
   simplification, not taken: twenty sites for no value).
+- **What the table step's B1-3 fix round 1 left** (2026-12-04; ADR-0070's amendment "the
+  table step, B1-3: the share, turned on", its section "Fix round 1"; proofs
+  `~/mtg/tuner-work/cause-graph/impact/table-b1-3-fix1/`, card text `cards-fix3-4.txt`).
+  (a) THE VICTIM'S QUARTER WHERE THE CONTROLLER PICKS (the review's F3, older than B1-3; moves
+  the opponents' side). `impact._victim_picks_another` is structural (an effect, one
+  permanent, whose theirs or either, a `spares`) and never asks who picks the permanent, so
+  on the opponents' side (the one the removal row reads) it keeps `Board.victim_creature`
+  (0.25) where the card's controller picks the permanent on every share: Reweave ("Target
+  permanent's controller sacrifices it."), Star Athlete ("choose up to one target nonland
+  permanent. Its controller may sacrifice it."), Essence Leak ("Enchant permanent ... it has
+  'At the beginning of your upkeep, sacrifice this permanent unless you pay its mana
+  cost.'") and Nettlevine Blight ("Enchant creature or land / Enchanted permanent has 'At
+  the beginning of your end step, sacrifice this permanent ...'"), where the controller
+  picks the target or the enchanted permanent; World Queller ("you may choose a card type.
+  If you do, each player sacrifices a permanent of their choice of that type": the
+  controller picks the type) and Catch // Release ("Each player sacrifices an artifact, a
+  creature, an enchantment, a land, and a planeswalker of their choice": a creature is
+  always among them). The review's figures, theirs on Commander: Reweave 0.199, World Queller
+  0.022, Catch // Release 0.411. A ruling reaches every case that shares its reason (REACH):
+  its own slice.
+  (b) BLOOD CLOCK'S "UNLESS" WITH NO DECIDER (the review's F4, older; the F10 class of the
+  B1a review, Rhystic Cave). "At the beginning of each player's upkeep, that player returns
+  a permanent they control to its owner's hand unless they pay 2 life." (its ruling: "The
+  choice of which permanent to return or whether to pay life is made as the triggered
+  ability resolves"). Its record holds no decider for the "unless", so its link is `certain`
+  with no condition on every share: its theirs side (2.046 on Commander) equals Smokestack's,
+  which has no "unless". By ONE-VALUE another player's choice reads 0.70 on the opponents'
+  share. A record fix (the "unless" payer as the step's player, CR 118.12a).
+  (c) SMOKESTACK'S SOOT COUNTERS (the review's F5, older). "At the beginning of each
+  player's upkeep, that player sacrifices a permanent of their choice for each soot counter
+  on this artifact." (its ruling: "If a player does not have enough permanents, they
+  sacrifice all the ones they have"). The link counts one sacrifice a use; you add one
+  counter an upkeep ("At the beginning of your upkeep, you may put a soot counter on this
+  artifact"), so the k-th upkeep after the cast asks k. The review's hand value, your side:
+  about 8.50 on Commander, capped at the creatures you ever have (6.48), against 2.385 as
+  built; 5.00 on Brawl, capped at 3.96, against 1.530. A count read off the card's own
+  counters (`DeathLink.counts`).
+  (d) THE "COMMANDER DYING" PAGES' OWN SIDE (the review's section F, older than B1-3). A
+  wait on the commander dying reads the yours side, which counts every creature of yours a
+  card makes leave, not the commander: Possessed Portal leads 90 such Commander pages at
+  5.668, every creature you will ever have. The number for such a wait is the commander's
+  own leaving (one creature, the commander): a narrowing of the yours side to the
+  commander, its own slice.
+  (e) THE ALIGNED WAITS THAT GIVE SOMETHING UP (the review's F2, a number later). B1-3's
+  item 6 said its 10 aligned waits were free options giving up nothing; by the text five
+  give something up, a cost paid as the ability resolves (CR 118.12: "The action [do
+  something] is a cost, paid when the spell or ability resolves"): Curse of Chaos ("that
+  attacking player may discard a card. If the player does, they draw a card"), Gix,
+  Yawgmoth Praetor ("its controller may pay 1 life. If they do, they draw a card"),
+  Unifying Theory ("that player may pay {2}. If the player does, they draw a card"), The
+  Death of Gwen Stacy ("Each player may discard a card. Each player who doesn't loses 3
+  life") and Pillar Tombs of Aku ("that player may sacrifice a creature of their choice").
+  The record's `_settle_afters` writes `what=()` for an option that is not the controller's
+  alone, so the scan read what was stored. On your share these read `own_condition` True,
+  the condition value, as main did, so no number moved; by the owner's ruling on costs
+  (COST: priced by supply where the board measures it: spare cards, life, mana, plain
+  creatures) each is to be priced by its supply.
+  (f) THE "ANY" SIDE FOR A ONE-PLAYER LINK (fix round 1's fix 2; for the owner). G59 is
+  built where one use takes from each side on its own (`impact._each_side`: Possessed
+  Portal's "each player sacrifices"); a link that takes one creature from whichever side
+  (Aether Barrier's "that player", Plague Fiend's and Slow Motion's controller of one
+  creature, Fade Away's link, which reads one creature though its text is "For each
+  creature, its controller sacrifices") keeps another player's share on the "any" side:
+  adding the two sides' numbers would count the one creature twice (Slow Motion 0.629 +
+  0.608 = 1.237, above even its all-yours reading 0.869), and splitting one take by side is a
+  weighing no ruling gives. Fade Away's link not reading every player is a link gap of its
+  own.
+  (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL" (fix 1b's census,
+  `census/scoped_census.txt`): Blot Out, End of the Hunt, Strategic Betrayal, Debt to the
+  Kami, Doomfall and Early Winter name the scoped player through a heading target opponent
+  with no wrapper scope, and their leave links read either side; fix 1b read only a scoped
+  player under the owning wrapper's scope. The same read through the target (the removal
+  links' `_chosen_by_a_scoped_player`, beside `reads._targeted_players`), its own movers.
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
