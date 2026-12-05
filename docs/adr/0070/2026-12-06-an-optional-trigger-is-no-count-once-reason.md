@@ -242,7 +242,12 @@ commit's stale L2h count).
   measured 0.912 (0.911), 198 rows off by more than a factor of two (198); of the movers only
   Academy Wall (1.511) and Wharf Infiltrator (0.750) are among its rows.
 - The tables (from the code): DRAW 19 rows (seventeen blocked), MANA 8 (seven blocked), DEATH
-  21 (eighteen blocked), USES 2 (one blocked).
+  21 (eighteen blocked), USES 2 (one blocked) on main 413fd526, where the slice was built
+  and reviewed; rebased by the coordinator onto main 195180e4 ("five rulings built", which
+  deleted DRAW L64 and DEATH L5c and L17b): DRAW 18 rows (sixteen blocked), MANA 8 (seven
+  blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked). The dumps, scans, CI and
+  standing checks named above are of the commits before that rebase; the coordinator's CI
+  and whole-bulk verdict on the rebased head are in `impact/review-c13-part1/`.
 
 ### What the review left (`drafts/review-c13-part1.md`, MERGE AFTER TEXT FIXES)
 
