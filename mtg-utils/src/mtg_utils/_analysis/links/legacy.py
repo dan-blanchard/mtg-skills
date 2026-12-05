@@ -341,6 +341,9 @@ where it settles one zone (Skyblade's Boon's "Activate only if Skyblade's
 Boon is on the battlefield or in your graveyard"; no number moves either
 way). The tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 17
 (eleven blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2.
+The tables as the code has them now, phase C's three parts on main's B1-3:
+:data:`DRAW` 20 rows (ten blocked), :data:`MANA` 16 (ten blocked),
+:data:`DEATH` 25 (eighteen blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:

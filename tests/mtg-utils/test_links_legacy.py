@@ -442,7 +442,7 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Eleven mana rows cannot be deleted without a wrong answer by the
+    """Ten mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
     L7h, L10, L19), in the link (L5: ``ManaLink`` holds no outcome fact),
     a fact kept outside the record that reads the same text (L7c's
@@ -749,7 +749,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty removal rows cannot be deleted without a wrong answer by the
+    """Eighteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number

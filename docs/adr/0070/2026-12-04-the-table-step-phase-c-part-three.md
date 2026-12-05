@@ -308,3 +308,6 @@ CI's checks (`~/mtg/tuner-work/cause-graph/tools/ci.sh`, empty HOME and cache) a
 standing checks pass on the part's last commit (`table-c3/ci-final.txt`,
 `table-c3/standing-checks-final.txt`). The tables, counted from the code: DRAW 23 rows
 (twelve blocked), MANA 17 (eleven blocked), DEATH 27 (twenty blocked), USES 2 (one blocked).
+Rebased onto main's table step B1-3 (its six deletions, DRAW L25c, L25b, L49, MANA L25,
+DEATH L25c and L43c, each a blocked row), the tables, counted from the code: DRAW 20 rows
+(ten blocked), MANA 16 (ten blocked), DEATH 25 (eighteen blocked), USES 2 (one blocked).
