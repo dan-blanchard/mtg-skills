@@ -302,11 +302,28 @@ Those are phase C's counts on their own; with B1-3's six deletions above, the
 tables hold :data:`DRAW` 20 rows (ten blocked), :data:`MANA` 18 (eleven
 blocked), :data:`DEATH` 28 (twenty-one blocked), :data:`USES` 2 (one blocked).
 
+Phase C, part three: P1, a granting condition on the card's own state is an
+ordinary condition (the owner's ruling of 2026-12-04) and so is a trigger's
+own state condition (the ruling on a trigger's state condition), narrowed
+DRAW L27b to a filter on the card its printed type meets (Kellan, Planar
+Trailblazer's "If Kellan is a Scout") and MANA L27b, unchanged in what it
+holds, to one naming a quality beside a plain form (Orochi Merge-Keeper's
+"modified"; :func:`_met_or_a_quality`), narrowed DRAW L27d to a static's
+whose-turn condition (Bello, Bard of the Brambles), and deleted DEATH L27b
+and L27d, whose cards (Freewind Equenaut's "As long as this creature is
+enchanted", Mirage Phalanx's soulbond pairing, Zurzoth, Chaos Rider's "if
+it's not their turn") read the record's condition now, as do Doom Weaver's
+and Tandem Lookout's pairing and Ascendant Spirit's "If this creature is an
+Angel" in card draw. The tables now: :data:`DRAW` 23 rows (twelve blocked),
+:data:`MANA` 19 (twelve blocked), :data:`DEATH` 28 (twenty-one blocked),
+:data:`USES` 2.
+
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
-amendments "the table step, phase A", "the table step, phase C, part one"
-and "the table step, phase C, part two".
+amendments "the table step, phase A", "the table step, phase C, part one",
+"the table step, phase C, part two" and "the table step, phase C, part
+three".
 """
 
 from __future__ import annotations
@@ -618,11 +635,103 @@ def _granting_on(asks: str) -> Callable[[tm.Condition], bool]:
     return test
 
 
-#: The granting conditions that stay unread (C12's split rows): on the card's
-#: own state, on the target or the event, on whose turn it is.
+#: The granting conditions C12's split rows were cut from: on the card's own
+#: state, on the target or the event, on whose turn it is.
 _GRANTING_CARD = _granting_on("the_card")
 _GRANTING_TARGET = _granting_on("target_or_event")
 _GRANTING_TURN = _granting_on("turn_or_phase")
+
+
+def _granting_filters(d: Read) -> list[object]:
+    """The ``SourceMatchesFilter`` filters of the unit that grants the
+    ability (``Site.unit``): what a granting condition on the card's own
+    characteristics names."""
+    unit = d.site.unit
+    if unit is None:
+        return []
+    return [
+        getattr(node, "filter", None)
+        for node in iter_typed_nodes(unit.node)
+        if tag_of(node) == "SourceMatchesFilter"
+    ]
+
+
+def _met_or_a_quality(d: Read, flt: object) -> bool:
+    """Whether a filter on the card itself is met by its printed type line
+    (subtypes alone, each one the card prints: "If Kellan is a Scout" on a
+    Human Faerie Scout, met on the use the number counts) or names a quality
+    of the card ("As long as this creature is modified" — Orochi Merge-Keeper,
+    an upgrade beside its plain "{T}: Add {G}." that the number does not
+    weigh yet: the owner's ruling on a better version "instead"). A filter
+    naming only subtypes the card does not print ("If this creature is an
+    Angel" on a Snow Creature — Spirit, reached by its own earlier
+    activations) is neither."""
+    if list_field(flt, "properties"):
+        return True
+    words = list_field(flt, "type_filters")
+    subtypes = [
+        w.inner for w in words if isinstance(w, MirrorVariant) and w.key == "Subtype"
+    ]
+    return (
+        bool(subtypes)
+        and len(subtypes) == len(words)
+        and all(s in d.site.tree.card_subtypes for s in subtypes)
+    )
+
+
+def _granting_card_kept(d: Read, c: tm.Condition) -> bool:
+    """A granting condition on the card's own state (:data:`_GRANTING_CARD`)
+    that the owner's ruling of 2026-12-04 ("A granting condition on the
+    card's own state is an ordinary condition") does not make one: a filter
+    on the card met by its printed type, or naming a quality beside a plain
+    form (:func:`_met_or_a_quality`). Its pairing, an Aura on it, a type it
+    reaches by its own earlier activations are conditions, read by the
+    record."""
+    if not _GRANTING_CARD(c) or _tag(c.leaf) != "SourceMatchesFilter":
+        return False
+    found = _granting_filters(d)
+    return bool(found) and all(_met_or_a_quality(d, f) for f in found)
+
+
+def _granting_turn_kept(d: Read, c: tm.Condition) -> bool:
+    """A granting condition on whose turn it is (:data:`_GRANTING_TURN`)
+    from a static ("During your turn, each non-Equipment artifact (...) has
+    "Whenever this creature deals combat damage to a player, draw a card.""
+    — Bello, Bard of the Brambles: met whenever the granted trigger can go
+    off), not a trigger's own intervening "if" ("Whenever an opponent draws
+    their first card each turn, if it's not their turn, you create a 1/1 red
+    Devil (...)" — Zurzoth, Chaos Rider), which the owner's ruling on a
+    trigger's state condition makes a condition for good."""
+    if not _GRANTING_TURN(c):
+        return False
+    unit = d.site.unit
+    if unit is None or unit.origin != "trigger":
+        return True
+    own = getattr(unit.node, "condition", None)
+    return not (present(own) and tm.condition_leaf(own) == c.leaf)
+
+
+def _holds_kept(
+    kept: Callable[[Read, tm.Condition], bool],
+    gate: Callable[[Any], bool] | None = None,
+) -> Callable[[Read], bool]:
+    """A row's predicate: a condition of the record ``kept`` names on the
+    read, on a read ``gate`` (if given) passes."""
+
+    def applies(d: Read) -> bool:
+        return (gate is None or gate(d)) and any(
+            kept(d, c) for c in d.site.record.conditions
+        )
+
+    return applies
+
+
+def _unread_kept(
+    kept: Callable[[Read, tm.Condition], bool],
+) -> Callable[[tm.Terms, Read], tm.Terms]:
+    """A row's reading: the record without the conditions ``kept`` names on
+    the read."""
+    return lambda rec, d: _without(rec, lambda c: kept(d, c))
 
 
 def _holds(
@@ -870,26 +979,27 @@ _HORN = (
 #: state of the game). The part's review read each card behind them: the
 #: record holds every one as a plain condition, where the rulings read some as
 #: none (a condition the counted use or event always meets; the controller's
-#: own pick of the target, a free choice), one waits on the number weighing an
-#: upgrade beside its plain form (Orochi Merge-Keeper), and five are conditions
-#: a ruling does reach (Freewind Equenaut, the two soulbond cards, Ascendant
-#: Spirit, Zurzoth, Chaos Rider: the next slice moves them).
+#: own pick of the target, a free choice) and one waits on the number weighing
+#: an upgrade beside its plain form (Orochi Merge-Keeper). Phase C part three
+#: narrowed L27b and L27d to those, by the owner's ruling of 2026-12-04 ("A
+#: granting condition on the card's own state is an ordinary condition") and
+#: the ruling on a trigger's state condition: Freewind Equenaut's "As long as
+#: this creature is enchanted", soulbond's "As long as [it] is paired with
+#: another creature", Ascendant Spirit's "If this creature is an Angel" and
+#: Zurzoth, Chaos Rider's "if it's not their turn" read the record's condition.
 _GRANTING_CARD_GAP = (
     "the record holds a condition on the granting card's own state as a plain"
-    " condition, whatever it asks (the slice let through only a level, a station"
-    " tier and 'Solved', the owner's ruling of 2026-12-04): with the row"
-    " deleted, Kellan, Planar"
+    " condition, whatever it asks: with the row deleted, Kellan, Planar"
     " Trailblazer's '{1}{R}: If Kellan is a Scout, it becomes a Human Faerie"
     ' Detective and gains "Whenever Kellan deals combat damage to a player,'
     " exile the top card of your library. You may play that card this turn.\"'"
     " would read the condition value though the card's printed type, Scout,"
-    " meets it on the use the number counts; Ascendant Spirit's 'If this"
-    " creature is an Angel' waits on earlier activations, as a level does;"
-    " Orochi Merge-Keeper's 'As long as this creature is modified' and Freewind"
-    " Equenaut's 'As long as this creature is enchanted' on an Aura, Equipment"
-    " or counter put on it; a soulbond pair (Tandem Lookout) on another"
-    " creature entering (these last four are conditions the rulings reach: left"
-    " for the slice after this one, which moves them)"
+    " meets it on the use the number counts (the owner's ruling of 2026-12-04:"
+    " a condition the counted use always meets is none), and Orochi"
+    " Merge-Keeper's 'As long as this creature is modified, it has \"{T}: Add"
+    " {G}{G}.\"' would read below its plain '{T}: Add {G}.' plus what the"
+    " upgrade adds, which the number does not weigh yet (the owner's ruling on"
+    " a better version 'instead')"
 )
 _GRANTING_TARGET_GAP = (
     "the record holds a granting condition on the target or the event as a"
@@ -905,11 +1015,9 @@ _GRANTING_TARGET_GAP = (
     " counts"
 )
 _GRANTING_TURN_GAP = (
-    "the record holds a condition on whose turn it is as a plain condition"
-    " (DEATH L32c's question; an intervening 'if' on a trigger, Zurzoth, Chaos"
-    " Rider's 'if it's not their turn', is a condition by the ruling on a"
-    " trigger's state condition and is left for the slice after this one): with"
-    " the row deleted, Bello, Bard of the Brambles's 'During your turn, each"
+    "the record holds a static's condition on whose turn it is as a plain"
+    " condition (DEATH L32c's question): with the row deleted, Bello, Bard"
+    " of the Brambles's 'During your turn, each"
     " non-Equipment artifact and non-Aura enchantment you control with mana"
     ' value 4 or greater is a 4/4 Elemental creature (...) and has "Whenever'
     " this creature deals combat damage to a player, draw a card.\"' would read"
@@ -960,13 +1068,13 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L27b",
         ("conditional", "own_condition"),
-        "a granted ability under a condition on the granting card's own state"
-        " (its creature type, its pairing, an Aura or a modification on it;"
-        " not a level or a station tier) is read from its own body, that"
+        "a granted ability under a condition on the granting card's own"
+        " characteristics that its printed type line meets or that names a"
+        " quality of it (_met_or_a_quality) is read from its own body, that"
         " condition unread",
-        5,
-        _holds(_GRANTING_CARD),
-        reads=_unread(_GRANTING_CARD),
+        2,
+        _holds_kept(_granting_card_kept),
+        reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
     ),
     Departure(
@@ -983,11 +1091,11 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L27d",
         ("conditional", "own_condition"),
-        "a granted ability under a condition on whose turn it is is read from"
-        " its own body, that condition unread",
+        "a granted ability under a static's condition on whose turn it is is"
+        " read from its own body, that condition unread",
         1,
-        _holds(_GRANTING_TURN),
-        reads=_unread(_GRANTING_TURN),
+        _holds_kept(_granting_turn_kept),
+        reads=_unread_kept(_granting_turn_kept),
         blocked_by=_GRANTING_TURN_GAP,
     ),
     Departure(
@@ -1478,13 +1586,13 @@ MANA: tuple[Departure, ...] = (
     Departure(
         "L27b",
         ("conditional", "own_condition"),
-        "a granted ability under a condition on the granting card's own state"
-        " (its creature type, its pairing, an Aura or a modification on it;"
-        " not a level or a station tier) is read from its own body, that"
+        "a granted ability under a condition on the granting card's own"
+        " characteristics that its printed type line meets or that names a"
+        " quality of it (_met_or_a_quality) is read from its own body, that"
         " condition unread",
         1,
-        _holds(_GRANTING_CARD),
-        reads=_unread(_GRANTING_CARD),
+        _holds_kept(_granting_card_kept),
+        reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
     ),
     Departure(
@@ -2301,18 +2409,6 @@ DEATH: tuple[Departure, ...] = (
         " twice: settle first which one owns an activation restriction",
     ),
     Departure(
-        "L27b",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on the granting card's own state"
-        " (its creature type, its pairing, an Aura or a modification on it;"
-        " not a level or a station tier) is read from its own body, that"
-        " condition unread",
-        2,
-        _holds(_GRANTING_CARD, _reads_conditions),
-        reads=_unread(_GRANTING_CARD),
-        blocked_by=_GRANTING_CARD_GAP,
-    ),
-    Departure(
         "L27c",
         ("conditional", "own_condition"),
         "a granted ability under a condition on the target or the event (what"
@@ -2322,16 +2418,6 @@ DEATH: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L27d",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on whose turn it is is read from"
-        " its own body, that condition unread",
-        1,
-        _holds(_GRANTING_TURN, _reads_conditions),
-        reads=_unread(_GRANTING_TURN),
-        blocked_by=_GRANTING_TURN_GAP,
     ),
     Departure(
         "L4",

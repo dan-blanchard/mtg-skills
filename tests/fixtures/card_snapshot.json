@@ -109609,6 +109609,469 @@
     "type_line": "Legendary Creature — Phyrexian Vampire Noble"
    }
   },
+  "Ascendant Spirit": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "cost": {
+         "generic": 0,
+         "shards": [
+          "Snow",
+          "Snow"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{S}{S}: ~ becomes a Spirit Warrior with base power and toughness 2/3.",
+       "duration": "Permanent",
+       "effect": {
+        "duration": "Permanent",
+        "static_abilities": [
+         {
+          "active_zones": [],
+          "affected": {
+           "type": "SelfRef"
+          },
+          "affected_zone": null,
+          "characteristic_defining": false,
+          "condition": null,
+          "description": "become a Spirit Warrior with base power and toughness 2/3",
+          "effect_zone": null,
+          "mode": "Continuous",
+          "modifications": [
+           {
+            "type": "SetPower",
+            "value": 2
+           },
+           {
+            "type": "SetToughness",
+            "value": 3
+           },
+           {
+            "core_type": "Creature",
+            "type": "AddType"
+           },
+           {
+            "set": "Creature",
+            "type": "RemoveAllSubtypes"
+           },
+           {
+            "subtype": "Spirit",
+            "type": "AddSubtype"
+           },
+           {
+            "subtype": "Warrior",
+            "type": "AddSubtype"
+           }
+          ]
+         }
+        ],
+        "target": null,
+        "type": "GenericEffect"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Warrior"
+          }
+         ]
+        },
+        "type": "SourceMatchesFilter"
+       },
+       "cost": {
+        "cost": {
+         "generic": 0,
+         "shards": [
+          "Snow",
+          "Snow",
+          "Snow"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{S}{S}{S}: If ~ is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "counter_type": "flying",
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "PutCounter"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": "Permanent",
+        "effect": {
+         "duration": "Permanent",
+         "static_abilities": [
+          {
+           "active_zones": [],
+           "affected": {
+            "type": "SelfRef"
+           },
+           "affected_zone": null,
+           "characteristic_defining": false,
+           "condition": null,
+           "description": "become a Spirit Warrior Angel with base power and toughness 4/4",
+           "effect_zone": null,
+           "mode": "Continuous",
+           "modifications": [
+            {
+             "type": "SetPower",
+             "value": 4
+            },
+            {
+             "type": "SetToughness",
+             "value": 4
+            },
+            {
+             "core_type": "Creature",
+             "type": "AddType"
+            },
+            {
+             "set": "Creature",
+             "type": "RemoveAllSubtypes"
+            },
+            {
+             "subtype": "Spirit",
+             "type": "AddSubtype"
+            },
+            {
+             "subtype": "Warrior",
+             "type": "AddSubtype"
+            },
+            {
+             "subtype": "Angel",
+             "type": "AddSubtype"
+            }
+           ]
+          }
+         ],
+         "target": null,
+         "type": "GenericEffect"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      },
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Angel"
+          }
+         ]
+        },
+        "type": "SourceMatchesFilter"
+       },
+       "cost": {
+        "cost": {
+         "generic": 0,
+         "shards": [
+          "Snow",
+          "Snow",
+          "Snow",
+          "Snow"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{S}{S}{S}{S}: If ~ is an Angel, put two +1/+1 counters on it and it gains \"Whenever ~ deals combat damage to a player, draw a card.\"",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "counter_type": "P1P1",
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "PutCounter"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": "Permanent",
+        "effect": {
+         "duration": "Permanent",
+         "static_abilities": [
+          {
+           "active_zones": [],
+           "affected": {
+            "type": "SelfRef"
+           },
+           "affected_zone": null,
+           "characteristic_defining": false,
+           "condition": null,
+           "description": "gain \"Whenever ~ deals combat damage to a player, draw a card.\"",
+           "effect_zone": null,
+           "mode": "Continuous",
+           "modifications": [
+            {
+             "trigger": {
+              "batched": false,
+              "condition": null,
+              "constraint": null,
+              "damage_kind": "CombatOnly",
+              "description": "Whenever ~ deals combat damage to a player, draw a card.",
+              "destination": null,
+              "execute": {
+               "condition": null,
+               "cost": null,
+               "description": null,
+               "duration": null,
+               "effect": {
+                "count": {
+                 "type": "Fixed",
+                 "value": 1
+                },
+                "target": {
+                 "type": "Controller"
+                },
+                "type": "Draw"
+               },
+               "forward_result": false,
+               "kind": "Spell",
+               "optional": false,
+               "optional_targeting": false,
+               "sub_ability": null,
+               "target_prompt": null
+              },
+              "mode": "DamageDone",
+              "optional": false,
+              "origin": null,
+              "phase": null,
+              "secondary": false,
+              "trigger_zones": [
+               "Battlefield"
+              ],
+              "valid_card": null,
+              "valid_source": {
+               "type": "SelfRef"
+              },
+              "valid_target": {
+               "type": "Player"
+              }
+             },
+             "type": "GrantTrigger"
+            }
+           ]
+          }
+         ],
+         "target": null,
+         "type": "GenericEffect"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Spirit"
+      ],
+      "supertypes": [
+       "Snow"
+      ]
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "ea56de43-c0fd-4627-846d-41a962b95f17",
+       "f336490d-5a97-49e9-b772-3435eeede65d"
+      ]
+     },
+     "name": "Ascendant Spirit",
+     "non_ability_text": null,
+     "oracle_text": "{S}{S}: This creature becomes a Spirit Warrior with base power and toughness 2/3.\n{S}{S}{S}: If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4.\n{S}{S}{S}{S}: If this creature is an Angel, put two +1/+1 counters on it and it gains \"Whenever this creature deals combat damage to a player, draw a card.\"",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "KHM",
+      "PKHM",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-02-05",
+       "text": "Activating the second ability after Ascendant Spirit has already been legally blocked by a creature without flying or reach won't change or undo that block."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "Any effects that modify Ascendant Spirit's power or toughness without setting it to a specific value will apply after its base power and toughness are set, regardless of the order in which those effects were created. The same is true of counters that modify its power and toughness."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "Any of Ascendant Spirit's abilities may be activated repeatedly. Multiple flying counters on the same permanent provide no additional benefit; however, each time the last ability resolves while Ascendant Spirit is an Angel will give Ascendant Spirit two more +1/+1 counters and cause it to gain another instance of the triggered ability. All of those instances trigger separately."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "None of Ascendant Spirit's abilities has a duration. If one of them resolves, it will remain in effect until Ascendant Spirit leaves the battlefield or a subsequent effect changes its characteristics."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "Snow is a supertype, not a card type. It has no rules meaning or function by itself, but spells and abilities may refer to it."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "Snow isn't a type of mana. If an effect says you may spend mana as though it were any type, you can't pay for {S} using mana that wasn't produced by a snow source."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "Some cards have additional effects for each {S} spent to cast them. You can cast these spells even if you don't spend any snow mana to cast them; their additional effects simply won't do anything."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "The Kaldheim set doesn't have any cards with mana costs that include {S}, but some previous sets do. If an effect says such a spell costs {1} less to cast, that reduction doesn't apply to any {S} costs. This is also true for activated abilities that include {S} in their activation costs and effects that reduce those costs."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "The first and second abilities cause Ascendant Spirit to lose any other creature types it may have. It retains any card types or supertypes it may have."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "The first and second abilities overwrite any previous effects that set Ascendant Spirit's base power and toughness to specific values. Any effects that set Ascendant Spirit's base power and toughness that start to apply after one of these abilities will override the effect of that ability."
+      },
+      {
+       "date": "2021-02-05",
+       "text": "The {S} symbol is a generic mana symbol. It represents a cost that can be paid by one mana that was produced by a snow source. That mana can be any color or colorless."
+      }
+     ],
+     "scryfall_oracle_id": "784c039d-a9b2-4b22-a937-c8f7b475e96a",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{U}",
+    "name": "Ascendant Spirit",
+    "oracle_id": "784c039d-a9b2-4b22-a937-c8f7b475e96a",
+    "oracle_text": "{S}{S}: This creature becomes a Spirit Warrior with base power and toughness 2/3.\n{S}{S}{S}: If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4.\n{S}{S}{S}{S}: If this creature is an Angel, put two +1/+1 counters on it and it gains \"Whenever this creature deals combat damage to a player, draw a card.\"",
+    "power": "1",
+    "toughness": "1",
+    "type_line": "Snow Creature — Spirit"
+   }
+  },
   "Ascent of the Worthy": {
    "phase_records": [
     {
@@ -821411,6 +821874,379 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Creature — Human Warrior"
+   }
+  },
+  "Kellan, Planar Trailblazer": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Scout"
+          }
+         ]
+        },
+        "type": "SourceMatchesFilter"
+       },
+       "cost": {
+        "cost": {
+         "generic": 1,
+         "shards": [
+          "Red"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{1}{R}: If ~ is a Scout, it becomes a Human Faerie Detective and gains \"Whenever ~ deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"",
+       "duration": "Permanent",
+       "effect": {
+        "duration": "Permanent",
+        "static_abilities": [
+         {
+          "active_zones": [],
+          "affected": {
+           "type": "SelfRef"
+          },
+          "affected_zone": null,
+          "characteristic_defining": false,
+          "condition": null,
+          "description": "become a Human Faerie Detective and gains \"Whenever ~ deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"",
+          "effect_zone": null,
+          "mode": "Continuous",
+          "modifications": [
+           {
+            "set": "Creature",
+            "type": "RemoveAllSubtypes"
+           },
+           {
+            "subtype": "Human",
+            "type": "AddSubtype"
+           },
+           {
+            "subtype": "Faerie",
+            "type": "AddSubtype"
+           },
+           {
+            "subtype": "Detective",
+            "type": "AddSubtype"
+           },
+           {
+            "trigger": {
+             "batched": false,
+             "condition": null,
+             "constraint": null,
+             "damage_kind": "CombatOnly",
+             "description": "Whenever ~ deals combat damage to a player, exile the top card of your library. You may play that card this turn.",
+             "destination": null,
+             "execute": {
+              "condition": null,
+              "cost": null,
+              "description": null,
+              "duration": null,
+              "effect": {
+               "count": {
+                "type": "Fixed",
+                "value": 1
+               },
+               "player": {
+                "type": "Controller"
+               },
+               "position": {
+                "type": "Top"
+               },
+               "type": "ExileTop"
+              },
+              "forward_result": false,
+              "kind": "Spell",
+              "optional": false,
+              "optional_targeting": false,
+              "sub_ability": {
+               "condition": null,
+               "cost": null,
+               "description": null,
+               "duration": null,
+               "effect": {
+                "permission": {
+                 "duration": "UntilEndOfTurn",
+                 "granted_to": 0,
+                 "type": "PlayFromExile"
+                },
+                "target": {
+                 "id": 0,
+                 "type": "TrackedSet"
+                },
+                "type": "GrantCastingPermission"
+               },
+               "forward_result": false,
+               "kind": "Spell",
+               "optional": false,
+               "optional_targeting": false,
+               "sub_ability": null,
+               "sub_link": "SequentialSibling",
+               "target_prompt": null
+              },
+              "target_prompt": null
+             },
+             "mode": "DamageDone",
+             "optional": false,
+             "origin": null,
+             "phase": null,
+             "secondary": false,
+             "trigger_zones": [
+              "Battlefield"
+             ],
+             "valid_card": null,
+             "valid_source": {
+              "type": "SelfRef"
+             },
+             "valid_target": {
+              "type": "Player"
+             }
+            },
+            "type": "GrantTrigger"
+           }
+          ]
+         }
+        ],
+        "target": null,
+        "type": "GenericEffect"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": {
+        "filter": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          {
+           "Subtype": "Detective"
+          }
+         ]
+        },
+        "type": "SourceMatchesFilter"
+       },
+       "cost": {
+        "cost": {
+         "generic": 2,
+         "shards": [
+          "Red"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{2}{R}: If ~ is a Detective, it becomes a 3/2 Human Faerie Rogue and gains double strike.",
+       "duration": "Permanent",
+       "effect": {
+        "duration": "Permanent",
+        "static_abilities": [
+         {
+          "active_zones": [],
+          "affected": {
+           "type": "SelfRef"
+          },
+          "affected_zone": null,
+          "characteristic_defining": false,
+          "condition": null,
+          "description": "become a 3/2 Human Faerie Rogue and gains double strike",
+          "effect_zone": null,
+          "mode": "Continuous",
+          "modifications": [
+           {
+            "type": "SetPower",
+            "value": 3
+           },
+           {
+            "type": "SetToughness",
+            "value": 2
+           },
+           {
+            "core_type": "Creature",
+            "type": "AddType"
+           },
+           {
+            "set": "Creature",
+            "type": "RemoveAllSubtypes"
+           },
+           {
+            "subtype": "Human",
+            "type": "AddSubtype"
+           },
+           {
+            "subtype": "Faerie",
+            "type": "AddSubtype"
+           },
+           {
+            "subtype": "Rogue",
+            "type": "AddSubtype"
+           },
+           {
+            "keyword": "DoubleStrike",
+            "type": "AddKeyword"
+           }
+          ]
+         }
+        ],
+        "target": null,
+        "type": "GenericEffect"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Faerie",
+       "Scout"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0e413f37-b59a-4302-86d3-2abce81edc78",
+       "64e35fbe-55b7-40c8-b24b-2d9d933bcdaa",
+       "c7913c8f-a374-4d12-8ec9-8aee7604e135",
+       "f46a9329-7b91-441d-8653-50c1152c9120"
+      ]
+     },
+     "name": "Kellan, Planar Trailblazer",
+     "non_ability_text": null,
+     "oracle_text": "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective and gains \"Whenever Kellan deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"\n{2}{R}: If Kellan is a Detective, it becomes a 3/2 Human Faerie Rogue and gains double strike.",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "FDN",
+      "PFDN"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "Kellan's abilities overwrite its existing creature types. For example, once Kellan's first ability resolves, if he was a Scout when it resolved, Kellan will be a Human Faerie Detective. He won't have the Scout creature type."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "Neither of these abilities have durations. If one of them resolves, it will remain in effect until the game ends, Kellan leaves the battlefield, or some subsequent effect changes its characteristics, whichever comes first."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "The effects from Kellan's abilities overwrite other effects that set power and/or toughness if and only if those effects existed before the ability resolved. They will not overwrite effects that modify power or toughness without setting it (whether from a static ability, counters, or a resolved spell or ability), nor will they overwrite effects that set power and toughness which come into existence after they resolve. Effects that switch the creature's power and toughness are always applied after any other power or toughness changing effects, including these two, regardless of the order in which they are created."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "You can activate Kellan's abilities regardless of what creature types he currently has. Each ability checks Kellan's creature types when it resolves. If Kellan doesn't have the appropriate creature type at that time, the ability will do nothing."
+      }
+     ],
+     "scryfall_oracle_id": "e8fd428f-7521-4e6a-86b7-835f20ee3c5c",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{R}",
+    "name": "Kellan, Planar Trailblazer",
+    "oracle_id": "e8fd428f-7521-4e6a-86b7-835f20ee3c5c",
+    "oracle_text": "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective and gains \"Whenever Kellan deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"\n{2}{R}: If Kellan is a Detective, it becomes a 3/2 Human Faerie Rogue and gains double strike.",
+    "power": "2",
+    "toughness": "1",
+    "type_line": "Legendary Creature — Human Faerie Scout"
    }
   },
   "Kellan, the Kid": {

@@ -874,3 +874,108 @@ def test_c12_a_granting_state_is_the_granted_removals_condition(
 ):
     value = impact(test_card(name), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Part three, P1: a granting condition on the card's own state (DRAW L27b and L27d
+# narrowed, DEATH L27b and L27d deleted) ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # The owner's ruling of 2026-12-04, "A granting condition on the card's
+        # own state is an ordinary condition". A granted ability counts once, on
+        # arrival (the arrival row summed: data/arrival.json, Board.reaches), one
+        # card, delivered at 0.95, now at the condition value 0.70.
+        # Tandem Lookout ({2}{U}): "As long as Tandem Lookout is paired with
+        # another creature, each of those creatures has "Whenever this creature
+        # deals damage to an opponent, draw a card."" ("creature|3": 0.8372 /
+        # 0.8760 / 0.9013). Was 0.7954 / 0.8322 / 0.8562.
+        # commander: 0.9013 x 0.95 x 0.70 = 0.5993
+        ("Tandem Lookout", LIMITED, 0.5568),
+        ("Tandem Lookout", BRAWL, 0.5825),
+        ("Tandem Lookout", COMMANDER, 0.5993),
+        # Doom Weaver ({4}{B}{B}): "As long as Doom Weaver is paired with another
+        # creature, each of those creatures has "When this creature dies, draw
+        # cards equal to its power."" ("creature|6": 0.5937 / 0.7358 / 0.8264;
+        # the counted amount read as one card, the number's stated reading). Was
+        # 0.5640 / 0.6990 / 0.7851.
+        # commander: 0.8264 x 0.95 x 0.70 = 0.5496
+        ("Doom Weaver", LIMITED, 0.3948),
+        ("Doom Weaver", BRAWL, 0.4893),
+        ("Doom Weaver", COMMANDER, 0.5496),
+        # Ascendant Spirit ({U}, a Snow Creature — Spirit): "{S}{S}{S}{S}: If
+        # this creature is an Angel, put two +1/+1 counters on it and it gains
+        # "Whenever this creature deals combat damage to a player, draw a
+        # card."" — an Angel only by its own earlier "{S}{S}{S}: If this creature
+        # is a Warrior, ... it becomes a Spirit Warrior Angel" ("creature|1":
+        # 0.9017 / 0.9287 / 0.9384). Was 0.8566 / 0.8823 / 0.8914.
+        # commander: 0.9384 x 0.95 x 0.70 = 0.6240
+        ("Ascendant Spirit", LIMITED, 0.5996),
+        ("Ascendant Spirit", BRAWL, 0.6176),
+        ("Ascendant Spirit", COMMANDER, 0.6240),
+    ],
+    ids=_id,
+)
+def test_p1_a_state_of_the_granting_card_draws_at_the_condition_value(
+    name, board, hand
+):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # The granted ability counted once as before, now at the condition value:
+        # main's value (the number's own figure, an intermediate) times 0.70.
+        # Freewind Equenaut: "As long as this creature is enchanted, it has "{T}:
+        # This creature deals 2 damage to target attacking or blocking
+        # creature."" Was theirs 0.4158 / 0.4398 / 0.6904, yours 0.5355 / 0.5911
+        # / 0.5721.
+        # commander: 0.70 x 0.6904 = 0.4833
+        ("Freewind Equenaut", LIMITED, "theirs", 0.2910),
+        ("Freewind Equenaut", BRAWL, "theirs", 0.3079),
+        ("Freewind Equenaut", COMMANDER, "theirs", 0.4833),
+        ("Freewind Equenaut", COMMANDER, "yours", 0.4005),
+        # Zurzoth, Chaos Rider: "Whenever an opponent draws their first card each
+        # turn, if it's not their turn, you create a 1/1 red Devil creature token
+        # with "When this token dies, it deals 1 damage to any target."" (the
+        # ruling on a trigger's state condition: a condition for good). Was theirs
+        # 0.2741 / 0.2543 / 0.5310, yours 0.4218 / 0.5168 / 0.4365; it leaves
+        # Commander's removal row.
+        # commander: 0.70 x 0.5310 = 0.3717
+        ("Zurzoth, Chaos Rider", LIMITED, "theirs", 0.1919),
+        ("Zurzoth, Chaos Rider", BRAWL, "theirs", 0.1780),
+        ("Zurzoth, Chaos Rider", COMMANDER, "theirs", 0.3717),
+        ("Zurzoth, Chaos Rider", COMMANDER, "yours", 0.3055),
+    ],
+    ids=_id,
+)
+def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
+    name, board, side, hand
+):
+    value = impact(test_card(name), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Kept behind DRAW L27b: "{1}{R}: If Kellan is a Scout, it becomes a Human
+        # Faerie Detective and gains "Whenever Kellan deals combat damage to a
+        # player, exile the top card of your library. You may play that card
+        # this turn."" on a Legendary Creature — Human Faerie Scout: its printed
+        # type meets the condition on the use counted, no condition (the
+        # number's own figure, main's, unchanged).
+        ("Kellan, Planar Trailblazer", COMMANDER, 0.4457),
+        # Kept behind DRAW L27d: "During your turn, each non-Equipment artifact
+        # and non-Aura enchantment you control with mana value 4 or greater is a
+        # 4/4 Elemental creature (...) and has "Whenever this creature deals
+        # combat damage to a player, draw a card."" (Bello, Bard of the
+        # Brambles), met whenever the granted trigger can go off.
+        ("Bello, Bard of the Brambles", COMMANDER, 0.8562),
+    ],
+    ids=_id,
+)
+def test_p1_a_condition_the_counted_use_meets_stays_unread(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)

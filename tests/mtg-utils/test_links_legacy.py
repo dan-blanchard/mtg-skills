@@ -137,11 +137,19 @@ def test_an_empty_table_reads_the_record_alone():
         # life. If you do, draw a card.": the Ring-bearer chosen is a condition,
         # not the controller's own
         ("L12b", "Call of the Ring", "Draw", "own_condition", False, True),
-        # "As long as Tandem Lookout is paired with another creature, each of
-        # those creatures has 'Whenever this creature deals damage to an
-        # opponent, draw a card.'": the granted trigger read apart from a
-        # condition on the granting card's own state (blocked)
-        ("L27b", "Tandem Lookout", "Draw", "conditional", False, True),
+        # "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective
+        # and gains "Whenever Kellan deals combat damage to a player, exile the
+        # top card of your library. You may play that card this turn."" on a
+        # Human Faerie Scout: the granted trigger read apart from a condition
+        # its printed type meets (blocked)
+        (
+            "L27b",
+            "Kellan, Planar Trailblazer",
+            "GrantCastingPermission",
+            "conditional",
+            False,
+            True,
+        ),
         # "Backup 1" (CR 702.165a: "If that's another creature, it also gains
         # the non-backup abilities of this creature printed below this one until
         # end of turn"): the backup copy read apart from what its target is
@@ -757,7 +765,7 @@ def test_the_removal_rows_a_gap_blocks():
     for both forms; L12c: another player's label filed as the controller's
     mode; L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
-    supply), a granting condition no ruling reads yet (L27b, L27c, L27d), or
+    supply), a granting condition on the target or the event (L27c), or
     a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
@@ -780,9 +788,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L17",
         "L17b",
         "L17c",
-        "L27b",
         "L27c",
-        "L27d",
         "L28",
         "L28b",
         "L32b",
@@ -889,17 +895,9 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "{R}: This creature deals 1 damage to target creature defending player
         # controls. Activate only if this creature is attacking."
         ("L3", "Ancient Hellkite", "DealDamage", "conditional", False, True),
-        # "As long as this creature is enchanted, it has "{T}: This creature
-        # deals 2 damage to target attacking or blocking creature."" (blocked: a
-        # condition on the granting card's own state)
-        ("L27b", "Freewind Equenaut", "DealDamage", "conditional", False, True),
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
-        # "Whenever an opponent draws their first card each turn, if it's not
-        # their turn, you create a 1/1 red Devil creature token with "When this
-        # token dies, it deals 1 damage to any target."" (blocked: whose turn)
-        ("L27d", "Zurzoth, Chaos Rider", "DealDamage", "conditional", False, True),
         # "Return target creature card from your graveyard to the battlefield.
         # When you do, it fights up to one target creature you don't control."
         ("L4", "Back for More", "Fight", "conditional", False, True),
@@ -1592,6 +1590,24 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # "Threshold — (...) has "When this creature becomes the target of a
         # spell or ability, sacrifice it.""
         ("DEATH", "L27", "Boneshard Slasher", "Sacrifice", {}, "conditional", True),
+        # Phase C part three, P1: a granting condition on the card's own state
+        # is an ordinary condition (the owner's ruling of 2026-12-04). "As long
+        # as this creature is enchanted, it has "{T}: This creature deals 2
+        # damage to target attacking or blocking creature.""
+        ("DEATH", "L27b", "Freewind Equenaut", "DealDamage", {}, "conditional", True),
+        # The ruling on a trigger's state condition: "Whenever an opponent draws
+        # their first card each turn, if it's not their turn, you create a 1/1
+        # red Devil creature token with "When this token dies, it deals 1 damage
+        # to any target.""
+        (
+            "DEATH",
+            "L27d",
+            "Zurzoth, Chaos Rider",
+            "DealDamage",
+            {"route": "damage"},
+            "conditional",
+            True,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
