@@ -261,9 +261,12 @@ def test_a_treasure_for_an_opponent_is_not_in_the_label():
 
 def test_a_gift_of_a_treasure_goes_to_an_opponent():
     """CR 702.174h: "The chosen player creates a Treasure token"; the chosen
-    player is an opponent (702.174a)."""
+    player is an opponent (702.174a), whom the controller may choose "As an
+    additional cost to cast this spell": the controller's own option, no
+    condition (record fixes, part one, fix 2)."""
     link = _one("Blooming Blast")
-    assert (link.whose, link.conditional, link.verb) == ("theirs", True, "GiftDelivery")
+    assert (link.whose, link.verb) == ("theirs", "GiftDelivery")
+    assert (link.conditional, link.optional) == (False, True)
     assert not ramp_links(test_card("Blooming Blast"))
 
 
