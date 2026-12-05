@@ -422,20 +422,20 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Eight mana rows cannot be deleted without a wrong answer by the
+    """Seven mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h, L10), a fact kept outside the record that reads the same text
+    L7h), a fact kept outside the record that reads the same text
     (L7c's ``delay``), or a granting condition a ruling reads as none or the
     number cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its
     cards. (L5, a coin flip read as a condition, went with either/or
-    outcomes' S7: the mana number weighs a flip at its half.)"""
+    outcomes' S7: the mana number weighs a flip at its half; L10 went by the
+    owner's ruling G69 in record fixes, part two, fix round 1.)"""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L7",
         "L7f",
         "L7b",
         "L7h",
         "L7c",
-        "L10",
         "L27b",
         "L27c",
     }
@@ -514,9 +514,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
             False,
             True,
         ),
-        # "Put a land card from among them onto the battlefield": the
-        # record's "up to"
-        ("L10", "Cavalier of Thorns", "Dig", "optional", False, True),
         # "When this Spacecraft enters, you may sacrifice a land or Lander. If
         # you do, search …": the trigger's "you may" read on the search too
         # (Springbloom Druid's "sacrifice a land" until costs part two priced
@@ -594,24 +591,23 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_mana_rows_each_row_is_deleted_with():
-    """Two mana rows must be deleted with others: each undoes a row it
-    names on some card, or (L7h) another row's fact reads the one it
-    turns (L56 went with L27 in the table step's C12)."""
+    """One mana row must be deleted with another: another row's fact reads
+    the one it turns (L7h; L56 went with L27 in the table step's C12, and
+    L45's L10 with record fixes, part two, fix round 1)."""
     assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
-        "L45": ("L10",),
         "L7h": ("L7b",),
     }
-    assert legacy.deleted_with("L45", legacy.MANA) == {"L45", "L10"}
-    assert legacy.deleted_with("L10", legacy.MANA) == {"L10"}
+    assert legacy.deleted_with("L45", legacy.MANA) == {"L45"}
+    # "Whenever this creature deals combat damage to a player, you may mill
+    # that many cards. Put any number of land cards from among them onto the
+    # battlefield tapped.": with L10 gone, L45 deleted alone gives no fact
+    # neither reading holds
+    assert _mana_neither("Rampant Frogantua", frozenset({"L45"})) == []
 
 
 @pytest.mark.parametrize(
     ("flag", "name", "verb", "fact"),
     [
-        # "Whenever this creature deals combat damage to a player, you may
-        # mill that many cards. Put any number of land cards from among them
-        # onto the battlefield tapped.": L45 puts back the option L10 drops
-        ("L45", "Rampant Frogantua", "ChangeZone", "optional"),
         # "For each opponent who does, you create a Treasure token.": with L7h
         # alone deleted, L7b's condition on a link no other player decides
         # takes the count-once word "a condition"
@@ -1915,6 +1911,9 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # if Skyblade's Boon is on the battlefield or in your graveyard.": the
         # zones the ability states it works from (CR 113.6b), no condition
         ("DEATH", "L3b", "Skyblade's Boon", "Bounce", {}, "conditional", False),
+        # Fix round 1 (the owner's ruling G69): "You may put a land card from
+        # among them onto the battlefield tapped.": the controller's own option
+        ("MANA", "L10", "Elvish Rejuvenator", "Dig", {}, "optional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

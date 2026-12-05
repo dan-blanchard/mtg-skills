@@ -459,9 +459,15 @@ Its fix round 1: DEATH L17b is back, narrowed and blocked, to hold Pillar
 Tombs of Aku at main's reading (a punisher sacrifice on a trigger at a step
 of every player's turn whose decline removes the card itself,
 ``reads.declining_removes_its_card``) until the removal number reads the
-card's own exit on another player's decline (the owner's ruling G67).
+card's own exit on another player's decline (the owner's ruling G67); MANA
+L10 is deleted (the owner's ruling G69): the record's ``optional`` from
+phase's ``up_to`` is right by the text on 17 of its 19 cards and wrong on
+Cavalier of Thorns and Hit It! (no "may" in their text) until a
+``misparsed_shapes`` row tells the two forms apart; no number reads it
+there (``mana_impact.chooses``' floor is nothing for a land put onto the
+battlefield), and L45 is deleted alone.
 The tables as the code has them now: :data:`DRAW` 14 rows (eight blocked),
-:data:`MANA` 10 (eight blocked), :data:`DEATH` 21 (seventeen blocked),
+:data:`MANA` 9 (seven blocked), :data:`DEATH` 21 (seventeen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -1655,27 +1661,6 @@ MANA: tuple[Departure, ...] = (
         blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
-        "L10",
-        ("optional",),
-        "an 'up to' of the controller's (phase's effect-level up_to) is no"
-        " option of the link's: mana's optional reads the trigger's 'may' and"
-        " an option on its clause chain",
-        19,
-        lambda d: any(_your_up_to(x) for x in d.site.record.decides),
-        reads=_dropping(_your_up_to),
-        blocked_by="the record writes phase's effect-level up_to as an option"
-        " of the controller's where the text has no 'may' or 'up to': Cavalier"
-        " of Thorns's 'Put a land card from among them onto the battlefield and"
-        " the rest into your graveyard' and Hit It!'s 'Put a land card from"
-        " among them onto the battlefield tapped and the rest into your"
-        " graveyard' would be optional",
-        # on eight of its 19 cards the text says "You may put" for the land
-        # (Bounty of Skemfar, Eivor, Wolf-Kissed, Elvish Rejuvenator,
-        # Freestrider Lookout, Ignis Scientia, Kaslem's Stonetree, Shigeki,
-        # Jukai Visionary, Silverback Elder): there the record's optional
-        # (True) is the right one by the text, the mana reading's False not
-    ),
-    Departure(
         "L45",
         ("optional",),
         "a trigger's own 'you may', offered to its controller, is read on every"
@@ -1688,11 +1673,9 @@ MANA: tuple[Departure, ...] = (
         16,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
-        # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10
-        # drops the record's "up to" on the put, L45 adds the trigger's "you
-        # may"; L45 deleted alone, the put is not optional where both
-        # readings say optional
-        delete_with=("L10",),
+        # it undid L10 on Rampant Frogantua and The Gitrog, Ravenous Ride
+        # (L10 dropped the record's "up to" on the put, L45 adds the trigger's
+        # "you may") until record fixes, part two, fix round 1 deleted L10
     ),
     Departure(
         "L7",

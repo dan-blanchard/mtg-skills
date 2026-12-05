@@ -42,6 +42,11 @@ blocked: a punisher sacrifice on a trigger at a step of every player's turn whos
 removes the card itself keeps main's reading (Pillar Tombs of Aku) until the removal
 number reads the card's own exit on another player's decline (the owner's ruling G67).
 
+Fix round 1 also deleted MANA L10 (the owner's ruling G69): the record's option from
+phase's effect-level ``up_to`` is right by the text on 17 of the row's 19 cards and
+KNOWN WRONG on two whose text has no "may" (Cavalier of Thorns, Hit It!), until a
+``misparsed_shapes`` row tells the two forms apart; no number moves.
+
 Fix 7: an "or" of the zones an ability states it works from is the zone fact it
 carries (``reads.is_zone_fact``, CR 113.6b), no condition, as one such zone is. DEATH
 L3b went; an eminence trigger's "if ~ is in the command zone or on the battlefield"
@@ -58,6 +63,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.crosswalk import reads
 from mtg_utils._card_ir.trees import trees_for
@@ -405,3 +411,19 @@ def test_fix_6_an_it_no_target_names_stays_yours():
     ]
     assert links
     assert all(k.certain for k in links)
+
+
+@pytest.mark.parametrize("name", ["Cavalier of Thorns", "Hit It!"])
+def test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held(name):
+    """KNOWN WRONG, pinned (the owner's ruling G69; the backlog): "Put a land card
+    from among them onto the battlefield" (Cavalier of Thorns; Hit It! "... tapped",
+    whose ruling: "If there is at least one land card among the top five cards of
+    your library, you must put one onto the battlefield.") has no "may", but phase
+    types it as it types "You may put a land card from among them" (a ``Dig`` with
+    ``up_to``), so with MANA L10 deleted the record's ``optional`` is True on its mana
+    link. No number reads it: ``mana_impact.chooses`` floors a use at what declining
+    it leaves, nothing for a land put onto the battlefield. When a
+    ``misparsed_shapes`` row tells the two forms apart, this test fails: flip it."""
+    puts = [k for k in card_mana_links(test_card(name)) if k.verb == "Dig"]
+    assert puts
+    assert all(k.optional is True for k in puts)
