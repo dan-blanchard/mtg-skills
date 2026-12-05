@@ -765,7 +765,10 @@ phase-rs issue.
   10.1991 (`hand-values.txt`); limited and Brawl (one opponent) are right. Tempting Contract:
   "At the beginning of your upkeep, each opponent may create a Treasure token. For each
   opponent who does, you create a Treasure token." It reads 1.1012 / 1.4633 / 1.8014 today,
-  older than this slice, with the same undercount on Commander.
+  older than this slice, with the same undercount on Commander. The card-draw number has the
+  same gap: Struggle for Project Purity's "each opponent draws a card. You draw a card for each
+  card drawn this way." reads one card a use on Commander where the text gives three (the
+  review of the table step's phase C, part one, below, (d)).
   (b) A land search by the controller of an object the ability names gets no link unless the
   same unit also holds a search of your own library (Demolition Field).
   `mana._search_link` takes only searches of your own library (`reads.unit_land_search`), and
@@ -802,6 +805,46 @@ phase-rs issue.
   both of Rootweaver Druid's puts carry `enters_under: You`, "the rest onto the battlefield
   tapped under their control" included. Nothing corrects that misparse, so it has no ledger
   row and no canary.
+- **What the review of the table step's phase C, part one left** (2026-12-04,
+  `~/mtg/tuner-work/cause-graph/drafts/review-table-c1.md`; its fix round 1, ADR-0070's
+  amendment "the table step, phase C, part one", section "Fix round 1"; values from the fix
+  round's dump, `impact/table-c1-fix1/ecdc35d0/pool.json`, `fix4-values.txt`; card text from
+  `kit/card.sh`).
+  (a) `impact.per_use` returns 1.0 for a link on the card itself (`whose == "self"`) before any
+  size check or the condition value, so a static shrink of the card's own body reads as its
+  certain death. The five Djinns ("This creature gets -2/-2 as long as black is the most common
+  color among all permanents or is tied for most common." — Goham Djinn, a 5/5; Halam 6/5, Ruham
+  5/5, Sulam 6/6, Zanam 5/6) can never die to it, yet read 0.594 / 0.736 / 0.826 creatures of
+  yours a game (limited / Brawl / Commander); Homarid ("As long as there is exactly one tide
+  counter on this creature, it gets -1/-1.", a 2/2) reads 0.837 / 0.876 / 0.901. The condition
+  C7 gave the Djinns is read by nothing for this reason. 15 static self-shrink links on the bulk
+  (`impact/review-table-c1/self-shrink.txt`), six with a fixed amount below the card's
+  toughness. Older than the table step; its own slice: the size check and the condition before
+  the certain death.
+  (b) Devouring Sugarmaw ("At the beginning of your upkeep, you may sacrifice an artifact,
+  enchantment, or token. If you don't, tap this creature."; a nontoken Creature — Horror) holds
+  DEATH L17c. Deleted, the row would read a creature of yours sacrificed at every upkeep (your
+  side 0.425 to 1.695 on Commander). The text supports at most the upkeep uses times the chance
+  another creature of yours is a token, an artifact or an enchantment: the review's estimate
+  from the token share alone (0.29 of creatures on Commander, one there 0.41 of the time pooled)
+  is about 0.69, more with artifact and enchantment creatures, less where the controller
+  sacrifices a Food or Treasure instead. Two gaps hold the row: the link carries no narrowing for
+  "an artifact, enchantment, or token" (`narrowed` empty), and the number counts the card itself
+  among the creatures a use can take. Yawgmoth Demon ("you may sacrifice an artifact"), the
+  row's other card, is the opposite reading: its link names no creature, though an artifact
+  creature can be sacrificed.
+  (c) Vibrating Sphere ("During your turn, creatures you control get +2/+0. During turns other
+  than yours, creatures you control get -0/-2."), DEATH L32c: as no condition (the row) your side
+  1.507 / 2.113 / 2.205; as a condition (the row deleted, the count-once ceiling holding it to
+  one use) 0.547 / 0.684 / 0.654. No ruling settles a static's whose-turn duration: the ruling on
+  activation restrictions ("one on timing is none") rests on the controller choosing when
+  (Desert's "Activate only during the end of combat step"), which is not this; "one value for
+  every condition" names a state of the game. One card, left as built for the owner.
+  (d) Struggle for Project Purity's "• Brotherhood — At the beginning of your upkeep, each
+  opponent draws a card. You draw a card for each card drawn this way." counts one card a use
+  on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
+  per-opponent gap the mana number has (above, "What the review of the mana links' read of who
+  receives left", (a), where the card is added), in the card-draw number.
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now

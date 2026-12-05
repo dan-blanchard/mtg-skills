@@ -402,3 +402,27 @@ C9's named as the number's own, Commander's re-derived) are corrected. The C9 te
 Queen Avatar (a Vanguard, legal nowhere) for Rite of Replication, a legal card of the row, its
 kicked copy's legend link conditional beside the plain one's (the snapshot keeps Sliver Queen
 Avatar's record until the next `build-card-snapshot` run).
+
+**Fix 4: the backlog.** The entry "What the review of the table step's phase C, part one left"
+holds, each with the card's text: `impact.per_use`'s certain death for a link on the card
+itself, before any size check or the condition value (the five Djinns 0.826 and Homarid 0.901
+creatures of yours a game on Commander; older than the table step, its own slice); Devouring
+Sugarmaw's text-supported value and the two gaps that hold DEATH L17c (no narrowing for "an
+artifact, enchantment, or token"; the count takes in the card itself); Vibrating Sphere's
+whose-turn duration, which no ruling settles (DEATH L32c, one card, left as built); and Struggle
+for Project Purity's one card a use where three opponents give three, added to the
+per-opponent gap already on the backlog.
+
+**The round's proof against main** (`verdict-ecdc35d0-vs-main.txt`, the full dump of the
+round's source, need pages included, against main's `a97cb0dc`): the part's movers less
+Precipitous Drop (23 cards), with Outpost Siege, Palace Siege, Mirrodin Besieged, Monastery
+Siege and Phenomenon Investigators at their fix 2 values; the removal row on Outpost Siege
+alone; no lane; the link facts on 32 cards, no loose link; every table row's recount equal to
+its stated cards (DRAW 22 rows, MANA 20, DEATH 27 with eighteen blocked, USES 2). The need pages
+(`needtop-commander.txt`, `needtop-brawl.txt`): 279 Commander pages change in order and 283 in
+values, none in its top 10; 23 change in their top 25, each by Phenomenon Investigators
+entering at 19 on "the commander leaving the battlefield" (21 pages, from 891) or at 25 on
+"creatures that leaves" (2 pages, from about 2,000), at 2.578, the value of Thassa,
+Deep-Dwelling and Silverquill, the Disputant beside it: its Doubt can return the commander, a
+nonland permanent you own, at each end step, which is what those pages ask. On the Historic
+Brawl board 168 pages change in order and 171 in values, none in its top 10 or top 25.
