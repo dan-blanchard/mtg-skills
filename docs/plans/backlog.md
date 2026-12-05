@@ -819,9 +819,17 @@ phase-rs issue.
   Boggart Auntie; Ravos, Soultender; Krile Baldesion; Necromantic Thirst; Emeria Shepherd;
   Treasury Thrull; Sword of Light and Shadow) and a repeating SEARCH for a card type a
   library supply (Ratcatcher, Tempest Hawk, Remembrance): a trigger with no legal target is
-  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: CLOSED for a plain
-  creature by costs part one, item 4 (Tip the Scales's and Minsc & Boo, Timeless Heroes's -2
-  creature carried on the link); left: Yannik, Scavenging Sentinel's exile until it leaves and
+  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: CLOSED for a spell's
+  and a trigger's plain creature by costs part one, item 4 (Tip the Scales's creature carried
+  on the link); OPEN for an activated or loyalty ability, whose removal and card-draw links
+  take `sacrifices` from the activation cost alone (`deaths`'s unit loop, card draw's
+  `unit_use_facts`), though the record holds the resolving creature: Minsc & Boo, Timeless
+  Heroes's -2, Grist, the Hunger Tide's -2, Garruk Relentless's, Heart-Shaped Herb's read 0
+  (no number moves: each is used once a game; but DRAW / DEATH L63's predicate takes
+  `sacrifices` to cap a plain creature, so a repeating "{T}: Sacrifice a creature. If you do"
+  would read no condition and no cap): add the resolving count to the cost's (the next costs
+  slice, with an optional give-up of the card itself and one-shot optional costs in a
+  measured supply other than a creature); also left: Yannik, Scavenging Sentinel's exile until it leaves and
   Cemetery Desecrator's graveyard card (no payment typed, no ruling prices them), and "any
   number" read as mandatory (Yotia Declares War, Nihiloor, Teferi Akosa of Zhalfir's -3, Nyssa
   of Traken, Jalira's Show): no one read of the record decides it (phase writes the "any

@@ -207,8 +207,8 @@ first)." The measurement found every card of each error among the mandatory wait
   do, surveil 2."), Rhystic Lightning and Tibalt, Wicked Tormentor's first +1; the
   controller's own payment on recover's "exile it unless you pay" (Controvert, Grim Harvest,
   Icefall, Krovikan Rot, Resize, Sun's Bounty) and Great Desert Hellion's "sacrifice Great
-  Desert Hellion unless you discard a card. If you discard a card this way" (their
-  `own_condition` turns True; no number moves, a payment of mana or of a card being a
+  Desert Hellion unless you discard a card. If you discard a card this way" (the six recover
+  cards' `own_condition` turns True; Great Desert Hellion's was True on main already; no number moves, a payment of mana or of a card being a
   condition the board does not price in an option, left below);
 - an instruction phase could not parse (`Unimplemented`): the wait is `unknown`, no
   mandatory instruction (Tainted Specter, Bewitching Leechcraft, Channel, Chiss-Goria,
@@ -265,8 +265,8 @@ the link (the counters it enters with, as `counter_uses` reads an activation cos
   wipe row on the limited, Brawl and Commander boards ("it deals 2 damage to each creature
   and each player", now no condition).
 - link facts only: Grave Peril and Yuna's Decision (`conditional` False; the number takes
-  another link of the card), Victimize and Yuna's Decision (`sacrifices` 1), the recover and
-  Great Desert Hellion `own_condition`s above. Lanes: 0 changed; the table scan holds.
+  another link of the card), Victimize and Yuna's Decision (`sacrifices` 1), the recover
+  cards' `own_condition`s above. Lanes: 0 changed; the table scan holds.
 
 The plan's Q3 reading (no condition for every mandatory "if you do") moved 52 cards; the
 ruling (a cost priced by its supply) moves these seven, keeps the condition on the
@@ -281,8 +281,11 @@ up before a "when you do" too (no condition already, by G47 and
 `terms.reflexive_on_mandatory`): Tip the Scales ("Sacrifice a creature. When you do, all
 creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness.") and
 Minsc & Boo, Timeless Heroes's "[−2]: Sacrifice a creature. When you do, Minsc & Boo deals X
-damage to any target" carry the creature (`sacrifices` 1); a one-shot is not capped and the
-minus counts once a game, so no number moves. DEATH L4x read an optional action that gives up
+damage to any target": the spell's links carry the creature (`sacrifices` 1), a one-shot not
+capped, so no number moves. The loyalty ability's links do NOT carry it yet, though the record
+holds it (the review, below): the links of an activated or loyalty ability take their
+`sacrifices` from the activation cost alone; the minus counts once a game, so no number moves
+by that either. DEATH L4x read an optional action that gives up
 something the board does not price as holding whenever the ability resolves; by the ruling on
 costs it reads the one condition value, and the row is deleted. Its two cards move down by
 0.70 (limited / Brawl / Commander, theirs): Ambergris, Agent of Tyranny ("you may discard
@@ -377,3 +380,33 @@ Commander pages and 168 of 344 Historic Brawl pages change in order or value pas
 commander's toughness change makes": The First Eruption moves within it;
 `costs-1/topn-commander.txt`, `topn-brawl.txt`). CI's checks pass the way CI sees the machine
 (`costs-1/ci-9101051c.txt`); the standing checks pass (`costs-1/standing-checks-9101051c.txt`).
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-costs-part1.md`: merge after text fixes; no number
+is wrong. Numbers move on 28 cards, exactly the ones named above (item 2: 19 entries on 17
+cards; item 3: 7; item 4: 2), each by 1/0.70 or 0.70 but Grist, the Hunger Tide's and Kardur's
+Vicious Return's own side, Thomil, the Destroyer on Commander and The First Eruption's chapter
+III, each explained by its text. The reviewer's hand values from the boards' inputs equal the
+code's: Thomil, the Destroyer 3 mana x 0.5 x arrivals x the planeswalker's turns out = 1.5086
+on limited, 1.9107 on Brawl, 3 x 0.5 x 1.1 x 2.6684 = 4.4029 on Commander (the supply caps it:
+0.55 uses a turn against the one a turn a loyalty ability allows); Mystery Key 3 x 0.95 x
+0.8773 = 2.5003 on Commander. Two "yours" cells move by one unit in the last place (Ruthless
+Lawbringer and Skyfisher Spider on limited, +2.2e-16): with the condition gone, the destruction
+aimed at your own creature exactly ties the sacrifice, and the two products are computed in
+different orders; no other path.
+
+- **The creature given up as an ability resolves is not on an activated or loyalty
+  ability's removal and card-draw links.** The record holds it (`terms.creatures_given` is 1
+  at both instructions of Minsc & Boo, Timeless Heroes's -2), but `deaths`'s unit loop
+  writes the activation cost's count over it for an activated unit, and card draw's
+  `unit_use_facts` reads the activation cost's for every activated unit, loyalty included:
+  Grist, the Hunger Tide's -2, Garruk Relentless's, Heart-Shaped Herb's and Minsc & Boo's
+  links read `sacrifices` 0 (Thomil, the Destroyer's mana link, spells and triggers carry
+  it). Every such ability of today's bulk is used once a game, so no number moves; but row
+  L63's predicate leaves plain creatures out because it takes `sacrifices` to cap them, so a
+  repeating "{T}: Sacrifice a creature. If you do, ..." would read no condition and no cap.
+  The fix adds the resolving count to the cost's on those links: the next costs slice.
+- **Plainly covered by the rulings and not built here** (for that slice too): an optional
+  give-up of the card itself, and a one-shot optional cost paid in a measured supply other
+  than a creature.

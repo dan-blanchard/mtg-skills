@@ -374,7 +374,9 @@ DRAW L63 and DEATH L63, blocked: such a cost on a repeating ability no link
 fact caps by its supply (Dawn of a New Age's hope counters, Clockwork Hydra's
 +1/+1 counters) keeps its condition; item 4, a plain creature a mandatory
 instruction gives up before a "when you do" is carried on the link too (Tip
-the Scales, Minsc & Boo, Timeless Heroes's -2), and DEATH L4x went: the
+the Scales; not yet on the links of an activated or loyalty ability, whose
+``sacrifices`` is the activation cost's alone: Minsc & Boo, Timeless Heroes's
+-2), and DEATH L4x went: the
 optional action it read as holding is a cost the board does not price, the
 one condition value (Ambergris, Agent of Tyranny's whole hand, Gilded
 Ambusher's nonland permanent).
