@@ -1415,16 +1415,14 @@ class TreeTerms(Mapping[TermsKey, Terms]):
         return key
 
     @functools.cached_property
-    def asked_keys(self) -> frozenset[TermsKey]:
-        """The instructions an "if you do" / "when you do" of the tree asks
-        whether they happened (an :class:`After` on them)."""
-        return frozenset(
-            rec.after.on
-            for rec in self._records.values()
-            if rec.after is not None
-            and rec.after.on is not None
-            and rec.after.relation in ("did", "when_did")
-        )
+    def asked_by(self) -> Mapping[TermsKey, tuple[After, ...]]:
+        """Each instruction an "if you do" / "if you don't" / "when you do" of
+        the tree asks about, with the waits (:class:`After`) on it."""
+        out: dict[TermsKey, list[After]] = {}
+        for rec in self._records.values():
+            if rec.after is not None and rec.after.on is not None:
+                out.setdefault(rec.after.on, []).append(rec.after)
+        return {key: tuple(waits) for key, waits in out.items()}
 
 
 def terms(tree: ConceptTree) -> TreeTerms:
@@ -3757,10 +3755,7 @@ def _given_itself(s: Site) -> bool:
         and p.when == "resolution"
         and p.what == "plain_creature"
         and s.key in s.record.gives_up
-        and any(
-            rec.after is not None and rec.after.on == s.key and _priced_wait(rec.after)
-            for rec in s.terms.values()
-        )
+        and any(map(_priced_wait, s.terms.asked_by.get(s.key, ())))
     )
 
 
@@ -3868,11 +3863,7 @@ def may_decline(s: Site, *, share: Share | None = None) -> bool:
     if any(map(your_option, s.record.decides)):
         return True
     a = s.record.after
-    asked = (
-        rec.after
-        for rec in s.terms.values()
-        if rec.after is not None and rec.after.on == s.key
-    )
+    asked = s.terms.asked_by.get(s.key, ())
     return creatures_given(s) > 0 and (
         (a is not None and _your_cost(a)) or any(map(_your_cost, asked))
     )
