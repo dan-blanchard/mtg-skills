@@ -227,6 +227,21 @@ def forced_arm(branch: Branch, opponents: int | None) -> str | None:
     return None
 
 
+def never(branch: Branch, opponents: int | None) -> bool:
+    """Whether the outcome ``branch`` names is read as never coming on a board
+    of ``opponents`` opponents: a vote's outcome other than the one its
+    controller forces (:func:`forced_arm`: on a board of one opponent, their
+    own vote and the card's tie rule), so every outcome of a vote the
+    controller forces none of (on a board of more opponents the side they
+    outvote: the vote ruling's smaller outcome, :func:`_group`). The one test
+    the numbers' weighing and the rows' labels both read (the owner's ruling
+    G64 of 2026-12-06: "A row's label follows the either/or rulings where
+    they read an outcome as never happening"; ``labels.removes_for_a_row``).
+    A coin flip's, a die's, a mode chosen at random and a label the
+    controller gives do happen: never ``False``."""
+    return branch.kind == "vote" and forced_arm(branch, opponents) != branch.arm
+
+
 def _never(_link: object) -> bool:
     return False
 
@@ -365,10 +380,17 @@ def _group[L: Branched](
             * inner(pairs)
             for name, pairs in arms.items()
         )
-    forced = forced_arm(head, opponents)
-    if forced is not None:
-        # one opponent: the outcome the controller's own vote forces
-        return inner(arms.get(forced, []))
+    if forced_arm(head, opponents) is not None:
+        # one opponent: the outcome the controller's own vote forces, every
+        # other one never coming (:func:`never`)
+        return inner(
+            [
+                pair
+                for name, pairs in arms.items()
+                if not never(heads[name], opponents)
+                for pair in pairs
+            ]
+        )
     values = [inner(pairs) for pairs in arms.values()]
     complete = len(values) >= head.arms
     if head.kind == "labels":

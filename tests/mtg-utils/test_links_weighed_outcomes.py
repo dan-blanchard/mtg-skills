@@ -25,7 +25,7 @@ from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
-from mtg_utils._analysis.links.outcomes import Branch, combine
+from mtg_utils._analysis.links.outcomes import Branch, combine, never
 from mtg_utils.testkit import test_card
 
 _BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -493,6 +493,38 @@ def test_votes_leave_the_rows():
         assert not any(labels.sweeps_for_a_row(card, b) for b in _BOARDS), name
     for name in ("Magister of Worth", "Tyrant's Choice"):
         assert not labels.sweeps_for_a_row(test_card(name), COMMANDER), name
+
+
+def test_a_vote_outcome_the_controller_cannot_bring_about_is_never():
+    """``outcomes.never``, the one test the weighing and the rows' labels read
+    (the owner's ruling G64 of 2026-12-06): against one opponent the outcome
+    the controller's own vote and the tie rule force comes and the other
+    never; against more opponents, who outvote the controller, the vote reads
+    its smaller outcome and no outcome is the forced one; a coin flip's and a
+    die's outcomes happen."""
+    assert never(_choice("1"), 1) is False
+    assert never(_choice("0"), 1) is True
+    assert never(_choice("0"), 3) is True
+    assert never(_choice("1"), 3) is True
+    flip = Branch(_VOTE, "flip", "win_effect", 2, 0.5, own=False)
+    die = Branch(_VOTE, "die", "0", 3, 0.3, own=False)
+    assert never(flip, 1) is False
+    assert never(die, 3) is False
+
+
+def test_a_noncreature_removal_only_in_a_never_outcome_leaves_the_removal_row():
+    """Coercive Portal: "Will of the council — At the beginning of your upkeep,
+    starting with you, each player votes for carnage or homage. If carnage gets
+    more votes, sacrifice this artifact and destroy all nonland permanents. If
+    homage gets more votes or the vote is tied, draw a card." Its destroy takes
+    noncreature permanents, which the removal row counts by the label alone,
+    but sits only in carnage, an outcome read as never on every board: against
+    one opponent the controller's carnage vote can at best tie, and the tie is
+    homage; against more they outvote it (G64; its removal number reads 0 on
+    every board already). It counted on every board before."""
+    card = test_card("Coercive Portal")
+    assert not any(labels.removes_for_a_row(card, board) for board in _BOARDS)
+    assert labels.takes_another_permanent(card, removal.side_share("theirs"))
 
 
 # ── S7: coin flips ────────────────────────────────────────────────────────────

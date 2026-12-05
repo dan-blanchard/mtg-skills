@@ -53,6 +53,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
+from mtg_utils._analysis.links.outcomes import never
 
 if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.deaths import Share
@@ -144,7 +145,10 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     share = side_share("theirs")
     leaves = card_leave_links(card, share)
     if any(
-        sweeps(link) and _takes_noncreature(link) and not link.creature
+        sweeps(link)
+        and _takes_noncreature(link)
+        and not link.creature
+        and not _never_there(link, board.opponents)
         for link in leaves
     ):
         return True
@@ -207,10 +211,30 @@ def creature_removals(card: dict, board: Board) -> float:
     return impact(card, board, "theirs", accepts=removes)[0]
 
 
-def takes_another_permanent(card: dict, share: Share | None = None) -> bool:
+def takes_another_permanent(
+    card: dict, share: Share | None = None, opponents: int | None = None
+) -> bool:
     """Whether a removal link of the card takes outright a permanent that is
-    no creature and no land (:func:`_takes_noncreature`)."""
-    return any(_takes_noncreature(link) for link in removal_links(card, share))
+    no creature and no land (:func:`_takes_noncreature`); on a board of
+    ``opponents`` opponents, in no outcome the either/or rulings read as never
+    coming there (:func:`_never_there`)."""
+    return any(
+        _takes_noncreature(link) and not _never_there(link, opponents)
+        for link in removal_links(card, share)
+    )
+
+
+def _never_there(link: DeathLink, opponents: int | None) -> bool:
+    """Whether ``link`` sits in an outcome read as never coming on a board of
+    ``opponents`` opponents (``outcomes.never``, the test the numbers'
+    weighing reads: the owner's ruling G64 of 2026-12-06, "A row's label
+    follows the either/or rulings where they read an outcome as never
+    happening": Coercive Portal's "If carnage gets more votes, sacrifice this
+    artifact and destroy all nonland permanents. If homage gets more votes or
+    the vote is tied, draw a card." against one opponent, whose vote the
+    controller's ties at best, and against more, who outvote it). With no
+    board (``None``), none."""
+    return opponents is not None and any(never(one, opponents) for one in link.branch)
 
 
 def removes_for_a_row(card: dict, board: Board) -> bool:
@@ -225,7 +249,7 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     # at three mana in Commander), and the line counts it. The links are the
     # opposing side's share's (``impact.side_share``).
     share = side_share("theirs")
-    return takes_another_permanent(card, share) or (
+    return takes_another_permanent(card, share, board.opponents) or (
         round(creature_removals(card, board) / plain_kill(board), 2)
         >= board.removal_fraction
     )
