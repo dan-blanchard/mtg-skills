@@ -161,3 +161,49 @@ def test_you_picking_each_players_permanent_is_no_edict():
     assert impact.impact(card, impact.COMMANDER, "theirs")[0] == pytest.approx(
         0.7697, abs=5e-4
     )
+
+
+#: Item 4, a card is not its own victim where its filter excludes it. On your
+#: upkeep the card is one of your creatures out; "that player sacrifices a
+#: monocolored creature of their choice" (Defiler of Souls, {3}{B}{B}{R}: two
+#: colours, CR 105.2a "A monocolored object is exactly one of the five
+#: colors.") and "a non-Elf creature" (Ruthless Winnower, an Elf Rogue) can't
+#: take the card itself: each of your upkeeps takes one where one of your OTHER
+#: creatures (count - 1 of the spread given one or more) is one the filter
+#: names (Board.names: monocolored 0.7140, non-Elf 0.9500). Hand values
+#: (``impact/edict-moves/hand4.py`` → ``hand4.txt``; Brawl and Commander the
+#: review's model, ``review-table-any-side/hand_b.py``, limited on the
+#: number's own uses by turn), "yours" and "any" on limited / Brawl /
+#: Commander. Before: Defiler 0.7201 / 1.4193 / 1.3997 and 1.7381 / 2.6563 /
+#: 6.3420; Winnower 0.9235 / 1.6526 / 1.5514 and 2.3187 / 3.2156 / 7.3194.
+@pytest.mark.parametrize(
+    ("name", "yours", "any_"),
+    [
+        ("Defiler of Souls", (0.5481, 0.8124, 1.0324), (1.5661, 2.0493, 5.9747)),
+        ("Ruthless Winnower", (0.7701, 1.0585, 1.2130), (2.1652, 2.6215, 6.9810)),
+    ],
+)
+def test_a_card_its_filter_leaves_out_is_not_its_own_victim(name, yours, any_):
+    card = test_card(name)
+    for board, mine, both in zip(BOARDS, yours, any_, strict=True):
+        assert impact.impact(card, board, "yours")[0] == pytest.approx(
+            mine, abs=2e-3
+        ), (name, board.name)
+        assert impact.impact(card, board, "any")[0] == pytest.approx(both, abs=2e-3), (
+            name,
+            board.name,
+        )
+
+
+def test_a_card_its_filter_names_is_its_own_victim():
+    """Woebringer Demon's "that player sacrifices a creature of their
+    choice" names the Demon itself: on your upkeep you always have a creature
+    to give up, as before (Commander "yours" 1.7197, the any side's hand value
+    2.2259)."""
+    card = test_card("Woebringer Demon")
+    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
+        1.7197, abs=2e-3
+    )
+    assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
+        2.2259, abs=2e-3
+    )

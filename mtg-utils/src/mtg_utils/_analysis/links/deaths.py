@@ -2515,11 +2515,89 @@ def _all_predicates(filt: object) -> set[str]:
     return set(filter_predicates(filt))
 
 
-def _card_meets(tree: ConceptTree, token: str) -> bool:
+#: The colour words of a narrowing token, by the letter a card record's
+#: ``colors`` holds.
+_COLOUR_WORDS: dict[str, str] = {
+    "W": "White",
+    "U": "Blue",
+    "B": "Black",
+    "R": "Red",
+    "G": "Green",
+}
+
+#: The narrowing kinds :func:`_card_meets` checks against the card (the
+#: colour kinds given its colours).
+_CARD_KINDS: frozenset[str] = frozenset(
+    {
+        "Non",
+        "Subtype",
+        "NonToken",
+        "WithKeyword",
+        "WithoutKeyword",
+        "HasSupertype",
+        "NotSupertype",
+        "Cmc",
+        "Power",
+        "Toughness",
+    }
+)
+_COLOUR_KINDS: frozenset[str] = frozenset({"HasColor", "NotColor", "ColorCount"})
+
+
+def card_meets_narrowing(
+    tree: ConceptTree, narrowed: tuple[str, ...], colors: tuple[str, ...] | None
+) -> bool | None:
+    """Whether the card itself (the face ``tree`` reads, of ``colors``, its
+    record's colour letters) is what every narrowing token of a link asks
+    (:func:`_card_meets`): "a non-Elf creature" leaves out an Elf (Ruthless
+    Winnower, an Elf Rogue), "a monocolored creature" a card of two colours
+    (Defiler of Souls, {3}{B}{B}{R}; CR 105.2a: "A monocolored object is
+    exactly one of the five colors."). ``None`` where a token is one the read
+    can't check against the card (a combat state, a counted bound, a chosen
+    colour, a colour with no colours given)."""
+    for token in narrowed:
+        kind, _, rest = token.partition(":")
+        if kind in _COLOUR_KINDS:
+            if colors is None:
+                return None
+            continue
+        if kind not in _CARD_KINDS:
+            return None
+        if kind in ("Cmc", "Power", "Toughness"):
+            number = rest.partition(":")[2]
+            stat = {"Cmc": tree.cmc, "Power": tree.power, "Toughness": tree.toughness}
+            if stat[kind] is None or not number.lstrip("-").isdigit():
+                return None
+    return all(_card_meets(tree, token, colors) for token in narrowed)
+
+
+def _card_meets(
+    tree: ConceptTree, token: str, colors: tuple[str, ...] | None = None
+) -> bool:
     """Whether the card itself is what a narrowing token asks (``Non:Land``,
-    ``Subtype:Goblin|Orc``, ``Cmc:LE:3``, ``NonToken``); ``False`` for a token
+    ``Subtype:Goblin|Orc``, ``Cmc:LE:3``, ``NonToken``; given the card's
+    ``colors``, ``NotColor:Black``, ``ColorCount:EQ:1``); ``False`` for a token
     the read can't check against the card."""
     kind, _, rest = token.partition(":")
+    if kind in _COLOUR_KINDS:
+        if colors is None:
+            return False
+        words = {_COLOUR_WORDS.get(c, c) for c in colors}
+        if kind == "HasColor":
+            return rest in words
+        if kind == "NotColor":
+            return rest not in words
+        comparator, _, number = rest.partition(":")
+        if not number.isdigit():
+            return False
+        n, have = int(number), len(words)
+        return {
+            "LE": have <= n,
+            "LT": have < n,
+            "GE": have >= n,
+            "GT": have > n,
+            "EQ": have == n,
+        }.get(comparator, False)
     words = {*tree.card_types, *tree.card_subtypes, *tree.card_supertypes}
     if kind == "Non":
         return rest not in words

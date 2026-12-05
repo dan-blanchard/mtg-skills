@@ -816,13 +816,16 @@ phase-rs issue.
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
   (f0) LEFT BY THE REVIEW OF "THE ANY SIDE" (`drafts/review-any-side.md`). (i) A CARD COUNTS
-  ITSELF AS ITS OWN VICTIM THOUGH ITS FILTER EXCLUDES IT: on the controller's side with the
-  card out `impact._edict_takes` reads the creatures out, the card among them, and no filter.
-  Defiler of Souls ({3}{B}{B}{R}; "that player sacrifices a monocolored creature of their
-  choice") and Ruthless Winnower (an Elf Rogue; "... a non-Elf creature of their choice"):
-  "any" by hand without the card, Brawl / Commander, 2.049 / 5.975 against 2.656 / 6.342 and
-  2.622 / 6.981 against 3.216 / 7.319; Kuon's Essence (an enchantment read as its creature
-  front face) likewise; "yours" has the same read. (ii) ONE USE OR ONE A SHARE: a link the
+  ITSELF AS ITS OWN VICTIM THOUGH ITS FILTER EXCLUDES IT: CLOSED for Defiler of Souls and
+  Ruthless Winnower by the slice "a move a player must make of their own permanent is an
+  edict, whatever the verb", item 4 (`impact._its_own_victim` over
+  `deaths.card_meets_narrowing`, read by `_edict_takes`): "any" Brawl / Commander 2.049 /
+  5.975 and 2.622 / 6.981, the review's hand values. LEFT: Kuon's Essence ("At the beginning
+  of each player's upkeep, that player sacrifices a creature of their choice.", the
+  enchantment face of a flip card): its link's face is no creature, but `impact.stays_as`
+  reads the card as its creature front face (a stated simplification read for its stay too),
+  so the card is counted out as one of your creatures; it needs the stay read per face, not
+  the filter read. (ii) ONE USE OR ONE A SHARE: a link the
   count-once ceiling holds reads once on each share since the slice (Woebringer Demon 2.226
   on Commander, 1.455 if one use in all is weighed by whose upkeep it falls on; Pillar Tombs
   of Aku 0.766 / 0.363; also Kuon's Essence, Keldon Twilight, Dystopia, Umbilicus, Curse of

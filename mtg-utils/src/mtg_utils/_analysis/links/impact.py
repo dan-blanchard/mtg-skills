@@ -40,6 +40,7 @@ from mtg_utils._analysis.links.deaths import (
     DeathLink,
     card_counter_placements,
     card_leave_links,
+    card_meets_narrowing,
     sacrificer_unread,
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
@@ -2346,6 +2347,7 @@ def per_use(
     turn: float | None = None,
     *,
     yours_to_pick: bool | None = None,
+    itself: bool | None = None,
 ) -> float:
     """How many creatures on ``side`` one use of ``link`` is expected to make
     leave the battlefield. A link that reaches all takes every creature its
@@ -2387,7 +2389,11 @@ def per_use(
     it reads your share as the ``"yours"`` number does,
     :func:`_read_by_share`); so does a
     link whose sacrificer's side the record cannot give
-    (``deaths.sacrificer_unread``: :func:`impact` passes ``False``)."""
+    (``deaths.sacrificer_unread``: :func:`impact` passes ``False``).
+
+    ``itself``: whether the card, a creature of yours while out, is one of
+    the creatures the link's own filter names (:func:`_its_own_victim`); read
+    by :func:`_edict_takes` on your side."""
     if yours_to_pick is None:
         yours_to_pick = side == "yours"
     if link.whose == "self":
@@ -2402,13 +2408,29 @@ def per_use(
     spread_turn = None if is_timed or turn is None else int(turn)
     if len(sides) > 1 and _each_side(link):
         return sum(
-            per_use(link, board, one, stays, turn, yours_to_pick=yours_to_pick)
+            per_use(
+                link,
+                board,
+                one,
+                stays,
+                turn,
+                yours_to_pick=yours_to_pick,
+                itself=itself,
+            )
             for one in sides
         )
     if len(sides) > 1 and _edict(link):
         # one player sacrifices: whichever side it is
         return max(
-            per_use(link, board, one, stays, turn, yours_to_pick=yours_to_pick)
+            per_use(
+                link,
+                board,
+                one,
+                stays,
+                turn,
+                yours_to_pick=yours_to_pick,
+                itself=itself,
+            )
             for one in sides
         )
     # the creatures there its filter names; one player's, for a sweep of what
@@ -2572,6 +2594,7 @@ def per_use(
             spread_turn,
             out=out,
             aimed=is_timed,
+            itself=itself,
         )
     elif link.per_opponent and sides == ("theirs",):
         # one target of each opponent's ("for each opponent, exile up to one
@@ -2657,6 +2680,7 @@ def _edict_takes(
     *,
     out: bool = False,
     aimed: bool = False,
+    itself: bool | None = None,
 ) -> float:
     """The creatures a sacrifice another player is made to make takes, from
     the measured spread of counts (Dan's decision 6, 2026-11-30): each player
@@ -2673,7 +2697,14 @@ def _edict_takes(
     opponent takes 1. Made of several opponents, it is timed for one of them
     (stated) and each other has creatures at the pooled spread's shares:
     "each opponent sacrifices a creature" (Fleshbag Marauder) takes
-    1 + 2 x 0.59 in Commander."""
+    1 + 2 x 0.59 in Commander.
+
+    On your side with the card out (``out``: a creature of yours), the card is
+    one of your creatures; where its own filter leaves it out (``itself``
+    ``False``: "a non-Elf creature" on an Elf — Ruthless Winnower) it is not
+    one the use can take: the others, each named with chance ``named``, give
+    up as many of the number as they hold. Where the card meets its filter, or
+    the read can't tell (``None``), every creature out is one it can take."""
     players = board.players(side)
     number = (link.amount or 1) * link.mode_times
     if aimed and side != "yours":
@@ -2687,7 +2718,20 @@ def _edict_takes(
         if out:
             # the card itself is a creature of yours that is out
             spread = board.spread(side, turn, out=True)
-            return sum(share * min(count, number) for count, share in spread)
+            if itself is not False:
+                return sum(share * min(count, number) for count, share in spread)
+            # the others: E[min(number, Bin(count - 1, named))]
+            return sum(
+                share
+                * sum(
+                    math.comb(count - 1, m)
+                    * named**m
+                    * (1 - named) ** (count - 1 - m)
+                    * min(m, number)
+                    for m in range(count)
+                )
+                for count, share in spread
+            )
         return sum(
             board.named_at_least(side, j, named, turn) for j in range(1, number + 1)
         )
@@ -3903,13 +3947,15 @@ def link_impact(
     cast_turn: float | None = None,
     *,
     yours_to_pick: bool | None = None,
+    itself: bool | None = None,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
     and what arrived since each time after; no link takes more creatures than
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
-    it once (:func:`per_use`, which ``yours_to_pick`` is passed to)."""
+    it once (:func:`per_use`, which ``yours_to_pick`` and ``itself`` are
+    passed to)."""
     count, by_turn = uses_by_turn(
         link, mana_value, board, side, stays, made, cast_turn=cast_turn
     )
@@ -3935,13 +3981,16 @@ def link_impact(
                 stays,
                 cast_turn=cast_turn,
                 yours_to_pick=yours_to_pick,
+                itself=itself,
             )
             for one in sides
         )
     left = turns_out(mana_value, board, stays)
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
-    once = _per_use_on(link, board, side, stays, by_turn, yours_to_pick=yours_to_pick)
+    once = _per_use_on(
+        link, board, side, stays, by_turn, yours_to_pick=yours_to_pick, itself=itself
+    )
     if (
         link.reach == "all"
         and "CombatRelation" not in link.narrowed
@@ -3964,6 +4013,7 @@ def _per_use_on(
     by_turn: tuple[tuple[float, float], ...],
     *,
     yours_to_pick: bool | None = None,
+    itself: bool | None = None,
 ) -> float:
     """What one use takes, on each turn of use (``by_turn``:
     :func:`uses_by_turn`) by that turn's spread of creature counts, weighted
@@ -3971,10 +4021,21 @@ def _per_use_on(
     (:func:`per_use`). With no uses, every turn pooled."""
     total = sum(used for _turn, used in by_turn)
     if total <= 0 or not _turn_known(link, board, stays):
-        return per_use(link, board, side, stays, yours_to_pick=yours_to_pick)
+        return per_use(
+            link, board, side, stays, yours_to_pick=yours_to_pick, itself=itself
+        )
     return (
         sum(
-            used * per_use(link, board, side, stays, turn, yours_to_pick=yours_to_pick)
+            used
+            * per_use(
+                link,
+                board,
+                side,
+                stays,
+                turn,
+                yours_to_pick=yours_to_pick,
+                itself=itself,
+            )
             for turn, used in by_turn
         )
         / total
@@ -4013,7 +4074,11 @@ def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float
         _count, by_turn = uses_by_turn(
             read, at, board, side, stays, made, cast_turn=turn
         )
-        out.append(_per_use_on(read, board, side, stays, by_turn))
+        out.append(
+            _per_use_on(
+                read, board, side, stays, by_turn, itself=_its_own_victim(card, read)
+            )
+        )
     return min(out)
 
 
@@ -4230,6 +4295,7 @@ def _card_link_impact(
 ) -> float:
     """:func:`card_link_impact` for one reading of the link."""
     made = bodies(card, board) if link.watched_made else None
+    itself = _its_own_victim(card, link)
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)
     if face is not None:
@@ -4264,6 +4330,7 @@ def _card_link_impact(
                     stays,
                     made,
                     yours_to_pick=yours_to_pick,
+                    itself=itself,
                 ),
                 placed,
             )
@@ -4277,9 +4344,40 @@ def _card_link_impact(
             made,
             cast_turn=turn,
             yours_to_pick=yours_to_pick,
+            itself=itself,
         )
         for read, at, turn in _readings(card, link, board, value)
     )
+
+
+def _its_own_victim(card: dict, link: DeathLink) -> bool | None:
+    """Whether ``card``, a creature of yours while out, is one of the
+    creatures ``link``'s own filter names (``deaths.card_meets_narrowing``
+    on the face the link is read from, with that face's colours): Woebringer
+    Demon's "a creature of their choice" names it; Defiler of Souls's "a
+    monocolored creature" and Ruthless Winnower's "a non-Elf creature" do not
+    (:func:`_edict_takes`). ``None`` where the read can't tell (a token it
+    can't check against the card) or the face is no creature (Kuon's Essence,
+    a flip card's enchantment face, read as its creature front by
+    :func:`stays_as`'s stated simplification): today's reading, every
+    creature out one it can take."""
+    for tree in trees_for(dict(card)):
+        if tree.name != link.card:
+            continue
+        if not tree.is_type("Creature"):
+            return None
+        return card_meets_narrowing(tree, link.narrowed, _face_colours(card, tree.name))
+    return None
+
+
+def _face_colours(card: dict, face: str) -> tuple[str, ...] | None:
+    """The colour letters of ``card``'s face named ``face`` (its record's
+    ``colors``), or ``None`` where the record gives none."""
+    for one in card.get("card_faces") or ():
+        if one.get("name") == face and one.get("colors") is not None:
+            return tuple(one["colors"])
+    colours = card.get("colors")
+    return None if colours is None else tuple(colours)
 
 
 def _at_instant_speed(card: dict, link: DeathLink) -> bool:
