@@ -311,3 +311,24 @@ def test_item_4_a_land_priced_by_the_lands_past_those_kept(name, value, hand, bo
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
     )
+
+
+def test_item_4_forage_keeps_its_condition():
+    """Cards exiled from your graveyard are priced as a graveyard exile in an
+    activation cost is, but every card of today's bulk that gives them up as
+    an ability resolves forages: "When this creature enters, you may forage.
+    If you do, draw a card." (Treetop Sentries; CR 701.61a: "To forage means
+    'Exile three cards from your graveyard or sacrifice a Food.'"). The other
+    way to pay, a Food, is a sacrifice the board does not price, and no ruling
+    reads a choice of how to pay at its best, so the draw keeps the one
+    condition value (the whole payment is read: ``TreeTerms.given_with``)."""
+    from mtg_utils._analysis.links import terms
+    from mtg_utils._card_ir.trees import trees_for
+
+    (tree,) = trees_for(test_card("Treetop Sentries"))
+    tt = terms.terms(tree)
+    (paid,) = tt.given_with.values()
+    assert [p.what for p in paid] == ["graveyard_cards", "named_sacrifice"]
+    links = card_draw_links(test_card("Treetop Sentries"))
+    assert links
+    assert all(k.conditional for k in links)

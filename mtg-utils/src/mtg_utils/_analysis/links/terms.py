@@ -3785,13 +3785,14 @@ def _priced_wait(a: After) -> bool:
 #: the card itself, always there to give up (the reason of the owner's ruling
 #: on a mandatory "Do X. If you do": "always payable"), cards from your hand
 #: (a discard, by spare cards), life (by the life above the winners' lower
-#: quartile) and a land (by the lands past those kept). A plain creature is
+#: quartile), a land (by the lands past those kept) and cards exiled from your
+#: graveyard (by the cards put there). A plain creature is
 #: :func:`_priced_wait`'s.
 #: Mana is not among them: a trigger's or a spell's payment has no reading in
 #: the use-rate table (measured on activated abilities), the amendment's
 #: item 4.
 PRICED_ON_RESOLUTION: frozenset[What] = frozenset(
-    {"the_card", "discard", "life", "land"}
+    {"the_card", "discard", "life", "land", "graveyard_cards"}
 )
 
 
