@@ -887,7 +887,7 @@ def _wrapper_may_another(x: tm.Decider) -> bool:
 
 
 def _another_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    """L25: the record with each such "may" read as the controller's "you
+    """L25d: the record with each such "may" read as the controller's "you
     may"."""
     return dataclasses.replace(
         rec,
@@ -1977,11 +1977,18 @@ def _outer_condition(d: DeathRead, cond: object) -> bool:
     )
 
 
-def _reflexive_holds(d: DeathRead) -> bool:
+def _reflexive_after_an_action(d: DeathRead) -> bool:
     """L4x: the instruction's "when you do" (its own wrapper's, or carried to
     it) follows an instruction that is no choice and under no condition of
     its own (``reads.reflexive_holds``), with no other condition on the
-    ability."""
+    ability, where the record's "when you do" waits on an optional action of
+    the controller's, not a mandatory instruction (:attr:`terms.After.waits_on`;
+    a "when you do" after a mandatory instruction is no condition in the
+    record's own view since the table step's C5,
+    :func:`terms.reflexive_on_mandatory`, and DEATH L4 went)."""
+    a = d.site.record.after
+    if a is None or a.waits_on == "mandatory":
+        return False
     if d.via != VIA_INSTRUCTION or d.root is None:
         return False
     cond, clause = _own_wrapper_condition(d)
@@ -1990,16 +1997,6 @@ def _reflexive_holds(d: DeathRead) -> bool:
         and not _outer_condition(d, cond)
         and reflexive_holds(cond, _wrapper_before(d.root, clause))
     )
-
-
-def _reflexive_after_an_action(d: DeathRead) -> bool:
-    """L4x: :func:`_reflexive_holds`, where the record's "when you do" waits
-    on an optional action of the controller's, not a mandatory instruction
-    (:attr:`terms.After.waits_on`; a "when you do" after a mandatory
-    instruction is no condition in the record's own view since the table
-    step's C5, :func:`terms.reflexive_on_mandatory`, and DEATH L4 went)."""
-    a = d.site.record.after
-    return a is not None and a.waits_on != "mandatory" and _reflexive_holds(d)
 
 
 def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
@@ -2298,9 +2295,9 @@ DEATH: tuple[Departure, ...] = (
         # deleted L27 for a station tier, so L48 alone turns no fact there now
         # (51 cards to 49), and it is deleted alone. 50 since the table step's
         # C5: Craig Boone, Novac Guard's "When you do" after its mandatory
-        # quest counters is no condition now, so the trigger's "with two or
-        # more creatures" (MinCoAttackers) is the link's one condition, which
-        # L48 alone gives it
+        # quest counters is no condition now, so the trigger's "Whenever you
+        # attack with two or more creatures" (EventTime) is the link's one
+        # condition, which L48 alone gives it
     ),
     Departure(
         "L12c",

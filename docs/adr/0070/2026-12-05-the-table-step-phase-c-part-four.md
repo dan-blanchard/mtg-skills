@@ -151,3 +151,65 @@ Craig Boone, Novac Guard's "Whenever you attack with two or more creatures, put 
 counters on Craig Boone. When you do, ..." reads no condition from its "when you do" now, so
 the trigger's event qualifier, which L48 reads as an intervening "if" (the owner's ruling on an
 event's qualifier keeps the condition value), is its one condition; its number is unchanged.
+
+### C13: an optional trigger is no count-once reason (stopped: no row deleted)
+
+**The ruling.** "A ruling reaches every case that shares its reason. (...) three rulings of
+2026-12-02 had each been built on one sentence shape and left its twin (...; "you may" no
+condition, yet an optional trigger a count-once reason)." (the amendment "a ruling reaches its
+reason ...", 2026-12-03).
+
+**Measured, then stopped** (the slice's rows deleted in an uncommitted tree, dumped with the
+kit: `table-c4/wip13/`, `verdict-wip13-vs-C5.txt`, `facts-wip13-vs-C5.txt`, `c13-movers.txt`;
+the patch `table-c4/c13-wip.patch`). Deleting DRAW L2 with L10, L10c and L45 moves 58 cards'
+card-draw numbers, all up, nothing else (no lane, no removal, mana or token number; link facts
+on 574 cards: `optional` on 443, the word on 228; the mana family's L10 and L45 untouched). The
+ten largest, limited / Brawl / Commander: Peace in Our Time 0.6544 / 0.7436 / 0.7923 to 2.1216 /
+2.7296 / 3.2371; Oath of Ghouls and Elfhame Sanctuary 0.5916 / 0.6069 / 0.6355 to 2.2177 /
+2.5673 / 2.9805; Mirri's Guile 0.4211 / 0.4694 / 0.4859 to 1.5933 / 2.1217 / 2.4055; Endless
+Horizons 0.4846 / 0.5361 / 0.5928 to 1.4944 / 1.9860 / 2.4448; Oblivious Bookworm 0.8277 /
+0.8582 / 0.8730 to 2.6323 / 3.0790 / 2.7022; The Second Doctor 0.7491 / 0.8011 / 0.8390 to 1.8290
+/ 2.5889 / 2.4489; Shadrix Silverquill 0.6933 / 0.7598 / 0.8169 to 1.5329 / 2.3299 / 2.2907;
+Bringer of the Blue Dawn 0.6112 / 0.8700 / 1.0120 to 1.3871 / 2.3624 / 2.4808; Party Thrasher and
+Academy Loremaster 0.5625 / 0.6536 / 0.6096 to 1.8420 / 2.2208 / 1.8292. On every mover the
+word was the link's only count-once word (each moved link carries none after it).
+
+**Why it stopped.** On eight movers the once-a-game reading the word gave had masked a reading
+the text does not support, and the word's row cannot be split to keep them: a `words` row's
+predicate sees only the finished link (`draws._number_words`), which carries none of the
+structures below (by the brief's stop rule: more than the slice's rows).
+
+- A trigger's "you may" that gives something up, read as free on the instruction after the
+  sentence that waits on it (the brief's check on costs): Party Thrasher ("you may discard a
+  card. If you do, exile the top two cards of your library, then choose one of them. You may
+  play that card this turn."), Ardent Dustspeaker ("you may put an instant or sorcery card from
+  your graveyard on the bottom of your library. If you do, exile the top two cards of your
+  library. You may play those cards this turn."), Redcap Gutter-Dweller ("you may sacrifice
+  another creature. If you do, put a +1/+1 counter on this creature and exile the top card of
+  your library. You may play that card this turn.": no creature counted, `sacrifices` 0) and
+  Neera, Wild Mage ("you may put it on the bottom of its owner's library. If you do, reveal
+  ..."): each play link waits on nothing in the record and gives up nothing.
+- What the option gives up after it: Elfhame Sanctuary ("you may search your library for a
+  basic land card, reveal that card, put it into your hand, then shuffle. If you do, you skip
+  your draw step this turn.": the skipped draw not read, so a card a turn for free) and
+  Oblivious Bookworm ("you may draw a card. If you do, discard a card unless a permanent entered
+  the battlefield face down under your control this turn or you turned a permanent face up this
+  turn.": the discard, under its "unless", not read).
+- A use that removes its card, repeated: Lim-Dûl's Paladin ("At the beginning of your upkeep,
+  you may discard a card. If you don't, sacrifice this creature and draw a card."), its draw,
+  which happens only with the card's own sacrifice, read every upkeep (the reads that count such
+  an instruction once, `reads.removes_its_card` and `reads.with_its_removal`, do not reach it).
+- A condition the record does not hold: Oath of Ghouls ("that player chooses target player whose
+  graveyard has fewer creature cards in it than their graveyard does and is their opponent. The
+  first player may return a creature card from their graveyard to their hand."), a target only
+  some games hold (CR 603.3d), the gap MANA L7f stands for on Oath of Lieges; with the condition
+  read, the ruling on the count-once ceiling would keep it near once.
+
+What it needs: either the word row's predicate given the link's record and unit (so a split L2b
+keeps the word on those shapes, read as main reads them), or the four readings fixed first (the
+record reading an option's give-up on the later sentences it gates; a skipped draw step as a
+card taken; a removal in one arm counted once; a player target's comparison as a condition).
+The other fifty movers read as their texts say: a free "you may" repeating at its trigger's rate,
+a loot's discard taken, Sylvan Library's put-back taken, a "you may" whose downside is no card
+(Peace in Our Time's "If they do, they can't attack this turn", Academy Loremaster's "spells
+they cast this turn cost {2} more"). The tables stay as C5 left them.

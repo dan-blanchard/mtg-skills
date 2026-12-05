@@ -788,7 +788,7 @@ class ManaLink:
     #: Smothering Tithe): an opponent's choice, which the number prices at the
     #: one condition value (``Board.conditional``) rather than counting once.
     #: The record's ``terms.decided`` (another player decides it), with
-    #: ``legacy.MANA``'s departures (L7b, L25, L44).
+    #: ``legacy.MANA``'s departure L7h.
     opponent_pays: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a

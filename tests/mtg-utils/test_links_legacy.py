@@ -103,7 +103,6 @@ def test_the_rows_a_gap_blocks():
         "L43b",
         "L45b",
     }
-    assert {"L25", "L20b", "L43"}.isdisjoint(dep.flag for dep in legacy.DRAW)
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
         assert (draw.whose, draw.optional, draw.opponent_decides) == (

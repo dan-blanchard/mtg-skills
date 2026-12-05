@@ -1016,6 +1016,17 @@ phase-rs issue.
   The Last Ronin, Glissa's Retriever). Left: the record reads Yotia Declares War's "II — Tap any
   number of untapped artifacts you control. When you do" as a mandatory instruction, where "any
   number" lets its controller tap none; main's L4 read it the same way, so nothing moved.
+  C13 (an optional trigger is no count-once reason: DRAW L2 with L10, L10c, L45) was measured
+  and stopped, no row deleted (`table-c4/c13-wip.patch`, 58 card-draw numbers up): eight
+  movers read what their text does not support once the word goes, and a `words` row cannot be
+  split to keep them (its predicate sees only the finished link). Needed first, or a word
+  predicate given the link's record: an option's give-up read on the later sentences it gates
+  (Party Thrasher's discard, Ardent Dustspeaker's graveyard card, Redcap Gutter-Dweller's
+  creature, Neera, Wild Mage's spell, each before "You may play / cast"); a skipped draw step
+  read as a card taken (Elfhame Sanctuary); a discard under an "unless" read (Oblivious
+  Bookworm); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
+  Paladin); a player target's comparison read as a condition (Oath of Ghouls, as MANA L7f's
+  Oath of Lieges).
 - **The table step's phase C, part three** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part three"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c3/`). P1 moved the
   five held cards a ruling reaches (Freewind Equenaut, Doom Weaver, Tandem Lookout, Ascendant
