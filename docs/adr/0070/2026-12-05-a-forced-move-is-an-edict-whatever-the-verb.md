@@ -67,3 +67,175 @@ share), so the sacrifice form's "yours" of an every-player move falls (Curfew 0.
 your own creature at the spread of your boards, as "Each player sacrifices a creature" reads
 it, not aimed). Shape 4's "theirs" differs too (0.791 → 0.865 on Strategic Betrayal: the
 target-opponent edict reads one creature whenever the opponent has one, no kill level).
+
+### What changed, per item (each its own commit)
+
+2. The side (`deaths._chosen_by_a_scoped_player`, two more ways the record names the scoped
+   player's own permanent). A filter with no controller chosen on resolution whose bound is
+   over the scoped player's own (`deaths._bound_over_scoped`: phase's `PropertyAggregate`
+   whose population filter's controller is `ScopedPlayer` — Olórin's Searing Light); and the
+   scoped player named through the player the ability targets (phase's `actor`
+   `ParentTarget`, read by `reads.effect_doer`, which now gives a player reference's own tag,
+   with no wrapper scope: "theirs" where every player head is an opponent,
+   `reads.targeted_players`, made public, the read `reads._sac_actor_scope` already gives a
+   spell's "that player"). `verdict-30ab9e8e-vs-baseline.txt`: "yours" moved on exactly the
+   seven cards, to 0 on every board (Commander before: Olórin's Searing Light 0.6388,
+   Strategic Betrayal 0.8650, Blot Out 0.6554, End of the Hunt 0.6569, Debt to the Kami
+   0.8631, Doomfall 0.8631, Azula, Cunning Usurper 0.7610; limited and Brawl in
+   `item1/table-by-shape-item3.txt`'s "moved" list); "theirs" on none; no row; link facts
+   `whose` on those seven and Early Winter's enchantment mode (no creature, no number); no
+   lane. Early Winter's "Exile target creature." stays either. This Is How It Ends ("Target
+   creature's owner ... they shuffle another creature they own", phase's
+   `ParentTargetOwner`: the owner can be you) and Linessa, Zephyr Mage's "Target player
+   returns a creature they control" stay either: the player can be you.
+3. Every player named is counted (`deaths._moved_by_each_scoped_player`: a move each player
+   of an opponent or every-player wrapper scope makes of their own permanent, chosen as it
+   resolves, phase's `selection: at_resolution` or `target_choice_timing: Resolution`). Such
+   a link carries `each_player`, `amount` one ("a creature": a reach-one move takes one
+   object) and the noncreature arms the player may give up instead (`spares`, as a
+   sacrifice's), and `impact._edict` reads it as the sacrifice form: `_edict_takes`, no kill
+   level, `_each_side` (the "any" side adds yours and theirs, the owner's ruling G59, by the
+   path that exists: `per_use` and `link_impact` sum the sides of a link `_each_side`
+   admits), `labels.sweeps` (the wipe row asks it of each use, `labels._one_per_opponent`
+   keeps one creature of one opponent out of the two-player rows). The labels are unchanged:
+   a return to hand or an exile is removal by `labels.removes` (no blink), and a link every
+   player it names makes is a sweep by `labels.sweeps`, as before for a sacrifice. Not taken:
+   "For each player, exile up to one target ... that player controls" (Unexplained Absence,
+   Battle at the Helvault, Vault 13: you pick each player's target; no `Resolution` timing).
+   Hand values (`hand3.py` → `hand3.txt`) equal the code on every mover to four places.
+   Olórin's "greatest power among creatures that player controls" names one creature of each
+   opponent whenever they have one (`_edict_takes` drops the `:counted` bound, as it does for
+   Crackling Doom): each opponent's pick is among their greatest, and the number counts one.
+4. A card is not its own victim where its filter excludes it (an older fault; its own
+   commit, and the follow-up commit with the review of the diff). On your side with the card
+   out (a creature of yours), `impact._edict_takes` read every creature out, the card among
+   them, as one the sacrifice can take, whatever the link's filter. `impact._its_own_victim`
+   reads the card against the link's own narrowing (`deaths.card_meets_narrowing` over
+   `deaths._card_check`, the read `_card_meets` already made for a sweep taking its own card,
+   now also checking a colour token against the face's colours, `reads.COLOR_WORDS`); where
+   the card is left out, each use takes one where one of your OTHER creatures out is one the
+   filter names, E[min(number, Bin(count - 1, q))] over the spread given one or more. Today's
+   reading is kept where the card meets its filter (Woebringer Demon's "a creature of their
+   choice"), where a token can't be checked against the card, where the face is no creature,
+   and where the creatures the filter names are the card's own tokens
+   (`deaths.names_its_own_tokens`: Puppet Conjurer's "sacrifice a Homunculus", Palani's
+   Hatcher's Egg, Celestine Cave Witch's Insect; the read of your creatures out does not count
+   the tokens the card makes, so reading the card out of them would drop them to about a
+   tenth: Commander 1.926 → 0.168, 0.602 → 0.056, 0.712 → 0.077; left as they were). Kuon's
+   Essence is not this read: its link is on the flip card's enchantment face ("At the
+   beginning of each player's upkeep, that player sacrifices a creature of their choice."; CR
+   710.2: once flipped, "the alternative versions of those characteristics apply instead"),
+   which is no creature, but `impact.stays_as` reads the card as its creature front face (a
+   stated simplification read for its stay too), so the card is counted out among your
+   creatures. Left; read with the face no creature (`kuon.txt`, stay "other", provisional)
+   its "yours" would be about 0.656 / 0.500 / 0.629 against 0.837 / 0.876 / 0.901.
+
+### Every mover
+
+"Yours" / "theirs" / "any", limited / Brawl / Commander, before → after. Hand values
+(`hand3.txt`, `hand4.txt`, `hand4b.txt`) equal the code to four places on every mover.
+
+Item 2 ("yours" to 0 on every board, "theirs" and every row unchanged; `verdict-30ab9e8e-vs-baseline.txt`):
+
+| card | yours before (L / B / C) | any before → after (C) |
+|---|---|---|
+| Olórin's Searing Light | 0.556 / 0.540 / 0.639 | 0.784 → 0.770 |
+| Strategic Betrayal | 0.789 / 0.803 / 0.865 | 0.865 → 0.791 |
+| Blot Out | 0.589 / 0.564 / 0.655 | 0.804 → 0.790 |
+| End of the Hunt | 0.587 / 0.569 / 0.657 | 0.806 → 0.791 |
+| Debt to the Kami | 0.792 / 0.797 / 0.863 | 0.863 → 0.790 |
+| Doomfall | 0.792 / 0.797 / 0.863 | 0.863 → 0.790 |
+| Azula, Cunning Usurper | 0.682 / 0.697 / 0.761 | 0.848 → 0.787 |
+
+Item 3 (`verdict-57156486-vs-30ab9e8e.txt`; "theirs" on limited and Brawl rises where one
+opponent's take loses the kill level, 0.915 a cast, an edict reading none):
+
+| card | theirs | yours | any (C) |
+|---|---|---|---|
+| Olórin's Searing Light | 0.669 / 0.682 / 0.770 → 0.748 / 0.763 / 1.832 | 0 | 0.770 → 1.832 |
+| Curfew | 0.723 / 0.726 / 0.783 → 0.790 / 0.793 / 1.863 | 0.790 / 0.793 / 0.856 → 0.644 / 0.474 / 0.619 | 0.856 → 2.483 |
+| Zndrsplt's Judgment | 0.683 / 0.685 / 0.766 → 0.747 / 0.748 / 1.822 | 0.747 / 0.748 / 0.837 → 0.608 / 0.448 / 0.606 | 0.837 → 2.428 |
+| Sothera, the Supervoid | C 1.585 → 3.871 (limited, Brawl equal to 1e-4) | 0 | 1.585 → 3.871 |
+| Discovery // Dispersal | C 0.189 → 0.411 | 0 | 0.189 → 0.411 |
+| Words of Wind | C 0.331 → 0.813 | equal | 0.334 → 2.039 (L 0.239 → 1.125, B 0.253 → 0.998) |
+| Gilded Ambusher | its link 0.234 / 0.200 / 0.386 → 0.059 / 0.050 / 0.167 (the victim's pick of "a nonland, nontoken permanent"); the card's values unchanged (another link leads) | | |
+| Tradewind Rider Avatar (legal nowhere) | C 0.152 → 0.331 | B 0.684 → 0.500, C 0.869 → 0.629 | |
+
+Curfew's and Zndrsplt's Judgment's "yours" fall: your own creature is read at your boards'
+spread, not aimed (the spell is timed for an opponent's), as "Each player sacrifices a
+creature" reads it. Sothera's limited and Brawl "theirs" differ from before by 5e-5 (the
+edict's sum over the spread against the one-take formula, one opponent).
+
+Item 4 ("yours", and "any" by it; "theirs" unchanged):
+
+| card | yours before → after | any (C) |
+|---|---|---|
+| Defiler of Souls | 0.720 / 1.419 / 1.400 → 0.548 / 0.812 / 1.032 | 6.342 → 5.975 |
+| Ruthless Winnower | 0.924 / 1.653 / 1.551 → 0.770 / 1.059 / 1.213 | 7.319 → 6.981 |
+| Anowon, the Ruin Sage ("each player sacrifices a non-Vampire creature", a Vampire) | 0.924 / 1.653 / 1.551 → 0.770 / 1.059 / 1.213 | |
+| Dreadfeast Demon ("sacrifice a non-Demon creature", a Demon) | 1.310 / 1.929 / 2.130 → 1.089 / 1.241 / 1.695 | |
+| Lowland Oaf ("Sacrifice that creature", a target Goblin; a Giant Warrior) | 0.789 / 0.843 / 0.883 → 0.058 / 0.059 / 0.083 | |
+| Rakdos the Defiler ("Whenever Rakdos attacks, sacrifice half the non-Demon permanents you control, rounded up.", a Demon) | 0.302 / 0.596 / 0.588 → 0.253 / 0.384 / 0.470 | |
+| Ravenous Demon // Archdemon of Greed ("At the beginning of your upkeep, sacrifice a Human.", a Demon) | 0.390 / 0.570 / 0.582 → 0.058 / 0.080 / 0.105 | |
+| Ugin's Construct ("sacrifice a permanent that's one or more colors", colourless) | 0.789 / 0.843 / 0.883 → 0.498 / 0.445 / 0.561 | |
+| Zodiark, Umbral God ("each player sacrifices half the non-God creatures they control", a God) | 0.730 / 0.800 / 0.860 → 0.493 / 0.452 / 0.577 | |
+
+### Row crossings
+
+The removal row: no card crosses on any board. The wipe row: four cards enter Commander's
+(line 2 creatures a use), each now taking one creature of each of the three opponents (2.18
+a cast; Sothera 2.40 a use): Olórin's Searing Light, Curfew, Zndrsplt's Judgment and
+Sothera, the Supervoid, beside Liliana's Triumph's "Each opponent sacrifices a creature of
+their choice". Right by the label: each is removal (`labels.removes`: another player's
+creature leaves and does not come straight back; a return to hand is no blink) whose every
+use takes from each player it names (`labels.sweeps`), unchanged. None enters a two-player
+wipe row (one creature of one opponent is removal there, the owner's decision of
+2026-11-30, `labels._one_per_opponent`, which reads the move's `amount` one).
+
+### The proofs
+
+One kit dump per code commit, each verdict against the commit before (main's baseline,
+`kit/baselines/10a87707…`, for the first): `verdict-30ab9e8e-vs-baseline.txt` (item 2: "yours"
+on its seven cards, link facts `whose` on eight, no lane), `verdict-57156486-vs-30ab9e8e.txt`
+(item 3: its cards, the four Commander wipe-row entries, no lane), `verdict-242c3fb3-vs-57156486.txt`
+(item 4: "yours" on twelve cards), `verdict-01a7bc03-vs-242c3fb3.txt` (the follow-up: Puppet
+Conjurer, Palani's Hatcher and Celestine Cave Witch back to main's values; the review's
+refactor moved nothing else; no link fact, no lane). The item 1 table re-run after each
+(`item1/measure-<sha>.json`, `table.py`): after item 2 the seven cards' "yours", after item 3
+its cards, items 4 and its follow-up nothing on the population.
+
+The last commit's full dump against main (`verdict-01a7bc03-vs-baseline.txt`): "theirs" on 7
+cards, "yours" on 20, the wipe row on 4 (Commander), link facts on 15 (leave), lanes 0, the
+table scan 63 rows ok on both. Need pages (`topn-*-01a7bc03-vs-baseline.txt`,
+`impact/table-b1-3/topn.py`):
+
+- Commander, 285 of 505 needs change in order and values (the "any" and "yours" pages).
+  Top 10: 15 needs (8 "creatures that dies", 5 "sacrificed", 2 "exploited"): Ruthless
+  Winnower leaves 13 (its "any" 7.319 → 6.981), Slice and Dice enters 8, Josu Vess, Lich
+  Knight 5; Elspeth, Sun's Champion, Anowon and Sheoldred, Whispering One move within. Top 25:
+  16 needs (8 in membership): Sheoldred enters 8, Anowon leaves 8; Defiler of Souls and
+  Ruthless Winnower move down within 14 each.
+- Historic Brawl, 169 of 344 needs change. Top 10: 64 needs (60 "the commander dying", 4
+  "sacrificed"): Dreadfeast Demon leaves all 64 ("sacrifice a non-Demon creature", a Demon:
+  its "yours" 1.929 → 1.241 on Brawl), Daemogoth Woe-Eater enters 60, Redcap Gutter-Dweller
+  4. Top 25: 169 needs (165 in membership), Dreadfeast Demon leaving 165, the rest moving up.
+
+### Left, and why
+
+- Target-opponent moves (shape 4) keep their "theirs": read as one target of either side
+  aimed at a creature, at the kill level (Strategic Betrayal 0.722 / 0.735 / 0.791), where
+  the sacrifice form ("Target opponent sacrifices", Diabolic Edict) reads one creature
+  whenever the opponent has one, no level (0.789 / 0.803 / 0.865). No ruling covers a
+  level for another player's pick by another verb; item 2 moved their side only.
+- Foreboding Steamboat ("each player chooses two nontoken, non-Vehicle creatures they
+  control. Exile them until this Vehicle leaves the battlefield."): its choice is a
+  `TargetOnly` under `player_scope: All` with no count, then an exile of `ParentTarget`;
+  reading it needs the count phase drops (two), not `each_player` (Commander 0.723 / 0.763 /
+  0.809; one each as the sacrifice form 0.523 / 1.526 / 2.050). Summon: Valefor's chapter I
+  has no leave link (a `Bounce` of a `TrackedSet`). Both need more than the edict read: the
+  backlog.
+- Shapes 5 to 7 (a target or chosen player who can be you; the active player at each upkeep,
+  already read by share; one player's event) read as their sacrifice forms do already, or one
+  take of whichever player.
+- Kuon's Essence and the three cards that make their own victims (item 4, above).
+- Tradewind Rider Avatar (legal nowhere) moves with Words of Wind.
