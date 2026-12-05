@@ -433,3 +433,68 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
             for side in ("yours", "theirs")
         ]
         assert got == pytest.approx([yours, theirs], abs=5e-4), name
+
+
+#: The "unless" payers who control the object the ability names (the table
+#: step's B1-3, item 3): on your side the payer of "unless its controller pays"
+#: is you (CR 118.12a), your own option, no condition. (main's value, the
+#: value worked by hand) on limited, Brawl and Commander.
+#: Crystal Shard: "{3}, {T} or {U}, {T}: Return target creature to its
+#: owner's hand unless its controller pays {1}." Counted once on main and
+#: now (the ceiling holds on every board): main / 0.70: 0.2793 / 0.70 =
+#: 0.3990; 0.3216 / 0.70 = 0.4594; 0.5284 / 0.70 = 0.7548.
+#: Excise: "Exile target attacking creature unless its controller pays {X}."
+#: A spell, one use: main / 0.70: 0.5235 / 0.70 = 0.7478; 0.5338 / 0.70 =
+#: 0.7626; 0.5889 / 0.70 = 0.8413.
+#: Fade Away: "For each creature, its controller sacrifices a permanent of
+#: their choice unless they pay {1}." A spell, one use: main / 0.70:
+#: 0.1129 / 0.70 = 0.1613; 0.0834 / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562.
+#: Erratic Portal: "{1}, {T}: Return target creature to its owner's hand
+#: unless its controller pays {1}." A {4} artifact. With no condition the
+#: use repeats at the measured rate of a {1}-and-{T} ability (Board.use_grid's
+#: {1} row at the mana left after paying, the cast turn's less the card's 4;
+#: one use a turn, CR 107.5), each turn it is out ('other permanent|4'
+#: arrival x reaching x stay), taking one of your creatures where you have
+#: one: 0.5986 / 0.6361 / 0.9879 (``impact/table-b1-3/handwork.py``). On
+#: main the condition's ceiling read min(once, 0.70 x that): 0.4190 / 0.4453
+#: on limited and Brawl (0.70 x), and once, 0.5838, on Commander (under
+#: 0.70 x 0.9879 = 0.6915).
+#: Carrionette: "{2}{B}{B}: Exile this card and target creature unless that
+#: creature's controller pays {2}. Activate only if this card is in your
+#: graveyard." One activation's two exiles share their uses U: the card's own
+#: (the card leaving, at 1) and the creature's (at the payer's chance): main
+#: U x (1 + 0.70), now U x (1 + 1), so main x 2 / 1.70: 0.7874 -> 0.9264;
+#: 0.8138 -> 0.9574; 1.0921 -> 1.2848 (``impact/table-b1-3/
+#: carrionette_split.txt``: each exile U = 0.4632 / 0.4787 / 0.6424).
+UNLESS_MOVERS = {
+    "Crystal Shard": ((0.2793, 0.3216, 0.5284), (0.3990, 0.4594, 0.7548)),
+    "Excise": ((0.5235, 0.5338, 0.5889), (0.7478, 0.7626, 0.8413)),
+    "Fade Away": ((0.1129, 0.0834, 0.1093), (0.1613, 0.1192, 0.1562)),
+    "Erratic Portal": ((0.4190, 0.4453, 0.5838), (0.5986, 0.6361, 0.9879)),
+    "Carrionette": ((0.7874, 0.8138, 1.0921), (0.9264, 0.9574, 1.2848)),
+}
+
+
+def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
+    """An "unless" whose payer controls the object the instruction acts on
+    (the record's target_controller, aligned) is the share's player: on your
+    side your own option (:data:`UNLESS_MOVERS`); on the opponents' side
+    their decision, as written (Crystal Shard's theirs is main's 0.5342)."""
+    from mtg_utils._analysis.links import impact
+
+    boards = (impact.BOARDS["limited"], impact.BOARDS["brawl"], impact.COMMANDER)
+    for name in (
+        "Crystal Shard",
+        "Excise",
+        "Fade Away",
+        "Erratic Portal",
+        "Carrionette",
+    ):
+        main, hand = UNLESS_MOVERS[name]
+        card = test_card(name)
+        got = [impact.impact(card, b, "yours")[0] for b in boards]
+        assert got == pytest.approx(hand, abs=2e-3), name
+        for before, after in zip(main, hand, strict=True):
+            assert after - before > 4e-3, name
+    shard = impact.impact(test_card("Crystal Shard"), impact.COMMANDER, "theirs")[0]
+    assert shard == pytest.approx(0.5342, abs=5e-4)

@@ -704,18 +704,15 @@ def test_a_land_given_up_is_lands_lost_and_no_derived_fact():
 # ── slice 4: removal (the leave and death links) ───────────────────────────────
 
 
-def _leave_links(
-    name: str, table: tuple[legacy.Departure, ...], share: tm.Share | None = None
-) -> list:
-    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``,
-    for ``share`` (``deaths.death_links``)."""
+def _leave_links(name: str, table: tuple[legacy.Departure, ...]) -> list:
+    """Every leave link of a card, built with ``table`` as ``legacy.DEATH``."""
     saved = legacy.DEATH
     legacy.DEATH = table
     try:
         return [
             link
             for tree in trees_for(test_card(name))
-            for link in deaths.death_links(tree, leaves=True, share=share)
+            for link in deaths.death_links(tree, leaves=True)
         ]
     finally:
         legacy.DEATH = saved
@@ -984,36 +981,23 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
-        # "Return target creature to its owner's hand unless its controller
-        # pays {1}.": the payer controls the creature, on the controller's
-        # share the controller (read on that share: :data:`ROW_SHARES`)
-        ("L63", "Crystal Shard", "Bounce", "certain", False, True),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     """The row alone turns the fact: with the table it is removal's reading
-    before slice 4, with the row removed the record's (read on the share in
-    :data:`ROW_SHARES`, else as written)."""
-    share = ROW_SHARES.get(flag)
+    before slice 4, with the row removed the record's."""
     rest = tuple(dep for dep in legacy.DEATH if dep.flag != flag)
     full = [
         getattr(link, field)
-        for link in _leave_links(name, legacy.DEATH, share)
+        for link in _leave_links(name, legacy.DEATH)
         if link.verb == verb
     ]
     alone = [
-        getattr(link, field)
-        for link in _leave_links(name, rest, share)
-        if link.verb == verb
+        getattr(link, field) for link in _leave_links(name, rest) if link.verb == verb
     ]
     assert with_row in full
     assert full != alone
     assert without in alone
-
-
-#: The share a row's case is built for, where the row turns its card only on
-#: one (the record read as written turns nothing a share does not).
-ROW_SHARES: dict[str, tm.Share] = {"L63": "you"}
 
 
 def test_every_removal_row_has_a_real_card():

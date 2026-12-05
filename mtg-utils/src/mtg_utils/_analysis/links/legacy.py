@@ -218,8 +218,11 @@ turns 10 cards (13 before). A removal row's ``cards`` counts a card whose
 links it changes on any share's build: DEATH L17b turns Pillar Tombs of Aku
 on the controller's share only (2 cards; a scan of the build with no share
 counts 1). The tables now: :data:`DRAW` 20 rows (six blocked), :data:`MANA`
-23 (nine blocked), :data:`DEATH` 25 (twelve blocked, and L63, held for its
-own commit), :data:`USES` 2.
+23 (nine blocked), :data:`DEATH` 24 (twelve blocked), :data:`USES` 2. An
+"unless" of the controller of an object the ability names is that player's
+option like any other (CR 118.12a), so it reads on the share too (Crystal
+Shard's "unless its controller pays {1}" on the controller's share: the
+controller's own option, no row).
 
 Phase C deletes the rows the owner has ruled on, each moving per-card numbers,
 from the smallest effect up; its part one: C1, a condition gates what its
@@ -2233,32 +2236,6 @@ _ITS_CONTROLLER = (
 )
 
 
-def _unless_of_its_controller(x: tm.Decider) -> bool:
-    """L63: an "unless" whose payer is the controller of the object the
-    instruction acts on (``target_controller``, the instruction's own player:
-    ``Decider.aligned``)."""
-    return x.who == "target_controller" and x.how == "unless" and x.aligned is True
-
-
-def _not_aligned(
-    test: Callable[[tm.Decider], bool],
-) -> Callable[[tm.Terms, Read], tm.Terms]:
-    """The record with each decider ``test`` names read as not the
-    instruction's own player: as written on every share
-    (:func:`terms.resolved`)."""
-
-    def read(rec: tm.Terms, _d: Read) -> tm.Terms:
-        return dataclasses.replace(
-            rec,
-            decides=tuple(
-                dataclasses.replace(x, aligned=False) if test(x) else x
-                for x in rec.decides
-            ),
-        )
-
-    return read
-
-
 #: Every departure of removal's reading from the record: the rewrites of what
 #: it read (each on the facts it names), then the values it set, in table
 #: order. ``cards`` and the table's exhaustiveness are measured by
@@ -2715,22 +2692,6 @@ DEATH: tuple[Departure, ...] = (
         " a creature is found at every upkeep, where by the text one leaves only"
         " when the controller picks an artifact or enchantment creature or a"
         " creature token",
-    ),
-    Departure(
-        "L63",
-        ("decided",),
-        "an 'unless' of the controller of an object the ability names, the"
-        " object the instruction acts on ('Return target creature to its"
-        " owner's hand unless its controller pays {1}.' — Crystal Shard), is"
-        " another player's decision on every share: the record's payer may be"
-        " the controller (CR 118.12a: the 'unless' is the payer's option), read"
-        " as written, the share not asked (held for its own commit of the table"
-        " step's B1-3)",
-        # counted on every share's build (the controller's share: the kit's
-        # table scan builds the removal links with no share and counts none)
-        9,
-        lambda d: any(map(_unless_of_its_controller, d.site.record.decides)),
-        reads=_not_aligned(_unless_of_its_controller),
     ),
 )
 
