@@ -2290,13 +2290,17 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        49,
+        50,
         lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on two Station cards (D-7
         # Battle Cruiser; Dawnsire, Sunstar Dreadnought): the table step's C12
         # deleted L27 for a station tier, so L48 alone turns no fact there now
-        # (51 cards to 49), and it is deleted alone
+        # (51 cards to 49), and it is deleted alone. 50 since the table step's
+        # C5: Craig Boone, Novac Guard's "When you do" after its mandatory
+        # quest counters is no condition now, so the trigger's "with two or
+        # more creatures" (MinCoAttackers) is the link's one condition, which
+        # L48 alone gives it
     ),
     Departure(
         "L12c",
