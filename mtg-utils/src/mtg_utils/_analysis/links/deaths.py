@@ -39,7 +39,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, other_arm
 
 # The count-once whitelist's cost reads and supplies live in ``links.supplies``
 # (shared with the terms record); the names this module and its readers use
@@ -4836,9 +4836,23 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
 
 def _way(link: DeathLink) -> DeathLink:
     """A link without its number, its condition and its outcome: what a
-    restated "it" ("deals 4 damage instead if …") shares with the link it
-    restates, whichever arm of the "instead" each sits in."""
+    restated "it" shares with the link it restates (:func:`_restates`)."""
     return replace(link, amount=None, conditional=False, own_condition=False, branch=())
+
+
+def _restates(link: DeathLink, earlier: list[DeathLink]) -> bool:
+    """Whether ``link``, built from an "it", restates one of the ``earlier``
+    links: the same way (:func:`_way`) in the same outcome. An "it" in
+    another arm of exclusive outcomes both sit in (``outcomes.other_arm``) is
+    a link of its own, its number and condition its own: "Galvanic Blast
+    deals 4 damage instead" never resolves with the 2 damage it replaces
+    (CR 614.1a, 614.6), and its side is the side of the link it would
+    restate (the same way)."""
+    way = _way(link)
+    return any(
+        _way(other) == way and not other_arm(link.branch, other.branch)
+        for other in earlier
+    )
 
 
 def discards_its_namesake(tree: ConceptTree, cost: object) -> bool:
@@ -5419,11 +5433,10 @@ def death_links(
                 made = _next_made(tree, node, made, unit=unit)
                 node_links: list[DeathLink] = []
                 again = tag_of(getattr(node, "target", None)) in _IT
-                if link and not (
-                    again and _way(link) in map(_way, [*links, *unit_links])
-                ):
-                    # an "it" that restates the link before it ("deals 4
-                    # damage instead" — Galvanic Blast) is the same way
+                if link and not (again and _restates(link, [*links, *unit_links])):
+                    # an "it" that restates the link before it is the same
+                    # way, unless it sits in another arm of an exclusive
+                    # outcome ("deals 4 damage instead" — Galvanic Blast)
                     node_links.append(link)
                 if leaves and not again:
                     node_links.extend(

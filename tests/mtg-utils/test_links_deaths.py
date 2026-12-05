@@ -829,10 +829,14 @@ def test_a_sweep_with_no_controller_is_either_sides():
 
 def test_an_it_is_the_object_the_chain_names():
     """Burning Cloak's "deals 2 damage to that creature" is the targeted
-    creature. Galvanic Blast's "deals 4 damage instead" restates its one link."""
+    creature. Galvanic Blast's "deals 4 damage instead" names the target of
+    the 2 damage it replaces: the same side and reach, in the other arm."""
     cloak = _one("Burning Cloak", "damage")
     assert (cloak.whose, cloak.reach) == ("either", "one")
-    assert [link.route for link in _links("Galvanic Blast")] == ["damage"]
+    blast = _links("Galvanic Blast")
+    assert [(link.route, link.whose, link.reach) for link in blast] == [
+        ("damage", "either", "one")
+    ] * 2
 
 
 def test_only_creatures_fight():
@@ -1006,11 +1010,28 @@ def test_a_link_says_the_number_it_works_with(name, route, amount):
     assert _one(name, route).amount == amount
 
 
-def test_a_restated_it_keeps_the_first_number():
-    """Galvanic Blast deals 2 damage, "4 damage instead" with metalcraft: one
-    link, with the number the card always has."""
-    (blast,) = _links("Galvanic Blast")
-    assert blast.amount == 2
+def test_a_restated_it_in_another_arm_is_a_link_of_its_own():
+    """Galvanic Blast: "deals 2 damage to any target. Metalcraft — Galvanic
+    Blast deals 4 damage instead if you control three or more artifacts."
+    The 4 damage replaces the 2 (CR 614.1a, 614.6), so each arm is a link
+    with its own number: 2 in the arm the condition does not give, 4 in the
+    arm it gives, under the condition (either/or outcomes' S2)."""
+    got = [
+        (link.amount, link.conditional, [(b.kind, b.arm) for b in link.branch])
+        for link in _links("Galvanic Blast")
+    ]
+    assert got == [
+        (2, False, [("instead", "rest")]),
+        (4, True, [("instead", "taken")]),
+    ]
+
+
+def test_a_restated_it_in_no_other_arm_is_the_same_way():
+    """Lethal Exploit: "Target creature gets -2/-2 until end of turn. It gets
+    an additional -1/-1 until end of turn for each modified creature you
+    controlled as you cast this spell." The "it" restates the target's
+    shrink, in no exclusive outcome: one link."""
+    assert [link.route for link in _links("Lethal Exploit")] == ["shrink"]
 
 
 def test_an_activated_link_says_the_mana_each_use_asks():

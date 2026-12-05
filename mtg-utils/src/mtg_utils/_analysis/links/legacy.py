@@ -35,7 +35,9 @@ each away, ``impact/terms-2-fix2/outside.py``): a search's ``branch`` taken
 from the put that decides where its card goes
 (``draws._deciding_put_branch``, the census's L35: 2 links' ``branch`` and
 1 card's link count, on Distant Memories, Loyal Inventor and Scholar of New
-Horizons), and an activation cost's creature in ``sacrifices``, the use
+Horizons; since either/or outcomes' S2 its test is ``outcomes.decides``,
+which the mana searches share and which moved no card-draw link), and an
+activation cost's creature in ``sacrifices``, the use
 facts' (``deaths.unit_use_facts``, the removal slice's: 65 links on 63
 cards). Every other departure is a row.
 
@@ -74,7 +76,12 @@ Springbloom Druid's "you may sacrifice a land. If you do", Harrow's
 additional cost, Knight of the Reliquary's activation cost), which no fact
 :data:`MANA_DERIVED` names reads as a cost, so the mana number subtracts it
 once and a table step that prices a land by supply reads one of the two,
-never both; and the facts the record does not hold, read in ``mana`` as
+never both; a search's ``branch``, ``conditional`` and ``own_condition``
+read at the put that decides where its land goes, where that put's outcomes
+decide the search's (``mana._deciding_put``, ``mana._decided_facts``;
+either/or outcomes' S2, as card draw's L35: 5 links on 5 cards of the whole
+bulk, the condition not taken where it asks what was revealed: Archdruid's
+Charm); and the facts the record does not hold, read in ``mana`` as
 before: who receives (``whose`` other than yours on 137 links, 32 of them a
 token's; ``chosen`` on 42), how much (``amount`` ``None`` on 279: counted,
 open or not parsed; ``counts`` on 40), what the mana pays for

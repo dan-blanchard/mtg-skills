@@ -8711,11 +8711,7 @@ def iter_search_landings(unit: AbilityUnit) -> Iterator[tuple[str, bool]]:
     """``(destination, enters_tapped)`` for every place the UNIT's searched
     card(s) can land: the search node's own ``split`` (Cultivate's
     one-to-battlefield-tapped / rest-to-hand) plus every ``ChangeZone`` in the
-    unit whose origin is ``Library`` (the plain "put that card into X"
-    continuation) or absent with an ``Any`` / ``ParentTarget`` target (the
-    conditional-continuation shape phase emits for "put it onto the battlefield
-    tapped if it's a land card" -- an origin-less ChangeZone chained onto the
-    search's own result)."""
+    unit that puts the searched card (:func:`puts_searched_card`)."""
     for n in iter_typed_nodes(unit.node):
         t = tag_of(n)
         if t == "SearchLibrary":
@@ -8727,19 +8723,25 @@ def iter_search_landings(unit: AbilityUnit) -> Iterator[tuple[str, bool]]:
                 rest = getattr(split, "rest_destination", None)
                 if isinstance(rest, str):
                     yield rest, False
-        elif t == "ChangeZone":
-            origin = getattr(n, "origin", MISSING)
-            if origin is not MISSING and origin is not None:
-                if origin != "Library":
-                    continue
-            elif tag_of(getattr(n, "target", None)) not in (
-                "Any",
-                "ParentTarget",
-            ):
-                continue
+        elif t == "ChangeZone" and puts_searched_card(n):
             d = getattr(n, "destination", None)
             if isinstance(d, str):
                 yield d, getattr(n, "enter_tapped", None) is True
+
+
+def puts_searched_card(node: object) -> bool:
+    """Whether a ``ChangeZone`` puts the card a search of its unit found: one
+    whose origin is ``Library`` (the plain "put that card into X"
+    continuation) or absent with an ``Any`` / ``ParentTarget`` target (the
+    conditional-continuation shape phase emits for "put it onto the
+    battlefield tapped if it's a land card" -- an origin-less ChangeZone
+    chained onto the search's own result)."""
+    if tag_of(node) != "ChangeZone":
+        return False
+    origin = getattr(node, "origin", MISSING)
+    if origin is not MISSING and origin is not None:
+        return origin == "Library"
+    return tag_of(getattr(node, "target", None)) in ("Any", "ParentTarget")
 
 
 # ── land searches and mana colours (card_classify's IR reads) ─────────────────

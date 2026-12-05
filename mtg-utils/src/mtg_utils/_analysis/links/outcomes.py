@@ -14,6 +14,10 @@ amendment "either/or outcomes: the shared fact and the shared weighing").
   card-draw, mana and leave links carry them as their ``branch`` fact
   (``DrawLink.branch``, ``ManaLink.branch``, ``DeathLink.branch``),
   outermost first.
+* :func:`other_arm` — whether two links sit in different arms of one group
+  (each arm its own link: ``deaths``' restated "it", ``mana``'s searches);
+  :func:`decides` — whether a search takes its outcomes from the put that
+  decides where its cards go (``draws``, ``mana``).
 * :func:`arm_chance` — the chance one link in an outcome is worth, by its
   kind; :func:`combine` — links that resolve together, their outcomes'
   arms added at those chances (or the best, or the smaller, where no chance
@@ -86,6 +90,29 @@ class Branch(NamedTuple):
     tie_rule: str = ""
     #: For a vote whose tie rule names an outcome: that outcome's arm.
     tie_arm: str | None = None
+
+
+def other_arm(one: Sequence[Branch], two: Sequence[Branch]) -> bool:
+    """Whether two links sit in different arms of one group of exclusive
+    outcomes (each its ``branch``): only one of them resolves, so neither
+    restates the other ("instead" is a replacement effect: the event it
+    replaces never happens, CR 614.1a, 614.6; Galvanic Blast's "deals 4
+    damage instead" is a way of its own beside its 2 damage)."""
+    arms = {head.group: head.arm for head in one}
+    return any(head.group in arms and arms[head.group] != head.arm for head in two)
+
+
+def decides(search: Sequence[Branch], put: Sequence[Branch]) -> bool:
+    """Whether a search takes its outcomes from the put that decides where its
+    cards go (``search`` and ``put`` each its ``branch``): where the put sits
+    in exclusive outcomes and the search in none ("Any opponent may have you
+    put that card into your hand. If no player does, …" — Distant Memories),
+    or the put in another arm of a group the search sits in ("then shuffle
+    and put that card on top. If you control a Dragon, put that card onto the
+    battlefield tapped instead" — Embermouth Sentinel: the record files the
+    search with the put on top, its land arrives by the put onto the
+    battlefield)."""
+    return bool(put) and (not search or other_arm(search, put))
 
 
 # ── the shared weighing ────────────────────────────────────────────────────────

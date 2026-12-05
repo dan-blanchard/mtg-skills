@@ -52,7 +52,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, decides
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
@@ -2102,14 +2102,13 @@ def _deciding_put_branch(
     steps: list[_Step], at: int, puts: list[TypedMirrorNode], dest: str
 ) -> _Step:
     """The search at ``at``, in the exclusive outcomes of the put that decides
-    where its cards go (the first put to ``dest``) where the search itself
-    sits in none: "Search your library for a card, exile it … Any opponent
-    may have you put that card into your hand. If no player does, you draw
-    three cards" (Distant Memories) puts the found card into a hand only in
-    the arm the "if no player does" does not give."""
+    where its cards go (the first put to ``dest``) where those decide the
+    search's (``outcomes.decides``, which the mana links' searches read too):
+    "Search your library for a card, exile it … Any opponent may have you put
+    that card into your hand. If no player does, you draw three cards"
+    (Distant Memories) puts the found card into a hand only in the arm the
+    "if no player does" does not give."""
     step = steps[at]
-    if step.branch:
-        return step
     deciding = next(
         (
             put
@@ -2124,7 +2123,7 @@ def _deciding_put_branch(
         None,
     )
     put_step = next((s for s in steps[at + 1 :] if s.node is deciding), None)
-    if put_step is None or not put_step.branch:
+    if put_step is None or not decides(step.branch, put_step.branch):
         return step
     return replace(step, branch=put_step.branch)
 

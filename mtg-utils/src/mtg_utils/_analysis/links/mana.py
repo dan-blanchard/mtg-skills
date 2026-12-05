@@ -55,7 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
 from mtg_utils._analysis.links.supplies import cost_spends
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -91,6 +91,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     produced_amount,
     produced_colors,
+    puts_searched_card,
     reflexive_holds,
     replacement_event_tag,
     root_target_filter,
@@ -913,14 +914,17 @@ class _Built(NamedTuple):
     (:class:`legacy.ManaRead`): the instruction it is built from (``None``
     for a keyword's own), the root the mana family's reading before slice 3
     read its conditions from, the activated ability whose restrictions that
-    reading read on a ``Mana`` instruction, and whether a grant with a
-    condition of its own hands it out."""
+    reading read on a ``Mana`` instruction, whether a grant with a
+    condition of its own hands it out, and for a search, the put that
+    decides where its land goes where that put's outcomes are the search's
+    (:func:`_deciding_put`)."""
 
     link: ManaLink
     node: object
     root: object
     ability: object = None
     granting: bool = False
+    decided_by: object = None
 
 
 def _net(amount: int | None, mana_in: int | None) -> int | None:
@@ -1762,22 +1766,73 @@ def _search_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> list[_Buil
     ("That land's controller may search their library for a basic land card,
     put it onto the battlefield, then shuffle. You may search your library
     for a basic land card, put it onto the battlefield" — Demolition Field:
-    an opponent's land and yours), where one player's alternative searches
-    (a kicker's "instead") stay one link; and a found land the searcher puts
-    under your control (:func:`_given_land`)."""
+    an opponent's land and yours), and one player's search in another arm
+    of exclusive outcomes than that player's searches before it, a link of
+    its own with its own count ("If this spell was kicked, instead search
+    your library for two basic land cards" — Grow from the Ashes: the
+    kicked search never resolves with the one it replaces, CR 614.1a,
+    614.6); a found land the searcher puts under your control
+    (:func:`_given_land`); each search with the put that decides where its
+    land goes, where that put's outcomes are the search's
+    (:func:`_deciding_put`)."""
     first = _search_link(tree, unit, way) or _others_search_link(tree, unit, way)
     if first is None:
         return []
     out = [first]
-    receivers = {first.link.whose}
     for node, colors in _land_searches(unit):
         if node is first.node:
             continue
         searcher = _searcher_whose(tree, unit, node)
-        if searcher[0] not in receivers:
-            receivers.add(searcher[0])
+        here = _branch_at(tree, node)
+        if all(
+            other_arm(_branch_at(tree, built.node), here)
+            for built in out
+            if built.link.whose == searcher[0]
+        ):
             out.append(_node_search_link(tree, unit, way, node, colors, searcher))
-    return _given_land(unit, out)
+    return [
+        built._replace(decided_by=_deciding_put(tree, unit, built.node))
+        for built in _given_land(unit, out)
+    ]
+
+
+def _branch_at(tree: ConceptTree, node: object) -> tuple[Branch, ...]:
+    """The exclusive outcomes the record puts ``node`` in (``legacy.branches``),
+    none for a node of no record."""
+    found = terms.site(tree, node)
+    return legacy.branches(found) if found is not None else ()
+
+
+def _deciding_put(tree: ConceptTree, unit: AbilityUnit, search: object) -> object:
+    """The put that decides where a search's land goes, where its outcomes are
+    the search's (``outcomes.decides``, card draw's reading of the same
+    shape, ``draws._deciding_put_branch``): the first put of the searched
+    card (``reads.puts_searched_card``) onto the battlefield after the
+    search, up to the next search of the unit ("then shuffle and put that
+    card on top. If you control a Dragon, put that card onto the battlefield
+    tapped instead" — Embermouth Sentinel: its land arrives only by the
+    "instead"); ``None`` where there is none or its outcomes are the
+    search's own."""
+    if tag_of(search) != "SearchLibrary":
+        return None
+    after = False
+    for cnode in unit.effects:
+        node = cnode.node
+        if node is search:
+            after = True
+        elif after and tag_of(node) == "SearchLibrary":
+            return None
+        elif (
+            after
+            and puts_searched_card(node)
+            and getattr(node, "destination", None) == "Battlefield"
+        ):
+            return (
+                node
+                if decides(_branch_at(tree, search), _branch_at(tree, node))
+                else None
+            )
+    return None
 
 
 def _given_land(unit: AbilityUnit, searches: list[_Built]) -> list[_Built]:
@@ -2864,9 +2919,11 @@ def _record_facts(
     of the whole pool hits it (``impact/terms-3/loose.py``), and nothing outside
     ``_analysis/links/`` builds mana links yet (``labels.ramp_links`` and the
     mana number have no reader outside it), so a new phase shape that hit it
-    would stop a tool or a test, never a tune."""
+    would stop a tool or a test, never a tune. A search whose land arrives
+    by a put whose outcomes decide the search's (``_Built.decided_by``)
+    takes that put's (:func:`_decided_facts`)."""
     found = terms.site(tree, built.node) if built.node is not None else None
-    return legacy.mana_facts(
+    facts = legacy.mana_facts(
         legacy.ManaRead(
             site=_required(tree, found, built.link),
             unit=unit,
@@ -2881,6 +2938,45 @@ def _record_facts(
         ),
         share=share,
     )
+    if built.decided_by is None:
+        return facts
+    at_put = _record_facts(
+        tree,
+        unit,
+        built._replace(node=built.decided_by, decided_by=None),
+        own=own,
+        gate=gate,
+        chain=chain,
+        share=share,
+    )
+    return {**facts, **_decided_facts(tree, built.decided_by, at_put)}
+
+
+#: The facts a search takes from the put that decides where its land goes
+#: (:func:`_decided_facts`): the arm it sits in and that arm's condition.
+_DECIDED: tuple[str, ...] = ("branch", "conditional", "own_condition")
+
+
+def _decided_facts(
+    tree: ConceptTree, put: object, at_put: dict[str, Any]
+) -> dict[str, Any]:
+    """What a search takes from the put that decides where its land goes
+    (``at_put``, the put's derived facts): its exclusive outcomes, and the
+    condition that gives that put's arm, which gates the land's arrival
+    ("If you control a Dragon, put that card onto the battlefield tapped
+    instead" — Embermouth Sentinel). A condition that asks what was
+    revealed (the record's ``random_or_revealed``: "Put it onto the
+    battlefield tapped if it's a land card" — Archdruid's Charm, whose
+    searcher picks the card) is not taken: no ruling reads a condition on
+    the card a search's own player found, so the number keeps its reading
+    of the search alone until the slice that weighs "otherwise" reads it."""
+    found = terms.site(tree, put)
+    revealed = found is not None and any(
+        cond.asks == "random_or_revealed" for cond in found.record.conditions
+    )
+    return {
+        fact: at_put[fact] for fact in _DECIDED if not (revealed and fact != "branch")
+    }
 
 
 def _required(
