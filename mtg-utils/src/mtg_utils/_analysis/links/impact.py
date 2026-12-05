@@ -40,6 +40,7 @@ from mtg_utils._analysis.links.deaths import (
     DeathLink,
     card_counter_placements,
     card_leave_links,
+    sacrificer_unread,
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -2304,21 +2305,6 @@ def _edict(link: DeathLink) -> bool:
 _ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
 
 
-#: The faces whose link the free choice on your side holds back (the table
-#: step's B1-3, item 4): each link reads ``whose`` "either" where its text
-#: names only another player's permanent, so your side's number is wrong by
-#: the text whatever the pick, and the free choice would raise it fourfold.
-#: Held at the victim's share until the read of whose permanent it is is
-#: fixed (the backlog); ``test_links_terms_deciders`` fails once a link reads
-#: another player's permanent alone, and the row goes.
-FREE_CHOICE_HELD: Mapping[str, str] = {
-    # "Enchant creature or planeswalker an opponent controls / At the
-    # beginning of your upkeep, enchanted permanent's controller sacrifices a
-    # nonland permanent of their choice": ParentTargetController
-    "Strangling Grasp": "the sacrificer controls the permanent an opponent's",
-}
-
-
 def _victim_picks_another(link: DeathLink) -> bool:
     """Whether a sacrifice (or a move, "each player returns a permanent they
     control" — Words of Wind) another player makes lets them pick a permanent
@@ -2391,8 +2377,9 @@ def per_use(
     a free choice of yours, read at its best for what the number counts (the
     table step's B1-3, item 4): on your own share alone (``side``'s share
     is yours: ``side`` ``"yours"``, where none is given), so the ``"any"``
-    side's reading of your creatures keeps the victim's share; a link held
-    back (:data:`FREE_CHOICE_HELD`) keeps it too."""
+    side's reading of your creatures keeps the victim's share; so does a
+    link whose sacrificer's side the record cannot give
+    (``deaths.sacrificer_unread``: :func:`impact` passes ``False``)."""
     if yours_to_pick is None:
         yours_to_pick = side == "yours"
     if link.whose == "self":
@@ -2644,9 +2631,7 @@ def per_use(
         count *= 1.0 - board.none_named(
             "yours", first, turn=spread_turn
         ) * board.none_named("theirs", first, board.opponents, turn=spread_turn)
-    if _victim_picks_another(link) and not (
-        yours_to_pick and link.card not in FREE_CHOICE_HELD
-    ):
+    if _victim_picks_another(link) and not yours_to_pick:
         # the victim gives up a creature only a share of the time; on your
         # side the player who picks is you, a free choice the number reads
         # at its best for what it counts, a creature (``CONTEXT.md``, "Free
@@ -3908,13 +3893,15 @@ def link_impact(
     stays: Stays = "",
     made: float | None = None,
     cast_turn: float | None = None,
+    *,
+    yours_to_pick: bool | None = None,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
     and what arrived since each time after; no link takes more creatures than
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
-    it once (:func:`per_use`)."""
+    it once (:func:`per_use`, which ``yours_to_pick`` is passed to)."""
     count, by_turn = uses_by_turn(
         link, mana_value, board, side, stays, made, cast_turn=cast_turn
     )
@@ -3926,19 +3913,27 @@ def link_impact(
         return 0.0
     if link.whose == "self":
         # the card itself leaves once
-        return min(per_use(link, board, side) * count, 1.0)
+        return min(per_use(link, board, side, yours_to_pick=yours_to_pick) * count, 1.0)
     sides = _sides(link, side)
     if not sides:
         return 0.0
     if len(sides) > 1 and _each_side(link):
         return sum(
-            link_impact(link, mana_value, board, one, stays, cast_turn=cast_turn)
+            link_impact(
+                link,
+                mana_value,
+                board,
+                one,
+                stays,
+                cast_turn=cast_turn,
+                yours_to_pick=yours_to_pick,
+            )
             for one in sides
         )
     left = turns_out(mana_value, board, stays)
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
     ever = sum(board.creatures_on(one) for one in sides) + arriving
-    once = _per_use_on(link, board, side, stays, by_turn)
+    once = _per_use_on(link, board, side, stays, by_turn, yours_to_pick=yours_to_pick)
     if (
         link.reach == "all"
         and "CombatRelation" not in link.narrowed
@@ -3959,6 +3954,8 @@ def _per_use_on(
     side: Side,
     stays: Stays,
     by_turn: tuple[tuple[float, float], ...],
+    *,
+    yours_to_pick: bool | None = None,
 ) -> float:
     """What one use takes, on each turn of use (``by_turn``:
     :func:`uses_by_turn`) by that turn's spread of creature counts, weighted
@@ -3966,9 +3963,12 @@ def _per_use_on(
     (:func:`per_use`). With no uses, every turn pooled."""
     total = sum(used for _turn, used in by_turn)
     if total <= 0 or not _turn_known(link, board, stays):
-        return per_use(link, board, side, stays)
+        return per_use(link, board, side, stays, yours_to_pick=yours_to_pick)
     return (
-        sum(used * per_use(link, board, side, stays, turn) for turn, used in by_turn)
+        sum(
+            used * per_use(link, board, side, stays, turn, yours_to_pick=yours_to_pick)
+            for turn, used in by_turn
+        )
         / total
     )
 
@@ -4165,7 +4165,14 @@ def spell_class(link: DeathLink, board: Board, stays: Stays) -> Stays:
     return stays
 
 
-def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+def card_link_impact(
+    card: dict,
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    *,
+    yours_to_pick: bool | None = None,
+) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
     paid for (:func:`cast_value`). A link that takes only creatures with a
     counter of a kind the card puts on creatures itself takes those it
@@ -4175,24 +4182,42 @@ def card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> f
     would read repeating at its own rate (:func:`_at_its_rate`), so a
     condition or an unread limit never raises the number. A use with two
     routes, one of which skips its summoning-sickness wait, reads each
-    route's value at its weight (:func:`wait_routes`)."""
+    route's value at its weight (:func:`wait_routes`). ``yours_to_pick``:
+    :func:`per_use`'s."""
     return sum(
-        weight * _ceilinged(card, read, board, side)
+        weight * _ceilinged(card, read, board, side, yours_to_pick=yours_to_pick)
         for weight, read in wait_routes(link, board, link.skip_wait)
     )
 
 
-def _ceilinged(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+def _ceilinged(
+    card: dict,
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    *,
+    yours_to_pick: bool | None = None,
+) -> float:
     """:func:`card_link_impact` for one route of the link: counting once a
     ceiling on what it reads repeating at its own rate."""
-    once = _card_link_impact(card, link, board, side)
+    once = _card_link_impact(card, link, board, side, yours_to_pick=yours_to_pick)
     repeating = _at_its_rate(link, board)
     if repeating is None:
         return once
-    return min(once, _card_link_impact(card, repeating, board, side))
+    return min(
+        once,
+        _card_link_impact(card, repeating, board, side, yours_to_pick=yours_to_pick),
+    )
 
 
-def _card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+def _card_link_impact(
+    card: dict,
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    *,
+    yours_to_pick: bool | None = None,
+) -> float:
     """:func:`card_link_impact` for one reading of the link."""
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
@@ -4220,9 +4245,29 @@ def _card_link_impact(card: dict, link: DeathLink, board: Board, side: Side) -> 
             unmarked = replace(
                 link, narrowed=tuple(t for t in link.narrowed if t not in marks)
             )
-            return min(link_impact(unmarked, value, board, side, stays, made), placed)
+            return min(
+                link_impact(
+                    unmarked,
+                    value,
+                    board,
+                    side,
+                    stays,
+                    made,
+                    yours_to_pick=yours_to_pick,
+                ),
+                placed,
+            )
     return min(
-        link_impact(read, at, board, side, stays, made, cast_turn=turn)
+        link_impact(
+            read,
+            at,
+            board,
+            side,
+            stays,
+            made,
+            cast_turn=turn,
+            yours_to_pick=yours_to_pick,
+        )
         for read, at, turn in _readings(card, link, board, value)
     )
 
@@ -4359,7 +4404,12 @@ def impact(
     share (:func:`side_share`)."""
     share = side_share(side)
     scored = [
-        (card_link_impact(card, link, board, side), link)
+        (
+            card_link_impact(
+                card, link, board, side, yours_to_pick=_your_pick(card, link, side)
+            ),
+            link,
+        )
         for link in counted_links(
             card, dies=dies, blinks=blinks, accepts=accepts, share=share
         )
@@ -4375,6 +4425,22 @@ def impact(
     total = min(total, _ever(card, board, side))
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1] if best[0] > 0 else None)
+
+
+def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
+    """:func:`per_use`'s ``yours_to_pick`` for one of ``card``'s links on
+    ``side``: ``False`` on your side where the player who sacrifices is named
+    only as the controller of the permanent the card's Aura is attached to,
+    and the record holds no enchant restriction to say whose that is
+    (``deaths.sacrificer_unread``: Strangling Grasp), so the pick is not read
+    as yours; ``None`` (``side``'s own reading) otherwise."""
+    if (
+        side == "yours"
+        and _victim_picks_another(link)
+        and sacrificer_unread(card, link)
+    ):
+        return False
+    return None
 
 
 def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> float:

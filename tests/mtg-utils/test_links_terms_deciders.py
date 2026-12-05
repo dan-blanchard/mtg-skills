@@ -570,34 +570,46 @@ def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
     assert hand - before > 4e-3
 
 
-#: Item 4's held links (``impact.FREE_CHOICE_HELD``): on Commander, (face, your
-#: side's value, held). Each link reads ``whose`` "either" where its text gives
-#: only another player's permanent: the enchanted permanent is an opponent's
-#: (Strangling Grasp: "Enchant creature or planeswalker an opponent
-#: controls"). With the free choice it would read 0.6417 (``impact/table-b1-3/
-#: verdict-wip-item4-nohold-vs-8a22ebca.txt``). The test fails once the read
-#: gives such a link another player's permanent alone, and the hold goes.
-
-
-@pytest.mark.parametrize(
-    ("name", "face", "held"),
-    [
-        ("Vengeful Strangler // Strangling Grasp", "Strangling Grasp", 0.1604),
-    ],
-)
-def test_a_held_link_keeps_the_victims_share(name, face, held):
+@pytest.mark.retirement_canary
+def test_an_unread_host_keeps_the_victims_share():
+    """Strangling Grasp: "Enchant creature or planeswalker an opponent
+    controls / At the beginning of your upkeep, enchanted permanent's
+    controller sacrifices a nonland permanent of their choice, then that
+    player loses 1 life." Phase's record gives the face no ``Enchant``
+    keyword, so whose the enchanted permanent is cannot be read (CR 303.4:
+    "What an Aura can be attached to is defined by its enchant keyword
+    ability"), and the sacrifice reads either side. On your side the pick is
+    not read as yours (``deaths.sacrificer_unread``): the victim's share
+    stays, 0.1604 on Commander (with the pick read as yours it would be
+    0.6417, wrong by the text: the sacrificer is an opponent). Once phase
+    types the enchant line this fails: then read the enchanted permanent's
+    controller by its filter in the shared read of who sacrifices
+    (``reads._sac_actor_scope``, beside the watched object's side), and
+    delete ``deaths.sacrificer_unread``."""
     from mtg_utils._analysis.links import deaths, impact
 
-    assert face in impact.FREE_CHOICE_HELD
-    card = test_card(name)
-    whose = {
-        lk.whose
+    card = test_card("Vengeful Strangler // Strangling Grasp")
+    grasp = next(t for t in trees_for(card) if t.name == "Strangling Grasp")
+    assert grasp.card_enchant_filter is None, (
+        "test_an_unread_host_keeps_the_victims_share: RETIRE-READY — phase "
+        "types Strangling Grasp's enchant restriction"
+    )
+    links = [
+        lk
         for lk in deaths.card_leave_links(card, "you")
-        if lk.card == face and lk.role == "effect"
-    }
-    assert whose == {"either"}, whose
+        if lk.card == "Strangling Grasp" and lk.role == "effect"
+    ]
+    assert {lk.whose for lk in links} == {"either"}
+    assert all(deaths.sacrificer_unread(card, lk) for lk in links)
     got = impact.impact(card, impact.COMMANDER, "yours")[0]
-    assert got == pytest.approx(held, abs=5e-4)
+    assert got == pytest.approx(0.1604, abs=5e-4)
+    # the shape is an Aura's alone: Phyrexian Obliterator's trigger watches
+    # only the card and names its source's controller, a creature's
+    obliterator = test_card("Phyrexian Obliterator")
+    assert not any(
+        deaths.sacrificer_unread(obliterator, lk)
+        for lk in deaths.card_leave_links(obliterator, "you")
+    )
 
 
 def test_an_opponents_watched_source_makes_its_controller_sacrifice():

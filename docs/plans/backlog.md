@@ -727,14 +727,20 @@ phase-rs issue.
   went). Both stay the owner's.
 - **What the table step's B1-3 (the share, turned on) left** (2026-12-04; ADR-0070's
   amendment "the table step, B1-3: the share, turned on"; proofs
-  `~/mtg/tuner-work/cause-graph/impact/table-b1-3/`). (a) `impact.FREE_CHOICE_HELD` holds three
-  links at the victim's share whose `whose` reads either side where the text names only an
-  opponent's permanent (wrong by the text before and after B1-3; the free choice would read
-  0.883, 0.642, 0.573 on Commander): Michiko Konda, Truth Seeker and Strangling Grasp (phase
-  writes "that player" / "enchanted permanent's controller" as `ParentTargetController` in a
-  trigger with no target) and Dispersal ("Each opponent returns ...": `ScopedPlayer` with no
-  player scope). Fix the read once per shape (the correction layer or the whose read), then
-  delete the hold and its test. (b) The proof kit's table scan builds the removal links with
+  `~/mtg/tuner-work/cause-graph/impact/table-b1-3/`). (a) Strangling Grasp's sacrifice ("Enchant
+  creature or planeswalker an opponent controls / At the beginning of your upkeep, enchanted
+  permanent's controller sacrifices a nonland permanent of their choice") reads either side:
+  phase's record gives the face no `Enchant` keyword (as on 66 other Aura faces at v0.133.0,
+  the Role tokens among them), so whose the enchanted permanent is cannot be read. On your
+  side the pick is not read as yours (`deaths.sacrificer_unread`, structural, behind the
+  retirement canary `test_an_unread_host_keeps_the_victims_share`: 0.1604 on Commander; the
+  text gives 0). Once phase types the enchant line, read the enchanted permanent's controller
+  by its filter in `reads._sac_actor_scope` (beside the watched object's side, B1-3 fix 1a)
+  and delete the predicate. Restoring a dropped `Enchant` line for every Aura face would be a
+  correction of its own (`dropped_keywords`), with its own reach. B1-3 fix round 1 replaced
+  `impact.FREE_CHOICE_HELD` (a name map) with that predicate and fixed the other two reads
+  (Michiko Konda, Truth Seeker; Dispersal).
+  (b) The proof kit's table scan builds the removal links with
   no share, so a removal row that turns a card only on one share recounts short: DEATH L17b
   (stated 2: Pillar Tombs of Aku on the controller's share, Star Athlete) recounts 1, and the
   scan cannot see a share-only turn at all (B1-3's transient L63 recounted 0 of its 9).

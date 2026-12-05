@@ -69,6 +69,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_value,
     counter_kind_any,
     delayed_trigger_conditions,
+    effect_filter,
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
@@ -94,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_static_defs,
     list_field,
     memo_on,
+    names_no_watched_object,
     negative_pt_field,
     or_arms,
     plain_creatures,
@@ -2010,6 +2012,43 @@ def _chosen_by_a_scoped_player(
     if scope in _EACH_PLAYER_SCOPES:
         return "either"
     return None
+
+
+def sacrificer_unread(card: dict, link: DeathLink) -> bool:
+    """Whether the player who sacrifices for ``link`` is named only as the
+    controller of the permanent the card's Aura face is attached to, on a
+    face whose record holds no enchant restriction to say whose that
+    permanent is. The shape: a trigger of the Aura that watches no object
+    but the card, whose sacrifice of a permanent of phase's
+    ``ParentTargetController`` follows no instruction naming an object
+    (``reads.names_no_watched_object``), so "that player" can only be the
+    enchanted permanent's controller (CR 303.4: an Aura is attached to the
+    object it enchants), and the face carries no ``Enchant`` keyword
+    (``ConceptTree.card_enchant_filter`` is ``None``). Strangling Grasp, at
+    phase v0.133.0: "Enchant creature or planeswalker an opponent controls /
+    At the beginning of your upkeep, enchanted permanent's controller
+    sacrifices a nonland permanent of their choice", its enchant line
+    dropped as on 66 other Aura faces. Its link reads either side, and
+    :func:`impact.impact` does not read the pick on your side as yours
+    (``test_an_unread_host_keeps_the_victims_share``, a retirement canary
+    that fails once phase types the face's enchant restriction)."""
+    if link.role != "effect" or link.route != "sacrifice" or link.unit_index < 0:
+        return False
+    for tree in trees_for(dict(card)):
+        if tree.name != link.card or "Aura" not in tree.card_subtypes:
+            continue
+        if tree.card_enchant_filter is not None:
+            return False
+        if link.unit_index >= len(tree.units):
+            return False
+        unit = tree.units[link.unit_index]
+        return unit.origin == "trigger" and any(
+            tag_of(c.node) == "Sacrifice"
+            and filter_controller(effect_filter(c.node)) == "ParentTargetController"
+            and names_no_watched_object(unit, c.node)
+            for c in unit.effects
+        )
+    return False
 
 
 def _fights_the_card(target: object) -> bool:

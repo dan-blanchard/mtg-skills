@@ -11610,6 +11610,30 @@ def _names_the_watched_object(unit: AbilityUnit, node: object) -> bool:
     return False
 
 
+def names_no_watched_object(unit: AbilityUnit, node: object) -> bool:
+    """Whether a trigger's instruction names by its controller ("its
+    controller", "that player": phase's ``ParentTargetController``) an object
+    neither an earlier instruction nor the trigger's own filters name: no
+    instruction before it names an object (:func:`_names_the_watched_object`)
+    and the trigger watches no object but the card itself (the fields
+    :func:`_watched_object_side` reads, each absent or ``SelfRef``). On an
+    Aura that object is the permanent it is attached to (CR 303.4: "An Aura
+    enters the battlefield attached to an object or player"): Strangling
+    Grasp's "At the beginning of your upkeep, enchanted permanent's
+    controller sacrifices a nonland permanent of their choice"."""
+    if not _names_the_watched_object(unit, node):
+        return False
+    target = getattr(unit.node, "valid_target", MISSING)
+    names = ["valid_source", "valid_card"]
+    if tag_of(target) == "Typed" and getattr(target, "type_filters", None):
+        names.append("valid_target")
+    return not any(
+        _present(watched := getattr(unit.node, name, MISSING))
+        and tag_of(watched) != "SelfRef"
+        for name in names
+    )
+
+
 def _every_players_step(unit: AbilityUnit) -> bool:
     """Whether a step trigger watches every player's step: phase writes "at
     the beginning of each player's upkeep" as ``valid_target: Player``, where
