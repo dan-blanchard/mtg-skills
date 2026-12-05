@@ -1074,3 +1074,98 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
     tree = trees_for(test_card(name))[0]
     units = [u for u in tree.units if list_field(u.node, "activation_restrictions")]
     assert any(holds_restriction(tree, u) for u in units) is held
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # A state restriction is now a condition in the removal number, read
+        # once: the use was held to once by its restriction word before and is
+        # held by the condition's own word now, at the condition value 0.70.
+        # Underhanded Designs ({1}{B} Enchantment): "{1}{B}, Sacrifice this
+        # enchantment: Destroy target creature. Activate only if you control two
+        # or more artifacts." Once as it arrives ("other permanent|2": 0.8300 /
+        # 0.8533 / 0.8773), a timed kill at the level 0.915. Was 0.7594 /
+        # 0.7808 / 0.8027.
+        # commander: 0.8773 x 0.915 x 0.70 = 0.5619
+        ("Underhanded Designs", LIMITED, "theirs", 0.5316),
+        ("Underhanded Designs", BRAWL, "theirs", 0.5465),
+        ("Underhanded Designs", COMMANDER, "theirs", 0.5619),
+        # Candletrap ({W} Aura): "Coven — {2}{W}, Sacrifice this Aura: Exile
+        # enchanted creature. Activate only if you control three or more
+        # creatures with different powers." Its ability asks more mana than its
+        # card: the arrival of a card of mana value 3 ("other permanent|3":
+        # 0.8056 / 0.8352 / 0.8691). Was 0.7372 / 0.7642 / 0.7952.
+        # commander: 0.8691 x 0.915 x 0.70 = 0.5567
+        ("Candletrap", LIMITED, "theirs", 0.5160),
+        ("Candletrap", COMMANDER, "theirs", 0.5567),
+        # Infected Vermin: "Threshold — {3}{B}: This creature deals 3 damage to
+        # each creature and each player. Activate only if there are seven or
+        # more cards in your graveyard." The ruling's own example, 3.108 to
+        # 2.176 on Commander: main's value (the number's own figure, an
+        # intermediate) times 0.70.
+        # commander: 3.1081 x 0.70 = 2.1757
+        ("Infected Vermin", COMMANDER, "theirs", 2.1757),
+        # Bloodshot Trainee: "{T}: This creature deals 4 damage to target
+        # creature. Activate only if this creature's power is 4 or greater."
+        # Was theirs 0.5376 on Commander (an intermediate); it leaves
+        # Commander's removal row.
+        # commander: 0.5376 x 0.70 = 0.3764
+        ("Bloodshot Trainee", COMMANDER, "theirs", 0.3764),
+        # Desert: "{T}: This land deals 1 damage to target attacking creature.
+        # Activate only during the end of combat step." A timing: no condition,
+        # its number unchanged, main's (the number's own figure; 0.131 had the
+        # timing been read as a condition, the plan's figure).
+        ("Desert", COMMANDER, "theirs", 0.9813),
+    ],
+    ids=_id,
+)
+def test_p2_a_state_restriction_removes_at_the_condition_value(name, board, side, hand):
+    value = impact(test_card(name), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Boxing Ring ({1}{G} Artifact): "{T}: Create a Treasure token. Activate
+        # only if you control a creature that fought this turn." (MANA L42 read
+        # no restriction on a token.) Counted once, on arrival ("other
+        # permanent|2": 0.8300 / 0.8533 / 0.8773), one mana, now at 0.70. Was
+        # 0.8300 / 0.8533 / 0.8773.
+        # commander: 0.8773 x 0.70 = 0.6141
+        (LIMITED, 0.5810),
+        (BRAWL, 0.5973),
+        (COMMANDER, 0.6141),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_p2_a_state_restriction_on_a_token_makes_mana_at_the_condition_value(
+    board, hand
+):
+    assert mana_made(test_card("Boxing Ring"), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # An attack restriction the numbers price at the attack rate is read
+        # once, by that price, and no condition on top of it: card draw read it
+        # as both, so these go UP by 1 / 0.70 (main's value, the number's own
+        # figure, an intermediate).
+        # Horizon Seeker: "Boast — {1}{G}: Search your library for a basic land
+        # card, reveal it, put it into your hand, then shuffle. (Activate only
+        # if this creature attacked this turn and only once each turn.)" Was
+        # 0.1213 / 0.1877 / 0.1614.
+        # commander: 0.1614 / 0.70 = 0.2305
+        ("Horizon Seeker", LIMITED, 0.1733),
+        ("Horizon Seeker", COMMANDER, 0.2305),
+        # Glint-Horn Buccaneer: "{1}{R}, Discard a card: Draw a card. Activate
+        # only if this creature is attacking." Was 0.0491 on Commander.
+        # commander: 0.0491 / 0.70 = 0.0702
+        ("Glint-Horn Buccaneer", COMMANDER, 0.0702),
+    ],
+    ids=_id,
+)
+def test_p2_a_priced_attack_restriction_is_no_condition_too(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
