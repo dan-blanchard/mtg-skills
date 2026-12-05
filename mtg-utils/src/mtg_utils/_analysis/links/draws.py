@@ -37,6 +37,7 @@ number that will read these links; each fact below is one a ruling asks for.
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -1282,10 +1283,20 @@ def _record_facts(
     if found is None:
         msg = f"{tree.name}: a card-draw link ({verb}) with no terms record"
         raise LookupError(msg)
-    return legacy.draw_facts(
-        legacy.DrawRead(found, unit, root, node, verb, own_unit, static),
-        share=share,
-    )
+    read = legacy.DrawRead(found, unit, root, node, verb, own_unit, static, share)
+    seen = _READS.get()
+    if seen is not None:
+        seen.append(read)
+    return legacy.draw_facts(read, share=share)
+
+
+#: The records the links of the unit :func:`_tree_links` is walking were read
+#: at (:func:`_record_facts` adds each, with the share it is read on), so the
+#: count-once word rows can read a finished link's (:func:`_number_words`);
+#: ``None`` outside that walk.
+_READS: ContextVar[list[legacy.DrawRead] | None] = ContextVar(
+    "draw_link_reads", default=None
+)
 
 
 def _base(
@@ -2909,12 +2920,13 @@ def _rated_trigger(link: DrawLink) -> bool:
     )
 
 
-def _number_words(link: DrawLink) -> list[str]:
+def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[str]:
     """What of a repeatable link the card-draw number does not price, past the
     death family's tests (as ``mana._link_words`` for the mana number): plan
     E35's R6 (a trigger the card family's measurements left thin, an optional
     trigger), another player's choice, an amount counted off what no board
-    carries, a play of cards another ability exiles."""
+    carries, a play of cards another ability exiles. ``reads`` are the
+    records the link's facts were read at (:func:`legacy.draw_words`)."""
     if not link.repeatable:
         return []
     words = []
@@ -2922,7 +2934,7 @@ def _number_words(link: DrawLink) -> list[str]:
         if not _rated_trigger(link):
             words.append("no measured rate for its event (plan E35 R6)")
         else:
-            words += legacy.draw_words(link)
+            words += legacy.draw_words(link, reads)
     if link.opponent_decides:
         words.append("an opponent's choice")
     top = link.delivery == "static" and link.from_zone == "Library"
@@ -2968,10 +2980,15 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         }
         spell = unit.origin == "ability" and unit.kind == "Spell"
         once = is_self_cast_trigger(unit)
-        found = [
-            *(_static_links(tree, unit) if unit.origin == "static" else ()),
-            *_unit_links(tree, unit, modes.get(id(unit))),
-        ]
+        seen: list[legacy.DrawRead] = []
+        token = _READS.set(seen)
+        try:
+            found = [
+                *(_static_links(tree, unit) if unit.origin == "static" else ()),
+                *_unit_links(tree, unit, modes.get(id(unit))),
+            ]
+        finally:
+            _READS.reset(token)
         for link in found:
             # a loyalty ability is priced as the activated ability it is (CR
             # 606.2; the mana family's reading, ``mana._link_words``)
@@ -3004,7 +3021,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
             if link.conditional:
                 words.append("a condition")
-            words += _number_words(link)
+            # the records its facts were read at: its unit's, at its verb
+            words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             repeatable = link.repeatable and not link.spends_itself
             if once and link.delivery == own:
                 repeatable = False

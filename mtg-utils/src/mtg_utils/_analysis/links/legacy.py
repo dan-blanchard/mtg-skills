@@ -550,7 +550,9 @@ class DrawRead:
     (``draws`` sets it; no row reads it since the table step deleted L41),
     and the share the facts are read on (:func:`draw_facts` sets it: the
     player the link is counted for, by who gains, ``draws.counted_share``;
-    L25d reads it)."""
+    L25d reads it). A count-once word row's predicate also reads the finished
+    link (``link``: :func:`draw_words` sets it on each read the link's facts
+    were read at)."""
 
     site: tm.Site
     unit: AbilityUnit | None
@@ -560,6 +562,7 @@ class DrawRead:
     own_unit: bool
     static: bool = False
     share: tm.Share | None = None
+    link: DrawLink | None = None
 
 
 #: What a row's predicate reads: one card-draw, mana or leave link (or, for a
@@ -578,7 +581,8 @@ class Departure:
     after the derivation (``sets``: one value for every fact it names, a
     mapping of a value per fact, or a callable of the read), or the
     count-once words it adds to a finished link (``words``; card draw's,
-    read on every link, ``applies`` unasked; a :data:`USES` row's, each with
+    added where ``applies`` holds on one of the records the link's facts
+    were read at, given the link, :func:`draw_words`; a :data:`USES` row's, each with
     the key of the cost leaf it stands for, so it takes that leaf's place
     among the record's words). ``blocked_by`` names what must
     be fixed before the row can be deleted without a wrong answer by the
@@ -1454,11 +1458,25 @@ def _read_for(
     return d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
 
 
-def draw_words(link: DrawLink) -> list[str]:
+def draw_words(link: DrawLink, reads: tuple[DrawRead, ...]) -> list[str]:
     """The count-once words the rows of :data:`DRAW` add to a finished
     card-draw link: a repeatable trigger with a measured rate
-    (``draws._number_words`` asks)."""
-    return [w for dep in DRAW if dep.words is not None for w in dep.words(link)]
+    (``draws._number_words`` asks). ``reads`` are the records the link's
+    facts were read at (each on the share it was read on): a word row adds
+    its words where its predicate holds on one of them, given the finished
+    link (:attr:`DrawRead.link`), as every other row's predicate reads the
+    link's record. A link read at no record raises, as one with no record
+    does where its facts are read (``draws._record_facts``)."""
+    if not reads:
+        msg = f"{link.card}: a card-draw link ({link.verb}) read at no record"
+        raise LookupError(msg)
+    seen = tuple(dataclasses.replace(d, link=link) for d in reads)
+    return [
+        w
+        for dep in DRAW
+        if dep.words is not None and any(map(dep.applies, seen))
+        for w in dep.words(link)
+    ]
 
 
 # ── slice 3: mana ──────────────────────────────────────────────────────────────
