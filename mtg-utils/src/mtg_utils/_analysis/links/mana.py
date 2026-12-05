@@ -56,7 +56,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
-from mtg_utils._analysis.links.supplies import cost_spends
+from mtg_utils._analysis.links.supplies import add_spends, cost_spends
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
@@ -2837,6 +2837,12 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             )
             if mine:
                 derived["sacrifices"] += paid
+                # the supplies its activation cost spends beside those the
+                # record says it gives up as it resolves
+                derived["spends"] = add_spends(
+                    cast("tuple[tuple[str, int], ...]", facts.get("spends", ())),
+                    derived["spends"],
+                )
                 link = replace(link, **facts)  # type: ignore[arg-type]
             if link.repeatable and _ends_its_card(tree, built.node):
                 # it happens only as its controller gives up the card itself

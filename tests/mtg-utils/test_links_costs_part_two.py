@@ -178,3 +178,67 @@ def test_item_3_its_use_ends_the_cards_stay():
     ]
     assert links
     assert all(not k.conditional and not k.optional and not k.repeatable for k in links)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Item 4, cards from your hand: a discard given up as the ability resolves
+        # is priced by the cards you can spare, as a discard in an activation cost
+        # is (``Board.supply("discard")``); a resolving discard is read as naming
+        # no card (``supplies._any_card``). One-shots read the one condition value
+        # and read none now: main's value over 0.70 (main's value is the number's
+        # own intermediate).
+        # Bitter Reunion: "When this enchantment enters, you may discard a card. If
+        # you do, draw two cards." main: 0.6899, 0.7093, 0.7293
+        ("Bitter Reunion", "gained", (0.9856, 1.0133, 1.0418)),
+        # Abandon Attachments: "You may discard a card. If you do, draw two cards."
+        # main: 0.6503, 0.6759, 0.7208
+        ("Abandon Attachments", "gained", (0.9289, 0.9655, 1.0298)),
+        # Tether Technician: "When this creature enters, you may discard a card.
+        # When you do, this creature deals 2 damage to any target." main: 0.3470,
+        # 0.4148, 0.4491
+        ("Tether Technician", "theirs", (0.4957, 0.5926, 0.6416)),
+        # Armix, Filigree Thrasher: "Whenever Armix attacks, you may discard a card.
+        # When you do, target creature defending player controls gets -X/-X ..."
+        # (held to once by its other words) main: 0.2542, 0.2305, 0.4076; it
+        # enters the Commander removal row
+        ("Armix, Filigree Thrasher", "theirs", (0.3631, 0.3293, 0.5823)),
+        # Ill-Timed Explosion: "Draw two cards. Then you may discard two cards. When
+        # you do, Ill-Timed Explosion deals X damage to each creature ..." main:
+        # 1.1010, 0.7910, 3.5388
+        ("Ill-Timed Explosion", "theirs", (1.5728, 1.1300, 5.0555)),
+        # A repeating one is no longer held to once by the condition: it repeats,
+        # capped by the spare cards over the turns it is out. Each use of a loot
+        # moves 1 card drawn less 1 discarded and 1 filtered at the stated quarter
+        # (0.25), delivered 0.95: 0.2375 a use.
+        # Shadow of the Goblin: "At the beginning of your first main phase, discard
+        # a card. If you do, draw a card." (mandatory, G54) uses: the spare cards
+        # over its turns out, 1.0785 / 1.2683 / 1.4797 (``Board.supply``, the
+        # number's own intermediate; uncapped 2.33 / 2.70 / 3.14): x 0.2375 =
+        # 0.2561, 0.3012, 0.3514 (main: 0.1035, 0.1062, 0.1112, the count-once
+        # ceiling at the condition value)
+        ("Shadow of the Goblin", "gained", (0.2561, 0.3012, 0.3514)),
+        # Quintorius, History Chaser: "[+1]: You may discard a card. If you do,
+        # draw two cards, then mill a card." 2 drawn less 1 discarded and 1
+        # filtered at 0.25 = 1.25, x 0.95 = 1.1875 a use; uses: the spare cards
+        # over its turns out, 0.7680 / 0.7222 / 1.1131 (each under its turns
+        # out, 1.95 / 1.89 / 2.79): 0.9120, 0.8576, 1.3218 (main: 0.5726, 0.6507,
+        # 0.6933)
+        ("Quintorius, History Chaser", "gained", (0.9120, 0.8576, 1.3218)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_a_discard_priced_by_spare_cards(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
+
+
+def test_item_4_a_resolving_discard_carries_its_supply():
+    """The draw after "you may discard a card. If you do" carries the discard
+    as ``spends``, as a discard in an activation cost does, and is no
+    condition, no option."""
+    links = [k for k in card_draw_links(test_card("Akki Ronin")) if k.verb == "Draw"]
+    assert links
+    assert all(k.spends == (("discard", 1),) and not k.optional for k in links)

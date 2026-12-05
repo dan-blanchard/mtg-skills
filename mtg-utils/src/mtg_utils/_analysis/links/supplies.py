@@ -15,11 +15,13 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._card_ir.crosswalk.reads import (
+    MISSING,
     filter_controller,
     filter_predicates,
     iter_cost_leaves,
     list_field,
     plain_creatures,
+    present,
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
@@ -183,7 +185,7 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
         return ("life", life) if life is not None else None
     if tag == "Discard" and getattr(leaf, "self_ref", None) is not True:
         count = cost_count(getattr(leaf, "count", None))
-        if getattr(leaf, "filter", None) is None and count is not None:
+        if _any_card(leaf) and count is not None:
             return ("discard", count)
         return None
     if tag == "Exile" and getattr(leaf, "zone", None) == "Graveyard":
@@ -208,6 +210,34 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
         ):
             return ("tapped", count)
     return None
+
+
+def _any_card(leaf: object) -> bool:
+    """Whether a discard names no card: a cost leaf's ``filter`` of ``None``,
+    or an instruction's phase writes none for (``MISSING``: "you may discard
+    a card. If you do, draw a card." — Akki Ronin; "Discard a card. If you
+    do, draw a card." — Akoum Flameseeker), unless it discards at random or
+    under an "unless" filter (a card its player does not pick)."""
+    found = getattr(leaf, "filter", None)
+    if found is None:
+        return True
+    return (
+        found is MISSING
+        and getattr(leaf, "random", None) is not True
+        and not present(getattr(leaf, "unless_filter", MISSING))
+    )
+
+
+def add_spends(
+    *spends: tuple[tuple[str, int], ...],
+) -> tuple[tuple[str, int], ...]:
+    """Supplies spent (``DeathLink.spends``'s form), added by pool and sorted:
+    an activation cost's and those given up as the ability resolves."""
+    out: dict[str, int] = {}
+    for spent in spends:
+        for pool, each in spent:
+            out[pool] = out.get(pool, 0) + each
+    return tuple(sorted(out.items()))
 
 
 def cost_spends(

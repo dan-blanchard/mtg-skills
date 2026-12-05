@@ -114,8 +114,17 @@ def test_a_rummage_discards_before_it_draws():
 
 
 def test_an_optional_rummage_on_a_cast_repeats():
+    """Artist's Talent: "Whenever you cast a noncreature spell, you may discard
+    a card. If you do, draw a card." The discard is a cost priced by the cards
+    you can spare (ADR-0070's amendment "costs, part two"): no option, its
+    supply on the link."""
     link = _one("Artist's Talent")
-    assert (link.discard_when, link.optional, link.repeatable) == ("before", True, True)
+    assert (link.discard_when, link.optional, link.repeatable) == (
+        "before",
+        False,
+        True,
+    )
+    assert link.spends == (("discard", 1),)
 
 
 def test_a_discard_paid_as_a_cost_is_the_draws():

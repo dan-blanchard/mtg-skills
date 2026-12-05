@@ -3783,9 +3783,12 @@ def _priced_wait(a: After) -> bool:
 #: owner's ruling on costs, "wherever the card writes it and whether the
 #: ability is one-shot or repeating"; ADR-0070's amendment "costs, part two"):
 #: the card itself, always there to give up (the reason of the owner's ruling
-#: on a mandatory "Do X. If you do": "always payable"). A plain creature is
-#: :func:`_priced_wait`'s.
-PRICED_ON_RESOLUTION: frozenset[What] = frozenset({"the_card"})
+#: on a mandatory "Do X. If you do": "always payable"), and cards from your
+#: hand (a discard, by spare cards). A plain creature is :func:`_priced_wait`'s.
+#: Mana is not among them: a trigger's or a spell's payment has no reading in
+#: the use-rate table (measured on activated abilities), the amendment's
+#: item 4.
+PRICED_ON_RESOLUTION: frozenset[What] = frozenset({"the_card", "discard"})
 
 
 def priced_option(tt: TreeTerms, a: After | None) -> bool:
@@ -4010,6 +4013,32 @@ def creatures_given(s: Site) -> int:
         op = s.terms.payments.get(a.on) if a.on is not None else None
         n += (op.count or 1) if op else 1
     return n
+
+
+def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
+    """The measured supplies given up for the instruction as the ability
+    resolves (§4.3 ``spends``, the resolving part; :func:`supplies_spent` is
+    the activation cost's): the pools of what the option priced as a cost
+    (:func:`priced_option`) or the mandatory cost the board prices
+    (:func:`paid_mandatory`) that it waits on gives up (:attr:`TreeTerms.
+    given_with`), by each payment's count, summed by pool and sorted: "At the
+    beginning of your end step, you may discard a card. If you do, draw a
+    card" caps the draw by the cards you can spare, as a discard in an
+    activation cost does."""
+    a = s.record.after
+    if (
+        a is None
+        or a.on is None
+        or not (priced_option(s.terms, a) or paid_mandatory(a))
+    ):
+        return ()
+    return supplies.add_spends(
+        *(
+            ((p.pool, p.count or 1),)
+            for p in s.terms.given_with.get(a.on, ())
+            if p.supply == "measured" and p.pool
+        )
+    )
 
 
 def activation_payments(s: Site) -> Iterator[Payment]:

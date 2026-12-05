@@ -190,10 +190,11 @@ def test_an_empty_table_reads_the_record_alone():
         # (blocked: the number weighs that arm at the rest of the option's
         # value already)
         ("L43b", "Zur's Weirding", "Draw", "opponent_decides", False, True),
-        # "Whenever this creature deals combat damage to a player, you may discard
-        # a card. If you do, draw a card.": the trigger's "you may" read on the
-        # draw too
-        ("L45", "Academy Raider", "Draw", "optional", True, False),
+        # "Whenever you cast an instant spell, you may pay {1}. If you do, draw a
+        # card.": the trigger's "you may" read on the draw too (Academy Raider's
+        # "you may discard a card. If you do" until costs part two priced the
+        # discard as a cost, no option)
+        ("L45", "Lunar Mystic", "Draw", "optional", True, False),
         # "… You may reveal a land card from among them and put it into your
         # hand.": the record's "up to", which card draw's optional never read
         ("L10", "Contagious Vorrac", "Dig", "optional", False, True),
@@ -323,9 +324,6 @@ def test_the_rows_each_row_is_deleted_with():
         # from among them and put it into your hand.": L45 puts back the
         # option L10 drops
         ("L45", "Trail of Crumbs", "Dig", "optional"),
-        # "Whenever you exert a creature, you may discard a card. If you do,
-        # draw a card.": L45 puts back the option L10c drops
-        ("L45", "Battlefield Scavenger", "Draw", "optional"),
     ],
 )
 def test_a_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
@@ -397,11 +395,12 @@ def test_l34_a_cast_from_a_graveyard_is_cast_elsewhere_alone():
 
 
 def test_l2_an_optional_trigger_is_held_back():
-    """Academy Raider's optional combat-damage trigger carries plan E35's R6
-    word with the table, none without L2."""
+    """Lunar Mystic's optional cast trigger ("you may pay {1}. If you do, draw a
+    card": a mana payment on a trigger, no cost the board prices) carries plan
+    E35's R6 word with the table, none without L2."""
     rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L2")
-    (full,) = [k for k in _links("Academy Raider", legacy.DRAW) if k.verb == "Draw"]
-    (alone,) = [k for k in _links("Academy Raider", rest) if k.verb == "Draw"]
+    (full,) = [k for k in _links("Lunar Mystic", legacy.DRAW) if k.verb == "Draw"]
+    (alone,) = [k for k in _links("Lunar Mystic", rest) if k.verb == "Draw"]
     assert legacy.R6 in full.unpriced
     assert legacy.R6 not in alone.unpriced
 

@@ -53,6 +53,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
+from mtg_utils._analysis.links.supplies import add_spends
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
@@ -2962,12 +2963,14 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words = [*blockers, *words]
                 used = facts
                 if "sacrifices" in facts:
-                    # an activation cost's creatures beside those the record
-                    # says it gives up as it resolves (``terms.creatures_
-                    # given``: Garruk, the Veil-Cursed's "[-1]: Sacrifice a
-                    # creature. If you do, search …"), as ``mana`` adds them
+                    # an activation cost's creatures and supplies beside those
+                    # the record says it gives up as it resolves (``terms.
+                    # creatures_given``, ``terms.supplies_given``: Garruk, the
+                    # Veil-Cursed's "[-1]: Sacrifice a creature. If you do,
+                    # search …"), as ``mana`` adds them
                     paid = facts["sacrifices"] + link.sacrifices
-                    used = {**facts, "sacrifices": paid}
+                    spent = add_spends(facts["spends"], link.spends)
+                    used = {**facts, "sacrifices": paid, "spends": spent}
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
             if link.conditional:
                 words.append("a condition")

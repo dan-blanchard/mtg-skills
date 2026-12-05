@@ -46,6 +46,7 @@ from mtg_utils._analysis.links.outcomes import Branch, other_arm
 # are kept here.
 from mtg_utils._analysis.links.supplies import (
     SUPPLIES,  # noqa: F401
+    add_spends,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -1129,6 +1130,7 @@ def _death_link(
     counts: str = "",
     gives_up: bool = False,
     sacrifices: int = 0,
+    spends: tuple[tuple[str, int], ...] = (),
     branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
@@ -1175,6 +1177,7 @@ def _death_link(
         counts=counts,
         gives_up=gives_up,
         sacrifices=sacrifices,
+        spends=spends,
         branch=branch,
     )
 
@@ -1211,6 +1214,7 @@ def _record_facts(
         "cast_elsewhere": facts["cast_elsewhere"],
         "certain": not facts["decided"],
         "sacrifices": facts["sacrifices"],
+        "spends": facts["spends"],
         "branch": facts["branch"],
     }
 
@@ -5494,7 +5498,9 @@ def death_links(
                 # resolving ones ("[-2]: You may sacrifice a creature. When
                 # you do, destroy …" — Grist, the Hunger Tide)
                 sacrifices=sacrificed + link.sacrifices,
-                spends=spends if activated else link.spends,
+                # the supplies the activation cost spends and those given
+                # up as the ability resolves (``terms.supplies_given``)
+                spends=add_spends(spends, link.spends),
                 needs_copy=namesake or link.needs_copy,
                 **(unit_facts if link.delivery == delivery else {}),
             )

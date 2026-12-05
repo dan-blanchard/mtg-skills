@@ -521,10 +521,11 @@ def _uncapped_resolving_cost(d: Read) -> bool:
     """A mandatory "Do X. If you do" whose X the record prices by its supply
     (:func:`terms.paid_mandatory`), where X is neither the card itself (given
     up once) nor a plain creature (``sacrifices``, capped by the creatures
-    you have), on an ability that goes again (an activated ability, a
-    repeating trigger): no link fact caps its uses by that supply
-    (``spends`` and ``counter_uses`` are the activation cost's,
-    ``deaths.unit_use_facts``), so the cost read as no condition would let
+    you have) nor a supply the link's ``spends`` carries (cards from your
+    hand, ...: :func:`terms.supplies_given`, costs part two), on an ability
+    that goes again (an activated ability, a repeating trigger): no link
+    fact caps its uses by that supply (``counter_uses`` is the activation
+    cost's, ``deaths.unit_use_facts``), so the cost read as no condition would let
     the link repeat with no limit ("Whenever this creature attacks or
     blocks, remove a +1/+1 counter from it. If you do, it deals 1 damage to
     any target." — Clockwork Hydra; "At the beginning of your end step,
@@ -537,6 +538,7 @@ def _uncapped_resolving_cost(d: Read) -> bool:
         or unit is None
         or not tm.paid_mandatory(a)
         or a.what in (("the_card",), ("plain_creature",))
+        or tm.supplies_given(d.site)
     ):
         return False
     if unit.origin == "ability":
@@ -565,6 +567,7 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "optional": tm.optional,
     "opponent_decides": tm.decided,
     "sacrifices": tm.creatures_given,
+    "spends": tm.supplies_given,
 }
 
 #: The deciders who may be the controller (each player in turn, either
@@ -1261,7 +1264,10 @@ DRAW: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        35,
+        # 35 before costs part two's discard: Akki Ronin's "attacks alone"
+        # is the one condition left on its draw once the discard it waits on
+        # is a cost
+        36,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on four Station cards (H.M.S.
@@ -1344,11 +1350,14 @@ DRAW: tuple[Departure, ...] = (
         # Scavenger, Unscrupulous Contractor); 234 before costs part two's
         # item 3, whose option giving up the card itself is a cost too (Blood
         # Speaker, Curse of Silence, Dreamcatcher, Impaler Shrike, Pitchstone
-        # Wall, Sanctum of Ugin, Servant of the Stinger)
-        227,
+        # Wall, Sanctum of Ugin, Servant of the Stinger); 227 before its
+        # discard priced by spare cards (54 cards: Akki Ronin, Big Wheel,
+        # Bitter Reunion, Erebos's Titan, Keldon Raider, …)
+        173,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
-        # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger): each
+        # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger, until
+        # costs part two priced its discard as a cost, no option): each
         # drops the record's "you may" on the instruction, L45 adds the
         # trigger's; L45 deleted alone, the link is not optional where
         # both readings say optional
@@ -1415,8 +1424,10 @@ DRAW: tuple[Departure, ...] = (
         # Bane, Lord of Darkness's and Palantír of Orthanc's draws optional;
         # 207 before costs part two's item 3, whose option giving up the card
         # itself is no option and goes off once (Blood Speaker, Sanctum of
-        # Ugin, Servant of the Stinger)
-        204,
+        # Ugin, Servant of the Stinger); 204 before its discard priced by
+        # spare cards (16 cards: Akki Ronin, Artist's Talent, Wandering
+        # Champion, …)
+        188,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
     ),
@@ -1578,6 +1589,7 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "optional": tm.may_decline,
     "opponent_pays": tm.decided,
     "sacrifices": tm.creatures_given,
+    "spends": tm.supplies_given,
     "branch": branches,
 }
 
@@ -1973,6 +1985,7 @@ DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "cast_elsewhere": tm.cast_elsewhere,
     "decided": tm.decided,
     "sacrifices": tm.creatures_given,
+    "spends": tm.supplies_given,
     "branch": branches,
 }
 

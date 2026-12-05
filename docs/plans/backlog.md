@@ -858,11 +858,13 @@ phase-rs issue.
   DEATH L63: a mandatory cost the board prices on an ability that goes again is capped by no
   link fact (Dawn of a New Age 0.5834 to 3.8140 cards on Commander without the row; Clockwork
   Hydra 0.3546 to 0.6973 theirs): the resolving payment's supply on the link (`counter_uses`
-  from the counters the card enters with, `spends`). (ii) The optional costs of a measured
-  supply other than a creature (mana 529 records, cards from hand 150, life 36, a land 10, a
-  graveyard 4): COST prices them, the record reads the controller's own condition. (iii)
-  `supplies.cost_spend` reads a resolving discard's `filter` (`MISSING`) as a filter: every
-  resolving discard is "unmeasured" (Akoum Flameseeker). (iv) CLOSED by costs part two, item 3
+  from the counters the card enters with, `spends`; costs part two puts the resolving supply on
+  `spends`, `terms.supplies_given`, so L63 is left with the card's own counters). (ii) The
+  optional costs of a measured supply other than a creature (mana 529 records, cards from hand
+  150, life 36, a land 10, a graveyard 4): COST prices them, the record reads the controller's
+  own condition; costs part two prices cards from hand (item 4). (iii) CLOSED by costs part two,
+  item 4 (`supplies._any_card`: a resolving discard names no card unless at random or under an
+  "unless" filter; the mandatory ones priced by G54's view, Akoum Flameseeker). (iv) CLOSED by costs part two, item 3
   (an optional give-up of the card itself is a cost: no condition, and what waits on it goes
   off once, `terms.priced_option`, `terms.ends_its_card`).
   (e8) LEFT BY THE REVIEW OF "A FORCED MOVE IS AN EDICT" (`drafts/review-edict-moves.md`). (i)
