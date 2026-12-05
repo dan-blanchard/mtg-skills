@@ -860,14 +860,23 @@ phase-rs issue.
   other than yours, creatures you control get -0/-2", a condition on whose turn it is, for the
   owner: read as a condition it falls 2.205 to 0.654 on Commander (your side), which its text
   does not support. C8 deleted DRAW L12, MANA L12 and DEATH L12 (a mode chosen as the card
-  enters, a free choice: 12 cards up, Outpost Siege into Commander's removal row), keeping DEATH
-  L12c, blocked: Feed the Machine's and May Civilization Collapse's "target opponent chooses
-  self or others" is another player's choice the record files as the controller's mode. Left by
-  C8: the count-once whitelist's word "a condition" (`deaths._condition_blockers`) still reads
-  a trigger's `ChosenLabelIs` as a condition, so a Siege's step trigger counts once (Frontier
-  Siege's "each of your main phases" {G}{G} 1.668 on Commander); and a free choice read at its
-  best in each number over-counts the pair on Frontier Siege, Outpost Siege, Mirrodin Besieged
-  and Phenomenon Investigators. C9 deleted DEATH L15 (the legend rule's link reads the copy's
+  enters, a free choice: nine cards up, Outpost Siege into Commander's removal row), keeping
+  DEATH L12c, blocked: Feed the Machine's and May Civilization Collapse's "target opponent
+  chooses self or others" is another player's choice the record files as the controller's mode.
+  C8 left the count-once whitelist's word "a condition" (`deaths._condition_blockers`) reading a
+  trigger's `ChosenLabelIs`, the ruling applied by half; the fix round's fix 2 lifted it, and
+  five cards now repeat (Outpost Siege theirs 0.491 to 1.521 and 0.296 to 1.222 cards, Palace
+  Siege 0.585 to 2.268 cards, Phenomenon Investigators yours 0.883 to 2.578, on Commander).
+  Frontier Siege's mana ("the step None") and fight ("a watched object the rate does not
+  read"), Frostcliff Siege's and Hollowmurk Siege's draws (their events have no measured rate)
+  and Struggle for Project Purity's ("an amount counted off the board") stay counted once by
+  words of their own. Left: a free choice read at its best in each number over-counts the pair
+  on Frontier Siege, Outpost Siege, Mirrodin Besieged and Phenomenon Investigators (larger on
+  Outpost Siege since fix 2: both of its modes now repeat); and Phenomenon Investigators's
+  Doubt counts a creature of yours returned at every end step, the card itself always one
+  ("a nonland permanent you own", no "other"), so on the turns it is your only creature (0.738
+  of its 2.578 uses on Commander) the use returns it and repeats only if it is cast again,
+  which the number does not price. C9 deleted DEATH L15 (the legend rule's link reads the copy's
   terms: ten cards down on your side, Aurora Shifter 0.225 to 0.158 on Commander); two of them,
   Dutiful Replicator's "you may pay {1}. When you do" and Felhide Spiritbinder's "you may pay
   {1}{R}. If you do", read a mana payment on resolution as a condition, as every link of theirs

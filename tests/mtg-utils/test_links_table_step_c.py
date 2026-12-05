@@ -397,9 +397,14 @@ def test_c8_a_label_chosen_as_it_enters_is_no_count_once_word():
 # creature of yours, ``HasSupertype:Legendary``, at the condition value, which
 # the per-use figures below hold). The link read no condition; it reads the
 # copy instruction's now, so each figure is its figure before times 0.70. The
-# figures are the probe's (``probe-c9-after.txt``): uses x per use (the 0.70
-# in it) = value. A range of 0.0005: the smallest move, Dutiful Replicator's on
-# limited, is 0.0045.
+# figures are the probe's (``table-c1/probe-c9-after.txt``): uses x per use =
+# value, uses the copy's own count, per use the number's own intermediate
+# figure (the 0.70 in it), not re-derived from the board's inputs here except
+# Commander's 0.1715 = 0.70 x 0.2450, the chance a legendary creature of yours
+# is there given one or more (1 - ``Board.none_named`` over your pooled spread
+# with ``Board.names`` of "HasSupertype:Legendary", 0.095; the review's
+# ``review-table-c1/hand-out.txt``). A range of 0.0005: the smallest move,
+# Dutiful Replicator's on limited, is 0.0045.
 
 C9_WITHIN = 0.0005
 
@@ -482,17 +487,6 @@ C9_WITHIN = 0.0005
         ("Shifting Woodland", BRAWL, 0.1269),
         # commander: 0.8905 x 0.1715 = 0.1527
         ("Shifting Woodland", COMMANDER, 0.1527),
-        # Sliver Queen Avatar: "Whenever you cast a non-Sliver creature spell,
-        # exile that spell. If you do, create a token that's a copy of a random
-        # non-Shapeshifter Sliver creature card (...)": the copy waits on the
-        # exile of the spell, something given up the board does not price (legal
-        # nowhere). Was 0.1402 / 0.1085 / 0.1580.
-        # limited: 0.7955 x 0.1233 = 0.0981
-        ("Sliver Queen Avatar", LIMITED, 0.0981),
-        # brawl: 0.8726 x 0.0870 = 0.0759
-        ("Sliver Queen Avatar", BRAWL, 0.0759),
-        # commander: 0.8905 x 0.1242 = 0.1106
-        ("Sliver Queen Avatar", COMMANDER, 0.1106),
         # Thousand-Faced Shadow: "When this creature enters from your hand, if
         # it's attacking, create a token that's a copy of another target attacking
         # creature.": the trigger's own "if it's attacking". Was 0.1241 / 0.1169 /
@@ -509,3 +503,19 @@ C9_WITHIN = 0.0005
 def test_c9_the_legend_rules_link_reads_the_copys_terms(name, board, hand):
     value = impact(test_card(name), board, "yours")[0]
     assert value == pytest.approx(hand, abs=C9_WITHIN)
+
+
+def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
+    """Rite of Replication, a card of the deleted row legal in every format
+    that holds it (Sliver Queen Avatar, a mover of the row, is legal nowhere):
+    "Kicker {5} (...) Create a token that's a copy of target creature. If
+    this spell was kicked, create five of those tokens instead." The legend
+    rule's link of each copy reads its copy's terms: the kicked copy's is
+    conditional, the plain copy's not, and the removal number, which takes
+    the better link, reads the plain one, unchanged by the deletion."""
+    legend = [
+        k
+        for k in counted_links(test_card("Rite of Replication"))
+        if k.route == "legend"
+    ]
+    assert sorted(k.conditional for k in legend) == [False, True]

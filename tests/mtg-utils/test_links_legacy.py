@@ -1549,7 +1549,9 @@ def test_c7_the_state_rows_other_cards_read_their_condition():
     whose numbers do not move: "Threshold — Enchanted creature gets an
     additional +2/-2 as long as there are seven or more cards in your
     graveyard." (Patriarch's Desire: the additional +2/-2 is conditional, the
-    first "+2/-2" not, and the removal number takes the first) and "This
+    first "+2/-2" not; the two add up, no exclusive arms, but the removal
+    number keeps the larger of two -2 links under one key, so the condition
+    moves nothing) and "This
     creature gets -2/-2 as long as black is the most common color among all
     permanents or is tied for most common." (Goham Djinn, one of five such
     Djinns), each with the table as it stands and with it emptied."""

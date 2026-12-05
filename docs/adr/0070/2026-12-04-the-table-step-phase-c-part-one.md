@@ -53,7 +53,11 @@ your upkeep, you may sacrifice an artifact, enchantment, or token. If you don't,
 creature."; a nontoken Creature — Horror whose adventure, Have for Dinner, makes a Human token
 and a Food), the removal number on your side, 0.320 / 0.434 / 0.425 to 1.173 / 1.882 / 1.695 on
 the limited, Brawl and Commander boards (the plan's 0.425 to 1.695; Yawgmoth Demon, the row's
-other card, moves no number: it sacrifices an artifact, no creature). Worked by hand
+other card, "At the beginning of your upkeep, you may sacrifice an artifact. If you don't, tap
+this creature and it deals 2 damage to you.", moves no number: its link reads no creature
+(`creature` False, `types` Artifact), though by its text an artifact creature can be sacrificed,
+the opposite of how Sugarmaw's "token" is read: the same missing narrowing for the kinds of
+permanent a sacrifice names; this sentence corrected by the fix round). Worked by hand
 (`table-c1/probe_leave.py`, `probe-c2-before.txt`, `probe-c2-after.txt`): after, the trigger
 goes off at each of your upkeeps the card is out (Commander: 0.0847 + 0.2073 + 0.2525 + 0.2553
 + 0.2302 + 0.1872 + 0.1495 + ... = 1.695 uses), and each use takes one creature of yours with
@@ -154,10 +158,18 @@ weigh exclusive outcomes), now the -2/-2: theirs 0.731 / 0.736 / 0.784 to 0.547 
 0.649, yours 0.801 / 0.806 / 0.839 to 0.624 / 0.682 / 0.597 (the plan's yours 0.839 to 0.597);
 on Commander theirs, 0.8691 uses (the Aura on the creature it is aimed at, once, in the share of
 seen copies cast) x 0.7462 (the creatures a -2/-2 takes there) = 0.649, against the -5/-5's
-0.8691 x 0.70 x 0.9028 = 0.549 (`probe-c7-drop-theirs.txt`, `probe-c7-drop.txt`). Patriarch's
-Desire and the five Djinns turn `conditional` (and the count-once word "a condition") with no
-number moving: Patriarch's Desire's first "+2/-2" carries no condition and is the better arm; a
-Djinn's -2/-2 on itself reads the same either way. Row crossings: none (the plan's "Serra's Boon
+0.8691 x 0.70 x 0.9028 = 0.549 (`probe-c7-drop-theirs.txt`, `probe-c7-drop.txt`). That value is
+below the weighed reading (0.743 theirs, 0.767 yours on Commander, the owner's ruling G57) and
+further from it than main's: the fix round below holds the shape back as DEATH L32d, and the card
+reads main's values again. Patriarch's Desire and the five Djinns turn `conditional` (and the
+count-once word "a condition") with no number moving. Patriarch's Desire's two reductions add up
+("Enchanted creature gets +2/-2. Threshold — Enchanted creature gets an additional +2/-2 as long
+as there are seven or more cards in your graveyard."): they are no exclusive arms, but the number
+keeps the larger of two -2 links under one key and never reads the -4 under threshold, an
+under-read older than this slice, so the threshold link's condition moves nothing. A Djinn's
+-2/-2 on itself reads the same either way because `impact.per_use` returns a certain death for
+a link on the card itself before reading its size or condition (the backlog, by the fix round).
+Row crossings: none (the plan's "Serra's Boon
 leaves Commander's removal row" belongs to the characteristic shape, which stays: by
 `probe-c7-left-rows.txt` it would leave it at 0.353 as a condition). Of the plan's "8 down", this
 slice keeps Guild Artisan and Precipitous Drop; Clutch of Undeath, Gift of Fangs, Nyx Infusion,
@@ -224,14 +236,18 @@ Outpost Siege (Khans' card play and Dragons' damage), Mirrodin Besieged (Mirran'
 the token count and Phyrexian's loot in the card-draw number), Phenomenon Investigators (Believe's
 Horror tokens and Doubt's return and draw). Listed, not fixed here.
 
-**Left as it was, and a gap the slice shows.** Each trigger a label opens still counts once: the
-count-once whitelist's word "a condition" for an ability's own condition
-(`deaths._condition_blockers`, outside the tables) reads the `ChosenLabelIs` on the trigger, so
-Frontier Siege's "each of your main phases" mana, Palace Siege's upkeep return and the other
-Sieges' step triggers are counted once at full value, not at their repeating rate; the slice
-does not touch it (the tables' rows only). Feed the Machine and May Civilization Collapse (DEATH
+**Left as it was, and a gap the slice shows.** Each trigger a label opens still counted once:
+the count-once whitelist's word "a condition" for an ability's own condition
+(`deaths._condition_blockers`, outside the tables) read the `ChosenLabelIs` on the trigger, the
+owner's ruling applied by half. The word alone held Outpost Siege, Palace Siege, Monastery Siege,
+Mirrodin Besieged and Phenomenon Investigators to one use; Frontier Siege's mana ("the step
+None") and fight ("a watched object the rate does not read"), Frostcliff Siege's and Hollowmurk
+Siege's draws ("the event deals_damage" / "the event counter_added", "no measured rate for its
+event") and Struggle for Project Purity's ("an amount counted off the board") are held by words
+of their own. The slice did not touch it (the tables' rows only); the fix round below does. Feed the Machine and May Civilization Collapse (DEATH
 L12c, blocked) move nothing. The proof (`table-c1/verdict-C8.txt`, against C7's dump): the
-numbers moved on the eleven cards above alone, the link facts on nine (`conditional` and
+numbers moved on the nine cards above alone (eleven entries: Frontier Siege and Outpost Siege
+in two numbers each), the link facts on nine (`conditional` and
 `own_condition`; Feed the Machine and May Civilization Collapse unchanged), the removal row on
 Outpost Siege alone, no lane, label or wait, every row's recount equal to its stated cards. The
 commander need pages (`needs-C8.txt`, `needs-C8-movers.txt`): no page changes in its top 10 or
@@ -287,3 +303,102 @@ top 10 or top 25; the movers' values fall on the 252 pages that list them, far b
 (the largest move, Aurora Shifter on "the commander leaving the battlefield", 6,657 cards,
 rank 5,671 to 5,800), each down as the ruling says. The tables hold DRAW 22 rows, MANA 20,
 DEATH 26 (seventeen blocked), USES 2.
+
+### Fix round 1
+
+An independent review of the part (`~/mtg/tuner-work/cause-graph/drafts/review-table-c1.md`,
+outputs in `impact/review-table-c1/`) passed C1, C2, C4 and C9 and found two faults that move
+numbers (F1, F2) and six of text and tests (F3 to F8). The round's proofs are in
+`~/mtg/tuner-work/cause-graph/impact/table-c1-fix1/` (the proof kit, every card the bulk
+holds; card texts from `kit/card.sh`, rules from `rules-lookup`, `rules.txt`).
+
+**Fix 0: the rebase holds.** On the branch as rebased onto main's `a97cb0dc` (`3d334930`), the
+dump against main's baseline (`verdict-3d334930-vs-main.txt`) moves exactly the review's
+cards (24 by name: one in C1, two in C4, two in C7, nine in C8, ten in C9), and the table scan
+is clean. The tables are DRAW 22 rows (eight blocked), MANA 20, DEATH 26 (seventeen blocked),
+USES 2, main having deleted DEATH L25: the counts above and in `legacy.py`'s docstring say so.
+A fragment the rebase left in the backlog is gone.
+
+**Fix 1: an "instead" upgrade's condition, DEATH L32d (review F1).** C7 made Precipitous
+Drop's "-5/-5 instead as long as you've completed a dungeon" conditional, and the removal
+number, which takes the better of two links under one key and weighs no "instead", then read
+the card as if no dungeon were ever completed: below the reading the owner's ruling G57 gives
+("A repeating ability with a better version "instead": the plain part in full, the ceiling on
+what the upgrade adds": 0.743 theirs on Commander) and further from it than main's. Row
+**L32d** holds that shape out of the deleted state shape: a static toughness reduction under a
+condition on a state of the game that takes more than a reduction of the same creatures with
+no condition beside it on the card (`legacy._upgrades_a_plain_reduction`), reading no
+condition, blocked until the removal number weighs an "instead" (the plan's B9). The whole-bulk
+scan (`scan-static-instead-3d334930.txt`) finds 13 conditional static toughness reductions;
+two sit beside a plain one of the same creatures, Precipitous Drop's (-5 beside -2) and
+Patriarch's Desire's ("an additional +2/-2" beside "+2/-2", which phase types the same way but
+which takes no more than the plain one, so the number's better link is the plain one either
+way): the row holds Precipitous Drop alone. Precipitous Drop reads main's values again
+(`verdict-86a233c1-vs-3d334930.txt`: it alone moved; `fix1-precipitous-values.txt`): theirs
+0.547 / 0.619 / 0.649 to 0.731 / 0.736 / 0.784, yours 0.624 / 0.682 / 0.597 to 0.801 / 0.806 /
+0.839 on the limited, Brawl and Commander boards. By hand (`hand-fix1.txt`): the Aura cast once
+in the share of seen copies cast (0.8060 / 0.8352 / 0.8691), aimed at a creature of toughness 5
+or less (`toughness_at_most[5]` 0.98 / 0.92 / 0.90): theirs at the level 0.915 over the
+opponents' pooled spreads, 0.9078 / 0.8810 / 0.9019 a use; yours 0.9937 / 0.9646 / 0.9659. No
+row crossing.
+
+**Fix 2: a label chosen as the permanent enters is no count-once word (review F2).** C8 applied
+the owner's ruling ("A mode chosen as the permanent enters (...) is covered by the earlier
+ruling that such a mode is a free choice") to the condition value but not to the count-once
+whitelist's word "a condition" (`deaths._condition_blockers`), which read the label and held
+each trigger it opens to one use: the half-application the amendment "a ruling reaches its
+reason" names. The word no longer reads a label (`deaths._chosen_as_it_entered`: phase's
+`ChosenLabelIs`, alone or with other labels; an "And" with a state keeps it, Barrensteppe
+Siege's Mardu), in the removal, card-draw and mana numbers alike. The record's other
+mode-as-entered tags, a Ring-bearer's choice (CR 701.54a: "Each time the Ring tempts you,
+choose a creature you control"), are no label chosen as the permanent enters and keep the word
+(no number moves either way: `condition-word-fix2-wip.txt`, the tree that also lifted them,
+moved the same five cards). The word now stands on 4,072 abilities of 3,550 Commander-legal
+cards (`condition-word-ecdc35d0.txt`; was 4,110 on 3,567). On the whole bulk five cards move
+(`verdict-ecdc35d0-vs-86a233c1.txt`, `pool-ecdc35d0-vs-86a233c1.txt`), each worked by hand from
+its text and the board's inputs (`scripts/hand_fix2.py`, `hand-fix2.txt`: the share of games
+the permanent is out on each turn from the arrival table, the reach and the stay tables; every
+hand value equals the public entry), limited / Brawl / Commander:
+
+- Outpost Siege, "• Dragons — Whenever a creature you control leaves the battlefield, this
+  enchantment deals 1 damage to any target.": at the measured rate your creatures leave the
+  battlefield (`Board.your_leaves`), 1.2555 / 0.8821 / 2.0207 uses, each destroying a creature
+  of toughness 1 when one is there (CR 704.5g; `toughness_at_most[1]` over the spread of the
+  turn, never above the mean creatures of toughness 1): theirs 0.2255 / 0.227 / 0.491 to
+  0.533 / 0.342 / 1.521, yours 0.283 / 0.276 / 0.292 to 0.687 / 0.396 / 0.970. "• Khans — At
+  the beginning of your upkeep, exile the top card of your library. Until end of turn, you may
+  play that card.": half a card each upkeep after the cast, 0.242 / 0.268 / 0.296 to 0.747 /
+  0.993 / 1.222 cards. It stays in the removal row on every board (it entered Commander's with
+  C8): no row crossing.
+- Palace Siege, "• Khans — At the beginning of your upkeep, return target creature card from
+  your graveyard to your hand.": one card each upkeep after the cast, 0.402 / 0.513 / 0.585 to
+  1.095 / 1.811 / 2.268 (the number reads no supply of creature cards in the graveyard for a
+  return, here as for every return it counts).
+- Mirrodin Besieged, "• Phyrexian — At the beginning of your end step, draw a card, then
+  discard a card. (...)": a loot each end step, 0.191 / 0.198 / 0.206 to 0.684 / 0.780 / 0.903.
+- Monastery Siege, "• Khans — At the beginning of your draw step, draw an additional card, then
+  discard a card.": a loot each draw step after the cast, 0.143 / 0.147 / 0.157 to 0.503 /
+  0.582 / 0.696.
+- Phenomenon Investigators, "• Doubt — At the beginning of your end step, you may return a
+  nonland permanent you own to your hand. If you do, draw a card.": a creature of yours
+  returned at each end step it is out, 0.789 / 0.843 / 0.883 to 1.925 / 2.725 / 2.578. One is
+  always there, since the text names no "other" and the card itself is a nonland permanent
+  you own; on the turns it is your only creature (0.361 / 0.972 / 0.738 of those uses) the use
+  returns it, and it is out at the next end step only if cast again, which the number does not
+  price (the backlog).
+
+Frontier Siege, Frostcliff Siege, Hollowmurk Siege and Struggle for Project Purity lose the
+word and keep their numbers: other words hold them (Frontier Siege's mana "the step None", its
+fight "a watched object the rate does not read"; Frostcliff's and Hollowmurk's "the event
+deals_damage" / "the event counter_added" and "no measured rate for its event"; Struggle's "an
+amount counted off the board"). The free choice read at its best in each number over-counts
+Outpost Siege's pair more now that both its modes repeat (listed in C8, not fixed here).
+
+**Fix 3: text and tests (review F3, F5 to F8).** C2's sentence on Yawgmoth Demon, C7's on
+Patriarch's Desire ("the better arm"; the two reductions add up), C8's count ("nine cards",
+eleven entries) and its "Left as it was" (which words hold which Siege), and the tests'
+comments that gave the code's own intermediates as hand values (re-derived for C8 in fix 2;
+C9's named as the number's own, Commander's re-derived) are corrected. The C9 test drops Sliver
+Queen Avatar (a Vanguard, legal nowhere) for Rite of Replication, a legal card of the row, its
+kicked copy's legend link conditional beside the plain one's (the snapshot keeps Sliver Queen
+Avatar's record until the next `build-card-snapshot` run).
