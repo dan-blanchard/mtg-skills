@@ -217,8 +217,7 @@ DEATH L17b no longer undoes L25c (their ``delete_with`` went), and DRAW L43
 turns 10 cards (13 before). A removal row's ``cards`` counts a card whose
 links it changes on any share's build: DEATH L17b turns Pillar Tombs of Aku
 on the controller's share only (2 cards; a scan of the build with no share
-counts 1). The tables now: :data:`DRAW` 20 rows (six blocked), :data:`MANA`
-23 (nine blocked), :data:`DEATH` 24 (twelve blocked), :data:`USES` 2. An
+counts 1). (The tables' counts are stated once, after phase C below.) An
 "unless" of the controller of an object the ability names is that player's
 option like any other (CR 118.12a), so it reads on the share too (Crystal
 Shard's "unless its controller pays {1}" on the controller's share: the
@@ -259,9 +258,9 @@ L32d out of the deleted state shape: an "instead" upgrade's condition
 (Precipitous Drop's "-5/-5 instead as long as you've completed a dungeon"),
 which the removal number, taking the better link and weighing no "instead",
 would read as if the dungeon were never completed, so it reads no condition
-until the number weighs one (blocked). The tables now: :data:`DRAW` 22 rows
-(eight blocked), :data:`MANA` 20, :data:`DEATH` 27 (eighteen blocked),
-:data:`USES` 2.
+until the number weighs one (blocked). With B1-3's deletions above, the tables
+now: :data:`DRAW` 19 rows (six blocked), :data:`MANA` 19 (nine blocked),
+:data:`DEATH` 25 (sixteen blocked), :data:`USES` 2 (one blocked).
 
 Phase C, part two: C-G53, a level, a station tier or "Solved" is a condition
 for now (the owner's ruling of 2026-12-04: the ability waits on a payment

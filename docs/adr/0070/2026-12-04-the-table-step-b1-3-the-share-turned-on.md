@@ -151,7 +151,7 @@ on `terms` and `legacy`; the tree store's key covers neither, as before.
 
 ### The tables
 
-DRAW 20 rows (six blocked), MANA 23 (nine blocked), DEATH 24 (twelve blocked), USES 2. The
+DRAW 20 rows (six blocked), MANA 23 (nine blocked), DEATH 24 (twelve blocked), USES 2 on the main the slice was built on (a97cb0dc); rebased onto the table step's phase C part one, which deleted rows of its own, DRAW 19 (six blocked), MANA 19 (nine blocked), DEATH 25 (sixteen blocked), USES 2 (one blocked). The
 proof kit's table scan builds the removal links with no share, so DEATH L17b, which turns
 Pillar Tombs of Aku on the controller's share only, recounts 1 against its stated 2 (Star
 Athlete and Pillar Tombs, counted per share by `variants_b13.py`, `analyze-rel-wip2.txt`).
