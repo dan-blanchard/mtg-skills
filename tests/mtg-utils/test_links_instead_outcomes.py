@@ -136,6 +136,32 @@ def test_an_instead_on_fewer_objects_is_held(monkeypatch):
     assert removal.unread_arms([two, one], reads) == {_GROUP}
 
 
+def test_a_repeating_upgrade_of_more_than_one_link_is_held(monkeypatch):
+    """A repeating ability's "instead" whose upgrade arm holds two links the
+    conservative rule holds back (repeating, with a count-once word): the
+    owner's ruling G57 reads one upgrade over one plain version
+    (``impact.upgrade_worths``), which this shape is not, and R13's weighing
+    is the rule G57 replaced for a repeating ability. So the group is held,
+    though every arm has its link and neither takes fewer objects: the
+    ability's best link taken as before S8, the upgrade at its condition,
+    0.70 x 1.0 = 0.70."""
+    word = ("a condition",)
+    taken = [
+        replace(
+            _death(_arm("taken"), verb=verb),
+            conditional=True,
+            repeatable=True,
+            unpriced=word,
+        )
+        for verb in ("up", "also")
+    ]
+    rest = _death(_arm("rest"), verb="rest", repeatable=True, unpriced=word)
+    reads = {_GROUP: {"taken": True, "rest": True}}
+    assert removal.unread_arms([*taken, rest], reads) == {_GROUP}
+    worths = {taken[0]: 1.0, taken[1]: 0.8, rest: 0.5}
+    assert _removal(monkeypatch, worths, reads) == pytest.approx(0.70)
+
+
 def test_a_mana_instead_weighs_its_arms(monkeypatch):
     """ "Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead": a taken arm
     read 2.1 at its condition (0.70 x 3) beside the rest's 1.0: 2.1 + 0.30 x

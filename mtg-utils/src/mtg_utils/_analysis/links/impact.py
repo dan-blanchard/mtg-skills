@@ -4701,7 +4701,10 @@ def unread_arms(
     * a repeating ability's upgrade held back by the conservative rule
       (:func:`held_back`) where an arm holds more than one link: the owner's
       ruling G57 reads one upgrade over one plain version
-      (:func:`upgrade_worths`).
+      (:func:`upgrade_worths`) and leaves any other shape alone, so without
+      this hold such a group would be weighed by R13, the rule G57 replaced
+      for a repeating ability. On the bulk today the first hold already
+      holds every group this one does; it guards the next card of the shape.
 
     A held group keeps the reading before either/or outcomes' S8
     (:func:`arms_held`): its outcome is not on its links, the ability's
