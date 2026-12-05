@@ -1,15 +1,22 @@
 """Exclusive outcomes (``_analysis.links.outcomes``) on real cards (ADR-0056):
 the one fact the card-draw, mana and leave links share (``branch``), read off
-the terms record by one conversion (``legacy.branches``). Each expected value
-is written from the card's text first; the mana and removal numbers read
-none of it yet (ADR-0070's amendment "either/or outcomes: the shared fact
+the terms record by one conversion (``legacy.branches``), and the shared
+weighing of them (``arm_chance``, ``combine``), which only the card-draw
+number calls. Each expected value is written from the card's text first;
+the mana and removal numbers read none of it yet (ADR-0070's amendment "either/or outcomes: the shared fact
 and the shared weighing")."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+import pytest
+
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.mana import card_mana_links
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, arm_chance, combine, taken
 from mtg_utils.testkit import test_card
 
 
@@ -130,3 +137,106 @@ def test_an_if_you_win_takes_its_abilitys_key():
     (won,) = link.branch
     assert won.group is not None
     assert won.group[3] == ()
+
+
+# ── S1: the shared weighing, on literal arms ─────────────────────────────────
+
+
+@dataclass(frozen=True)
+class _Link:
+    """A stand-in for a link of any family: only its outcomes."""
+
+    branch: tuple[Branch, ...]
+
+
+_GROUP = ("Imaginary Face", "ability", 0, ("effect",))
+_VALUE = 0.7
+
+
+def _arm(kind: str, arm: str, arms: int, share=None, **more) -> Branch:
+    return Branch(_GROUP, kind, arm, arms, share, own=False, **more)
+
+
+def _combine(*pairs: tuple[float, _Link]) -> float:
+    return combine(list(pairs), value=_VALUE)
+
+
+def test_a_die_table_is_weighed_by_the_faces_each_row_covers():
+    """A d20's rows 1—9, 10—19 and 20 (CR 706.1a: twenty equally likely
+    outcomes; 706.3a) worth 2, 3 and 6: 9/20 x 2 + 10/20 x 3 + 1/20 x 6."""
+    rows = [_arm("die", str(i), 3, share) for i, share in enumerate((0.45, 0.5, 0.05))]
+    got = _combine(
+        *((worth, _Link((row,))) for worth, row in zip((2, 3, 6), rows, strict=True))
+    )
+    assert got == pytest.approx(0.45 * 2 + 0.5 * 3 + 0.05 * 6)
+    assert arm_chance(rows[0], value=_VALUE) == 0.45
+
+
+def test_a_coin_flip_is_one_half():
+    """A coin flip (CR 705.1: "equal likelihood that either side lands face
+    up"): a win worth 4 and a loss worth 2 read 4 / 2 + 2 / 2; a win alone,
+    with nothing on a loss, half of it; three flips at once three halves."""
+    win = _arm("flip", "win_effect", 2, 0.5)
+    lose = _arm("flip", "lose_effect", 2, 0.5)
+    assert _combine((4.0, _Link((win,))), (2.0, _Link((lose,)))) == pytest.approx(3.0)
+    assert _combine((4.0, _Link((win,)))) == pytest.approx(2.0)
+    thrice = _arm("flip", "win_effect", 2, 0.5, times=3)
+    assert _combine((4.0, _Link((thrice,)))) == pytest.approx(6.0)
+
+
+def test_a_vote_reads_its_smaller_outcome():
+    """A vote's two choices worth 2 and 7 read 2, whoever votes (CR 701.38a);
+    one choice that does nothing here reads nothing."""
+    first = _arm("vote", "0", 2)
+    second = _arm("vote", "1", 2)
+    assert _combine((2.0, _Link((first,))), (7.0, _Link((second,)))) == 2.0
+    assert _combine((7.0, _Link((second,)))) == 0.0
+
+
+def test_friend_or_foe_reads_the_best_label():
+    """Labels are the controller's own choice: the best."""
+    friend = _arm("labels", "0", 2)
+    foe = _arm("labels", "1", 2)
+    assert _combine((2.0, _Link((friend,))), (7.0, _Link((foe,)))) == 7.0
+
+
+def test_an_instead_reads_the_rest_of_its_condition():
+    """An "instead" (CR 614.1a): the arm its condition gives already reads the
+    condition value with its link (``taken``), the other arm the rest of it,
+    and a link outside the group is added."""
+    taken_arm = _arm("instead", "taken", 2)
+    rest = _arm("instead", "rest", 2)
+    assert taken((rest,)) is None
+    assert taken((taken_arm,)) is taken_arm
+    got = _combine(
+        (0.7 * 3, _Link((taken_arm,))), (2.0, _Link((rest,))), (1.0, _Link(()))
+    )
+    assert got == pytest.approx(1.0 + 0.7 * 3 + (1 - _VALUE) * 2)
+    assert arm_chance(taken_arm, value=_VALUE) == 1.0
+    assert arm_chance(rest, value=_VALUE) == pytest.approx(1 - _VALUE)
+    assert arm_chance(rest, value=_VALUE, reads_its_own_doing=True) == pytest.approx(
+        1 - _VALUE
+    )
+    if_not = _arm("if_not", "rest", 2)
+    assert arm_chance(if_not, value=_VALUE, reads_its_own_doing=True) == 1.0
+
+
+# ── S1: the card-draw number unchanged on real cards ─────────────────────────
+
+
+#: ``cards_gained`` before the weighing moved (main f409b3a8's dump), a
+#: worked hand value of each in ``test_links_draw_impact``.
+_PINNED = {
+    "Contact Other Plane": (1.63893228125, 1.7025753937499999, 1.8688779999999996),
+    "Winter Sky": (0.37087999999999993, 0.38228474999999995, 0.4087375),
+    "Sail into the West": (1.402295, 1.4567489999999998, 1.5990399999999998),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_PINNED))
+def test_the_card_draw_number_is_unchanged(name):
+    """Contact Other Plane's d20 rows, Winter Sky's coin flip and Sail into
+    the West's vote read what they read before the weighing moved here."""
+    for board, before in zip((LIMITED, BRAWL, COMMANDER), _PINNED[name], strict=True):
+        got = cards_gained(test_card(name), board)
+        assert before * (1 - 1e-9) <= got <= before * (1 + 1e-9), board.name

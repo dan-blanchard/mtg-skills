@@ -1303,7 +1303,8 @@ class NumbersOwnCondition(NamedTuple):
 
 #: Every condition the numbers make from link facts (``impact._chance``,
 #: ``impact.with_x``, ``impact.repeat_reading``,
-#: ``draw_impact.delivered_share`` / ``_outcomes``, ``mana_impact.link_mana``),
+#: ``draw_impact.delivered_share``, ``outcomes.combine``,
+#: ``mana_impact.link_mana``),
 #: by a short name: each reads the one condition value or a chance of its
 #: own. A condition the record holds (an open ``Condition``, an ``After``,
 #: an ``Outcome``, a ``Decider`` another player is) reaches the numbers as
@@ -1341,18 +1342,18 @@ NUMBERS_OWN_CONDITIONS: Mapping[str, NumbersOwnCondition] = {
         "that another player does not stop the delivery",
     ),
     "the other arm": NumbersOwnCondition(
-        "draw_impact._outcomes",
+        "outcomes.combine",
         "DrawLink.branch (instead / otherwise / if_not, arm 'rest')",
         "the arm an 'instead' or 'otherwise' condition does not give: the"
-        " rest of the condition value (draw_impact._weighed, _arm_value)",
+        " rest of the condition value (outcomes.arm_chance, weighed)",
     ),
     "found dig": NumbersOwnCondition(
-        "draw_impact._outcomes",
+        "outcomes.combine",
         "an 'if you don't' after a dig's keep (draw_impact._found_dig)",
         "the dig's keep read as found: its 'if you don't' arm gives nothing",
     ),
     "the smaller outcome": NumbersOwnCondition(
-        "draw_impact._outcomes",
+        "outcomes.combine",
         "DrawLink.branch (vote; no share read)",
         "a vote, or outcomes no chance is read for (a die with a modifier,"
         " several dice, flips until a loss): the smaller, stated",

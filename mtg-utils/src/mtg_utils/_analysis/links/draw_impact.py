@@ -85,7 +85,12 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
-from mtg_utils._analysis.links.outcomes import Branch, GroupKey
+from mtg_utils._analysis.links.outcomes import (
+    CONDITIONED,
+    combine,
+    taken,
+    weighed,
+)
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -374,45 +379,15 @@ def _off_the_top(link: DrawLink) -> bool:
     )
 
 
-def _taken(link: DrawLink) -> Branch | None:
-    """The innermost "instead" or "otherwise" whose arm its condition gives
-    (``taken``) the link sits in, its condition one the cast counted does not
-    decide (:func:`_arm_value`), else ``None``."""
-    for branch in reversed(link.branch):
-        if branch.kind in _CONDITIONED and branch.arm == "taken":
-            return branch if branch.held is None else None
-    return None
-
-
-def _arm_value(branch: Branch) -> float:
-    """The chance of the arm an "instead" or "otherwise" condition gives: the
-    one condition value (:func:`_condition`), or where the arm is settled on
-    every use counted (``Branch.held``: a condition on the zone the card was
-    cast from, which the cast counted, from the hand, meets always or never;
-    an "if you don't" that is the controller's free choice of outcome) 1 or
-    0."""
-    if branch.held is None:
-        return _condition(None)
-    return 1.0 if branch.held else 0.0
-
-
-#: The exclusive outcomes a condition picks between (``draws.Branch.kind``).
-_CONDITIONED: frozenset[str] = frozenset({"instead", "otherwise", "if_not"})
-
-
-def _weighed(link: DrawLink, branch: Branch) -> bool:
-    """Whether a link in the arm of a conditioned outcome its condition does
-    not give (``rest``) is weighed by the rest of the condition's value: yes,
-    save in an "if you don't" a link that already reads the doing it asks
-    about at its own value (one another player decides, a play at its
-    window's share: Bane, Lord of Darkness's "target opponent may have you
-    draw a card. If they don't, …") — counted at that value, not weighed
-    twice — and a dig's keep (:func:`_found_dig`). The controller's own
-    optional link reads no value of its own (the owner's ruling of
-    2026-12-02: a "you may" is no condition), so it is weighed."""
-    if branch.kind != "if_not":
-        return True
-    return not (link.opponent_decides or link.route == "play" or _found_dig(link))
+def _reads_its_own_doing(link: DrawLink) -> bool:
+    """Whether a link in the other arm of an "if you don't" already reads the
+    doing it asks about at its own value (``outcomes.weighed``): one another
+    player decides, a play at its window's share (Bane, Lord of Darkness's
+    "target opponent may have you draw a card. If they don't, …") and a
+    dig's keep (:func:`_found_dig`). The controller's own optional link reads
+    no value of its own (the owner's ruling of 2026-12-02: a "you may" is no
+    condition), so it is weighed."""
+    return link.opponent_decides or link.route == "play" or _found_dig(link)
 
 
 def _found_dig(link: DrawLink) -> bool:
@@ -436,17 +411,17 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     ``delivered_share``, a cast's and a use's alike (the owner's ruling G6 of
     2026-12-02), times the one condition value (:func:`_condition`) for a
     conditional link, one another player can stop and the arm an "instead"
-    or an "otherwise" condition gives (``DrawLink.branch``; its other arm
-    weighed by the rest, :func:`_outcomes`, the owner's ruling R13 of
-    2026-12-02). An optional link ("you may") reads as an unconditional one
-    (the owner's rulings of 2026-12-02, the amendment "one value for every
-    condition"). A link gated on a cast from another zone than the hand
-    (``DrawLink.cast_elsewhere``: a flashback cast) delivers nothing on the
-    cast counted, a cast from the hand. A static play off the top of the
-    library takes no delivered share (its stated cards a turn are what it
-    plays) and the condition value where a condition gates it ("As long as
-    The Lunar Whale attacked this turn, you may play the top card of your
-    library")."""
+    or an "otherwise" condition gives (``DrawLink.branch``,
+    ``outcomes.taken``; its other arm weighed by the rest,
+    ``outcomes.combine``, the owner's ruling R13 of 2026-12-02). An optional
+    link ("you may") reads as an unconditional one (the owner's rulings of
+    2026-12-02, the amendment "one value for every condition"). A link gated
+    on a cast from another zone than the hand (``DrawLink.cast_elsewhere``: a
+    flashback cast) delivers nothing on the cast counted, a cast from the
+    hand. A static play off the top of the library takes no delivered share
+    (its stated cards a turn are what it plays) and the condition value
+    where a condition gates it ("As long as The Lunar Whale attacked this
+    turn, you may play the top card of your library")."""
     if link.cast_elsewhere:
         return 0.0
     share = 1.0
@@ -455,7 +430,7 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
         # cards a turn are what it plays
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
-    if _taken(link) is not None or link.conditional or link.opponent_decides:
+    if taken(link.branch) is not None or link.conditional or link.opponent_decides:
         share *= _condition(note)
     return share
 
@@ -652,11 +627,13 @@ def link_draws(
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
     for branch in link.branch:
-        if branch.kind in _CONDITIONED and branch.arm != "taken":
-            if _weighed(link, branch) and branch.held is None:
+        if branch.kind in CONDITIONED and branch.arm != "taken":
+            if branch.held is None and weighed(
+                branch, reads_its_own_doing=_reads_its_own_doing(link)
+            ):
                 _note(note, "condition")
         elif (
-            branch.kind not in _CONDITIONED
+            branch.kind not in CONDITIONED
             and branch.kind != "labels"
             and branch.share is None
         ):
@@ -784,84 +761,37 @@ def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:
 
 def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink]]:
     """Links of one ability unit added (Opt's scry and its draw are one use),
-    exclusive outcomes weighed (:func:`_expected`), the best of its modes
-    (modes chosen at random are outcomes, weighed); each unit then a link the
-    shared summing rule takes (the E36 plan check's change 8: attribute by
-    unit, not by ``ability``, which merges a card's {T} abilities)."""
+    exclusive outcomes weighed (``outcomes.combine``, its arms each link at
+    its chance, ``together`` added), the best of its modes (modes chosen at
+    random are outcomes, weighed); each unit then a link the shared summing
+    rule takes (the E36 plan check's change 8: attribute by unit, not by
+    ``ability``, which merges a card's {T} abilities)."""
     units: dict[str, dict[int | None, list[tuple[float, DrawLink]]]] = {}
     for got, link in scored:
         random = any(branch.kind == "random" for branch in link.branch)
         units.setdefault(link.unit or link.ability, {}).setdefault(
             None if random else link.mode, []
         ).append((got, link))
+    value = _condition(None)
     return [
         max(
-            ((_expected(pairs), pairs[0][1]) for pairs in modes.values()),
+            (
+                (
+                    combine(
+                        pairs,
+                        value=value,
+                        together=sum,
+                        reads_its_own_doing=_reads_its_own_doing,
+                        found=_found_dig,
+                    ),
+                    pairs[0][1],
+                )
+                for pairs in modes.values()
+            ),
             key=lambda pair: pair[0],
         )
         for modes in units.values()
     ]
-
-
-def _expected(pairs: list[tuple[float, DrawLink]], depth: int = 0) -> float:
-    """The worth of links that resolve together, their exclusive outcomes
-    (``DrawLink.branch``, outermost first) weighed by chance, never added (the
-    owner's ruling R13 of 2026-12-02): links in no outcome at this depth
-    added; each group of outcomes by :func:`_outcomes` over its arms, each arm
-    the same way one level in."""
-    total = 0.0
-    groups: dict[GroupKey | None, dict[str, list[tuple[float, DrawLink]]]] = {}
-    for got, link in pairs:
-        if len(link.branch) <= depth:
-            total += got
-            continue
-        branch = link.branch[depth]
-        groups.setdefault(branch.group, {}).setdefault(branch.arm, []).append(
-            (got, link)
-        )
-    for arms in groups.values():
-        total += _outcomes(arms, depth)
-    return total
-
-
-def _outcomes(arms: dict[str, list[tuple[float, DrawLink]]], depth: int) -> float:
-    """One group of exclusive outcomes, its links by arm (an arm with no
-    counted link worth nothing), by R13: an "instead" or "otherwise" the arm
-    its condition gives (already times the condition value,
-    :func:`delivered_share`) and the other arm at the rest of it
-    (:func:`_weighed`), an "if you don't" after a dig's keep the dig as found
-    and its own arm nothing (:func:`_found_dig`); a die's rows, a coin flip's
-    win and loss and a mode chosen at random each at its chance by the rules
-    (``Branch.share``: CR 706.1a, 705.1), several flips at once that times
-    (``Branch.times``, R16); friend or foe the controller's own choice, the
-    best label for them, as a spell's modes (R16); a vote, and outcomes no
-    chance is read for (a die with a modifier, several dice, flips until a
-    loss), the smaller (stated)."""
-    heads = {name: pairs[0][1].branch[depth] for name, pairs in arms.items()}
-    head = next(iter(heads.values()))
-    if head.kind in _CONDITIONED:
-        rest = arms.get("rest", [])
-        if head.kind == "if_not" and any(_found_dig(link) for _got, link in rest):
-            return _expected(rest, depth + 1)
-        value = _arm_value(head)
-        weighed = [pair for pair in rest if _weighed(pair[1], head)]
-        kept = [pair for pair in rest if not _weighed(pair[1], head)]
-        return (
-            _expected(arms.get("taken", []), depth + 1)
-            + _expected(kept, depth + 1)
-            + (1 - value) * _expected(weighed, depth + 1)
-        )
-    values = {name: _expected(pairs, depth + 1) for name, pairs in arms.items()}
-    complete = len(values) >= head.arms
-    if head.kind == "labels":
-        largest = max(values.values())
-        return largest if complete else max(largest, 0.0)
-    if head.kind != "vote" and all(h.share is not None for h in heads.values()):
-        return head.times * sum(
-            (h.share or 0.0) * values[name] for name, h in heads.items()
-        )
-    smallest = min(values.values())
-    return smallest if complete else min(smallest, 0.0)
 
 
 def draw_impact(

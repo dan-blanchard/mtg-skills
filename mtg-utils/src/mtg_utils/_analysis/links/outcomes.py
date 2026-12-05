@@ -14,9 +14,13 @@ amendment "either/or outcomes: the shared fact and the shared weighing").
   card-draw, mana and leave links carry them as their ``branch`` fact
   (``DrawLink.branch``, ``ManaLink.branch``, ``DeathLink.branch``),
   outermost first.
+* :func:`arm_chance` — the chance one link in an outcome is worth, by its
+  kind; :func:`combine` — links that resolve together, their outcomes'
+  arms added at those chances (or the best, or the smaller, where no chance
+  is read), the links in no outcome combined by the family's ``together``.
 
-Only the card-draw number weighs them (``links.draw_impact``); the mana and
-removal numbers do not read ``branch`` yet.
+Only the card-draw number weighs them (``links.draw_impact``, ``together``
+``sum``); the mana and removal numbers do not read ``branch`` yet.
 
 This module imports no link module and not the record (``links.terms``): the
 numbers that will weigh outcomes import it, and reach the record only through
@@ -27,7 +31,8 @@ from the record lives with the families' other record reads, in
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from collections.abc import Callable, Sequence
+from typing import NamedTuple, Protocol
 
 #: A group's name: the terms record's key (``terms.TermsKey``, a named tuple
 #: of these: the face, the unit's origin and index, the field path).
@@ -81,3 +86,180 @@ class Branch(NamedTuple):
     tie_rule: str = ""
     #: For a vote whose tie rule names an outcome: that outcome's arm.
     tie_arm: str | None = None
+
+
+# ── the shared weighing ────────────────────────────────────────────────────────
+
+#: The exclusive outcomes a condition picks between (:attr:`Branch.kind`): the
+#: arm its condition gives (``taken``) and the rest.
+CONDITIONED: frozenset[str] = frozenset({"instead", "otherwise", "if_not"})
+
+
+class Branched(Protocol):
+    """A link of any family: what :func:`combine` reads of it."""
+
+    @property
+    def branch(self) -> tuple[Branch, ...]: ...
+
+
+def taken(branch: tuple[Branch, ...]) -> Branch | None:
+    """The innermost "instead", "otherwise" or "if you don't" whose arm its
+    condition gives (``taken``) a link sits in, its condition one the use
+    counted does not settle (:attr:`Branch.held` ``None``), else ``None``. A
+    link in it reads the condition's value with its own condition, once (the
+    card-draw number's ``delivered_share``), so :func:`arm_chance` gives that
+    arm 1."""
+    for one in reversed(branch):
+        if one.kind in CONDITIONED and one.arm == "taken":
+            return one if one.held is None else None
+    return None
+
+
+def arm_value(branch: Branch, value: float) -> float:
+    """The chance of the arm an "instead", "otherwise" or "if you don't"
+    condition gives: the one condition ``value``, or where the arm is settled
+    on every use counted (:attr:`Branch.held`: a condition on the zone the
+    card was cast from, which the cast counted, from the hand, meets always or
+    never; an "if you don't" that is the controller's free choice of
+    outcome) 1 or 0."""
+    if branch.held is None:
+        return value
+    return 1.0 if branch.held else 0.0
+
+
+def weighed(branch: Branch, *, reads_its_own_doing: bool) -> bool:
+    """Whether a link in the arm of a conditioned outcome its condition does
+    not give (``rest``) is weighed by the rest of the condition's value: yes,
+    save in an "if you don't" a link that already reads the doing it asks
+    about at a value of its own (``reads_its_own_doing``, each family's: card
+    draw's another player's decision, a play at its window's share, a dig's
+    keep), counted at that value, not weighed twice."""
+    return branch.kind != "if_not" or not reads_its_own_doing
+
+
+def arm_chance(
+    branch: Branch, *, value: float, reads_its_own_doing: bool = False
+) -> float:
+    """The chance a link in the outcome ``branch`` names is worth, as its
+    group adds its arms (:func:`combine`; the owner's ruling R13 of
+    2026-12-02): in a conditioned outcome, the arm its condition gives 1 (its
+    condition is read with the link's own: :func:`taken`) and the rest the
+    rest of that arm's chance (:func:`arm_value`, unless :func:`weighed` says
+    the link reads it itself); a die's row, a coin flip's outcome or a mode
+    chosen at random its share by the rules (:attr:`Branch.share`: CR
+    706.1a, 705.1), each time it is drawn (:attr:`Branch.times`, the flips
+    drawn at once, R16, :func:`combine` multiplies in). A group whose arms
+    are not added (friend or foe, a vote, outcomes no chance is read for)
+    weighs none: :func:`combine` takes the best or the smaller."""
+    if branch.kind in CONDITIONED:
+        if branch.arm == "taken" or not weighed(
+            branch, reads_its_own_doing=reads_its_own_doing
+        ):
+            return 1.0
+        return 1 - arm_value(branch, value)
+    return branch.share or 0.0
+
+
+def _never(_link: object) -> bool:
+    return False
+
+
+def combine[L: Branched](
+    items: Sequence[tuple[float, L]],
+    *,
+    value: float,
+    together: Callable[[list[float]], float] = sum,
+    reads_its_own_doing: Callable[[L], bool] = _never,
+    found: Callable[[L], bool] = _never,
+    depth: int = 0,
+) -> float:
+    """The worth of links that resolve together, each ``(worth, link)``,
+    their exclusive outcomes (``branch``, outermost first) weighed by
+    chance, never added (the owner's ruling R13 of 2026-12-02): the links in
+    no outcome at ``depth`` and each group of outcomes there (:func:`_group`)
+    combined by ``together`` (card draw adds them: ``sum``), each arm the
+    same way one level in. ``value`` is the one condition value; the two
+    hooks are a family's: a link that reads the doing an "if you don't" asks
+    about at a value of its own (:func:`weighed`), and one read as found, so
+    the "if you don't" asking about it gives nothing (card draw's dig)."""
+    parts: list[float] = []
+    groups: dict[GroupKey | None, dict[str, list[tuple[float, L]]]] = {}
+    for got, link in items:
+        if len(link.branch) <= depth:
+            parts.append(got)
+            continue
+        one = link.branch[depth]
+        groups.setdefault(one.group, {}).setdefault(one.arm, []).append((got, link))
+    for arms in groups.values():
+        parts.append(
+            _group(
+                arms,
+                value=value,
+                together=together,
+                reads_its_own_doing=reads_its_own_doing,
+                found=found,
+                depth=depth,
+            )
+        )
+    return together(parts) if parts else 0.0
+
+
+def _group[L: Branched](
+    arms: dict[str, list[tuple[float, L]]],
+    *,
+    value: float,
+    together: Callable[[list[float]], float],
+    reads_its_own_doing: Callable[[L], bool],
+    found: Callable[[L], bool],
+    depth: int,
+) -> float:
+    """One group of exclusive outcomes, its links by arm (an arm with no
+    counted link worth nothing): an "instead", "otherwise" or "if you don't"
+    its two arms added, the links of an arm that share an :func:`arm_chance`
+    combined and then taken at it, and an "if you don't" after a link read
+    as found that link's arm alone; a die's rows, a coin flip's win and loss
+    and a mode chosen at random added, each arm at its links'
+    :func:`arm_chance`, times the draws (:attr:`Branch.times`); friend or
+    foe the controller's own choice, the best label for them, as a spell's
+    modes (R16); a vote, and outcomes no chance is read for (a die with a
+    modifier, several dice, flips until a loss), the smaller (stated)."""
+
+    def inner(pairs: list[tuple[float, L]]) -> float:
+        return combine(
+            pairs,
+            value=value,
+            together=together,
+            reads_its_own_doing=reads_its_own_doing,
+            found=found,
+            depth=depth + 1,
+        )
+
+    heads = {name: pairs[0][1].branch[depth] for name, pairs in arms.items()}
+    head = next(iter(heads.values()))
+    if head.kind in CONDITIONED:
+        rest = arms.get("rest", [])
+        if head.kind == "if_not" and any(found(link) for _got, link in rest):
+            return inner(rest)
+        # the links that share a chance are combined first, then weighed at
+        # it (:func:`arm_chance`): card draw's sums before the weighing moved
+        # here, in their order (a link at a time moves Once and Future's
+        # number in its last digit)
+        kept: list[tuple[float, L]] = []
+        rated: list[tuple[float, L]] = []
+        for pair in rest:
+            own = reads_its_own_doing(pair[1])
+            (rated if weighed(head, reads_its_own_doing=own) else kept).append(pair)
+        weight = 1 - arm_value(head, value)
+        return inner(arms.get("taken", [])) + inner(kept) + weight * inner(rated)
+    if head.kind != "vote" and all(h.share is not None for h in heads.values()):
+        return head.times * sum(
+            arm_chance(heads[name], value=value) * inner(pairs)
+            for name, pairs in arms.items()
+        )
+    values = [inner(pairs) for pairs in arms.values()]
+    complete = len(values) >= head.arms
+    if head.kind == "labels":
+        largest = max(values)
+        return largest if complete else max(largest, 0.0)
+    smallest = min(values)
+    return smallest if complete else min(smallest, 0.0)

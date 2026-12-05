@@ -1209,7 +1209,14 @@ phase-rs issue.
   answered: ADR-0070's amendment "four more rulings for the table step"); its slices: A1 to
   A5 move no number, B1 to B9 are the record, key and number fixes that unblock rows, C1 to
   C13 the ruled deletions from the smallest effect, then the token links reading the record
-  with the count-once ceiling. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
+  with the count-once ceiling. B9 (the removal and mana numbers weighing exclusive outcomes;
+  design `~/mtg/tuner-work/cause-graph/drafts/design-b9-outcomes.md`, its slices S0 to S8):
+  S0 and S1 are built on branch `overhaul/outcomes-s0-s1` (ADR-0070, "either/or outcomes: the
+  shared fact and the shared weighing"; proofs `impact/outcomes-s0-s1/`), no number moving:
+  `links/outcomes.py` (`Branch`, `arm_chance`, `combine`), `legacy.branches` the one
+  conversion from the record (not `outcomes.branches`: the import-graph test), `DeathLink`
+  and `ManaLink` carrying `branch`, read by nothing, card draw weighing through `combine`.
+  Next: S2 (each arm its own link), then S3 to S8 one kind a slice. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
   A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional` on main
@@ -1395,9 +1402,10 @@ phase-rs issue.
   of `legacy.DEATH` and the shared use facts' 2 the rows of `legacy.USES` (proofs
   `~/mtg/tuner-work/cause-graph/impact/terms-4/` and, over every card the bulk holds,
   `terms-4-fix1/`). Gaps that block deleting a removal row:
-  `DeathLink` holds no outcome fact, so a flip's or clash's arm would read as certain (Boompile,
-  L5), and 219 link builds whose record holds an exclusive outcome no fact reads ("instead", a
-  die's row, a vote, "if not", labels) already read as no condition; no outcome in the record
+  `DeathLink` carries its outcome since B9's S0 (`branch`) but no number reads it, so a flip's
+  or clash's arm would read as certain (Boompile, L5), and 219 link builds whose record holds an
+  exclusive outcome no number reads ("instead", a die's row, a vote, "if not", labels) already
+  read as no condition; no outcome in the record
   for a flip phase typed with none (Goblin Assassin, L16b); no decider for an opponent's pick
   a parked clause reaches (Oracle en-Vec, L16d); the record's "its controller may" written as
   the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b); a guessed outcome

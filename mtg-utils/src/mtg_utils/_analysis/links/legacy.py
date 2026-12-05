@@ -1009,10 +1009,10 @@ _GAINERS_OWN_MAY = (
 _OTHERWISE_READ_TWICE = (
     "the card-draw number weighs an 'otherwise' arm at the rest of its"
     " condition's value (the owner's ruling on exclusive outcomes,"
-    " draw_impact._outcomes), the condition being the other player's option"
+    " outcomes.combine), the condition being the other player's option"
     " here, and reads opponent_decides at the condition value too"
     " (draw_impact.delivered_share), exempting only an 'if you don't' from"
-    " the second reading (draw_impact._weighed): with L43b deleted, Zur's"
+    " the second reading (outcomes.weighed): with L43b deleted, Zur's"
     " Weirding's 'Then any other player may pay 2 life. If a player does, put"
     " that card into its owner's graveyard. Otherwise, that player draws a"
     " card.' would read the other players' option twice (0.30 x 0.70 of each"
@@ -1391,22 +1391,25 @@ def branches(s: tm.Site) -> tuple[Branch, ...]:
     conversion the three families share: the death and mana links' ``branch``
     (:data:`DEATH_DERIVED`, :data:`MANA_DERIVED`), card draw's through
     :func:`draw_outcomes`."""
+    found = tm.outcomes(s)
+    if not found:
+        return ()
     ability = s.record.ability
     return tuple(
         Branch(
-            o.group if o.group is not None else ability,
-            o.kind,
-            o.arm,
-            o.arms,
-            o.share,
-            o.own,
-            o.times,
-            o.held,
-            o.voters,
-            o.tie_rule,
-            o.tie_arm,
+            group=o.group if o.group is not None else ability,
+            kind=o.kind,
+            arm=o.arm,
+            arms=o.arms,
+            share=o.share,
+            own=o.own,
+            times=o.times,
+            held=o.held,
+            voters=o.voters,
+            tie_rule=o.tie_rule,
+            tie_arm=o.tie_arm,
         )
-        for o in tm.outcomes(s)
+        for o in found
     )
 
 
