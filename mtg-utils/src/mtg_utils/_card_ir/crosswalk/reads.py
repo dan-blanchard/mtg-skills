@@ -11941,18 +11941,24 @@ def _parent_is_an_opponents_watched_object(
 TARGETED_PLAYERS = "targeted"
 
 
-def _targeted_players(unit: AbilityUnit | None) -> str:
+def targeted_players(unit: AbilityUnit | None) -> str:
     """Who a spell's or activated ability's "that player" is: the players it
     targets. Only opponents when every player head it chooses is an opponent
-    ("Any number of target opponents each sacrifice …" — Will of the Abzan),
-    else :data:`TARGETED_PLAYERS` ("Any number of target players each lose 2
-    life and sacrifice …" — Priest of Forgotten Gods)."""
+    ("Any number of target opponents each sacrifice …" — Will of the Abzan;
+    "Target opponent exiles a creature they control" — Strategic Betrayal,
+    read by ``links.deaths``), else :data:`TARGETED_PLAYERS` ("Any number of
+    target players each lose 2 life and sacrifice …" — Priest of Forgotten
+    Gods)."""
     chosen = {
         filter_controller(getattr(c.node, "target", None), unit)
         for c in (unit.effects if unit is not None else ())
         if tag_of(c.node) == "TargetOnly"
     }
     return "opponents" if chosen == {"Opponent"} else TARGETED_PLAYERS
+
+
+#: The old name, kept (:func:`targeted_players`).
+_targeted_players = targeted_players
 
 
 def sacrifice_actor(
@@ -13333,13 +13339,19 @@ _GY_OWNER_SCOPE: dict[str, GraveyardExile] = {
 def effect_doer(node: object) -> str | None:
     """The controller tag of the player an effect names as the one doing it
     ("That player exiles an instant or sorcery card from their graveyard" —
-    Wildfire Devils' ``actor``, a ``ChosenPlayer``), or ``None`` when the
-    effect's controller does it. (:func:`effect_actor_scope` is the player an
-    effect acts ON, read off its wrapper.)"""
+    Wildfire Devils' ``actor``, a ``ChosenPlayer``), the tag of a player
+    reference that is no filter ("Target opponent exiles a creature they
+    control" — Strategic Betrayal's ``ParentTarget``, the player the ability
+    targets), or ``None`` when the effect's controller does it.
+    (:func:`effect_actor_scope` is the player an effect acts ON, read off its
+    wrapper.)"""
     actor = getattr(node, "actor", None)
     if not isinstance(actor, MirrorVariant) or actor.key != "Player":
         return None
-    return filter_controller(_variant_field(actor.inner, "player"))
+    player = _variant_field(actor.inner, "player")
+    if tag_of(player) in ("Typed", "Or", "And"):
+        return filter_controller(player)
+    return tag_of(player)
 
 
 def graveyard_exile_kind(

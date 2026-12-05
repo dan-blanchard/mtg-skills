@@ -62,6 +62,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     affected_tag,
+    aggregate_filter,
     amount_factor,
     attack_trigger_side,
     cast_held,
@@ -70,6 +71,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_value,
     counter_kind_any,
     delayed_trigger_conditions,
+    effect_doer,
     effect_filter,
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
@@ -108,6 +110,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_mode_tag,
     step_player,
     tag_of,
+    targeted_players,
     trigger_zone_changes,
     unit_repeats,
     with_its_removal,
@@ -1762,7 +1765,7 @@ def _link(
         whose = _side(filter_controller(target, unit), "") or "either"
         if whose == "theirs":
             whose = "either"  # the one it fights may be yours
-    elif (scoped := _chosen_by_a_scoped_player(root, node, target)) is not None:
+    elif (scoped := _chosen_by_a_scoped_player(root, node, target, unit)) is not None:
         # "each opponent chooses a creature they control and exiles it"
         # (Sothera, the Supervoid): phase writes the chooser's "they control"
         # as ``You`` under the wrapper's player scope
@@ -1974,7 +1977,7 @@ def _the_damaged_players(unit: AbilityUnit | None, target: object) -> bool:
 
 
 def _chosen_by_a_scoped_player(
-    root: object, node: object, target: object
+    root: object, node: object, target: object, unit: AbilityUnit | None = None
 ) -> str | None:
     """Whose permanent an instruction takes where each player of the wrapper's
     player scope chooses one they control as it resolves ("each opponent
@@ -1988,13 +1991,35 @@ def _chosen_by_a_scoped_player(
     Ambusher: ``controller: ScopedPlayer``) names that player's permanent
     however it is chosen. The players a vote or a friend-or-foe label picks
     can be the controller ("You make this choice for yourself as well as each
-    other player" — Zndrsplt's Judgment's ruling): either side."""
+    other player" — Zndrsplt's Judgment's ruling): either side.
+
+    Two more ways the record names the scoped player's own permanent:
+
+    * a filter with no controller, chosen as it resolves, whose bound is
+      over the scoped player's own permanents (:func:`_bound_over_scoped`:
+      "Each opponent exiles a creature with the greatest power among
+      creatures that player controls" — Olórin's Searing Light);
+    * the scoped player named through the player the ability targets (phase's
+      ``actor`` ``ParentTarget`` over a ``TargetOnly`` of a player, no wrapper
+      scope: "Target opponent exiles a creature they control" — Strategic
+      Betrayal, Blot Out, Doomfall, Azula, Cunning Usurper): ``"theirs"`` when
+      every player the ability targets is an opponent
+      (``reads.targeted_players``, the edicts' read of "that player"), else
+      ``"either"``."""
     if root is None:
         return None
     owner = filter_controller(target)
     if owner == "ScopedPlayer":
         if effect_owner_voted_for(root, node):
             return "either"
+        if (
+            effect_doer(node) == "ParentTarget"
+            and effect_owner_player_scope(root, node) is None
+        ):
+            return "theirs" if targeted_players(unit) == "opponents" else "either"
+    elif owner is None and _bound_over_scoped(target):
+        if effect_wrapper_field(root, node, "target_choice_timing") != "Resolution":
+            return None
     elif owner != "You" or (
         effect_wrapper_field(root, node, "target_choice_timing") != "Resolution"
     ):
@@ -2005,6 +2030,22 @@ def _chosen_by_a_scoped_player(
     if scope in _EACH_PLAYER_SCOPES:
         return "either"
     return None
+
+
+def _bound_over_scoped(target: object) -> bool:
+    """Whether a filter's bound is over the scoped player's own permanents: a
+    comparison with a greatest or least among what that player controls
+    (phase's ``PropertyAggregate`` whose population filter's controller is
+    ``ScopedPlayer``: "a creature with the greatest power among creatures that
+    player controls" — Olórin's Searing Light, whose ruling reads "If a player
+    controls two or more creatures tied for the greatest power among creatures
+    they control, that player chooses one of them to exile")."""
+    for prop in list_field(target, "properties"):
+        bound = getattr(prop, "value", None)
+        population = aggregate_filter(getattr(bound, "qty", None))
+        if population is not None and filter_controller(population) == "ScopedPlayer":
+            return True
+    return False
 
 
 def sacrificer_unread(card: dict, link: DeathLink) -> bool:

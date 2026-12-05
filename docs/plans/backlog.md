@@ -886,12 +886,13 @@ phase-rs issue.
   a creature of yours blocking or blocked (`boosts._event_object`'s `_COMBATANT_MODES`) is read
   as the opponents' only where the card itself is the combatant, a read the combat-damage one
   does not share (one combatant read for both is its own slice, with movers).
-  (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL" (fix 1b's census,
-  `census/scoped_census.txt`): Blot Out, End of the Hunt, Strategic Betrayal, Debt to the
-  Kami, Doomfall and Early Winter name the scoped player through a heading target opponent
-  with no wrapper scope, and their leave links read either side; fix 1b read only a scoped
-  player under the owning wrapper's scope. The same read through the target (the removal
-  links' `_chosen_by_a_scoped_player`, beside `reads._targeted_players`), its own movers.
+  (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL": CLOSED by the slice "a move a player
+  must make of their own permanent is an edict, whatever the verb" (ADR-0070's amendment of
+  2026-12-05), item 2: `deaths._chosen_by_a_scoped_player` reads the scoped player named
+  through the player the ability targets (phase's `actor` `ParentTarget`,
+  `reads.effect_doer`, `reads.targeted_players`). Blot Out, End of the Hunt, Strategic
+  Betrayal, Debt to the Kami, Doomfall and Azula, Cunning Usurper read "yours" 0, "theirs"
+  as before; Early Winter's creature mode ("Exile target creature.") stays either.
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
@@ -1090,7 +1091,9 @@ phase-rs issue.
   Attack* (above): 4.216 theirs on Commander, in every removal and wipe row, its two dealers
   read as reach "all". (d) *Olórin's Searing Light's exile, each opponent's* ("Each opponent
   exiles a creature with the greatest power among creatures that player controls."), the
-  fix round's fix 3, stopped by its stop rule. Two reads: whose, and how many. Whose is the
+  fix round's fix 3, stopped by its stop rule. Two reads: whose, and how many. WHOSE IS
+  BUILT (the slice "a move a player must make of their own permanent is an edict, whatever
+  the verb", item 2: Olórin's yours to 0, theirs unchanged). Whose is the
   shared read's (`deaths._chosen_by_a_scoped_player`), extended to a filter phase leaves with
   no controller under `player_scope: Opponent`, chosen on resolution, whose power bound is
   over the scoped player's creatures (`PtComparison` of a `PropertyAggregate` whose source
