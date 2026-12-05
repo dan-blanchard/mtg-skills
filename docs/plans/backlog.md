@@ -801,6 +801,18 @@ phase-rs issue.
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
   creatures) each is to be priced by its supply.
+  (e7) LEFT BY THE REVIEW OF EITHER/OR OUTCOMES S0 AND S1 (`drafts/review-b9-s0-s1.md`), FOR THE
+  SLICES THAT WEIGH BY `branch`: the fact covers only the outcomes the record types. No
+  outcome in the record, so no branch on the link: Six-Sided Die (its die rows typed as
+  separate abilities; no exile link), Breeches, the Blastmaker (the lost flip), Plasma Caster
+  (the "otherwise" damage after its flip), Vault 11: Voter's Dilemma (its "otherwise"
+  destruction), Scattering Stroke (the clash's win on the delayed trigger's creation), and
+  Crooked Scales's and Goblin Archaeologist's lost flips (no link today). A taken arm counts
+  in full only because its link carries its own condition (Dark Temper's does not while DEATH
+  L8e stands); a free decline makes the other arm worth nothing. Tests to add with the first
+  slice that reads them: the `labels` kind (Pir's Whim), "if you don't" (Gilded Drake).
+  Mistbreath Elder typed "otherwise" for an "if you don't"; Gargantuan Gorilla's free decline
+  not marked held.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,

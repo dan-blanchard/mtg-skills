@@ -109,3 +109,34 @@ trees, no link).
 - S8, "instead" and "if you don't": row L8e goes, with the ruling on a repeating ability's
   better version "instead" (the plain part in full, the ceiling on what the upgrade adds).
 - Then the token count's body links take `branch` by the same conversion and `combine`.
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-b9-s0-s1.md`: merge after text fixes. Nothing
+moved (numbers and lanes byte-identical to main's, the need pages identical on both boards,
+the link facts equal on all 35,454 cards once `branch` is set aside); the new fact is the
+text's on every card read: all 61 cards of the small kinds (a die, a flip, a random mode, a
+vote, labels, "otherwise", "if you win"), 30 of 30 "instead" and 12 of 12 "if you don't"
+(seed 909). The conversion belongs in `legacy` (were `outcomes` to import `terms`,
+`draw_impact` would reach the record and `test_the_link_families_read_the_record` fail).
+Weighing per arm is exactly what card draw's code did before, not a change that happens to
+agree: the old code applied its share and its "rest of the condition" to each arm's sum, and
+the new code does the same in the same order.
+
+- **`branch` covers only the outcomes the record types.** Five legal cards have an either/or
+  the record holds no outcome for, so their removal or mana links carry no branch, and the
+  slices that weigh by it must not take the population for complete: Six-Sided Die (phase
+  types its die rows as separate abilities: the destroy link has no branch, and no exile link
+  exists), Breeches, the Blastmaker (its lost flip has no outcome), Plasma Caster (the
+  "otherwise" damage after its flip is not typed as the losing arm), Vault 11: Voter's Dilemma
+  (its "otherwise" destruction has no outcome), Scattering Stroke (the clash's win sits on
+  the delayed trigger's creation, and the mana link inside it has none). Crooked Scales's and
+  Goblin Archaeologist's lost flips have no outcome in the record either, and no link today.
+- **Two card-draw assumptions the shared weighing carries**, for the removal and mana slices
+  to settle: a taken arm counts in full, which relies on the link carrying its own condition
+  (Dark Temper's taken link is not conditional while row DEATH L8e stands); and a free decline
+  makes the other arm worth nothing.
+- No real card pins the `labels` kind (Pir's Whim) or "if you don't" (Gilded Drake) in the
+  tests; both are right in the dump. Mistbreath Elder is typed "otherwise" where its text is
+  an "if you don't" (the same arithmetic); Gargantuan Gorilla's free decline is not marked
+  held where Magmasaur's and Yawgmoth Demon's are.

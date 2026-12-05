@@ -193,6 +193,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-05: [the "any" side: each share on its own, added](0070/2026-12-05-the-any-side-each-share-on-its-own.md)
 - 2026-12-05: [the table step, phase C, part four](0070/2026-12-05-the-table-step-phase-c-part-four.md)
 - 2026-12-05: [a move a player must make of their own permanent is an edict, whatever the verb](0070/2026-12-05-a-forced-move-is-an-edict-whatever-the-verb.md)
+- 2026-12-05: [either/or outcomes: the shared fact and the shared weighing](0070/2026-12-05-either-or-outcomes-the-shared-fact-and-weighing.md)
 
 ## Consequences
 
