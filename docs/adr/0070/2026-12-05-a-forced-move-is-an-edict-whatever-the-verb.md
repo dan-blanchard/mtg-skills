@@ -82,7 +82,7 @@ target-opponent edict reads one creature whenever the opponent has one, no kill 
    seven cards, to 0 on every board (Commander before: Olórin's Searing Light 0.6388,
    Strategic Betrayal 0.8650, Blot Out 0.6554, End of the Hunt 0.6569, Debt to the Kami
    0.8631, Doomfall 0.8631, Azula, Cunning Usurper 0.7610; limited and Brawl in
-   `item1/table-by-shape-item3.txt`'s "moved" list); "theirs" on none; no row; link facts
+   `item1/table-by-shape-57156486.txt`'s "moved" list); "theirs" on none; no row; link facts
    `whose` on those seven and Early Winter's enchantment mode (no creature, no number); no
    lane. Early Winter's "Exile target creature." stays either. This Is How It Ends ("Target
    creature's owner ... they shuffle another creature they own", phase's
@@ -102,7 +102,8 @@ target-opponent edict reads one creature whenever the opponent has one, no kill 
    player it names makes is a sweep by `labels.sweeps`, as before for a sacrifice. Not taken:
    "For each player, exile up to one target ... that player controls" (Unexplained Absence,
    Battle at the Helvault, Vault 13: you pick each player's target; no `Resolution` timing).
-   Hand values (`hand3.py` → `hand3.txt`) equal the code on every mover to four places.
+   Hand values (`hand3.py` → `hand3.txt`) equal the code on every mover to four places but
+   Gilded Ambusher's link, where the hand file is wrong and the code right (the review, below).
    Olórin's "greatest power among creatures that player controls" names one creature of each
    opponent whenever they have one (`_edict_takes` drops the `:counted` bound, as it does for
    Crackling Doom): each opponent's pick is among their greatest, and the number counts one.
@@ -246,3 +247,40 @@ with `standing-tree-fba8beb0.json`): PASS (a/b: 40 PASS, 0 known fail, 0 fail; c
   take of whichever player.
 - Kuon's Essence and the three cards that make their own victims (item 4, above).
 - Tradewind Rider Avatar (legal nowhere) moves with Words of Wind.
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-edict-moves.md`: merge after text fixes; the code
+is right by the cards' text and the rulings in force. The reviewer's hand values equal the
+code to four places on every mover worked (Commander theirs / yours / any): Olórin's Searing
+Light 0.8413 x (1 + 2 x 0.5888) = 1.8319 / 0 / 1.8319; Curfew 1.8635 / 0.6194 / 2.4829;
+Zndrsplt's Judgment 1.8221 / 0.6056 / 2.4278; Sothera, the Supervoid 3.8710; Dispersal
+0.4110; Words of Wind 0.8134 / 1.2256 / 2.0390. Curfew's and Zndrsplt's Judgment's own side
+falls because your own creature is read at your board's spread and no longer aimed, as "each
+player sacrifices a creature" reads. The four cards entering Commander's wipe row are right
+by the label: a return to hand already counted (Unsummon is in every removal row, Evacuation
+in the Brawl and Commander wipe rows). Dreadfeast Demon's 1.310 / 1.929 / 2.130 to 1.089 /
+1.241 / 1.695 is right (it cannot sacrifice itself, and its token copy is a Demon too).
+Corrections and leftovers:
+
+- **Gilded Ambusher's link in `hand3.txt`** is 0.286 on Commander by the builder's hand and
+  0.1667 by the code, and the code is right: 0.6258 uses x 3 opponents x 0.5074 x 0.25 x
+  0.70; the hand file left the condition out and used the turn-by-turn spread where the code
+  pools it. The card's own value does not move.
+- **Missed by the measurement: Bane of Bala Ged** ("Whenever this creature attacks, defending
+  player exiles two permanents they control."): the measurement's actor test takes a scoped
+  player or none, and "defending player" is neither, so "Shapes 5 to 7 read as their
+  sacrifice forms do already" is not true of it. It reads 0.273 / 0.342 / 0.546 today
+  (limited / Brawl / Commander) and 0.121 / 0.139 / 0.267 read as "defending player
+  sacrifices two permanents", which would likely take it out of the removal rows. The
+  backlog.
+- **Nicol Bolas, Dragon-God's +1** ("Each opponent exiles a card from their hand or a
+  permanent they control.") has no leave link: phase drops the "or a permanent they control"
+  half. It belongs in the table's "no leave link" row. The backlog.
+- **A target opponent's forced exile keeps the kill level, an each-opponent's reads none**
+  (item 3), though on a one-opponent board the two are the same action: on Brawl, Olórin's
+  Searing Light reads 0.763 and Blot Out 0.729. Read alike, Strategic Betrayal and End of
+  the Hunt go from 0.722 / 0.735 / 0.791 to 0.789 / 0.803 / 0.865, Blot Out, Debt to the Kami
+  and Doomfall to 0.792 / 0.797 / 0.863, and Azula, Cunning Usurper from 0.645 / 0.707 /
+  0.787 to 0.672 / 0.693 / 0.741; no row moves. The owner's rule that a ruling reaches
+  every case sharing its reason supports reading them alike: the next slice of this lane.

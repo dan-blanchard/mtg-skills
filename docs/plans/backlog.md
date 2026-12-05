@@ -815,6 +815,17 @@ phase-rs issue.
   Nihiloor, Teferi Akosa of Zhalfir's -3, Jalira's Show). (iii) `terms.reflexive_on_mandatory`
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
+  (e8) LEFT BY THE REVIEW OF "A FORCED MOVE IS AN EDICT" (`drafts/review-edict-moves.md`). (i)
+  BANE OF BALA GED ("Whenever this creature attacks, defending player exiles two permanents
+  they control."): the defending player's forced exile is not read as the sacrifice form
+  (0.273 / 0.342 / 0.546 on limited, Brawl and Commander; 0.121 / 0.139 / 0.267 as a
+  two-permanent edict, likely out of the removal rows); the slice's measurement missed it
+  (its actor test takes a scoped player or none). (ii) NICOL BOLAS, DRAGON-GOD's +1 ("Each
+  opponent exiles a card from their hand or a permanent they control."): no leave link, phase
+  dropping the "or a permanent they control" half. (iii) A TARGET OPPONENT'S FORCED EXILE AT
+  THE KILL LEVEL where an each-opponent's reads none: read alike, Strategic Betrayal and End
+  of the Hunt 0.791 to 0.865 on Commander, Blot Out, Debt to the Kami and Doomfall to 0.863,
+  Azula, Cunning Usurper 0.787 to 0.741; no row.
   (f0) LEFT BY THE REVIEW OF "THE ANY SIDE" (`drafts/review-any-side.md`). (i) A CARD COUNTS
   ITSELF AS ITS OWN VICTIM THOUGH ITS FILTER EXCLUDES IT: CLOSED for Defiler of Souls and
   Ruthless Winnower by the slice "a move a player must make of their own permanent is an
