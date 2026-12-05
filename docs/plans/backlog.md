@@ -884,6 +884,11 @@ phase-rs issue.
   turn it is (Bello, Bard of the Brambles's "During your turn"; Zurzoth, Chaos Rider's "if
   it's not their turn", which would take it out of Commander's removal row, 0.531 to 0.372).
   The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
+  Left by the part's simplify pass: `ManaRead.granting` (and `mana._grant_links`' `condition`,
+  `_Built.granting`) is read by no row since MANA L56 went, dead plumbing in `links/mana.py`;
+  `legacy._after_parked_otherwise` re-derives which of the recovery stage's two sources wrote
+  "a condition" (`recovery._mark_untyped_shapes`' parked "Otherwise"), where a marker on the
+  concept node would carry it (a tree-store code-key change).
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now

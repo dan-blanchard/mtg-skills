@@ -588,11 +588,11 @@ def _granting_on(asks: str) -> Callable[[tm.Condition], bool]:
     ``asks`` (:attr:`terms.Condition.asks`); for ``the_card``, a state of the
     card other than a level or a station tier (:data:`G53_CARD_STATES`)."""
 
+    excluded = G53_CARD_STATES if asks == "the_card" else frozenset()
+
     def test(c: tm.Condition) -> bool:
         return (
-            c.placed == "granting"
-            and c.asks == asks
-            and not (asks == "the_card" and _tag(c.leaf) in G53_CARD_STATES)
+            c.placed == "granting" and c.asks == asks and _tag(c.leaf) not in excluded
         )
 
     return test
@@ -605,11 +605,16 @@ _GRANTING_TARGET = _granting_on("target_or_event")
 _GRANTING_TURN = _granting_on("turn_or_phase")
 
 
-def _holds(test: Callable[[tm.Condition], bool]) -> Callable[[Read], bool]:
-    """A row's predicate: a condition of the record ``test`` names."""
+def _holds(
+    test: Callable[[tm.Condition], bool], gate: Callable[[Any], bool] | None = None
+) -> Callable[[Read], bool]:
+    """A row's predicate: a condition of the record ``test`` names, on a read
+    ``gate`` (if given) passes."""
 
     def applies(d: Read) -> bool:
-        return any(test(c) for c in d.site.record.conditions)
+        return (gate is None or gate(d)) and any(
+            test(c) for c in d.site.record.conditions
+        )
 
     return applies
 
@@ -654,16 +659,25 @@ def _after_parked_otherwise(d: Read) -> bool:
     ("Reveal the top card of your library. If it has the same name as a card
     in your graveyard, put it into your graveyard. Otherwise, draw a card." —
     Candles of Leng)."""
+    return _earlier_in_unit(
+        d,
+        lambda c: (
+            tag_of(c.node) == "Unimplemented"
+            and not c.recovered_by
+            and getattr(c.node, "name", None) == "otherwise"
+        ),
+    )
+
+
+def _earlier_in_unit(d: Read, test: Callable[[Any], bool]) -> bool:
+    """Whether an effect of the instruction's unit before it (a concept node
+    of ``d.unit.effects``) passes ``test``."""
     if d.unit is None:
         return False
     for c in d.unit.effects:
         if c.node is d.node:
             return False
-        if (
-            tag_of(c.node) == "Unimplemented"
-            and not c.recovered_by
-            and getattr(c.node, "name", None) == "otherwise"
-        ):
+        if test(c):
             return True
     return False
 
@@ -986,10 +1000,10 @@ DRAW: tuple[Departure, ...] = (
         " condition before it) is unread: the arm reads no condition",
         4,
         lambda d: (
-            _after_parked_otherwise(d)
-            and any(_unread_condition(c) for c in d.site.record.conditions)
+            any(map(_unread_condition, d.site.record.conditions))
+            and _after_parked_otherwise(d)
         ),
-        reads=lambda rec, _d: _without(rec, _unread_condition),
+        reads=_unread(_unread_condition),
         blocked_by="the record holds a parked 'Otherwise' as a plain condition"
         " on the arm after it and no exclusive outcome, while the 'if' arm"
         " before it reads no condition at all: with L33b deleted, Advice from"
@@ -2182,7 +2196,7 @@ def _recovered_player_damage(d: DeathRead) -> bool:
         d.via == VIA_RECOVERED
         and d.route == "damage"
         and "Player" in d.subject
-        and not {"Targeted", "AnyTarget"} & set(d.subject)
+        and {"Targeted", "AnyTarget"}.isdisjoint(d.subject)
     )
 
 
@@ -2202,17 +2216,16 @@ def _after_open_flip(d: DeathRead) -> bool:
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
     Assassin's "Each player whose coin comes up tails sacrifices a
     creature")."""
-    if d.via != VIA_RECOVERED or d.unit is None:
-        return False
-    for cnode in d.unit.effects:
-        if cnode.node is d.node:
-            return False
-        if is_flip_coin(cnode.node) and not any(
-            getattr(cnode.node, f, None) is not None
-            for f in ("win_effect", "lose_effect")
-        ):
-            return True
-    return False
+    return d.via == VIA_RECOVERED and _earlier_in_unit(
+        d,
+        lambda c: (
+            is_flip_coin(c.node)
+            and not any(
+                getattr(c.node, f, None) is not None
+                for f in ("win_effect", "lose_effect")
+            )
+        ),
+    )
 
 
 def _declined_by(d: DeathRead, *, may_be_you: bool) -> bool:
@@ -2354,7 +2367,7 @@ DEATH: tuple[Departure, ...] = (
         " not a level or a station tier) is read from its own body, that"
         " condition unread",
         2,
-        lambda d: _reads_conditions(d) and _holds(_GRANTING_CARD)(d),
+        _holds(_GRANTING_CARD, _reads_conditions),
         reads=_unread(_GRANTING_CARD),
         blocked_by=_GRANTING_CARD_GAP,
     ),
@@ -2365,7 +2378,7 @@ DEATH: tuple[Departure, ...] = (
         " the backup creature is, what the dying object was) is read from its"
         " own body, that condition unread",
         2,
-        lambda d: _reads_conditions(d) and _holds(_GRANTING_TARGET)(d),
+        _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
     ),
@@ -2375,7 +2388,7 @@ DEATH: tuple[Departure, ...] = (
         "a granted ability under a condition on whose turn it is is read from"
         " its own body, that condition unread",
         1,
-        lambda d: _reads_conditions(d) and _holds(_GRANTING_TURN)(d),
+        _holds(_GRANTING_TURN, _reads_conditions),
         reads=_unread(_GRANTING_TURN),
         blocked_by=_GRANTING_TURN_GAP,
     ),
