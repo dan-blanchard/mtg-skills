@@ -140,9 +140,10 @@ def test_an_empty_table_reads_the_record_alone():
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
         # "Whenever you choose a creature as your Ring-bearer, you may pay 2
-        # life. If you do, draw a card.": the Ring-bearer chosen is a condition,
-        # not the controller's own
-        ("L12b", "Call of the Ring", "Draw", "own_condition", False, True),
+        # life. If you do, draw a card.": the Ring-bearer chosen is a condition
+        # (the life paid is a cost since costs part two: no condition without
+        # the row)
+        ("L12b", "Call of the Ring", "Draw", "conditional", True, False),
         # "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective
         # and gains "Whenever Kellan deals combat damage to a player, exile the
         # top card of your library. You may play that card this turn."" on a

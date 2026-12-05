@@ -135,18 +135,20 @@ def test_a_land_bought_on_attack_reads_its_rate(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_treasure_bought_with_life_on_attack_reads_the_smaller(board):
+def test_a_treasure_bought_with_life_on_attack_repeats_at_its_rate(board):
     """Zhentarim Bandit ({1}{B}): "Whenever this creature attacks, you may pay
-    1 life. If you do, create a Treasure token." Once, the turn after its
-    cast (it can't attack sooner, CR 302.6), in the games that reach it with
-    the copy still out: 0.70 x 0.5921 = 0.4145 (the Treasure a mana). At its
-    rate: 0.70 x 0.42 x 1.9390 = 0.5701. Once is the smaller on every board
-    (0.4816 against 0.6873 on Brawl, 0.4492 against 0.5661 in Commander)."""
-    once = COND * _late(2, board, "creature")
-    rep = COND * board.attack_rate * _out(2, board, "creature", 1)
+    1 life. If you do, create a Treasure token." The life is a cost priced by
+    the life above the winners' lower quartile (ADR-0070's amendment "costs,
+    part two"), so no condition holds the trigger to once: each attack from
+    the turn after its cast (it can't attack sooner, CR 302.6), 0.42 x 1.9390
+    = 0.8144 on limited (the Treasure a mana; 0.9818 on Brawl, 0.8087 in
+    Commander), the life it can pay over its turns out not binding (3.68 /
+    6.14 / 9.49 past the quartile, 1 a use). Before, 0.70 times the smaller
+    of once (0.5921) and that: 0.4145."""
+    rep = board.attack_rate * _out(2, board, "creature", 1)
     card = test_card("Zhentarim Bandit")
-    assert mana_made(card, board) == pytest.approx(min(once, rep), rel=WITHIN)
-    assert once < rep
+    assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
+    assert _late(2, board, "creature") < rep
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

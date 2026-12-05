@@ -1352,8 +1352,10 @@ DRAW: tuple[Departure, ...] = (
         # Speaker, Curse of Silence, Dreamcatcher, Impaler Shrike, Pitchstone
         # Wall, Sanctum of Ugin, Servant of the Stinger); 227 before its
         # discard priced by spare cards (54 cards: Akki Ronin, Big Wheel,
-        # Bitter Reunion, Erebos's Titan, Keldon Raider, …)
-        173,
+        # Bitter Reunion, Erebos's Titan, Keldon Raider, …), 173 before its
+        # life priced above the quartile (8 cards: Bringer of the Black Dawn,
+        # Seymour Flux, Voracious Tome-Skimmer, …)
+        165,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
         # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger, until
@@ -1426,8 +1428,10 @@ DRAW: tuple[Departure, ...] = (
         # itself is no option and goes off once (Blood Speaker, Sanctum of
         # Ugin, Servant of the Stinger); 204 before its discard priced by
         # spare cards (16 cards: Akki Ronin, Artist's Talent, Wandering
-        # Champion, …)
-        188,
+        # Champion, …), 188 before its life (5 cards: Bringer of the Black
+        # Dawn, Erebos, Bleak-Hearted, Seymour Flux, Shessra, Death's Whisper,
+        # Voracious Tome-Skimmer)
+        183,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
     ),
@@ -1777,8 +1781,10 @@ MANA: tuple[Departure, ...] = (
         "a trigger's own 'you may', offered to its controller, is read on every"
         " link the trigger delivers, where the record holds it once",
         # 20 before costs part one's item 2, whose cost priced on any unit is
-        # read by terms.may_decline whatever the row (Ruthless Technomancer)
-        19,
+        # read by terms.may_decline whatever the row (Ruthless Technomancer);
+        # 19 before costs part two's life, priced as a cost the same way
+        # (Zhentarim Bandit)
+        18,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
         # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10

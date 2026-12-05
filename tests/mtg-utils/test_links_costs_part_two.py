@@ -242,3 +242,41 @@ def test_item_4_a_resolving_discard_carries_its_supply():
     links = [k for k in card_draw_links(test_card("Akki Ronin")) if k.verb == "Draw"]
     assert links
     assert all(k.spends == (("discard", 1),) and not k.optional for k in links)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Item 4, life: life paid as the ability resolves is priced by the life
+        # above the winners' lower quartile, as life in an activation cost is.
+        # Ambulatory Edifice: "When this creature enters, you may pay 2 life. When
+        # you do, target creature gets -1/-1 until end of turn." main over 0.70
+        # (main: 0.2505, 0.3255, 0.3656); it enters the Commander removal row
+        ("Ambulatory Edifice", "theirs", (0.3578, 0.4650, 0.5223)),
+        # Hive Mind Coprocessor: artifact creatures have "Whenever this creature
+        # deals combat damage to a player, you may pay 1 life. If you do, draw a
+        # card." (main: 0.4853, 0.5319, 0.5718)
+        ("Hive Mind Coprocessor", "gained", (0.6933, 0.7598, 0.8169)),
+        # Seymour Flux: "At the beginning of your upkeep, you may pay 1 life. If you
+        # do, draw a card ..." repeats each upkeep it is out, 0.9235 / 1.6526 /
+        # 1.5514 uses (the number's intermediate), under the life it can pay
+        # over its turns out (3.68 / 6.14 / 9.49 past the quartile, 1 a use: not
+        # binding); one card a use, delivered 0.95: 0.8774, 1.5700, 1.4739
+        # (main: 0.2593, 0.3793, 0.3870, the count-once ceiling at 0.70)
+        ("Seymour Flux", "gained", (0.8774, 1.5700, 1.4739)),
+        # Savra, Queen of the Golgari: "Whenever you sacrifice a black creature, you
+        # may pay 2 life. If you do, each other player sacrifices a creature of
+        # their choice." Held to once by the condition (main 0.3869, 0.2953,
+        # 1.0919: 0.70 times once), it now counts at its rate, the board's
+        # stated event rate on your black creatures (0.2118 / 0.2998 / 0.2836
+        # uses, the number's intermediate): DOWN to 0.1836, 0.1897, 0.6605; with
+        # no condition, one use takes a creature of each of three opponents on
+        # Commander, past the wipe row's line of 2
+        ("Savra, Queen of the Golgari", "theirs", (0.1836, 0.1897, 0.6605)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
