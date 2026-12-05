@@ -1669,8 +1669,10 @@ MANA: tuple[Departure, ...] = (
         # read by terms.may_decline whatever the row (Ruthless Technomancer);
         # 19 before costs part two's life, priced as a cost the same way
         # (Zhentarim Bandit), 18 before its land (Springbloom Druid), 17
-        # before its counters (Purestrain Genestealer)
-        16,
+        # before its counters (Purestrain Genestealer); 14 since record fixes,
+        # part two, fix round 1 deleted L10, which it undid on Rampant
+        # Frogantua and The Gitrog, Ravenous Ride
+        14,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
         # it undid L10 on Rampant Frogantua and The Gitrog, Ravenous Ride
