@@ -27,8 +27,9 @@ The card-draw number weighs them (``links.draw_impact``, ``together``
 :func:`add`); the removal and mana numbers weigh the kinds each reads
 (``impact.WEIGHED``, ``mana_impact.WEIGHED``: ``impact.outcomes_weighed``,
 ``together`` max, the best of the links that resolve together; a mode chosen
-at random since either/or outcomes' S3, a die's rows since S4), each arm's
-chance already in its link's worth (``reads_its_share``).
+at random since either/or outcomes' S3, a die's rows since S4, an "otherwise"
+since S5, a vote since S6, a coin flip since S7), each arm's chance already
+in its link's worth (``reads_its_share``).
 
 This module imports no link module and not the record (``links.terms``): the
 numbers that will weigh outcomes import it, and reach the record only through

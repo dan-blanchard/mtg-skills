@@ -55,6 +55,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
@@ -62,6 +63,7 @@ from mtg_utils._analysis.links.impact import (
     from_turn,
     leave_turns,
     on_its_leaving,
+    outcomes_chance,
     outcomes_weighed,
     paced,
     printed_value,
@@ -73,7 +75,6 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     use_turns,
     wait_routes,
-    weighed_outcomes,
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
@@ -82,7 +83,6 @@ from mtg_utils._analysis.links.mana import (
     card_mana_links,
     counts_as_yours,
 )
-from mtg_utils._analysis.links.outcomes import arm_chance
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -124,7 +124,7 @@ TRIBE_SHARE = 0.5
 #: a mode chosen at random: the one such mana link (Typhoid Mary, Fractured)
 #: has a "you choose one instead" phase drops, which the weighing would read
 #: as never met.
-WEIGHED: frozenset[str] = frozenset({"die", "otherwise", "vote", "flip"})
+WEIGHED: frozenset[str] = REMOVAL_WEIGHED - {"random"}
 
 
 def counted_links(
@@ -809,10 +809,9 @@ def link_mana(
         chance = board.second_copy() if read.needs_copy else 1.0
         if read.conditional:
             chance *= board.conditional
-        for one in weighed_outcomes(read, WEIGHED):
-            # an exclusive outcome the number weighs: this arm its chance
-            # (the shared weighing's, as the removal number's ``_chance``)
-            chance *= arm_chance(one, value=board.conditional)
+        # each exclusive outcome the number weighs: this arm its chance (the
+        # removal number's reading, ``impact.outcomes_chance``)
+        chance *= outcomes_chance(read, board, WEIGHED)
         profile = uses(read, when, board, stays)
         return chance * sum(count * worth(turn) for turn, count in profile)
 

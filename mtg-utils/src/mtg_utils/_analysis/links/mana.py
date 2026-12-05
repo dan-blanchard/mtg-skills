@@ -1832,9 +1832,11 @@ def _deciding_put(tree: ConceptTree, unit: AbilityUnit, search: object) -> objec
             arrivals.append(node)
             if found is None and puts_searched_card(node):
                 found = node
-    if found is None or not decides(_branch_at(tree, search), _branch_at(tree, found)):
+    if found is None:
         return None
     arm = _branch_at(tree, found)
+    if not decides(_branch_at(tree, search), arm):
+        return None
     if any(other_arm(arm, _branch_at(tree, node)) for node in arrivals):
         # the found lands arrive by moves onto the battlefield in more than
         # one arm ("10—19 | Put one of those cards onto the battlefield

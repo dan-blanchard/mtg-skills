@@ -24,7 +24,7 @@ from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
-from mtg_utils._analysis.links.outcomes import Branch, arm_chance, combine
+from mtg_utils._analysis.links.outcomes import Branch, combine
 from mtg_utils.testkit import test_card
 
 _BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -88,8 +88,7 @@ def _mana(monkeypatch, worths: dict[_Mana, float]) -> float:
 
     def worth(link, _card, board, **_kwargs):
         chance = board.conditional if link.conditional else 1.0
-        for one in removal.weighed_outcomes(link, mana.WEIGHED):
-            chance *= arm_chance(one, value=board.conditional)
+        chance *= removal.outcomes_chance(link, board, mana.WEIGHED)
         return worths[link] * chance
 
     monkeypatch.setattr(mana, "counted_links", links)

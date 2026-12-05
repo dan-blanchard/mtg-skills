@@ -2263,12 +2263,10 @@ def _chance(link: DeathLink, board: Board) -> float:
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
     chance = board.conditional if declined or later or link.conditional else 1.0
-    for one in weighed_outcomes(link):
-        # an exclusive outcome the number weighs (:data:`WEIGHED`): this arm
-        # its chance of the use (the shared weighing's ``arm_chance``: a
-        # mode at random one of N, a die's row the faces it covers of N)
-        chance *= arm_chance(one, value=board.conditional)
-    return chance
+    # each exclusive outcome the number weighs (:data:`WEIGHED`): this arm
+    # its chance of the use (a mode at random one of N, a die's row the faces
+    # it covers of N, a coin flip's side a half, an "otherwise" arm the rest)
+    return chance * outcomes_chance(link, board)
 
 
 def _levelled(link: DeathLink, board: Board) -> bool:
@@ -4625,6 +4623,19 @@ def weighed_outcomes(
     return tuple(one for one in getattr(link, "branch", ()) if one.kind in kinds)
 
 
+def outcomes_chance(
+    link: object, board: Board, kinds: frozenset[str] | None = None
+) -> float:
+    """The chance of a use of ``link`` its weighed exclusive outcomes give
+    (:func:`weighed_outcomes`; ``outcomes.arm_chance`` of each, multiplied):
+    the removal number's (:func:`_chance`) and the mana number's
+    (``mana_impact.link_mana``) one reading of it."""
+    chance = 1.0
+    for one in weighed_outcomes(link, kinds):
+        chance *= arm_chance(one, value=board.conditional)
+    return chance
+
+
 def use_value(
     scored: Sequence[tuple[float, Any]],
     board: Board,
@@ -4636,21 +4647,15 @@ def use_value(
     weighing (``outcomes.combine``, the arms of a group added, each worth
     taken as it is: ``reads_its_share``), and links that resolve together
     the best of them, the removal and mana numbers' rule within one
-    ability."""
+    ability. With no weighed outcome among them, the best."""
+    found = [(got, link, weighed_outcomes(link, kinds)) for got, link in scored]
+    if not any(outcomes for _got, _link, outcomes in found):
+        return max((got for got, _link, _found in found), default=0.0)
     held = _chooser_unread(scored)
     return combine(
         [
-            (
-                got,
-                _Outcomes(
-                    tuple(
-                        one
-                        for one in weighed_outcomes(link, kinds)
-                        if one.group not in held
-                    )
-                ),
-            )
-            for got, link in scored
+            (got, _Outcomes(tuple(one for one in outcomes if one.group not in held)))
+            for got, _link, outcomes in found
         ],
         value=board.conditional,
         together=max,
