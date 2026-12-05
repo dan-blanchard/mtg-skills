@@ -4603,9 +4603,11 @@ def impact(
 #: reason"): each arm at its chance (:func:`_chance`), the arms of one group
 #: added, never the best of them. A mode chosen at random (either/or outcomes'
 #: S3), a die's results table (S4: each row the share of the die's faces it
-#: covers, CR 706.1a, 706.3a). Every other kind keeps the best link of the
-#: ability until its own slice weighs it.
-WEIGHED: frozenset[str] = frozenset({"random", "die"})
+#: covers, CR 706.1a, 706.3a), an "otherwise" (S5: the arm its condition
+#: gives at that condition's value with its link, the other arm at the rest of
+#: it, ``terms.weighed_otherwise``). Every other kind keeps the best link of
+#: the ability until its own slice weighs it.
+WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise"})
 
 
 def weighed_outcomes(

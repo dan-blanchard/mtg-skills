@@ -165,10 +165,6 @@ def test_an_empty_table_reads_the_record_alone():
         # damage to a player, draw a card."": read apart from whose turn it is
         # (blocked)
         ("L27d", "Bello, Bard of the Brambles", "Draw", "conditional", False, True),
-        # "{4}: Scry 1, then reveal the top card of your library. If it's a land
-        # card, put it onto the battlefield tapped. Otherwise, draw a card.": the
-        # "otherwise" arm is a branch, no condition too
-        ("L5", "Thrasios, Triton Hero", "Draw", "conditional", False, True),
         # "You may put that card onto the battlefield if it's a permanent card
         # with mana value 3 or less. Otherwise, put that card into your hand.":
         # the recovery stage's mark on the arm after a parked "Otherwise"

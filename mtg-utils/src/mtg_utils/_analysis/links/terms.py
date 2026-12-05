@@ -3771,14 +3771,37 @@ def _at(s: Site, share: Share | None) -> Site:
 UNREAD_CONDITION = "a condition"
 
 
+def weighed_otherwise(s: Site) -> bool:
+    """Whether the instruction sits in the arm of an "otherwise" its condition
+    does not give, an outcome the record holds (an :class:`Outcome` of kind
+    ``otherwise``, arm ``rest``): the numbers weigh that arm at the rest of
+    its condition's value (``outcomes.arm_chance``; the owner's ruling R13 of
+    2026-12-02: "an "instead" or "otherwise" the arm its condition gives at
+    that condition's value and the other arm at the rest of it"), so the
+    flipped "if" it carries (``placed`` ``otherwise_of``) and the "if you do"
+    it is the rest of are no condition of its own (either/or outcomes' S5).
+    An "otherwise" the record holds no outcome for (a parked "Otherwise")
+    keeps its flipped "if" as a condition."""
+    return any(o.kind == "otherwise" and o.arm == "rest" for o in s.record.outcome)
+
+
+def _gating(s: Site) -> tuple[Condition, ...]:
+    """The record's conditions on the instruction, without an "otherwise"
+    arm's flipped "if" where the arm is weighed (:func:`weighed_otherwise`)."""
+    if not weighed_otherwise(s):
+        return s.record.conditions
+    return tuple(c for c in s.record.conditions if c.placed != "otherwise_of")
+
+
 def open_conditions(s: Site) -> tuple[Condition, ...]:
     """The conditions gating the instruction that the counted cast leaves
     open, wherever the text places them (an "otherwise" arm's flipped "if"
-    and an activation restriction among them): every one but an unread mark
-    that is no condition (a limit, a use fact)."""
+    where no outcome weighs the arm, and an activation restriction among
+    them): every one but an unread mark that is no condition (a limit, a use
+    fact)."""
     return tuple(
         c
-        for c in s.record.conditions
+        for c in _gating(s)
         if c.settled == "open" and (c.placed != "unread" or c.leaf == UNREAD_CONDITION)
     )
 
@@ -3981,6 +4004,9 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
         or priced_option(s.terms, a)
     ):
         return False
+    if a.relation == "otherwise_of" and weighed_otherwise(s):
+        # the "otherwise" of an "if you do", weighed as its arm
+        return False
     return not (
         a.relation == "did_not"
         and a.waits_on in ("free_option", "action")
@@ -4016,7 +4042,7 @@ def own_condition(s: Site, *, share: Share | None = None) -> bool:
 def cast_elsewhere(s: Site) -> bool:
     """Whether a condition gating it is one the counted cast never meets
     (§4.3: settled ``never``; "if this spell was cast from a graveyard")."""
-    return any(c.settled == "never" for c in s.record.conditions)
+    return any(c.settled == "never" for c in _gating(s))
 
 
 def decided(s: Site, *, share: Share | None = None) -> bool:

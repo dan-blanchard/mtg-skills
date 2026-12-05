@@ -300,7 +300,13 @@ def _group[L: Branched](
         rated: list[tuple[float, L]] = []
         for pair in rest:
             own = reads_its_own_doing(pair[1])
-            (rated if weighed(head, reads_its_own_doing=own) else kept).append(pair)
+            # a link whose worth already carries the rest of the condition's
+            # value (the removal and mana numbers': ``reads_its_share``) is
+            # taken as it is, never weighed twice
+            rate = weighed(head, reads_its_own_doing=own) and not reads_its_share(
+                pair[1]
+            )
+            (rated if rate else kept).append(pair)
         weight = 1 - arm_value(head, value)
         return inner(arms.get("taken", [])) + inner(kept) + weight * inner(rated)
     if head.kind != "vote" and all(h.share is not None for h in heads.values()):

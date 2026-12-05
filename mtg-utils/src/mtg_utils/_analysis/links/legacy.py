@@ -699,24 +699,8 @@ def _label_chosen_by_another(d: Read) -> bool:
     return False
 
 
-def _otherwise_condition(c: tm.Condition) -> bool:
-    return c.placed == "otherwise_of"
-
-
 def _otherwise_after(rec: tm.Terms) -> bool:
     return rec.after is not None and rec.after.relation == "otherwise_of"
-
-
-def _otherwise_of(d: DrawRead) -> bool:
-    rec = d.site.record
-    return any(map(_otherwise_condition, rec.conditions)) or _otherwise_after(rec)
-
-
-def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    """The record without an "otherwise" arm's flipped "if", and without the
-    "if you do" an "otherwise" arm is the rest of."""
-    rec = _without(rec, _otherwise_condition)
-    return dataclasses.replace(rec, after=None) if _otherwise_after(rec) else rec
 
 
 #: The granting conditions on the card's own state the owner's ruling of
@@ -1184,17 +1168,6 @@ _GRANTING_TURN_GAP = (
 #: what it read (each on the facts it names), then the values it set, then the
 #: words it adds.
 DRAW: tuple[Departure, ...] = (
-    Departure(
-        "L5",
-        ("conditional", "own_condition", "cast_elsewhere"),
-        "an 'otherwise' arm is weighed against its 'if' as an exclusive outcome"
-        " (its branch), not read as a condition too: its flipped 'if' and the"
-        " 'if you do' it is the rest of are no condition (the design's L5: card"
-        " draw weighs every exclusive outcome)",
-        17,
-        _otherwise_of,
-        reads=_no_otherwise,
-    ),
     Departure(
         "L9",
         ("conditional", "own_condition", "branch"),

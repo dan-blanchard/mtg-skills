@@ -119,10 +119,11 @@ TRIBE_SHARE = 0.5
 #: weighs by the shared weighing, as the removal number does
 #: (``impact.WEIGHED``): each arm at its chance (:func:`link_mana`), the arms
 #: of one group added (``impact.outcomes_weighed``), never the best of them.
-#: A die's results table (either/or outcomes' S4). Not a mode chosen at
-#: random: the one such mana link (Typhoid Mary, Fractured) has a "you choose
-#: one instead" phase drops, which the weighing would read as never met.
-WEIGHED: frozenset[str] = frozenset({"die"})
+#: A die's results table (either/or outcomes' S4), an "otherwise" (S5). Not
+#: a mode chosen at random: the one such mana link (Typhoid Mary, Fractured)
+#: has a "you choose one instead" phase drops, which the weighing would read
+#: as never met.
+WEIGHED: frozenset[str] = frozenset({"die", "otherwise"})
 
 
 def counted_links(

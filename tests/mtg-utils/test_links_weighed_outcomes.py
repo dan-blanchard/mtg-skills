@@ -12,7 +12,7 @@ is narrower than its move."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 
@@ -74,6 +74,7 @@ class _Mana:
     verb: str
     branch: tuple[Branch, ...] = ()
     ability: str = f"{_CARD['name']}|spell"
+    conditional: bool = False
 
 
 def _mana(monkeypatch, worths: dict[_Mana, float]) -> float:
@@ -85,7 +86,7 @@ def _mana(monkeypatch, worths: dict[_Mana, float]) -> float:
         return list(worths)
 
     def worth(link, _card, board, **_kwargs):
-        chance = 1.0
+        chance = board.conditional if link.conditional else 1.0
         for one in removal.weighed_outcomes(link, mana.WEIGHED):
             chance *= arm_chance(one, value=board.conditional)
         return worths[link] * chance
@@ -246,3 +247,94 @@ def test_a_card_that_moves_itself_reads_no_rows_chance():
     either), so its rows keep the best: 0.518 of your creatures on
     Commander, as before."""
     _within(impact(test_card("Loathsome Troll"), COMMANDER, "yours")[0], 0.518, 0.005)
+
+
+# ── S5: "otherwise" ───────────────────────────────────────────────────────────
+
+_IF = (_CARD["name"], "ability", 0, ())
+
+
+def _otherwise(arm: str) -> Branch:
+    """The fictional ability's "If [condition], [taken]. Otherwise, [rest]."
+    (the record's ``otherwise`` outcome)."""
+    return Branch(_IF, "otherwise", arm, 2, None, own=False)
+
+
+def test_an_otherwise_arm_reads_the_rest_of_its_condition(monkeypatch):
+    """ "If a creature died this turn, destroy target creature worth 0.6 a use.
+    Otherwise, destroy target creature worth 0.5": the arm its condition
+    gives reads the one condition value with its link (0.7 x 0.6 = 0.42), the
+    other arm the rest of it (0.3 x 0.5 = 0.15), added: 0.57, never the
+    better arm's 0.5 alone as if the condition never held."""
+    taken = replace(_death(_otherwise("taken"), verb="if"), conditional=True)
+    worths = {taken: 0.6, _death(_otherwise("rest"), verb="otherwise"): 0.5}
+    assert _removal(monkeypatch, worths) == pytest.approx(0.7 * 0.6 + 0.3 * 0.5)
+
+
+def test_an_otherwise_arm_alone_reads_the_rest(monkeypatch):
+    """With nothing that removes in the arm its condition gives ("draw a card
+    if a creature died this turn. Otherwise, each player sacrifices a
+    creature" — Gravelighter), the "otherwise" arm alone: 0.3 x 0.8 = 0.24."""
+    worths = {_death(_otherwise("rest"), verb="otherwise"): 0.8}
+    assert _removal(monkeypatch, worths) == pytest.approx(0.24)
+
+
+def test_an_otherwise_mana_arm_reads_the_rest(monkeypatch):
+    """ "If you control an Eldrazi Spawn, create three (...) Otherwise, create
+    one": three mana at the value, one at the rest, 0.7 x 3 + 0.3 x 1 = 2.4,
+    never the better arm's 2.1."""
+    worths = {
+        _Mana("three", (_otherwise("taken"),), conditional=True): 3.0,
+        _Mana("one", (_otherwise("rest"),)): 1.0,
+    }
+    assert _mana(monkeypatch, worths) == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "want", "tol"),
+    [
+        # "At the beginning of each player's upkeep, that player may pay {2}. If
+        # they do, they put a rope counter on a creature they control.
+        # Otherwise, exile this artifact and each creature without a rope
+        # counter on it": the exile is the "otherwise" arm, read at the one
+        # condition value before S5 (2.298 on Commander), now at the rest of
+        # it: 2.298 / 0.7 x 0.3 = 0.985 (the trigger repeats each upkeep now
+        # no condition holds it to one use, but no use takes more than the
+        # creatures ever there).
+        ("Fraying Line", "theirs", 0.985, 0.01),
+        # "When this creature enters, draw a card if a creature died this turn.
+        # Otherwise, each player sacrifices a creature of their choice": 1.374
+        # at the value, 1.374 / 0.7 x 0.3 = 0.589.
+        ("Gravelighter", "theirs", 0.589, 0.01),
+    ],
+)
+def test_otherwise_arms_in_the_removal_number(name, side, want, tol):
+    _within(impact(test_card(name), COMMANDER, side)[0], want, tol)
+
+
+def test_fraying_line_leaves_every_wipe_row():
+    """One upkeep's exile at the rest of the condition: 2.755 creatures a use
+    on Commander at the value, 2.755 / 0.7 x 0.3 = 1.181, under the line of 2;
+    0.902 and 0.762 on limited and Brawl, 0.386 and 0.326, under 0.75."""
+    card = test_card("Fraying Line")
+    for board in _BOARDS:
+        assert not labels.sweeps_for_a_row(card, board), board.name
+
+
+def test_both_otherwise_arms_in_the_mana_number():
+    """Brood Birthing: "If you control an Eldrazi Spawn, create three 0/1
+    colorless Eldrazi Spawn creature tokens. They have "Sacrifice this token:
+    Add {C}." Otherwise, create one of those tokens." Three Spawn at the one
+    condition value read 1.821 on Commander, one Spawn 0.607 at it, so 0.867
+    alone: 1.821 + 0.3 x 0.867 = 2.081 (main read the three alone)."""
+    _within(mana_made(test_card("Brood Birthing"), COMMANDER), 2.081, 0.005)
+
+
+def test_a_land_its_searcher_picks_keeps_its_reading():
+    """Archdruid's Charm: "Put it onto the battlefield tapped if it's a land
+    card. Otherwise, put it into your hand." Which card is found is the
+    searcher's own pick (CR 701.23a), a free choice: the land arm is taken
+    with no condition (``mana._decided_facts``), so weighing the "otherwise"
+    gives it in full and the hand arm, which makes no mana, nothing: 3.851 on
+    Commander, as before."""
+    _within(mana_made(test_card("Archdruid's Charm"), COMMANDER), 3.851, 0.002)
