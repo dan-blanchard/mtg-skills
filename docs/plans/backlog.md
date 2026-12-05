@@ -996,6 +996,21 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **The table step's phase C, part four** (2026-12-05, ADR-0070's amendment "the table step,
+  phase C, part four"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c4/`). C3 deleted DRAW
+  L25 for a gain on the controller's share, with L20b, DRAW L43 for an "if a player does /
+  doesn't", MANA L44 and DEATH L43 (one number: Shakedown Heavy 0.595 to 0.416 cards on
+  Commander). Left, each blocked: DRAW L25d, another player's "may" on a gain that is that
+  player's own (fifteen cards, Harbor Guardian's "defending player may draw a card"), until the
+  record reads a decider who is another player and the instruction's own player as that
+  player's own option on their share (as `terms.resolved` reads one who may be the
+  controller); no number reads a gain counted on another player's share. DRAW L43b, an
+  "otherwise" arm after another player's option (Zur's Weirding), until the card-draw number
+  reads that option once there: `draw_impact._weighed` exempts only an "if you don't" from a
+  second reading, so deleting the row would read it twice (0.2377 to 0.1664 cards on
+  Commander). Divert Disaster's record reads its "If they do" as waiting on the counter (a
+  mandatory instruction) where the text asks about the payment; the condition it gives is the
+  same.
 - **The table step's phase C, part three** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part three"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c3/`). P1 moved the
   five held cards a ruling reaches (Freewind Equenaut, Doom Weaver, Tandem Lookout, Ascendant
