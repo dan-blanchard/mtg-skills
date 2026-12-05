@@ -801,6 +801,24 @@ phase-rs issue.
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
   creatures) each is to be priced by its supply.
+  (f0) LEFT BY THE REVIEW OF "THE ANY SIDE" (`drafts/review-any-side.md`). (i) A CARD COUNTS
+  ITSELF AS ITS OWN VICTIM THOUGH ITS FILTER EXCLUDES IT: on the controller's side with the
+  card out `impact._edict_takes` reads the creatures out, the card among them, and no filter.
+  Defiler of Souls ({3}{B}{B}{R}; "that player sacrifices a monocolored creature of their
+  choice") and Ruthless Winnower (an Elf Rogue; "... a non-Elf creature of their choice"):
+  "any" by hand without the card, Brawl / Commander, 2.049 / 5.975 against 2.656 / 6.342 and
+  2.622 / 6.981 against 3.216 / 7.319; Kuon's Essence (an enchantment read as its creature
+  front face) likewise; "yours" has the same read. (ii) ONE USE OR ONE A SHARE: a link the
+  count-once ceiling holds reads once on each share since the slice (Woebringer Demon 2.226
+  on Commander, 1.455 if one use in all is weighed by whose upkeep it falls on; Pillar Tombs
+  of Aku 0.766 / 0.363; also Kuon's Essence, Keldon Twilight, Dystopia, Umbilicus, Curse of
+  the Cabal): built on the ruling's words, for the owner. (iii) TAINTED AETHER'S SPLIT EXISTS:
+  `Board.arrivals` is per player; the choice is whether the trigger keeps the stated pooled
+  `event_rate`, split by it, or reads `arrivals` (which moves "yours" and "theirs"). (iv)
+  MISSED BY THE MEASUREMENT: Curfew ("Each player returns a creature they control to its
+  owner's hand.") and Foreboding Steamboat need what Words of Wind needs; Divine Reckoning's
+  "destroy the rest" is read as one take; Killing Wave, Consuming Tide and Descent into
+  Madness have no leave link.
   (f) THE RULING ON THE "ANY" SIDE, COMPLETE (fix round 1's fix 2 and its verification).
   NARROWED by the slice "the any side: each share on its own" (ADR-0070's amendment of
   2026-12-05; `~/mtg/tuner-work/cause-graph/impact/table-any-side/`): measured on the whole

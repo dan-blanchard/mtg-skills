@@ -83,7 +83,9 @@ which the text gives; you pick, so not G59's shape: the backlog). Two Un-cards s
    rate for a creature spell cast, a creature entering, a permanent of a colour entering or
    damage dealt to the card (`Board.arrivals` is one per-player figure, the same for every
    player, which these triggers do not read). Adding today's "yours" and "theirs" would count
-   each event on both sides. The backlog entry names the missing input.
+   each event on both sides. The backlog entry names the missing input. (The review, below:
+   for a creature entering the per-player figure does give the split; what is missing there
+   is the choice of which rate the trigger reads.)
 4. Shape d: STOPPED. Words of Wind's "each player returns a permanent they control to its
    owner's hand" is phase's `Bounce` under `player_scope: All`, a move: `deaths._death_link`
    sets `each_player` for a sacrifice only and `impact._edict` / `_each_side` read only a
@@ -256,3 +258,47 @@ The standing checks on the last commit: `standing-checks-<sha>.txt` in the slice
   there, any creature here); one combatant read for `_COMBATANT_MODES` and the combat-damage
   read (a creature of yours blocking reads "yours" in `_event_object`, a new set of movers);
   reading every `active_player` link by share (would move Persistent Constrictor's shape).
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-any-side.md`: merge after text fixes. The code does
+what the ruling asks for shapes a and b; `impact._read_by_share` reaches exactly shape b's 17
+cards on the whole bulk; "yours" and "theirs" did not move by it; the only movers on any need
+page are item 2's 17 cards and item 5's 13; the reviewer's hand values equal the code's on
+every shape b card but two (below). Brawl / Commander "any", by hand: Smokestack 1.9864 /
+4.4309, Doom Foretold 1.7639 / 4.0025, Braids, Cabal Minion 2.3131 / 3.1957, Call to the
+Grave 3.0725 / 10.0198, Blood Clock 1.9864 / 4.4309. Before the slice every upkeep read the
+larger side's take under one cap, which is where main's 11.027, 8.078 and 8.785 came from.
+
+- **Two cards count themselves as the creature their controller gives up, though neither
+  meets its own filter** (older than the slice: "yours" reads it too, and the slice carries
+  it into "any"). Defiler of Souls ({3}{B}{B}{R}: "that player sacrifices a monocolored
+  creature of their choice"; a multicolored object "is two or more of the five colors", CR
+  105.2b) and Ruthless Winnower (an Elf Rogue: "that player sacrifices a non-Elf creature of
+  their choice"): on the controller's side with the card out, `impact._edict_takes` reads the
+  creatures out with the card among them and no filter. By hand without the card, Brawl /
+  Commander "any": Defiler of Souls 2.049 / 5.975 against the code's 2.656 / 6.342; Ruthless
+  Winnower 2.622 / 6.981 against 3.216 / 7.319. Main's values were further off (8.078,
+  8.785). Kuon's Essence, an enchantment read as its creature front face, likewise. No page
+  checked changes its top 10 by it. The backlog.
+- **A link counted once reads once on each share.** Seven links the count-once ceiling holds
+  to one use (Woebringer Demon, Pillar Tombs of Aku, Kuon's Essence, Keldon Twilight,
+  Dystopia, Umbilicus, Curse of the Cabal) now read one use on the controller's share plus
+  one on the opponents', each share's number as its own side reads it, added: the ruling's
+  words. The other reading, one use in all, weighed by whose upkeep it falls on, gives
+  Woebringer Demon 1.455 on Commander where the build reads 2.226, and Pillar Tombs of Aku
+  0.363 against 0.766. Built on the ruling as worded; put to the owner with these figures.
+- **A creature entering does have a per-player rate.** `Board.arrivals` is measured per
+  player and gives the split for Tainted Aether ("Whenever a creature enters, its controller
+  sacrifices a creature or land of their choice."). What is missing is a choice: split the
+  stated pooled `event_rate` by it (moves "any" alone) or read the trigger at `arrivals`
+  itself (moves "yours" and "theirs" too). For a creature spell cast (Aether Barrier) the
+  board has nothing per player, as written.
+- **Cards the measurement missed**, all needing what Words of Wind needs (a move by every
+  player read as each player's): Curfew ("Each player returns a creature they control to its
+  owner's hand."; Commander yours 0.856, theirs 0.783, any 0.856) and Foreboding Steamboat.
+  Separately, Divine Reckoning's "destroy the rest" is read as one take, and Killing Wave,
+  Consuming Tide and Descent into Madness have no leave link at all. The backlog.
+- Blood Clock's "unless they pay 2 life" reads no condition on the opponents' share (theirs
+  2.046 on Commander) where Umbilicus's "that player may pay 2 life. If they don't, ..." does
+  (0.086): one text by CR 118.12a. Already on the backlog under B1-3; the figure added.
