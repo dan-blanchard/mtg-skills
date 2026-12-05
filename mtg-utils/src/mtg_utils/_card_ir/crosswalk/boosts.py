@@ -49,6 +49,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     pump_raises,
     tag_of,
     targets_the_card,
+    trigger_damage_kind,
     unit_keyword_grants,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -260,7 +261,7 @@ def _dealt_combat_damage_by_yours(unit: AbilityUnit) -> bool:
     trig = unit.node
     if (
         unit.trigger_event != "deals_damage"
-        or getattr(trig, "damage_kind", None) != "CombatOnly"
+        or trigger_damage_kind(trig) != "CombatOnly"
         or not filter_names_creatures(getattr(trig, "valid_target", None))
     ):
         return False

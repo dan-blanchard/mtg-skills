@@ -750,9 +750,10 @@ def test_any_side_adds_each_players_share():
 
 
 #: G59 on a step trigger of every player's turn that takes from that player
-#: (the "any" side, item 2, shape b), limited / Brawl / Commander: (before,
-#: the value worked by hand: the test below). Each use is the active player's (CR 102.1: "The
-#: active player is the player whose turn it is."): your upkeeps give your
+#: (the "any" side, item 2, shape b), on limited / Brawl / Commander, the
+#: value before and the value worked by hand (the test below). Each use is
+#: the active player's (CR 102.1: "The active player is the player whose
+#: turn it is."): your upkeeps give your
 #: share, read as the "yours" number reads it, each opponent's theirs. Before,
 #: the "any" side read one use on every player's upkeep, each the larger of
 #: what your side and one opponent's would give up. Both links are counted
