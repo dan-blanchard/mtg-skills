@@ -1341,8 +1341,11 @@ DRAW: tuple[Departure, ...] = (
         " where the record holds it once and an 'if you do' waits on it",
         # 237 before costs part one's item 2, whose cost priced on any unit is
         # no option of terms.optional's (Disciple of Freyalise, Undercity
-        # Scavenger, Unscrupulous Contractor)
-        234,
+        # Scavenger, Unscrupulous Contractor); 234 before costs part two's
+        # item 3, whose option giving up the card itself is a cost too (Blood
+        # Speaker, Curse of Silence, Dreamcatcher, Impaler Shrike, Pitchstone
+        # Wall, Sanctum of Ugin, Servant of the Stinger)
+        227,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
         # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger): each
@@ -1409,8 +1412,11 @@ DRAW: tuple[Departure, ...] = (
         "an optional repeating trigger with a measured rate is held back to one"
         " use: the count-once word 'an optional trigger (plan E35 R6)'",
         # 210 before the table step's C3, whose L25 made Shakedown Heavy's,
-        # Bane, Lord of Darkness's and Palantír of Orthanc's draws optional
-        207,
+        # Bane, Lord of Darkness's and Palantír of Orthanc's draws optional;
+        # 207 before costs part two's item 3, whose option giving up the card
+        # itself is no option and goes off once (Blood Speaker, Sanctum of
+        # Ugin, Servant of the Stinger)
+        204,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
     ),

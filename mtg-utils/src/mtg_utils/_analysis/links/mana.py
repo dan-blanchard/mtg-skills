@@ -2838,6 +2838,11 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             if mine:
                 derived["sacrifices"] += paid
                 link = replace(link, **facts)  # type: ignore[arg-type]
+            if link.repeatable and _ends_its_card(tree, built.node):
+                # it happens only as its controller gives up the card itself
+                # for it as the ability resolves: once, as a use whose cost
+                # sacrifices the card (``terms.ends_its_card``)
+                link = replace(link, repeatable=False)
             links.append(
                 replace(
                     link,
@@ -2978,6 +2983,13 @@ def _decided_facts(
     )
     keep = ("branch",) if revealed else _DECIDED
     return {fact: at_put[fact] for fact in keep}
+
+
+def _ends_its_card(tree: ConceptTree, node: object) -> bool:
+    """Whether the instruction ``node`` happens only as its controller gives
+    up the card itself (``terms.ends_its_card``)."""
+    found = terms.site(tree, node) if node is not None else None
+    return found is not None and terms.ends_its_card(found)
 
 
 def _required(

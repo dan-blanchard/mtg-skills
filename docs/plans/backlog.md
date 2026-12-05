@@ -862,8 +862,9 @@ phase-rs issue.
   supply other than a creature (mana 529 records, cards from hand 150, life 36, a land 10, a
   graveyard 4): COST prices them, the record reads the controller's own condition. (iii)
   `supplies.cost_spend` reads a resolving discard's `filter` (`MISSING`) as a filter: every
-  resolving discard is "unmeasured" (Akoum Flameseeker). (iv) An optional give-up of the card
-  itself (40 records) reads a condition where G54's reason and ONE-VALUE read none.
+  resolving discard is "unmeasured" (Akoum Flameseeker). (iv) CLOSED by costs part two, item 3
+  (an optional give-up of the card itself is a cost: no condition, and what waits on it goes
+  off once, `terms.priced_option`, `terms.ends_its_card`).
   (e8) LEFT BY THE REVIEW OF "A FORCED MOVE IS AN EDICT" (`drafts/review-edict-moves.md`). (i)
   BANE OF BALA GED ("Whenever this creature attacks, defending player exiles two permanents
   they control."): the defending player's forced exile is not read as the sacrifice form

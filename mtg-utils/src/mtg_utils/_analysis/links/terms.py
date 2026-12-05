@@ -1424,6 +1424,46 @@ class TreeTerms(Mapping[TermsKey, Terms]):
                 out.setdefault(rec.after.on, []).append(rec.after)
         return {key: tuple(waits) for key, waits in out.items()}
 
+    @functools.cached_property
+    def given_with(self) -> Mapping[TermsKey, tuple[Payment, ...]]:
+        """Each instruction an "if you do" / "when you do" asks about, with
+        everything given up as it is done, as the ability resolves: the
+        payments at its own key and under it (a ``PayCost``'s leaves), those
+        of each later instruction of its unit its "you may" is carried to
+        before the wait ("you may pay {1}{R} and discard a card. If you do" —
+        Wolf of Devil's Breach: the discard), and those of each instruction
+        that waits on it (phase writes "You may sacrifice this enchantment
+        and pay {2}{G}{G}. If you do" — Preferred Selection — as the
+        sacrifice and a payment waiting on it). Resolution payments only."""
+        out: dict[TermsKey, tuple[Payment, ...]] = {}
+        for on in self.asked_by:
+            unit = on[:3]
+            waiters = [
+                key
+                for key, rec in self._records.items()
+                if rec.after is not None and rec.after.on == on
+            ]
+            deepest = max((len(k.path) for k in waiters if k[:3] == unit), default=0)
+            keys = [on, *waiters]
+            keys += [
+                key
+                for key, rec in self._records.items()
+                if key[:3] == unit
+                and rec.role == "instruction"
+                and len(on.path) < len(key.path) < deepest
+                and any(d.written == "carried" for d in rec.decides)
+            ]
+            out[on] = tuple(
+                p
+                for pkey, p in self.payments.items()
+                if p.when == "resolution"
+                and any(
+                    pkey[:3] == key[:3] and pkey.path[: len(key.path)] == key.path
+                    for key in keys
+                )
+            )
+        return out
+
 
 def terms(tree: ConceptTree) -> TreeTerms:
     """The terms of every instruction of ``tree``, by position. Memoized on
@@ -3738,6 +3778,69 @@ def _priced_wait(a: After) -> bool:
     )
 
 
+#: What an option of the controller's own may give up as the ability
+#: resolves that is priced as the same payment in an activation cost is (the
+#: owner's ruling on costs, "wherever the card writes it and whether the
+#: ability is one-shot or repeating"; ADR-0070's amendment "costs, part two"):
+#: the card itself, always there to give up (the reason of the owner's ruling
+#: on a mandatory "Do X. If you do": "always payable"). A plain creature is
+#: :func:`_priced_wait`'s.
+PRICED_ON_RESOLUTION: frozenset[What] = frozenset({"the_card"})
+
+
+def priced_option(tt: TreeTerms, a: After | None) -> bool:
+    """Whether an "if you do" / "when you do" waits on an option of the
+    controller's own whose every payment as it is done (:attr:`TreeTerms.
+    given_with`) is one the board prices as it prices the same payment in an
+    activation cost (:data:`PRICED_ON_RESOLUTION`; a supply the count-once
+    whitelist measures, the card itself always there): "you may sacrifice
+    it. If you do, destroy target creature and target land." (Goblin
+    Grenadiers). CR 118.12: "[A player] may [do something]. If [that player]
+    [does] … The action [do something] is a cost, paid when the spell or
+    ability resolves." No condition and no option: a cost."""
+    if (
+        a is None
+        or a.on is None
+        or a.relation not in ("did", "when_did")
+        or not _your_cost(a)
+    ):
+        return False
+    paid = tt.given_with.get(a.on, ())
+    return bool(paid) and all(
+        p.what in PRICED_ON_RESOLUTION
+        and (p.what == "the_card" or p.supply == "measured")
+        for p in paid
+    )
+
+
+def _priced(s: Site) -> bool:
+    """The instruction waits on an option priced as a cost
+    (:func:`priced_option`), or is one such an option gives up."""
+    if priced_option(s.terms, s.record.after):
+        return True
+    return any(
+        priced_option(s.terms, a) for a in s.terms.asked_by.get(s.key, ())
+    ) and any(
+        p.when == "resolution"
+        for k in s.record.gives_up
+        if (p := s.terms.payments.get(k)) is not None
+    )
+
+
+def ends_its_card(s: Site) -> bool:
+    """Whether the instruction happens only as its controller gives up the
+    card itself for it as the ability resolves (an option priced as a cost,
+    :func:`priced_option`: "At the beginning of your upkeep, you may
+    sacrifice this creature. If you do, search your library for a Demon
+    card" — Blood Speaker): it goes off once, as a use whose activation cost
+    sacrifices the card does (CR 701.21a: "its controller moves it from the
+    battlefield directly to its owner's graveyard")."""
+    a = s.record.after
+    return priced_option(s.terms, a) and any(
+        p.what == "the_card" for p in s.terms.given_with.get(a.on, ())
+    )
+
+
 def _priced_after(s: Site) -> bool:
     """The instruction waits on a plain creature priced as a cost
     (:func:`_priced_wait`)."""
@@ -3777,14 +3880,21 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
     ``reads.free_decline``), a creature priced as a cost
-    (:func:`_priced_after`), a mandatory cost the board prices
+    (:func:`_priced_after`), another option of the controller's priced as a
+    cost (:func:`priced_option`), a mandatory cost the board prices
     (:func:`paid_mandatory`) and a "when you do" after a mandatory
     instruction (:func:`reflexive_on_mandatory`).
     Read on ``share`` (:func:`resolved`; ``None``: as written), as every
     view below."""
     s = _at(s, share)
     a = s.record.after
-    if a is None or _priced_after(s) or reflexive_on_mandatory(a) or paid_mandatory(a):
+    if (
+        a is None
+        or _priced_after(s)
+        or reflexive_on_mandatory(a)
+        or paid_mandatory(a)
+        or priced_option(s.terms, a)
+    ):
         return False
     return not (
         a.relation == "did_not"
@@ -3845,16 +3955,22 @@ def optional(s: Site, *, share: Share | None = None) -> bool:
     theirs taken for it (not one whose declined arm it is), wherever the
     record writes it (the instruction, its trigger, a named player, an "up
     to", a keyword, a replacement), not carried from an earlier instruction,
-    and no creature given up for it priced as a cost."""
+    and no creature, nor any other payment, given up for it priced as a cost
+    (:func:`priced_option`)."""
     s = _at(s, share)
-    return any(map(your_option, s.record.decides)) and not creatures_given(s)
+    return (
+        any(map(your_option, s.record.decides))
+        and not creatures_given(s)
+        and not _priced(s)
+    )
 
 
 def may_decline(s: Site, *, share: Share | None = None) -> bool:
     """Whether the controller may decline it as it resolves: a "you may" of
     theirs taken for it (:func:`optional`), or an option of theirs priced as
     a cost that it waits on or is (:func:`creatures_given`: "you may sacrifice
-    another creature. If you do, add an amount of {R} …" — Fire Lord Ozai):
+    another creature. If you do, add an amount of {R} …" — Fire Lord Ozai;
+    :func:`priced_option`):
     a cost is no option of :func:`optional`'s, yet declining it declines what
     waits on it (CR 118.12: the "If [a player] [does]" clause "checks whether
     the player chose to pay an optional cost"). The mana number's floor on a
@@ -3864,8 +3980,9 @@ def may_decline(s: Site, *, share: Share | None = None) -> bool:
         return True
     a = s.record.after
     asked = s.terms.asked_by.get(s.key, ())
-    return creatures_given(s) > 0 and (
-        (a is not None and _your_cost(a)) or any(map(_your_cost, asked))
+    return _priced(s) or (
+        creatures_given(s) > 0
+        and ((a is not None and _your_cost(a)) or any(map(_your_cost, asked)))
     )
 
 

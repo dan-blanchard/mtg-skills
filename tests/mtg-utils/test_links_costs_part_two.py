@@ -12,6 +12,12 @@ bulk is used once a game (a minus loyalty ability, CR 606.3; an ability that
 sacrifices its card), and a one-shot's uses are not capped by the creatures you have,
 so no number moves: Grist, the Hunger Tide's kill still reads 0.7372 / 0.7642 / 0.7952
 (``test_links_costs_part_one.py``).
+
+Item 3: an optional give-up of the card itself ("you may sacrifice this [permanent].
+If / When you do, ...") is a cost, the card always there to give up: no condition and
+no option (``terms.priced_option``), and the use ends the card's stay, so what waits on
+it goes off once (``terms.ends_its_card``), as a use whose activation cost sacrifices
+the card does.
 """
 
 from __future__ import annotations
@@ -19,7 +25,9 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils.testkit import test_card
 
 
@@ -63,3 +71,110 @@ def test_item_2_an_activated_abilitys_card_draw_carries_the_resolving_creature(
     gated = [k for k in card_draw_links(test_card(name)) if k.verb == verb]
     assert gated
     assert all(k.sacrifices == cost_creatures + 1 for k in gated)
+
+
+BOARD_NAMES = ("limited", "brawl", "commander")
+#: Narrower than every move below (the smallest, Servant of the Stinger's on
+#: Commander, is +5.8%).
+WITHIN = 0.005
+
+
+def _value(name: str, value: str, board: str) -> float:
+    card = test_card(name)
+    b = BOARDS[board]
+    if value in ("theirs", "yours"):
+        return impact(card, b, value)[0]
+    return cards_gained(card, b)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Item 3: "you may sacrifice this [permanent]. If / When you do, ..." is a
+        # cost (CR 118.12), the card always there to give up: no condition. Each
+        # one-shot below read the one condition value, 0.70, and reads none now:
+        # main's value over 0.70 (main's value, quoted from the proof kit's
+        # baseline, is the number's own intermediate).
+        # Blind Zealot: "Whenever this creature deals combat damage to a player,
+        # you may sacrifice it. If you do, destroy target creature that player
+        # controls." main: 0.2542, 0.2305, 0.4076
+        ("Blind Zealot", "theirs", (0.3631, 0.3293, 0.5823)),
+        # Necrite: "Whenever this creature attacks and isn't blocked, you may
+        # sacrifice it. If you do, destroy target creature defending player
+        # controls." main: 0.2542, 0.2305, 0.4076
+        ("Necrite", "theirs", (0.3631, 0.3293, 0.5823)),
+        # Goblin Grenadiers: "Whenever this creature attacks and isn't blocked, you
+        # may sacrifice it. If you do, destroy target creature and target land."
+        # main: 0.2243, 0.2170, 0.3956
+        ("Goblin Grenadiers", "theirs", (0.3204, 0.3101, 0.5651)),
+        # its destroy on your side (main's 0.6399 / 0.8677 / 0.8504 at the
+        # condition value) over 0.70 now leads the card's own sacrifice in its
+        # ability (main's 0.7770 / 1.0536 / 1.0325)
+        ("Goblin Grenadiers", "yours", (0.9141, 1.2395, 1.2148)),
+        # Wasp of the Bitter End: "Whenever you cast a Bolas planeswalker spell,
+        # you may sacrifice this creature. If you do, destroy target creature."
+        # main: 0.4275, 0.3164, 0.5985
+        ("Wasp of the Bitter End", "theirs", (0.6108, 0.4520, 0.8550)),
+        # Throwing Knife: "Whenever equipped creature attacks, you may sacrifice
+        # this Equipment. If you do, this Equipment deals 2 damage to any target."
+        # main: 0.3023, 0.2420, 0.4659; yours 0.3667, 0.2919, 0.3055
+        ("Throwing Knife", "theirs", (0.4318, 0.3457, 0.6656)),
+        ("Throwing Knife", "yours", (0.5238, 0.4169, 0.4364)),
+        # Impaler Shrike: "... you may sacrifice it. If you do, draw three cards."
+        # main: 0.9118, 1.2364, 1.2117
+        ("Impaler Shrike", "gained", (1.3026, 1.7663, 1.7310)),
+        # Dreamcatcher: "Whenever you cast a Spirit or Arcane spell, you may
+        # sacrifice this creature. If you do, draw a card." main: 0.5996, 0.6176,
+        # 0.6240
+        ("Dreamcatcher", "gained", (0.8566, 0.8823, 0.8914)),
+        # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
+        # creature. If you do, return the discarded card from your graveyard to
+        # your hand." main: 0.5568, 0.5825, 0.5993
+        ("Pitchstone Wall", "gained", (0.7954, 0.8322, 0.8562)),
+        # A repeating trigger whose use ends the card's stay goes off once, as a
+        # use whose activation cost sacrifices the card does; it read the
+        # count-once ceiling at the condition value (the smaller of once and
+        # 0.70 times its repeating reading) and reads once with no condition.
+        # Blood Speaker: "At the beginning of your upkeep, you may sacrifice this
+        # creature. If you do, search your library for a Demon card ..." main:
+        # 0.3039, 0.4121, 0.4039 (0.70 times once)
+        ("Blood Speaker", "gained", (0.4342, 0.5888, 0.5770)),
+        # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
+        # or greater, you may sacrifice this land. If you do, search ..." main:
+        # 0.5264 (0.70 times its repeating reading, under once on limited), 0.5803,
+        # 0.5922; now once: 0.7557 (the number's own once reading), 0.8290, 0.8460
+        ("Sanctum of Ugin", "gained", (0.7557, 0.8290, 0.8460)),
+        # Eden, Seat of the Sanctum: "{5}, {T}: Mill two cards. Then you may
+        # sacrifice this land. When you do, return another target permanent card
+        # from your graveyard to your hand." main: 0.2061, 0.3742, 0.4940 (0.70
+        # times its reading at the use rate of a {5} ability); now its one-shot
+        # reading at the turn its {5} is there (the number's own intermediate):
+        # 0.6353, 0.7291, 0.7920
+        ("Eden, Seat of the Sanctum", "gained", (0.6353, 0.7291, 0.7920)),
+        # Servant of the Stinger: "Whenever this creature deals combat damage to a
+        # player, if you've committed a crime this turn, you may sacrifice this
+        # creature. If you do, search your library for a card ..." keeps its
+        # condition (the crime); once now, it no longer takes the repeating
+        # reading where that is under once (Commander: main's 0.4033 is 0.70
+        # times 0.5762; once 0.6096 times 0.70 = 0.4267), as the mandatory form
+        # (Standstill's "sacrifice this enchantment. If you do") is read
+        ("Servant of the Stinger", "gained", (0.3937, 0.4575, 0.4267)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_3_an_optional_give_up_of_the_card_itself(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
+
+
+def test_item_3_its_use_ends_the_cards_stay():
+    """The search waiting on Blood Speaker's sacrifice of itself is no
+    condition, no option and goes off once."""
+    links = [
+        k
+        for k in card_draw_links(test_card("Blood Speaker"))
+        if k.verb == "SearchLibrary"
+    ]
+    assert links
+    assert all(not k.conditional and not k.optional and not k.repeatable for k in links)

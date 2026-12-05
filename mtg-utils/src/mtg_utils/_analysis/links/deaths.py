@@ -5541,6 +5541,19 @@ def death_links(
                 else link
                 for link, source in zip(unit_links, link_nodes, strict=True)
             ]
+        # a link of an instruction that happens only as its controller gives
+        # up the card itself for it as the ability resolves goes off once, as
+        # one whose activation cost sacrifices the card (``terms.ends_its_
+        # card``: "you may sacrifice it. If you do, destroy target creature
+        # and target land" — Goblin Grenadiers)
+        unit_links = [
+            replace(link, repeatable=False)
+            if link.repeatable
+            and (found := terms.site(tree, source)) is not None
+            and terms.ends_its_card(found)
+            else link
+            for link, source in zip(unit_links, link_nodes, strict=True)
+        ]
         times = _mode_times(tree, unit)
         if times > 1:
             unit_links = [
