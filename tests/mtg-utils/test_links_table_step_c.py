@@ -1169,3 +1169,50 @@ def test_p2_a_state_restriction_on_a_token_makes_mana_at_the_condition_value(
 )
 def test_p2_a_priced_attack_restriction_is_no_condition_too(name, board, hand):
     assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Part three, fix round 1: a restriction the card's own choice as it enters
+# meets, or the ability's own cost always meets, is no condition ───────────────
+
+
+def test_fix1_a_restriction_met_as_it_enters_is_no_condition():
+    """Skarrgan Hellkite: "Riot (This creature enters with your choice of a
+    +1/+1 counter or haste.)" and "{3}{R}: This creature deals 2 damage
+    divided as you choose among one or two targets. Activate only if this
+    creature has a +1/+1 counter on it." CR 702.136a: riot means "You may
+    have this permanent enter with an additional +1/+1 counter on it. If you
+    don't, it gains haste." A mode chosen as the card enters is a free choice
+    (the best outcome for the thing counted: the counter), so the record
+    holds the restriction met, no open condition."""
+    tree = trees_for(test_card("Skarrgan Hellkite"))[0]
+    (unit,) = [u for u in tree.units if list_field(u.node, "activation_restrictions")]
+    assert not holds_restriction(tree, unit)
+    (link,) = counted_links(test_card("Skarrgan Hellkite"))
+    assert not link.conditional
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand", "in_row"),
+    [
+        # Skarrgan Hellkite: no condition, so main's reading again: the use is
+        # held once by its restriction word (the count-once whitelist reads no
+        # counter on the card), the number's own figure for that use, an
+        # intermediate. Was 0.70 of it (theirs 0.1020 / 0.1847 / 0.3780, yours
+        # 0.1197 / 0.2793 / 0.2540), out of Commander's removal row (line
+        # 0.43); it is back in.
+        # commander: theirs 0.3780 / 0.70 = 0.5400
+        (LIMITED, "theirs", 0.1457, False),
+        (BRAWL, "theirs", 0.2639, True),
+        (COMMANDER, "theirs", 0.5400, True),
+        (LIMITED, "yours", 0.1710, None),
+        (BRAWL, "yours", 0.3990, None),
+        # commander: yours 0.2540 / 0.70 = 0.3628
+        (COMMANDER, "yours", 0.3628, None),
+    ],
+    ids=_id,
+)
+def test_fix1_a_restriction_met_as_it_enters_removes_in_full(board, side, hand, in_row):
+    card = test_card("Skarrgan Hellkite")
+    assert impact(card, board, side)[0] == pytest.approx(hand, abs=WITHIN)
+    if in_row is not None:
+        assert removes_for_a_row(card, board) is in_row

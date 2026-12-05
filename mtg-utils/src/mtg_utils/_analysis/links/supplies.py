@@ -48,13 +48,23 @@ def loyalty_cost(leaf: object) -> int | None:
     return None
 
 
-def entering_counters(tree: ConceptTree, kind: str | None) -> int | None:
+def entering_counters(
+    tree: ConceptTree, kind: str | None, *, chosen: bool = False
+) -> int | None:
     """How many counters of ``kind`` the card enters with, by its own
     replacement ("This creature enters with X +1/+1 counters on it": -1 for
     the X; Triskelion's three: 3), or ``None`` where it shows none. ``kind``
     ``None`` is a counter of any kind ("Remove two counters" — Gnarlbark
-    Elm)."""
+    Elm). ``chosen``: only a replacement of the card's own entering that its
+    controller may choose (phase's ``Optional`` mode on a move of the card
+    itself to the battlefield): riot, "This creature enters with your choice
+    of a +1/+1 counter or haste." (Skarrgan Hellkite; CR 702.136a: "You may
+    have this permanent enter with an additional +1/+1 counter on it. If you
+    don't, it gains haste."; CR 614.1c: such an effect is a replacement
+    effect)."""
     for unit in tree.iter_units("replacement"):
+        if chosen and not _a_choice_as_it_enters(unit.node):
+            continue
         for cnode in unit.effects:
             node = cnode.node
             if (
@@ -70,6 +80,17 @@ def entering_counters(tree: ConceptTree, kind: str | None) -> int | None:
                 return value
             return -1
     return None
+
+
+def _a_choice_as_it_enters(node: object) -> bool:
+    """Whether a replacement is its controller's option on the card's own
+    entering: phase's ``Optional`` mode on a ``Moved`` of the card itself
+    (``SelfRef``) to the battlefield."""
+    return (
+        tag_of(getattr(node, "mode", None)) == "Optional"
+        and getattr(node, "destination_zone", None) == "Battlefield"
+        and tag_of(getattr(node, "valid_card", None)) == "SelfRef"
+    )
 
 
 #: A cost leaf the number cannot price, in a plain word.

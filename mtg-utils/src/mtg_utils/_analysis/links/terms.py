@@ -861,6 +861,35 @@ def restriction_parts(inner: object) -> tuple[object, ...]:
     return tuple(p for p in parts if not _timing(p))
 
 
+def met_as_it_enters(tree: ConceptTree, cond: object) -> bool:
+    """Whether an activation restriction's part asks for counters on the card
+    itself that the card's own choice as it enters places: "Activate only if
+    this creature has a +1/+1 counter on it" beside riot's "This creature
+    enters with your choice of a +1/+1 counter or haste." (Skarrgan Hellkite;
+    ``supplies.entering_counters`` with ``chosen``). A mode chosen as the card
+    enters is a free choice (the owner's ruling of 2026-12-04; ``CONTEXT.md``,
+    "Free choice": "The number reads the outcome that is best for the thing
+    it counts"): the restriction is met by that choice, no condition. Its
+    shape: a ``QuantityComparison`` of ``CountersOn`` the ``Source``, at least
+    (``GE``) or more than (``GT``) a fixed number, which the counters of that
+    kind the choice places reach."""
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    comparator = getattr(cond, "comparator", None)
+    if (
+        tag_of(cond) != "QuantityComparison"
+        or comparator not in ("GE", "GT")
+        or tag_of(qty) != "CountersOn"
+        or tag_of(getattr(qty, "scope", None)) != "Source"
+    ):
+        return False
+    kind = getattr(qty, "counter_type", None)
+    need = r.fixed_count(getattr(cond, "rhs", None), up_to=False)
+    if not isinstance(kind, str) or need is None:
+        return False
+    placed = supplies.entering_counters(tree, kind, chosen=True)
+    return placed is not None and placed > 0 and placed >= need + (comparator == "GT")
+
+
 #: Every phase cost leaf kind -> what it gives up. A ``Tap``, ``Sacrifice``,
 #: ``Exile``, ``Discard`` or ``RemoveCounter`` leaf is read further by its
 #: target (:func:`_what`).
@@ -3001,6 +3030,9 @@ class _Builder:
                 continue
             settled: Settled = "open"
             if (holder is root or holder is head) and r.is_zone_fact(root, part):
+                settled = "always"
+            elif placed == "restriction" and met_as_it_enters(self.tree, part):
+                # met by the card's own free choice as it enters: no condition
                 settled = "always"
             else:
                 held = r.cast_held(root, part, self.counted["chosen_zones"])
