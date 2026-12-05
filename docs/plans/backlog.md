@@ -871,21 +871,44 @@ phase-rs issue.
   card being one of your creatures does not hold either (Springleaf Drum, Dragonbroods' Relic,
   Scene of the Crime, Holdout Settlement, Survivors' Encampment, Unerring Sling, Symbiotic
   Deployment, Prosperous Partnership). It needs the link to say whether the card is a creature
-  and whether its own {T} is paid, and the share read by each.
+  and whether its own {T} is paid, and the share read by each. (ii) A GIVE-UP OF THE CARD ITSELF READS ONCE, never the smaller
+  of once and its use-rate reading: Eden, Seat of the Sanctum ("{5}, {T}: Mill two cards. Then
+  you may sacrifice this land. When you do, return another target permanent card from your
+  graveyard to your hand.") reads 0.792 cards on Commander (0.8337 uses x 0.95), where the
+  smaller of once and its reading at the use rate would be 0.706 (0.7429 x 0.95; the review's
+  figures, `review-costs-2/reviewer/`); an activation cost's sacrifice of the card is read the
+  same way (once). Whether CEILING's "the smaller of once and its repeating reading" reaches a
+  use that ends the card's stay is the owner's. (iii) THE SPARE-CARD CAP DOES NOT COUNT THE
+  CARDS A USE DRAWS: Quintorius, History Chaser's "[+1]: You may discard a card. If you do, draw
+  two cards, then mill a card." is capped at 1.1131 uses on Commander by the spare cards (the
+  land cards past five), 2.79 uncapped (the review's figure), though each use draws two
+  for the one it discards; an activation cost's discard is read the same way. The owner's.
+  (iv) FORAGE IS NOT PRICED: "exile three cards from your graveyard or sacrifice a Food" (CR
+  701.61a) is a choice of how to pay, and no ruling reads such a choice at its best or by its
+  priced arm, so Treetop Sentries, Curious Forager, Bushy Bodyguard and Euru, Acorn Scrounger
+  keep the condition value.
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
   controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
   part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:
-  Dawn of a New Age 0.5834 to 2.5003 cards, Clockwork Hydra 0.3546 to 0.6973 theirs on
-  Commander, into its removal row). It read: DRAW L63 and
+  Dawn of a New Age 0.5834 to 1.5838 cards after its fix round 1 read the hope counters, one
+  for each creature you control, at the board's count as it arrives, Clockwork Hydra 0.3546
+  to 0.6973 theirs on Commander, into its removal row). It read: DRAW L63 and
   DEATH L63: a mandatory cost the board prices on an ability that goes again is capped by no
   link fact (Dawn of a New Age 0.5834 to 3.8140 cards on Commander without the row; Clockwork
   Hydra 0.3546 to 0.6973 theirs): the resolving payment's supply on the link (`counter_uses`
   from the counters the card enters with, `spends`; costs part two puts the resolving supply on
   `spends`, `terms.supplies_given`, so L63 is left with the card's own counters). (ii) The
-  optional costs of a measured supply other than a creature (mana 529 records, cards from hand
-  150, life 36, a land 10, a graveyard 4): COST prices them, the record reads the controller's
-  own condition; costs part two prices cards from hand, life, a land, cards from a graveyard
-  (forage keeps its condition: its Food arm is unpriced) and untapped creatures (item 4). (iii) CLOSED by costs part two,
+  optional costs of a measured supply other than a creature (cards from hand 150, life 36, a
+  land 10, a graveyard 4, mana): COST prices them, the record reads the controller's own
+  condition; costs part two prices cards from hand, life, a land and untapped creatures (item
+  4); forage keeps its condition ((f2) iv). OPEN FOR MANA: an optional mana payment on a
+  trigger, a spell or a static is still read at the one condition value: 533 records (part
+  two's count; part one's 529 counted otherwise), about 186 of them with links (card draw 81,
+  removal 44, tokens 61: the review of part two's count). It waits on a measured rate of such
+  payments made, by the cost and the mana left after paying (the use-rate table, E28, is
+  measured on activated abilities only, and `impact.use_turns` reads it for an activated
+  delivery alone), and for a one-shot a weighing of the card's own cost with the payment on
+  its turn; to be planned with the measurements after the table step. (iii) CLOSED by costs part two,
   item 4 (`supplies._any_card`: a resolving discard names no card unless at random or under an
   "unless" filter; the mandatory ones priced by G54's view, Akoum Flameseeker). (iv) CLOSED by costs part two, item 3
   (an optional give-up of the card itself is a cost: no condition, and what waits on it goes

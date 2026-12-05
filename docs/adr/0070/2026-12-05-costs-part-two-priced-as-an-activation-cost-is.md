@@ -203,8 +203,10 @@ and a one-shot is not capped at all; a mana link's land stays its own loss
   down on limited and Commander under 0.002 (its repeat reading, kept by its power-4 condition,
   is now capped by spare cards). One-shots by 1/0.70 (Bitter Reunion 0.7293 to 1.0418 on
   Commander); repeating ones capped by spare cards: Shadow of the Goblin 0.1035 / 0.1062 /
-  0.1112 to 0.2561 / 0.3012 / 0.3514 (1.0785 / 1.2683 / 1.4797 uses, the spare cards over its
-  turns out, x 0.95 x 0.25 a loot), Quintorius, History Chaser 0.5726 / 0.6507 / 0.6933 to
+  0.1112 to 0.2561 / 0.3012 / 0.3514 (its discard is mandatory, not optional: "At the
+  beginning of your first main phase, discard a card. If you do, draw a card.", priced by G54's
+  view now that the discard is measured; 1.0785 / 1.2683 / 1.4797 uses, the spare cards over
+  its turns out, x 0.95 x 0.25 a loot), Quintorius, History Chaser 0.5726 / 0.6507 / 0.6933 to
   0.9120 / 0.8577 / 1.3218 (0.7680 / 0.7222 / 1.1131 uses x 1.1875). The ten largest on
   Commander: Quintorius, Thrilling Discovery 0.8650 to 1.2357, Resonance Technician 0.7986 to
   1.1408, Bitter Reunion, Invasion of Mercadia, Kickoff Celebrations, Melded Moxite, Ragged
@@ -243,7 +245,8 @@ and a one-shot is not capped at all; a mana link's land stays its own loss
   `terms.counters_given`, on the links' `counter_uses` (the fewer of it and an activation
   cost's: `supplies.fewer_uses`). **DRAW L63 and DEATH L63 turn nothing and are deleted.** Dawn
   of a New Age 0.5519 / 0.5674 / 0.5834 to 2.3654 / 2.4318 / 2.5003 (its hope counters, one for
-  each creature you control, a count read as an X: 3 x the copies cast x 0.95); Clockwork Hydra
+  each creature you control, a count read as an X: 3 x the copies cast x 0.95; read again in
+  fix round 1, below, 1.7114 / 1.2021 / 1.5838); Clockwork Hydra
   theirs 0.1637 / 0.1625 / 0.3546 to 0.2339 / 0.3806 / 0.6973 and yours 0.2144 / 0.3303 / 0.2915
   to 0.3063 / 0.5877 / 0.4797 (its four counters not binding), INTO THE COMMANDER REMOVAL ROW;
   Purestrain Genestealer 1.2732 / 1.8760 / 2.1145 to 1.8189 / 3.0395 / 3.0758 mana. DRAW L45, L2
@@ -266,4 +269,65 @@ of You Burns Brightest?'s are mana, stopped above; Lurking Spinecrawler's is a f
   (the scan's closures are clean either way).
 
 The tables as the code has them: DRAW 19 rows (12 blocked), MANA 12 (10 blocked), DEATH 22 (18
+blocked), USES 2 (1 blocked).
+
+### Fix round 1
+
+The review (`~/mtg/tuner-work/cause-graph/drafts/review-costs-part2.md`, outputs in
+`impact/review-costs-2/reviewer/`) found: (1) four type errors, CI's `uvx ty check src/` step
+failing; (2) Dawn of a New Age's hope counters, "This enchantment enters with a hope counter on
+it for each creature you control.", read as a stated X of 3 on every board, so its end-step
+draw read 2.37 / 2.43 / 2.50 cards (limited / Brawl / Commander) where the board's measured
+creature count as the card arrives gives at most 1.71 / 1.20 / 1.58; (3) Raff, Weatherlight
+Stalwart's "you may tap two untapped creatures you control" read as two other creatures,
+though Raff may be one; (4) Eden, Seat of the Sanctum's give-up of itself read once, where the
+smaller of once and its use-rate reading would be lower; (5) Quintorius, History Chaser's
+spare-card cap not counting the cards each use draws; (6) text: mana paid on resolution not
+recorded as open in the backlog, and Shadow of the Goblin's discard called optional. Proofs in
+`impact/costs-2-fix1/`.
+
+1. **The type errors** (e645818a). `draws._tree_links` casts the use facts it adds to a
+   resolving payment's, as `mana` does (its local `cast` renamed so as not to hide
+   `typing.cast`); `terms.ends_its_card` guards an instruction that waits on nothing. Nothing
+   moves: the kit's dump of e645818a equals the head's (0f402fe4) byte for byte in `pool.json`,
+   `lanes.json`, `scan.json` and the decompressed `facts.jsonl.gz`
+   (`identity-e645818a.txt`).
+2. **Counters a card enters with for each object the board counts** (bd7ecee9). Such counters
+   are now what they count (`supplies.entering_counted`: the counted amount's own read,
+   `mana._counts`, of an `ObjectCount`), carried on the link's `counter_uses` by that key in
+   place of the X's `-1`, and `impact.counter_bound` reads them on the turn each copy arrives:
+   for each arrival turn the share of copies cast then (`cast_by`'s own weights) times the
+   board's count on that turn (`mana_impact.count_on`, which reads your creatures by turn,
+   `Board.mean_on`, where asked: `creatures_by_turn`). Of the whole bulk
+   (`census-counters-e645818a.txt`), 263 cards enter with a number of counters that is no fixed
+   number; on eight of them the count is of objects the board counts (creatures you control:
+   Dawn of a New Age, Crowd-Control Warden, Squad Captain; Angels you control: Giada, Font of
+   Hope and Miku, Font of Pop, its face; lands: Dakkon, Shadow Slayer, Michelangelo, On the
+   Scene; Islands: Tidewalker), and only Dawn of a New Age has a link reading its counters. **Mover: Dawn of a
+   New Age, card draw 2.3654 / 2.4318 / 2.5003 to 1.7114 / 1.2021 / 1.5838** (main 0.5519 /
+   0.5674 / 0.5834; the review's hand values, 1.8014 / 1.2654 / 1.6671 creatures over its
+   arrivals x 0.95 a card, to the fourth decimal). No other number and no other link fact moves
+   (`verdict-bd7ecee9.txt`); no row is crossed (card draw has none). Left as they were, read as
+   an X (`costs.X_COST_VALUE`) or, for mana, the sunburst cap: the counters counted off what
+   the board does not carry (Academy Elite's and Drakestown Forgotten's graveyard cards, Realm
+   Seekers's hands, Investigator's Journal's suspects, Ulasht, the Hate Seed's sum, Marath,
+   Will of the Wild's mana spent) and sunburst's colours spent (Chamber Sentry, Infused Arrows,
+   Suncrusher, Crystalline Crawler, Pentad Prism), each the reading it had on main.
+3. **Raff: left.** The one read, `Board.untapped_others`, takes the others of a creature card,
+   and of the sixteen cards it reaches (`census-tapped-bd7ecee9.txt`) only Raff and two
+   activated costs could count the card itself (CR 302.6 stops only "A creature's activated
+   ability with the tap symbol or the untap symbol in its activation cost"); four creatures pay
+   {T} beside the tap (CR 107.5: "A permanent that's already tapped can't be tapped again to
+   pay the cost") and eight are no creature. Raff stays at 0.7778 / 0.7628 / 0.7113 cards, 1.2624
+   / 1.2494 / 1.0973 with Raff one of the two (`raff-probe.txt`); the backlog's (f2) i says
+   what it needs.
+4. **Text and backlog.** The backlog's (f1) ii records mana paid on resolution on a trigger, a
+   spell or a static as open (533 records, about 186 with links: card draw 81, removal 44,
+   tokens 61) and what it waits on; (f2) records Eden (once 0.792 cards on Commander, 0.706 at
+   the smaller of once and its use-rate reading, an activation cost's sacrifice of the card read
+   the same way), Quintorius (1.1131 uses capped, 2.79 uncapped) and forage. Shadow of the
+   Goblin's discard is mandatory (item 4 above, corrected).
+
+Every mover of the round, limited / Brawl / Commander: Dawn of a New Age's card draw, as above.
+The tables are unchanged: DRAW 19 rows (12 blocked), MANA 12 (10 blocked), DEATH 22 (18
 blocked), USES 2 (1 blocked).
