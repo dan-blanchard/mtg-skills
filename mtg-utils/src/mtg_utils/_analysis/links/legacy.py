@@ -1329,7 +1329,9 @@ DRAW: tuple[Departure, ...] = (
         ("unpriced",),
         "an optional repeating trigger with a measured rate is held back to one"
         " use: the count-once word 'an optional trigger (plan E35 R6)'",
-        210,
+        # 210 before the table step's C3, whose L25 made Shakedown Heavy's,
+        # Bane, Lord of Darkness's and Palantír of Orthanc's draws optional
+        207,
         lambda _d: True,
         words=lambda link: (R6,) if link.optional else (),
     ),
