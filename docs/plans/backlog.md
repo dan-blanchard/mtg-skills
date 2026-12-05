@@ -809,10 +809,20 @@ phase-rs issue.
   that player (shape b: Smokestack, Doom Foretold, Braids, Cabal Minion, Woebringer Demon below;
   Call to the Grave, Defiler of Souls above) now read each share on its own
   (`impact._read_by_share`). Left:
-  a trigger each of whose events is one player's needs its uses split by whose event it is
-  (Aether Barrier's "Whenever a player casts a creature spell, that player sacrifices a
-  permanent of their choice unless they pay {1}." 0.142 where the ruling reads 0.771 / 0.573
-  / 0.755 on Commander, Brawl and limited; Tainted Aether 0.419 / 1.965); an "each player"
+  a trigger each of whose events is one player's (shape c) needs its uses split by whose event
+  it is, and THE BOARD HAS NO PER-PLAYER RATE FOR THE EVENTS (the slice's item 3: nothing
+  built). Every such trigger is read at the one stated, pooled `Board.event_rate` (0.5 a turn,
+  every player's events together) on every side; `Board.arrivals` is one per-player figure,
+  the same for each player, which these triggers do not read. MISSING INPUT: a measured rate
+  of each event by whose it is (creature spells cast by you and by each opponent; creatures
+  entering under your control and each opponent's; "a player puts an Island or blue permanent
+  onto the battlefield"; damage dealt to the card by sources of yours and of each opponent's).
+  Adding today's "yours" and "theirs" (0.771 for Aether Barrier on Commander) counts every
+  event on both sides, so it is no ruling's value either. Commander, "any" / yours + theirs:
+  Aether Barrier ("Whenever a player casts a creature spell, that player sacrifices a
+  permanent of their choice unless they pay {1}.") 0.142 / 0.771, Tainted Aether ("Whenever a
+  creature enters, its controller sacrifices a creature or land of their choice.") 0.419 /
+  1.965, Nature's Wrath 0.125 / 0.431, Phyrexian Obliterator 0.221 / 1.089. An "each player"
   text read as one take needs the link to read every player (Fade Away's "For each creature,
   its controller sacrifices a permanent of their choice unless they pay {1}.", by its ruling
   each player counting their own creatures: 0.151 where the ruling reads 0.776 / 0.616 /
