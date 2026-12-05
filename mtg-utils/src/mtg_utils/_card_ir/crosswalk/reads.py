@@ -9071,6 +9071,20 @@ def is_self_enters_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+def set_off_by_its_cast(unit: AbilityUnit) -> bool:
+    """Whether a trigger on the card itself entering
+    (:func:`is_self_enters_trigger`) goes off as the card cast from its
+    owner's hand enters: a spell is put on the stack from where it is (CR
+    601.2a) and a permanent spell enters the battlefield as it resolves (CR
+    608.3a), from the stack, so the trigger names no other zone the card must
+    come from (phase's ``origin``: "When this creature enters from a
+    graveyard" — Treacherous Pit-Dweller, ``Graveyard``; "enters from your
+    hand", put there by ninjutsu — Thousand-Faced Shadow, ``Hand``)."""
+    return is_self_enters_trigger(unit) and not _present(
+        getattr(unit.node, "origin", None)
+    )
+
+
 def is_self_cast_trigger(unit: AbilityUnit) -> bool:
     """Whether UNIT is a trigger on the card ITSELF being cast ("When you cast
     this spell, draw four cards" — Kozilek, Butcher of Truth): a cast event
@@ -9266,23 +9280,31 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
 
 def leaves_as_it_enters(tree: ConceptTree) -> bool:
     """Whether the card, cast from its owner's hand (the cast the per-card
-    numbers count), leaves the battlefield, or its controller's hands, as it
-    enters: an enters trigger of its own (:func:`is_self_enters_trigger`; CR
-    603.6a) removes it (:func:`_removes_self`, a gain of control by another
-    player included: Sleeper Agent) with no "may", no "unless" a player pays or
+    numbers count), leaves the battlefield or its controller's hands as it
+    enters: an enters trigger of its own that the cast sets off
+    (:func:`set_off_by_its_cast`; CR 603.6a: not "When this creature enters
+    from a graveyard" — Treacherous Pit-Dweller) removes it
+    (:func:`_removes_self`) with no "may", no "unless" a player pays or
     discards for (CR 118.12a: a player's option), in no exclusive outcome,
     and under no condition that cast leaves open (:func:`effect_conditional`
     read for the counted cast). "When Phlage enters, sacrifice it unless it
     escaped": escape casts the card from the graveyard (CR 702.138a), never
     the cast counted (:func:`cast_zone_holds`; the owner's ruling of
     2026-12-06, "Never, like mayhem"), so the titan cast from the hand is
-    sacrificed as it enters. The card's own stay ends there: its "enters or
-    attacks" trigger goes off once, as it enters (:func:`unit_repeats`).
-    Known over-reads (the backlog; no number moves, since only an "enters or
-    attacks" trigger reads it): a removal in a delayed trigger the enters
-    trigger creates (Stangg) and an enters trigger from a graveyard the
-    counted cast never sets off (Treacherous Pit-Dweller). Memoized on
-    ``tree``."""
+    sacrificed as it enters.
+
+    What it is for: :func:`unit_repeats` reads it on the card's own "enters
+    or attacks" trigger, which goes off again for its controller only while
+    the card stays on the battlefield under their control. So a gain of
+    control by another player as it enters counts ("When this creature
+    enters, target opponent gains control of it" — Sleeper Agent: CR 603.3a,
+    "A triggered ability is controlled by the player who controlled its
+    source at the time it triggered").
+    Known over-read (the backlog; no number moves, since only an "enters or
+    attacks" trigger reads it and the card has none): Stangg's "Sacrifice
+    Stangg when that token leaves the battlefield", which phase types as the
+    enters trigger's own instruction, with no delayed trigger (it writes no
+    such form anywhere on its card data). Memoized on ``tree``."""
     return memo_on(tree, "_xw_leaves_as_it_enters", _leaves_as_it_enters)
 
 
@@ -9290,7 +9312,7 @@ def _leaves_as_it_enters(tree: ConceptTree) -> bool:
     """:func:`leaves_as_it_enters`' walk."""
     zones = counted_cast_zones(tree)
     for unit in tree.iter_units("trigger"):
-        if not is_self_enters_trigger(unit) or getattr(unit.node, "optional", None):
+        if not set_off_by_its_cast(unit) or getattr(unit.node, "optional", None):
             continue
         arms: dict[int, tuple[ExclusiveArm, ...]] | None = None
         for cnode in unit.effects:

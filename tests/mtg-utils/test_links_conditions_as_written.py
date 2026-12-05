@@ -522,15 +522,37 @@ def test_an_escape_condition_is_never_met_on_the_counted_cast():
         # "Polukranos enters with six +1/+1 counters on it. It escapes with
         # twelve +1/+1 counters on it instead."
         ("Polukranos, Unchained", False),
+        # "When this creature enters from a graveyard, target opponent gains
+        # control of it." (the cast from the hand enters from the stack, CR
+        # 608.3a: the trigger never goes off on it)
+        ("Treacherous Pit-Dweller", False),
+        # "When this creature enters, target opponent gains control of it."
+        # (its own triggers are then another player's, CR 603.3a)
+        ("Sleeper Agent", True),
     ],
 )
 def test_a_card_that_leaves_as_it_enters(name, leaves):
     """``reads.leaves_as_it_enters``: the titan cast from the hand is
     sacrificed as it enters (its "unless it escaped" never met), so its
     stay ends there; an "unless" a player pays or discards for is that
-    player's option, and an "escapes with" is no exit."""
+    player's option, and an "escapes with" is no exit. A trigger on entering
+    from another zone than the stack is not set off by the cast; a gain of
+    control by another player ends the card's stay under its controller."""
     trees = trees_for(dict(test_card(name)))
     assert any(leaves_as_it_enters(tree) for tree in trees) is leaves
+
+
+def test_known_wrong_stanggs_delayed_sacrifice_reads_as_it_enters():
+    """KNOWN WRONG (the backlog): Stangg's "Sacrifice Stangg when that token
+    leaves the battlefield" is a delayed trigger, not a leaving as it
+    enters; phase types it (and "Exile that token when Stangg leaves the
+    battlefield") as the enters trigger's own instructions, with no delayed
+    trigger, so the read is true on it. No number moves by the read: Stangg
+    has no "enters or attacks" trigger. Fails once the read leaves the
+    sacrifice out (phase types the delayed triggers); then delete this test
+    and the backlog entry."""
+    trees = trees_for(dict(test_card("Stangg")))
+    assert any(leaves_as_it_enters(tree) for tree in trees)
 
 
 @pytest.mark.parametrize(
