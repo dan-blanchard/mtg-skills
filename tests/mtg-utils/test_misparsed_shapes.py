@@ -2440,3 +2440,43 @@ def test_a_lost_flip_destroys_the_creature_the_opponent_chose():
     card = test_card("Mogg Assassin")
     assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.438, abs=0.005)
     assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.401, abs=0.005)
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Burn the Impure", "Compleat Devotion"])
+def test_keyword_if_canary(name):
+    """Burn the Impure ("If that creature has infect, Burn the Impure deals 3
+    damage to that creature's controller") and Compleat Devotion ("If that
+    creature has toxic, draw a card") add an instruction; phase gates it on
+    ``TargetHasKeywordInstead``, whose override swaps the instruction it hangs
+    on. The stage writes a ``TargetMatchesFilter`` over the keyword, so the
+    damage to the creature and the pump keep no exclusive outcome."""
+    (rec,) = test_phase_records(name)
+    sub = rec["abilities"][0]["sub_ability"]
+    assert sub["condition"]["type"] == "TargetHasKeywordInstead", (
+        f"misparsed_shapes keyword if: RETIRE-READY — phase types {name}'s "
+        "added instruction without an override. Delete the keyword-if row and "
+        "this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]
+    assert fixed["condition"]["type"] == "TargetMatchesFilter"
+    assert fixed["condition"]["filter"]["properties"] == [
+        {"type": "WithKeyword", "value": sub["condition"]["keyword"]}
+    ]
+
+
+def test_a_keyword_if_leaves_the_first_instruction_out_of_any_outcome():
+    """Burn the Impure's 3 damage to its target creature happens whatever the
+    creature is: its link sits in no exclusive outcome. Hexgold Slash's "If
+    that creature has toxic, Hexgold Slash deals 4 damage to that creature
+    instead" is a true "instead" and keeps its two arms."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    burn = [
+        link for link in card_leave_links(test_card("Burn the Impure")) if link.creature
+    ]
+    assert [(link.amount, link.branch) for link in burn] == [(3, ())]
+    slash = [
+        link for link in card_leave_links(test_card("Hexgold Slash")) if link.creature
+    ]
+    assert sorted(b.arm for link in slash for b in link.branch) == ["rest", "taken"]

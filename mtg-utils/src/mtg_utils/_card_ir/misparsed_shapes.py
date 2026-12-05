@@ -477,6 +477,25 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   the loss on the second, as the text pairs them. One card at v0.133.0.
   ``test_flip_two_targets_canary`` fails once phase types the slots.
 
+* **A keyword "if" typed as an "instead".** "Burn the Impure deals 3 damage
+  to target creature. If that creature has infect, Burn the Impure deals 3
+  damage to that creature's controller" and "Target creature you control
+  gets +2/+2 until end of turn. If that creature has toxic, draw a card"
+  (Compleat Devotion) gate the added instruction on phase's
+  ``TargetHasKeywordInstead``, whose override swaps the instruction it hangs
+  on ("If [target] has [keyword], [override effect] instead", CR 608.2c), so
+  the damage to the creature or the pump never happens when the target has
+  the keyword. Neither text says "instead": the instruction is added. Where
+  the gated instruction is another effect than the one it hangs on, or names
+  another object (its ``target`` not the ``ParentTarget``), the condition is
+  written as phase's ``TargetMatchesFilter`` over a target with the keyword
+  (``WithKeyword``), a condition and no swap. Two cards at v0.133.0; the
+  three true "instead"s on that condition restate their instruction on
+  ``ParentTarget`` (Hexgold Slash, Porcelain Zealot) or are the one
+  instruction beside a ``TargetOnly`` (Cut Propulsion, row DEATH L8c's) and
+  are left (``impact/outcomes-s2-s3/item3/census-thki.json``).
+  ``test_keyword_if_canary`` fails once phase types it.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2365,6 +2384,31 @@ def _flip_target_pairs(rec: dict) -> list[dict]:
 _FLIP_ARMS = ("win_effect", "lose_effect")
 
 
+def _keyword_ifs(rec: dict) -> list[dict]:
+    """Each sub-ability under phase's ``TargetHasKeywordInstead`` whose
+    effect is of another type than the instruction it hangs on, or names
+    another object than that instruction's (its ``target`` not
+    ``ParentTarget``): an added instruction, no "instead". One hung on a
+    ``TargetOnly`` is phase's one-instruction "instead" and is left."""
+    out: list[dict] = []
+    for body in _ability_bodies(rec):
+        sub = body.get("sub_ability")
+        if not isinstance(sub, dict):
+            continue
+        if (sub.get("condition") or {}).get("type") != "TargetHasKeywordInstead":
+            continue
+        added = sub.get("effect") or {}
+        if _effect_type(body) == "TargetOnly":
+            # phase's one-instruction "instead" (Cut Propulsion: the gated
+            # damage is the only instruction, beside the target it names)
+            continue
+        if added.get("type") != _effect_type(body) or (
+            (added.get("target") or {}).get("type") != "ParentTarget"
+        ):
+            out.append(sub)
+    return out
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2444,7 +2488,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     restated_bites = _restated_bites(rec)
     flip_self_damages = _flip_self_damages(rec)
     flip_targets = _flip_target_pairs(rec)
+    keyword_ifs = _keyword_ifs(rec)
     found = (
+        keyword_ifs,
         flip_targets,
         flip_self_damages,
         restated_bites,
@@ -2484,6 +2530,20 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for sub in keyword_ifs:
+        target = memo[id(sub)]
+        assert isinstance(target, dict)
+        keyword = target["condition"]["keyword"]
+        target["condition"] = {
+            "type": "TargetMatchesFilter",
+            "filter": {
+                "type": "Typed",
+                "type_filters": [],
+                "controller": None,
+                "properties": [{"type": "WithKeyword", "value": keyword}],
+            },
+            "use_lki": False,
+        }
     for flip in flip_targets:
         target = memo[id(flip)]
         assert isinstance(target, dict)
