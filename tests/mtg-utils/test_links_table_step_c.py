@@ -23,6 +23,9 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
 from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._analysis.links.terms import holds_restriction
+from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 #: The half-width of the range around a hand value: well inside every move of
@@ -1042,3 +1045,32 @@ def test_p3_the_removal_number_reads_the_text(name, board, theirs):
     assert impact(card, board, "theirs")[0] == pytest.approx(theirs, abs=WITHIN)
     assert not sweeps_for_a_row(card, board)
     assert removes_for_a_row(card, board) is (theirs > 0)
+
+
+# ── Part three, P2: an activation restriction on a state is a condition in every
+# number; one on timing is none (DEATH L3, MANA L42 and L21 deleted) ────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "held"),
+    [
+        # "Threshold — {3}{B}: This creature deals 3 damage to each creature and
+        # each player. Activate only if there are seven or more cards in your
+        # graveyard.": a state of the game, the record's condition
+        ("Infected Vermin", True),
+        # "{T}: This land deals 1 damage to target attacking creature. Activate
+        # only during the end of combat step.": a timing, its controller
+        # choosing when: no condition
+        ("Desert", False),
+        # "{T}: Add {C}{C}. Activate only during an opponent's turn.": a timing
+        ("Lavinia, Foil to Conspiracy", False),
+        # "{R}: This creature deals 1 damage to target creature defending player
+        # controls. Activate only if this creature is attacking.": priced at
+        # the attack rate, no condition on top of it
+        ("Ancient Hellkite", False),
+    ],
+)
+def test_p2_the_record_holds_a_state_restriction_alone(name, held):
+    tree = trees_for(test_card(name))[0]
+    units = [u for u in tree.units if list_field(u.node, "activation_restrictions")]
+    assert any(holds_restriction(tree, u) for u in units) is held

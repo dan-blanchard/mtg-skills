@@ -325,6 +325,19 @@ Searing Light's "deals damage to each opponent equal to the power of the
 creature they exiled", as Mjölnir, Storm Hammer's and Searing Rays's). The
 tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 19 (twelve
 blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2.
+P2, an activation restriction on a state is a condition in every number and
+one on timing is none (the owner's ruling of 2026-12-04), gave the
+restriction one owner and deleted DEATH L3, MANA L42 and MANA L21: the record
+holds a restriction's parts that are a state (:func:`terms.restriction_parts`),
+never a timing (:data:`terms.TIMING_RESTRICTIONS`: Desert's "Activate only
+during the end of combat step", Lavinia, Foil to Conspiracy's "only during an
+opponent's turn") nor an attack the numbers price
+(:data:`terms.ATTACK_RESTRICTIONS`: boast, Ancient Hellkite's "only if this
+creature is attacking"), and ``deaths._restriction_blockers`` adds no word for
+a restriction the record holds open (its "a condition" word holds the use
+once) nor for a timing or a priced attack. The tables now: :data:`DRAW` 23
+rows (twelve blocked), :data:`MANA` 17 (eleven blocked), :data:`DEATH` 26
+(nineteen blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -346,7 +359,6 @@ from mtg_utils._analysis.links.supplies import cost_word
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     TypedMirrorNode,
-    activation_restriction_conditions,
     condition_owned,
     counted_read,
     effect_wrapper_field,
@@ -474,9 +486,6 @@ MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
 OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
-#: The activation restrictions that name the card's own state: every one but
-#: a ``RequiresCondition`` (:data:`terms.RESTRICTION_CONDITIONS`).
-STATE_RESTRICTIONS: frozenset[str] = tm.RESTRICTION_CONDITIONS - {"RequiresCondition"}
 #: How the record's ``unplaced`` names a guessed outcome (``terms._guessed``).
 _GUESSED = "a guessed outcome"
 #: The count-once word card draw adds for an optional repeating trigger.
@@ -774,16 +783,6 @@ def _unplaced_condition(d: Read) -> bool:
 
 def _unplaced_as_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     return _with(rec, tm.Condition("unread", "unplaced", "game", "clause", "open"))
-
-
-def _activation_condition(c: tm.Condition) -> bool:
-    """An open "Activate only if" condition (``RequiresCondition``), not one
-    of the card's own state (:data:`STATE_RESTRICTIONS`)."""
-    return (
-        c.placed == "restriction"
-        and c.settled == "open"
-        and _tag(c.leaf) not in STATE_RESTRICTIONS
-    )
 
 
 def _unread_condition(c: tm.Condition) -> bool:
@@ -1445,14 +1444,6 @@ def _others_unless(x: tm.Decider) -> bool:
     return x.how == "unless" and x.who != "you"
 
 
-def _opponents_turn_only(d: ManaRead) -> bool:
-    """ "Activate only during an opponent's turn" on the unit's ability."""
-    return d.unit is not None and any(
-        tag_of(cond) == "IsOpponentsTurn"
-        for cond in activation_restriction_conditions(d.unit.node)
-    )
-
-
 def may_by_its_controller(root: object, node: object) -> bool:
     """Whether an optional instruction is done by the controller of the
     object it names, not the ability's controller ("Its controller may exile
@@ -1615,19 +1606,6 @@ MANA: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L42",
-        ("conditional", "own_condition"),
-        "an 'Activate only if' is read only on a Mana effect of the ability"
-        " (mana._mana_link's _gated before slice 3): a token or a land the"
-        " ability makes reads none",
-        3,
-        lambda d: (
-            d.ability is None
-            and any(_activation_condition(c) for c in d.site.record.conditions)
-        ),
-        reads=lambda rec, _d: _without(rec, _activation_condition),
     ),
     Departure(
         "L10",
@@ -1801,18 +1779,6 @@ MANA: tuple[Departure, ...] = (
         " delay and a condition",
     ),
     Departure(
-        "L21",
-        ("conditional",),
-        "'Activate only during an opponent's turn' is a timing, no condition",
-        1,
-        lambda d: d.own and _opponents_turn_only(d),
-        sets=False,
-        blocked_by="ManaLink.lasts ('opponent_turn') and its count-once word,"
-        " outside the record, read the same restriction: Lavinia, Foil to"
-        " Conspiracy's mana would be both an opponent's-turn mana and a"
-        " condition",
-    ),
-    Departure(
         "L59",
         ("optional",),
         "the option a creature is given up for as a repeating trigger"
@@ -1956,10 +1922,6 @@ _NO_TERMS: Mapping[str, Any] = {
 def _reads_conditions(d: DeathRead) -> bool:
     """A builder that reads the shared condition reads, from a root it has."""
     return d.via in _READS_CONDITIONS and d.root is not None
-
-
-def _restriction(c: tm.Condition) -> bool:
-    return c.placed == "restriction"
 
 
 def _own_wrapper_condition(d: DeathRead) -> tuple[object, object]:
@@ -2373,26 +2335,6 @@ DEATH: tuple[Departure, ...] = (
         " player sacrifices two creatures of their choice.' would be no"
         " condition and no other player's decision, where the target"
         " opponent's choice is another player's (the one condition value)",
-    ),
-    Departure(
-        "L3",
-        ("conditional", "own_condition"),
-        "an activation restriction is no condition: the count-once whitelist"
-        " reads it as a restriction word or prices it"
-        " (deaths._restriction_blockers)",
-        70,
-        lambda d: (
-            _reads_conditions(d) and any(map(_restriction, d.site.record.conditions))
-        ),
-        reads=lambda rec, _d: _without(rec, _restriction),
-        blocked_by="the restriction is read outside the record by the count-once"
-        " whitelist, as its word (deaths._restriction_blockers: Greater"
-        " Gargadon's 'Activate only if this card is suspended' is 'the"
-        " restriction RequiresCondition') or priced (an attack restriction is"
-        " deaths.ability_cost's attacked: Ancient Hellkite's 'Activate only if"
-        " this creature is attacking' is used at the attack rate); with L3"
-        " deleted the restriction would also be a condition, the same text read"
-        " twice: settle first which one owns an activation restriction",
     ),
     Departure(
         "L27c",

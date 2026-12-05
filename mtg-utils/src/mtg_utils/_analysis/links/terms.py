@@ -778,6 +778,63 @@ RESTRICTION_CONDITIONS: frozenset[str] = frozenset(
     }
 )
 
+#: The condition leaves of an activation restriction that name only WHEN its
+#: controller may use the ability: a step, a phase, whose turn (Desert's
+#: "Activate only during the end of combat step", Lavinia, Foil to
+#: Conspiracy's "Activate only during an opponent's turn", Ghost Town's
+#: "Activate only if it's not your turn"). The owner's ruling of 2026-12-04:
+#: "An activation restriction on a state is a condition in every number; one
+#: on timing is none (...) Desert's "Activate only during the end of combat
+#: step" is its controller choosing when, and takes none." The record holds
+#: no such restriction (:func:`restriction_parts`); the count-once whitelist
+#: reads it as once a turn (``deaths._restriction_blockers``).
+TIMING_RESTRICTIONS: frozenset[str] = frozenset(
+    {
+        "IsOpponentsTurn",
+        "IsYourTurn",
+        "DuringYourTurn",
+        "DuringPlayersTurn",
+        "CurrentPhaseIs",
+        "FirstCombatPhaseOfTurn",
+        "FirstEndStepOfTurn",
+        "DuringUntapStep",
+    }
+)
+
+#: The activation conditions that hold only in a turn the card attacks, which
+#: the numbers price at the board's attack rate (``deaths.ability_cost``'s
+#: ``attacked``): boast's "Activate only if this creature attacked this turn"
+#: (CR 702.142a: ""Boast — [Cost]: [Effect]" means "[Cost]: [Effect].
+#: Activate only if this creature attacked this turn and only once each
+#: turn.""), and "Activate only if this creature is attacking" (Ancient
+#: Hellkite). Read once, by that price: the record holds such a restriction,
+#: when it is the restriction's whole condition, as no condition.
+ATTACK_RESTRICTIONS: frozenset[str] = frozenset(
+    {"SourceAttackedThisTurn", "SourceIsAttacking"}
+)
+
+
+def _timing(cond: object) -> bool:
+    """Whether every leaf of a condition is a timing
+    (:data:`TIMING_RESTRICTIONS`), through ``Not`` / ``And`` / ``Or``."""
+    leaves = list(condition_leaves(cond))
+    return bool(leaves) and all(tag_of(x) in TIMING_RESTRICTIONS for x in leaves)
+
+
+def restriction_parts(inner: object) -> tuple[object, ...]:
+    """The parts of an activation restriction's condition (``inner``: a
+    ``RequiresCondition``'s, or the restriction itself for a level, a
+    counter threshold or "Solved") the record holds as conditions placed
+    ``restriction``: each part of an ``And`` (or the whole) that is not a
+    timing (:func:`_timing`), and not the whole condition when that is an
+    attack the numbers price (:data:`ATTACK_RESTRICTIONS`). Empty where the
+    restriction is all timing or priced: it is no condition in any number."""
+    if tag_of(inner) in ATTACK_RESTRICTIONS:
+        return ()
+    parts = r.list_field(inner, "conditions") if tag_of(inner) == "And" else [inner]
+    return tuple(p for p in parts if not _timing(p))
+
+
 #: Every phase cost leaf kind -> what it gives up. A ``Tap``, ``Sacrifice``,
 #: ``Exile``, ``Discard`` or ``RemoveCounter`` leaf is read further by its
 #: target (:func:`_what`).
@@ -1313,6 +1370,17 @@ def terms(tree: ConceptTree) -> TreeTerms:
     """The terms of every instruction of ``tree``, by position. Memoized on
     the tree (in memory only)."""
     return r.memo_on(tree, "_xw_terms", _build)
+
+
+def holds_restriction(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the record of one of the card's own abilities holds an open
+    condition from its activation restrictions (placed ``restriction``,
+    :func:`restriction_parts`): a state of the game the ability waits on,
+    which every number reads by that condition alone."""
+    rec = terms(tree).get(TermsKey(tree.name, unit.origin, unit.index, ()))
+    return rec is not None and any(
+        c.placed == "restriction" and c.settled == "open" for c in rec.conditions
+    )
 
 
 def keyword_key(tree: ConceptTree, keyword: str) -> TermsKey:
@@ -2301,9 +2369,10 @@ class _Builder:
             if inner is None:
                 unplaced.append("an activation restriction with no condition")
                 continue
-            got, more = self._condition(root, root, inner, "restriction")
-            conditions.extend(got)
-            unplaced.extend(more)
+            for part in restriction_parts(inner):
+                got, more = self._condition(root, root, part, "restriction")
+                conditions.extend(got)
+                unplaced.extend(more)
         out = self.records[ctx.key] = Terms(
             role="static" if ctx.kind == "static" else "ability",
             ability=ctx.key,

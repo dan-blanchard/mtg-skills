@@ -446,8 +446,8 @@ def test_the_mana_rows_a_gap_blocks():
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
     L7h, L10, L19), in the link (L5: ``ManaLink`` holds no outcome fact),
     a fact kept outside the record that reads the same text (L7c's
-    ``delay``, L21's ``lasts``), or a granting condition no ruling reads yet
-    (L27b, L27c). L7b's gap is pinned on both its cards."""
+    ``delay``), or a granting condition a ruling reads as none or the number
+    cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its cards."""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L5",
         "L7",
@@ -457,7 +457,6 @@ def test_the_mana_rows_a_gap_blocks():
         "L7c",
         "L10",
         "L19",
-        "L21",
         "L27b",
         "L27c",
     }
@@ -537,9 +536,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
             False,
             True,
         ),
-        # "{T}: Create a Treasure token. Activate only if you control a
-        # creature that fought this turn."
-        ("L42", "Boxing Ring", "Treasure", "conditional", False, True),
         # "Put a land card from among them onto the battlefield": the
         # record's "up to"
         ("L10", "Cavalier of Thorns", "Dig", "optional", False, True),
@@ -572,8 +568,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "Then if it has eight or more night counters on it, remove all of
         # them and create eight … tokens named Replicated Ring"
         ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
-        # "{T}: Add {C}{C}. Activate only during an opponent's turn."
-        ("L21", "Lavinia, Foil to Conspiracy", "Mana", "conditional", False, True),
         # "Whenever Fire Lord Ozai attacks, you may sacrifice another
         # creature. If you do, add an amount of {R} …"
         ("L59", "Fire Lord Ozai", "Mana", "optional", True, False),
@@ -755,7 +749,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty removal rows cannot be deleted without a wrong answer by the
+    """Nineteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
@@ -767,13 +761,11 @@ def test_the_removal_rows_a_gap_blocks():
     supply), a granting condition on the target or the event (L27c), or
     a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
-    (L3: the whitelist's restriction word and ``attacked``; L8:
-    ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
+    (L8: ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
     row L60
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
-        "L3",
         "L5",
         "L8",
         "L8b",
@@ -794,8 +786,6 @@ def test_the_removal_rows_a_gap_blocks():
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
-    assert "attacked" in blocked["L3"]
-    assert "_restriction_blockers" in blocked["L3"]
     assert "x_needed" in blocked["L8"]
     assert "narrowed" in blocked["L8b"]
     assert "narrowed" in blocked["L32b"]
@@ -890,9 +880,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # creatures of their choice.": the opponent's label read as a condition
         # (blocked: the record files it as the controller's own mode)
         ("L12c", "Feed the Machine", "Sacrifice", "conditional", True, False),
-        # "{R}: This creature deals 1 damage to target creature defending player
-        # controls. Activate only if this creature is attacking."
-        ("L3", "Ancient Hellkite", "DealDamage", "conditional", False, True),
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
@@ -1614,6 +1601,57 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "Olórin's Searing Light",
             "ChangeZone",
             {},
+            "conditional",
+            False,
+        ),
+        # P2: "An activation restriction on a state is a condition in every
+        # number; one on timing is none" (the owner's ruling of 2026-12-04).
+        # "Threshold — {3}{B}: This creature deals 3 damage to each creature and
+        # each player. Activate only if there are seven or more cards in your
+        # graveyard.": a state
+        (
+            "DEATH",
+            "L3",
+            "Infected Vermin",
+            "DamageAll",
+            {"amount": 3},
+            "conditional",
+            True,
+        ),
+        # "{T}: This land deals 1 damage to target attacking creature. Activate
+        # only during the end of combat step.": a timing, none
+        (
+            "DEATH",
+            "L3",
+            "Desert",
+            "DealDamage",
+            {"route": "damage"},
+            "conditional",
+            False,
+        ),
+        # "{R}: This creature deals 1 damage to target creature defending player
+        # controls. Activate only if this creature is attacking.": priced at the
+        # attack rate (attacked), no condition on top of it
+        (
+            "DEATH",
+            "L3",
+            "Ancient Hellkite",
+            "DealDamage",
+            {"route": "damage", "attacked": True},
+            "conditional",
+            False,
+        ),
+        # "{T}: Create a Treasure token. Activate only if you control a creature
+        # that fought this turn.": a state, on the token as on mana
+        ("MANA", "L42", "Boxing Ring", "Treasure", {}, "conditional", True),
+        # "{T}: Add {C}{C}. Activate only during an opponent's turn.": a timing,
+        # none (ManaLink.lasts reads it, alone)
+        (
+            "MANA",
+            "L21",
+            "Lavinia, Foil to Conspiracy",
+            "Mana",
+            {"lasts": "opponent_turn"},
             "conditional",
             False,
         ),

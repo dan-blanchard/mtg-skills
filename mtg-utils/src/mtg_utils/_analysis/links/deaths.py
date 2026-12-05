@@ -102,6 +102,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     pt_mod_signs,
     random_mode_count,
     removes_its_card,
+    requires_condition_inner,
     sacrifices_every_match,
     static_affected,
     static_mode_tag,
@@ -1495,19 +1496,11 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
         if short > 0:
             wait = -(-short // plus) if plus > 0 else None
     attacked = any(
-        tag_of(getattr(getattr(r, "data", None), "inner", None)) in _ATTACK_CONDITIONS
+        tag_of(getattr(getattr(r, "data", None), "inner", None))
+        in terms.ATTACK_RESTRICTIONS
         for r in list_field(unit.node, "activation_restrictions")
     )
     return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x, attacked=attacked)
-
-
-#: The activation conditions that hold only in a turn the card attacks: boast's
-#: "Activate only if this creature attacked this turn" (CR 702.142a) and
-#: "Activate only if this creature is attacking" (Ancient Hellkite), each
-#: priced at the board's attack rate (``DeathLink.attacked``).
-_ATTACK_CONDITIONS: frozenset[str] = frozenset(
-    {"SourceAttackedThisTurn", "SourceIsAttacking"}
-)
 
 
 def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -3801,25 +3794,30 @@ _PRICED_RESTRICTIONS: frozenset[str] = frozenset(
     }
 )
 
-#: The conditions of an activation restriction that only name when in a turn
-#: it may be used ("Activate only during an opponent's turn"; "only during
-#: the end of combat step"): once a turn, as the number counts it. An attack
-#: condition (:data:`_ATTACK_CONDITIONS`) is priced at the attack rate.
-_TIMING_CONDITIONS: frozenset[str] = frozenset({"IsOpponentsTurn", "CurrentPhaseIs"})
 
-
-def _restriction_blockers(node: object) -> tuple[str, ...]:
+def _restriction_blockers(node: object, *, held: bool = False) -> tuple[str, ...]:
     """The activation restrictions the number does not read ("Activate only
-    once", a class level, a counter threshold, a condition on the game)."""
+    once", a condition on the game the record holds settled). One owner each
+    (the owner's ruling of 2026-12-04 on activation restrictions): a timing
+    leaves the ability once a turn and an attack is priced at the attack rate
+    (``DeathLink.attacked``), neither a condition (:func:`terms
+    .restriction_parts` gives none); a state is the record's condition, read
+    by the condition value and, as the ability's ``held`` (its record holds
+    an open restriction condition), by the count-once word that condition
+    adds (``_link_blockers``' "a condition"), never by a second word here."""
     out = []
     for restriction in list_field(node, "activation_restrictions"):
         tag = tag_of(restriction) or ""
-        inner = tag_of(getattr(getattr(restriction, "data", None), "inner", None))
-        if tag in _PRICED_RESTRICTIONS or (
-            tag == "RequiresCondition"
-            and inner in (_ATTACK_CONDITIONS | _TIMING_CONDITIONS)
-        ):
+        if tag in _PRICED_RESTRICTIONS:
             continue
+        if tag in terms.RESTRICTION_CONDITIONS:
+            inner = (
+                requires_condition_inner(restriction)
+                if tag == "RequiresCondition"
+                else restriction
+            )
+            if inner is not None and (held or not terms.restriction_parts(inner)):
+                continue
         out.append(f"the restriction {tag}")
     return tuple(out)
 
@@ -4120,7 +4118,9 @@ def ability_blockers(
     words: list[str] = []
     if unit.origin == "ability" and unit.kind == "Activated":
         words += use_record_facts(tree, unit, any_land_type=any_land_type)["cost_words"]
-        words += _restriction_blockers(unit.node)
+        words += _restriction_blockers(
+            unit.node, held=terms.holds_restriction(tree, unit)
+        )
     elif unit.origin == "trigger":
         words += _event_blockers(tree, unit, rated)
     words += _condition_blockers(unit)
