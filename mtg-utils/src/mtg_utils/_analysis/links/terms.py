@@ -3545,11 +3545,15 @@ class _Builder:
         decider: Who | None = "you"
         if option is None:
             option, waits, decider = self._referent(start, wrapper)
-        elif (tag_of(option) or "") in UNPLACED_COSTS:
+        elif (tag_of(option) or "") in UNPLACED_COSTS and relation != "did_not":
             # an option phase could not parse ("you may sacrifice another
             # creature or a token. When you do" — Old Man Willow) is no
-            # instruction the record can read: what it gives up, if anything,
-            # is unknown, as a mandatory one's is (:meth:`_mandatory_referent`)
+            # instruction the record can read: what taking it gives up, if
+            # anything, is unknown, as a mandatory one's is
+            # (:meth:`_mandatory_referent`). Declining it gives up nothing
+            # whatever it is ("you may compliment that player on their game
+            # play. If you don't, sacrifice this creature." — Miss Demeanor):
+            # an "if you don't" keeps its free decline
             waits, decider = "unknown", None
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
@@ -4512,11 +4516,32 @@ def reflexive_on_mandatory(a: After) -> bool:
     return a.relation == "when_did" and a.waits_on == "mandatory"
 
 
+def free_choice(a: After) -> bool:
+    """An "if you do" / "when you do" after the controller's own FREE option
+    (relation ``did`` / ``when_did``, the wait ``free_option``, decided by
+    the controller: nothing of theirs given up, which the record holds as a
+    payment or an action where it is, and an option phase could not parse
+    waits on ``unknown``). The owner's ruling G62 of 2026-12-06: "An "if you
+    do" after the controller's own free "you may" is a free choice read at
+    its best, no condition" (Hazoret's Favor: "you may have target creature
+    you control get +2/+0 and gain haste until end of turn. If you do,
+    sacrifice it at the beginning of the next end step."); the glossary's
+    "Free choice": "The number reads the outcome that is best for the thing
+    it counts". CR 603.5: an optional trigger's choice "is made when the
+    ability resolves"."""
+    return (
+        a.relation in ("did", "when_did")
+        and a.waits_on == "free_option"
+        and a.decider == "you"
+    )
+
+
 def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     """Whether the "if you do" / "if you don't" / "when you do", or the
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
-    ``reads.free_decline``), a creature priced as a cost
+    ``reads.free_decline``), a wait on the controller's own free option (an
+    "if you do", :func:`free_choice`), a creature priced as a cost
     (:func:`_priced_after`), another option of the controller's priced as a
     cost (:func:`priced_option`), a mandatory cost the board prices
     (:func:`paid_mandatory`) and a "when you do" after a mandatory
@@ -4527,6 +4552,7 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     a = s.record.after
     if (
         a is None
+        or free_choice(a)
         or _priced_after(s)
         or reflexive_on_mandatory(a)
         or paid_mandatory(a)

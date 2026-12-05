@@ -863,12 +863,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
-        # "At the beginning of combat on your turn, you may have target creature
-        # you control get +2/+0 and gain haste until end of turn. If you do,
-        # sacrifice it at the beginning of the next end step.": the creating
-        # clause's "if you do" on the controller's own free option, unread in
-        # the delayed trigger's body (blocked)
-        ("L64", "Hazoret's Favor", "Sacrifice", "conditional", False, True),
+        # "Choose X target attacking creatures. For each of those creatures, its
+        # controller may pay {1} or {2}. If that player doesn't, destroy that
+        # creature at end of combat." (Winter's Chill): a payer the record
+        # cannot name, unread in the delayed trigger's body (blocked). Hazoret's Favor's wait on the controller's own free option
+        # reads no condition by the record since G62's slice (item 2)
+        ("L64", "Winter's Chill", "Destroy", "conditional", False, True),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):

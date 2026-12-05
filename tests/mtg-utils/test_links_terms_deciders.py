@@ -571,7 +571,13 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Umbilicus", 0.1057, 0.4226),
         ("Undercity Plague", 0.1440, 0.5760),
         ("Words of Wind", 0.3064, 1.2256),
-        ("World Queller", 0.1018, 0.4074),
+        # "At the beginning of your upkeep, you may choose a card type. If you
+        # do, each player sacrifices a permanent of their choice of that type.":
+        # your pick 0.4074 a use, read once while the "if you do" on your free
+        # choice of a type was a condition (the count-once ceiling); since G62's
+        # slice (item 2) no condition, at each of your upkeeps it is out: 1.5508
+        # (the number's own uses over its stay, 3.807 of them at 0.4074)
+        ("World Queller", 0.1018, 1.5508),
         # "choose up to one target nonland permanent. Its controller may sacrifice
         # it.": the target sacrifice (0.1095 on item 3) times 4, its blitz
         # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394

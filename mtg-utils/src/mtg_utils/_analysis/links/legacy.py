@@ -2497,8 +2497,11 @@ DEATH: tuple[Departure, ...] = (
         # 6 since G62's slice, item 1: Gyrus, Waker of Corpses's and Séance's
         # "you may exile target creature card from your graveyard. If you do"
         # gives up a named kind of card, a payment the record now holds, so
-        # their tokens' delayed exile reads the record's wait
-        6,
+        # their tokens' delayed exile reads the record's wait; 2 since item 2:
+        # the record reads a wait on the controller's own free option as no
+        # condition (terms.free_choice), which is the row's reading for
+        # Hazoret's Favor, Junkyo Bell, Attack-in-the-Box and Erica Ortegas
+        2,
         _held_delayed_wait,
         reads=_no_delayed_wait,
         blocked_by=_DELAYED_WAIT_GAP,
@@ -2710,7 +2713,10 @@ DEATH: tuple[Departure, ...] = (
         "a clause phase left unparsed that waits on an 'if you do' of the"
         " controller's own instruction (a payment, an action, a free option or"
         " a mandatory instruction) reads no condition for it",
-        4,
+        # 3 since G62's slice, item 2: Lurking Spinecrawler's "you may choose
+        # a nonland card in your hand. If you do" is the controller's own free
+        # option, no condition by the record (terms.free_choice)
+        3,
         _recovered_after_yours,
         reads=_drop_after,
         blocked_by="the record reads an 'if you do' after the controller's own"

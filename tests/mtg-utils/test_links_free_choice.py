@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.crosswalk.reads import tag_of
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
@@ -348,3 +349,105 @@ def test_item_1_the_balrog_keeps_mains_reading():
     assert any(
         k.conditional for k in card_leave_links(test_card("The Balrog of Moria"))
     )
+
+
+# ── item 2: G62's view ────────────────────────────────────────────────────────
+
+_ON = tm.TermsKey("Fictional", "trigger", 0, ("execute", "effect"))
+_Y = tm.TermsKey("Fictional", "trigger", 0, ("execute", "sub_ability", "effect"))
+
+
+def _fictional(after: tm.After, payments=None) -> tm.Site:
+    """A fictional site: the instruction ``_Y`` waiting on ``after`` (machinery
+    only), the option ``_ON`` giving up ``payments`` as it resolves."""
+    payments = payments or {}
+    rec = tm.Terms(role="instruction", ability=_KEY, after=after)
+    opt = tm.Terms(role="instruction", ability=_KEY, gives_up=tuple(payments))
+    tt = tm.TreeTerms({_Y: rec, _ON: opt}, payments, {}, [])
+    return tm.Site(None, tt, _Y, rec, None)  # type: ignore[arg-type]
+
+
+def _after(waits: str, decider: str | None = "you", **more: Any) -> tm.After:
+    return tm.After(_ON, more.pop("relation", "did"), waits, (), (), decider, **more)
+
+
+def test_item_2_a_wait_on_your_free_option_is_no_condition():
+    """G62: "An "if you do" after the controller's own free "you may" is a
+    free choice read at its best, no condition"; its "when you do" too."""
+    for relation in ("did", "when_did"):
+        site = _fictional(_after("free_option", relation=relation))
+        assert not tm.after_is_condition(site)
+        assert not tm.conditional(site)
+        assert not tm.own_condition(site)
+
+
+def test_item_2_a_give_up_another_players_option_or_an_unknown_keeps_it():
+    """What the view does not reach: an option that gives up a supply no
+    input measures (item 1's payment: the condition value, COST), another
+    player's option (ONE-VALUE), an option phase could not parse."""
+    blight = tm.Payment("other", "resolution", "unmeasured", 2, "optional", "Blight")
+    site = _fictional(
+        tm.After(_ON, "did", "action", ("other",), ("unmeasured",), "you"),
+        {_ON: blight},
+    )
+    assert tm.after_is_condition(site)
+    assert tm.after_is_condition(_fictional(_after("free_option", "another")))
+    assert tm.after_is_condition(_fictional(_after("unknown", None)))
+
+
+def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
+    """ "that player may draw a card. If they do" on each player's turn
+    (aligned): on the controller's share their own free option, no condition;
+    on another player's share that player's decision, the condition value."""
+    site = _fictional(_after("free_option", "each_player", aligned=True))
+    assert not tm.after_is_condition(site, share="you")
+    assert tm.after_is_condition(site, share="another")
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "value", "move"),
+    [
+        # "At the beginning of your upkeep, you may attach a Curse attached to you
+        # to one of your opponents. If you do, draw two cards.": nothing of yours
+        # given up. Main 0.808 = 0.70 x 1.154 on Commander; free: 0.808 / 0.70.
+        ("Lynde, Cheerful Tormentor", "commander", 1.154, "gained"),
+        # "At the beginning of each upkeep, you may transform Aang (...) If you
+        # do, you gain 4 life, draw four cards (...)": the card itself turned
+        # over, nothing given up. Main 2.657 / 0.70 = 3.796.
+        ("Avatar Aang // Aang, Master of Elements", "commander", 3.796, "gained"),
+        # "Whenever King Macar becomes untapped, you may exile target creature.
+        # If you do, create a Gold token.": a creature of anyone's exiled. Main
+        # 0.618 / 0.70 = 0.883 mana on Commander.
+        ("King Macar, the Gold-Cursed", "commander", 0.883, "mana"),
+        # "At the beginning of each player's first main phase, that player may put
+        # a +1/+1 counter on this creature. If they do, they add {C} for each
+        # counter on it.": a counter on the card itself. Main 0.499 / 0.70 = 0.713.
+        ("Cheering Crowd", "commander", 0.713, "mana"),
+        # "Whenever you cast an instant or sorcery spell, you may put a charge
+        # counter on this artifact. If you do, this artifact deals damage equal
+        # to the number of charge counters on it to any target.": main 0.511 /
+        # 0.70 = 0.730 opposing creatures on Commander.
+        ("Sphinx-Bone Wand", "commander", 0.730, "theirs"),
+        # "When this creature enters, you may reveal X black cards in your hand.
+        # If you do, target creature gets -X/-X until end of turn.": a reveal
+        # gives nothing up. Main 0.566 / 0.70 = 0.8086 opposing creatures.
+        ("Nightshade Assassin", "commander", 0.8086, "theirs"),
+    ],
+)
+def test_item_2_six_movers_read_their_free_choice_whole(name, board, value, move):
+    card = test_card(name)
+    got = {
+        "gained": lambda: cards_gained(card, BOARDS[board]),
+        "mana": lambda: mana_made(card, BOARDS[board]),
+        "theirs": lambda: impact(card, BOARDS[board], "theirs")[0],
+    }[move]()
+    assert abs(got - value) < WITHIN
+
+
+def test_item_2_a_give_up_still_reads_the_condition_value():
+    """ "you may blight 2. If you do, you draw a card and lose 1 life."
+    (Blighted Blackthorn): blight gives up -1/-1 counters on a creature you
+    control (CR 701.68a), which no input measures: the draw stays conditional,
+    main's 0.572 cards on Commander, not the 0.817 a free option reads."""
+    got = cards_gained(test_card("Blighted Blackthorn"), BOARDS["commander"])
+    assert abs(got - 0.572) < WITHIN
