@@ -106,7 +106,9 @@ read, so the need pages are measured from the kit's dump of the built slices (se
 - **S8a.** Movers exactly the emulation's 69 cards (its verdict against main: theirs 79 cards,
   yours 58, mana 5, the wipe row 1; 17 of the "theirs" cards move by float rounding alone, a
   group's arms added where their sum equals the better link: Chocobo Kick, Extract a Confession
-  and fifteen more, under 1e-9). The six largest on Commander:
+  and fifteen more, under 1e-9; with Safana, Calimport Cutthroat's mana in S8b, the 18 cards of
+  section 5, where Kirtar's Wrath on the Commander "any" side and the need pages' order are
+  counted too). The six largest on Commander:
   - Grow from the Ashes and Primal Growth ("Search your library for a basic land card, put it
     onto the battlefield ... If this spell was kicked, instead search your library for two
     basic land cards"): 0.70 x 2 x 4.707 + 0.30 x 4.707 = 8.002 (6.590, the kicked arm alone).
@@ -124,9 +126,11 @@ read, so the need pages are measured from the kit's dump of the built slices (se
   Rows: Gangrenous Zombies enters Brawl's wipe row (a use: the 2 damage at its value, 0.726,
   and the 1 damage at the rest, 0.30 x 0.591: 0.903 against 0.75). Sandman's Quicksand ("If
   this spell's mayhem cost was paid, creatures your opponents control get -2/-2 until end of
-  turn instead"; CR 702.187b: mayhem casts it "from your graveyard"): its mayhem condition
-  reads the value, as an escape's or a foretold one's does (the code's paid conditions); your
-  side 0.866 to 0.260. Divine Smite: its phase-out arm holds no verb the leave family reads, so
+  turn instead"; CR 702.187b: mayhem casts it "from your graveyard"): as built, its mayhem
+  condition read the value, as an escape's or a foretold one's does (the code's paid
+  conditions), your side 0.866 to 0.260; no ruling gave that, and by the owner's ruling of
+  2026-12-06 the mayhem arm is never met on the counted cast, like a flashback cast's, so fix
+  round 1 (section 6) reads the plain arm whole: your side 0.866 again. Divine Smite: its phase-out arm holds no verb the leave family reads, so
   it is weighed: the exile at the value, 0.554 (0.791 read whole by L8e).
 - **S8b.** Movers exactly the emulation's 14 (verdict against S8a: theirs 6, yours 3, mana 9,
   the removal row 1; Safana, Calimport Cutthroat by rounding alone). Court of Ire ("At the
@@ -173,8 +177,9 @@ read, so the need pages are measured from the kit's dump of the built slices (se
   one target with no X: 1.483 to 0.999).
 - Raka Sanctuary and Safana, Calimport Cutthroat: both arms conditional; G57 reads the plain
   arm at its own condition and the add under the upgrade's, one value, so each reads the
-  upgrade's reading, main's (Raka 0.394; R13's 0.30 rest on top would read 0.476 and enter
-  Commander's removal row: an owner's question).
+  upgrade's reading, main's (Raka 0.394, outside Commander's removal row, 0.4548 against
+  0.5). G57 answers it: R13's 0.30 rest on top (0.476, into the row) would weigh a repeating
+  ability by the rule G57 replaced.
 - Not built: G57 on card draw's repeating "instead" (card draw weighs it by R13 with its own
   ceiling); a static's "instead" (L32d).
 
@@ -182,15 +187,19 @@ read, so the need pages are measured from the kit's dump of the built slices (se
 
 The kit's full dump of the last code commit (the rows' commit) against main's baseline
 (`verdict-final-vs-main.txt`): numbers move on 86 cards, exactly the slices' (removal of the
-opponents' creatures 64 and of yours 54 by more than 1e-9, the kit's counts 85 and 61
-holding 18 cards that move by float rounding alone, a group's arms added where their sum
-equals the better link: Chocobo Kick, Extract a Confession, Vona's Hunger and fifteen more,
-Safana, Calimport Cutthroat's mana among them; mana 13;
+opponents' creatures 64 and of yours 54 by more than 1e-9, the kit's counts 85 and 61;
+18 cards in the pool, and Kirtar's Wrath on the Commander "any" side only
+(9.080767542279002 to 9.080767542279), differ only by float rounding, a group's arms added
+where their sum equals the better link: Chocobo Kick, Extract a Confession, Vona's Hunger and
+fifteen more, Safana, Calimport Cutthroat's mana among them; mana 13;
 cards gained 3; the removal row 1, Akoum Hellkite entering limited's; the wipe row 1,
 Gangrenous Zombies entering Brawl's); link facts on 12 cards (DEATH L8e's twelve whose taken
 arm now reads its condition); lanes 0 changed; the table scan 53 rows, all ok (DRAW 16 rows,
 10 blocked; MANA 10, 8; DEATH 25, 22; USES 2, 1). Need pages: on Commander no page changes
-its top 10, 318 of 505 change their order somewhere, two change their top 25's members (both
+its top 10, 318 of 505 change their order somewhere (307 of them only by such ties: these ties
+swap order on need pages, never inside a top 25: from rank 158 on Commander (To the Slaughter
+against High Fae Negotiator) and from rank 800 on Historic Brawl (Wildfire Howl, Chocobo
+Kick)), two change their top 25's members (both
 "kills the commander's toughness change makes": Sulfurous Blast in and Sephiroth, Planet's
 Heir out on one, Choking Miasma in and Sulfurous Blast out on the other; `topn-commander.txt`);
 on Historic Brawl none changes its top 10 or top 25 (169 of 344 change order further down).
@@ -199,3 +208,62 @@ rounding), S8b 14, S8c 3 (card draw alone; its verdict taken on the rows' commit
 source differs from S8c's in L32d's text alone). CI's checks and the standing checks ran on
 the last code commit (`ci-016ebddf.log`, `standing-checks-016ebddf.txt`): CI's every step passes (ruff, the format check, `uvx ty check src/` clean, every suite under an empty HOME and cache: mtg-utils 14,350 passed);
 the standing checks PASS (a/b: PASS 40, KNOWN FAIL 0, FAIL 0; c: PASS), their output files moved into the proof folder.
+
+### 6. Fix round 1
+
+The review (`~/mtg/tuner-work/cause-graph/drafts/review-b9-s8.md`) found every hand value right
+and asked two code changes and the text below. Proofs: `~/mtg/tuner-work/cause-graph/impact/outcomes-s8-fix1/`
+(one folder a dump, named by its commit; each verdict file against the commit before).
+
+- **A mayhem arm is never met on the counted cast** (the owner's ruling of 2026-12-06, G70:
+  "Never, like flashback"). CR 702.187b: "“Mayhem [cost]” means “As long as you discarded this
+  card this turn, you may cast it from your graveyard by paying [cost] rather than paying its
+  mana cost.”" The cast the numbers count is the one from the hand. `reads.cast_zone_holds`,
+  the shared read that already makes a flashback cast's arm none ("If this spell was cast
+  from a graveyard", phase's `WasCast` `Graveyard`), now reads phase's `CastVariantPaid` (and
+  `CastVariantPaidInstead`) through `reads._VARIANT_CAST_ZONES`, the cast variants that cast
+  the card from another zone than the hand: mayhem, from the graveyard. Every family reads it
+  (the exclusive arms' `held`, the condition walks, the record). On the whole bulk one card's
+  instruction is gated by a mayhem cost paid, Sandman's Quicksand ("All creatures get -2/-2
+  until end of turn. If this spell's mayhem cost was paid, creatures your opponents control
+  get -2/-2 until end of turn instead."); one more card carries mayhem and reads a cast from
+  the graveyard, Rocket-Powered Goblin Glider ("When this Equipment enters, if it was cast from
+  your graveyard, attach it to target creature you control."), whose condition was already
+  never met on the counted cast and which has no removal, mana or card-draw link. The
+  fourteen other cards with mayhem (Oscorp Industries among them) and Green Goblin, which
+  grants it, gate nothing on it. Sandman's Quicksand, limited / Brawl /
+  Commander, main, as S8 built it, and after:
+
+  | value | main | S8 | after |
+  |---|---|---|---|
+  | your creatures | 0.756 / 0.872 / 0.866 | 0.227 / 0.262 / 0.260 | 0.756 / 0.872 / 0.866 |
+  | opponents' creatures | 0.950 / 0.894 / 2.385 | the same | the same |
+  | mana, cards gained | 0 | 0 | 0 |
+
+  The opponents' side is the same either way, since both arms give their creatures -2/-2. Its
+  link facts: the mayhem arm's link asks another zone (`cast_elsewhere`) and its outcome never
+  holds (`held` False); the plain arm's link carries no condition. The verdict against S8's
+  head moves Sandman's Quicksand alone (`verdict-0c2850fc-vs-b801d001.txt`; on limited the
+  opponents' side differs by float rounding, back to main's to the bit). Escape's "sacrifice
+  it unless it escaped" (phase's `CastVariantPaid` `Escape`) still reads the value: no ruling
+  covers it (the backlog).
+- **The hold's third check** (`impact.unread_arms` (c), a repeating upgrade held back by the
+  conservative rule with more than one link in an arm) is kept and given a machinery test on
+  fictional links that fails without it: G57's reading takes one upgrade link over one plain
+  link and leaves any other shape alone, so without the check such a group would be weighed by
+  R13, the rule G57 replaced for a repeating ability. Deleting it would move nothing today
+  (check (a) holds every group it holds) but leave the next card of the shape to R13; the
+  test is the smaller honest change. Its verdict moves nothing.
+- **Text.** The rounding count names Kirtar's Wrath and where the ties reorder need pages
+  (section 5); DEATH L8f's `blocked_by` says Marsh Casualties would read "its -1/-1 arm alone
+  (0.4596), as if never kicked"; Raka Sanctuary is no owner's question (G57 gives the 0.394
+  the code ships; section 4 and the backlog). S8c's third mover is Rashmi, Eternities Crafter
+  ("Whenever you cast your first spell each turn, reveal the top card of your library. You may
+  cast it without paying its mana cost if it's a spell with lesser mana value. If you don't
+  cast it, put it into your hand."), as section 3 has it; the slice's brief named another
+  card. A kicker reads the condition value by ONE-VALUE ("the controller's own (raid, kicker,
+  bargain, ...)"): the slice's brief said otherwise, and the code reads it so (Cinderclasm
+  2.083 on Commander).
+- **Backlog.** Sulfurous Blast's "cast during your main phase" read as a condition (3.836 on
+  Commander were the timing its caster's free choice); a snow Swamp (Gangrenous Zombies) and
+  two named Workers (Tower Worker) at the one value; escape's arm.

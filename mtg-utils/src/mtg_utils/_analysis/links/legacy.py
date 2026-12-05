@@ -2425,8 +2425,8 @@ DEATH: tuple[Departure, ...] = (
         " group unweighed (impact.unread_arms, fewer objects): with L8f deleted,"
         " Marsh Casualties's 'they get -2/-2 until end of turn instead' would"
         " read its -2/-2 on one creature at the condition value beside its"
-        " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, below either arm"
-        " the text gives",
+        " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, its -1/-1 arm alone"
+        " (0.4596), as if never kicked",
     ),
     Departure(
         "L13",

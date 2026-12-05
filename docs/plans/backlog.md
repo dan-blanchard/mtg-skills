@@ -909,9 +909,27 @@ phase-rs issue.
   L8f) and Shatterskull Smashing ("twice X ... divided" read on one target with no X). The
   restated arm's missing planeswalker and battle links move no number (no number reads them).
   Raka Sanctuary and Safana, Calimport Cutthroat (both arms conditional) read their upgrade's
-  reading under G57, main's; R13's rest on top would read Raka 0.476 on Commander and enter
-  its removal row: the owner's question. Card draw's repeating "instead" is weighed by R13
-  with its own ceiling, not G57; a static's "instead" holds no outcome (DEATH L32d).
+  reading under G57, main's (Raka 0.394 on Commander, outside its removal row; R13's rest on
+  top, 0.476, would weigh a repeating ability by the rule G57 replaced). Card draw's
+  repeating "instead" is weighed by R13 with its own ceiling, not G57; a static's "instead"
+  holds no outcome (DEATH L32d). LEFT BY S8'S REVIEW AND FIX ROUND 1
+  (`drafts/review-b9-s8.md`), readings of the one condition value (ONE-VALUE), not of S8:
+  (i) Sulfurous Blast ("Sulfurous Blast deals 2 damage to each creature and each player. If
+  you cast this spell during your main phase, Sulfurous Blast deals 3 damage to each creature
+  and each player instead.") reads "cast during your main phase" as a condition
+  (`CastDuringPhase` among `reads._PAID_CONDITIONS`), 3.447 on Commander; were the cast's
+  timing the caster's free choice (G52's reason), the 3-damage arm would count in full, 3.836
+  (the review's note); (ii) Gangrenous Zombies ("{T}, Sacrifice this creature: This creature
+  deals 1 damage to each creature and each player. If you control a snow Swamp, this
+  creature deals 2 damage to each creature and each player instead.") and Tower Worker
+  ("{T}: Add {C}. If you control creatures named Mine Worker and Power Plant Worker, add
+  {C}{C}{C} instead.") read a snow Swamp and two named Workers at the one value, 0.70, which
+  the review found implausible for both; no ruling asked. (iii) Escape: "sacrifice it unless
+  it escaped" (Kroxa, Titan of Death's Hunger; Uro, Titan of Nature's Wrath; Phlage, Titan of
+  Fire's Fury; phase's `CastVariantPaid` `Escape`) still reads the paid condition's value,
+  though escape casts the card from a graveyard (CR 702.138a: "You may cast this card from
+  your graveyard by paying [cost] rather than paying its mana cost") as mayhem does; the
+  owner's ruling G70 covers mayhem alone, so `reads._VARIANT_CAST_ZONES` holds mayhem alone.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
