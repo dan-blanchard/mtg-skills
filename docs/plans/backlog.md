@@ -4746,10 +4746,44 @@ from Open)**
   `outcomes.never`; G76: a vote whose every arm removes is never "never" for a row's label);
   (c) Fraying Line's "without a rope counter" reads the board's stated share on both sides
   (`Board.with_counter`), not the rope counter it puts on a creature of yours as it enters (your
-  side loses one fewer creature: not read). (d) `impact.own_stay` scales every stay the board
+  side loses one fewer creature: not read; read so, pooled, your side would be about 0.885 /
+  1.035 / 1.673 on limited / Brawl / Commander against the built 1.157 / 1.202 / 1.822, the
+  review's finding 4; `impact.own_counters` already reads a "with a counter" narrowing the
+  card's own placements set). (d) `impact.own_stay` scales every stay the board
   holds, a made token's included, and only the removal number reads it (Pillar Tombs of Aku has
   no other number); a per-card stay factor where the card's own stay is read would be narrower.
   (e) `reads.leaves_as_it_enters` repeats part of `reads.removes_its_card`'s walk, read for the
   counted cast; `terms._completes_a_move` and `supplies.from_hand_to_library` each test a move
   from a hand into a library (the slice's quality review). (f) CLOSED by G75 (Uro's mana reads
   its land once).
+- **Pharika's Spawn: an "escapes with ... When it enters this way" trigger counted on the cast
+  from the hand (MOVES ROWS WHEN FIXED; the review of the five rulings built, finding 2).**
+  "This creature escapes with two +1/+1 counters on it. When it enters this way, each opponent
+  sacrifices a non-Gorgon creature of their choice." phase types no escape condition on its
+  trigger (no `CastViaEscape`; the edict is a recovered reading delivered on resolution), so
+  its edict is counted on the cast from the hand: the opponents' side 0.789 / 0.843 / 1.923
+  (limited / Brawl / Commander), in every removal and wipe row. CR 702.138c: "An ability that
+  reads "[This permanent] escapes with [one or more of a kind of counter]" means "If this
+  permanent escaped, it enters with [those counters]" That ability may have a triggered ability
+  linked to it that triggers "When it enters this way."" With G71's reason (escape is never the
+  counted cast) it reads 0 there. The fix is a parser-correction row keyed on phase's structure
+  (a `misparsed_shapes` row giving the "when it enters this way" trigger the escape condition,
+  `CastViaEscape`, with its retirement canary), for every "escapes with ... When it enters this
+  way" card: of the thirteen "escapes with" cards by text (the eleven phase types
+  `CastViaEscape` — Chainweb Aracnir, Charred Graverobber, Loathsome Chimera, Ox of Agonas,
+  Phoenix of Ash, Polukranos, Unchained, Tizerus Charger, Underworld Charger, Underworld
+  Rage-Hound, Voracious Typhon, Woe Strider — and Pharika's Spawn and Skyway Robber), Pharika's
+  Spawn alone has the linked trigger today.
+- **`reads.leaves_as_it_enters` is true on three cards it should not be (no number moves; the
+  review of the five rulings built, finding 3).** It is read only on an "enters or attacks"
+  trigger (`reads.unit_repeats`), which only the three titans have, so nothing moves, but the
+  read is wrong for: Stangg ("When Stangg enters, create Stangg Twin … Sacrifice Stangg when
+  that token leaves the battlefield.": the sacrifice is in a delayed trigger the enters trigger
+  creates, not the enters trigger's own instruction), Treacherous Pit-Dweller ("When this
+  creature enters from a graveyard, target opponent gains control of it.": a trigger on
+  entering from a graveyard, which the cast from the hand never sets off) and Sleeper Agent
+  ("When this creature enters, target opponent gains control of it.": a gain of control, which
+  `_removes_self` counts as the card's end on purpose, not a leaving). The read should test only
+  the enters trigger's own instructions (not a delayed trigger's body), only a trigger the
+  counted cast sets off (no origin zone other than the stack and hand), and say "leaves the
+  battlefield or its control" where it keeps the control change.

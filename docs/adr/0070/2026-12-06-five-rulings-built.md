@@ -50,14 +50,18 @@ every family. Link facts move on the three titans (`conditional` of the sacrific
 | Phlage | yours | 1.906 / 2.237 / 2.026 | 1.612 / 1.664 / 1.656 | the card itself once, plus the 3 damage once |
 | Uro, Titan of Nature's Wrath | mana | 0.650 / 0.866 / 0.822 | 0.666 / 0.757 / 0.766 | one land from the hand the turn it arrives: arrival x reach x a spare land in hand that turn x 2 turns of one mana |
 
-Kroxa's numbers and Uro's removal number and cards gained do not move; Uro's mana does, by
+Kroxa's numbers do not move: its only counted link is its own sacrifice, read whole on your
+side whatever its condition (`impact.per_use` returns before `_chance` for `whose == "self"`),
+and its trigger feeds no number. Uro's removal number and cards gained do not move; Uro's
+mana does, by
 G75 (the coordinator's ruling: G71's reason reaches every number of a card sacrificed as it
 enters; the verification's "does not move" was about Uro's removal number). Uro's mana goes UP
-on limited and down on the other two because main's repeating reading spread its uses over the
-turns after it arrives at the attack rate (1.136, 1.496, 1.361 uses), reading only 0.123,
-0.144, 0.137 of a use on the turn it arrives, where a land played early is worth most (1.419
-on that turn against 0.671 two turns on, as the spare land in hand runs out); the once reading
-puts a whole use on the turn it arrives (0.256, 0.245, 0.208 there, 0.837, 0.876, 0.901 in all),
+on limited and down on the other two because main's repeating reading spread its uses over
+every turn it is out, the arrival turn included, at the board's stated event rate, 0.5 a turn
+(`Board.event_rate`; 1.136, 1.496, 1.361 uses), reading only 0.123, 0.144, 0.137 of a use on
+own turn 3, where a land played early is worth most (1.419 on that turn against 0.671 two
+turns on, as the spare land in hand runs out); the once reading puts a whole use on the turn
+it arrives (0.256, 0.245, 0.208 on own turn 3, 0.837, 0.876, 0.901 in all),
 which outweighs the lost attacks on limited, where a 3-drop creature's stay is short, and not
 on Brawl and Commander, where its longer stay gave more attacks. Uro's cards gained (0.856 on
 Commander) does not move because its draw link was counted once already: the conservative
@@ -87,7 +91,9 @@ share 0.8, `Board.with_counter`).
 The earlier review's "about 3.9 a use" is the per-use figure. It stays in every wipe row (a
 use 1.288 and 1.088 against 0.75, 3.936 against 2). The rope counter the card puts on a
 creature of yours as it enters is not read: the "without a rope counter" narrowing reads the
-board's stated share on both sides, so your side does not lose one fewer (the backlog). Row
+board's stated share on both sides, so your side does not lose one fewer (the backlog): read
+(your creatures less the chance you had one), your side would be about 0.885 / 1.035 / 1.673
+against the built 1.157 / 1.202 / 1.822 (the review's finding 4). Row
 DEATH L5c is deleted; no other card has the shape, and a repeating "otherwise" of it (read
 yours whole, theirs at the rest of the value, by G61) is on none.
 
@@ -103,9 +109,13 @@ one card (row DEATH L17b's). Your side: your upkeeps after each copy arrives, by
 stay, 1.5731 / 2.0905 / 2.5735, each K rounds on kept 0.70 to the power of the opponents, K
 times (0.343 a round on Commander): 0.6858 / 0.8319 / 0.2953 upkeeps, times the chance you
 have a creature: 0.6533 / 0.6142 / 0.2675 (the review's hand values), from main's 0.3929 /
-0.3279 / 0.4226 (row L17b, the one condition value). The opponents' side is counted once (the
-count-once ceiling's "an opponent's choice"), on its first opposing upkeep, which no decline
-comes before: unchanged, 0.338 / 0.274 / 0.344; by G65 the "any" side adds the two (0.991 /
+0.3279 / 0.4226 (row L17b, the one condition value). By its text the card also ends on your
+own upkeep with no creature (you cannot sacrifice, so you "don't"): read that way your side
+would be at most 0.626 / 0.478 / 0.258; the build keeps the values the owner's ruling G67
+quotes (the review's finding 5). The opponents' side is counted once (the count-once word "an
+opponent's choice" under the ceiling, and G65, which names this card), though the text alone
+would let it repeat at each opposing upkeep until a decline; on its first opposing upkeep,
+which no decline comes before: unchanged, 0.338 / 0.274 / 0.344; by G65 the "any" side adds the two (0.991 /
 0.888 / 0.611). No row answer moves (Commander's removal row stays out). Row DEATH L17b is
 deleted.
 
@@ -167,14 +177,41 @@ Daemogoth Woe-Eater 1.882, Redcap Gutter-Dweller 1.882, Chaos Balor 1.864). CI's
 passes on e82d5d76 (`ci-e82d5d76.log`: ruff, the format check, `uvx ty check src/` clean,
 every suite under an empty HOME and cache, mtg-utils 14,402 passed); the standing checks PASS
 (`standing-checks-e82d5d76.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output
-files moved into the proof folder (70233054's too). The docs commits change `legacy.py`'s docstring alone in the source. The tables as the code has them: DRAW 13 rows (seven blocked), MANA 9 (seven
-blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked).
+files moved into the proof folder (70233054's too). The docs commits change `legacy.py`'s
+docstring alone in the source. The tables as the code has them: DRAW 13 rows (seven blocked),
+MANA 9 (seven blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked).
 
 ### 3. Left, and questions
 
 - **Fraying Line's rope counter**: its "without a rope counter" narrowing reads the board's
-  stated share on both sides, not the counter it puts on a creature of yours as it enters.
+  stated share on both sides, not the counter it puts on a creature of yours as it enters (your
+  side about 0.885 / 1.035 / 1.673 read so, against 1.157 / 1.202 / 1.822).
 - **The stay read** (`impact.own_stay`) scales every stay the board holds, a made token's
   included, and only the removal number reads it; Pillar Tombs of Aku has no other number.
   `reads.leaves_as_it_enters` repeats part of `reads.removes_its_card`'s walk, read for the
   counted cast (the review's notes; the backlog).
+
+### 4. What the review left
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-rulings-g61-g71.md`:
+merge after text fixes, its hand values matching to four places) asked one test-only pin,
+made (Phlage, Titan of Fire's Fury's your side, 1.612 / 1.664 / 1.656, which orders the 26
+Historic Brawl top-10 pages: `test_a_titan_cast_from_the_hand_on_your_side`), and the text
+above (Uro's spread at the board's stated event rate, Kroxa, Fraying Line's rope counter,
+Pillar Tombs of Aku's own upkeep and its opponents' side). On the backlog:
+
+- **Pharika's Spawn** (moves rows when fixed): "This creature escapes with two +1/+1 counters
+  on it. When it enters this way, each opponent sacrifices a non-Gorgon creature of their
+  choice." phase types no escape condition on its trigger, so its edict is counted on the cast
+  from the hand (1.923 of the opponents' creatures on Commander, in every removal and wipe
+  row), where by CR 702.138c ("An ability that reads "[This permanent] escapes with [one or
+  more of a kind of counter]" means "If this permanent escaped, it enters with [those
+  counters]" That ability may have a triggered ability linked to it that triggers "When it
+  enters this way."") and G71's reason it reads 0 on the counted cast.
+- **`reads.leaves_as_it_enters`** is true on three cards it should not be (no number moves):
+  Stangg (its sacrifice is a delayed trigger's, "when that token leaves the battlefield"),
+  Treacherous Pit-Dweller ("When this creature enters from a graveyard", which the counted
+  cast never meets) and Sleeper Agent (a gain of control, not a leaving).
+- **G75 departs from G71's own sentence** "Kroxa's and Uro's numbers do not move either way":
+  that sentence was about the removal number; Uro's mana moves 0.822 to 0.766 on Commander and
+  0.650 to 0.666 on limited. The owner has been told.

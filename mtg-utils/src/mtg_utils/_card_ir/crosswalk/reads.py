@@ -9258,9 +9258,10 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
 
 def leaves_as_it_enters(tree: ConceptTree) -> bool:
     """Whether the card, cast from its owner's hand (the cast the per-card
-    numbers count), leaves the battlefield as it enters: an enters trigger of
-    its own (:func:`is_self_enters_trigger`; CR 603.6a) removes it
-    (:func:`_removes_self`) with no "may", no "unless" a player pays or
+    numbers count), leaves the battlefield, or its controller's hands, as it
+    enters: an enters trigger of its own (:func:`is_self_enters_trigger`; CR
+    603.6a) removes it (:func:`_removes_self`, a gain of control by another
+    player included: Sleeper Agent) with no "may", no "unless" a player pays or
     discards for (CR 118.12a: a player's option), in no exclusive outcome,
     and under no condition that cast leaves open (:func:`effect_conditional`
     read for the counted cast). "When Phlage enters, sacrifice it unless it
@@ -9269,7 +9270,11 @@ def leaves_as_it_enters(tree: ConceptTree) -> bool:
     2026-12-06, "Never, like mayhem"), so the titan cast from the hand is
     sacrificed as it enters. The card's own stay ends there: its "enters or
     attacks" trigger goes off once, as it enters (:func:`unit_repeats`).
-    Memoized on ``tree``."""
+    Known over-reads (the backlog; no number moves, since only an "enters or
+    attacks" trigger reads it): a removal in a delayed trigger the enters
+    trigger creates (Stangg) and an enters trigger from a graveyard the
+    counted cast never sets off (Treacherous Pit-Dweller). Memoized on
+    ``tree``."""
     return memo_on(tree, "_xw_leaves_as_it_enters", _leaves_as_it_enters)
 
 
