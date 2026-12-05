@@ -70,7 +70,6 @@ ALL = [LIMITED, BRAWL, COMMANDER]
 WITHIN = 0.005
 
 DELIVERED = inputs()["delivered_share"]["value"]
-COND = inputs()["condition"]["value"]
 FREE_PLAY = inputs()["stated"]["impulse_until_end_of_next_turn"]["value"]
 PLAY_THIS_TURN = inputs()["stated"]["impulse_this_turn"]["value"]
 
@@ -249,10 +248,11 @@ def test_a_boast_waits_for_its_attack(board):
     creature attacked this turn and only once each turn.)" It can't have
     attacked on the turn it arrives (CR 302.6, 702.142a): the boast's uses
     start the turn after, each a card played at the shorter window's stated
-    share, its "Activate only if" also read as a condition by the card-draw
-    family (0.70; the review of slice 2c's finding 2, left open): 0.95 x 0.70
-    x that share x the uses, 0.0788 cards on limited, not 0.0962."""
-    each = DELIVERED * COND * PLAY_THIS_TURN
+    share. Its "Activate only if" is priced at the attack rate and read once,
+    by that price, no condition on top of it (the owner's ruling of 2026-12-04
+    on activation restrictions; the table step's phase C part three, P2): 0.95
+    x that share x the uses, 0.1126 cards on limited, not 0.1374."""
+    each = DELIVERED * PLAY_THIS_TURN
     hand = each * _boasted(board, wait=1)
     card = test_card("Tuskeri Firewalker")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
@@ -340,8 +340,9 @@ HAND = [
     ("Oros, the Avenger", "theirs", (0.1595, 0.2623, 0.7343)),
     # 0.10 x T7's arrival weight + 0.205 x T7(1)
     ("Engulfing Slagwurm", "theirs", (0.2077, 0.3234, 0.3501)),
-    # 0.95 x 0.70 x 0.50 x the boast's uses from the turn after
-    ("Tuskeri Firewalker", cards_gained, (0.0788, 0.1152, 0.0989)),
+    # 0.95 x 0.50 x the boast's uses from the turn after (no condition on top
+    # of the attack rate's price: the table step's phase C part three, P2)
+    ("Tuskeri Firewalker", cards_gained, (0.1126, 0.1645, 0.1413)),
     # not moved: haste, an Equipment's creature, an upkeep
     ("Glorybringer", "theirs", (0.2877, 0.3072, 0.4940)),
     ("Trailblazer's Torch", "theirs", (0.0456, 0.0446, 0.0666)),
