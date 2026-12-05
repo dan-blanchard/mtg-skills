@@ -72,6 +72,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
+    effect_owner_voted_for,
     effect_target_count,
     effect_trigger_def,
     effect_wrapper_field,
@@ -1985,10 +1986,23 @@ def _chosen_by_a_scoped_player(
     chooses a creature they control and exiles it" — Sothera, the Supervoid:
     ``player_scope: Opponent``, ``target_choice_timing: Resolution``, the
     filter's ``controller: You`` the chooser): ``"theirs"`` under an opponent
-    scope, ``"either"`` under each player's, else ``None``."""
-    if root is None or filter_controller(target) != "You":
+    scope, ``"either"`` under each player's, else ``None``. A filter whose
+    controller is the scoped player itself ("Each opponent returns a nonland
+    permanent they control ... to its owner's hand" — Dispersal; "each
+    opponent exiles a nonland, nontoken permanent they control" — Gilded
+    Ambusher: ``controller: ScopedPlayer``) names that player's permanent
+    however it is chosen. The players a vote or a friend-or-foe label picks
+    can be the controller ("You make this choice for yourself as well as each
+    other player" — Zndrsplt's Judgment's ruling): either side."""
+    if root is None:
         return None
-    if effect_wrapper_field(root, node, "target_choice_timing") != "Resolution":
+    owner = filter_controller(target)
+    if owner == "ScopedPlayer":
+        if effect_owner_voted_for(root, node):
+            return "either"
+    elif owner != "You" or (
+        effect_wrapper_field(root, node, "target_choice_timing") != "Resolution"
+    ):
         return None
     scope = effect_owner_player_scope(root, node)
     if scope in OPPONENT_ACTOR_TAGS:

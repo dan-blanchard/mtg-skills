@@ -574,8 +574,7 @@ def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
 #: side's value, held). Each link reads ``whose`` "either" where its text gives
 #: only another player's permanent: the enchanted permanent is an opponent's
 #: (Strangling Grasp: "Enchant creature or planeswalker an opponent
-#: controls"); "Each opponent returns ..." (Dispersal). With the free choice
-#: they would read 0.6417, 0.5733 (``impact/table-b1-3/
+#: controls"). With the free choice it would read 0.6417 (``impact/table-b1-3/
 #: verdict-wip-item4-nohold-vs-8a22ebca.txt``). The test fails once the read
 #: gives such a link another player's permanent alone, and the hold goes.
 
@@ -584,7 +583,6 @@ def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
     ("name", "face", "held"),
     [
         ("Vengeful Strangler // Strangling Grasp", "Strangling Grasp", 0.1604),
-        ("Discovery // Dispersal", "Dispersal", 0.1433),
     ],
 )
 def test_a_held_link_keeps_the_victims_share(name, face, held):
@@ -634,6 +632,43 @@ def test_an_opponents_watched_source_makes_its_controller_sacrifice():
         assert {lk.whose for lk in deaths.card_leave_links(test_card(name), "you")} == {
             "either"
         }, name
+
+
+def test_each_opponent_returns_a_permanent_they_control():
+    """Dispersal: "Each opponent returns a nonland permanent they control with
+    the greatest mana value among permanents they control to its owner's hand,
+    then discards a card." Phase's record carries the scope (the spell's
+    ``player_scope: Opponent``) and writes "they control" as the scoped
+    player's (``controller: ScopedPlayer``): each opponent's own permanent, so
+    the return is theirs alone. Your side reads none of it (0.1433 on
+    Commander before, the victim's share held), and the "any" side is the
+    opponents' alone. Gilded Ambusher's "each opponent exiles a nonland,
+    nontoken permanent they control" is the same shape. Zndrsplt's Judgment's
+    "Each foe returns a creature they control" stays either side: "You make
+    this choice for yourself as well as each other player" (its ruling)."""
+    from mtg_utils._analysis.links import deaths, impact
+
+    card = test_card("Discovery // Dispersal")
+    assert {
+        lk.whose for lk in deaths.card_leave_links(card) if lk.card == "Dispersal"
+    } == {"theirs"}
+    for board in (impact.COMMANDER, impact.BRAWL, impact.LIMITED):
+        assert impact.impact(card, board, "yours")[0] == 0.0
+        theirs = impact.impact(card, board, "theirs")[0]
+        assert theirs > 0.0
+        assert impact.impact(card, board, "any")[0] == theirs
+    ambusher = {
+        lk.whose
+        for lk in deaths.card_leave_links(test_card("Gilded Ambusher"))
+        if lk.verb == "ChangeZone"
+    }
+    assert ambusher == {"theirs"}, ambusher
+    judgment = {
+        lk.whose
+        for lk in deaths.card_leave_links(test_card("Zndrsplt's Judgment"))
+        if lk.verb == "Bounce"
+    }
+    assert judgment == {"either"}, judgment
 
 
 def test_any_side_reads_another_players_share():

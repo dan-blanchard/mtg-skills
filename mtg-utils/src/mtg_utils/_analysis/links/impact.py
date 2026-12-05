@@ -2314,13 +2314,8 @@ _ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
 FREE_CHOICE_HELD: Mapping[str, str] = {
     # "Enchant creature or planeswalker an opponent controls / At the
     # beginning of your upkeep, enchanted permanent's controller sacrifices a
-    # nonland permanent of their choice": ParentTargetController again
+    # nonland permanent of their choice": ParentTargetController
     "Strangling Grasp": "the sacrificer controls the permanent an opponent's",
-    # "Each opponent returns a nonland permanent they control with the
-    # greatest mana value among permanents they control to its owner's hand":
-    # phase writes the player ScopedPlayer, with no player scope
-    "Dispersal": "the returner is each opponent, and the greatest mana value"
-    " decides which permanent",
 }
 
 
