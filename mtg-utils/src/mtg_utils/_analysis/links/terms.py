@@ -1663,8 +1663,8 @@ def _done_part(cond: object) -> tuple[Relation, object] | None:
     instruction having happened (``reads.DONE_CONDITIONS``, the set
     ``reads.condition_owned``, ``choice_before`` and ``creatures_given_up``
     read) and their ``Not`` (``reads.instead_kind``'s "if you don't"); a
-    guessed outcome is none (``unplaced``)."""
-    if _guessed(cond) is not None:
+    guessed outcome is none (a condition, :func:`_guessed`)."""
+    if _guessed(cond):
         return None
     tag = tag_of(cond)
     if tag in r.DONE_CONDITIONS:
@@ -1729,13 +1729,21 @@ def _won(cond: object) -> bool:
     return any(tag_of(leaf) == "EventOutcomeWon" for leaf in condition_leaves(cond))
 
 
-def _guessed(cond: object) -> str | None:
-    for leaf in condition_leaves(cond):
-        if tag_of(leaf) == "EffectOutcome":
-            signal = str(getattr(leaf, "signal", "") or "")
-            if "Guess" in signal:
-                return f"a guessed outcome (EffectOutcome {signal})"
-    return None
+def _guessed(cond: object) -> bool:
+    """Whether a condition asks how another player guessed: phase's outcome
+    of its ``OpponentGuess`` ("an opponent guesses which number you chose,
+    then you reveal the number you chose. If they guessed wrong, (...) you
+    draw a card. If they guessed right, sacrifice this enchantment." — The
+    Toymaker's Trap; "Defending player guesses whether (...). If they guessed
+    wrong, you may cast it" — The Seventh Doctor), an ``EffectOutcome``
+    whose signal is ``Guessed``. A condition the guessing player's choice
+    settles, theirs (:meth:`_Builder._condition`), never an "if you do"."""
+    return any(
+        tag_of(leaf) == "EffectOutcome"
+        and isinstance(signal := getattr(leaf, "signal", None), MirrorVariant)
+        and signal.key == "Guessed"
+        for leaf in condition_leaves(cond)
+    )
 
 
 # ── costs ──────────────────────────────────────────────────────────────────────
@@ -3163,10 +3171,15 @@ class _Builder:
         """One condition as :class:`Condition` rows, with what the record
         cannot place. An "if you do" is the instruction's :class:`After`, a
         mode chosen as it entered a :class:`Choice`, "if you win" an
-        :class:`Outcome`; none of them a row."""
-        guessed = _guessed(cond)
-        if guessed:
-            return [], [guessed]
+        :class:`Outcome`; none of them a row. How another player guessed is a
+        condition of theirs (:func:`_guessed`): the two outcomes of one guess
+        exclude each other, but the record holds no :class:`Outcome` for them,
+        so no number weighs them as one (each arm reads its condition)."""
+        if _guessed(cond):
+            leaf = condition_leaf(cond)
+            return [
+                Condition("random_or_revealed", leaf, "another", placed, "open")
+            ], []
         tag = tag_of(cond)
         if tag != "And" and (
             _done_part(cond) is not None or _is_mode_as_entered(cond) or _won(cond)

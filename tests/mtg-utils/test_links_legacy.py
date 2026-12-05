@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Nine rows cannot be deleted without a wrong answer by the card's text
+    """Eight rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -95,7 +95,6 @@ def test_the_rows_a_gap_blocks():
         "L27b",
         "L27c",
         "L27d",
-        "L28",
         "L33b",
         "L43b",
         "L64",
@@ -199,9 +198,6 @@ def test_an_empty_table_reads_the_record_alone():
         # exiled card without paying its mana cost.": the hideaway's linked
         # play, gated only by its trigger's event, which the link does not read
         ("L19b", "Smuggler's Buggy", "HideawayConceal", "conditional", True, False),
-        # "… If they guessed wrong, they lose life equal to the number they
-        # guessed and you draw a card.": a guessed outcome the record cannot place
-        ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -720,7 +716,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty removal rows cannot be deleted without a wrong answer by the
+    """Nineteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -731,7 +727,7 @@ def test_the_removal_rows_a_gap_blocks():
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L3b: an "or" of the zones the ability works from held open;
-    L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
+    L16b, L16d, L17, L17b, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
     creates it where no ruling or no record read settles that wait), a
@@ -758,7 +754,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L17b",
         "L17c",
         "L27c",
-        "L28",
         "L28b",
         "L32b",
         "L32d",
@@ -919,8 +914,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Target opponent chooses any number of creatures they control. … destroy
         # each of the chosen creatures that didn't attack this turn."
         ("L16d", "Oracle en-Vec", "Unimplemented", "certain", False, True),
-        # "If they guessed right, sacrifice this enchantment.": a guessed outcome
-        ("L28", "The Toymaker's Trap", "Sacrifice", "conditional", True, False),
         # "If damage would be dealt to Outfitted Jouster while it's equipped,
         # prevent that damage. When damage is prevented this way, sacrifice an
         # Equipment attached to Outfitted Jouster.": the replacement's own
@@ -1861,6 +1854,14 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "conditional",
             False,
         ),
+        # Fix 3: "an opponent guesses which number you chose, then you reveal the
+        # number you chose. If they guessed wrong, they lose life equal to the
+        # number they guessed and you draw a card. If they guessed right,
+        # sacrifice this enchantment.": each outcome of the guess is a condition
+        # the guessing player's choice settles, theirs
+        ("DRAW", "L28", "The Toymaker's Trap", "Draw", {}, "conditional", True),
+        ("DRAW", "L28", "The Toymaker's Trap", "Draw", {}, "own_condition", False),
+        ("DEATH", "L28", "The Toymaker's Trap", "Sacrifice", {}, "conditional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

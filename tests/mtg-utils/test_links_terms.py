@@ -465,7 +465,7 @@ def _leaf_place(leaf: str) -> str | None:
         signal = leaf[len("EffectOutcome[") : -1]
         if signal == "OptionalEffectPerformed":
             return "after"
-        return "unplaced" if "Guess" in signal else "conditions"
+        return "conditions"
     if leaf == "WhenYouDo":
         return "after"
     if leaf in tm.MODE_AS_ENTERED:

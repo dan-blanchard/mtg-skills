@@ -12,6 +12,12 @@ your Ring-bearer" is its trigger's event. DRAW L12b went.
 Fix 2: a label another player chooses in the ability itself ("target opponent chooses
 self or others") is that player's decision (``terms.Decider`` ``chooses``), not a mode
 the controller chose as the permanent entered. DEATH L12c went.
+
+Fix 3: how another player guessed ("If they guessed wrong", "If they guessed right") is
+a condition of theirs, not a condition the record cannot place. DRAW L28 and DEATH L28
+went. The two outcomes of one guess exclude each other; the record holds no outcome for
+them, so no number weighs them as one (the weighing of exclusive outcomes is another
+slice's).
 """
 
 from __future__ import annotations
@@ -82,3 +88,27 @@ def test_fix_2_a_label_another_player_chooses_is_their_decision():
     rec = tm.terms(siege)[tm.TermsKey(siege.name, "trigger", 0, ("execute", "effect"))]
     assert rec.choice == (tm.Choice("mode_as_entered", "you"),)
     assert rec.decides == ()
+
+
+def test_fix_3_a_guessed_outcome_is_the_guessers_condition():
+    """ "At the beginning of your upkeep, secretly choose a number between 1 and 5
+    that hasn't been chosen. If you do, an opponent guesses which number you chose,
+    then you reveal the number you chose. If they guessed wrong, they lose life
+    equal to the number they guessed and you draw a card. If they guessed right,
+    sacrifice this enchantment." (The Toymaker's Trap). The draw and the sacrifice
+    each hold the outcome of the opponent's guess as a condition of another
+    player's, placed, and no outcome a number would weigh."""
+    (tree,) = trees_for(test_card("The Toymaker's Trap"))
+    sub = ("execute",) + ("sub_ability",) * 5
+    for path in ((*sub, "effect"), (*sub, "sub_ability", "effect")):
+        rec = tm.terms(tree)[tm.TermsKey(tree.name, "trigger", 0, path)]
+        # the draw also holds the guess carried from "they lose life (...) and
+        # you draw a card", its own sentence's first clause
+        assert rec.conditions
+        assert {(c.asks, c.whose, c.settled) for c in rec.conditions} == {
+            ("random_or_revealed", "another", "open")
+        }
+        assert "clause" in {c.placed for c in rec.conditions}
+        assert all(c.leaf.startswith("EffectOutcome[") for c in rec.conditions)
+        assert rec.unplaced == ()
+        assert rec.outcome == ()

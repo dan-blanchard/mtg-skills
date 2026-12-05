@@ -594,8 +594,6 @@ MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
 OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
-#: How the record's ``unplaced`` names a guessed outcome (``terms._guessed``).
-_GUESSED = "a guessed outcome"
 #: The count-once word card draw adds for an optional repeating trigger.
 R6 = "an optional trigger (plan E35 R6)"
 
@@ -792,13 +790,6 @@ def _unread(
 ) -> Callable[[tm.Terms, Read], tm.Terms]:
     """A row's reading: the record without the conditions ``test`` names."""
     return _unread_kept(lambda _d, c: test(c))
-
-
-def _unplaced_condition(d: Read) -> bool:
-    return any(
-        u in tm.UNPLACED_CONDITIONS.values() or u.startswith(_GUESSED)
-        for u in d.site.record.unplaced
-    )
 
 
 def _unplaced_as_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
@@ -1153,18 +1144,6 @@ DRAW: tuple[Departure, ...] = (
         _holds_kept(_granting_turn_kept),
         reads=_unread_kept(_granting_turn_kept),
         blocked_by=_GRANTING_TURN_GAP,
-    ),
-    Departure(
-        "L28",
-        ("conditional",),
-        "a condition the record cannot place (phase could not parse it, a"
-        " guessed outcome) is a condition",
-        1,
-        _unplaced_condition,
-        reads=_unplaced_as_condition,
-        blocked_by="The Toymaker's Trap's 'If they guessed wrong … you draw a"
-        " card' is unplaced (a guessed outcome): the record holds no condition"
-        " or outcome for it, so the draw would be certain",
     ),
     Departure(
         "L33b",
@@ -2585,18 +2564,6 @@ DEATH: tuple[Departure, ...] = (
         " en-Vec's 'Target opponent chooses any number of creatures they"
         " control. … destroy each of the chosen creatures that didn't attack"
         " this turn.' would be no other player's decision",
-    ),
-    Departure(
-        "L28",
-        ("conditional",),
-        "a condition the record cannot place (phase could not parse it, a"
-        " guessed outcome) is a condition",
-        1,
-        lambda d: _reads_conditions(d) and _unplaced_condition(d),
-        reads=_unplaced_as_condition,
-        blocked_by="The Toymaker's Trap's 'If they guessed right, sacrifice"
-        " this enchantment' is unplaced (a guessed outcome): the record holds"
-        " no condition or outcome for it, so the sacrifice would be certain",
     ),
     Departure(
         "L28b",
