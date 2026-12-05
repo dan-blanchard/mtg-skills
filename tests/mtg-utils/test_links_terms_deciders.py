@@ -256,7 +256,8 @@ def test_no_share_changes_no_fact():
     every share and builds its leave links once: on every testkit card. The
     removal number on the opponents' side and on any side, and the removal
     row, read on another player's share or as written, are main's values
-    (:data:`AS_WRITTEN`); your side moves with the share
+    (:data:`AS_WRITTEN`; the "any" side of a link each player decides for
+    their own adds the shares, G59); your side moves with the share
     (:func:`test_the_switch_moves_your_side`)."""
     from mtg_utils._analysis.links import deaths, impact, labels
     from mtg_utils.testkit import snapshot_records
@@ -293,11 +294,14 @@ def test_no_share_changes_no_fact():
 #: sacrifices a permanent of their choice unless they pay {1}." Crystal Shard:
 #: "Return target creature to its owner's hand unless its controller pays
 #: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
-#: choice." (its row False on Commander: under half a plain kill a game).
+#: choice." (its row False on Commander: under half a plain kill a game). Its
+#: "any" side reads each share on its own since the "any" side's item 2 (the
+#: owner's ruling G59: each upkeep is the active player's), 0.4226 + 0.3437
+#: (:func:`test_any_side_adds_the_active_players_share_on_each_turn`).
 AS_WRITTEN = {
     "Aether Barrier": (0.1415, 0.1415, True),
     "Crystal Shard": (0.5342, 0.5666, True),
-    "Pillar Tombs of Aku": (0.3438, 0.4226, False),
+    "Pillar Tombs of Aku": (0.3438, 0.7663, False),
 }
 
 
@@ -744,6 +748,68 @@ def test_any_side_adds_each_players_share():
         impact.impact(card, limited, "yours")[0]
         + impact.impact(card, limited, "theirs")[0]
     )
+
+
+#: G59 on a step trigger of every player's turn that takes from that player
+#: (the "any" side, item 2, shape b), limited / Brawl / Commander: (before,
+#: the value worked by hand: the test below). Each use is the active player's (CR 102.1: "The
+#: active player is the player whose turn it is."): your upkeeps give your
+#: share, read as the "yours" number reads it, each opponent's theirs. Before,
+#: the "any" side read one use on every player's upkeep, each the larger of
+#: what your side and one opponent's would give up. Both links are counted
+#: once on every side (today's reading): once = the share of seen copies cast
+#: (``data/arrival.json``'s row summed) x what one use takes.
+#: Woebringer Demon ({3}{B}{B}): "At the beginning of each player's upkeep,
+#: that player sacrifices a creature of their choice. If the player can't,
+#: sacrifice this creature." On your upkeep you control the Demon, so you
+#: always have a creature to give up (your pick, G58): 1. The active opponent
+#: has one at 1 - their_spread[0][0]. The card itself leaves once. Commander:
+#: 0.8599 + 0.8599 x (1 - 0.4113) + 0.8599 = 2.2259; Brawl 0.7998 + 0.7998 x
+#: (1 - 0.4997) + 0.7998 = 1.9998; limited 0.7303 x (2 + 1 - 0.2990) = 1.9726
+#: (the code's cast share reads 0.7298 there: arrival.json's row is one turn
+#: longer than limited's ``reaches``).
+#: Pillar Tombs of Aku ({2}{B}{B}): "At the beginning of each player's upkeep,
+#: that player may sacrifice a creature of their choice. If that player
+#: doesn't, they lose 5 life and you sacrifice this enchantment." Both shares
+#: read the "may" at the condition value 0.70 (the "yours" number as main
+#: reads it). Commander: 0.8340 x (1 - 0.2761) x 0.70 + 0.8340 x (1 - 0.4113)
+#: x 0.70 = 0.4226 + 0.3437 = 0.7663; Brawl 0.3279 + 0.2741 = 0.6020; limited
+#: 0.3931 + 0.3382 = 0.7313 (``impact/table-any-side/hand/hand_b.txt``).
+@pytest.mark.parametrize(
+    ("name", "before", "hand"),
+    [
+        ("Woebringer Demon", (1.4597, 1.5997, 1.7197), (1.9726, 1.9998, 2.2259)),
+        ("Pillar Tombs of Aku", (0.3929, 0.3279, 0.4226), (0.7313, 0.6020, 0.7663)),
+    ],
+)
+def test_any_side_adds_the_active_players_share_on_each_turn(name, before, hand):
+    """G59 on "that player" at a step of each player's turn: the "any" side
+    is your share plus the opponents' (the table above)."""
+    from mtg_utils._analysis.links import impact
+
+    boards = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
+    card = test_card(name)
+    for board, was, value in zip(boards, before, hand, strict=True):
+        got = impact.impact(card, board, "any")[0]
+        assert got == pytest.approx(value, abs=2e-3), (name, board.name)
+        assert got - was > 0.2, (name, board.name)
+
+
+def test_any_side_reads_no_more_than_each_share_on_each_turn():
+    """Call to the Grave: "At the beginning of each player's upkeep, that
+    player sacrifices a non-Zombie creature of their choice." Before, the
+    "any" side read each of the four upkeeps a round on Commander as the
+    larger of one opponent's and your side's take, under one cap over both
+    sides: 11.027, above your share and the opponents' added (10.020). Read
+    by the active player's share, it is that sum: the relation the ruling
+    states, on each board."""
+    from mtg_utils._analysis.links import impact
+
+    card = test_card("Call to the Grave")
+    for board in (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER):
+        sides = [impact.impact(card, board, s)[0] for s in ("yours", "theirs")]
+        assert impact.impact(card, board, "any")[0] == pytest.approx(sum(sides))
+    assert impact.impact(card, impact.COMMANDER, "any")[0] < 11.0
 
 
 def test_your_option_reads_the_share_as_resolved_does():

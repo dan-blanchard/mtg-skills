@@ -2377,7 +2377,9 @@ def per_use(
     a free choice of yours, read at its best for what the number counts (the
     table step's B1-3, item 4): on your own share alone (``side``'s share
     is yours: ``side`` ``"yours"``, where none is given), so the ``"any"``
-    side's reading of your creatures keeps the victim's share; so does a
+    side's reading of your creatures keeps the victim's share (except where
+    it reads your share as the ``"yours"`` number does,
+    :func:`_read_by_share`); so does a
     link whose sacrificer's side the record cannot give
     (``deaths.sacrificer_unread``: :func:`impact` passes ``False``)."""
     if yours_to_pick is None:
@@ -4089,9 +4091,10 @@ def cast_value(card: dict, link: DeathLink) -> float:
 #: player's. The ``"any"`` side (a commander need page on any creature dying)
 #: has no player of its own: its links are built on another player's share
 #: (with the rows the share replaced gone, the same facts as the record as
-#: written), and :func:`impact` reads each share on its own where a link
-#: each share builds apart takes from each side (:func:`_each_share`: the
-#: owner's ruling G59 of 2026-12-04, "Each share on its own").
+#: written), and :func:`impact` reads each share on its own where each
+#: player decides for their own permanents (:func:`_each_share`, over
+#: :func:`_read_by_share`: the owner's ruling G59 of 2026-12-04, "Each share
+#: on its own").
 SIDE_SHARE: Mapping[str, Share] = {
     "yours": "you",
     "theirs": "another",
@@ -4402,8 +4405,9 @@ def impact(
     once, and no sum takes more creatures than are ever there.
     ``accepts=lambda link: feeds(link, wait)`` counts for one trigger: a
     sacrifice trigger counts no destroy. The links are built for ``side``'s
-    share (:func:`side_share`); on the ``"any"`` side a link the controller's
-    share builds apart is read on each share (:func:`_each_share`)."""
+    share (:func:`side_share`); on the ``"any"`` side a link each player
+    decides for their own permanents is read on each share
+    (:func:`_each_share`)."""
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
     if side == "any":
@@ -4443,22 +4447,18 @@ def _each_share(
     The owner's ruling G59 of 2026-12-04: "A page that watches ANY creature
     dying reads each player's share on its own, and adds them" — the
     controller's share read as the controller's own option plus every other
-    player's share read as theirs. Where one use takes from each side on its
-    own (:func:`_each_side`: a sweep, or a sacrifice each player it names
-    makes — Possessed Portal's "each player sacrifices a permanent of their
-    choice unless they discard a card") and the two shares build the link
-    apart (a decider who may be the controller, ``terms.resolved``), the
+    player's share read as theirs. Where :func:`_read_by_share` says so, the
     value is your side's as the ``"yours"`` number reads it (your pick, the
     owner's ruling G58) plus the opponents' as the ``"theirs"`` number reads
     it, each no more than the creatures its side ever has (:func:`_ever`).
-    Every other link reads as before, on another player's share: one the
+    Every other link reads as before, on another player's share: a sweep the
     shares build alike, and one that takes one creature from whichever side
     (Aether Barrier's "that player", Slow Motion's enchanted creature's
     controller), where adding the two sides would count that one creature
     twice and no ruling weighs one take by side."""
     out: list[tuple[float, DeathLink]] = []
     for link, own in zip(links, mine, strict=True):
-        if own == link or not _each_side(link):
+        if not _read_by_share(link, own):
             out.append((card_link_impact(card, link, board, "any"), link))
             continue
         yours = card_link_impact(
@@ -4470,6 +4470,25 @@ def _each_share(
         )
         out.append((got, link))
     return out
+
+
+def _read_by_share(link: DeathLink, own: DeathLink) -> bool:
+    """Whether the ``"any"`` side reads ``link`` (built on another player's
+    share; ``own``, the same link built on the controller's) as each share on
+    its own (:func:`_each_share`): where one use takes from each side on its
+    own (:func:`_each_side`) and the two shares build the link apart (a
+    decider who may be the controller, ``terms.resolved``: Possessed Portal's
+    "each player sacrifices a permanent of their choice unless they discard a
+    card"), and where each use takes from one player, the active player, on
+    every player's turn (``DeathLink.active_player`` on ``turns`` ``"each"``:
+    "At the beginning of each player's upkeep, that player sacrifices a
+    permanent of their choice" — Smokestack; CR 102.1: "The active player is
+    the player whose turn it is."), so your turns give your share and each
+    opponent's turns theirs (the ``"yours"`` and ``"theirs"`` numbers count
+    the uses on those turns, :func:`_turns`)."""
+    return (own != link and _each_side(link)) or (
+        link.active_player and link.turns == "each"
+    )
 
 
 def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
