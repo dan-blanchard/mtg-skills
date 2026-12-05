@@ -198,6 +198,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-05: [either/or outcomes: each arm its own link, and a random mode](0070/2026-12-05-either-or-outcomes-each-arm-its-own-link.md)
 - 2026-12-05: [costs, part two: a cost paid as an ability resolves is priced as an activation cost is](0070/2026-12-05-costs-part-two-priced-as-an-activation-cost-is.md)
 - 2026-12-05: [record fixes, part one: a delayed trigger's wait, a gift's delivery, hideaway's key](0070/2026-12-05-record-fixes-part-one.md)
+- 2026-12-05: [either/or outcomes: dice, "otherwise", votes and coin flips, weighed](0070/2026-12-05-either-or-outcomes-dice-otherwise-votes-and-flips.md)
 
 ## Consequences
 

@@ -432,7 +432,7 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Nine mana rows cannot be deleted without a wrong answer by the
+    """Eight mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
     L7h, L10), a fact kept outside the record that reads the same text
     (L7c's ``delay``), or a granting condition a ruling reads as none or the
@@ -726,12 +726,12 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty removal rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: in the number (L5: no number reads an
-    "if you win" whose chance nobody knows, a clash's; L13: one condition for
-    every permanent it names; L17c:
-    no narrowing for the kinds of permanent a sacrifice names), in the number
-    (L32d: the removal number weighs no "instead"), in the
+    """Twenty-one removal rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: in the link (L13: one condition for
+    every permanent it names; L17c: no narrowing for the kinds of permanent a
+    sacrifice names), in the number (L5: no number reads an "if you win" whose
+    chance nobody knows, a clash's; L32d: the removal number weighs no
+    "instead"), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L5c:
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:

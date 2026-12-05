@@ -2400,8 +2400,10 @@ DEATH: tuple[Departure, ...] = (
         1,
         _every_step_option_otherwise,
         reads=_otherwise_as_before,
-        blocked_by="no ruling reads a decision that falls to whichever"
-        " player's turn it is (the share design's open question), and the"
+        blocked_by="no ruling says whether one link whose decider is each"
+        " turn's active player reads the controller's own turns as the"
+        " controller's choice (the share design's first question, open since"
+        " the table step's B1-3), and the"
         " record writes the step's player's option as the controller's (phase's"
         " payer Controller): with L5c deleted, Fraying Line's 'At the beginning"
         " of each player's upkeep, that player may pay {2}. If they do, they put"

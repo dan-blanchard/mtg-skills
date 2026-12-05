@@ -189,7 +189,9 @@ simplify pass; its source tree the simplify pass's but the legacy docstring), ag
 baseline (the review's `impact/review-outcomes-s4-s7/`): numbers move on 33 cards, exactly the
 cards above (removal of the opponents' creatures 22, of yours 17, mana 7, cards gained 4; the
 removal row 8 cards, the wipe row 8); lanes 0 changed; the table scan 53 rows, all ok (DRAW 18
-rows, 12 blocked; MANA 11, 9; DEATH 22, 18; USES 2, 1); link facts on 22 cards, the die,
+rows, 12 blocked; MANA 11, 9; DEATH 22, 18; USES 2, 1; on main 4c3b7faa, after the fix
+round, the tables hold DRAW 16 rows (10 blocked), MANA 10 (8), DEATH 25 (21), USES 2 (1));
+link facts on 22 cards, the die,
 otherwise and flip cards only (conditions dropped by the view and the narrowed row, their
 count-once word with them, and Druid of the Emerald Grove's search's `branch`). Need pages: on
 Commander no page changes its top 10; 65 of 505 reorder their top 25 (52 "creatures that
@@ -236,9 +238,12 @@ lookups).
     pay {3} and repeat this process."): its loss, which phase types, is skipped as the card's
     own drawback, so the record holds no outcome for it: theirs 0.147 / 0.185 / 0.374 to 0.206
     / 0.259 / 0.524 (0.70 x 0.749 on Commander); back in limited's and Commander's removal
-    rows. The review found the weighed 0.374 right by the ruling (one flip, its loss taking
-    none of the opponents' creatures); it is held because the fact does not cover its loss, not
-    because 0.374 is wrong.
+    rows. The review found the weighed 0.374 right for one flip (its loss taking none of the
+    opponents' creatures); it is held because the fact does not cover its loss. The round's
+    verification read further: 0.374 is one flip, while the loss lets the controller pay {3}
+    and flip again ("You can keep trying to destroy your opponent's creature as long as you
+    have mana to pay", the card's ruling of 2004-10-04), so one repeat reads 0.75 x 0.749 =
+    0.562 on Commander, in the row as main's 0.524 is: the hold ships no new wrong answer.
   Goblin Archaeologist is not held: phase types its one flip as two, the first with the win
   alone ("destroy target artifact"), the second, after the untap, with the loss alone, which
   the walk skips; no record tells the first flip's loss from a flip whose text has none. Its
@@ -276,9 +281,28 @@ lookups).
   against main's baseline: numbers move on the 30 other cards of the slices (removal of the
   opponents' creatures 19, of yours 15, mana 7, cards gained 4; the removal row 6, the wipe
   row 7); lanes 0; the table scan 55 rows, all ok (DRAW 18 rows, 12 blocked; MANA 11, 9; DEATH
-  24, 20; USES 2, 1); link facts on 22 cards. Need pages against the rebased head: no page
+  24, 20; USES 2, 1) before the rebase onto main 4c3b7faa ("record fixes, part one"), and on
+  the rebased head 53 rows, all ok (DRAW 16 rows, 10 blocked; MANA 10, 8; DEATH 25, 21; USES
+  2, 1), the same movers and rows against that main (the coordinator's dump,
+  `impact/verify-outcomes-s4-s7-fix1/`); link facts on 22 cards. The per-fix scans (54 and 55
+  rows), CI and the standing checks named here are of the commits before that rebase; CI ran
+  again on the rebased head with scoring run N127. Need pages against the rebased head: no page
   changes its top 10 or its top 25 on either board. CI's checks (`uvx ty check src/` clean)
   and the standing checks (PASS 40, KNOWN FAIL 0, FAIL 0; c PASS) pass on that commit
   (`ci-<sha>.log`, `standing-checks-<sha>.txt` in the proof folder).
 - The wipe row's per use reading adds the outcome's other removal arms, not only its sweep arms
   (section 2: Myrkul's Edict 1.648 against 1.198 on Commander, both under the line).
+
+### What the verification left
+
+The round's independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-b9-s4-s7-fix1.md`:
+merge after text fixes, no code, fact or number to change) found the two holds structural
+and exact on the bulk (its own scan finds the same eight flips with an outcome missing from
+the record, and all thirty one-outcome flips with counted links give one outcome by their
+text), the rebase onto "record fixes, part one" sound (the DEATH table's order L5, L5b, L5c,
+L64, L48 does not matter: each predicate reads the original record, each row rewrites a
+different field, and no card is held by two of them), and the other thirty movers equal to
+the reviewed head's. Left for the backlog, no number moving: `reads.every_players_step`
+repeats the "each" test of `deaths._step_turns` and sits beside an older, narrower private
+read of the same name; DEATH L5c's predicate cannot test that the option is the step's
+player's, since the record writes it as the controller's (it holds one card on the bulk).
