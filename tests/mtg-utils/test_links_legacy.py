@@ -720,7 +720,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty-one removal rows cannot be deleted without a wrong answer by the
+    """Twenty removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -730,8 +730,7 @@ def test_the_removal_rows_a_gap_blocks():
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
-    forms; L12c: another player's label filed as the controller's
-    mode; L3b: an "or" of the zones the ability works from held open;
+    forms; L3b: an "or" of the zones the ability works from held open;
     L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
@@ -751,7 +750,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L8",
         "L8b",
         "L8c",
-        "L12c",
         "L13",
         "L16b",
         "L16d",
@@ -786,18 +784,6 @@ def test_the_removal_rows_a_gap_blocks():
     sweeps = _leave_links("Boompile", legacy.DEATH)
     (sweep,) = [k for k in sweeps if k.verb == "DestroyAll"]
     assert not sweep.conditional
-    # L12c's gap (the table step's C8): "target opponent chooses self or
-    # others. If that player chooses self, the player sacrifices two creatures
-    # of their choice." With L12c deleted the opponent's label is no condition
-    # and no other player's decision
-    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L12c")
-    machine = [
-        k for k in _leave_links("Feed the Machine", rest) if k.verb == "Sacrifice"
-    ]
-    assert machine
-    assert not any(k.conditional for k in machine)
-    assert all(k.certain for k in machine)
-    assert "Feed the Machine" in blocked["L12c"]
     # L17c's gap (the table step's C2): "At the beginning of your upkeep, you
     # may sacrifice an artifact, enchantment, or token. If you don't, tap this
     # creature." With L17c deleted the sacrifice is certain (the controller's
@@ -880,11 +866,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "When you set this scheme in motion, target opponent chooses self or
-        # others. If that player chooses self, the player sacrifices two
-        # creatures of their choice.": the opponent's label read as a condition
-        # (blocked: the record files it as the controller's own mode)
-        ("L12c", "Feed the Machine", "Sacrifice", "conditional", True, False),
         # "{2}{W}: Return Skyblade's Boon to its owner's hand. Activate only if
         # Skyblade's Boon is on the battlefield or in your graveyard.": the
         # ability's own zones joined by "or", read as no condition (blocked: the
@@ -1856,6 +1837,30 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             False,
         ),
         ("DRAW", "L12b", "Galadriel of Lothlórien", "Scry", {}, "conditional", True),
+        # Fix 2: "When you set this scheme in motion, target opponent chooses self
+        # or others. If that player chooses self, the player sacrifices two
+        # creatures of their choice. If the player chooses others, each of your
+        # other opponents sacrifices a creature of their choice." The label is
+        # the target opponent's choice as the ability resolves: their decision,
+        # no condition and no mode the controller chose
+        (
+            "DEATH",
+            "L12c",
+            "Feed the Machine",
+            "Sacrifice",
+            {"whose": "either"},
+            "certain",
+            False,
+        ),
+        (
+            "DEATH",
+            "L12c",
+            "Feed the Machine",
+            "Sacrifice",
+            {"whose": "either"},
+            "conditional",
+            False,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

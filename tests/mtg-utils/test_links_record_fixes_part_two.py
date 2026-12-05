@@ -8,6 +8,10 @@ Fix 1: the choice of a Ring-bearer is made as the Ring tempts (CR 701.54a: "Each
 the Ring tempts you, choose a creature you control."), not as the permanent entered: an
 intervening "if" on it is a condition (CR 603.4), and "Whenever you choose a creature as
 your Ring-bearer" is its trigger's event. DRAW L12b went.
+
+Fix 2: a label another player chooses in the ability itself ("target opponent chooses
+self or others") is that player's decision (``terms.Decider`` ``chooses``), not a mode
+the controller chose as the permanent entered. DEATH L12c went.
 """
 
 from __future__ import annotations
@@ -53,3 +57,28 @@ def test_fix_1_choosing_a_ring_bearer_is_the_trigger_s_event():
     (draw,) = card_draw_links(test_card("Call of the Ring"))
     assert (draw.conditional, draw.own_condition) == (True, False)
     assert "L12b" not in {dep.flag for dep in legacy.DRAW}
+
+
+def test_fix_2_a_label_another_player_chooses_is_their_decision():
+    """ "When you set this scheme in motion, target opponent chooses self or others.
+    If that player chooses self, the player sacrifices two creatures of their
+    choice. If the player chooses others, each of your other opponents sacrifices a
+    creature of their choice." (Feed the Machine). Each sacrifice is gated by the
+    target opponent's label: their decision, no condition; a Siege's label, chosen
+    by its controller as it enters ("As this enchantment enters, choose Khans or
+    Dragons." — Outpost Siege), stays a free choice."""
+    (tree,) = trees_for(test_card("Feed the Machine"))
+    for path in (
+        ("execute", "sub_ability", "effect"),
+        ("execute", "sub_ability", "sub_ability", "effect"),
+    ):
+        rec = tm.terms(tree)[tm.TermsKey(tree.name, "trigger", 0, path)]
+        assert rec.choice == (tm.Choice("label", "another"),)
+        assert rec.decides == (
+            tm.Decider("another", "chooses", "taken", carried=False, written="label"),
+        )
+        assert rec.conditions == ()
+    (siege,) = trees_for(test_card("Outpost Siege"))
+    rec = tm.terms(siege)[tm.TermsKey(siege.name, "trigger", 0, ("execute", "effect"))]
+    assert rec.choice == (tm.Choice("mode_as_entered", "you"),)
+    assert rec.decides == ()

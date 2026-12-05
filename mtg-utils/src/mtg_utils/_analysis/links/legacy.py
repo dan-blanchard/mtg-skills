@@ -470,7 +470,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     every_players_step,
     filter_controller,
     filter_predicates,
-    gating_reads,
     gating_wrappers,
     is_flip_coin,
     iter_cost_leaves,
@@ -641,78 +640,6 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-#: A chosen label (``reads.condition_owned``'s ``ChosenLabelIs``: "As this
-#: Siege enters, choose Khans or Dragons" — Outpost Siege, a free choice since
-#: the table step's C8 deleted the L12 rows; read as a condition only where
-#: another player chooses it, DEATH L12c; :data:`terms.MODE_AS_ENTERED`).
-CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
-
-
-def _entered_modes(d: Read, tags: frozenset[str]) -> list[object]:
-    """The modes chosen as the permanent entered (of ``tags``) that gate the
-    instruction as the shared reads find them (``reads.gating_reads``), on a
-    record that holds such a choice."""
-    if not any(c.kind == "mode_as_entered" for c in d.site.record.choice):
-        return []
-    counted = counted_read(d.site.tree)
-    return [
-        cond
-        for _slot, cond, _held in gating_reads(
-            d.root,
-            d.node,
-            as_written=counted["as_written"],
-            otherwise=False,
-            chosen_zones=counted["chosen_zones"],
-            met_scopes=counted["met_scopes"],
-            paid_clauses=counted["paid_clauses"],
-        )
-        if _tag(tm.condition_leaf(cond)) in tags
-    ]
-
-
-def _mode_condition(
-    tags: frozenset[str],
-) -> Callable[[tm.Terms, Read], tm.Terms]:
-    """The modes of ``tags`` read as conditions where they gate the
-    instruction: the controller's own for a chosen label
-    (``reads.condition_owned``)."""
-
-    def read(rec: tm.Terms, d: Read) -> tm.Terms:
-        return _with(
-            rec,
-            *(
-                tm.Condition(
-                    "the_card",
-                    tm.condition_leaf(cond),
-                    "yours" if condition_owned(d.root, d.node, cond) else "game",
-                    "clause",
-                    "open",
-                )
-                for cond in _entered_modes(d, tags)
-            ),
-        )
-
-    return read
-
-
-def _label_chosen_by_another(d: Read) -> bool:
-    """The unit the instruction is in chooses its label itself, by a player
-    other than the controller (phase's ``Choose`` with a ``chooser``:
-    "target opponent chooses self or others" — Feed the Machine), not as the
-    permanent entered (a Siege's "As this enchantment enters, choose", a
-    replacement of its own with no chooser). The read belongs in the record,
-    where ``terms`` files every such label as ``Choice("mode_as_entered",
-    "you")``: once it reads the chooser there, this helper and L12c go."""
-    if d.unit is None:
-        return False
-    for node in iter_typed_nodes(d.unit.node):
-        if tag_of(node) != "Choose":
-            continue
-        chooser = getattr(node, "chooser", MISSING)
-        name = chooser if isinstance(chooser, str) else tag_of(chooser)
-        if name not in (None, "Controller"):
-            return True
-    return False
 
 
 def _otherwise_after(rec: tm.Terms) -> bool:
@@ -2433,29 +2360,6 @@ DEATH: tuple[Departure, ...] = (
         # quest counters is no condition now, so the trigger's "Whenever you
         # attack with two or more creatures" (EventTime) is the link's one
         # condition, which L48 alone gives it
-    ),
-    Departure(
-        "L12c",
-        ("conditional", "own_condition"),
-        "a label another player chooses, which the record files as a mode"
-        " the controller chose as the permanent entered ('target opponent"
-        " chooses self or others. If that player chooses self, the player"
-        " sacrifices two creatures of their choice.' — Feed the Machine), is"
-        " an own condition (reads.condition_owned's ChosenLabelIs)",
-        2,
-        lambda d: (
-            _reads_conditions(d)
-            and bool(_entered_modes(d, CHOSEN_LABEL))
-            and _label_chosen_by_another(d)
-        ),
-        reads=_mode_condition(CHOSEN_LABEL),
-        blocked_by="the record files a label another player chooses (phase's"
-        " Choose with a chooser, TargetOpponent, in the unit itself) as a mode"
-        " the controller chose as the permanent entered, a free choice: with"
-        " L12c deleted, Feed the Machine's 'If that player chooses self, the"
-        " player sacrifices two creatures of their choice.' would be no"
-        " condition and no other player's decision, where the target"
-        " opponent's choice is another player's (the one condition value)",
     ),
     Departure(
         "L3b",

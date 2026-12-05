@@ -90,7 +90,12 @@ MAY_BE_YOU: frozenset[Who] = frozenset(
 #: decider who may be the controller (:attr:`Decider.aligned`) as that
 #: player (:func:`resolved`); with none, the record is read literally.
 Share = Literal["you", "another"]
-How = Literal["may", "unless", "splits_pile"]
+#: How a decider decides: an option ("may"), a payment that stops it
+#: ("unless"), the split of a pile, or a choice made as the ability resolves
+#: that decides whether the instruction happens ("chooses": the label that
+#: gates it, "target opponent chooses self or others. If that player chooses
+#: self, ..." — Feed the Machine).
+How = Literal["may", "unless", "splits_pile", "chooses"]
 DecidedArm = Literal["taken", "declined"]
 #: Where the text writes the decision.
 Written = Literal[
@@ -106,6 +111,9 @@ Written = Literal[
     "pile",
     "keyword",
     "up_to",
+    # a label chosen in the ability, the condition on it gating the
+    # instruction (:meth:`_Builder._label_choice`)
+    "label",
 ]
 What = Literal[
     "mana",
@@ -193,8 +201,16 @@ OutcomeKind = Literal[
 SettledBy = Literal["chance", "condition", "decider", "vote"]
 Voters = Literal["each_player", "opponents", "controller", ""]
 TieRule = Literal["none", "each_tied", "arm", ""]
+#: A free choice's kind; ``label``: a label chosen in the ability itself by
+#: another player (:meth:`_Builder._label_choice`), their decision.
 ChoiceKind = Literal[
-    "spell_mode", "trigger_mode", "ability_mode", "or_branch", "mode_as_entered", "pile"
+    "spell_mode",
+    "trigger_mode",
+    "ability_mode",
+    "or_branch",
+    "mode_as_entered",
+    "pile",
+    "label",
 ]
 Chooser = Literal["you", "another", "random"]
 Role = Literal["instruction", "ability", "cost", "static", "card", "keyword"]
@@ -354,6 +370,16 @@ def _dec(
     who: Who, how: How, arm: DecidedArm, written: Written, *, carried: bool = False
 ) -> Decider:
     return Decider(who=who, how=how, arm=arm, carried=carried, written=written)
+
+
+def _label_deciders(choices: list[Choice]) -> list[Decider]:
+    """The decision of another player who chose a label gating the instruction
+    (:meth:`_Builder._label_choice`): whether it happens is theirs."""
+    return [
+        _dec("another", "chooses", "taken", "label")
+        for c in dict.fromkeys(choices)
+        if c.kind == "label"
+    ]
 
 
 # ── the closed tables (the roster gates' rows) ─────────────────────────────────
@@ -2505,7 +2531,7 @@ class _Builder:
             conditions.extend(got)
             unplaced.extend(more)
             if _is_mode_as_entered(cond):
-                choices.append(Choice("mode_as_entered", "you"))
+                choices.append(self._label_choice(ctx))
             if _won(cond):
                 outcomes.append(_WON)
         for restriction in r.list_field(root, "activation_restrictions"):
@@ -2519,6 +2545,7 @@ class _Builder:
                 got, more = self._condition(root, root, part, "restriction")
                 conditions.extend(got)
                 unplaced.extend(more)
+        decides.extend(_label_deciders(choices))
         out = self.records[ctx.key] = Terms(
             role="static" if ctx.kind == "static" else "ability",
             ability=ctx.key,
@@ -2540,6 +2567,23 @@ class _Builder:
                         unplaced=(cost_unplaced[key],) if key in cost_unplaced else (),
                     )
         return out
+
+    @staticmethod
+    def _label_choice(ctx: _Ctx) -> Choice:
+        """Who chose the label a ``ChosenLabelIs`` asks about: the controller
+        as the permanent entered (a free choice, ``mode_as_entered``: "As this
+        Siege enters, choose Khans or Dragons" — Outpost Siege, a replacement
+        of its own with no chooser), or an opponent the ability itself has
+        choose it ("When you set this scheme in motion, target opponent chooses
+        self or others. If that player chooses self, the player sacrifices two
+        creatures of their choice." — Feed the Machine: phase's ``Choose`` in
+        the same ability with a ``chooser`` naming an opponent,
+        ``reads.OPPONENT_CHOOSERS``), that player's decision
+        (:func:`_label_deciders`)."""
+        for node in r.iter_typed_nodes(ctx.root):
+            if tag_of(node) == "Choose" and r.chooser_tag(node) in r.OPPONENT_CHOOSERS:
+                return Choice("label", "another")
+        return Choice("mode_as_entered", "you")
 
     def _trigger_may(self, ctx: _Ctx, root: object) -> Who:
         """Whose option an optional trigger's "may" is (CR 603.5: "Some
@@ -2802,6 +2846,7 @@ class _Builder:
         conditions.extend(got)
         unplaced.extend(more)
         choice.extend(modes)
+        decides.extend(_label_deciders(modes))
         if self.optional_cast and any(
             "AdditionalCostPaid" in c.leaf for c in conditions
         ):
@@ -3045,7 +3090,7 @@ class _Builder:
                 out.extend(got)
                 unplaced.extend(more)
                 if _is_mode_as_entered(cond):
-                    choices.append(Choice("mode_as_entered", "you"))
+                    choices.append(self._label_choice(ctx))
                 if _won(cond):
                     won.append(cond)
             if placed not in ("clause", "carried", "otherwise_of"):

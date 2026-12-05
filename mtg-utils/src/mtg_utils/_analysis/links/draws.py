@@ -55,9 +55,11 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_CHOOSERS,
     SEARCH_COUNT_CAP,
     ability_cost,
     cast_trigger_breadth,
+    chooser_tag,
     controller_paid_cost_leaves,
     counted_cast_zones,
     drawing_players,
@@ -1716,7 +1718,7 @@ def _step_links(
             amount_kind="unknown",  # another player's split decides it
             counts="",
             looked=looked if isinstance(looked, int) else None,
-            chooser=_chooser(getattr(node, "chooser", None)),
+            chooser=_chooser(node),
             **facts,
         )
     elif tag in ("Explore", "ExploreAll"):
@@ -1793,10 +1795,11 @@ _COUNTS_WHAT_LEFT: frozenset[str] = frozenset(
 )
 
 
-def _chooser(value: object) -> str:
-    """Who chooses, as phase's ``chooser`` says it: ``you`` or ``opponent``."""
-    tag = value if isinstance(value, str) else tag_of(value)
-    if tag in ("Opponent", "AnOpponent", "TargetOpponent"):
+def _chooser(node: object) -> str:
+    """Who chooses, as phase's ``chooser`` says it (``reads.chooser_tag``):
+    ``you`` or ``opponent``."""
+    tag = chooser_tag(node)
+    if tag in OPPONENT_CHOOSERS:
         return "opponent"
     return "you" if tag else ""
 
@@ -1870,7 +1873,7 @@ def _split(
     if choice is None:
         return None
     nodes = (id(choice), *(id(p) for p in puts))
-    chooser = _chooser(getattr(choice, "chooser", None))
+    chooser = _chooser(choice)
     dests = [getattr(p, "destination", None) for p in puts]
     if "Hand" not in dests:
         return _Split(

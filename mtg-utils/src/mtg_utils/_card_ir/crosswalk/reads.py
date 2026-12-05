@@ -138,6 +138,21 @@ OPPONENT_ACTOR_TAGS: frozenset[str] = frozenset(
     {"Opponent", "Opponents", "EachOpponent"}
 )
 _EACH_ACTOR_TAGS: frozenset[str] = frozenset({"Each", "AllPlayers", "EachPlayer"})
+#: The ``chooser`` phase writes on a choice (``Choose``, ``ChooseFromZone``)
+#: that names an opponent ("target opponent chooses self or others" — Feed
+#: the Machine; "an opponent chooses one of those piles").
+OPPONENT_CHOOSERS: frozenset[str] = frozenset(
+    {"Opponent", "AnOpponent", "TargetOpponent"}
+)
+
+
+def chooser_tag(node: object) -> str | None:
+    """Who a choice's ``chooser`` names, as phase writes it (a plain name or a
+    tagged node), ``None`` where it names no one: the controller chooses."""
+    value = getattr(node, "chooser", None)
+    return value if isinstance(value, str) else tag_of(value)
+
+
 #: "That player": the player an earlier clause of the ability named ("Target
 #: player discards a card. ~ deals damage to that player …" — Hellhole Rats).
 #: A player slot (a sub-ability's ``target`` / ``player`` / ``owner`` /
