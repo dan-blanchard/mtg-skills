@@ -4607,10 +4607,12 @@ def impact(
 #: gives at that condition's value with its link, the other arm at the rest of
 #: it, ``terms.weighed_otherwise``), a vote (S6: its smaller outcome on a
 #: board of more than one opponent, on one the outcome the controller forces,
-#: ``outcomes.forced_arm``; G45: no other player's decision besides). Every
-#: other kind keeps the best link of the ability until its own slice weighs
-#: it.
-WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise", "vote"})
+#: ``outcomes.forced_arm``; G45: no other player's decision besides), a coin
+#: flip (S7: one half, CR 705.1, the owner's ruling G56; an "if you win" whose
+#: chance nobody knows, a clash's, keeps the one condition value, row DEATH
+#: L5). Every other kind keeps the best link of the ability until its own
+#: slice weighs it.
+WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise", "vote", "flip"})
 
 
 def weighed_outcomes(
@@ -4635,8 +4637,21 @@ def use_value(
     taken as it is: ``reads_its_share``), and links that resolve together
     the best of them, the removal and mana numbers' rule within one
     ability."""
+    held = _chooser_unread(scored)
     return combine(
-        [(got, _Outcomes(weighed_outcomes(link, kinds))) for got, link in scored],
+        [
+            (
+                got,
+                _Outcomes(
+                    tuple(
+                        one
+                        for one in weighed_outcomes(link, kinds)
+                        if one.group not in held
+                    )
+                ),
+            )
+            for got, link in scored
+        ],
         value=board.conditional,
         together=max,
         reads_its_share=_reads_its_share,
@@ -4667,6 +4682,30 @@ def outcomes_weighed[L](
             continue
         out.append((use_value(items, board, kinds), items[0][1]))
     return out
+
+
+def _chooser_unread(scored: Sequence[tuple[float, Any]]) -> set[object]:
+    """The coin flips among ``scored``'s outcomes whose arms take creatures
+    of different sides (one arm only an opponent's, another any): "You choose
+    target creature an opponent controls, and that opponent chooses target
+    creature. Flip a coin. If you win the flip, destroy the creature you
+    chose. If you lose the flip, destroy the creature your opponent chose"
+    (Mogg Assassin). The record holds no chooser of the targets the arms name
+    (phase's ``target_chooser``, unread), so the arm another player aims
+    would read as the controller's aim at an opponent's creature: held, its
+    arms not added, the ability's best link taken, each at its half, until
+    the record reads who chooses."""
+    sides: dict[object, dict[str, set[str]]] = {}
+    for _got, link in scored:
+        whose = getattr(link, "whose", "")
+        for one in getattr(link, "branch", ()):
+            if one.kind == "flip" and whose != "self":
+                sides.setdefault(one.group, {}).setdefault(one.arm, set()).add(whose)
+    return {
+        group
+        for group, arms in sides.items()
+        if len({frozenset(found) for found in arms.values()}) > 1
+    }
 
 
 class _Outcomes(NamedTuple):

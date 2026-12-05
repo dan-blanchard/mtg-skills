@@ -434,12 +434,12 @@ def test_the_mana_table_is_well_formed():
 def test_the_mana_rows_a_gap_blocks():
     """Nine mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h, L10), in the link (L5: ``ManaLink`` holds no outcome fact),
-    a fact kept outside the record that reads the same text (L7c's
-    ``delay``), or a granting condition a ruling reads as none or the number
-    cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its cards."""
+    L7h, L10), a fact kept outside the record that reads the same text
+    (L7c's ``delay``), or a granting condition a ruling reads as none or the
+    number cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its
+    cards. (L5, a coin flip read as a condition, went with either/or
+    outcomes' S7: the mana number weighs a flip at its half.)"""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
-        "L5",
         "L7",
         "L7f",
         "L7b",
@@ -506,9 +506,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact the mana links read before
         # slice 3 (with) and the record's view (without).
-        # "{2}, {T}: Flip a coin. If you win the flip, create a Treasure
-        # token.": the flip's arm read as a condition
-        ("L5", "The Gold Saucer", "Treasure", "conditional", True, False),
         # "Whenever you tap a land for mana while you're the monarch, add an
         # additional one mana of any color.": the event read as an "if"
         ("L48", "Regal Behemoth", "Mana", "conditional", True, False),
@@ -730,8 +727,9 @@ def test_the_removal_table_is_well_formed():
 
 def test_the_removal_rows_a_gap_blocks():
     """Nineteen removal rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact; L13: one condition for every permanent it names; L17c:
+    card's text until a gap is fixed: in the number (L5: no number reads an
+    "if you win" whose chance nobody knows, a clash's; L13: one condition for
+    every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
     (L32d: the removal number weighs no "instead"), in the
     record (L8c: the "instead" a condition of the one instruction phase types
@@ -776,12 +774,19 @@ def test_the_removal_rows_a_gap_blocks():
     assert "narrowed" in blocked["L32b"]
     assert "Mythos of Nethroi" in blocked["L13"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
-    # L5's gap: "{T}: Flip a coin. If you win the flip, destroy all nonland
-    # permanents." With L5 deleted the destruction reads as certain.
+    # L5's gap: "Whenever this creature becomes blocked, clash with an
+    # opponent. If you win, this creature deals 4 damage to each creature
+    # blocking it." With L5 deleted the damage reads as certain; a typed coin
+    # flip ("{T}: Flip a coin. If you win the flip, destroy all nonland
+    # permanents.") is no condition with the row or without it since
+    # either/or outcomes' S7, the number weighing it at its half.
     rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L5")
-    (sweep,) = [k for k in _leave_links("Boompile", rest) if k.verb == "DestroyAll"]
+    (blocking,) = _leave_links("Fire Juggler", rest)
+    assert not blocking.conditional
+    assert "Fire Juggler" in next(d for d in legacy.DEATH if d.flag == "L5").blocked_by
+    sweeps = _leave_links("Boompile", legacy.DEATH)
+    (sweep,) = [k for k in sweeps if k.verb == "DestroyAll"]
     assert not sweep.conditional
-    assert "Boompile" in next(d for d in legacy.DEATH if d.flag == "L5").blocked_by
     # L12c's gap (the table step's C8): "target opponent chooses self or
     # others. If that player chooses self, the player sacrifices two creatures
     # of their choice." With L12c deleted the opponent's label is no condition
@@ -856,9 +861,10 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact removal read before slice 4
         # (with) and the record's view (without).
-        # "{T}: Flip a coin. If you win the flip, destroy all nonland
-        # permanents.": the flip's arm read as a condition
-        ("L5", "Boompile", "DestroyAll", "conditional", True, False),
+        # "Whenever this creature becomes blocked, clash with an opponent. If
+        # you win, this creature deals 4 damage to each creature blocking
+        # it.": the clash's "if you win" read as a condition
+        ("L5", "Fire Juggler", "DamageAll", "conditional", True, False),
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),

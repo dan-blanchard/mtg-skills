@@ -491,3 +491,140 @@ def test_votes_leave_the_rows():
         assert not any(labels.sweeps_for_a_row(card, b) for b in _BOARDS), name
     for name in ("Magister of Worth", "Tyrant's Choice"):
         assert not labels.sweeps_for_a_row(test_card(name), COMMANDER), name
+
+
+# ── S7: coin flips ────────────────────────────────────────────────────────────
+
+_FLIP = (_CARD["name"], "ability", 0, ("effect", "flip"))
+
+
+def _side(arm: str) -> Branch:
+    """The fictional ability's "Flip a coin. If you win the flip, [win].
+    If you lose the flip, [lose]." (CR 705.2)."""
+    return Branch(_FLIP, "flip", arm, 2, 0.5, own=False)
+
+
+def test_a_coin_flips_sides_are_added_at_one_half(monkeypatch):
+    """A win that destroys 0.8 a use and a loss that destroys 0.4: one half
+    each (CR 705.1: "equal likelihood that either side lands face up"; the
+    owner's ruling G56), added: 0.4 + 0.2 = 0.6, never the win's 0.8 as if
+    the coin always came up the controller's way."""
+    worths = {
+        _death(_side("win_effect"), verb="win"): 0.8,
+        _death(_side("lose_effect"), verb="lose"): 0.4,
+    }
+    assert _removal(monkeypatch, worths) == pytest.approx(0.6)
+
+
+def test_a_flip_won_alone_reads_its_half_of_mana(monkeypatch):
+    """ "{1}: Flip a coin. If you win the flip, add {C}{C}" read at 2.0 a use:
+    1.0."""
+    worths = {_Mana("win", (_side("win_effect"),)): 2.0}
+    assert _mana(monkeypatch, worths) == pytest.approx(1.0)
+
+
+def test_a_flip_whose_arms_take_creatures_of_other_sides_is_not_added(monkeypatch):
+    """A win that destroys an opponent's creature (0.8) and a loss that
+    destroys any creature (0.8), as "You choose target creature an opponent
+    controls, and that opponent chooses target creature" reads, the record
+    holding no chooser for the loss's target: held, the arms not added, the
+    better at its half, 0.4 (added they would read 0.8)."""
+    lose = replace(_death(_side("lose_effect"), verb="lose"), whose="either")
+    worths = {_death(_side("win_effect"), verb="win"): 0.8, lose: 0.8}
+    assert _removal(monkeypatch, worths) == pytest.approx(0.4)
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "want", "tol"),
+    [
+        # "{T}: Flip a coin. If you win the flip, destroy all nonland
+        # permanents." Its sweep read each turn it is out at its rate, 4.104
+        # opposing creatures on Commander with no chance at all, now at one
+        # half: 2.052. Before, the flip was a condition and the count-once
+        # ceiling read min(once, 0.70 x repeating) = 0.70 x 4.104 = 2.872 (its
+        # repeating reading the smaller); a flip's chance is no condition for
+        # the ceiling, so the half multiplies the repeating reading.
+        ("Boompile", "theirs", 2.052, 0.01),
+        # "When this creature dies, flip a coin. If you lose the flip, it deals
+        # 4 damage to each creature and each player": 3.476 at no chance, 1.738.
+        ("Volatile Rig", "theirs", 1.738, 0.01),
+        # "Flip a coin. If you win the flip, destroy all creatures with power 2
+        # or less. If you lose the flip, destroy all creatures with power 3 or
+        # greater": 3.874 and 1.943 at no chance, each a half, added: 1.937 +
+        # 0.971 = 2.909 (main read the better at the value, 0.70 x 3.874 =
+        # 2.712).
+        ("Puppet's Verdict", "theirs", 2.909, 0.01),
+        # "{4}, {T}: Flip a coin. If you win the flip, destroy target creature
+        # an opponent controls. If you lose the flip, destroy target creature
+        # you control unless you pay {3} and repeat this process." One flip
+        # (the owner's ruling): 0.749 repeating, a half, 0.374 (0.524 before).
+        # The loss has no link (the record types no outcome for it).
+        ("Crooked Scales", "theirs", 0.374, 0.005),
+        # "Flip a coin. If you win the flip, exile the chosen creature.
+        # Otherwise, this Equipment deals 1 damage to it": the exile 0.803 a
+        # half, 0.401; the 1 damage, which the record holds in no outcome,
+        # reads its own 0.356 at its condition, the better of the ability
+        # 0.401 (0.562 before).
+        ("Plasma Caster", "theirs", 0.401, 0.005),
+        # "Flip a coin. If you win the flip, Winter Sky deals 1 damage to each
+        # creature and each player": 1.378 a half, 0.689.
+        ("Winter Sky", "theirs", 0.689, 0.005),
+        # "{T}: You choose target creature an opponent controls, and that
+        # opponent chooses target creature. Flip a coin. If you win the flip,
+        # destroy the creature you chose. If you lose the flip, destroy the
+        # creature your opponent chose." Held: the arms are not added (the
+        # record holds no chooser for the loss's target, which the opponent
+        # aims), the better at its half: the win's 0.725 repeating, 0.3625 (the
+        # win alone, by the text; added it would read 0.725 and enter the
+        # removal row). Your side: the loss, which takes one of yours, 0.742 a
+        # half, 0.371.
+        ("Mogg Assassin", "theirs", 0.3625, 0.005),
+        ("Mogg Assassin", "yours", 0.371, 0.005),
+        # "{T}: Flip a coin. If you win the flip, this creature deals 2 damage
+        # to any target. If you lose the flip, this creature deals 2 damage to
+        # itself": the damage to any target 0.417 a half, 0.209, and the card
+        # itself, read whole and at no chance (a link of the card itself reads
+        # no chance of the use), 0.607: 0.816 of your creatures (0.899).
+        ("Goblin Bangchuckers", "yours", 0.816, 0.005),
+    ],
+)
+def test_coin_flips_in_the_removal_number(name, side, want, tol):
+    _within(impact(test_card(name), COMMANDER, side)[0], want, tol)
+
+
+@pytest.mark.parametrize(
+    ("name", "want"),
+    [
+        # a clash (CR 701.30d: no chance is fixed): "If you win, this creature
+        # deals 4 damage to each creature blocking it", the one condition value
+        # kept (G56, row DEATH L5): 0.70 x 1.232 = 0.862, as before
+        ("Fire Juggler", 0.862),
+        # "each player flips a coin. Each player whose coin comes up tails
+        # sacrifices a creature of their choice": phase types the flip with no
+        # outcome, the clause after it parked; row DEATH L16b keeps it a
+        # condition, as before: 1.063
+        ("Goblin Assassin", 1.063),
+    ],
+)
+def test_a_clash_and_an_untyped_flip_keep_the_condition_value(name, want):
+    _within(impact(test_card(name), COMMANDER, "theirs")[0], want, 0.005)
+
+
+def test_coin_flips_cross_the_rows():
+    """Crooked Scales leaves the removal row on limited and Commander, Plasma
+    Caster Commander's, Creepy Doll limited's; Mogg Assassin, held, stays out
+    of Commander's. Boompile leaves Brawl's wipe row (0.68 a use at its half,
+    under 0.75), Volatile Rig Brawl's and Commander's (0.578, 1.968).
+    Puppet's Verdict stays in Brawl's: one use is both sweeps, 0.656 + 0.329
+    = 0.985 (each alone under the line)."""
+    scales = test_card("Crooked Scales")
+    assert not labels.removes_for_a_row(scales, LIMITED)
+    assert not labels.removes_for_a_row(scales, COMMANDER)
+    assert not labels.removes_for_a_row(test_card("Plasma Caster"), COMMANDER)
+    assert not labels.removes_for_a_row(test_card("Creepy Doll"), LIMITED)
+    assert not labels.removes_for_a_row(test_card("Mogg Assassin"), COMMANDER)
+    assert not labels.sweeps_for_a_row(test_card("Boompile"), BRAWL)
+    rig = test_card("Volatile Rig")
+    assert not labels.sweeps_for_a_row(rig, BRAWL)
+    assert not labels.sweeps_for_a_row(rig, COMMANDER)
+    assert labels.sweeps_for_a_row(test_card("Puppet's Verdict"), BRAWL)

@@ -1040,8 +1040,9 @@ def test_a_condition_its_controller_meets_is_their_own(name):
     [
         # a threshold on a count
         "Tidecaller Mentor",
-        # a coin flip (CR 705.2)
-        "Creepy Doll",
+        # a clash's "if you win" (CR 701.30d: no chance is fixed; a coin flip
+        # is weighed at its half since either/or outcomes' S7, no condition)
+        "Fire Juggler",
         # "If it shares a creature type with this creature, you may reveal
         # it. If you do": the choice waits on a condition of its own
         "Pyroclast Consul",

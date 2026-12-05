@@ -2396,8 +2396,10 @@ def test_a_flip_that_damages_the_card_counts_the_card_once():
     """Goblin Kaboomist (1/2): its Land Mine token's "2 damage to target
     attacking creature without flying" reads 0.377 of your creatures on
     Commander, as before the row; the lost flip's 2 damage now kills the card
-    itself, counted once (``impact``: a card takes itself once), read 0.642
-    at the flip's condition value, so 0.377 + 0.642 = 1.018."""
+    itself, counted once (``impact``: a card takes itself once), read 0.642,
+    the card read whole a use with no chance of the use (a link of the card
+    itself reads neither its conditions nor its flip's half), so 0.377 +
+    0.642 = 1.018."""
     from mtg_utils._analysis.links.impact import impact
 
     got = impact(test_card("Goblin Kaboomist"), COMMANDER, "yours")[0]
@@ -2432,14 +2434,16 @@ def test_flip_two_targets_canary():
 
 def test_a_lost_flip_destroys_the_creature_the_opponent_chose():
     """Mogg Assassin's lost flip destroys any creature the opponent chose,
-    yours among them: 0.438 of your creatures on Commander, the same destroy
-    as the win's (0.401 of theirs, unchanged) read on your side, at the flip's
-    condition value (none before the row)."""
+    yours among them: 0.371 of your creatures on Commander, the same destroy
+    as the win's read on your side, at the flip's half (either/or outcomes'
+    S7: 0.742 repeating, a half; none before the row). Theirs, the win's
+    destroy at its half, the two arms not added (held: the record holds no
+    chooser for the loss's target): 0.3625."""
     from mtg_utils._analysis.links.impact import impact
 
     card = test_card("Mogg Assassin")
-    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.438, abs=0.005)
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.401, abs=0.005)
+    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.371, abs=0.005)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.3625, abs=0.005)
 
 
 @pytest.mark.retirement_canary

@@ -1169,11 +1169,16 @@ def test_the_creature_a_trigger_hit_is_a_creature(name):
     assert (link.types, link.creature) == (("Creature",), True)
 
 
-def test_a_coin_flip_outcome_is_conditional():
+def test_a_coin_flip_outcome_is_its_arm():
     """ "Flip a coin. If you win the flip, destroy that creature" (Creepy Doll):
-    the destruction happens only on the flip's result (CR 705.2)."""
+    the destruction happens only on the flip's result (CR 705.2), half the
+    time (705.1): the flip's win arm, its half read by the number (either/or
+    outcomes' S7), no condition besides."""
     (link,) = [link for link in _links("Creepy Doll") if link.route == "destroy"]
-    assert link.conditional
+    assert not link.conditional
+    assert [(b.kind, b.arm, b.share) for b in link.branch] == [
+        ("flip", "win_effect", 0.5)
+    ]
 
 
 @pytest.mark.parametrize("name", ["Kudzu", "Erosion"])

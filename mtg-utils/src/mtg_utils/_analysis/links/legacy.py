@@ -604,7 +604,10 @@ def _without(rec: tm.Terms, drop: Callable[[tm.Condition], bool]) -> tm.Terms:
 # ── the predicates and readings, by flag ───────────────────────────────────────
 
 
-def _chance(d: DrawRead) -> bool:
+def _chance(d: Read) -> bool:
+    """An "if you win" written as a condition (a clash's, flips until a
+    loss), or a coin flip whose chance the parse does not fix: an outcome no
+    chance is read for."""
     return any(
         o.kind == "won" or (o.kind == "flip" and o.share is None)
         for o in d.site.record.outcome
@@ -1596,12 +1599,8 @@ def _trigger_own(d: ManaRead) -> bool:
     return d.own and d.unit is not None and d.unit.origin == "trigger"
 
 
-def _flip(d: Read) -> bool:
-    return any(o.kind in ("flip", "won") for o in d.site.record.outcome)
-
-
 def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
-    """The flip read as a condition of chance beside its outcome."""
+    """An "if you win" read as a condition of chance beside its outcome."""
     return _with(
         rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
     )
@@ -1696,22 +1695,6 @@ def _controls_count_target(d: ManaRead) -> bool:
 #: rewrites of what it read (each on the facts it names), then the values it
 #: set, in the order the mana links set them before slice 3.
 MANA: tuple[Departure, ...] = (
-    Departure(
-        "L5",
-        ("conditional", "own_condition"),
-        "a coin flip's arm or an 'if you win' is a condition of chance"
-        " (reads.effect_conditional reads the flip's outcome; the design's L5:"
-        " mana reads a flip as the one condition value), beside its outcome",
-        1,
-        _flip,
-        reads=_flip_condition,
-        blocked_by="no number reads the outcome fact (ManaLink.branch, built"
-        " and read by nothing: the slice S0 of either/or outcomes): with L5"
-        " deleted, The"
-        " Gold Saucer's '{2}, {T}: Flip a coin. If you win the flip, create a"
-        " Treasure token.' would read as certain (a die's row the mana number"
-        " weighs since either/or outcomes' S4, mana_impact.WEIGHED)",
-    ),
     Departure(
         "L48",
         ("conditional", "own_condition"),
@@ -2305,16 +2288,19 @@ DEATH: tuple[Departure, ...] = (
     Departure(
         "L5",
         ("conditional", "own_condition"),
-        "a coin flip's or a clash's arm (an 'if you win') is a condition of"
-        " chance (reads.effect_conditional reads the flip's outcome), beside"
-        " its outcome",
-        19,
-        lambda d: _reads_conditions(d) and _flip(d),
+        "an 'if you win' whose chance nobody knows (a clash's, CR 701.30d;"
+        " flips until a loss) is a condition (reads.effect_conditional reads"
+        " it), beside its outcome: the owner's ruling G56 keeps the one"
+        " condition value for it; a typed coin flip is weighed at its half"
+        " since either/or outcomes' S7, no condition",
+        6,
+        lambda d: _reads_conditions(d) and _chance(d),
         reads=_flip_condition,
-        blocked_by="no number reads the outcome fact (DeathLink.branch, built"
-        " and read by nothing: the slice S0 of either/or outcomes): with L5"
-        " deleted, Boompile's '{T}: Flip a coin. If you win the"
-        " flip, destroy all nonland permanents.' would read as certain",
+        blocked_by="no number reads an 'if you win' outcome (impact.WEIGHED"
+        " weighs no 'won'): with L5 deleted, Fire Juggler's 'Whenever this"
+        " creature becomes blocked, clash with an opponent. If you win, this"
+        " creature deals 4 damage to each creature blocking it.' would read"
+        " as certain",
     ),
     Departure(
         "L64",
