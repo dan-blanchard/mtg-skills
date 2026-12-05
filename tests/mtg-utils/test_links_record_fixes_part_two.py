@@ -414,7 +414,7 @@ def test_fix_6_an_it_no_target_names_stays_yours():
 
 
 @pytest.mark.parametrize("name", ["Cavalier of Thorns", "Hit It!"])
-def test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held(name):
+def test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_deleted(name):
     """KNOWN WRONG, pinned (the owner's ruling G69; the backlog): "Put a land card
     from among them onto the battlefield" (Cavalier of Thorns; Hit It! "... tapped",
     whose ruling: "If there is at least one land card among the top five cards of

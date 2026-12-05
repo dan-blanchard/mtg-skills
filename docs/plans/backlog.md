@@ -1248,6 +1248,17 @@ phase-rs issue.
   not main's 0.423. Until the removal number reads that exit it stays at main's reading behind
   DEATH L17b (a punisher sacrifice on a trigger at a step of every player's turn whose decline
   removes the card itself, `reads.declining_removes_its_card`).
+- **The card-draw standing check was silently broken for several slices** (found 2026-12-06 by
+  the verification of record fixes, part two's fix round). `draw_check.py` (in
+  `standing_checks.sh`, reported, no threshold, not in the status line) called
+  `draw_impact._by_unit(scored)`, a private function that has taken the board as a second
+  argument since the either/or slices (a vote's reading is the board's), and stopped on
+  `TypeError: _by_unit() missing 1 required positional argument: 'board'` while the status
+  line still said PASS. The coordinator repaired the call (the script's old form kept beside
+  it as `draw_check.pre-board-arg.py`) and re-ran it; its output is with the proofs of record
+  fixes, part two. To do: the check reads the number through a PUBLIC entry, not a private
+  helper, and a part of `standing_checks.sh` that raises makes the status line say so
+  (it is the working convention's own rule: a check goes through the path real cards take).
 - **What record fixes, part one left** (2026-12-05, ADR-0070's amendment "record fixes, part
   one: a delayed trigger's wait, a gift's delivery, hideaway's key"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-1/`). (a) DRAW L64 and DEATH L64, blocked:

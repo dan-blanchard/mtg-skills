@@ -285,8 +285,13 @@ whose decline removes the card itself (`reads.declining_removes_its_card`: the s
 decline sets off, `reads._punisher_decline`, is among the instructions that happen only as
 the ability removes its own card, the shared `reads.with_its_removal`). The row sets
 `decided` on every share, as main's wider L17b did; its `blocked_by`: the removal number does
-not read the card's own exit on another player's decline (G67). On the whole bulk 16 cards
-hold a punisher sacrifice and one holds the shape (`probe/shape.txt`): Pillar Tombs of Aku.
+not read the card's own exit on another player's decline (G67). On the whole bulk nine cards
+(15 names, faces included) hold a punisher sacrifice and one holds the shape
+(`probe/shape.txt`): Pillar Tombs of Aku; the other eight trigger at the controller's own
+step, a chapter or an attack, and none of their declines removes the card (the round's
+verification, `~/mtg/tuner-work/cause-graph/drafts/verify-record-fixes-2-fix1.md`: merge
+after this one wording fix; it also noted that the informational card-draw standing check
+`draw_check.py` stops on a TypeError, as in earlier rounds: the backlog).
 Its numbers, your side (limited / Brawl / Commander): main 0.3929 / 0.3279 / 0.4226; as built
 1.4984 / 1.5295 / 2.3849; after 0.3929 / 0.3279 / 0.4226; every cell of its pool row equals
 main's (`probe/pillar-vs-main.txt`). Its theirs side (0.3380 / 0.2741 / 0.3438) and row answers
