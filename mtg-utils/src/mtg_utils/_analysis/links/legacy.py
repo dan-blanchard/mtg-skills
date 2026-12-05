@@ -388,8 +388,18 @@ the Scales; not yet on the links of an activated or loyalty ability, whose
 optional action it read as holding is a cost the board does not price, the
 one condition value (Ambergris, Agent of Tyranny's whole hand, Gilded
 Ambusher's nonland permanent).
-The tables as the code has them now: :data:`DRAW` 20 rows (thirteen blocked),
-:data:`MANA` 12 (ten blocked), :data:`DEATH` 23 (nineteen blocked),
+Costs, part two (ADR-0070's amendment "costs, part two: a cost paid as an
+ability resolves is priced as an activation cost is"): an option of the
+controller's own whose every payment as it is done the board prices
+(:func:`terms.priced_option`: the card itself, a discard, life, a land, cards
+from a graveyard, untapped creatures, the card's own counters; not mana on a
+trigger or a spell) is a cost, its supply on the links (``spends``,
+``counter_uses``: :func:`terms.supplies_given`, :func:`terms.counters_given`),
+what waits on giving up the card itself once (:func:`terms.ends_its_card`), and
+an activated or loyalty ability's links carry its resolving creature beside the
+cost's; DRAW L63 and DEATH L63, whose cost is now capped, were deleted.
+The tables as the code has them now: :data:`DRAW` 19 rows (twelve blocked),
+:data:`MANA` 12 (ten blocked), :data:`DEATH` 22 (eighteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -397,8 +407,9 @@ instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
 amendments "the table step, phase A", "the table step, phase C, part one",
 "the table step, phase C, part two", "the table step, phase C, part
-three" and "the table step, phase C, part four"; its amendment "costs, part
-one: what a card makes its controller give up on resolution".
+three" and "the table step, phase C, part four"; its amendments "costs, part
+one: what a card makes its controller give up on resolution" and "costs, part
+two: a cost paid as an ability resolves is priced as an activation cost is".
 """
 
 from __future__ import annotations
