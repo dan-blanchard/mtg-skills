@@ -30,6 +30,12 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana_impact import counted_links as mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._card_ir.crosswalk.reads import cast_zone_holds, leaves_as_it_enters
+from mtg_utils._card_ir.mirror.generated import (
+    T_condition__CastVariantPaid,
+    T_condition__CastViaEscape,
+)
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -482,6 +488,85 @@ def test_a_mayhem_sweep_reads_its_plain_arm_whole(board, theirs, yours):
     card = test_card("Sandman's Quicksand")
     assert _theirs(card, board) == pytest.approx(theirs, rel=WITHIN)
     assert impact(card, board, "yours")[0] == pytest.approx(yours, rel=WITHIN)
+
+
+def test_an_escape_condition_is_never_met_on_the_counted_cast():
+    """Escape (CR 702.138a: "You may cast this card from your graveyard by
+    paying [cost] rather than paying its mana cost") casts the card from a
+    graveyard, so its cost paid (phase's ``CastVariantPaid`` ``Escape``) and
+    an "escapes with" (phase's ``CastViaEscape``; CR 702.138c: "If this
+    permanent escaped, it enters with …") are conditions on the cast's zone
+    the cast from the hand never meets (the owner's ruling of 2026-12-06,
+    "Never, like mayhem"); an evoke cost paid casts from the hand and stays
+    a condition (``None``)."""
+    assert cast_zone_holds(T_condition__CastVariantPaid(variant="Escape")) is False
+    assert cast_zone_holds(T_condition__CastViaEscape()) is False
+    assert cast_zone_holds(T_condition__CastVariantPaid(variant="Evoke")) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "leaves"),
+    [
+        # "When Phlage enters, sacrifice it unless it escaped."
+        ("Phlage, Titan of Fire's Fury", True),
+        # "When Kroxa enters, sacrifice it unless it escaped."
+        ("Kroxa, Titan of Death's Hunger", True),
+        # "When this creature enters, sacrifice it unless you discard a card
+        # at random." (CR 118.12a: the controller's option, no certain exit)
+        ("Balduvian Horde", False),
+        # "Polukranos enters with six +1/+1 counters on it. It escapes with
+        # twelve +1/+1 counters on it instead."
+        ("Polukranos, Unchained", False),
+    ],
+)
+def test_a_card_that_leaves_as_it_enters(name, leaves):
+    """``reads.leaves_as_it_enters``: the titan cast from the hand is
+    sacrificed as it enters (its "unless it escaped" never met), so its
+    stay ends there; an "unless" a player pays or discards for is that
+    player's option, and an "escapes with" is no exit."""
+    trees = trees_for(dict(test_card(name)))
+    assert any(leaves_as_it_enters(tree) for tree in trees) is leaves
+
+
+@pytest.mark.parametrize(
+    ("board", "theirs"),
+    [(LIMITED, 0.6972), (BRAWL, 0.7175), (COMMANDER, 0.7579)],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_titan_cast_from_the_hand_triggers_once(board, theirs):
+    """Phlage, Titan of Fire's Fury ({1}{R}{W}): "When Phlage enters,
+    sacrifice it unless it escaped. Whenever Phlage enters or attacks, it
+    deals 3 damage to any target and you gain 3 life." Cast from the hand
+    (the cast counted: the escape is a second cast from the graveyard, CR
+    702.138a, which no number counts), it is sacrificed as it enters, so the
+    "enters or attacks" trigger goes off once, as it enters (the owner's
+    ruling G71 of 2026-12-06): the seen copies cast, a 3-drop creature's
+    arrival (limited 0.8372, Brawl 0.8760, Commander 0.9013), times one
+    timed 3 damage to an opposing creature (0.8327, 0.8191, 0.8409): 0.6972,
+    0.7175, 0.7579. Main counted it on each attack too (Commander 1.2018)."""
+    card = test_card("Phlage, Titan of Fire's Fury")
+    assert _theirs(card, board) == pytest.approx(theirs, rel=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "mana"),
+    [(LIMITED, 0.6655), (BRAWL, 0.7569), (COMMANDER, 0.7658)],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_titans_land_from_the_hand_comes_once(board, mana):
+    """Uro, Titan of Nature's Wrath ({1}{G}{U}): "When Uro enters, sacrifice
+    it unless it escaped. Whenever Uro enters or attacks, you gain 3 life and
+    draw a card, then you may put a land card from your hand onto the
+    battlefield." Sacrificed as it enters (G71), its one land from the hand
+    comes on the turn it arrives, read as any land put from the hand is (a
+    land played early: a spare land in hand that turn, ``spare_land_on``,
+    one mana for ``EXTRA_LAND_TURNS`` = 2 of your turns): on Commander, its
+    arrival on turns 2 to 7 (0.0866, 0.2084, 0.1213, 0.0989, 0.0854, 0.0761,
+    each times the turn's reach) times 1.7993, 1.4226, 1.0150, 0.6821,
+    0.4546, 0.3252 and on: 0.7658 (main counted it on each attack too:
+    0.8219; limited 0.6495, Brawl 0.8659)."""
+    card = test_card("Uro, Titan of Nature's Wrath")
+    assert mana_made(card, board) == pytest.approx(mana, rel=WITHIN)
 
 
 def test_a_cast_of_another_object_stays_a_condition():

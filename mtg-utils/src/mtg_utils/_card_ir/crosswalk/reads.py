@@ -7181,12 +7181,22 @@ _SAME_COPY_CASTS: Mapping[str, str] = MappingProxyType({"foretell": "Exile"})
 #: whose cost paid means the card was cast from another zone than the hand,
 #: with that zone as phase's ``WasCast`` names it: mayhem (CR 702.187b: "you
 #: may cast it from your graveyard by paying [cost] rather than paying its
-#: mana cost", as long as you discarded it this turn). "If this spell's
-#: mayhem cost was paid" is then a condition on the cast's zone
+#: mana cost", as long as you discarded it this turn) and escape (CR
+#: 702.138a: "You may cast this card from your graveyard by paying [cost]
+#: rather than paying its mana cost"). "If this spell's mayhem cost was
+#: paid" and "unless it escaped" are then conditions on the cast's zone
 #: (:func:`cast_zone_holds`), never met on the cast from the hand the
-#: per-card numbers count, as a flashback cast's is not (the owner's ruling
-#: of 2026-12-06: "Never, like flashback").
-_VARIANT_CAST_ZONES: Mapping[str, str] = MappingProxyType({"Mayhem": "Graveyard"})
+#: per-card numbers count, as a flashback cast's is not (the owner's rulings
+#: of 2026-12-06: "Never, like flashback"; "Never, like mayhem").
+_VARIANT_CAST_ZONES: Mapping[str, str] = MappingProxyType(
+    {"Mayhem": "Graveyard", "Escape": "Graveyard"}
+)
+
+#: phase's condition tags that name one cast variant by the tag alone (no
+#: ``variant`` field), with the variant :data:`_VARIANT_CAST_ZONES` keys:
+#: "[This permanent] escapes with …" means "If this permanent escaped, …"
+#: (CR 702.138c, 702.138d), phase's ``CastViaEscape``.
+_VARIANT_TAGS: Mapping[str, str] = MappingProxyType({"CastViaEscape": "Escape"})
 
 
 def counted_cast_zones(tree: ConceptTree) -> frozenset[str]:
@@ -7542,15 +7552,18 @@ def cast_zone_holds(
     ``Graveyard``: From Father to Son's flashback; a cast variant's cost
     paid where that variant casts from another zone,
     :data:`_VARIANT_CAST_ZONES`: "If this spell's mayhem cost was paid" —
-    Sandman's Quicksand), through a ``Not``, an "instead", an "and" or an
+    Sandman's Quicksand; "unless it escaped" — Phlage, Titan of Fire's
+    Fury; an "escapes with", :data:`_VARIANT_TAGS`), through a ``Not``, an
+    "instead", an "and" or an
     "or"; ``None`` for any other condition, and for a cast from one of
     ``chosen_zones``, where the counted copy may be cast by its controller's
     choice of its own alternative cast (:func:`counted_cast_zones`: "If this
     spell was cast from exile" on a card with foretell — Delayed Blast
     Fireball — a condition, as a kicker's)."""
     tag = tag_of(condition)
-    if tag in ("CastVariantPaid", "CastVariantPaidInstead"):
-        zone = _VARIANT_CAST_ZONES.get(getattr(condition, "variant", None))
+    if tag in ("CastVariantPaid", "CastVariantPaidInstead") or tag in _VARIANT_TAGS:
+        variant = _VARIANT_TAGS.get(tag or "") or getattr(condition, "variant", None)
+        zone = _VARIANT_CAST_ZONES.get(variant)
         return None if zone is None or zone in chosen_zones else False
     if tag in ("WasCast", "CastFromZone"):
         zone = getattr(condition, "zone", MISSING)
@@ -9243,6 +9256,52 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
     return found
 
 
+def leaves_as_it_enters(tree: ConceptTree) -> bool:
+    """Whether the card, cast from its owner's hand (the cast the per-card
+    numbers count), leaves the battlefield as it enters: an enters trigger of
+    its own (:func:`is_self_enters_trigger`; CR 603.6a) removes it
+    (:func:`_removes_self`) with no "may", no "unless" a player pays or
+    discards for (CR 118.12a: a player's option), in no exclusive outcome,
+    and under no condition that cast leaves open (:func:`effect_conditional`
+    read for the counted cast). "When Phlage enters, sacrifice it unless it
+    escaped": escape casts the card from the graveyard (CR 702.138a), never
+    the cast counted (:func:`cast_zone_holds`; the owner's ruling of
+    2026-12-06, "Never, like mayhem"), so the titan cast from the hand is
+    sacrificed as it enters. The card's own stay ends there: its "enters or
+    attacks" trigger goes off once, as it enters (:func:`unit_repeats`).
+    Memoized on ``tree``."""
+    return memo_on(tree, "_xw_leaves_as_it_enters", _leaves_as_it_enters)
+
+
+def _leaves_as_it_enters(tree: ConceptTree) -> bool:
+    """:func:`leaves_as_it_enters`' walk."""
+    zones = counted_cast_zones(tree)
+    for unit in tree.iter_units("trigger"):
+        if not is_self_enters_trigger(unit) or getattr(unit.node, "optional", None):
+            continue
+        arms: dict[int, tuple[ExclusiveArm, ...]] | None = None
+        for cnode in unit.effects:
+            node = cnode.node
+            if (
+                not _removes_self(node)
+                or effect_wrapper_field(unit.node, node, "optional") is True
+                or _unless_paid(unit.node, node)
+            ):
+                continue
+            if arms is None:
+                arms = effect_arms(unit.node)
+            if arms.get(id(node)) or effect_conditional(
+                unit.node,
+                node,
+                as_written=True,
+                cast_from_hand=True,
+                chosen_zones=zones,
+            ):
+                continue
+            return True
+    return False
+
+
 def with_its_removal(unit: AbilityUnit) -> frozenset[int]:
     """The ``id`` of each instruction of an ability that happens only as the
     ability removes its own card (:func:`removes_its_card` ``True``): the
@@ -9342,7 +9401,9 @@ def unit_repeats(
     chapter (CR 715.2b: it triggers as the lore counters
     reach its number, so each chapter fires once). The source's own "enters or
     attacks" trigger (``entersorattacks``) reads as its enters unless
-    ``attacks_again``: then it repeats, firing on each attack. An activated
+    ``attacks_again``: then it repeats, firing on each attack, except on a
+    card that leaves as it enters (:func:`leaves_as_it_enters`: the titan
+    cast from the hand, sacrificed as it enters, never attacks). An activated
     ability repeats. Neither does where the ability spends its own card
     whenever it is used (:func:`removes_its_card` ``False``): its cost
     sacrifices or exiles it (CR 602.2b: the cost is paid as a spell's is; CR
@@ -9381,7 +9442,11 @@ def unit_repeats(
             # "choose one that hasn't been chosen" (Henrika Domnathi): each
             # mode once a game
             return False
-        attacks = attacks_again and unit.trigger_event == "entersorattacks"
+        attacks = (
+            attacks_again
+            and unit.trigger_event == "entersorattacks"
+            and not leaves_as_it_enters(tree)
+        )
         if (is_self_enters_trigger(unit) and not attacks) or is_self_leaves_trigger(
             unit
         ):
