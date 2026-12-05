@@ -711,7 +711,8 @@ phase-rs issue.
   on every use (today, and the rule as built), or each player's turn weighed (your own upkeep
   your free decline)? Q1 kept today's reading (another player's decision on every use;
   Pillar Tombs of Aku's own sacrifice reads `certain` False on every share since DEATH L43c
-  went) and stays the owner's. Q2 (a need page on "any creature dies") the owner answered with
+  went) and stays the owner's. ANSWERED by the owner's rulings G61 and G67 of 2026-12-06 and
+  built (ADR-0070, "five rulings built"). Q2 (a need page on "any creature dies") the owner answered with
   G59 ("Each share on its own"): built in B1-3's fix round 1 for a link one use of which takes
   from each side (Possessed Portal); the one-creature links are below, "What the table step's
   B1-3 fix round 1 left" (f).
@@ -856,15 +857,8 @@ phase-rs issue.
   text's one flip as two, the first with the win alone, the second (after the untap) with the
   loss alone, which the walk skips, so no record tells the first flip's loss from a flip whose
   text has none; its destroy is an artifact's, which no number reads, so nothing moves (the
-  shape is a `misparsed_shapes` row's to fix). Fraying Line ("At the beginning of each
-  player's upkeep, that player may pay {2}. If they do, they put a rope counter on a creature
-  they control. Otherwise, exile this artifact and each creature without a rope counter on
-  it, then remove all rope counters from all creatures.") is held by DEATH L5c at removal's
-  reading before S5 (2.298 on Commander, in every wipe row) until the owner rules on the share
-  design's open question: whether a decision that falls to whichever player's turn it is (the
-  step's player's option) is the controller's own on their own turn, for a link that is not
-  that player's own (weighed as the "otherwise" arm it read 0.985 and left every wipe row; its
-  "if" read as the controller's free choice on their own upkeep, about 3.94 a use there). Since
+  shape is a `misparsed_shapes` row's to fix). Fraying Line: CLOSED by the owner's ruling G61,
+  built (ADR-0070, "five rulings built": 3.283 on Commander, DEATH L5c went). Since
   S8 the numbers weigh an "if they don't"; Pillar Tombs of Aku and Umbilicus hold a counted
   link in one arm only and keep main's reading with no row; Carrionette's "unless" is no outcome. LEFT BY THE
   REVIEW OF S4 TO S7 (`drafts/review-b9-s4-s7.md`), each moving no row answer: Thunderwave
@@ -887,10 +881,8 @@ phase-rs issue.
   read 2.149) until each put is a link of its own; Coercive Portal ("Will of the council — At
   the beginning of your upkeep, starting with you, each player votes for carnage or homage. If
   carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If
-  homage gets more votes or the vote is tied, draw a card.") counts toward every removal row by
-  the noncreature label while every number reads its carnage arm as never happening (the
-  vote's smaller outcome; the label path reads no vote): the owner's question whether the
-  label-alone path reads a vote; Mirror March ("Whenever a nontoken creature you control
+  homage gets more votes or the vote is tied, draw a card."): CLOSED by the owner's ruling G64,
+  built (ADR-0070, "five rulings built": `outcomes.never`; it leaves every removal row); Mirror March ("Whenever a nontoken creature you control
   enters, flip a coin until you lose a flip. For each flip you won, create a token that's a
   copy of that creature."), a flip whose number of flips the tree does not give (no share),
   would read both DEATH L5's condition value and the weighing's smaller outcome were a link of
@@ -924,17 +916,9 @@ phase-rs issue.
   creature deals 2 damage to each creature and each player instead.") and Tower Worker
   ("{T}: Add {C}. If you control creatures named Mine Worker and Power Plant Worker, add
   {C}{C}{C} instead.") read a snow Swamp and two named Workers at the one value, 0.70, which
-  the review found implausible for both; no ruling asked. (iii) Escape: "sacrifice it unless
-  it escaped" (Kroxa, Titan of Death's Hunger; Uro, Titan of Nature's Wrath; Phlage, Titan of
-  Fire's Fury; phase's `CastVariantPaid` `Escape`) still reads the paid condition's value
-  in its link fact (`conditional`). No number reads it, since the card leaving itself is
-  counted once either way (Commander: Kroxa yours 0.919, Uro yours 0.901, Phlage yours
-  2.026, the same with or without). Read by G70's reason, the hand-cast titan is sacrificed
-  as it enters, so its "enters or attacks" trigger would go off once: a probe gives Phlage's
-  opponents' side 1.202 to about 0.758 on Commander (the verification's, not a built
-  reading; a question for the owner). Escape casts the card from a graveyard (CR 702.138a: "You may cast this card from
-  your graveyard by paying [cost] rather than paying its mana cost") as mayhem does; the
-  owner's ruling G70 covers mayhem alone, so `reads._VARIANT_CAST_ZONES` holds mayhem alone.
+  the review found implausible for both; no ruling asked. (iii) Escape: CLOSED by the owner's
+  ruling G71, built (ADR-0070, "five rulings built"): Phlage 1.202 to 0.758 on Commander, Uro's
+  mana 0.822 to 0.766.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
@@ -1278,16 +1262,8 @@ phase-rs issue.
   0.726 on Commander, a page watching any creature reading less than one watching only yours
   (the review's finding 3). (e) Star Athlete's your-side value rests on the number's own uses
   and cap, not a hand count of the board's turns (the review reproduced it with its own loop).
-  (f) THE BUILD G67 ASKS FOR: the card's own exit on another player's decline. Pillar Tombs of
-  Aku ("At the beginning of each player's upkeep, that player may sacrifice a creature of their
-  choice. If that player doesn't, they lose 5 life and you sacrifice this enchantment."): the
-  owner ruled its stay ends when an opponent declines (each opponent's choice at the one
-  condition value; the card survives a round of three opponents 0.70^3 = 0.343 of the time),
-  your side about 0.268 on Commander, 0.614 Brawl, 0.653 limited (the review's hand values,
-  `impact/review-record-fixes-2/mine/pillar_hand.*`), not 2.385 (every upkeep of its stay) and
-  not main's 0.423. Until the removal number reads that exit it stays at main's reading behind
-  DEATH L17b (a punisher sacrifice on a trigger at a step of every player's turn whose decline
-  removes the card itself, `reads.declining_removes_its_card`).
+  (f) THE BUILD G67 ASKS FOR: CLOSED (ADR-0070, "five rulings built": `impact.own_stay`,
+  Pillar Tombs of Aku your side 0.2675 on Commander; DEATH L17b went).
 - **The card-draw standing check was silently broken from either/or outcomes S4 to S7 on** (one
   merged slice and two in flight; found 2026-12-06 by
   the verification of record fixes, part two's fix round). `draw_check.py` (in
@@ -1313,9 +1289,7 @@ phase-rs issue.
   body; the glossary's "Free choice" reads declining an option at the outcome best for the
   thing counted: Hazoret's Favor 0.629 to 0.440 and
   Junkyo Bell 0.604 to 0.423 of your creatures on Commander; facts only on Erica Ortegas,
-  Gyrus, Séance, Attack-in-the-Box, Boulder Jockey), a card shuffled from the hand as the
-  mandatory "Do X" (Lat-Nam's Legacy 1.648 to 1.153 cards: whether the hand's spare cards
-  price it), and Winter's Chill's "may pay {1} or {2}", a wait on nothing the record places:
+  Gyrus, Séance, Attack-in-the-Box, Boulder Jockey), and Winter's Chill's "may pay {1} or {2}", a wait on nothing the record places:
   the record cannot name "that player", and the rulings settle both sides once it can
   (another player's choice on their creature, 0.770 to 0.539 on Commander; the controller's
   own option on their own, CR 118.12a, the 0.841 the row keeps), so neither keeping nor
@@ -4767,3 +4741,21 @@ from Open)**
   you cast and an optional shield you aim stay in.
 - **Every strong candidate from the 2026-09-12 review shipped** (ADR-0045 to 0050,
   plus ADR-0041 and ADR-0013 finished).
+- **Left by the five rulings built** (ADR-0070, "five rulings built", 2026-12-06): (a) the
+  removal row's floor in events (`roles.removals_a_game`) counts a card that takes a
+  noncreature permanent as one removal a game by `labels.takes_another_permanent(card)` with no
+  board, so the owner's ruling G64 is not read there: Coercive Portal still adds one event a
+  game to the interaction row's floor on every board (pass the board's opponents there, its own
+  slice, proved by a dump that reads the floor). (b) G64 against more than one opponent reads
+  every outcome of a vote as never (`outcomes.never`; the numbers take the smaller), so a
+  noncreature removal in every arm of a vote would leave the row too: none on the bulk.
+  (c) Fraying Line's "without a rope counter" reads the board's stated share on both sides
+  (`Board.with_counter`), not the rope counter it puts on a creature of yours as it enters (your
+  side loses one fewer creature: not read). (d) `impact.own_stay` scales every stay the board
+  holds, a made token's included, and only the removal number reads it (Pillar Tombs of Aku has
+  no other number); a per-card stay factor where the card's own stay is read would be narrower.
+  (e) `reads.leaves_as_it_enters` repeats part of `reads.removes_its_card`'s walk, read for the
+  counted cast; `terms._completes_a_move` and `supplies.from_hand_to_library` each test a move
+  from a hand into a library (the slice's quality review). (f) Uro, Titan of Nature's Wrath's
+  mana moves by G71's reason (0.822 to 0.766 on Commander), where the digest's gloss said it
+  would not: the owner's to confirm.

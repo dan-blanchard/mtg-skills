@@ -470,8 +470,16 @@ Either/or outcomes' S8 weighs an "instead" and an "if you don't" in the
 removal and mana numbers: DEATH L8e went, its two cards whose groups the
 numbers hold kept by DEATH L8f (blocked); L32d now waits on the record's
 outcome for a static's "instead".
-The tables as the code has them now: :data:`DRAW` 14 rows (eight blocked),
-:data:`MANA` 9 (seven blocked), :data:`DEATH` 21 (eighteen blocked),
+Five rulings built (ADR-0070's amendment "five rulings built"): DEATH L5c
+went (G61: the "otherwise" an active player declines that ends Fraying Line is
+the controller's own decline, never met on the use counted,
+``terms._Builder._declined_once``), DEATH L17b went (G67: the card's own stay
+ends at another player's decline, ``impact.own_stay``), and DRAW L64 went (G63:
+a card shuffled from the hand is a discard's payment,
+``supplies.from_hand_to_library``); DEATH L64's ``blocked_by`` no longer names
+Lat-Nam's Legacy.
+The tables as the code has them now: :data:`DRAW` 13 rows (seven blocked),
+:data:`MANA` 9 (seven blocked), :data:`DEATH` 19 (sixteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -483,8 +491,9 @@ three" and "the table step, phase C, part four"; its amendments "costs, part
 one: what a card makes its controller give up on resolution", "costs, part
 two: a cost paid as an ability resolves is priced as an activation cost is"
 "record fixes, part one: a delayed trigger's wait, a gift's delivery,
-hideaway's key" and "record fixes, part two: eight one-card gaps in the
-record".
+hideaway's key", "record fixes, part two: eight one-card gaps in the
+record" and "five rulings built: escape, the active player's decision, a
+card's own exit, a label's never-outcome, a shuffled card".
 """
 
 from __future__ import annotations
