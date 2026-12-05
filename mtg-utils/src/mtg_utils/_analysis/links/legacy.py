@@ -1109,10 +1109,11 @@ _OTHERWISE_READ_TWICE = (
 #: body; the rows keep the reading before it where no ruling or no record
 #: read settles the wait).
 _DELAYED_WAIT_GAP = (
-    "no ruling reads an 'if you do' after the controller's own free option,"
-    " which the record reads as the controller's own condition and the"
-    " owner's ruling on an option of the controller's ('you may') reads as"
-    " none (with the row deleted, Hazoret's Favor's 'you may have target"
+    "the owner has not been asked how an 'if you do' after the controller's"
+    " own free option reads: the record reads it as the controller's own"
+    " condition, the glossary's 'Free choice' reads declining an option at"
+    " the outcome best for the thing counted (with the row deleted,"
+    " Hazoret's Favor's 'you may have target"
     " creature you control get +2/+0 and gain haste until end of turn. If you"
     " do, sacrifice it at the beginning of the next end step.' would read your"
     " creatures leaving at the condition value, 0.629 to 0.440 on Commander;"
@@ -1120,10 +1121,12 @@ _DELAYED_WAIT_GAP = (
     " record holds as no payment and the ruling on costs names no supply for"
     " (Lat-Nam's Legacy, 'Shuffle a card from your hand into your library. If"
     " you do, draw two cards at the beginning of the next turn's upkeep.':"
-    " 1.648 to 1.153 cards on Commander); and a payment the record cannot read"
+    " 1.648 to 1.153 cards on Commander); and a payer the record cannot name"
     " (Winter's Chill's 'its controller may pay {1} or {2}. If that player"
     " doesn't, destroy that creature at end of combat', a wait on nothing the"
-    " record places: 0.770 to 0.539 of their creatures on Commander)"
+    " record places: another player's choice on their creature, 0.770 to"
+    " 0.539 on Commander with the row deleted, and the controller's own"
+    " option on their own, the 0.841 the row keeps)"
 )
 
 #: What blocks deleting L27b, L27c and L27d of the three tables (the table
@@ -1428,7 +1431,7 @@ DRAW: tuple[Departure, ...] = (
         " deals combat damage to a player, you may cast the exiled card without"
         " paying its mana cost.' would read as a play certain as the Vehicle"
         " enters, 0.832 to 1.189 cards on Commander, where it needs the Vehicle"
-        " crewed and connecting (Watcher for Tomorrow 0.917 to 1.310, its card"
+        " crewed and connecting (Watcher for Tomorrow 0.917 to 1.309, its card"
         " put into your hand only as it leaves; Evercoat Ursine 1.430 to 2.042,"
         " The Dragon-Kami Reborn 1.387 to 1.982, whose plays the record does"
         " not link)",

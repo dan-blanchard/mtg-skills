@@ -1158,20 +1158,26 @@ phase-rs issue.
   a delayed trigger's body now waits on the creating clause's "if you do" in the record
   (`terms.After.delayed`), but where that wait is on the controller's own free option, a
   mandatory instruction or one the record cannot read, the rows keep the reading before,
-  each to be ruled: an "if you do" after the controller's own free option (no ruling; the
-  record reads a condition, the ruling on "you may" none: Hazoret's Favor 0.629 to 0.440 and
+  each to be ruled: an "if you do" after the controller's own free option (a question for
+  the owner: the record reads the controller's own condition, here and outside a delayed
+  body; the glossary's "Free choice" reads declining an option at the outcome best for the
+  thing counted: Hazoret's Favor 0.629 to 0.440 and
   Junkyo Bell 0.604 to 0.423 of your creatures on Commander; facts only on Erica Ortegas,
   Gyrus, Séance, Attack-in-the-Box, Boulder Jockey), a card shuffled from the hand as the
   mandatory "Do X" (Lat-Nam's Legacy 1.648 to 1.153 cards: whether the hand's spare cards
-  price it), and Winter's Chill's "may pay {1} or {2}", a wait on nothing the record places
-  (0.770 to 0.539 theirs). (b) DRAW L19b, blocked, four cards: Smuggler's Buggy's and Watcher
+  price it), and Winter's Chill's "may pay {1} or {2}", a wait on nothing the record places:
+  the record cannot name "that player", and the rulings settle both sides once it can
+  (another player's choice on their creature, 0.770 to 0.539 on Commander; the controller's
+  own option on their own, CR 118.12a, the 0.841 the row keeps), so neither keeping nor
+  deleting the row is right on both. (b) DRAW L19b, blocked, four cards: Smuggler's Buggy's and Watcher
   for Tomorrow's linked play is gated only by its own trigger's event (combat damage; the
   card leaving), which the link, delivered as the hideaway goes off, does not read (0.832 to
-  1.189 and 0.917 to 1.310 cards on Commander with the row deleted); Evercoat Ursine's and
+  1.189 and 0.917 to 1.309 cards on Commander with the row deleted); Evercoat Ursine's and
   The Dragon-Kami Reborn's plays are not linked by the record (no `ExiledBySource` play: the
   Egg's own cast is a link of its own). (c) A hideaway link reads its play's condition and
-  option, not its cost ({G}, {T} on Mosswort Bridge): the link's use facts are the hideaway
-  trigger's; reading the play's cost means the use facts of another unit. (d) Only a wait
+  option, not its cost ({G}, {T} on Mosswort Bridge, which reads 0.888 cards on Commander,
+  0.870 on Brawl and 0.794 on limited with the cost unread; with it read, not measured): the link's use facts are the
+  hideaway trigger's; reading the play's cost means the use facts of another unit. (d) Only a wait
   reaches a delayed trigger's body: a condition of the creating clause does not (not
   measured). (e) Phase types Octomancer's "Gift an Octopus" as a gift of a card (its delivery
   is a card-draw link); Tarnation (a Plane, legal nowhere) now reads its "they may draw" as

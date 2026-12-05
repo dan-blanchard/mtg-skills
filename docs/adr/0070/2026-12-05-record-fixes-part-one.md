@@ -39,8 +39,11 @@ reach): 35 cards gain a wait in a delayed body. By what the wait is on:
 
 - another player's or each player's option: Horn of Plenty (each player's, aligned: the draw
   is the casting player's). On the controller's share (the draw is theirs when they cast) the
-  draw is their own condition, a payment of {1} the numbers do not price on a trigger, no
-  option and no other player's decision. Its number stays 0.366 / 0.460 / 0.522 cards (limited
+  draw is their own condition, no option and no other player's decision: the record holds
+  "they may pay {1}" as that player's option with nothing given up, not as a payment, so the
+  condition value here rests on the record's reading of an "if [the player] does" after the
+  player's own option as their condition (the reading the rows below hold back inside the
+  controller's own delayed bodies), not on the ruling on costs. Its number stays 0.366 / 0.460 / 0.522 cards (limited
   / Brawl / Commander): the condition value now, the other player's decision before. The
   number counts the draw once a game (its "a delayed trigger" word), where the text gives one
   each spell its controller casts and pays for: a ceiling, as for every delayed trigger.
@@ -49,8 +52,13 @@ reach): 35 cards gain a wait in a delayed body. By what the wait is on:
   Cadric, Soul Kindler, Esoteric Duplicator, Felhide Spiritbinder, Flameshadow Conjuring, Human
   Torch, Inalla, Archmage Ritualist, Kavaron Harrier, Najal, the Storm Runner (mana), Saheeli,
   Radiant Creator (energy, when you do), Mercurial Spelldancer (its counters). Link facts on
-  seven (the made token's delayed exile or sacrifice: `conditional`, `own_condition`, the word
-  "a condition"); no number.
+  six (Akoum Stonewaker, Cadric, Felhide Spiritbinder, Flameshadow Conjuring, Kavaron Harrier,
+  Saheeli: the made token's delayed exile or sacrifice: `conditional`, `own_condition`, the
+  word "a condition"); no number.
+- fourteen more gain the wait and have no link in its body, so nothing reads it (a creature
+  exiled and returned at the next end step and the like: Astral Slide, Obzedat, Ghost Council,
+  Teysa of the Ghost Council, Gilraen, Dúnedain Protector, Sentinel of the Pearl Trident among
+  them; the list is `probe/f1-shape-cards.txt`).
 - the controller's own free option, a mandatory instruction, or one the record cannot read:
   kept on the reading before by the new rows DRAW L64 and DEATH L64, blocked (below).
 
@@ -84,16 +92,25 @@ with the rows deleted, Commander:
 - Hazoret's Favor ("you may have target creature you control get +2/+0 and gain haste until
   end of turn. If you do, sacrifice it at the beginning of the next end step."), your
   creatures leaving 0.629 / 0.440; Junkyo Bell 0.604 / 0.423: the record reads an "if you do"
-  after the controller's own free option as their condition; ONE-VALUE reads a "you may" as
-  none; no ruling settles the "if you do" after it. Link facts only: Erica Ortegas, Plucky
+  after the controller's own free option as their condition (as it does outside a delayed
+  body, a gap wider than this slice), where the glossary's "Free choice" reads "declining an
+  option" at "the outcome that is best for the thing it counts" and its "Condition" is one
+  "the acting player cannot simply decide"; which of the two the "if you do" takes is a
+  question for the owner, not yet asked. Link facts only: Erica Ortegas, Plucky
   Pilot; Gyrus, Waker of Corpses; Séance; Attack-in-the-Box; Boulder Jockey (legal nowhere).
 - Lat-Nam's Legacy ("Shuffle a card from your hand into your library. If you do, draw two
   cards at the beginning of the next turn's upkeep."), 1.648 / 1.153 cards: G54's mandatory
   cost, a card from the hand that the record holds as no payment; whether the hand's spare
   cards price it, no ruling says.
 - Winter's Chill ("its controller may pay {1} or {2}. If that player doesn't, destroy that
-  creature at end of combat"), theirs 0.770 / 0.539, yours 0.841 / 0.589: the record cannot read
-  the payment (its wait `unknown`).
+  creature at end of combat"), theirs 0.770 / 0.539, yours 0.841 / 0.589: the record cannot name
+  "that player" (its wait `unknown`), and that alone blocks. The rulings settle both sides
+  (the review): on an opponent's creature the payment is another player's choice, the one
+  condition value (0.539, the reading with the row deleted); on your own creature it is your
+  own option (CR 118.12a's "[A player may do something else]. If [that player doesn't], [do
+  something]" read on the controller's share), no condition (0.841, the reading the row
+  keeps). So neither keeping nor deleting the row is right on both sides; the card stays in
+  Commander's removal row at 0.770, as on main.
 
 Table scan: DRAW L64 1 card, DEATH L64 8 (bulk), each recount ok. Kit verdict against main
 (`verdict-a8cefcf5.txt`): numbers moved on exactly Compulsive Research, Swallowed by Leviathan,
@@ -163,7 +180,7 @@ mana by the controller, their own condition (COST: mana on a trigger is not pric
 is narrowed (16 cards to 4) to the links with no linked play the record reads or whose play's
 only gate is its own trigger's event, which the link, delivered as the hideaway goes off, does
 not read; with it deleted, Commander: Smuggler's Buggy 0.832 / 1.189, Watcher for Tomorrow
-0.917 / 1.310, Evercoat Ursine 1.430 / 2.042, The Dragon-Kami Reborn 1.387 / 1.982 cards, none
+0.917 / 1.309, Evercoat Ursine 1.430 / 2.042, The Dragon-Kami Reborn 1.387 / 1.982 cards, none
 justified by the text.
 
 ### The simplify pass
@@ -201,10 +218,26 @@ pass (`standing-checks-b73a70b9.txt`: a/b PASS 40, c PASS).
 The tables as the code has them: DRAW 17 rows (ten blocked), MANA 11 (nine blocked), DEATH 23
 (nineteen blocked), USES 2 (one blocked).
 
-Left (the backlog's "What record fixes, part one left"): DRAW L64 and DEATH L64 (a ruling on an
-"if you do" after the controller's own free option; whether a card shuffled from the hand is a
+Left (the backlog's "What record fixes, part one left"): DRAW L64 and DEATH L64 (the owner's
+answer on an "if you do" after the controller's own free option; whether a card shuffled from the hand is a
 spare card; Winter's Chill's payment); DRAW L19b's four cards (the play's trigger event on the
 link; the plays the record does not link); a hideaway link reads its play's condition and
 option, not its cost (the play's use facts are another unit's); only a wait reaches a delayed
 trigger's body, not a condition of the creating clause (not measured); phase types
 Octomancer's "Gift an Octopus" as a gift of a card.
+
+### What the review left
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-record-fixes-1.md`: merge
+after text fixes, no code or number to change) recomputed the three movers by hand to the
+code's values (Compulsive Research (3 - 2 + 2 x 0.25) x 0.95 x 0.8568 = 1.2209 on Commander),
+read nineteen of the 35 delayed-body cards and all sixteen hideaway cards by their text, and
+failed a named test with each fix switched off. Its corrections are in the text above: six
+cards' link facts, not seven; the rows L64 hold a question for the owner, not a reading "no
+ruling" gives; Winter's Chill; what Horn of Plenty's condition value rests on; Watcher for
+Tomorrow's 1.309. Two questions go to the owner with both numbers: Hazoret's Favor and Junkyo
+Bell (0.629 and 0.604 of your creatures on Commander as a free choice read at its best, 0.440
+and 0.423 as the controller's own condition), and whether a card shuffled from the hand is a
+spare card (Lat-Nam's Legacy 1.648) or takes the condition value (1.153). Outside the slice:
+Compulsive Research reads two cards discarded where the free choice of a land would read
+one, as before it.
