@@ -444,6 +444,46 @@ def test_a_flashback_arm_stays_none_beside_a_foretold_one(board):
     )
 
 
+def test_a_mayhem_arm_is_never_met_on_the_counted_cast():
+    """Sandman's Quicksand ({1}{B}{B}, mayhem {3}{B}): "All creatures get
+    -2/-2 until end of turn. If this spell's mayhem cost was paid, creatures
+    your opponents control get -2/-2 until end of turn instead." Mayhem casts
+    the card from a graveyard (CR 702.187b: "you may cast it from your
+    graveyard by paying [cost] rather than paying its mana cost"), so its
+    cost paid (phase's ``CastVariantPaid`` ``Mayhem``) is a condition on the
+    cast's zone the cast from the hand never meets (``reads.cast_zone_holds``;
+    the owner's ruling of 2026-12-06, "Never, like flashback"): the arm's
+    link asks for another zone and its outcome never holds, the plain arm's
+    link is in no condition."""
+    card = test_card("Sandman's Quicksand")
+    links = counted_links(card, share="you")
+    mayhem = [link for link in links if link.cast_elsewhere]
+    assert mayhem
+    assert all(b.held is False for link in mayhem for b in link.branch)
+    assert any(not link.cast_elsewhere and not link.conditional for link in links)
+
+
+@pytest.mark.parametrize(
+    ("board", "theirs", "yours"),
+    [(COMMANDER, 2.3851, 0.8655), (BRAWL, 0.8940, 0.8717)],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_mayhem_sweep_reads_its_plain_arm_whole(board, theirs, yours):
+    """Sandman's Quicksand on the cast from the hand: the plain arm, "All
+    creatures get -2/-2 until end of turn", read whole on both sides, the
+    mayhem arm never (the owner's ruling of 2026-12-06). Their side: the same
+    sweep of every opponent's creature with toughness 2 or less as Delayed
+    Blast Fireball's 2-damage arm read whole (2.3851 on Commander, 0.8940 on
+    Brawl: ``test_a_foretold_arm_reads_the_value_as_a_kicker``'s ``plain``),
+    unchanged by the ruling, since both arms give it. Your side: your own
+    creatures under the same sweep, 0.8655 on Commander and 0.8717 on Brawl,
+    as before either/or outcomes' S8 (which read the plain arm at the rest
+    of the value, 0.30 of it: 0.260 and 0.262)."""
+    card = test_card("Sandman's Quicksand")
+    assert _theirs(card, board) == pytest.approx(theirs, rel=WITHIN)
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, rel=WITHIN)
+
+
 def test_a_cast_of_another_object_stays_a_condition():
     """The Sibsig Ceremony: "Whenever a creature you control enters, if you
     cast it, destroy that creature, then create a 2/2 black Zombie Druid
