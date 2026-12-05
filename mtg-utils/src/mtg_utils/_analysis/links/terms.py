@@ -4274,6 +4274,41 @@ def decided(s: Site, *, share: Share | None = None) -> bool:
     )
 
 
+#: The give-ups of the card's own optional keyword actions
+#: (:data:`KEYWORD_ACTION_EVENTS`) that are a cost of the instructions the
+#: action buys, no option of theirs (the owner's G44: "Exploit and exert are
+#: optional costs, priced by the ruling on costs"): exploit's creature, a
+#: plain creature of yours (CR 702.110a: "you may sacrifice a creature"), and
+#: exert's choice (CR 701.43a: "you choose to have it not untap during your
+#: next untap step"), which the number's own exert reading already prices
+#: (the owner's G74: "the slower attack rate is the cost, and \"When you do\"
+#: adds no condition").
+PRICED_KEYWORD_ACTIONS: frozenset[What] = frozenset({"plain_creature", "exert"})
+
+
+def keyword_action_paid(s: Site) -> tuple[Payment, ...]:
+    """What the card's own optional keyword action an instruction is bought
+    by gives up, priced as a cost (:data:`PRICED_KEYWORD_ACTIONS`): the
+    instruction (not the keyword's own record) holds the action's "you may"
+    (written ``keyword``) and gives up the keyword's payment (Vulturous Aven's
+    "When this creature exploits a creature, you draw two cards": the
+    creature exploited; Watchful Naga's "You may exert this creature as it
+    attacks. When you do, draw a card": the exert)."""
+    if s.record.role == "keyword" or not any(
+        x.written == "keyword" and your_option(x) for x in s.record.decides
+    ):
+        return ()
+    actions = {keyword for keyword, _what in KEYWORD_ACTION_EVENTS.values()}
+    return tuple(
+        p
+        for k in s.record.gives_up
+        if k.origin == "keyword"
+        and (p := s.terms.payments.get(k)) is not None
+        and p.leaf in actions
+        and p.what in PRICED_KEYWORD_ACTIONS
+    )
+
+
 def optional(s: Site, *, share: Share | None = None) -> bool:
     """Whether the controller may decline it (§4.3: ``decides.who=you,
     how=may``, not carried, no ``gives_up`` it pays for): a "you may" of
@@ -4281,13 +4316,23 @@ def optional(s: Site, *, share: Share | None = None) -> bool:
     record writes it (the instruction, its trigger, a named player, an "up
     to", a keyword, a replacement), not carried from an earlier instruction,
     and no creature, nor any other payment, given up for it priced as a cost
-    (:func:`priced_option`)."""
+    (:func:`priced_option`); a keyword action's "may", whose give-up is a
+    cost of the instructions it buys (:func:`keyword_action_paid`), is no
+    option of theirs, their own "may" one ("When Sidisi exploits a creature,
+    you may search your library")."""
     s = _at(s, share)
+    paid = keyword_action_paid(s)
+    own = (x for x in s.record.decides if not (paid and x.written == "keyword"))
     return (
-        any(map(your_option, s.record.decides))
-        and not creatures_given(s)
+        any(map(your_option, own))
+        and creatures_given(s) == _keyword_creatures(paid)
         and not _priced(s)
     )
+
+
+def _keyword_creatures(paid: tuple[Payment, ...]) -> int:
+    """The plain creatures a keyword action's payments give up (exploit's)."""
+    return sum(p.count or 1 for p in paid if p.what == "plain_creature")
 
 
 def may_decline(s: Site, *, share: Share | None = None) -> bool:
@@ -4323,10 +4368,11 @@ def your_option(d: Decider, *, share: Share | None = None) -> bool:
 def creatures_given(s: Site) -> int:
     """The plain creatures of the controller's given up for it as the ability
     resolves, priced as a cost (§4.3 ``sacrifices``, the resolving part: the
-    instruction itself, or the option an "if you do" / "when you do" on it
-    waits on, :func:`_priced_wait`), by each payment's count; an activation
-    cost's are the use facts' own (``deaths.unit_use_facts``)."""
-    n = 0
+    instruction itself, the option an "if you do" / "when you do" on it
+    waits on, :func:`_priced_wait`, or exploit's creature for an instruction
+    its exploit buys, :func:`keyword_action_paid`), by each payment's count;
+    an activation cost's are the use facts' own (``deaths.unit_use_facts``)."""
+    n = _keyword_creatures(keyword_action_paid(s))
     if _given_itself(s):
         p = s.terms.payments[s.key]
         n += p.count or 1

@@ -99,7 +99,6 @@ def test_the_rows_a_gap_blocks():
         "L2g",
         "L2h",
         "L2i",
-        "L10c",
         "L19b",
         "L25d",
         "L27b",
@@ -186,10 +185,6 @@ def test_an_empty_table_reads_the_record_alone():
         # (blocked: the number weighs that arm at the rest of the option's
         # value already)
         ("L43b", "Zur's Weirding", "Draw", "opponent_decides", False, True),
-        # "Exploit (When this creature enters, you may sacrifice a creature.) When
-        # this creature exploits a creature, you draw two cards and you lose 2
-        # life."
-        ("L10c", "Vulturous Aven", "Draw", "optional", False, True),
         # "Whenever this Vehicle deals combat damage to a player, you may cast the
         # exiled card without paying its mana cost.": the hideaway's linked
         # play, gated only by its trigger's event, which the link does not read
@@ -261,7 +256,6 @@ def test_the_rows_each_row_is_deleted_with():
     controller's share; L20b, which undid L25, went with it in the table
     step's C3.)"""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {}
-    assert legacy.deleted_with("L10c") == {"L10c"}
     assert legacy.deleted_with("L2a") == {"L2a"}
 
 

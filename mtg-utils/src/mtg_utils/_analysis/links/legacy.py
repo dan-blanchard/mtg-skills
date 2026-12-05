@@ -1362,7 +1362,9 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " of Memory) reads the one condition value under the count-once"
         " ceiling (the owner's G73, reaching G51's reading of a carried"
         " ability): the word 'a condition', in place of its free 'you may'",
-        7,
+        # 7 at the G73 slice's commit, which stated a count of cards it
+        # moves: Foot Chopper's and Saw's links read "a condition" already
+        6,
         _held_optional(_W8),
         words=_a_condition,
         blocked_by="RULED (the owner's G73, 2026-12-06: 'The ruling on an"
@@ -1613,25 +1615,6 @@ DRAW: tuple[Departure, ...] = (
         lambda d: _after_another(d) and _otherwise_after(d.site.record),
         reads=_after_no_decider,
         blocked_by=_OTHERWISE_READ_TWICE,
-    ),
-    Departure(
-        "L10c",
-        ("optional",),
-        "the 'you may' of the card's own optional keyword action (exploit, CR"
-        " 702.110a: 'you may sacrifice a creature'; exert, CR 701.43a: 'you"
-        " choose to have it not untap'), which the record puts on the"
-        " instructions its trigger buys, is no option of the link's",
-        8,
-        _bought_by_keyword_action,
-        reads=_dropping(_your_keyword_may),
-        blocked_by="the record holding exploit's 'you may sacrifice a creature'"
-        " (CR 702.110a) as a plain creature given up, a cost (the owner's G44:"
-        " 'Exploit and exert are optional costs, priced by the ruling on costs."
-        " (...) the card-draw row L10c is deleted as a cost with its supply,"
-        " never as a plain \"you may\"'), and exert's choice (CR 701.43a) as"
-        " a payment the number's exert reading prices (the owner's G74,"
-        ' 2026-12-06: \'the slower attack rate is the cost, and "When you do"'
-        " adds no condition')",
     ),
     Departure(
         "L19b",

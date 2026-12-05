@@ -344,3 +344,25 @@ def test_an_equipments_own_trigger_reads_the_condition_value(name, value):
     alone = [k for k in _links(name, rest) if k.verb == "Draw"]
     assert not any(legacy.A_CONDITION in k.unpriced for k in alone)
     assert value - 0.002 < _commander(name) < value + 0.002
+
+
+def test_a_keyword_actions_give_up_is_a_cost():
+    """S5 (the owner's G44 and G74) deleted DRAW L10c. "Exploit (When this
+    creature enters, you may sacrifice a creature.) When this creature
+    exploits a creature, you draw two cards and you lose 2 life." (Vulturous
+    Aven; CR 702.110a): the creature exploited is a plain creature given up,
+    a cost, so the draw is no option and carries it (``sacrifices``). "You may
+    exert this creature as it attacks. When you do, draw a card." (Watchful
+    Naga; CR 701.43a): the exert is priced by the number's exert reading, the
+    slower attack rate, and "When you do" adds no condition (G74), so the
+    draw is no option and no condition; its number stays main's (0.3633 on
+    Commander, the number's own output)."""
+    assert "L10c" not in {dep.flag for dep in legacy.DRAW}
+    (aven,) = [k for k in _links("Vulturous Aven", legacy.DRAW) if k.verb == "Draw"]
+    assert not aven.optional
+    assert aven.sacrifices == 1
+    (naga,) = [k for k in _links("Watchful Naga", legacy.DRAW) if k.verb == "Draw"]
+    assert not naga.optional
+    assert not naga.conditional
+    assert naga.sacrifices == 0
+    assert 0.3613 < _commander("Watchful Naga") < 0.3653
