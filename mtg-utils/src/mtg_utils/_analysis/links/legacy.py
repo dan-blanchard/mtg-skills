@@ -2004,14 +2004,20 @@ def _instead_alone(d: DeathRead) -> bool:
     return clause is not None and not _beside_the_instead(d, clause)
 
 
-def _instead_of_another_verb(d: DeathRead) -> bool:
-    """L8e: an "instead" whose base form is another instruction of the unit,
-    under another verb ("Dark Temper deals 2 damage to target creature. If
-    you control a black permanent, destroy the creature instead": the
-    ``Destroy`` under ``ConditionInstead`` beside the ``DealDamage``), which
-    the old reading's tag count took for an "instead" with no base form."""
+def _instead_of_its_mass_form(d: DeathRead) -> bool:
+    """L8f: an "instead" whose base form is another instruction of the unit
+    under the mass form of its own verb ("Creatures target player controls
+    get -1/-1 until end of turn. If this spell was kicked, they get -2/-2
+    until end of turn instead" — Marsh Casualties: the ``Pump`` under
+    ``AdditionalCostPaidInstead`` beside the ``PumpAll``), which the old
+    reading's tag count took for an "instead" with no base form (L8e's
+    shape, the rest of which went with either/or outcomes' S8)."""
     clause = _single_instead(d)
-    return clause is not None and _beside_the_instead(d, clause)
+    if clause is None or not _beside_the_instead(d, clause):
+        return False
+    assert d.unit is not None
+    mass = f"{tag_of(clause)}All"
+    return any(tag_of(c.node) == mass for c in d.unit.effects)
 
 
 def _holds_for_a_creature(d: DeathRead) -> bool:
@@ -2399,15 +2405,24 @@ DEATH: tuple[Departure, ...] = (
         " is dealt with flying or without",
     ),
     Departure(
-        "L8e",
+        "L8f",
         ("conditional", "own_condition"),
-        "an 'instead' whose base form is another instruction of the unit, under"
-        " another verb ('deals 2 damage to target creature. If you control a"
-        " black permanent, destroy the creature instead'), read as one with no"
-        " base form (the old tag count): no condition",
-        14,
-        _instead_of_another_verb,
+        "an 'instead' typed under the one-target form of the verb its base form"
+        " writes as a mass effect (a Pump beside a PumpAll: 'Creatures target"
+        " player controls get -1/-1 until end of turn. If this spell was"
+        " kicked, they get -2/-2 until end of turn instead.'), read as one with"
+        " no base form (the old tag count): no condition. The rest of L8e,"
+        " deleted with either/or outcomes' S8, which weighs an 'instead'",
+        2,
+        _instead_of_its_mass_form,
         sets={"conditional": False, "own_condition": False},
+        blocked_by="the record types the replacement on one object where the"
+        " event it replaces is a sweep, and the removal number holds such a"
+        " group unweighed (impact.unread_arms, fewer objects): with L8f deleted,"
+        " Marsh Casualties's 'they get -2/-2 until end of turn instead' would"
+        " read its -2/-2 on one creature at the condition value beside its"
+        " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, below either arm"
+        " the text gives",
     ),
     Departure(
         "L13",

@@ -35,16 +35,24 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
 from mtg_utils._analysis.links.bodies import BodyLink, card_body_links
 from mtg_utils._analysis.links.deaths import (
+    ARMS_READ_KINDS,
     ROUTES,
     CounterPlacement,
     DeathLink,
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    leave_arms_read,
     names_its_own_tokens,
     sacrificer_unread,
 )
-from mtg_utils._analysis.links.outcomes import Branch, arm_chance, combine
+from mtg_utils._analysis.links.outcomes import (
+    CONDITIONED,
+    Branch,
+    GroupKey,
+    arm_chance,
+    combine,
+)
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_can_name_creature,
@@ -4228,14 +4236,15 @@ def counted_links(
     links that put the creature into a graveyard (CR 700.4);
     with ``accepts``, only links it admits. Built for ``share``
     (``deaths.card_leave_links``)."""
-    return [
+    counted = [
         link
         for link in card_leave_links(card, share)
-        if link.creature
-        and (blinks or link.back != "blink")
-        and not link.tokens_only
-        and not (dies and link.to != "graveyard")
-        and (accepts is None or accepts(link))
+        if link.creature and (blinks or link.back != "blink") and not link.tokens_only
+    ]
+    return [
+        link
+        for link in arms_held(counted, leave_arms_read(card))
+        if not (dies and link.to != "graveyard") and (accepts is None or accepts(link))
     ]
 
 
@@ -4608,9 +4617,101 @@ def impact(
 #: ``outcomes.forced_arm``; G45: no other player's decision besides), a coin
 #: flip (S7: one half, CR 705.1, the owner's ruling G56; an "if you win" whose
 #: chance nobody knows, a clash's, keeps the one condition value, row DEATH
-#: L5). Every other kind keeps the best link of the ability until its own
-#: slice weighs it.
-WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise", "vote", "flip"})
+#: L5), an "instead" (S8: the arm its condition gives at that condition's
+#: value, read with its link's own condition, the other arm at the rest of
+#: it, R13; where every arm holds its link, :func:`unread_arms`). Every other
+#: kind keeps the best link of the ability until its own slice weighs it.
+WEIGHED: frozenset[str] = frozenset(
+    {"random", "die", "otherwise", "vote", "flip", "instead"}
+)
+
+
+#: The kinds :func:`unread_arms` reads: the conditioned outcomes whose arms the
+#: record is checked for (``deaths.ARMS_READ_KINDS``).
+ARMS_READ: frozenset[str] = ARMS_READ_KINDS & CONDITIONED
+
+
+def unread_arms(
+    links: Sequence[Any], arms: Mapping[GroupKey, Mapping[str, bool]]
+) -> frozenset[GroupKey]:
+    """The groups of an "instead" or "if you don't" among ``links`` (a card's
+    counted links of one family, on one share) that the number does not
+    weigh: the rule of either/or outcomes' fix round, a group is weighed only
+    where every outcome the text gives has a link in it, carried to these
+    kinds (``deaths.ARMS_READ_KINDS``). ``arms`` is the family's read of the
+    record (``deaths.leave_arms_read``, ``mana.mana_arms_read``): each arm the
+    record gives and whether it holds an instruction the family reads. Held:
+
+    * an arm that holds such an instruction and no counted link: a link the
+      builders do not make or do not count (Arrow Storm's 5 damage, which
+      phase types under a ``ChooseOneOf``; Twinstrike's "Destroy those
+      creatures instead", whose link names no creature), so the arm with its
+      link would read as nothing beside the other at the rest of the
+      condition's value. An arm holding only verbs the family never reads
+      ("phases out" — Divine Smite) is rightly worth nothing: weighed.
+    * the arm its condition gives taking fewer objects than the arm it
+      replaces (every link of it one creature where every link of the other
+      is a sweep, or fewer targets): the record does not carry the
+      replaced instruction's objects to the replacement (Marsh Casualties'
+      "they get -2/-2 instead", typed on one target beside the -1/-1 to
+      "creatures target player controls"; Shatterskull Smashing's "twice X
+      damage divided as you choose among" its two targets, read on one).
+    * (until the ceiling's reading of the upgrade, S8b) a repeating ability's
+      better version, held back by the conservative rule.
+
+    A held group keeps the reading before either/or outcomes' S8
+    (:func:`arms_held`): its outcome is not on its links, the ability's
+    best link taken, each arm at its own condition."""
+    found: dict[GroupKey, dict[str, list[Any]]] = {}
+    for link in links:
+        for one in link.branch:
+            if one.kind in ARMS_READ and one.group is not None:
+                found.setdefault(one.group, {}).setdefault(one.arm, []).append(link)
+    held: set[GroupKey] = set()
+    for group, linked in found.items():
+        given = arms.get(group, {})
+        taken, rest = linked.get("taken", []), linked.get("rest", [])
+        if (
+            any(reads and arm not in linked for arm, reads in given.items())
+            or _fewer_objects(taken, rest)
+            or any(link.repeatable and link.unpriced for link in taken)
+        ):
+            held.add(group)
+    return frozenset(held)
+
+
+def _fewer_objects(taken: Sequence[Any], rest: Sequence[Any]) -> bool:
+    """Whether every link of the arm an "instead" condition gives takes fewer
+    objects than every link of the arm it replaces: one creature against a
+    sweep (``reach``), or fewer targets (``targets``). A link with no reach
+    (a mana link) takes none of either."""
+    if not taken or not rest:
+        return False
+    if all(getattr(t, "reach", "") == "one" for t in taken) and all(
+        getattr(r, "reach", "") == "all" for r in rest
+    ):
+        return True
+    return max(getattr(t, "targets", 0) or 1 for t in taken) < min(
+        getattr(r, "targets", 0) or 1 for r in rest
+    )
+
+
+def arms_held[L: (DeathLink, ManaLink)](
+    links: list[L], arms: Mapping[GroupKey, Mapping[str, bool]]
+) -> list[L]:
+    """``links`` with the outcome of each group :func:`unread_arms` holds
+    taken off them: such a group is read as before either/or outcomes' S8,
+    its arms each at its own condition, the ability's best link taken."""
+    held = unread_arms(links, arms)
+    if not held:
+        return links
+    out: list[Any] = [
+        replace(link, branch=tuple(b for b in link.branch if b.group not in held))
+        if any(b.group in held for b in link.branch)
+        else link
+        for link in links
+    ]
+    return out
 
 
 def weighed_outcomes(

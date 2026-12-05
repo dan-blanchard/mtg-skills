@@ -50,12 +50,13 @@ from mtg_utils._analysis.links.deaths import (
     host_side,
     keyword_trigger_sick,
     leave_links,
+    outcome_arm_verbs,
     plain_creatures,
     unit_delivery,
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
-from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
+from mtg_utils._analysis.links.outcomes import Branch, GroupKey, decides, other_arm
 from mtg_utils._analysis.links.supplies import add_spends, cost_spends, fewer_uses
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -512,6 +513,28 @@ NO_MANA_EFFECTS: frozenset[str] = frozenset(
         "WinTheGame",
     }
 )
+
+#: The verbs the mana family reads (:data:`EFFECT_KINDS`,
+#: :data:`WORTH_MANA_EFFECTS`) or leaves unread (:data:`UNREAD_MANA_EFFECTS`):
+#: every verb but those that make no mana and put no land onto the
+#: battlefield (:data:`NO_MANA_EFFECTS`).
+MANA_READ_VERBS: frozenset[str] = (
+    frozenset(EFFECT_KINDS) | frozenset(UNREAD_MANA_EFFECTS) | WORTH_MANA_EFFECTS
+) - NO_MANA_EFFECTS
+
+
+def mana_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
+    """For each "instead" and "if you don't" of ``card`` (its group), each arm
+    the record gives (``deaths.outcome_arm_verbs``) and whether it holds an
+    instruction the mana family reads (:data:`MANA_READ_VERBS`), the mana
+    number's own read of ``impact.unread_arms``: Composer of Spring's
+    "instead you may put a creature or land card from your hand onto the
+    battlefield tapped" holds a move the family reads and no mana link."""
+    return {
+        group: {arm: bool(verbs & MANA_READ_VERBS) for arm, verbs in arms.items()}
+        for group, arms in outcome_arm_verbs(card).items()
+    }
+
 
 #: Keyword abilities whose own rule makes mana, which phase leaves to its
 #: engine (no ``Mana`` node carries them). keyword -> (defining subrule,

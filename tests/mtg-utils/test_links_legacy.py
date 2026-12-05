@@ -715,7 +715,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seventeen removal rows cannot be deleted without a wrong answer by the
+    """Eighteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -726,7 +726,8 @@ def test_the_removal_rows_a_gap_blocks():
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
-    forms;
+    forms; L8f: the "instead" typed on one object where the event it replaces
+    is a sweep;
     L16b; L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
@@ -747,6 +748,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L8",
         "L8b",
         "L8c",
+        "L8f",
         "L13",
         "L16b",
         "L16e",
@@ -873,10 +875,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # creature has flying, it deals twice that much damage to itself
         # instead."
         ("L8c", "Cut Propulsion", "DealDamage", "conditional", False, True),
-        # "Dark Temper deals 2 damage to target creature. If you control a black
-        # permanent, destroy the creature instead.": the "instead" beside its
-        # base form under another verb
-        ("L8e", "Dark Temper", "Destroy", "conditional", False, True),
+        # "Creatures target player controls get -1/-1 until end of turn. If this
+        # spell was kicked, those creatures get -2/-2 until end of turn
+        # instead.": the "instead" typed on one target beside its base form, a
+        # sweep under the mass form of its verb (blocked: the record carries the
+        # replaced sweep's creatures to no replacement)
+        ("L8f", "Marsh Casualties", "Pump", "conditional", False, True),
         # "Destroy target nonland permanent if it's a creature or if {G}{W} was
         # spent to cast this spell."
         ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),

@@ -39,7 +39,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.outcomes import Branch, other_arm
+from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
 # The count-once whitelist's cost reads and supplies live in ``links.supplies``
 # (shared with the terms record); the names this module and its readers use
@@ -6054,6 +6054,65 @@ _DEATH_LINKS = _per_share_reads("death_links", _death_links_at)
 def card_death_waits(card: dict) -> tuple[DeathWait, ...]:
     """:func:`death_waits` over every face's tree of ``card``."""
     return tuple(wait for tree in trees_for(dict(card)) for wait in death_waits(tree))
+
+
+#: The exclusive outcomes a condition picks between that the numbers weigh
+#: only where every arm the record gives holds a link of the number's family
+#: or nothing the family reads (``impact.unread_arms``): an "instead" and an
+#: "if you don't" (either/or outcomes' S8).
+ARMS_READ_KINDS: frozenset[str] = frozenset({"instead", "if_not"})
+
+#: The verbs the leave family reads (:data:`EFFECT_ROUTES`,
+#: :data:`LEAVE_ROUTES`) or leaves unread (:data:`UNREAD_DEATH_EFFECTS`,
+#: :data:`UNREAD_LEAVE_EFFECTS`): every verb but those that never make a
+#: permanent leave the battlefield (:data:`NO_LEAVE_EFFECTS`).
+LEAVE_READ_VERBS: frozenset[str] = (
+    frozenset(EFFECT_ROUTES)
+    | frozenset(LEAVE_ROUTES)
+    | frozenset(UNREAD_DEATH_EFFECTS)
+    | frozenset(UNREAD_LEAVE_EFFECTS)
+) - NO_LEAVE_EFFECTS
+
+
+@card_read("outcome_arm_verbs")
+def outcome_arm_verbs(card: dict) -> dict[GroupKey, dict[str, frozenset[str]]]:
+    """For each "instead" and "if you don't" (:data:`ARMS_READ_KINDS`) of
+    ``card``'s abilities, by its group (``outcomes.Branch.group``, the
+    record's key), each arm the record gives and the verbs (phase's effect
+    tags) of the instructions in it: what an arm holds whether or not a link
+    of any family was built from it (Arrow Storm's "instead Arrow Storm deals
+    5 damage to that permanent or player and the damage can't be prevented",
+    which phase types as a ``ChooseOneOf`` of a ``DealDamage`` and an
+    ``AddRestriction``, no leave link built from it). Read off the record's
+    outcomes (``legacy.branches``), the one conversion every family's
+    ``branch`` takes."""
+    out: dict[GroupKey, dict[str, set[str]]] = {}
+    for tree in trees_for(dict(card)):
+        for unit in tree.units:
+            for _cnode, node in instructions(unit.effects):
+                site = terms.site(tree, node)
+                if site is None:
+                    continue
+                for one in legacy.branches(site):
+                    if one.kind in ARMS_READ_KINDS and one.group is not None:
+                        arms = out.setdefault(one.group, {})
+                        arms.setdefault(one.arm, set()).add(tag_of(node) or "")
+    return {
+        group: {arm: frozenset(verbs) for arm, verbs in arms.items()}
+        for group, arms in out.items()
+    }
+
+
+def leave_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
+    """For each "instead" and "if you don't" of ``card`` (its group), each arm
+    the record gives and whether it holds an instruction the leave family
+    reads (:data:`LEAVE_READ_VERBS`): an arm that holds only verbs that never
+    make a permanent leave (Divine Smite's "phases out") is rightly worth
+    nothing to the removal number (``impact.unread_arms``)."""
+    return {
+        group: {arm: bool(verbs & LEAVE_READ_VERBS) for arm, verbs in arms.items()}
+        for group, arms in outcome_arm_verbs(card).items()
+    }
 
 
 def leave_links(

@@ -1,0 +1,247 @@
+"""Either/or outcomes S8: the removal and mana numbers weigh an "instead" and an
+"if you don't" (ADR-0070's amendment "either/or outcomes: "instead" and "if you
+don't", weighed").
+
+Machinery tests on fictional links, each failing when its kind's read is
+disabled (taken out of ``impact.WEIGHED`` / ``mana_impact.WEIGHED``) or its hold
+removed (``impact.unread_arms``), and real cards (ADR-0056) through the public
+entries on the real boards. Each real card's expected value is worked from its
+text: its links' readings before the weighing (each arm's own worth, the arm its
+condition gives already at the one condition value, 0.70), the other arm at the
+rest of it (0.30), added; the range around it is narrower than its move."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from mtg_utils._analysis.links import impact as removal
+from mtg_utils._analysis.links import labels
+from mtg_utils._analysis.links import mana_impact as mana
+from mtg_utils._analysis.links.deaths import DeathLink
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
+from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils.testkit import test_card
+
+_BOARDS = (LIMITED, BRAWL, COMMANDER)
+_CARD = {"name": "Imaginary Replacer", "type_line": "Instant", "cmc": 2}
+_GROUP = (_CARD["name"], "ability", 0, ("sub_ability",))
+
+
+def _arm(arm: str, kind: str = "instead", *, held: bool | None = None) -> Branch:
+    """The fictional ability's "[rest]. If [condition], [taken] instead."
+    (CR 614.1a: "Effects that use the word "instead" are replacement
+    effects"), one arm of it."""
+    return Branch(_GROUP, kind, arm, 2, None, own=True, held=held)
+
+
+def _death(*branch: Branch, verb: str, **facts: object) -> DeathLink:
+    """A fictional destroy of an opponent's creature by the fictional spell, in
+    the outcomes ``branch``; ``verb`` names it."""
+    link = DeathLink(
+        card=_CARD["name"],
+        route="destroy",
+        rule="",
+        certain=True,
+        whose="theirs",
+        reach="one",
+        role="effect",
+        delivery="spell",
+        repeatable=False,
+        verb=verb,
+        ability=f"{_CARD['name']}|spell",
+        branch=branch,
+    )
+    return replace(link, **facts) if facts else link
+
+
+def _removal(monkeypatch, worths: dict[DeathLink, float], arms=None) -> float:
+    """``impact.impact`` of the fictional card on the opponents' side on
+    Commander, its counted links ``worths``' keys (held as ``counted_links``
+    holds them, by ``arms``: the record's arms and whether each holds an
+    instruction the family reads), each read at its literal worth times the
+    number's own chance of a use (``impact._chance``)."""
+    by_verb = {link.verb: worth for link, worth in worths.items()}
+
+    def links(_card, **_kwargs):
+        return removal.arms_held(list(worths), arms or {})
+
+    def worth(_card, link, board, _side, **_kwargs):
+        return by_verb[link.verb] * removal._chance(link, board)
+
+    monkeypatch.setattr(removal, "counted_links", links)
+    monkeypatch.setattr(removal, "card_link_impact", worth)
+    assert removal._ever(_CARD, COMMANDER, "theirs") > 3.0
+    return removal.impact(_CARD, COMMANDER, "theirs")[0]
+
+
+def _within(got: float, want: float, tol: float) -> None:
+    assert want - tol <= got <= want + tol, (got, want)
+
+
+# ── S8a: an "instead" on a one-shot ────────────────────────────────────────────
+
+
+def test_an_instead_weighs_its_arms_at_the_condition_value(monkeypatch):
+    """ "Destroy target creature an opponent controls" read 0.5 a use, and "If
+    [a condition], [a better destroy] instead" read 1.0 a use, the latter under
+    its condition (its link's own, the one value 0.70): R13, the arm its
+    condition gives at the value, the other at the rest, added: 0.70 x 1.0 +
+    0.30 x 0.5 = 0.85; never the better arm alone (0.70), as before S8."""
+    worths = {
+        replace(_death(_arm("taken"), verb="taken"), conditional=True): 1.0,
+        _death(_arm("rest"), verb="rest"): 0.5,
+    }
+    assert _removal(monkeypatch, worths) == pytest.approx(0.85)
+    monkeypatch.setattr(removal, "WEIGHED", removal.WEIGHED - {"instead"})
+    assert _removal(monkeypatch, worths) == pytest.approx(0.70)
+
+
+def test_an_instead_with_an_arm_unlinked_is_held(monkeypatch):
+    """The arm the condition gives holds an instruction the leave family reads
+    but no counted link (Arrow Storm's 5 damage, typed under a
+    ``ChooseOneOf``): held, the ability's best link taken as before S8, 0.5,
+    not the other arm alone at the rest, 0.15. An arm that holds only verbs
+    the family never reads (Divine Smite's "phases out") is weighed: the arm
+    with its link at the value, 0.70 x 1.0, and nothing beside it."""
+    rest = _death(_arm("rest"), verb="rest")
+    reads = {_GROUP: {"taken": True, "rest": True}}
+    assert removal.unread_arms([rest], reads) == {_GROUP}
+    assert _removal(monkeypatch, {rest: 0.5}, reads) == pytest.approx(0.5)
+    taken = replace(_death(_arm("taken"), verb="taken"), conditional=True)
+    phased = {_GROUP: {"taken": True, "rest": False}}
+    assert removal.unread_arms([taken], phased) == frozenset()
+    assert _removal(monkeypatch, {taken: 1.0}, phased) == pytest.approx(0.70)
+    # with the hold taken out, the lone rest arm reads at the rest: 0.15
+    monkeypatch.setattr(removal, "unread_arms", lambda *_a: frozenset())
+    assert _removal(monkeypatch, {rest: 0.5}, reads) == pytest.approx(0.15)
+
+
+def test_an_instead_on_fewer_objects_is_held(monkeypatch):
+    """The arm the condition gives takes one creature where the arm it
+    replaces is a sweep (Marsh Casualties' "those creatures get -2/-2
+    instead", typed on one target): held, the better arm read alone, 1.0,
+    never 0.70 x 0.4 + 0.30 x 1.0 = 0.58 from a replacement the record did not
+    carry to the replaced instruction's creatures. Fewer targets likewise."""
+    sweep = _death(_arm("rest"), verb="sweep", reach="all")
+    one = replace(_death(_arm("taken"), verb="one"), conditional=True)
+    reads = {_GROUP: {"taken": True, "rest": True}}
+    assert removal.unread_arms([sweep, one], reads) == {_GROUP}
+    assert _removal(monkeypatch, {sweep: 1.0, one: 0.4}, reads) == pytest.approx(1.0)
+    two = _death(_arm("rest"), verb="two", targets=2)
+    assert removal.unread_arms([two, one], reads) == {_GROUP}
+
+
+def test_a_mana_instead_weighs_its_arms(monkeypatch):
+    """ "Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead": a taken arm
+    read 2.1 at its condition (0.70 x 3) beside the rest's 1.0: 2.1 + 0.30 x
+    1.0 = 2.4, the owner's own example (ONE-VALUE: "weighing would give 2.4
+    (0.70 x 3 + 0.30 x 1)")."""
+    taken = replace(_death(_arm("taken"), verb="taken"), conditional=True)
+    rest = _death(_arm("rest"), verb="rest")
+
+    def links(_card, **_kwargs):
+        return [taken, rest]
+
+    def worth(link, _card, board, **_kwargs):
+        chance = board.conditional if link.conditional else 1.0
+        chance *= removal.outcomes_chance(link, board, mana.WEIGHED)
+        return {"taken": 3.0, "rest": 1.0}[link.verb] * chance
+
+    monkeypatch.setattr(mana, "counted_links", links)
+    monkeypatch.setattr(mana, "link_mana", worth)
+    monkeypatch.setattr(mana, "land_losses", lambda *_a, **_k: 0.0)
+    assert mana.mana_impact(_CARD, COMMANDER)[0] == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "want", "tol"),
+    [
+        # "Dark Temper deals 2 damage to target creature. If you control a black
+        # permanent, destroy the creature instead." The destroy, 0.790 a game
+        # read whole before (row DEATH L8e read it with no condition), at the
+        # value, 0.553, and the 2 damage, 0.639, at the rest, 0.192: 0.745.
+        ("Dark Temper", "theirs", 0.745, 0.01),
+        # "Galvanic Blast deals 2 damage to any target. Metalcraft — Galvanic
+        # Blast deals 4 damage instead if you control three or more artifacts."
+        # The 4 damage at its condition, 0.533, and the 2 damage, 0.642, at the
+        # rest, 0.193: 0.726 (main took the 2 damage alone, 0.642).
+        ("Galvanic Blast", "theirs", 0.726, 0.005),
+        # "All creatures get -2/-2 until end of turn. Infusion — If you gained
+        # life this turn, destroy all creatures instead." The destroy, 5.817
+        # read whole before (L8e), at the value, 4.072, and the -2/-2, 2.385, at
+        # the rest, 0.716: 4.788.
+        ("Withering Curse", "theirs", 4.788, 0.05),
+        # "deals 2 damage to each creature and each player. If you cast this
+        # spell during your main phase, ... deals 3 damage ... instead." The 3
+        # damage at its condition (the cast's moment, its caster's choice: a
+        # condition), 2.686, and the 2 damage, 2.537, at the rest, 0.761: 3.447.
+        ("Sulfurous Blast", "theirs", 3.447, 0.05),
+        # "Target creature or planeswalker an opponent controls phases out. If
+        # that permanent is black, exile it instead." Phasing out is no leave
+        # (the arm rightly worth nothing): the exile, 0.791 read whole before
+        # (L8e), at the value: 0.554.
+        ("Divine Smite", "theirs", 0.554, 0.01),
+        # "Kicker {W}{W}. When this creature enters, destroy all other creatures
+        # you control. If it was kicked, destroy all other creatures instead."
+        # Your side: every other creature at the kicker's value, 1.579, and
+        # yours alone, 2.411, at the rest, 0.723: 2.303 (main 2.411).
+        ("Desolation Giant", "yours", 2.303, 0.02),
+    ],
+)
+def test_an_instead_in_the_removal_number(name, side, want, tol):
+    _within(impact(test_card(name), COMMANDER, side)[0], want, tol)
+
+
+@pytest.mark.parametrize(
+    ("name", "want"),
+    [
+        # "Arrow Storm deals 4 damage to any target. Raid — If you attacked
+        # this turn, instead Arrow Storm deals 5 damage to that permanent or
+        # player and the damage can't be prevented." phase types the 5 damage
+        # under a ChooseOneOf, no link built: held, main's 0.723 (weighed, the
+        # 4 damage alone at the rest would read 0.217 and leave the row).
+        ("Arrow Storm", 0.723),
+        # "Twinstrike deals 2 damage to each of two target creatures. Hellbent
+        # — Destroy those creatures instead if you have no cards in hand." The
+        # destroy's link names no creature: held, 1.007 (weighed 0.302).
+        ("Twinstrike", 1.007),
+        # "Creatures target player controls get -1/-1 until end of turn. If
+        # this spell was kicked, those creatures get -2/-2 until end of turn
+        # instead." The -2/-2 typed on one target beside the sweep: held (and
+        # row DEATH L8f keeps its reading), 0.645 (weighed 0.460).
+        ("Marsh Casualties", 0.645),
+        # "deals X damage divided as you choose among up to two target
+        # creatures and/or planeswalkers. If X is 6 or more, ... deals twice X
+        # damage divided as you choose among them instead." The twice X read on
+        # one target: held, 1.483 (weighed 0.999).
+        ("Shatterskull Smashing", 1.483),
+    ],
+)
+def test_an_instead_held_keeps_mains_reading(name, want):
+    _within(impact(test_card(name), COMMANDER, "theirs")[0], want, 0.005)
+
+
+def test_an_instead_in_the_mana_number():
+    """Cabal Ritual ("Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead if
+    there are seven or more cards in your graveyard", cost {1}{B}): net 3 at
+    the value, 1.821, and net 1 at the rest, 1.821 / 2.1 x 0.30 = 0.260: 2.081
+    on Commander. Composer of Spring ("instead you may put a creature or land
+    card from your hand onto the battlefield tapped": no mana link for it),
+    held: 0.924 (weighed, 0.277)."""
+    _within(mana_made(test_card("Cabal Ritual"), COMMANDER), 2.081, 0.01)
+    _within(mana_made(test_card("Composer of Spring"), COMMANDER), 0.924, 0.005)
+
+
+def test_an_instead_crosses_the_rows():
+    """Gangrenous Zombies ("{T}, Sacrifice this creature: ... deals 1 damage to
+    each creature and each player. If you control a snow Swamp, ... deals 2
+    damage ... instead") enters Brawl's wipe row: one use, the 2 damage at its
+    value and the 1 damage at the rest, reaches the line of 0.75 that the 2
+    damage alone did not. The held cards keep their rows: Arrow Storm and
+    Twinstrike stay in Commander's removal row."""
+    assert labels.sweeps_for_a_row(test_card("Gangrenous Zombies"), BRAWL)
+    for name in ("Arrow Storm", "Twinstrike"):
+        assert labels.removes_for_a_row(test_card(name), COMMANDER), name

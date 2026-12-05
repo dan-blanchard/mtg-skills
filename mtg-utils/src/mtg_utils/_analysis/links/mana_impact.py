@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
+    arms_held,
     cast_by,
     from_turn,
     leave_turns,
@@ -82,6 +83,7 @@ from mtg_utils._analysis.links.mana import (
     card_land_costs,
     card_mana_links,
     counts_as_yours,
+    mana_arms_read,
 )
 
 if TYPE_CHECKING:
@@ -120,7 +122,8 @@ TRIBE_SHARE = 0.5
 #: (``impact.WEIGHED``): each arm at its chance (:func:`link_mana`), the arms
 #: of one group added (``impact.outcomes_weighed``), never the best of them.
 #: A die's results table (either/or outcomes' S4), an "otherwise" (S5), a
-#: vote (S6), a coin flip (S7: one half). Not
+#: vote (S6), a coin flip (S7: one half), an "instead" (S8, where every arm
+#: holds its link: ``impact.unread_arms``). Not
 #: a mode chosen at random: the one such mana link (Typhoid Mary, Fractured)
 #: has a "you choose one instead" phase drops, which the weighing would read
 #: as never met.
@@ -134,12 +137,15 @@ def counted_links(
     (``labels.makes_mana``) and its controller's own (``mana.YOURS``); with
     ``accepts``, only links it admits (a row's conditions: ``net``,
     ``lasts``, ``land_source``)."""
-    return [
+    counted = [
         link
         for link in card_mana_links(card)
-        if makes_mana(link)
-        and counts_as_yours(link)
-        and (accepts is None or accepts(link))
+        if makes_mana(link) and counts_as_yours(link)
+    ]
+    return [
+        link
+        for link in arms_held(counted, mana_arms_read(card))
+        if accepts is None or accepts(link)
     ]
 
 

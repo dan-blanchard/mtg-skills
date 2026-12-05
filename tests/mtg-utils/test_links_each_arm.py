@@ -80,14 +80,15 @@ def test_a_condition_on_the_found_card_is_not_taken():
     [
         # one basic land untapped on the cast reads 4.707 on Commander (the
         # number before S2); kicked, two lands, at the condition value:
-        # 0.70 x 2 x 4.707 = 6.590, better than 4.707
-        ("Grow from the Ashes", 6.590),
+        # 0.70 x 2 x 4.707 = 6.590; since either/or outcomes' S8 the arms are
+        # weighed (R13), the one land at the rest: + 0.30 x 4.707 = 8.002
+        ("Grow from the Ashes", 8.002),
         # the same two arms ("Kicker—Sacrifice a creature ... instead search
-        # your library for up to two basic land cards"): 0.70 x 2 x 4.707
-        ("Primal Growth", 6.590),
+        # your library for up to two basic land cards"): 6.590 + 1.412
+        ("Primal Growth", 8.002),
         # one basic land tapped reads 3.851; threshold, up to three tapped:
-        # 0.70 x 3 x 3.851 = 8.087
-        ("Far Wanderings", 8.087),
+        # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242
+        ("Far Wanderings", 9.242),
         # one land tapped on its enters, 5.373 when it always arrived; it
         # arrives only if you control a Dragon: 0.70 x 5.373 = 3.761
         ("Embermouth Sentinel", 3.761),
@@ -114,30 +115,35 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # "Target creature gets -1/-1 until end of turn. Morbid — That
         # creature gets -13/-13 until end of turn instead if a creature died
         # this turn": the -1/-1 reads 0.496 a cast, the -13/-13 alone 0.782,
-        # at the condition 0.70 x 0.782 = 0.547
-        ("Tragic Slip", "commander", "theirs", 0.547),
+        # at the condition 0.70 x 0.782 = 0.547; since either/or outcomes' S8
+        # the arms are weighed (R13), the -1/-1 at the rest: + 0.30 x 0.496 =
+        # 0.696
+        ("Tragic Slip", "commander", "theirs", 0.696),
         # "deals 1 damage to target creature. If that creature is white or
         # blue, ... deals 4 damage to it instead": 1 damage 0.503, 4 damage
-        # alone 0.768, 0.70 x 0.768 = 0.537
-        ("Lightning Dart", "commander", "theirs", 0.537),
+        # alone 0.768, 0.70 x 0.768 = 0.537, + 0.30 x 0.503 = 0.688
+        ("Lightning Dart", "commander", "theirs", 0.688),
         # "-4/-1 ... If that creature is white, it gets -4/-4 ... instead":
-        # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530
-        ("Ray of Enfeeblement", "commander", "theirs", 0.530),
+        # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530, + 0.30 x
+        # 0.496 = 0.679
+        ("Ray of Enfeeblement", "commander", "theirs", 0.679),
         # "target creature an opponent controls gets -1/-1 ... If a creature
         # died this turn, that creature gets -13/-13 ... instead": 0.498,
-        # 0.786 alone, 0.70 x 0.786 = 0.550
-        ("Tragic Banshee", "commander", "theirs", 0.550),
+        # 0.786 alone, 0.70 x 0.786 = 0.550, + 0.30 x 0.498 = 0.700
+        ("Tragic Banshee", "commander", "theirs", 0.700),
         # its dies trigger: -1/-1 0.344 on limited, -4/-4 alone 0.734 ("if you
-        # control a creature named Bogbrew Witch"), 0.70 x 0.734 = 0.514
-        ("Festering Newt", "limited", "theirs", 0.514),
+        # control a creature named Bogbrew Witch"), 0.70 x 0.734 = 0.514, +
+        # 0.30 x 0.344 = 0.617
+        ("Festering Newt", "limited", "theirs", 0.617),
         # on your own creatures: -2/-2 0.594, -13/-13 at night alone 0.862,
-        # 0.70 x 0.862 = 0.604
-        ("Olivia's Midnight Ambush", "commander", "yours", 0.604),
-        # -2/-2 0.588, -10/-10 alone (void) 0.850, 0.70 x 0.850 = 0.595
-        ("Tragic Trajectory", "commander", "yours", 0.595),
+        # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782
+        ("Olivia's Midnight Ambush", "commander", "yours", 0.782),
+        # -2/-2 0.588, -10/-10 alone (void) 0.850, 0.70 x 0.850 = 0.595, +
+        # 0.30 x 0.588 = 0.772
+        ("Tragic Trajectory", "commander", "yours", 0.772),
     ],
 )
-def test_an_upgrade_instead_reads_its_better_link(name, board, side, expected):
+def test_an_upgrade_instead_weighs_its_arms(name, board, side, expected):
     got = impact(test_card(name), _BOARDS[board], side)[0]
     assert got == pytest.approx(expected, abs=0.002)
 

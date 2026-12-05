@@ -368,9 +368,10 @@ def test_links_in_no_random_mode_read_as_before(monkeypatch):
     """Beside the random modes of the first test (0.6 together), a second
     ability whose destroys sit in an "instead" (worth 0.5 for the arm its
     condition gives, 0.2 the rest) and a plain destroy (0.4): that ability
-    keeps its best link, 0.5, as the number read it before random modes were
-    added (an "instead" is a later slice's), and is added to the first: 0.6 +
-    0.5 = 1.1. The second ability alone reads 0.5, its best link, exactly."""
+    reads its own outcomes as their own kind does, never a random mode's
+    share (since either/or outcomes' S8 an "instead" is weighed: 0.5 + 0.30 x
+    0.2 = 0.56, the plain destroy resolving with either arm, the better), and
+    is added to the first: 0.6 + 0.56 = 1.16."""
     group = (_YETI["name"], "activated", 1, ("effect",))
     other = {
         _death(
@@ -381,12 +382,12 @@ def test_links_in_no_random_mode_read_as_before(monkeypatch):
         ): 0.2,
         _death("attack", verb="apart"): 0.4,
     }
-    assert _removal(monkeypatch, other) == 0.5
+    assert _removal(monkeypatch, other) == pytest.approx(0.56)
     modes = {
         _death("enters", _random(0, arm, 3), verb=f"mode {arm}"): worth
         for arm, worth in enumerate((0.3, 0.6, 0.9))
     }
-    assert _removal(monkeypatch, {**modes, **other}) == pytest.approx(1.1)
+    assert _removal(monkeypatch, {**modes, **other}) == pytest.approx(1.16)
 
 
 def test_two_random_groups_on_one_ability_do_not_mix(monkeypatch):

@@ -406,8 +406,11 @@ def test_a_foretold_arm_reads_the_value_as_a_kicker(board, plain, foretold_at_on
     arms are (the owner's ruling of 2026-12-02, "Like kicker: 0.70"). The
     two arms are one ability's links, the better counted: the 5-damage arm
     0.70 x 1.7242 = 1.2069 on limited (it read 0.9501, the arm 0 as a
-    graveyard cast's), 0.70 x 5.2356 = 3.6649 on Commander; on Brawl the
-    plain arm, 0.8940, is the better and does not move."""
+    graveyard cast's), 0.70 x 5.2356 = 3.6649 on Commander. Since either/or
+    outcomes' S8 the two arms of the "instead" are weighed, never the better
+    taken (R13): the 2-damage arm at the rest of the value, 0.30, beside the
+    foretold arm at 0.70, added: 0.70 x 1.7242 + 0.30 x 0.9501 = 1.4920 on
+    limited, 0.70 x 5.2356 + 0.30 x 2.3851 = 4.3804 on Commander."""
     card = test_card("Delayed Blast Fireball")
     two, five = sorted(counted_links(card), key=lambda link: link.amount or 0)
     assert (two.amount, five.amount) == (2, 5)
@@ -416,13 +419,14 @@ def test_a_foretold_arm_reads_the_value_as_a_kicker(board, plain, foretold_at_on
     assert five.own_condition
     assert not five.cast_elsewhere
     one = _at_one(board)
-    assert impact(card, one, "theirs", accepts=lambda link: link.amount == 2)[
+    # the plain arm on the real board, at the rest of the value
+    assert impact(card, board, "theirs", accepts=lambda link: link.amount == 2)[
         0
-    ] == pytest.approx(plain, rel=WITHIN)
+    ] == pytest.approx((1 - COND) * plain, rel=WITHIN)
     assert impact(card, one, "theirs", accepts=lambda link: link.amount == 5)[
         0
     ] == pytest.approx(foretold_at_one, rel=WITHIN)
-    hand = max(plain, COND * foretold_at_one)
+    hand = COND * foretold_at_one + (1 - COND) * plain
     assert _theirs(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
