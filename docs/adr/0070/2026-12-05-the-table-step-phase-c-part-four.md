@@ -87,3 +87,67 @@ the nine L43 cards, Tell Me What You See in both; Divert Disaster's Lander; Brea
 sweep). No row crossing, no lane. DRAW L2's count falls from 210 to 207 (Shakedown Heavy, Bane
 and Palantír of Orthanc no longer read as optional: a separate commit). The plan's Zur's
 Weirding mover stays (above).
+
+### C5: "Do X. When you do, Y" with X mandatory is no condition (the record's view; deleted: MANA L4, DEATH L4)
+
+**The ruling.** ""Do X. When you do, Y" with X mandatory is no condition. Brokers Hideout
+("When this land enters, sacrifice it. When you do, search your library for a basic Forest,
+Plains, or Island card ..."), Back for More ("Return target creature card from your graveyard
+to the battlefield. When you do, it fights up to one target creature you don't control"),
+Primal Witchstalker, Kraven's Last Hunt. CR 603.12: reflexive triggers "trigger based on whether
+the trigger event or events occurred earlier during the resolution"; X is no choice and is read
+as occurring. Today's reading stands: a view says a wait on a mandatory instruction is no
+condition, and the L4 rows of the mana and removal tables go with no number moving." (the
+amendment "rulings for the table step", 2026-12-04).
+
+**The view, in two sentences.** `terms.after_is_condition` now reads no condition where the
+record's "when you do" waits on a mandatory instruction (`terms.reflexive_on_mandatory`: the
+relation `when_did` and the wait `mandatory`, which the record gives only to an instruction
+that is no option and under no condition of its own), the reading the two L4 rows gave their
+links. An "if you do" after a mandatory instruction (the relation `did`: the owner's ruling
+that such an X is a cost priced by its supply, CR 118.12) and a "when you do" after an option,
+a payment or an action of the controller's (DEATH L4x, the slice on costs) are untouched; the
+record tells them apart by its relation and its wait, so no row is split.
+
+**Every card of the shape** (`table-c4/scan-when-main.json` from `scripts/scan_when.py`: every
+record on the bulk with a "when you do" after a mandatory instruction, 137 records on 102
+cards): the waited-on instruction is the controller's own on every one (its player slot the
+controller, the card itself, a target or a filter the controller acts on: a sacrifice, a mill,
+a reveal, an exile, a counter put on the card, a token made, a tap of the controller's
+permanents), none another player's instruction or choice. Two rows went with the view: MANA L4
+(6 Commander-legal cards, 7 on the bulk: Brokers Hideout and its four cycle-mates, Primal
+Witchstalker, Oyaminartok, Polar Werebear) and DEATH L4 (23 cards); with the view in place each
+turned no fact on any of its cards (`table-c4/rowturns-c5-*.txt`, every link built with and
+without the row on the three shares).
+
+**What moved** (`table-c4/verdict-C5-vs-C3.txt`), limited / Brawl / Commander, before to after,
+each up by 1 / 0.70 (its "when you do" read 0.70, now none), the five the plan named:
+
+- removal, Calibrated Blast ("Reveal cards from the top of your library until you reveal a
+  nonland card. Put the revealed cards on the bottom of your library in a random order. When you
+  reveal a nonland card this way, Calibrated Blast deals damage equal to that card's mana value
+  to any target."): theirs 0.5073 / 0.5103 / 0.5528 to 0.7247 / 0.7291 / 0.7897, yours 0.5544 /
+  0.5577 / 0.6041 to 0.7920 / 0.7968 / 0.8631. Already in every removal row; no wipe row.
+- card draw: Rewrite History ("When the fourth plan counter is put on this enchantment,
+  sacrifice it. When you do, return up to two target instant and/or sorcery cards from your
+  graveyard to your hand.") 1.0715 / 1.1108 / 1.1559 to 1.5307 / 1.5868 / 1.6513; U.S.S.
+  Farragut, Bold Explorer ("At the beginning of the next end step, put it on the bottom of your
+  library. When you do, draw a card.") 0.3659 / 0.4596 / 0.5224 to 0.5228 / 0.6566 / 0.7462; The
+  Last Ronin ("II — Mill four cards. When you do, return target creature card from your
+  graveyard to your hand.") 0.2894 / 0.3798 / 0.4578 to 0.4134 / 0.5426 / 0.6540; Glissa's
+  Retriever ("Corrupted — When this creature dies, exile it. When you do, return up to X target
+  cards from your graveyard to your hand, where X is the number of opponents who have three or
+  more poison counters.") 0.1754 / 0.1933 / 0.3105 to 0.2506 / 0.2761 / 0.4436.
+
+The hand values are each card's number before, an intermediate (its uses, timing and amount
+the number's own, unchanged by the slice), divided by 0.70: the slice changes the condition
+alone. Link facts moved on eleven cards: the five, and the planeswalker- or battle-damage leave
+links of six L4 cards the row did not reach (it read only an instruction's own link): Caldera
+Breaker, Minsc & Boo, Timeless Heroes, The Royal Scions, Windmill Slam, Yotia Declares War and
+Vhal, Scholar of Elements, `conditional` off and the count-once word "a condition" gone, no
+number (a link that damages a player, planeswalker or battle removes no creature). No row
+crossing, no lane. DEATH L48 turns one card more (49 to 50 on the bulk, a separate commit):
+Craig Boone, Novac Guard's "Whenever you attack with two or more creatures, put two quest
+counters on Craig Boone. When you do, ..." reads no condition from its "when you do" now, so
+the trigger's event qualifier, which L48 reads as an intervening "if" (the owner's ruling on an
+event's qualifier keeps the condition value), is its one condition; its number is unchanged.

@@ -1010,7 +1010,12 @@ phase-rs issue.
   second reading, so deleting the row would read it twice (0.2377 to 0.1664 cards on
   Commander). Divert Disaster's record reads its "If they do" as waiting on the counter (a
   mandatory instruction) where the text asks about the payment; the condition it gives is the
-  same.
+  same. C5 gave the record's view the reading of a "when you do" after a mandatory instruction
+  (no condition; `terms.reflexive_on_mandatory`) and deleted MANA L4 and DEATH L4 (five numbers
+  up by 1 / 0.70: Calibrated Blast's removal, Rewrite History, U.S.S. Farragut, Bold Explorer,
+  The Last Ronin, Glissa's Retriever). Left: the record reads Yotia Declares War's "II — Tap any
+  number of untapped artifacts you control. When you do" as a mandatory instruction, where "any
+  number" lets its controller tap none; main's L4 read it the same way, so nothing moved.
 - **The table step's phase C, part three** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part three"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c3/`). P1 moved the
   five held cards a ruling reaches (Freewind Equenaut, Doom Weaver, Tandem Lookout, Ascendant
