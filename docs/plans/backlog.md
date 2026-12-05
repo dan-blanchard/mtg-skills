@@ -919,7 +919,21 @@ phase-rs issue.
   Doubt counts a creature of yours returned at every end step, the card itself always one
   ("a nonland permanent you own", no "other"), so on the turns it is your only creature (0.738
   of its 2.578 uses on Commander) the use returns it and repeats only if it is cast again,
-  which the number does not price. C9 deleted DEATH L15 (the legend rule's link reads the copy's
+  which the number does not price (without a recast the text supports 1.59 to 1.84, the
+  verifier's range); its "If you do, draw a card" stays counted once (0.587 cards on Commander)
+  while the return repeats, the draw waiting on an optional cost that is no plain creature of
+  yours (a condition by the ruling of 2026-12-02 on a cost paid as a trigger resolves) though
+  the card itself is always there to return (no condition by the ruling on a mandatory "Do X.
+  If you do, Y"; about 2.449 at the return's rate): the owner's to say when the card-draw row
+  is built. Palace Siege's Khans ("At the beginning of your upkeep, return target creature card
+  from your graveyard to your hand.") counts a card at every upkeep and reads no graveyard
+  supply, where a trigger with no legal target is removed from the stack (CR 603.3d): 1.09 /
+  1.81 / 2.27 cards on limited, Brawl and Commander against a stated estimate of 0.70 / 0.86 /
+  1.73 that counts only your own nontoken creatures dying
+  (`~/mtg/tuner-work/cause-graph/impact/review-table-c1-fix1/palace_supply.py`); a supply read
+  for a repeating return from the graveyard, in the card-draw number. DEATH L32d tells an
+  "instead" from an "additional" static reduction by size alone (phase types both the same
+  way); none on today's bulk is caught wrongly. C9 deleted DEATH L15 (the legend rule's link reads the copy's
   terms: ten cards down on your side, Aurora Shifter 0.225 to 0.158 on Commander); two of them,
   Dutiful Replicator's "you may pay {1}. When you do" and Felhide Spiritbinder's "you may pay
   {1}{R}. If you do", read a mana payment on resolution as a condition, as every link of theirs

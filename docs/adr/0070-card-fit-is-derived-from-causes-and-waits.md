@@ -186,6 +186,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-04: [the table step, phase A](0070/046-2026-12-04-the-table-step-phase-a.md)
 - 2026-12-04: [two rulings for either/or outcomes](0070/2026-12-04-two-rulings-for-either-or-outcomes.md)
 - 2026-12-04: [the table step, B1: a decider who may be the controller](0070/2026-12-04-the-table-step-b1-a-decider-who-may-be-the-controller.md)
+- 2026-12-04: [the table step, phase C, part one](0070/2026-12-04-the-table-step-phase-c-part-one.md)
 
 ## Consequences
 

@@ -413,7 +413,7 @@ whose-turn duration, which no ruling settles (DEATH L32c, one card, left as buil
 for Project Purity's one card a use where three opponents give three, added to the
 per-opponent gap already on the backlog.
 
-**The round's proof against main** (`verdict-ecdc35d0-vs-main.txt`, the full dump of the
+**The round's proof against main** (`verdict-1b37ed39-vs-main.txt`, the full dump of the
 round's source, need pages included, against main's `a97cb0dc`): the part's movers less
 Precipitous Drop (23 cards), with Outpost Siege, Palace Siege, Mirrodin Besieged, Monastery
 Siege and Phenomenon Investigators at their fix 2 values; the removal row on Outpost Siege
@@ -426,3 +426,23 @@ entering at 19 on "the commander leaving the battlefield" (21 pages, from 891) o
 Deep-Dwelling and Silverquill, the Disputant beside it: its Doubt can return the commander, a
 nonland permanent you own, at each end step, which is what those pages ask. On the Historic
 Brawl board 168 pages change in order and 171 in values, none in its top 10 or top 25.
+
+**What the verification left** (`~/mtg/tuner-work/cause-graph/drafts/verify-table-c1-fix1.md`:
+merge after text fixes; the five movers' and Precipitous Drop's values re-derived by hand from
+the boards' inputs, equal to the public entries on the three boards). Two readings the round
+did not make and did not mend, both in the card-draw number, which nothing reads yet, and both
+on the backlog. Palace Siege's Khans ("At the beginning of your upkeep, return target creature
+card from your graveyard to your hand.") counts a card at every upkeep and reads no graveyard
+supply, where a trigger with no legal target "is simply removed from the stack" (CR 603.3d); the
+verifier's stated estimate, counting only your own nontoken creatures that died, is 0.70 / 0.86
+/ 1.73 cards against the number's 1.09 / 1.81 / 2.27 (limited, Brawl, Commander). Phenomenon
+Investigators's Doubt ("you may return a nonland permanent you own to your hand. If you do, draw
+a card.") now returns at every end step (2.578 on Commander) while its draw stays counted once
+(0.587): the draw waits on an optional cost that is no plain creature of yours, which the ruling
+of 2026-12-02 on a cost paid as a trigger resolves keeps a condition; the card itself is always
+there to return, so the ruling on a mandatory "Do X. If you do, Y" (a cost always payable is no
+condition) would read about 2.449. Which of the two reaches an optional cost that can always be
+paid is the owner's to say when the card-draw row is built. The row DEATH L32d tells an
+"instead" from an "additional" reduction by size alone, phase typing both the same way; no card
+of today's bulk is caught wrongly (Patriarch's Desire's "an additional +2/-2" takes no more than
+its plain +2/-2 and stays outside).
