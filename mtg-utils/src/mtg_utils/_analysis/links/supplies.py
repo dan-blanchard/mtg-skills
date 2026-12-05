@@ -255,12 +255,10 @@ def cost_spends(
 ) -> tuple[tuple[str, int], ...]:
     """The supplies an activation cost spends each use (``DeathLink.spends``;
     ``any_land_type``: :func:`cost_spend`)."""
-    out: dict[str, int] = {}
-    for leaf in iter_cost_leaves(cost):
-        spend = cost_spend(leaf, any_land_type=any_land_type)
-        if spend is not None:
-            out[spend[0]] = out.get(spend[0], 0) + spend[1]
-    return tuple(sorted(out.items()))
+    spent = (
+        cost_spend(leaf, any_land_type=any_land_type) for leaf in iter_cost_leaves(cost)
+    )
+    return add_spends(*((spend,) for spend in spent if spend is not None))
 
 
 def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:

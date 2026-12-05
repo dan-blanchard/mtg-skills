@@ -1285,13 +1285,6 @@ def _record_facts(
     )
 
 
-def _ends_its_card(tree: ConceptTree, node: object) -> bool:
-    """Whether the instruction ``node`` happens only as its controller gives
-    up the card itself (``terms.ends_its_card``)."""
-    found = terms.site(tree, node)
-    return found is not None and terms.ends_its_card(found)
-
-
 def _base(
     read: _Read, step: _Step, route: str, verb: str, rule: str, whose: str
 ) -> dict[str, Any]:
@@ -1310,7 +1303,7 @@ def _base(
         # as a use whose cost sacrifices the card
         "repeatable": way.repeatable
         and not step.delayed
-        and not _ends_its_card(read.tree, step.node),
+        and not terms.ends_its_card_at(read.tree, step.node),
         **_record_facts(
             read.tree,
             read.unit,

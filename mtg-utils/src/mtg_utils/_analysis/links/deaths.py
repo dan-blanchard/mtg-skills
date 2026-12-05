@@ -817,12 +817,14 @@ class DeathLink:
     #: creature filter ("chooses up to two creatures they control, then
     #: sacrifices the rest" — Archfiend of Depravity: 2), else 0.
     keeps: int = 0
-    #: For an activated ability whose cost removes a counter from its own card
-    #: ("Remove a +1/+1 counter from this creature: It deals 1 damage to any
-    #: target" — Walking Ballista), how many such counters the card enters
-    #: with: a number, or -1 for X ("enters with X +1/+1 counters"). Each use
-    #: spends one. ``None`` for any other link, and where the card enters
-    #: with none the read can see.
+    #: For an ability whose activation cost removes a counter from its own
+    #: card ("Remove a +1/+1 counter from this creature: It deals 1 damage to
+    #: any target" — Walking Ballista), or that gives one up as it resolves
+    #: (``terms.counters_given``: "remove a hope counter from this
+    #: enchantment. If you do" — Dawn of a New Age), how many uses the
+    #: counters the card enters with pay for: a number, or -1 for X ("enters
+    #: with X +1/+1 counters"); the fewer of the two where both. ``None`` for
+    #: any other link, and where the card enters with none the read can see.
     counter_uses: int | None = None
     #: Whether a link that reaches all takes only one player's permanents
     #: ("Destroy all creatures target opponent controls" — Angrath, Minotaur
@@ -855,13 +857,14 @@ class DeathLink:
     #: ("{2}{B}, Sacrifice a creature: …" — Shattergang Brothers: 1;
     #: :func:`creatures_sacrificed`, the use fact that owns it, read by the
     #: removal, card-draw and mana numbers; the record's plain-creature
-    #: payments are the other side, read by none), or gives up as a repeating
-    #: trigger resolves ("you may sacrifice another creature. When you do" —
-    #: the record's ``terms.creatures_given``): the number counts no more uses
+    #: payments are the other side, read by none), and those it gives up as it
+    #: resolves ("you may sacrifice another creature. When you do" — the
+    #: record's ``terms.creatures_given``): the number counts no more uses
     #: than you have creatures to give.
     sacrifices: int = 0
     #: What else its activation cost spends each use (the record's measured
-    #: payments, ``terms.supplies_spent``: :func:`use_record_facts`), each a supply the
+    #: payments, ``terms.supplies_spent``: :func:`use_record_facts`) and what
+    #: it gives up as it resolves (``terms.supplies_given``), each a supply the
     #: number caps the uses by (:data:`supplies.SUPPLIES`): ``("graveyard", 2)`` for
     #: "Exile two cards from your graveyard" (Grim Lavamancer), ``("discard",
     #: 1)``, ``("life", 7)`` for "Pay 7 life" (Vona, Butcher of Magan),
@@ -1196,9 +1199,10 @@ def _record_facts(
 ) -> dict[str, Any]:
     """A leave link's condition, decider, resolving-cost and outcome facts
     (``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` as
-    ``decided`` turned over, ``sacrifices`` given up as it resolves,
-    ``branch``, a mode chosen at random among its outcomes): the terms
-    record's at the key of the instruction it is built from (``links.terms``' views, the
+    ``decided`` turned over, ``sacrifices``, ``spends`` and ``counter_uses``
+    given up as it resolves, ``branch``, a mode chosen at random among its
+    outcomes): the terms record's at the key
+    of the instruction it is built from (``links.terms``' views, the
     design's §4.3), with removal's departures from it
     (:func:`legacy.death_facts`, the rows of ``legacy.DEATH``), as keyword
     arguments of :func:`_death_link`. A link
@@ -5560,9 +5564,7 @@ def death_links(
         # and target land" — Goblin Grenadiers)
         unit_links = [
             replace(link, repeatable=False)
-            if link.repeatable
-            and (found := terms.site(tree, source)) is not None
-            and terms.ends_its_card(found)
+            if link.repeatable and terms.ends_its_card_at(tree, source)
             else link
             for link, source in zip(unit_links, link_nodes, strict=True)
         ]

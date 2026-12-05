@@ -3867,6 +3867,14 @@ def ends_its_card(s: Site) -> bool:
     )
 
 
+def ends_its_card_at(tree: ConceptTree, node: object) -> bool:
+    """:func:`ends_its_card` at the instruction ``node`` of ``tree`` (none
+    where it has no record), the one read the removal, card-draw and mana
+    links make of it."""
+    found = site(tree, node) if node is not None else None
+    return found is not None and ends_its_card(found)
+
+
 def _priced_after(s: Site) -> bool:
     """The instruction waits on a plain creature priced as a cost
     (:func:`_priced_wait`)."""
@@ -4038,6 +4046,21 @@ def creatures_given(s: Site) -> int:
     return n
 
 
+def _given_on_resolution(s: Site) -> tuple[Payment, ...]:
+    """What the option priced as a cost (:func:`priced_option`) or the
+    mandatory cost the board prices (:func:`paid_mandatory`) that the
+    instruction waits on gives up as the ability resolves
+    (:attr:`TreeTerms.given_with`); none for any other wait."""
+    a = s.record.after
+    if (
+        a is None
+        or a.on is None
+        or not (priced_option(s.terms, a) or paid_mandatory(a))
+    ):
+        return ()
+    return s.terms.given_with.get(a.on, ())
+
+
 def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
     """The measured supplies given up for the instruction as the ability
     resolves (§4.3 ``spends``, the resolving part; :func:`supplies_spent` is
@@ -4048,17 +4071,10 @@ def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
     beginning of your end step, you may discard a card. If you do, draw a
     card" caps the draw by the cards you can spare, as a discard in an
     activation cost does."""
-    a = s.record.after
-    if (
-        a is None
-        or a.on is None
-        or not (priced_option(s.terms, a) or paid_mandatory(a))
-    ):
-        return ()
     return supplies.add_spends(
         *(
             ((p.pool, p.count or 1),)
-            for p in s.terms.given_with.get(a.on, ())
+            for p in _given_on_resolution(s)
             if p.supply == "measured" and p.pool
         )
     )
@@ -4074,17 +4090,10 @@ def counters_given(s: Site) -> int | None:
     card." (Dawn of a New Age) draws no more often than the counters it
     enters with pay for, as a cost removing them in an activation cost does;
     ``None`` for any other."""
-    a = s.record.after
-    if (
-        a is None
-        or a.on is None
-        or not (priced_option(s.terms, a) or paid_mandatory(a))
-    ):
-        return None
     return supplies.fewer_uses(
         *(
             p.uses
-            for p in s.terms.given_with.get(a.on, ())
+            for p in _given_on_resolution(s)
             if p.what == "own_counters" and p.supply == "measured"
         )
     )
@@ -4112,11 +4121,13 @@ def supplies_spent(s: Site) -> tuple[tuple[str, int], ...]:
     """The measured supplies its ability's activation cost spends (§4.3
     ``spends``: a payment whose supply the count-once whitelist measures, by
     the pool it caps the uses by and its count), summed by pool and sorted."""
-    out: dict[str, int] = {}
-    for p in activation_payments(s):
-        if p.supply == "measured" and p.pool:
-            out[p.pool] = out.get(p.pool, 0) + (p.count or 1)
-    return tuple(sorted(out.items()))
+    return supplies.add_spends(
+        *(
+            ((p.pool, p.count or 1),)
+            for p in activation_payments(s)
+            if p.supply == "measured" and p.pool
+        )
+    )
 
 
 def unmeasured_costs(s: Site) -> tuple[str, ...]:
