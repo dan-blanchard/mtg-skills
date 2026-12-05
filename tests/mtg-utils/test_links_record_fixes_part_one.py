@@ -18,6 +18,12 @@ additional cost to cast this spell, you may choose an opponent."), as the keywor
 own record does: an option of the controller's, no condition (``terms.
 KEYWORD_DELIVERIES``). DRAW L19 and MANA L19 went; the delivery is the opponent's
 gain, which no number reads, so no number moves.
+
+Fix 3: a hideaway's link reads its record at the card's linked play (CR 607.2a;
+``reads.linked_exile_uses``): that ability's own condition and option. Every play
+condition of the shape is one the board cannot read, so it keeps the one condition
+value DRAW L19b gave by the verb, and no number moves; L19b stays for the links whose
+play the record does not link or whose play's only gate is its own trigger's event.
 """
 
 from __future__ import annotations
@@ -126,3 +132,25 @@ def test_fix_2_a_gift_delivery_holds_the_gift_cost_as_the_controllers_option(nam
             assert set(keyword.gives_up) <= set(rec.gives_up)
             assert (rec.conditions, rec.after) == ((), None)
     assert found
+
+
+@pytest.mark.parametrize(
+    ("name", "own_condition"),
+    [
+        # "{G}, {T}: You may play the exiled card without paying its mana cost if
+        # creatures you control have total power 10 or greater."
+        ("Mosswort Bridge", False),
+        # "Whenever you cast a multicolored spell, create a Treasure token. Then
+        # you may pay {W}{U}{B}{R}{G}. If you do, you may play the exiled card
+        # without paying its mana cost.": the controller's own payment
+        ("Widespread Thieving", True),
+    ],
+)
+def test_fix_3_a_hideaway_link_reads_its_linked_plays_record(name, own_condition):
+    """The play's own condition gates the link, and its "you may" is the
+    controller's option."""
+    (link,) = [
+        k for k in card_draw_links(test_card(name)) if k.verb == "HideawayConceal"
+    ]
+    assert (link.conditional, link.optional) == (True, True)
+    assert link.own_condition is own_condition

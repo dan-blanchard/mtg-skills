@@ -8084,12 +8084,31 @@ def exiles_until_host_leaves(
     if tree is None:
         return False
     return any(
-        tag_of(c.node) == "ChangeZoneAll"
-        and getattr(c.node, "destination", None) == "Battlefield"
-        and tag_of(getattr(c.node, "target", None)) == "ExiledBySource"
+        tag_of(node) == "ChangeZoneAll"
+        and getattr(node, "destination", None) == "Battlefield"
+        for _other, node in linked_exile_uses(tree, unit)
+    )
+
+
+def linked_exile_uses(
+    tree: ConceptTree, unit: AbilityUnit
+) -> tuple[tuple[AbilityUnit, TypedMirrorNode], ...]:
+    """The instructions of the card's other abilities that act on the cards
+    it exiled (phase's ``ExiledBySource`` target, v0.131.0), each with its
+    unit, in the tree's order: the abilities linked to ``unit``'s exile (CR
+    607.2a: "If an object has an activated or triggered ability printed on it
+    that instructs a player to exile one or more cards and an ability printed
+    on it that refers either to "the exiled cards" or to cards "exiled with
+    [this object]," these abilities are linked."): Oblivion Ring's return,
+    Mosswort Bridge's "{G}, {T}: You may play the exiled card without paying
+    its mana cost if …" after its hideaway (CR 702.75a)."""
+    return tuple(
+        (other, c.node)
         for other in tree.units
         if other is not unit
         for c in other.effects
+        if isinstance(c.node, TypedMirrorNode)
+        and tag_of(getattr(c.node, "target", None)) == "ExiledBySource"
     )
 
 

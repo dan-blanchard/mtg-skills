@@ -414,6 +414,13 @@ holds the gift cost, the controller's own optional additional cost (CR
 MANA L19: an option of the controller's, no condition (the delivery is the
 opponent's gain, which no number reads); DRAW L10c reads the keyword's "may"
 only where the trigger that buys the instruction holds it (exploit, exert).
+Fix 3, a hideaway's link reads its record at the card's linked play (CR
+607.2a; ``reads.linked_exile_uses``, ``draws._play_link``): its condition and
+option; every such condition is one the board cannot read, the one condition
+value DRAW L19b gave by the verb, so no number moved, and L19b narrowed (16
+cards to 4) to the links with no linked play the record reads (Evercoat
+Ursine, The Dragon-Kami Reborn) or whose play's only gate is its own trigger's
+event (Smuggler's Buggy, Watcher for Tomorrow).
 The tables as the code has them now: :data:`DRAW` 17 rows (ten blocked),
 :data:`MANA` 11 (nine blocked), :data:`DEATH` 23 (nineteen blocked),
 :data:`USES` 2 (one blocked).
@@ -1035,6 +1042,21 @@ def _bought_by_keyword_action(d: DrawRead) -> bool:
     return held is not None and any(map(_your_keyword_may, held.decides))
 
 
+def _hideaway_unread_gate(d: DrawRead) -> bool:
+    """A hideaway's link (``draws._play_link``: read at its linked play, CR
+    607.2a) with no linked play the record reads (the read is at the conceal
+    itself), or whose linked play sits in a triggered ability and the record
+    holds no condition for it: its trigger's event is its only gate, and the
+    link's delivery (the hideaway's own trigger) does not read it."""
+    if d.verb != "HideawayConceal":
+        return False
+    if tag_of(d.node) == "HideawayConceal":
+        return True
+    return (
+        d.unit is not None and d.unit.origin == "trigger" and not tm.conditional(d.site)
+    )
+
+
 def _trigger_may(d: DrawRead | ManaRead) -> bool:
     return (
         d.unit is not None
@@ -1400,16 +1422,25 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L19b",
         ("conditional",),
-        "a hideaway's link (keyed at its trigger's exile) is conditional by its verb",
-        16,
-        lambda d: d.verb == "HideawayConceal",
+        "a hideaway's link with no linked play (Evercoat Ursine; The Dragon-Kami"
+        " Reborn's conceal) or whose linked play is gated only by its own"
+        " trigger's event, which the link, delivered as the hideaway goes off,"
+        " does not read (Smuggler's Buggy's combat damage, Watcher for"
+        " Tomorrow's leaving), is conditional by its verb",
+        4,
+        _hideaway_unread_gate,
         sets=True,
-        blocked_by="the link is keyed at the hideaway trigger's"
-        " HideawayConceal, not at the play ability whose condition the record"
-        " holds (Mosswort Bridge's 'if creatures you control have total power"
-        " 10 or greater'), so the link's key never reads it, nor the play"
-        " ability's own option ('You may play the exiled card'): the link is"
-        " not optional",
+        blocked_by="the link is delivered as the hideaway trigger goes off, and"
+        " its linked play's gate is that play's own trigger event, which no fact"
+        " of the link carries (or the card has no linked play the record"
+        " reads): with L19b deleted, Smuggler's Buggy's 'Whenever this Vehicle"
+        " deals combat damage to a player, you may cast the exiled card without"
+        " paying its mana cost.' would read as a play certain as the Vehicle"
+        " enters, 0.832 to 1.189 cards on Commander, where it needs the Vehicle"
+        " crewed and connecting (Watcher for Tomorrow 0.917 to 1.310, its card"
+        " put into your hand only as it leaves; Evercoat Ursine 1.430 to 2.042,"
+        " The Dragon-Kami Reborn 1.387 to 1.982, whose plays the record does"
+        " not link)",
     ),
     Departure(
         "L2",

@@ -1152,6 +1152,30 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **What record fixes, part one left** (2026-12-05, ADR-0070's amendment "record fixes, part
+  one: a delayed trigger's wait, a gift's delivery, hideaway's key"; proofs
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-1/`). (a) DRAW L64 and DEATH L64, blocked:
+  a delayed trigger's body now waits on the creating clause's "if you do" in the record
+  (`terms.After.delayed`), but where that wait is on the controller's own free option, a
+  mandatory instruction or one the record cannot read, the rows keep the reading before,
+  each to be ruled: an "if you do" after the controller's own free option (no ruling; the
+  record reads a condition, the ruling on "you may" none: Hazoret's Favor 0.629 to 0.440 and
+  Junkyo Bell 0.604 to 0.423 of your creatures on Commander; facts only on Erica Ortegas,
+  Gyrus, Séance, Attack-in-the-Box, Boulder Jockey), a card shuffled from the hand as the
+  mandatory "Do X" (Lat-Nam's Legacy 1.648 to 1.153 cards: whether the hand's spare cards
+  price it), and Winter's Chill's "may pay {1} or {2}", a wait on nothing the record places
+  (0.770 to 0.539 theirs). (b) DRAW L19b, blocked, four cards: Smuggler's Buggy's and Watcher
+  for Tomorrow's linked play is gated only by its own trigger's event (combat damage; the
+  card leaving), which the link, delivered as the hideaway goes off, does not read (0.832 to
+  1.189 and 0.917 to 1.310 cards on Commander with the row deleted); Evercoat Ursine's and
+  The Dragon-Kami Reborn's plays are not linked by the record (no `ExiledBySource` play: the
+  Egg's own cast is a link of its own). (c) A hideaway link reads its play's condition and
+  option, not its cost ({G}, {T} on Mosswort Bridge): the link's use facts are the hideaway
+  trigger's; reading the play's cost means the use facts of another unit. (d) Only a wait
+  reaches a delayed trigger's body: a condition of the creating clause does not (not
+  measured). (e) Phase types Octomancer's "Gift an Octopus" as a gift of a card (its delivery
+  is a card-draw link); Tarnation (a Plane, legal nowhere) now reads its "they may draw" as
+  no option of the controller's on another player's share, DRAW L25d's gap.
 - **The table step's phase C, part four** (2026-12-05, ADR-0070's amendment "the table step,
   phase C, part four"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c4/`). C3 deleted DRAW
   L25 for a gain on the controller's share, with L20b, DRAW L43 for an "if a player does /
@@ -1499,7 +1523,8 @@ phase-rs issue.
   Chaplain; `terms.option_deciders` leaves the "up to" out), and the mill before the put is
   recorded as a mandatory resolving payment; (c) 72 payment references point at cost leaves the
   record could not place (bargain and gift spells), and gift's promise is recorded twice (an
-  optional cast payment and the keyword's), its `GiftDelivery` with no decider; (d) Warehouse
+  optional cast payment and the keyword's; its `GiftDelivery` holds the keyword's since record
+  fixes, part one); (d) Warehouse
   Thief's "you may play that card" (`GrantCastingPermission`) carries no option, where Boros
   Strike-Captain's `CastFromZone` does. Settled in slice 3: mana's `ManaLink.lands_lost` holds
   the same land the record holds as a payment (Springbloom Druid's sacrificed land); `lands_lost`
@@ -1669,17 +1694,16 @@ phase-rs issue.
   opponent sacrifice is recorded as your payment (older).
   *What slice 2's review left* (`~/mtg/tuner-work/cause-graph/drafts/review-terms-2.md`):
   each a record change, its own slice with its own check against the text; none moves a
-  fact today. Gaps that block deleting a row of `legacy.DRAW` (its `blocked_by`): the gift
-  delivery's record has no "if its gift cost was paid" (CR 702.174b; Peerless Recycling,
-  Dawn's Truce; L19); a hideaway's link is keyed at its trigger's `HideawayConceal`, so the
-  play ability's condition is never read (Mosswort Bridge's "if creatures you control have
-  total power 10 or greater"; L19b); The Toymaker's Trap's "If they guessed wrong … you draw
-  a card" is unplaced (L28); Horn of Plenty's "If the player does" does not reach into the
-  delayed trigger's body, whose draw has no `After` (L45b, L20); a Ring-bearer chosen is
+  fact today. Gaps that block deleting a row of `legacy.DRAW` (its `blocked_by`): The
+  Toymaker's Trap's "If they guessed wrong … you draw a card" is unplaced (L28); a
+  Ring-bearer chosen is
   filed as `Choice(mode_as_entered)` with no condition, so Galadriel of Lothlórien's and
   Gandalf, Friend of the Shire's intervening "if you chose a creature other than ~ as your
-  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b); the hideaway
-  key also loses the play ability's "You may play the exiled card" option (L19b); a "may"
+  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b). (Closed by
+  ADR-0070's amendment "record fixes, part one: a delayed trigger's wait, a gift's
+  delivery, hideaway's key": the gift delivery's cost, L19 of both tables; Horn of Plenty's
+  delayed wait, L45b and L20; the hideaway link reads its linked play's record, L19b
+  narrowed to four cards, below.) A "may"
   whose decider may be the controller (`each_player`: Snort's "Each player may discard
   their hand and draw five cards", Wheel of Potential's "Each player may exile their hand
   and draw …"; `either_player`: Oath of Scholars) is never resolved against the link's own

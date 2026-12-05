@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
+    linked_exile_uses,
     list_field,
     memo_on,
     replacement_event_tag,
@@ -1286,12 +1287,26 @@ def _record_facts(
 
 
 def _base(
-    read: _Read, step: _Step, route: str, verb: str, rule: str, whose: str
+    read: _Read,
+    step: _Step,
+    route: str,
+    verb: str,
+    rule: str,
+    whose: str,
+    *,
+    record_at: tuple[AbilityUnit, object] | None = None,
 ) -> dict[str, Any]:
     """The facts every link of one instruction shares, its record facts read on
     the share of the player who gains (``whose``, as a granted body's holder
-    makes it: :func:`_as_holder`)."""
+    makes it: :func:`_as_holder`), at the instruction itself, or at
+    ``record_at`` (a unit and an instruction of it: a hideaway's play, the
+    ability that uses what the hideaway exiled, :func:`_play_link`)."""
     way = read.way
+    unit, root, node = (
+        (read.unit, read.root, step.node)
+        if record_at is None
+        else (record_at[0], record_at[0].node, record_at[1])
+    )
     return {
         "card": read.tree.name,
         "route": route,
@@ -1306,9 +1321,9 @@ def _base(
         and not terms.ends_its_card_at(read.tree, step.node),
         **_record_facts(
             read.tree,
-            read.unit,
-            read.root,
-            step.node,
+            unit,
+            root,
+            node,
             verb,
             own_unit=not read.granted,
             share=counted_share(_gainer(whose, read.holder)),
@@ -2438,6 +2453,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             amount, kind, counts = None, "counted", "PlayerCount"
     window, free, mode = "resolving", False, "play"
     narrowed = False
+    record_at: tuple[AbilityUnit, object] | None = None
     if tag == "GrantCastingPermission":
         permission = getattr(node, "permission", None)
         ptag = tag_of(permission)
@@ -2476,13 +2492,19 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             for s in read.steps[at + 1 :]
         ):
             return None
+        # the play is the card's linked ability (CR 607.2a): the link reads
+        # that ability's record, its condition and option ("{G}, {T}: You may
+        # play the exiled card without paying its mana cost if creatures you
+        # control have total power 10 or greater." — Mosswort Bridge)
+        linked = linked_exile_uses(read.tree, read.unit)
+        record_at = linked[0] if linked else None
     elif tag == "FreeCastFromZones":
         window, free, mode = "resolving", True, "cast"
         n = getattr(node, "count", None)
         amount, kind = (n, "fixed") if isinstance(n, int) else (None, "unknown")
     if earlier is None and tag != "FreeCastFromZones":
         kind = "counted"
-    facts = _base(read, step, "play", tag, ROUTES["play"], "yours")
+    facts = _base(read, step, "play", tag, ROUTES["play"], "yours", record_at=record_at)
     facts["from_zone"] = zone
     return DrawLink(
         whose="yours",

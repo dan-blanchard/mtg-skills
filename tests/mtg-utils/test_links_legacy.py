@@ -205,9 +205,10 @@ def test_an_empty_table_reads_the_record_alone():
         # clause's "if you do" on a mandatory shuffle, unread in the delayed
         # trigger's body (blocked)
         ("L64", "Lat-Nam's Legacy", "Draw", "conditional", False, True),
-        # "{G}, {T}: You may play the exiled card without paying its mana cost if
-        # creatures you control have total power 10 or greater."
-        ("L19b", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
+        # "Whenever this Vehicle deals combat damage to a player, you may cast the
+        # exiled card without paying its mana cost.": the hideaway's linked
+        # play, gated only by its trigger's event, which the link does not read
+        ("L19b", "Smuggler's Buggy", "HideawayConceal", "conditional", True, False),
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
