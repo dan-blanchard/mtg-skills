@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -1322,3 +1323,123 @@ def test_c3_an_otherwise_arm_reads_another_players_option_once(board, hand):
     assert cards_gained(test_card("Zur's Weirding"), board) == pytest.approx(
         hand, abs=WITHIN
     )
+
+
+# ── part four, C5: "Do X. When you do, Y" with X mandatory is no condition (the
+# record's view, terms.reflexive_on_mandatory; MANA L4, DEATH L4) ───────────────
+
+
+def _waits(name: str) -> list[tm.After]:
+    """The "if you do" / "when you do" waits of a card's instruction records."""
+    return [
+        rec.after
+        for tree in trees_for(test_card(name))
+        for rec in tm.terms(tree).values()
+        if rec.role == "instruction" and rec.after is not None
+    ]
+
+
+def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
+    """ "Return target creature card from your graveyard to the battlefield.
+    When you do, it fights up to one target creature you don't control." (Back
+    for More): the record waits on a mandatory instruction with the relation
+    "when you do", which the view reads as no condition (CR 603.12: reflexive
+    triggers "trigger based on whether the trigger event or events occurred
+    earlier during the resolution"). Not the same relation as "III — Sacrifice
+    a Mountain. If you do, this Saga deals 3 damage to each creature." (The
+    First Eruption): an "if you do" after a mandatory instruction, a cost by
+    the owner's ruling (CR 118.12), still a condition here."""
+    (fight,) = _waits("Back for More")
+    assert (fight.relation, fight.waits_on) == ("when_did", "mandatory")
+    assert tm.reflexive_on_mandatory(fight)
+    (sweep,) = _waits("The First Eruption")
+    assert (sweep.relation, sweep.waits_on) == ("did", "mandatory")
+    assert not tm.reflexive_on_mandatory(sweep)
+    (link,) = [
+        k
+        for k in counted_links(test_card("The First Eruption"))
+        if k.verb == "DamageAll" and k.amount == 3
+    ]
+    assert link.conditional
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Each card's "when you do" follows an instruction of its controller's
+        # own that is no choice, so the reflexive reads no condition, where it
+        # read the one condition value, 0.70: each figure is its card's
+        # number before (``impact/table-c4/verdict-C5-vs-C3.txt``'s base, an
+        # intermediate: its uses, timing and amount are the number's own and
+        # unchanged) divided by 0.70.
+        # Rewrite History: "When the fourth plan counter is put on this
+        # enchantment, sacrifice it. When you do, return up to two target
+        # instant and/or sorcery cards from your graveyard to your hand." Two
+        # cards: 1.0715 / 0.70 = 1.5307
+        ("Rewrite History", LIMITED, 1.5307),
+        # brawl: 1.1108 / 0.70 = 1.5868
+        ("Rewrite History", BRAWL, 1.5868),
+        # commander: 1.1559 / 0.70 = 1.6513
+        ("Rewrite History", COMMANDER, 1.6513),
+        # U.S.S. Farragut, Bold Explorer: "At the beginning of the next end
+        # step, put it on the bottom of your library. When you do, draw a
+        # card." 0.3659 / 0.70 = 0.5228
+        ("U.S.S. Farragut, Bold Explorer", LIMITED, 0.5228),
+        # brawl: 0.4596 / 0.70 = 0.6566
+        ("U.S.S. Farragut, Bold Explorer", BRAWL, 0.6566),
+        # commander: 0.5224 / 0.70 = 0.7462
+        ("U.S.S. Farragut, Bold Explorer", COMMANDER, 0.7462),
+        # The Last Ronin: "II — Mill four cards. When you do, return target
+        # creature card from your graveyard to your hand." 0.2894 / 0.70 =
+        # 0.4134
+        ("The Last Ronin", LIMITED, 0.4134),
+        # brawl: 0.3798 / 0.70 = 0.5426
+        ("The Last Ronin", BRAWL, 0.5426),
+        # commander: 0.4578 / 0.70 = 0.6540
+        ("The Last Ronin", COMMANDER, 0.6540),
+        # Glissa's Retriever: "Corrupted — When this creature dies, exile it.
+        # When you do, return up to X target cards from your graveyard to your
+        # hand, where X is the number of opponents who have three or more
+        # poison counters." 0.1754 / 0.70 = 0.2506
+        ("Glissa's Retriever", LIMITED, 0.2506),
+        # brawl: 0.1933 / 0.70 = 0.2761
+        ("Glissa's Retriever", BRAWL, 0.2761),
+        # commander: 0.3105 / 0.70 = 0.4436
+        ("Glissa's Retriever", COMMANDER, 0.4436),
+    ],
+    ids=_id,
+)
+def test_c5_a_reflexive_after_a_mandatory_instruction_draws_in_full(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    [
+        # Calibrated Blast: "Reveal cards from the top of your library until you
+        # reveal a nonland card. Put the revealed cards on the bottom of your
+        # library in a random order. When you reveal a nonland card this way,
+        # Calibrated Blast deals damage equal to that card's mana value to any
+        # target." The reveal is no choice: the damage reads no condition,
+        # where it read 0.70; each figure the number before (an intermediate,
+        # its reading of the damage unchanged) divided by 0.70.
+        # limited theirs: 0.5073 / 0.70 = 0.7247
+        (LIMITED, "theirs", 0.7247),
+        # limited yours: 0.5544 / 0.70 = 0.7920
+        (LIMITED, "yours", 0.7920),
+        # brawl theirs: 0.5103 / 0.70 = 0.7291
+        (BRAWL, "theirs", 0.7291),
+        # brawl yours: 0.5577 / 0.70 = 0.7968
+        (BRAWL, "yours", 0.7968),
+        # commander theirs: 0.5528 / 0.70 = 0.7897
+        (COMMANDER, "theirs", 0.7897),
+        # commander yours: 0.6041 / 0.70 = 0.8631
+        (COMMANDER, "yours", 0.8631),
+    ],
+    ids=_id,
+)
+def test_c5_a_reflexive_after_a_mandatory_instruction_removes_in_full(
+    board, side, hand
+):
+    value = impact(test_card("Calibrated Blast"), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)

@@ -3680,16 +3680,30 @@ def _given_itself(s: Site) -> bool:
     )
 
 
+def reflexive_on_mandatory(a: After) -> bool:
+    """A reflexive "when you do" after a mandatory instruction (relation
+    ``when_did``, the wait ``mandatory``: no option, no condition of its own,
+    :meth:`_Builder._referent`): "Do X. When you do, Y" with X mandatory is no
+    condition (the owner's ruling of 2026-12-04; CR 603.12: reflexive
+    triggers "trigger based on whether the trigger event or events occurred
+    earlier during the resolution", and X, no choice, is read as occurring).
+    Not an "if you do" after a mandatory instruction (relation ``did``: the
+    owner's ruling on such a cost, priced by its supply, CR 118.12), nor a
+    "when you do" after an option or a payment."""
+    return a.relation == "when_did" and a.waits_on == "mandatory"
+
+
 def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     """Whether the "if you do" / "if you don't" / "when you do", or the
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
-    ``reads.free_decline``) and a creature priced on a repeating trigger.
+    ``reads.free_decline``), a creature priced on a repeating trigger and a
+    "when you do" after a mandatory instruction (:func:`reflexive_on_mandatory`).
     Read on ``share`` (:func:`resolved`; ``None``: as written), as every
     view below."""
     s = _at(s, share)
     a = s.record.after
-    if a is None or _priced_after(s):
+    if a is None or _priced_after(s) or reflexive_on_mandatory(a):
         return False
     return not (
         a.relation == "did_not"

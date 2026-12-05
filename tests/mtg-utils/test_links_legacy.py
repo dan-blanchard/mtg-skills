@@ -560,9 +560,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # does, you create a Treasure token.": the opponents' option read as
         # theirs to decline on the controller's Treasure too
         ("L7h", "Tempting Contract", "Treasure", "opponent_pays", True, False),
-        # "When this land enters, sacrifice it. When you do, search your
-        # library …"
-        ("L4", "Brokers Hideout", "SearchLibrary", "conditional", False, True),
         # "Then if it has eight or more night counters on it, remove all of
         # them and create eight … tokens named Replicated Ring"
         ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
@@ -847,14 +844,16 @@ def test_an_empty_removal_table_reads_the_record_alone():
     """With no row, each removal fact is the record's view. Back for More:
     "Return target creature card from your graveyard to the battlefield.
     When you do, it fights up to one target creature you don't control." The
-    fight waits on the return (a "when you do"), which the record reads as a
-    condition, no one else's decision; a fight is no certain route
-    (``deaths.ROUTES``), so the link is uncertain whoever decides."""
+    fight waits on the return (a "when you do" after a mandatory instruction),
+    which the record reads as no condition since the table step's C5
+    (``terms.reflexive_on_mandatory``), and no one else's decision; a fight is
+    no certain route (``deaths.ROUTES``), so the link is uncertain whoever
+    decides."""
     (link,) = [k for k in _leave_links("Back for More", ()) if k.verb == "Fight"]
     tree = trees_for(test_card("Back for More"))[0]
     key = tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
     found = tm._site(tree, tm.terms(tree), key)
-    assert link.conditional is tm.conditional(found) is True
+    assert link.conditional is tm.conditional(found) is False
     assert tm.decided(found) is False
     assert deaths.ROUTES["fight"][1] is False
     assert link.certain is False
@@ -888,9 +887,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
-        # "Return target creature card from your graveyard to the battlefield.
-        # When you do, it fights up to one target creature you don't control."
-        ("L4", "Back for More", "Fight", "conditional", False, True),
         # "Whenever Ambergris, Agent of Tyranny attacks, you may discard your
         # hand and draw two cards. When you do, target creature an opponent
         # controls gets -X/-X until end of turn": the "when you do" after an
@@ -1691,6 +1687,25 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # "Any player may have Breaking Point deal 6 damage to them. If no one
         # does, destroy all creatures.": not certain, another player's decision
         ("DEATH", "L43", "Breaking Point", "DestroyAll", {}, "certain", False),
+        # C5: ""Do X. When you do, Y" with X mandatory is no condition" (the
+        # owner's ruling of 2026-12-04; CR 603.12: reflexive triggers "trigger
+        # based on whether the trigger event or events occurred earlier during
+        # the resolution"). "When this land enters, sacrifice it. When you do,
+        # search your library for a basic Forest, Plains, or Island card, put
+        # it onto the battlefield tapped, then shuffle and you gain 1 life."
+        (
+            "MANA",
+            "L4",
+            "Brokers Hideout",
+            "SearchLibrary",
+            {},
+            "conditional",
+            False,
+        ),
+        # "Return target creature card from your graveyard to the battlefield.
+        # When you do, it fights up to one target creature you don't control."
+        ("DEATH", "L4", "Back for More", "Fight", {}, "conditional", False),
+        ("DEATH", "L4", "Back for More", "Fight", {}, "own_condition", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

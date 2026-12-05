@@ -95,8 +95,9 @@ shared read of an instruction's player (ADR-0070's amendment "who receives
 the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
-its verdict (``ManaRead.gate``) in L4 and L7 to L7h but L7d, L7e and L7g
-(deleted by the table step's C4, A3 and C1), the wrappers it reads
+its verdict (``ManaRead.gate``) in L7 to L7h but L7d, L7e and L7g
+(deleted by the table step's C4, A3 and C1; as built also in L4, which its
+C5 deleted), the wrappers it reads
 (``ManaRead.chain``) in L7 and L7f (as built also in L7d and L7g, which
 the table step's C4 and C1 deleted, and in L55, L58 and L58b, which its A2
 deleted).
@@ -351,9 +352,16 @@ card") with L20b, DRAW L43 for an "if a player does / doesn't" (Browbeat's
 each blocked, L25d (a gain that is the deciding player's own, read on their
 share: Harbor Guardian's "defending player may draw a card") and L43b (an
 "otherwise" arm the card-draw number already weighs at the rest of the other
-player's option: Zur's Weirding).
+player's option: Zur's Weirding). C5, "Do X. When you do, Y" with X
+mandatory is no condition (the owner's ruling of 2026-12-04), gave the
+record's view the rows' reading (:func:`terms.reflexive_on_mandatory`: a
+"when you do" after a mandatory instruction is no condition, an "if you do"
+after one still is) and deleted MANA L4 and DEATH L4, which then turned
+nothing (Brokers Hideout's "sacrifice it. When you do, search", Back for
+More's "When you do, it fights"); DEATH L4x, after an optional action of the
+controller's, stays for the slice on costs.
 The tables as the code has them now: :data:`DRAW` 19 rows (twelve blocked),
-:data:`MANA` 15 (ten blocked), :data:`DEATH` 24 (eighteen blocked),
+:data:`MANA` 14 (ten blocked), :data:`DEATH` 23 (eighteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -394,7 +402,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     present,
     punisher_choice,
     reflexive_holds,
-    restricting_conditions,
     static_affected,
     tag_of,
 )
@@ -1763,25 +1770,6 @@ MANA: tuple[Departure, ...] = (
         delete_with=("L7b",),
     ),
     Departure(
-        "L4",
-        ("conditional",),
-        "a reflexive 'when you do' after an instruction that is no choice, on"
-        " the unit's clause chain, is read as holding whenever the ability"
-        " resolves (reads.reflexive_holds: a mandatory instruction is read as"
-        " occurring, and CR 603.12's reflexive triggers 'trigger based on"
-        " whether the trigger event or events occurred earlier during the"
-        " resolution'): every link the unit delivers is unconditional"
-        " (mana._chain_gate 'holds', with no activation restriction)",
-        6,
-        lambda d: (
-            d.own
-            and d.gate == "holds"
-            and d.unit is not None
-            and next(restricting_conditions(d.unit.node), MISSING) is MISSING
-        ),
-        sets=False,
-    ),
-    Departure(
         "L7c",
         ("conditional", "own_condition"),
         "a counter threshold the card's own step trigger counts up to is a"
@@ -1990,7 +1978,7 @@ def _outer_condition(d: DeathRead, cond: object) -> bool:
 
 
 def _reflexive_holds(d: DeathRead) -> bool:
-    """L4 and L4x: the instruction's "when you do" (its own wrapper's, or carried to
+    """L4x: the instruction's "when you do" (its own wrapper's, or carried to
     it) follows an instruction that is no choice and under no condition of
     its own (``reads.reflexive_holds``), with no other condition on the
     ability."""
@@ -2004,18 +1992,14 @@ def _reflexive_holds(d: DeathRead) -> bool:
     )
 
 
-def _reflexive(*, mandatory: bool) -> Callable[[DeathRead], bool]:
-    """L4 (``mandatory``) and L4x: :func:`_reflexive_holds`, where the
-    record's "when you do" waits on a mandatory instruction
-    (:attr:`terms.After.waits_on`), or on an optional action of the
-    controller's."""
-
-    def test(d: DeathRead) -> bool:
-        a = d.site.record.after
-        on_mandatory = a is not None and a.waits_on == "mandatory"
-        return on_mandatory is mandatory and _reflexive_holds(d)
-
-    return test
+def _reflexive_after_an_action(d: DeathRead) -> bool:
+    """L4x: :func:`_reflexive_holds`, where the record's "when you do" waits
+    on an optional action of the controller's, not a mandatory instruction
+    (:attr:`terms.After.waits_on`; a "when you do" after a mandatory
+    instruction is no condition in the record's own view since the table
+    step's C5, :func:`terms.reflexive_on_mandatory`, and DEATH L4 went)."""
+    a = d.site.record.after
+    return a is not None and a.waits_on != "mandatory" and _reflexive_holds(d)
 
 
 def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
@@ -2367,17 +2351,6 @@ DEATH: tuple[Departure, ...] = (
         blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
-        "L4",
-        ("conditional", "own_condition"),
-        "a reflexive 'when you do' after an instruction that is no choice and"
-        " under no condition of its own (the record's wait: a mandatory"
-        " instruction) is read as holding whenever the ability resolves"
-        " (reads.reflexive_holds)",
-        23,
-        _reflexive(mandatory=True),
-        reads=_drop_after,
-    ),
-    Departure(
         "L4x",
         ("conditional", "own_condition"),
         "a reflexive 'when you do' after an optional action of the controller's"
@@ -2385,7 +2358,7 @@ DEATH: tuple[Departure, ...] = (
         " reads.reflexive_holds takes as no choice, is read as holding whenever"
         " the ability resolves",
         2,
-        _reflexive(mandatory=False),
+        _reflexive_after_an_action,
         reads=_drop_after,
     ),
     Departure(
