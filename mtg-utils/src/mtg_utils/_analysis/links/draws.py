@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
@@ -2941,7 +2941,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         facts = {
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
-        cast = unit.origin == "ability" and unit.kind == "Spell"
+        spell = unit.origin == "ability" and unit.kind == "Spell"
         once = is_self_cast_trigger(unit)
         found = [
             *(_static_links(tree, unit) if unit.origin == "static" else ()),
@@ -2961,9 +2961,14 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                     # creatures_given``, ``terms.supplies_given``: Garruk, the
                     # Veil-Cursed's "[-1]: Sacrifice a creature. If you do,
                     # search …"), as ``mana`` adds them
-                    paid = facts["sacrifices"] + link.sacrifices
-                    spent = add_spends(facts["spends"], link.spends)
-                    uses = fewer_uses(facts["counter_uses"], link.counter_uses)
+                    paid = cast("int", facts["sacrifices"]) + link.sacrifices
+                    spent = add_spends(
+                        cast("tuple[tuple[str, int], ...]", facts["spends"]),
+                        link.spends,
+                    )
+                    uses = fewer_uses(
+                        cast("int | None", facts["counter_uses"]), link.counter_uses
+                    )
                     used = {
                         **facts,
                         "sacrifices": paid,
@@ -2985,7 +2990,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    cast=cast,
+                    cast=spell,
                     from_hand=link.from_hand or "|hand:" in key,
                     cycling=cycles and link.from_hand and link.spends_itself,
                     unpriced=tuple(dict.fromkeys(words)),

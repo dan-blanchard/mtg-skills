@@ -3862,8 +3862,10 @@ def ends_its_card(s: Site) -> bool:
     sacrifices the card does (CR 701.21a: "its controller moves it from the
     battlefield directly to its owner's graveyard")."""
     a = s.record.after
-    return priced_option(s.terms, a) and any(
-        p.what == "the_card" for p in s.terms.given_with.get(a.on, ())
+    return (
+        a is not None
+        and priced_option(s.terms, a)
+        and any(p.what == "the_card" for p in s.terms.given_with.get(a.on, ()))
     )
 
 
