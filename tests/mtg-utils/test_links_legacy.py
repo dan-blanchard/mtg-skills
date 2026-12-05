@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Ten rows cannot be deleted without a wrong answer by the card's text
+    """Nine rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -90,7 +90,6 @@ def test_the_rows_a_gap_blocks():
     attacks, defending player may draw a card.": their draw, counted on
     another player's share, their own "may" there)."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
-        "L12b",
         "L19b",
         "L25d",
         "L27b",
@@ -136,11 +135,6 @@ def test_an_empty_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
-        # "Whenever you choose a creature as your Ring-bearer, you may pay 2
-        # life. If you do, draw a card.": the Ring-bearer chosen is a condition
-        # (the life paid is a cost since costs part two: no condition without
-        # the row)
-        ("L12b", "Call of the Ring", "Draw", "conditional", True, False),
         # "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective
         # and gains "Whenever Kellan deals combat damage to a player, exile the
         # top card of your library. You may play that card this turn."" on a
@@ -1839,6 +1833,29 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # effects. (...))"
         ("MANA", "L19", "Blooming Blast", "GiftDelivery", {}, "conditional", False),
         ("MANA", "L19", "Blooming Blast", "GiftDelivery", {}, "optional", True),
+        # Record fixes, part two, fix 1: "Whenever the Ring tempts you, if you
+        # chose a creature other than Gandalf as your Ring-bearer, draw a card."
+        # The Ring-bearer is chosen as the Ring tempts (CR 701.54a), not as the
+        # permanent entered: an intervening "if" (CR 603.4), a condition
+        (
+            "DRAW",
+            "L12b",
+            "Gandalf, Friend of the Shire",
+            "Draw",
+            {},
+            "conditional",
+            True,
+        ),
+        (
+            "DRAW",
+            "L12b",
+            "Gandalf, Friend of the Shire",
+            "Draw",
+            {},
+            "own_condition",
+            False,
+        ),
+        ("DRAW", "L12b", "Galadriel of Lothlórien", "Scry", {}, "conditional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

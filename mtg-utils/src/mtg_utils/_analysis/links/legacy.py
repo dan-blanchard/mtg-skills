@@ -644,10 +644,8 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 #: A chosen label (``reads.condition_owned``'s ``ChosenLabelIs``: "As this
 #: Siege enters, choose Khans or Dragons" — Outpost Siege, a free choice since
 #: the table step's C8 deleted the L12 rows; read as a condition only where
-#: another player chooses it, DEATH L12c), and the Ring-bearer chosen the
-#: record files with it (:data:`terms.MODE_AS_ENTERED`).
+#: another player chooses it, DEATH L12c; :data:`terms.MODE_AS_ENTERED`).
 CHOSEN_LABEL: frozenset[str] = frozenset({"ChosenLabelIs"})
-RING_BEARER: frozenset[str] = tm.MODE_AS_ENTERED - CHOSEN_LABEL
 
 
 def _entered_modes(d: Read, tags: frozenset[str]) -> list[object]:
@@ -676,8 +674,8 @@ def _mode_condition(
     tags: frozenset[str],
 ) -> Callable[[tm.Terms, Read], tm.Terms]:
     """The modes of ``tags`` read as conditions where they gate the
-    instruction: the controller's own for a chosen label, the game's for a
-    Ring-bearer chosen (``reads.condition_owned``)."""
+    instruction: the controller's own for a chosen label
+    (``reads.condition_owned``)."""
 
     def read(rec: tm.Terms, d: Read) -> tm.Terms:
         return _with(
@@ -1197,21 +1195,6 @@ DRAW: tuple[Departure, ...] = (
         reads=_chance_condition,
     ),
     Departure(
-        "L12b",
-        ("conditional", "own_condition"),
-        "a Ring-bearer chosen, which the record files as a mode chosen as the"
-        " permanent entered, is a condition of the game's"
-        " (reads.condition_owned)",
-        3,
-        lambda d: bool(_entered_modes(d, RING_BEARER)),
-        reads=_mode_condition(RING_BEARER),
-        blocked_by="the record files a Ring-bearer chosen as a mode chosen as the"
-        " permanent entered (a Choice) and no Condition: Galadriel of"
-        " Lothlórien's and Gandalf, Friend of the Shire's intervening 'if you"
-        " chose a creature other than ~ as your Ring-bearer' would be no"
-        " condition (Call of the Ring's is the trigger's event)",
-    ),
-    Departure(
         "L27b",
         ("conditional", "own_condition"),
         "a granted ability under a condition on the granting card's own"
@@ -1284,11 +1267,15 @@ DRAW: tuple[Departure, ...] = (
         "L48",
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
-        " ExceptFirstDrawInDrawStep) is an intervening 'if'",
+        " ExceptFirstDrawInDrawStep, ChoseRingBearer) is an intervening 'if'",
         # 35 before costs part two's discard: Akki Ronin's "attacks alone"
         # is the one condition left on its draw once the discard it waits on
-        # is a cost
-        36,
+        # is a cost; 36 before record fixes part two's fix 1, which files Call
+        # of the Ring's "Whenever you choose a creature as your Ring-bearer"
+        # as its trigger's event (the owner's ruling G48: an event's
+        # qualifier keeps the condition value until the event's rate reads
+        # it), the condition DRAW L12b gave it as a Ring-bearer chosen
+        37,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on four Station cards (H.M.S.

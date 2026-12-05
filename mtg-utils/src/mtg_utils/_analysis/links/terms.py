@@ -440,6 +440,10 @@ CONDITION_GROUPS: Mapping[str, str] = {
             "PlacedByAbilitySource",
             "FirstTimeObjectCountersAddedThisTurn",
             "FirstTimeObjectTappedThisTurn",
+            # the creature its controller chose as their Ring-bearer as the
+            # Ring tempted them (CR 701.54a), in the trigger's event
+            "ChoseRingBearer",
+            "ChoseOtherRingBearer",
         ),
         "target_or_event",
     ),
@@ -582,10 +586,15 @@ CONDITION_GROUPS: Mapping[str, str] = {
 }
 
 #: A mode the controller chose as the permanent entered: a free choice
-#: (:class:`Choice` ``mode_as_entered``), never a condition.
-MODE_AS_ENTERED: frozenset[str] = frozenset(
-    {"ChosenLabelIs", "ChoseRingBearer", "ChoseOtherRingBearer"}
-)
+#: (:class:`Choice` ``mode_as_entered``), never a condition. The choice of a
+#: Ring-bearer is not one: CR 701.54a, "Each time the Ring tempts you, choose
+#: a creature you control. That creature becomes your Ring-bearer", a choice
+#: made as the Ring tempts, which an intervening "if" asks about ("Whenever
+#: the Ring tempts you, if you chose a creature other than Galadriel as your
+#: Ring-bearer, scry 3." — Galadriel of Lothlórien: a condition, CR 603.4)
+#: and which "Whenever you choose a creature as your Ring-bearer" watches as
+#: its event (Call of the Ring: :data:`TRIGGER_EVENT_CONDITIONS`).
+MODE_AS_ENTERED: frozenset[str] = frozenset({"ChosenLabelIs"})
 
 #: Condition tags phase writes that are no terms of an instruction, with why.
 NOT_TERMS_CONDITIONS: Mapping[str, str] = {
@@ -634,6 +643,13 @@ TRIGGER_EVENT_CONDITIONS: Mapping[str, str] = {
         "which draws a draw trigger watches: 'Whenever an opponent draws a"
         " card except the first one they draw in each of their draw steps' —"
         " Orcish Bowmasters"
+    ),
+    "ChoseRingBearer": (
+        "the choice a trigger on the Ring's tempting watches: 'Whenever you"
+        " choose a creature as your Ring-bearer' — Call of the Ring, which"
+        " phase writes as the Ring tempting you (CR 701.54a: 'Each time the"
+        " Ring tempts you, choose a creature you control') with this"
+        " condition, not an 'if' after it"
     ),
 }
 

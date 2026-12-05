@@ -4250,15 +4250,14 @@ def _chosen_as_it_entered(condition: object) -> bool:
     (a :class:`terms.Choice`, never a :class:`terms.Condition`). With any
     other part (an "And" of the label and a state: Barrensteppe Siege's
     "Mardu — (...) if a creature died under your control this turn"), that
-    part is still a condition. The record's :data:`terms.MODE_AS_ENTERED`
-    also holds the choice of a Ring-bearer (CR 701.54a), which no ruling
-    names a mode chosen as the permanent enters: the word still reads it."""
+    part is still a condition. The choice of a Ring-bearer (CR 701.54a) is
+    none: a condition in the record, and the word reads it."""
     parts = (
         list_field(condition, "conditions")
         if tag_of(condition) == "And"
         else [condition]
     )
-    return bool(parts) and all(tag_of(p) == "ChosenLabelIs" for p in parts)
+    return bool(parts) and all(tag_of(p) in terms.MODE_AS_ENTERED for p in parts)
 
 
 def _holds_when_cast(root: object, condition: object) -> bool:
