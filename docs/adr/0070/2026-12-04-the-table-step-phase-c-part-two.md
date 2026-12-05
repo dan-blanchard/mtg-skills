@@ -321,3 +321,26 @@ rows stay, as the owner ruled ("An event's qualifier keeps the condition value u
 event's rate reads it"). Every row's recount equals its stated count; no loose link; lanes:
 none changed. The tables hold DRAW 23 rows (twelve blocked), MANA 19 (twelve blocked), DEATH
 30 (twenty-three blocked), USES 2.
+
+### The part's simplify pass and its proof against main
+
+A simplify pass (`586c92e9`) shares one walk of a unit's earlier effects between L33b's and
+DEATH L16b's predicates, gives the removal rows' `_holds` its gate, and moves no fact: its
+dump equals C12's (`f4ffc8da`) in `pool.json`, the facts, the lanes and the table scan. The
+full dump of `586c92e9` against main's baseline (`table-c2/verdict-586c92e9-vs-main.txt`):
+the numbers moved on the three slices' cards alone (card draw 23 cards, mana 4, removal 13
+theirs and 14 yours, with My Forces Are Innumerable's yours, legal nowhere), the removal row
+on Giant Albatross (limited and Brawl), Maestros Diabolist, Possessed Barbarian and Raphael,
+Fiendish Savior (Commander), no wipe row, no lane, no loose link, every table row's recount
+equal to its stated count, closures and pairs clean. The need pages
+(`needtop-commander.txt`, `needtop-brawl.txt`, `needmoves-*.txt`): on the Commander board 316
+pages change in order and 319 in values, on the Historic Brawl board 168 and 171, and none
+changes in its top 10 or its top 25. The pages changing most are "creatures that leaves" and
+"creatures that dies" (11,129 and 7,982 cards on Commander): each mover falls, as its link's
+condition value says (Raphael, Fiendish Savior rank 269 to 295, Maestros Diabolist 758 to
+1,131, Arcum's Whistle 3,108 to 4,695 on "creatures that leaves"; the Devil token's death
+trigger, the destruction and the granted abilities now read at 0.70), and Giant Albatross's
+`certain` rung turns over (its destruction another player's to decline); the best rank any
+mover reaches on any changed page is 44 (Demon of Wailing Agonies), every move down, as the
+rulings say. CI's checks and the standing checks pass on the part's last commit
+(`table-c2/ci-final.txt`, `table-c2/standing-checks-final.txt`).
