@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Seven rows cannot be deleted without a wrong answer by the card's text
+    """Seventeen rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -90,6 +90,16 @@ def test_the_rows_a_gap_blocks():
     attacks, defending player may draw a card.": their draw, counted on
     another player's share, their own "may" there)."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
+        "L2a",
+        "L2b",
+        "L2c",
+        "L2d",
+        "L2e",
+        "L2f",
+        "L2g",
+        "L2h",
+        "L2i",
+        "L10c",
         "L19b",
         "L25d",
         "L27b",
@@ -248,20 +258,22 @@ def _neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_rows_each_row_is_deleted_with():
-    """Three rows must be deleted with or after others: each undoes a row it
-    names on some card, or a row it names (L2) reads the fact it turns. L48,
+    """One row must be deleted with or after another: L45 undoes L10 on Trail
+    of Crumbs. L10 and L10c, deleted with L2 while L2 read the finished link's
+    ``optional``, are deleted alone since the table step's C13 narrowed L2: its
+    rows read the option as the table read it before (``legacy.tabled_option``).
+    L48,
     deleted with L27 until the table step's C12 deleted L27's station tiers,
     is deleted alone. (L20 undid L43 until the table step's B1-3 read Gix,
     Yawgmoth Praetor's and Unifying Theory's each-player payment on the
     controller's share; L20b, which undid L25, went with it in the table
     step's C3.)"""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
-        "L10": ("L2",),
-        "L10c": ("L2",),
-        "L45": ("L10", "L10c"),
+        "L45": ("L10",),
     }
-    assert legacy.deleted_with("L45") == {"L45", "L10", "L10c", "L2"}
-    assert legacy.deleted_with("L2") == {"L2"}
+    assert legacy.deleted_with("L45") == {"L45", "L10"}
+    assert legacy.deleted_with("L10c") == {"L10c"}
+    assert legacy.deleted_with("L2a") == {"L2a"}
 
 
 @pytest.mark.parametrize(
@@ -270,25 +282,6 @@ def test_the_rows_each_row_is_deleted_with():
         # (row, card, the link's verb, the fact that row alone gives neither
         # reading's value). Each card's text is its oracle text
         # (``scryfall-lookup``).
-        # "Whenever Weatherlight deals combat damage to a player, look at the
-        # top five cards of your library. You may reveal a historic card from
-        # among them and put it into your hand.": with L10 gone, the "up to"
-        # makes the dig optional, and L2 words it
-        (
-            "L10",
-            "Weatherlight",
-            "Dig",
-            "unpriced: an optional trigger (plan E35 R6)",
-        ),
-        # "You may exert this creature as it attacks. When you do, draw a
-        # card.": with L10c gone, exert's "may" makes the draw optional, and
-        # L2 words it
-        (
-            "L10c",
-            "Watchful Naga",
-            "Draw",
-            "unpriced: an optional trigger (plan E35 R6)",
-        ),
         # "Whenever you sacrifice a Food, you may pay {1}. If you do, look at
         # the top two cards of your library. You may reveal a permanent card
         # from among them and put it into your hand.": L45 puts back the
@@ -364,15 +357,16 @@ def test_l34_a_cast_from_a_graveyard_is_cast_elsewhere_alone():
         assert [link.own_condition for link in links] == [False, False]
 
 
-def test_l2_an_optional_trigger_is_held_back():
+def test_l2_an_optional_trigger_is_no_count_once_reason():
     """Lunar Mystic's optional cast trigger ("you may pay {1}. If you do, draw a
-    card": a mana payment on a trigger, no cost the board prices) carries plan
-    E35's R6 word with the table, none without L2."""
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L2")
+    card": a mana payment on a trigger, no cost the board prices) carried plan
+    E35's R6 word by L2; since the table step's C13 narrowed L2 to nine
+    families (L2a to L2i), its draw carries none, and keeps "a condition"
+    (``test_links_optional_trigger``)."""
+    assert "L2" not in {dep.flag for dep in legacy.DRAW}
     (full,) = [k for k in _links("Lunar Mystic", legacy.DRAW) if k.verb == "Draw"]
-    (alone,) = [k for k in _links("Lunar Mystic", rest) if k.verb == "Draw"]
-    assert legacy.R6 in full.unpriced
-    assert legacy.R6 not in alone.unpriced
+    assert legacy.R6 not in full.unpriced
+    assert "a condition" in full.unpriced
 
 
 # ── slice 3: mana ──────────────────────────────────────────────────────────────

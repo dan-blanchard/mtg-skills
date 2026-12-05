@@ -117,6 +117,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     step_player,
     tag_of,
     targeted_players,
+    trigger_watched,
     trigger_zone_changes,
     unit_repeats,
     with_its_removal,
@@ -2927,10 +2928,9 @@ def watches_your_land_entering(unit: AbilityUnit) -> bool:
 
 
 def _watched(unit: AbilityUnit) -> object:
-    """The object a trigger watches: its ``valid_card``, or a damage trigger's
-    ``valid_source``."""
-    watched = getattr(unit.node, "valid_card", None)
-    return getattr(unit.node, "valid_source", None) if watched is None else watched
+    """The object a trigger watches (the shared read,
+    ``reads.trigger_watched``)."""
+    return trigger_watched(unit.node)
 
 
 def _event_object(

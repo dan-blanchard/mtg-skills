@@ -1816,6 +1816,14 @@ def _names_itself(filt: object, *, among_others: bool) -> bool:
     return tag == "SelfRef"
 
 
+def trigger_watched(trig: object) -> object:
+    """The object a trigger watches: its ``valid_card``, or a damage trigger's
+    ``valid_source`` ("Whenever this artifact deals combat damage to a
+    player"); ``None`` where it names neither."""
+    watched = getattr(trig, "valid_card", None)
+    return getattr(trig, "valid_source", None) if watched is None else watched
+
+
 def watches_itself(trig: object, *, among_others: bool = False) -> bool:
     """Whether a trigger or replacement watches the card itself: its
     ``valid_card`` is ``SelfRef`` ("When ~ dies"), or — ``among_others`` — a

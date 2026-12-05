@@ -195,15 +195,14 @@ def test_a_vigilance_creature_still_waits_to_attack(board):
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_draw_on_combat_damage_to_a_player_waits(board):
     """Shadowmage Infiltrator ({1}{U}{B}): "Fear. Whenever this creature
-    deals combat damage to a player, you may draw a card." An optional
-    trigger, held back and read at its rate (fewer uses than once): each
-    unblocked attack from the turn after the cast, 0.95 x 0.42 x 0.75 x
-    1.4751 = 0.4414 cards on limited, not 0.95 x 0.42 x 0.75 x 2.2711 =
-    0.6796; or once, the turn after the cast, where that is fewer (0.95 x
-    0.6582 = 0.6253 on Brawl)."""
+    deals combat damage to a player, you may draw a card." A free "you may"
+    on a trigger the board has a rate for, read at its rate since the table
+    step's C13 (no count-once word; before, the fewer of its rate's uses and
+    once, 0.95 x 0.6582 = 0.6253 on Brawl): each unblocked attack from the
+    turn after the cast, 0.95 x 0.42 x 0.75 x 1.4751 = 0.4414 cards on
+    limited, not 0.95 x 0.42 x 0.75 x 2.2711 = 0.6796."""
     rate = board.attack_rate * (1 - board.blocked)
-    late = _late(3, board, "creature")
-    hand = DELIVERED * min(rate * turns_out(3, board, "creature", wait=1), late)
+    hand = DELIVERED * rate * turns_out(3, board, "creature", wait=1)
     card = test_card("Shadowmage Infiltrator")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
     assert hand < 0.8 * DELIVERED * rate * turns_out(3, board, "creature")
@@ -332,8 +331,9 @@ def test_an_upkeep_trigger_does_not_wait_out_sickness(board):
 HAND = [
     # 0.95 x 3 x 0.42 x 0.25 x T2(1)
     ("Saprazzan Heir", cards_gained, (0.5802, 0.6995, 0.5762)),
-    # 0.95 x 0.42 x 0.75 x T3(1); on Brawl once, 0.95 x 0.6582
-    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6253, 0.5447)),
+    # 0.95 x 0.42 x 0.75 x T3(1) (on Brawl once, 0.95 x 0.6582 = 0.6253,
+    # until the table step's C13 took the count-once word off a free "may")
+    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6331, 0.5447)),
     # 0.95 x max(0.42 x T5(1), 0.75 x min(0.42 x T5(1), once)): the draw
     ("Yennett, Cryptic Sovereign", cards_gained, (0.3685, 0.6594, 0.6190)),
     # 0.42 x 0.75 x each turn's weight from the next x that turn's take
@@ -601,20 +601,20 @@ def test_a_ninjas_damage_trigger_waits_on_the_hard_cast_and_has_a_route():
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5086), (BRAWL, 0.7297), (COMMANDER, 0.6921)],
+    [(LIMITED, 0.5086), (BRAWL, 0.7398), (COMMANDER, 0.6921)],
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
     """Ninja of the Deep Hours ({3}{U}): "Ninjutsu {1}{U} … Whenever this
-    creature deals combat damage to a player, you may draw a card." An
-    optional trigger, held back: the fewer of its rate's uses and once, each
-    route on its own. Limited: no wait 0.95 x 0.315 x 1.9252 = 0.5761 (once,
-    0.95 x 0.7885, is more); waiting 0.95 x 0.315 x 1.1731 = 0.3510 (once a
-    turn later, 0.95 x 0.4571, is more); 0.70 x 0.5761 + 0.30 x 0.3510 =
-    0.5086 cards, not 0.5761. Brawl: no wait once, 0.95 x 0.8433 = 0.8011
-    (under 0.95 x 0.315 x 2.7252 = 0.8155); waiting 0.95 x 0.315 x 1.8819 =
-    0.5632; 0.5608 + 0.1689 = 0.7297. Commander: 0.95 x 0.315 x 2.5778 =
-    0.7714 and 0.95 x 0.315 x 1.6947 = 0.5071; 0.5400 + 0.1521 = 0.6921."""
+    creature deals combat damage to a player, you may draw a card." A free
+    "you may" read at its rate (the table step's C13: no count-once word),
+    each route on its own. Limited: no wait 0.95 x 0.315 x 1.9252 = 0.5761;
+    waiting 0.95 x 0.315 x 1.1731 = 0.3510; 0.70 x 0.5761 + 0.30 x 0.3510 =
+    0.5086 cards, not 0.5761. Brawl: no wait 0.95 x 0.315 x 2.7252 = 0.8155
+    (held to once before C13, 0.95 x 0.8433 = 0.8011: 0.7297); waiting 0.95
+    x 0.315 x 1.8819 = 0.5632; 0.5709 + 0.1689 = 0.7398. Commander: 0.95 x
+    0.315 x 2.5778 = 0.7714 and 0.95 x 0.315 x 1.6947 = 0.5071; 0.5400 +
+    0.1521 = 0.6921."""
     got = cards_gained(test_card("Ninja of the Deep Hours"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
     (link,) = draw_links(test_card("Ninja of the Deep Hours"))
@@ -674,7 +674,7 @@ STILL = [
     # 0.9013 (no wait to weigh)
     ("Yuriko, the Tiger's Shadow", cards_gained, (0.7954, 0.8322, 0.8562)),
     # waits on its one route (above)
-    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6253, 0.5447)),
+    ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6331, 0.5447)),
     # haste (CR 702.10b): no wait
     ("Glorybringer", "theirs", (0.2877, 0.3072, 0.4940)),
 ]

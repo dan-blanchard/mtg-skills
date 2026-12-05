@@ -5,7 +5,11 @@ Card draw's count-once word "an optional trigger" (``legacy.R6``, row DRAW L2)
 held a repeating trigger whose instruction says "you may" to one use. S0 gives
 a word row's predicate the records the link's facts were read at
 (``legacy.draw_words``), so a row can hold a link by its record and unit, not
-the finished link alone.
+the finished link alone. S1 narrows L2: a free "you may" (CR 603.5: "The
+choice is made when the ability resolves") is no count-once reason; nine
+rows (L2a to L2i) keep the word on the families that would read wrong by
+their text, each by structure, each on the link's option as the table read
+it before C13 (``legacy.tabled_option``).
 """
 
 from __future__ import annotations
@@ -14,7 +18,8 @@ import dataclasses
 
 import pytest
 
-from mtg_utils._analysis.links import draws, legacy
+from mtg_utils._analysis.links import draw_impact, draws, legacy
+from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -76,3 +81,137 @@ def test_a_link_read_at_no_record_raises():
     ]
     with pytest.raises(LookupError):
         legacy.draw_words(dataclasses.replace(draw, unpriced=()), ())
+
+
+def _commander(name: str) -> float:
+    """The card's cards gained over a game on the Commander board, through
+    the public entry."""
+    return draw_impact.cards_gained(test_card(name), im.COMMANDER)
+
+
+def test_a_free_option_is_no_count_once_reason():
+    """ "At the beginning of your upkeep, you may draw two cards." (Bringer of
+    the Blue Dawn): the draw is the controller's own free "you may" on a
+    trigger the board has a rate for; no row words it. "Whenever you cast an
+    instant spell, you may pay {1}. If you do, draw a card." (Lunar Mystic):
+    its draw waits on mana paid as the trigger resolves, which the board does
+    not price, so it keeps "a condition" (the count-once ceiling, G55) but no
+    word for its option."""
+    (bringer,) = [
+        k for k in _links("Bringer of the Blue Dawn", legacy.DRAW) if k.verb == "Draw"
+    ]
+    assert bringer.optional
+    assert bringer.repeatable
+    assert legacy.R6 not in bringer.unpriced
+    assert bringer.unpriced == ()
+    (mystic,) = [k for k in _links("Lunar Mystic", legacy.DRAW) if k.verb == "Draw"]
+    assert legacy.R6 not in mystic.unpriced
+    assert "a condition" in mystic.unpriced
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        # "At the beginning of your upkeep, you may draw two cards." Commander:
+        # the use profile (draw_impact.uses: each own turn's chance the card is
+        # out, from the board's arrival and stay, the upkeep once a turn) sums
+        # to 1.3057 uses over a game; 1.3057 x 2 cards x 0.95 delivered =
+        # 2.4808 (main: 1.0120, once)
+        ("Bringer of the Blue Dawn", 2.4808),
+        # "At the beginning of combat on each player's turn, that player may
+        # draw a card." On your turn, your own "may" (the share's player);
+        # 3.4075 uses x 1 x 0.95 = 3.2371 (main: 0.7923)
+        ("Peace in Our Time", 3.2371),
+        # "At the beginning of your upkeep, you may look at the top three cards
+        # of your library, then put them back in any order." 3.3762 uses x 3
+        # filtered x 0.95 x 0.25 a filtered card = 2.4055 (main: 0.4859)
+        ("Mirri's Guile", 2.4055),
+        # "Whenever you cast a noncreature spell, you may draw a card. If you
+        # do, discard a card." 2.6029 uses x 0.95 = 2.4728 drawn and as many
+        # discarded: 2.4728 filtered x 0.25 = 0.6182 (main: 0.2064)
+        ("Jeskai Ascendancy", 0.6182),
+        # "Whenever Hakbal attacks, you may put a land card from your hand onto
+        # the battlefield. If you don't, draw a card." The free decline at its
+        # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores
+        # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868)
+        ("Hakbal of the Surging Soul", 0.8859),
+    ],
+)
+def test_a_free_option_reads_at_its_rate(name, value):
+    """Five movers through the public entry, each inside a range narrower
+    than its move, around the value worked from its use profile (the
+    profile's sum is the number's own intermediate, ``draw_impact.uses``)."""
+    assert value - 0.002 < _commander(name) < value + 0.002
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "verb", "value"),
+    [
+        # W1 "At the beginning of your upkeep, you may return target creature
+        # card from your graveyard to your hand." (1.474 with L2a deleted)
+        ("L2a", "Ravos, Soultender", "ChangeZone", 0.5527),
+        # W2 "At the beginning of your upkeep, you may put a card you own
+        # exiled with this enchantment into your hand." (2.445)
+        ("L2b", "Endless Horizons", "ChangeZone", 0.5934),
+        # W3 "At the beginning of your upkeep, you may search your library for
+        # a Rat card, reveal it, put it into your hand, then shuffle." (1.330)
+        ("L2c", "Ratcatcher", "SearchLibrary", 0.5202),
+        # W4 "... you may draw a card. If you do, discard a card unless a
+        # permanent entered the battlefield face down under your control this
+        # turn or you turned a permanent face up this turn." (2.702)
+        ("L2d", "Oblivious Bookworm", "Draw", 0.8732),
+        # W5 "you may discard a card. If you do, exile the top two cards of
+        # your library, then choose one of them. You may play that card this
+        # turn." (1.829)
+        ("L2e", "Party Thrasher", "GrantCastingPermission", 0.6096),
+        # W6 "At the beginning of your upkeep, you may discard a card. If you
+        # don't, sacrifice this creature and draw a card." (1.610)
+        ("L2f", "Lim-Dûl's Paladin", "Draw", 0.5770),
+        # W7 "... you may cast it without paying its mana cost if it's a spell
+        # with mana value less than or equal to Ryan's power." (0.545)
+        ("L2g", "Ryan Sinclair", "CastFromZone", 0.4458),
+        # W8 "Whenever equipped creature deals combat damage to a player, you
+        # may draw two cards. If you do, discard a card." (1.270)
+        ("L2h", "Mask of Memory", "Draw", 1.0418),
+        # W9 "Whenever this artifact deals combat damage to a player, you may
+        # draw a card. If you do, discard a card." (0.284)
+        ("L2i", "Izzet Keyrune", "Draw", 0.2064),
+    ],
+)
+def test_a_held_family_keeps_the_word(flag, name, verb, value):
+    """Each family the rulings do not yet read right keeps the count-once word
+    by its row alone, and the card its value before C13 (main's, the number's
+    own output, inside a range far narrower than the move the row holds back,
+    in the comment)."""
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != flag)
+    full = [k for k in _links(name, legacy.DRAW) if k.verb == verb]
+    alone = [k for k in _links(name, rest) if k.verb == verb]
+    assert any(legacy.R6 in k.unpriced for k in full)
+    assert not any(legacy.R6 in k.unpriced for k in alone)
+    assert value - 0.002 < _commander(name) < value + 0.002
+
+
+@pytest.mark.parametrize(
+    ("name", "verb"),
+    [
+        # "… look at the top five cards of your library. You may reveal a
+        # historic card from among them and put it into your hand." (an "up
+        # to" L10 drops)
+        ("Weatherlight", "Dig"),
+        # "You may exert this creature as it attacks. When you do, draw a
+        # card." (exert's "may" L10c drops)
+        ("Watchful Naga", "Draw"),
+        # "Whenever you sacrifice a Food, you may pay {1}. If you do, look at
+        # the top two cards of your library. You may reveal a permanent card
+        # from among them …" (L45 writes the trigger's "may" on the dig)
+        ("Trail of Crumbs", "Dig"),
+    ],
+)
+def test_a_word_row_reads_the_option_as_tabled(name, verb):
+    """The rows hold a link by its option as the table read it before C13
+    (``legacy.tabled_option``), not the finished link's: deleting L10, L10c
+    or L45 moves no count-once word."""
+    full = [k.unpriced for k in _links(name, legacy.DRAW) if k.verb == verb]
+    for flags in ({"L10"}, {"L10c"}, {"L10", "L45"}):
+        rest = tuple(dep for dep in legacy.DRAW if dep.flag not in flags)
+        assert [k.unpriced for k in _links(name, rest) if k.verb == verb] == full

@@ -529,6 +529,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     punisher_choice,
     static_affected,
     tag_of,
+    trigger_watched,
+    with_its_removal,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
@@ -983,6 +985,11 @@ _your_up_to = _your_may("up_to")
 _your_keyword_may = _your_may("keyword")
 
 
+def _up_to_here(d: DrawRead) -> bool:
+    """L10's predicate: an "up to" of the controller's on the instruction."""
+    return any(map(_your_up_to, d.site.record.decides))
+
+
 def _bought_by_keyword_action(d: DrawRead) -> bool:
     """The instruction carries the "you may" of the card's own optional
     keyword action, which its trigger's own record holds (an exploit or exert
@@ -1036,6 +1043,342 @@ def _trigger_may_whose(d: DrawRead) -> str:
 def _trigger_may_here(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
     may = tm.Decider("you", "may", "taken", carried=False, written="trigger")
     return dataclasses.replace(rec, decides=(*rec.decides, may))
+
+
+def _your_trigger_may(d: DrawRead) -> bool:
+    """L45's predicate: the instruction is in a trigger whose own "may" is
+    the controller's."""
+    return _trigger_may(d) and _trigger_may_whose(d) == "you"
+
+
+#: How card draw read the controller's option before the table step's C13
+#: (rows L10, L10c and L45: their flags, predicates and readings), frozen for
+#: the count-once word rows (:func:`tabled_option`), so deleting a row here
+#: moves no word.
+_TABLED_OPTION: tuple[
+    tuple[str, Callable[[DrawRead], bool], Callable[[tm.Terms, Any], tm.Terms]], ...
+] = (
+    ("L10", _up_to_here, _dropping(_your_up_to)),
+    ("L10c", _bought_by_keyword_action, _dropping(_your_keyword_may)),
+    ("L45", _your_trigger_may, _trigger_may_here),
+)
+
+
+def tabled_option(d: DrawRead) -> bool:
+    """Whether the link ``d`` reads is optional as the whole table read it
+    before the table step's C13: its record read through every standing row
+    of :data:`DRAW` that names ``optional`` and through L10's, L10c's and
+    L45's readings (:data:`_TABLED_OPTION`, whether or not they still stand),
+    on its share. The count-once word rows hold a link by it, not by the
+    finished link's ``optional``, so deleting L10, L10c or L45 releases or
+    catches no word (the design's §4, measured both ways)."""
+    frozen = {flag for flag, _holds, _reading in _TABLED_OPTION}
+    rec = d.site.record
+    rows = [
+        dep
+        for dep in DRAW
+        if dep.words is None
+        and "optional" in dep.facts
+        and dep.flag not in frozen
+        and dep.applies(d)
+    ]
+    for dep in rows:
+        if dep.reads is not None:
+            rec = dep.reads(rec, d)
+    for _flag, holds, reading in _TABLED_OPTION:
+        if holds(d):
+            rec = reading(rec, d)
+    rec = tm.resolved(rec, d.share)
+    optional = tm.optional(dataclasses.replace(d.site, record=rec))
+    for dep in rows:
+        if dep.sets is not UNSET:
+            optional = cast("bool", dep.sets)
+    return optional
+
+
+# ── an optional trigger's count-once word, held by family (C13) ────────────────
+
+
+def _link_of(d: DrawRead) -> DrawLink:
+    """The finished link a count-once word row reads (:func:`draw_words`
+    sets it)."""
+    assert d.link is not None
+    return d.link
+
+
+def _held_optional(
+    family: Callable[[DrawRead], bool], *earlier: Callable[[DrawRead], bool]
+) -> Callable[[DrawRead], bool]:
+    """A count-once word row's predicate: a link of ``family`` that is
+    optional as the table read it before C13 (:func:`tabled_option`) and in
+    none of the ``earlier`` rows' families: a link two families hold is the
+    first's, one row each, so every word is one row's (Sword of Light and
+    Shadow's graveyard return is L2a's, not L2h's; Elfhame Sanctuary's search
+    L2c's, not L2d's; Neyam Shai Murad's L2a's, not L2d's; Bob the Claymore's
+    L2c's, not L2h's; Intet, the Dreamer's L2d's, not L2e's). Deleting the
+    first row hands such a link to the later one's family: the slice that
+    deletes it adds the later family's hold back."""
+
+    def holds(d: DrawRead) -> bool:
+        return family(d) and not any(test(d) for test in earlier) and tabled_option(d)
+
+    return holds
+
+
+def _returns_from(zone: str) -> Callable[[DrawRead], bool]:
+    """A return of a card to a hand from ``zone`` (W1: a graveyard; W2:
+    exile, the cards the card exiled itself)."""
+
+    def test(d: DrawRead) -> bool:
+        link = _link_of(d)
+        return link.route == "to_hand" and link.from_zone == zone
+
+    return test
+
+
+def _found_in_library(d: DrawRead) -> bool:
+    """W3: a search or reveal of a library for a named kind, put into a hand
+    (a typed dig keeps its own reading: read as found)."""
+    link = _link_of(d)
+    return (
+        link.route == "to_hand" and link.from_zone == "Library" and link.verb != "Dig"
+    )
+
+
+def _parked_in_its_unit(d: DrawRead) -> bool:
+    """W4: the ability holds a clause phase parked (``Unimplemented``)."""
+    return d.unit is not None and any(
+        tag_of(n) == "Unimplemented" for n in iter_typed_nodes(d.unit.node)
+    )
+
+
+def _wait_not_carried(d: DrawRead) -> bool:
+    """W5: the instruction's record waits on nothing while an earlier
+    instruction of its ability (a shorter field path of the same unit, not a
+    cost) waits on something: an "if you do" the record does not carry to a
+    later instruction acting on what the waiting one made."""
+    k = d.site.key
+    return d.site.record.after is None and any(
+        key.origin == k.origin
+        and key.unit == k.unit
+        and key.path[:1] != ("costs",)
+        and len(key.path) < len(k.path)
+        and rec.after is not None
+        for key, rec in d.site.terms.items()
+    )
+
+
+def _with_its_own_removal(d: DrawRead) -> bool:
+    """W6: the instruction happens only as the ability removes its own card
+    (``reads.with_its_removal``)."""
+    return d.unit is not None and id(d.node) in with_its_removal(d.unit)
+
+
+#: The fields of a ``CastFromZone`` the record does not read (W7): a
+#: constraint on the cast spell, an alternative or an additional cost.
+_UNREAD_CAST_TERMS = ("constraint", "alt_ability_cost", "additional_cost")
+
+
+def _unread_cast_terms(d: DrawRead) -> bool:
+    """W7: a cast whose own constraint or alternative or additional cost the
+    record does not read."""
+    return tag_of(d.node) == "CastFromZone" and any(
+        present(getattr(d.node, field, None)) for field in _UNREAD_CAST_TERMS
+    )
+
+
+def _equipment_trigger(d: DrawRead) -> bool:
+    """W8: an Equipment's trigger on its equipped creature (the link carries
+    the equip mana, ``hosted``)."""
+    return _link_of(d).hosted is not None
+
+
+def _noncreature_own_combat(d: DrawRead) -> bool:
+    """W9: a trigger on the card's own combat (the trigger watches the card
+    itself, ``reads.trigger_watched``) on a card that is no creature and no
+    Vehicle (whose crew the number reads): it fights only after an
+    animation the number does not price."""
+    tree = d.site.tree
+    return (
+        bool(_link_of(d).combat)
+        and _link_of(d).hosted is None
+        and d.unit is not None
+        and tag_of(trigger_watched(d.unit.node)) in (None, "SelfRef")
+        and "Creature" not in tree.card_types
+        and "Vehicle" not in tree.card_subtypes
+        and not any(kw.lower().startswith("crew") for kw in tree.card_keywords)
+    )
+
+
+def _r6(_link: DrawLink) -> tuple[str, ...]:
+    return (R6,)
+
+
+#: What blocks deleting L2a, L2b and L2c: the owner's ruling G72 (2026-12-06)
+#: holds them at main's reading until an input for the supply is measured.
+_SUPPLY_NOT_MEASURED = (
+    "RULED (the owner's G72, 2026-12-06: 'A repeating optional trigger that"
+    " needs a supply no input measures counts once (...) a card of a named"
+    " kind in a graveyard to return, in a library to find, or in the card's"
+    " own exile pile (...) until an input for that supply is measured'):"
+    " released by a measured input of "
+)
+
+
+#: The nine families of C13, in the table's order (W1 to W9 of the design).
+_W1 = _returns_from("Graveyard")
+_W2 = _returns_from("Exile")
+_W3 = _found_in_library
+_W4 = _parked_in_its_unit
+_W5 = _wait_not_carried
+_W6 = _with_its_own_removal
+_W7 = _unread_cast_terms
+_W8 = _equipment_trigger
+_W9 = _noncreature_own_combat
+
+
+DRAW_HOLDS: tuple[Departure, ...] = (
+    Departure(
+        "L2a",
+        ("unpriced",),
+        "an optional repeating trigger returning a card from a graveyard ('At"
+        " the beginning of your upkeep, you may return target creature card"
+        " from your graveyard to your hand.' — Ravos, Soultender) is held to"
+        " one use",
+        17,
+        _held_optional(_W1),
+        words=_r6,
+        blocked_by=_SUPPLY_NOT_MEASURED
+        + "the count of cards of the named kind in your graveyard by turn (the"
+        " board's graveyard_per_turn is a flow of every card, no stock by kind)",
+    ),
+    Departure(
+        "L2b",
+        ("unpriced",),
+        "an optional repeating trigger returning a card the card exiled itself"
+        " ('you may put a card you own exiled with this enchantment into your"
+        " hand' — Endless Horizons) is held to one use",
+        4,
+        _held_optional(_W2, _W1),
+        words=_r6,
+        blocked_by=_SUPPLY_NOT_MEASURED
+        + "the size of the card's own exile pile (Endless Horizons' Plains, a"
+        " deck fact; the instants and sorceries Ethereal Forager's delve"
+        " exiled, which nothing carries)",
+    ),
+    Departure(
+        "L2c",
+        ("unpriced",),
+        "an optional repeating trigger searching or revealing a library for a"
+        " named kind ('you may search your library for a Rat card' —"
+        " Ratcatcher) is held to one use",
+        10,
+        _held_optional(_W3, _W1, _W2),
+        words=_r6,
+        blocked_by=_SUPPLY_NOT_MEASURED
+        + "the deck's count of the kind or name (a Rat card, a card named"
+        " Tempest Hawk, Elfhame Sanctuary's basic land: a DrawDeck's land share"
+        " where a deck is given, none on the pool boards)",
+    ),
+    Departure(
+        "L2d",
+        ("unpriced",),
+        "an optional repeating trigger whose ability holds a clause phase"
+        " parked ('If you do, you skip your draw step this turn.' — Elfhame"
+        " Sanctuary) is held to one use",
+        4,
+        _held_optional(_W4, _W1, _W2, _W3),
+        words=_r6,
+        blocked_by="the parked clause read (phase, or the recovery grammar):"
+        " Elfhame Sanctuary's skipped draw step takes the step's card (CR"
+        " 614.10, 504.1) and Oblivious Bookworm's 'discard a card unless ...'"
+        " is a discard no link reads; with L2d deleted, Oblivious Bookworm"
+        " would read a free repeating loot, 0.873 to 2.702 cards on Commander"
+        " (Elfhame Sanctuary is held by L2c too)",
+    ),
+    Departure(
+        "L2e",
+        ("unpriced",),
+        "an optional repeating trigger whose play acts on a set an earlier"
+        " instruction made under an 'if you do' the record does not carry to"
+        " it ('you may discard a card. If you do, exile the top two cards of"
+        " your library, then choose one of them. You may play that card this"
+        " turn.' — Party Thrasher) is held to one use",
+        4,
+        _held_optional(_W5, _W1, _W2, _W3, _W4),
+        words=_r6,
+        blocked_by="two record fixes: the wait carried to an instruction acting"
+        " on the set a waiting instruction made, and the give-ups the record"
+        " calls free held as payments (Ardent Dustspeaker's graveyard card,"
+        " Neera, Wild Mage's spell put on the bottom); with L2e deleted, Party"
+        " Thrasher's play would read every attack free, 0.610 to 1.829 cards"
+        " on Commander",
+    ),
+    Departure(
+        "L2f",
+        ("unpriced",),
+        "an optional repeating trigger's draw that happens only as the ability"
+        " sacrifices its own card ('you may discard a card. If you don't,"
+        " sacrifice this creature and draw a card.' — Lim-Dûl's Paladin) is"
+        " held to one use",
+        1,
+        _held_optional(_W6, _W1, _W2, _W3, _W4, _W5),
+        words=_r6,
+        blocked_by="card draw reading the shared reads.with_its_removal as the"
+        " removal number does (the instructions that happen only with the"
+        " card's removal go off once); with L2f deleted, Lim-Dûl's Paladin"
+        " would draw at every upkeep, 0.577 to 1.610 cards on Commander",
+    ),
+    Departure(
+        "L2g",
+        ("unpriced",),
+        "an optional repeating trigger's cast whose own constraint or"
+        " alternative cost the record does not read ('you may cast it if it's"
+        " a spell with mana value less than or equal to Ryan's power' — Ryan"
+        " Sinclair) is held to one use",
+        6,
+        _held_optional(_W7, _W1, _W2, _W3, _W4, _W5, _W6),
+        words=_r6,
+        blocked_by="the record reading a cast's constraint as a condition"
+        " (ONE-VALUE: a state, a count) and an alternative cost's discard as a"
+        " payment (COST: spare cards; The Infamous Cruelclaw's 'by discarding a"
+        " card rather than paying its mana cost')",
+    ),
+    Departure(
+        "L2h",
+        ("unpriced",),
+        "an optional repeating trigger of an Equipment on its equipped"
+        " creature ('Whenever equipped creature deals combat damage to a"
+        " player, you may draw two cards. If you do, discard a card.' — Mask"
+        " of Memory) is held to one use",
+        7,
+        _held_optional(_W8, _W1, _W2, _W3, _W4, _W5, _W6, _W7),
+        words=_r6,
+        blocked_by="RULED, not yet built (the owner's G73, 2026-12-06: 'The"
+        " ruling on an Equipment's carried ability (G51) reaches a trigger"
+        " printed on the Equipment itself (...) it reads the one condition"
+        " value under the count-once ceiling until an Equipment's carrier is a"
+        " supply'): the Equipment's own trigger read at the condition value in"
+        " place of this word (Mask of Memory 1.042 to 0.889 cards on"
+        " Commander)",
+    ),
+    Departure(
+        "L2i",
+        ("unpriced",),
+        "an optional repeating trigger on the card's own combat on a card that"
+        " is no creature and no Vehicle ('Whenever this artifact deals combat"
+        " damage to a player, you may draw a card.' — Izzet Keyrune, a"
+        " creature only after its activated animation) is held to one use",
+        1,
+        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W6, _W7, _W8),
+        words=_r6,
+        blocked_by="the animation's cost read as what the trigger waits on (the"
+        " use-rate table measures activated abilities, Board.use_rate, but"
+        " nothing ties an animation to a combat trigger); with L2i deleted,"
+        " Izzet Keyrune would read a combat rate it has only when animated,"
+        " 0.206 to 0.284 cards on Commander",
+    ),
+)
 
 
 # ── the table ──────────────────────────────────────────────────────────────────
@@ -1270,12 +1613,8 @@ DRAW: tuple[Departure, ...] = (
         " the link's: card draw's optional reads the instruction's own 'may'"
         " and the trigger's only",
         178,
-        lambda d: any(_your_up_to(x) for x in d.site.record.decides),
+        _up_to_here,
         reads=_dropping(_your_up_to),
-        # L2 reads the finished link's optional: deleted alone, L10 hands L2's
-        # count-once word to fifteen "up to" digs on a rated trigger that
-        # neither reading words (Weatherlight)
-        delete_with=("L2",),
     ),
     Departure(
         "L10c",
@@ -1287,10 +1626,14 @@ DRAW: tuple[Departure, ...] = (
         8,
         _bought_by_keyword_action,
         reads=_dropping(_your_keyword_may),
-        # L2 reads the finished link's optional: deleted alone, L10c hands L2's
-        # count-once word to three exert triggers neither reading words
-        # (Anep, Vizier of Hazoret; Clockwork Droid; Watchful Naga)
-        delete_with=("L2",),
+        blocked_by="the record holding exploit's 'you may sacrifice a creature'"
+        " (CR 702.110a) as a plain creature given up, a cost (the owner's G44:"
+        " 'Exploit and exert are optional costs, priced by the ruling on costs."
+        " (...) the card-draw row L10c is deleted as a cost with its supply,"
+        " never as a plain \"you may\"'), and exert's choice (CR 701.43a) as"
+        " a payment the number's exert reading prices (the owner's G74,"
+        ' 2026-12-06: \'the slower attack rate is the cost, and "When you do"'
+        " adds no condition')",
     ),
     Departure(
         "L45",
@@ -1310,14 +1653,14 @@ DRAW: tuple[Departure, ...] = (
         # (Excavating Anurid, Yuma, Proud Protector), 163 before its counters
         # (Ingenious Prodigy)
         162,
-        lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
+        _your_trigger_may,
         reads=_trigger_may_here,
-        # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger, until
-        # costs part two priced its discard as a cost, no option): each
-        # drops the record's "you may" on the instruction, L45 adds the
-        # trigger's; L45 deleted alone, the link is not optional where
-        # both readings say optional
-        delete_with=("L10", "L10c"),
+        # undoes L10 (Trail of Crumbs): L10 drops the record's "you may" on
+        # the instruction, L45 adds the trigger's; L45 deleted alone, the
+        # link is not optional where both readings say optional (it undid
+        # L10c on Battlefield Scavenger until costs part two priced its
+        # discard as a cost, no option)
+        delete_with=("L10",),
     ),
     Departure(
         "L19b",
@@ -1342,25 +1685,10 @@ DRAW: tuple[Departure, ...] = (
         " The Dragon-Kami Reborn 1.387 to 1.982, whose plays the record does"
         " not link)",
     ),
-    Departure(
-        "L2",
-        ("unpriced",),
-        "an optional repeating trigger with a measured rate is held back to one"
-        " use: the count-once word 'an optional trigger (plan E35 R6)'",
-        # 210 before the table step's C3, whose L25 made Shakedown Heavy's,
-        # Bane, Lord of Darkness's and Palantír of Orthanc's draws optional;
-        # 207 before costs part two's item 3, whose option giving up the card
-        # itself is no option and goes off once (Blood Speaker, Sanctum of
-        # Ugin, Servant of the Stinger); 204 before its discard priced by
-        # spare cards (16 cards: Akki Ronin, Artist's Talent, Wandering
-        # Champion, …), 188 before its life (5 cards: Bringer of the Black
-        # Dawn, Erebos, Bleak-Hearted, Seymour Flux, Shessra, Death's Whisper,
-        # Voracious Tome-Skimmer), 183 before its counters (Ingenious
-        # Prodigy)
-        182,
-        lambda _d: True,
-        words=lambda link: (R6,) if link.optional else (),
-    ),
+    # L2 ("an optional repeating trigger with a measured rate is held back to
+    # one use", 182 cards) narrowed by the table step's C13: a free "you may"
+    # is no count-once reason; its nine families that would read wrong stand
+    *DRAW_HOLDS,
 )
 
 
