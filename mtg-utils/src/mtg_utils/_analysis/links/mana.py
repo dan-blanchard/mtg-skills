@@ -797,7 +797,9 @@ class ManaLink:
     #: (:class:`~links.outcomes.Branch`, the record's at its key, as a death
     #: link's: a die's row, a coin flip's win or loss, a mode chosen at
     #: random, an "instead" and what it replaces …). ``()`` for a link every
-    #: use delivers. Read by no number yet.
+    #: use delivers. The mana number weighs the kinds of
+    #: ``mana_impact.WEIGHED`` (``mana_impact.link_mana``,
+    #: ``impact.outcomes_weighed``).
     branch: tuple[Branch, ...] = ()
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
@@ -1812,28 +1814,36 @@ def _deciding_put(tree: ConceptTree, unit: AbilityUnit, search: object) -> objec
     search, up to the next search of the unit ("then shuffle and put that
     card on top. If you control a Dragon, put that card onto the battlefield
     tapped instead" — Embermouth Sentinel: its land arrives only by the
-    "instead"); ``None`` where there is none or its outcomes are the
-    search's own."""
+    "instead"); ``None`` where there is none, where its outcomes are the
+    search's own, or where a move onto the battlefield in another arm of its
+    outcomes brings the found cards too (held: either/or outcomes' S4)."""
     if tag_of(search) != "SearchLibrary":
         return None
+    found: object = None
+    arrivals: list[object] = []
     after = False
     for cnode in unit.effects:
         node = cnode.node
         if node is search:
             after = True
         elif after and tag_of(node) == "SearchLibrary":
-            return None
-        elif (
-            after
-            and puts_searched_card(node)
-            and getattr(node, "destination", None) == "Battlefield"
-        ):
-            return (
-                node
-                if decides(_branch_at(tree, search), _branch_at(tree, node))
-                else None
-            )
-    return None
+            break
+        elif after and getattr(node, "destination", None) == "Battlefield":
+            arrivals.append(node)
+            if found is None and puts_searched_card(node):
+                found = node
+    if found is None or not decides(_branch_at(tree, search), _branch_at(tree, found)):
+        return None
+    arm = _branch_at(tree, found)
+    if any(other_arm(arm, _branch_at(tree, node)) for node in arrivals):
+        # the found lands arrive by moves onto the battlefield in more than
+        # one arm ("10—19 | Put one of those cards onto the battlefield
+        # tapped (...) 20+ | Put those cards onto the battlefield tapped" —
+        # Druid of the Emerald Grove): the one link a search makes stands for
+        # the first alone, so it takes no arm of them, and the number keeps
+        # its reading of the search until each such move is a link of its own
+        return None
+    return found
 
 
 def _given_land(unit: AbilityUnit, searches: list[_Built]) -> list[_Built]:

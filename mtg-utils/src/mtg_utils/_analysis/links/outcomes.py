@@ -24,9 +24,11 @@ amendment "either/or outcomes: the shared fact and the shared weighing").
   is read), the links in no outcome combined by the family's ``together``.
 
 The card-draw number weighs them (``links.draw_impact``, ``together``
-:func:`add`); the removal number weighs a mode chosen at random
-(``impact.impact``, ``together`` max, the best of the links that resolve
-together; either/or outcomes' S3), the mana number none yet.
+:func:`add`); the removal and mana numbers weigh the kinds each reads
+(``impact.WEIGHED``, ``mana_impact.WEIGHED``: ``impact.outcomes_weighed``,
+``together`` max, the best of the links that resolve together; a mode chosen
+at random since either/or outcomes' S3, a die's rows since S4), each arm's
+chance already in its link's worth (``reads_its_share``).
 
 This module imports no link module and not the record (``links.terms``): the
 numbers that will weigh outcomes import it, and reach the record only through
@@ -179,14 +181,16 @@ def arm_chance(
     706.1a, 705.1), each time it is drawn (:attr:`Branch.times`, the flips
     drawn at once, R16, :func:`combine` multiplies in). A group whose arms
     are not added (friend or foe, a vote, outcomes no chance is read for)
-    weighs none: :func:`combine` takes the best or the smaller."""
+    weighs none: :func:`combine` takes the best or the smaller, so a link in
+    one reads 1 (a die with a modifier or several dice, R13's "the smaller
+    outcome", no share)."""
     if branch.kind in CONDITIONED:
         if branch.arm == "taken" or not weighed(
             branch, reads_its_own_doing=reads_its_own_doing
         ):
             return 1.0
         return 1 - arm_value(branch, value)
-    return branch.share or 0.0
+    return 1.0 if branch.share is None else branch.share
 
 
 def _never(_link: object) -> bool:

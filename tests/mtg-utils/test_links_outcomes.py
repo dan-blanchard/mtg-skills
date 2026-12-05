@@ -272,7 +272,7 @@ def test_the_card_draw_number_is_unchanged(name, before):
 # ── S3: the removal number adds the modes chosen at random, on fictional links ─
 #
 # Machinery tests of ``impact.impact``'s path from scored links to the number
-# (``_random_modes_added``, then ``sum_by_ability``). The links are fictional
+# (``outcomes_weighed``, then ``sum_by_ability``). The links are fictional
 # (the one real card the step moves is legal nowhere and is no test card): the
 # link builder is stood in for (``counted_links``), and each link reads a
 # literal worth times the number's own chance of a use (``impact._chance``,

@@ -548,7 +548,11 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Curse of the Cabal", 0.2323, 0.9290),
         ("Doom Foretold", 0.5468, 2.1870),
         ("Dystopia", 0.1121, 0.4484),
-        ("Earth-Cult Elemental", 0.2066, 0.8264),
+        # "1—9 | Each player sacrifices a permanent of their choice" is the one
+        # row of its d20 that reaches your side: your pick, 0.8264 a use, in
+        # 9 of 20 rolls since either/or outcomes' S4 weighs the rows, 0.45 x
+        # 0.8264 = 0.3719
+        ("Earth-Cult Elemental", 0.2066, 0.3719),
         ("Essence Leak", 0.1149, 0.4594),
         ("Hit // Run", 0.1366, 0.5465),
         ("Misguided Rage", 0.1562, 0.6247),

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
@@ -2263,10 +2263,10 @@ def _chance(link: DeathLink, board: Board) -> float:
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
     chance = board.conditional if declined or later or link.conditional else 1.0
-    for one in _random_only(link):
-        # one of its modes at random: this one its share of the time (the
-        # shared weighing's chance of the arm, one of N; either/or outcomes'
-        # S3)
+    for one in weighed_outcomes(link):
+        # an exclusive outcome the number weighs (:data:`WEIGHED`): this arm
+        # its chance of the use (the shared weighing's ``arm_chance``: a
+        # mode at random one of N, a die's row the faces it covers of N)
         chance *= arm_chance(one, value=board.conditional)
     return chance
 
@@ -4583,48 +4583,83 @@ def impact(
     if not scored:
         return (0.0, None)
     total = sum_by_ability(
-        _random_modes_added(
+        outcomes_weighed(
             [(got, link) for got, link in scored if link.whose != "self"], board
         ),
         event_rate=board.event_rate,
     )
-    # the card leaves once, by whichever of its links
+    # the card leaves once, by whichever of its links (a link of the card
+    # itself reads the whole card a use, no chance of the use: its exclusive
+    # outcomes are not weighed, as its conditions are not read)
     total += max((got for got, link in scored if link.whose == "self"), default=0.0)
     total = min(total, _ever(card, board, side))
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1] if best[0] > 0 else None)
 
 
-def _random_modes_added(
-    scored: list[tuple[float, DeathLink]], board: Board
-) -> list[tuple[float, DeathLink]]:
+#: The kinds of exclusive outcome (``outcomes.Branch.kind``) the removal
+#: number weighs by the shared weighing (``outcomes.combine``; the owner's
+#: ruling R13 of 2026-12-02, carried to every number by "a ruling reaches its
+#: reason"): each arm at its chance (:func:`_chance`), the arms of one group
+#: added, never the best of them. A mode chosen at random (either/or outcomes'
+#: S3), a die's results table (S4: each row the share of the die's faces it
+#: covers, CR 706.1a, 706.3a). Every other kind keeps the best link of the
+#: ability until its own slice weighs it.
+WEIGHED: frozenset[str] = frozenset({"random", "die"})
+
+
+def weighed_outcomes(
+    link: object, kinds: frozenset[str] | None = None
+) -> tuple[Branch, ...]:
+    """The exclusive outcomes of ``kinds`` (a number's weighed kinds; by
+    default :data:`WEIGHED`, the removal number's) ``link`` sits in,
+    outermost first; its other outcomes are left to their own slices."""
+    kinds = WEIGHED if kinds is None else kinds
+    return tuple(one for one in getattr(link, "branch", ()) if one.kind in kinds)
+
+
+def use_value(
+    scored: Sequence[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None = None,
+) -> float:
+    """What one use of one ability is worth, from its links' worths
+    (``scored``, each already at its arm's chance: :func:`_chance`, the mana
+    number's own): the exclusive outcomes of ``kinds`` weighed by the shared
+    weighing (``outcomes.combine``, the arms of a group added, each worth
+    taken as it is: ``reads_its_share``), and links that resolve together
+    the best of them, the removal and mana numbers' rule within one
+    ability."""
+    return combine(
+        [(got, _Outcomes(weighed_outcomes(link, kinds))) for got, link in scored],
+        value=board.conditional,
+        together=max,
+        reads_its_share=_reads_its_share,
+    )
+
+
+def outcomes_weighed[L](
+    scored: list[tuple[float, L]],
+    board: Board,
+    kinds: frozenset[str] | None = None,
+) -> list[tuple[float, L]]:
     """``scored`` with the links of each ability (:func:`sum_key`) that sit in
-    the modes of a mode chosen at random combined by the shared weighing
-    (``outcomes.combine``; the owner's ruling R13 of 2026-12-02: a mode chosen
-    at random at its share, the modes added, never the best of them): each
-    mode's best link, already at its share (:func:`_chance`), added to the
-    others'; links that resolve together keep the best. Read for the
-    ``random`` outcome alone (either/or outcomes' S3): every other kind keeps
-    the best link of the ability until its own slice weighs it. An ability
-    with no mode chosen at random is left as it is."""
-    if not any(_random_only(link) for _got, link in scored):
+    an exclusive outcome of ``kinds`` taken together as one use of it
+    (:func:`use_value`): the arms of one group added, each at its chance,
+    never the best of them; links that resolve together keep the best. An
+    ability with no such outcome is left as it is, its best link taken by
+    :func:`sum_by_ability`."""
+    if not any(weighed_outcomes(link, kinds) for _got, link in scored):
         return scored
-    by_key: dict[tuple[str, str], list[tuple[float, DeathLink]]] = {}
+    by_key: dict[tuple[str, str], list[tuple[float, L]]] = {}
     for got, link in scored:
         by_key.setdefault(sum_key(link), []).append((got, link))
-    out: list[tuple[float, DeathLink]] = []
+    out: list[tuple[float, L]] = []
     for items in by_key.values():
-        if not any(_random_only(link) for _got, link in items):
+        if not any(weighed_outcomes(link, kinds) for _got, link in items):
             out.extend(items)
             continue
-        views = [(got, _Outcomes(_random_only(link))) for got, link in items]
-        added = combine(
-            views,
-            value=board.conditional,
-            together=max,
-            reads_its_share=_reads_its_share,
-        )
-        out.append((added, items[0][1]))
+        out.append((use_value(items, board, kinds), items[0][1]))
     return out
 
 
@@ -4634,15 +4669,10 @@ class _Outcomes(NamedTuple):
     branch: tuple[Branch, ...]
 
 
-def _random_only(link: DeathLink) -> tuple[Branch, ...]:
-    """The modes chosen at random ``link`` sits in, its other outcomes left to
-    their own slices."""
-    return tuple(one for one in link.branch if one.kind == "random")
-
-
 def _reads_its_share(_link: _Outcomes) -> bool:
-    """A removal link's worth already carries its random mode's share
-    (:func:`_chance`, read by every reading of a use: the rows' too)."""
+    """A link's worth already carries its arm's chance (:func:`_chance`, read
+    by every reading of a use: the rows' too; the mana number's own), so its
+    arm is taken as it is, never weighed twice."""
     return True
 
 

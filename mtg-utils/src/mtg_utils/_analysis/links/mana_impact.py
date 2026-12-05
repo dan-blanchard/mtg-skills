@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.impact import (
     from_turn,
     leave_turns,
     on_its_leaving,
+    outcomes_weighed,
     paced,
     printed_value,
     repeat_reading,
@@ -72,6 +73,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     use_turns,
     wait_routes,
+    weighed_outcomes,
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
@@ -80,6 +82,7 @@ from mtg_utils._analysis.links.mana import (
     card_mana_links,
     counts_as_yours,
 )
+from mtg_utils._analysis.links.outcomes import arm_chance
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -110,6 +113,16 @@ SACRIFICE_SHARE = 0.5
 #: battlefield) is this share of your creatures, since a deck that runs the
 #: card is built on the type.
 TRIBE_SHARE = 0.5
+
+
+#: The kinds of exclusive outcome (``outcomes.Branch.kind``) the mana number
+#: weighs by the shared weighing, as the removal number does
+#: (``impact.WEIGHED``): each arm at its chance (:func:`link_mana`), the arms
+#: of one group added (``impact.outcomes_weighed``), never the best of them.
+#: A die's results table (either/or outcomes' S4). Not a mode chosen at
+#: random: the one such mana link (Typhoid Mary, Fractured) has a "you choose
+#: one instead" phase drops, which the weighing would read as never met.
+WEIGHED: frozenset[str] = frozenset({"die"})
 
 
 def counted_links(
@@ -794,6 +807,10 @@ def link_mana(
         chance = board.second_copy() if read.needs_copy else 1.0
         if read.conditional:
             chance *= board.conditional
+        for one in weighed_outcomes(read, WEIGHED):
+            # an exclusive outcome the number weighs: this arm its chance
+            # (the shared weighing's, as the removal number's ``_chance``)
+            chance *= arm_chance(one, value=board.conditional)
         profile = uses(read, when, board, stays)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
@@ -851,9 +868,9 @@ def mana_impact(
     if not links:
         return (0.0, None)
     scored = [(link_mana(link, card, board, deck=deck), link) for link in links]
-    total = sum_by_ability(scored, event_rate=board.event_rate) - land_losses(
-        card, board
-    )
+    total = sum_by_ability(
+        outcomes_weighed(scored, board, WEIGHED), event_rate=board.event_rate
+    ) - land_losses(card, board)
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1]) if total > 0 else (0.0, None)
 

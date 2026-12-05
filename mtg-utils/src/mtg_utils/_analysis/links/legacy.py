@@ -1604,7 +1604,7 @@ def _spends_but_lands(s: tm.Site) -> tuple[tuple[str, int], ...]:
 #: activation cost's creatures (``deaths.creatures_sacrificed``, a use fact)
 #: are added to ``sacrifices`` by ``mana`` (the legacy docstring's "outside
 #: the table"). ``branch`` is the exclusive outcomes (``legacy.branches``),
-#: which no number reads yet.
+#: the kinds of ``mana_impact.WEIGHED`` weighed by the mana number.
 MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "conditional": tm.conditional,
     "own_condition": tm.own_condition,
@@ -1736,11 +1736,8 @@ MANA: tuple[Departure, ...] = (
         " and read by nothing: the slice S0 of either/or outcomes): with L5"
         " deleted, The"
         " Gold Saucer's '{2}, {T}: Flip a coin. If you win the flip, create a"
-        " Treasure token.' would read as certain. The same gap covers a die"
-        " roll's row, which no row stands for, so it reads as certain with the"
-        " table or without it: Journey to the Lost City's '1—9 | You may put a"
-        " land card from among those cards onto the battlefield.' (the"
-        " record's outcome kind 'die', share 0.45)",
+        " Treasure token.' would read as certain (a die's row the mana number"
+        " weighs since either/or outcomes' S4, mana_impact.WEIGHED)",
     ),
     Departure(
         "L48",

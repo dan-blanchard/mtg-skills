@@ -47,6 +47,9 @@ from mtg_utils._analysis.links.impact import (
     impact,
     plain_kill,
     side_share,
+    sum_key,
+    use_value,
+    weighed_outcomes,
 )
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
@@ -129,12 +132,15 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     that takes outright permanents that are no creatures, and can name no
     creature (all artifacts, all enchantments), counts by the label alone
     (:func:`_takes_noncreature`); a sweep that can name a creature counts
-    where one use takes the board's line (``Board.wipe_line``) of the
-    opponents' creatures or more. "Destroy target nonland permanent and all
-    other permanents with the same name" (Maelstrom Pulse) is measured by the
-    number, not counted for the artifact it might take. The links are built
-    for the opposing side's share (``impact.side_share``: the row counts the
-    opponents' creatures)."""
+    where one use of its ability takes the board's line (``Board.wipe_line``)
+    of the opponents' creatures or more, the arms of an exclusive outcome the
+    number weighs taken together (``impact.use_value``: Myrkul's Edict's d20
+    rows, its edict row among them; the owner's ruling of 2026-12-04, "the
+    wipe row is judged per use of the ability"). "Destroy target nonland
+    permanent and all other permanents with the same name" (Maelstrom Pulse)
+    is measured by the number, not counted for the artifact it might take.
+    The links are built for the opposing side's share (``impact.side_share``:
+    the row counts the opponents' creatures)."""
     share = side_share("theirs")
     leaves = card_leave_links(card, share)
     if any(
@@ -148,12 +154,36 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     # where the card has another removal link (Ugin's Binding's graveyard
     # trigger)
     main = [link for link in links if removes(link) and not _unrated_trigger(link)]
+
+    def counts(link: DeathLink) -> bool:
+        if main and _unrated_trigger(link):
+            return False
+        if sweeps(link):
+            return not (board.opponents == 1 and _one_per_opponent(link))
+        # a removal arm of an exclusive outcome the number weighs is part of
+        # the use its sweep arms are (Myrkul's Edict's edict row beside its
+        # each-opponent rows)
+        return removes(link) and bool(weighed_outcomes(link))
+
+    # judged per use of the ability (the owner's ruling of 2026-12-04, "the
+    # wipe row is judged per use of the ability"): its arms weighed together
+    # (``impact.use_value``) before the line is asked; an ability with no
+    # weighed outcome reads its best sweep, as each sweep was read alone
+    uses: dict[tuple[str, str], list[DeathLink]] = {}
+    for link in links:
+        if counts(link):
+            uses.setdefault(sum_key(link), []).append(link)
     return any(
-        round(card_per_use(card, link, board, "theirs"), 2) >= board.wipe_line
-        for link in links
-        if sweeps(link)
-        and not (main and _unrated_trigger(link))
-        and not (board.opponents == 1 and _one_per_opponent(link))
+        round(
+            use_value(
+                [(card_per_use(card, link, board, "theirs"), link) for link in items],
+                board,
+            ),
+            2,
+        )
+        >= board.wipe_line
+        for items in uses.values()
+        if any(sweeps(link) for link in items)
     )
 
 
