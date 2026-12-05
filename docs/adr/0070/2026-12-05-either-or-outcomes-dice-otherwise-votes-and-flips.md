@@ -5,9 +5,10 @@ section 5), after the shared fact and weighing and each arm's own link (the amen
 "either/or outcomes: the shared fact and the shared weighing" and "either/or outcomes: each
 arm its own link, and a random mode"). Proofs and scripts:
 `~/mtg/tuner-work/cause-graph/impact/outcomes-s4-s7/` (one folder a dump, named by the commit
-as built; `verdict-<sha>-vs-<sha>.txt` each against the commit before; `item0/` the
-measurement). Commits as built: a3df4b24 S4, 3da4368e S5, d2a92bab S6, 9887faec S7, 398e446d
-the simplify pass.
+as first built, before the branch was rebased onto main; the verdict files each against the
+commit before; `item0/` the measurement); the fix round's,
+`~/mtg/tuner-work/cause-graph/impact/outcomes-s4-s7-fix1/`. The slices are cited by name
+below (S4 to S7, the simplify pass, fix round 1), not by commit.
 
 **The rulings** (quoted from the owner's rulings as the digest records them):
 
@@ -77,7 +78,15 @@ DEATH L16b.
 - The wipe row (`labels.sweeps_for_a_row`) is judged per use: the ability's sweeps and its
   removal links in a weighed outcome are one use, their `card_per_use` taken together by
   `impact.use_value` before the line is asked; an ability with no weighed outcome reads its best
-  sweep, as before.
+  sweep, as before. The code adds more than the ruling's words, "the weighed sweep arms of one
+  ability": every removal arm of the outcome, a sweep or not (`labels.sweeps_for_a_row`'s
+  `counts`: a link that `removes` and sits in a weighed outcome). Myrkul's Edict's one use on
+  Commander reads 1.648 with its 1—9 edict row ("Choose an opponent. That player sacrifices a
+  creature of their choice", 0.45 x 1.0), 1.198 on its sweep rows alone, both under the line
+  of 2 (on the two-player boards its rows are each one opponent's creature, no sweep, and the
+  row is not asked); the other cards whose two readings differ (the review's `wipeuse.txt`:
+  Earth-Cult Elemental, Gravelighter) are under the line either way, so no row answer depends
+  on it today.
 - The vote: `outcomes.forced_arm`, with the board's `opponents` through `combine` (the removal,
   mana and card-draw numbers): on one opponent, where each player votes and a tie gives a named
   choice, that choice (the controller votes for it: the same vote is more votes, another a
@@ -97,7 +106,7 @@ DEATH L16b.
 
 ### 3. Per slice
 
-- **S4, a die's rows** (a3df4b24; verdict against main `verdict-a3df4b24-vs-main.txt`): movers
+- **S4, a die's rows** (its verdict against main in the proof folder): movers
   exactly the die cards, every value on limited / Brawl / Commander: Thunderwave 1.906 / 1.314 /
   5.817 to 1.026 / 0.763 / 2.659 (yours 1.129 / 0.977 / 1.238 to 0.818 / 0.730 / 0.913); Comet,
   Stellar Pup 0.630 / 0.716 / 0.763 to 0.210 / 0.239 / 0.254 (yours 0.689 / 0.783 / 0.834 to 0.230 /
@@ -110,26 +119,28 @@ DEATH L16b.
   0.783 / 0.834 to 0.276 / 0.313 / 0.334, Jack-in-the-Mox*. Hand values: each row's own reading
   times its share (Thunderwave 0.45 x 3.837 + 0.5 x 1.284 + 0.05 x 5.817 = 2.659). Rows: Comet
   leaves Commander's removal row, Myrkul's Edict its wipe row (one use 0.45 x 1.0 + 0.55 x
-  2.178 = 1.648 against 2). Link facts: one card (Druid of the Emerald Grove's search). No row
+  2.178 = 1.648 against 2; its sweep rows alone 1.198). Link facts: one card (Druid of the Emerald Grove's search). No row
   gone.
-- **S5, "otherwise"** (3da4368e): Fraying Line 0.621 / 0.596 / 2.298 to 0.266 / 0.255 / 0.985
-  (yours 0.810 / 0.842 / 1.275 to 0.347 / 0.361 / 0.546), leaving every wipe row; Gravelighter
+- **S5, "otherwise"**: Fraying Line 0.621 / 0.596 / 2.298 to 0.266 / 0.255 / 0.985
+  (yours 0.810 / 0.842 / 1.275 to 0.347 / 0.361 / 0.546), leaving every wipe row (held back
+  at main's reading by fix round 1, below); Gravelighter
   0.586 / 0.613 / 1.374 to 0.251 / 0.263 / 0.589 (yours 0.631 to 0.270 on Commander); Brood
   Birthing's mana 1.643 / 1.707 / 1.821 to 1.877 / 1.951 / 2.081 (1.821 + 0.30 x 0.867); Tunnel of
   Love*. Row gone: DRAW L5. With the view it applies on 18 card-draw links and turns none on the
   bulk: every link it read sits in an "otherwise" the record holds, so the view gives its
   reading; it held nothing else. Archdruid's Charm keeps its land (3.851 on Commander), the
   deciding put's condition not taken (its searcher's free pick), the hand arm worth no mana.
-- **S6, votes** (d2a92bab): Magister of Worth Commander 6.841 to 0 (yours 2.256 to 0), limited
+- **S6, votes**: Magister of Worth Commander 6.841 to 0 (yours 2.256 to 0), limited
   and Brawl unchanged; Coercive Portal 0.821 / 0.767 / 3.070 to 0 (yours 1.071 / 1.083 / 1.704 to
   0); Bite of the Black Rose 1.040 / 0.899 / 2.537 to 0; Tyrant's Choice 0.789 / 0.803 / 1.884 to
   0; cards gained as in section 1, Sail into the West's Commander 1.599 unchanged. Rows as in
   section 1. No row gone; no link fact moved.
-- **S7, coin flips** (9887faec): Boompile 0.776 / 0.745 / 2.872 to 0.554 / 0.532 / 2.052 (yours
+- **S7, coin flips**: Boompile 0.776 / 0.745 / 2.872 to 0.554 / 0.532 / 2.052 (yours
   1.013 / 1.052 / 1.594 to 0.723 / 0.751 / 1.138); Volatile Rig 0.835 / 0.682 / 2.433 to 0.597 /
   0.487 / 1.738; Puppet's Verdict 0.820 / 0.641 / 2.712 to 0.880 / 0.688 / 2.909 (0.5 x 3.874 + 0.5
   x 1.943); Crooked Scales 0.206 / 0.259 / 0.524 to 0.147 / 0.185 / 0.374; Plasma Caster 0.532 /
-  0.506 / 0.562 to 0.380 / 0.362 / 0.401 (its lost flip's damage, in no outcome, 0.356); Winter
+  0.506 / 0.562 to 0.380 / 0.362 / 0.401 (its lost flip's damage, in no outcome, 0.356; both
+  held back at main's reading by fix round 1, below); Winter
   Sky 0.336 / 0.350 / 0.964 to 0.240 / 0.250 / 0.689; Creepy Doll 0.181 / 0.293 / 0.283 to 0.129 /
   0.209 / 0.202; Mogg Assassin 0.332 / 0.383 / 0.401 to 0.261 / 0.274 / 0.362 (yours 0.363 / 0.461
   / 0.438 to 0.301 / 0.431 / 0.371); Goblin Bangchuckers 0.317 to 0.227 (yours 0.899 to 0.816);
@@ -162,23 +173,112 @@ DEATH L16b.
   opponent chooses target creature"): the record holds no chooser for the loss's target, the
   opponent's pick, so added it would read 0.725 on Commander and enter the removal row; held, the
   better arm at its half, 0.362, the win alone by the text.
+- A coin flip the record holds in part keeps removal's reading before S7 (fix round 1, row
+  DEATH L5b): Plasma Caster, Crooked Scales (below).
+- An "otherwise" whose "if" is an option on a trigger at a step of every player's turn keeps
+  removal's reading before S5 until the owner rules on such a decision (fix round 1, row DEATH
+  L5c): Fraying Line (below).
 - Kinds that do not occur among counted removal or mana links: a vote among more than two
   choices or whose tie rule names no one outcome, a modified die or several dice, several flips
   at once.
 
 ### What the whole of it moved
 
-The kit's full dump of the docs commit 53823d03 (its source tree the simplify pass's but the
-legacy docstring) against main's baseline (`verdict-final-vs-main.txt`): numbers move on 33
-cards, exactly the cards above (removal of the opponents' creatures 22, of yours 17, mana 7,
-cards gained 4; the removal row 8 cards, the wipe row 8); lanes 0 changed; the table scan 55
-rows, all ok (DRAW 19, MANA 11, DEATH 23, USES 2); link facts on 22 cards, the die, otherwise
-and flip cards only (conditions dropped by the view and the narrowed row, their count-once
-word with them, and Druid of the Emerald Grove's search's `branch`). Need pages
-(`topn-commander.txt`, `topn-brawl.txt`, ranks 1 to 12 of the three most changed pages in
-`top12-commander.txt`, `top12-brawl.txt`): on Commander no page changes its top 10; 65 of 505
-reorder their top 25 (52 "creatures that dies", 11 "leaves", 2 of the commander's toughness
-change), two swapping a card (Bite of the Black Rose out; Choking Miasma, Eyeblight Massacre in).
-On Historic Brawl 52 of 344 pages change their top 10, every one by Comet, Stellar Pup leaving
-it (its 4-or-5 row at a third), Greed's Gambit or Hidden Stockpile entering; 54 reorder their
-top 25, none changing its members.
+The kit's full dump of S4 to S7 as rebased onto main 9832844a (the docs commit after the
+simplify pass; its source tree the simplify pass's but the legacy docstring), against main's
+baseline (the review's `impact/review-outcomes-s4-s7/`): numbers move on 33 cards, exactly the
+cards above (removal of the opponents' creatures 22, of yours 17, mana 7, cards gained 4; the
+removal row 8 cards, the wipe row 8); lanes 0 changed; the table scan 53 rows, all ok (DRAW 18
+rows, 12 blocked; MANA 11, 9; DEATH 22, 18; USES 2, 1); link facts on 22 cards, the die,
+otherwise and flip cards only (conditions dropped by the view and the narrowed row, their
+count-once word with them, and Druid of the Emerald Grove's search's `branch`). Need pages: on
+Commander no page changes its top 10; 65 of 505 reorder their top 25 (52 "creatures that
+dies", 11 "leaves", 2 of the commander's toughness change), two swapping a card (Bite of the
+Black Rose out; Choking Miasma, Eyeblight Massacre in). On Historic Brawl 52 of 344 pages change
+their top 10, every one by Comet, Stellar Pup leaving it (its 4-or-5 row at a third), Greed's
+Gambit or Hidden Stockpile entering; 54 reorder their top 25, none changing its members.
+Fix round 1 (below) takes three of the 33 back to main's reading.
+
+### Fix round 1
+
+The review (`drafts/review-b9-s4-s7.md`) found the weighing right on every card but one, Plasma
+Caster, and one row answer no ruling plainly gives, Fraying Line's. Both go back to main's
+reading, each held by a removal row on structure; the rule of the slices ("a card the fact does
+not cover keeps today's reading") holds Crooked Scales with Plasma Caster. Proofs:
+`~/mtg/tuner-work/cause-graph/impact/outcomes-s4-s7-fix1/` (one folder a dump, named by its
+commit; the verdicts; `probe/` the scans and their outputs; `texts.txt` and `rules.txt` the
+lookups).
+
+- **A coin flip the record holds in part is not weighed (row DEATH L5b, blocked).** The test:
+  a typed coin flip is weighed only where every outcome its text gives holds an instruction.
+  `reads.flip_outcomes_missing` names the outcomes of a flip that the walk over the ability's
+  effects (`reads.effect_child_items`) enters no node for: an outcome phase types that the walk
+  skips as the card's own drawback (`reads.is_own_drawback`), and an outcome phase leaves
+  untyped while the flip's chain after it holds a clause parked as "Otherwise" (an
+  `Unimplemented` named `otherwise`, the mark the recovery stage reads). The record carries
+  them (`terms.Outcome.missing`); DEATH L5b reads an instruction in such a flip as removal read
+  every typed flip before S7: its condition of chance (DEATH L5's, the one condition value)
+  and no outcome, so neither number weighs it. On the whole bulk the read finds 8 cards (Bottle
+  of Suleiman, Crooked Scales, Desperate Gambit, Frenetic Efreet, Goblin Artisans, Orcish
+  Captain, Plasma Caster, Wirefly Hive); 2 have removal links and no mana link sits in such a
+  flip (Goblin Artisans' draw link does: card draw, which weighed every kind before these
+  slices, is left as it was). The movers, limited / Brawl / Commander, each back at main's
+  value:
+  - Plasma Caster ("Pay {E}{E}: Choose target creature that's blocking equipped creature. Flip
+    a coin. If you win the flip, exile the chosen creature. Otherwise, this Equipment deals 1
+    damage to it."): theirs 0.380 / 0.362 / 0.401 to 0.532 / 0.506 / 0.562 (yours 0.415 /
+    0.417 / 0.439 to 0.581 / 0.584 / 0.614); the removal row: in limited's and Brawl's
+    throughout, back in Commander's. By its text one flip reads about 0.5 x 0.803 + 0.5 x 0.509
+    = 0.655 (the review), in the row; main's 0.70 x 0.803 = 0.562 is the nearer of the two
+    readings the code has.
+  - Crooked Scales ("{4}, {T}: Flip a coin. If you win the flip, destroy target creature an
+    opponent controls. If you lose the flip, destroy target creature you control unless you
+    pay {3} and repeat this process."): its loss, which phase types, is skipped as the card's
+    own drawback, so the record holds no outcome for it: theirs 0.147 / 0.185 / 0.374 to 0.206
+    / 0.259 / 0.524 (0.70 x 0.749 on Commander); back in limited's and Commander's removal
+    rows. The review found the weighed 0.374 right by the ruling (one flip, its loss taking
+    none of the opponents' creatures); it is held because the fact does not cover its loss, not
+    because 0.374 is wrong.
+  Goblin Archaeologist is not held: phase types its one flip as two, the first with the win
+  alone ("destroy target artifact"), the second, after the untap, with the loss alone, which
+  the walk skips; no record tells the first flip's loss from a flip whose text has none. Its
+  destroy takes an artifact, which no number reads, so nothing moves (backlog (e7)). Six-Sided
+  Die, Breeches, the Blastmaker, Vault 11: Voter's Dilemma, Scattering Stroke carry no outcome
+  at all and moved in no slice.
+- **An "otherwise" of the step's player's option on every player's turn keeps removal's reading
+  before S5 (row DEATH L5c, blocked).** Fraying Line ("At the beginning of each player's
+  upkeep, that player may pay {2}. If they do, they put a rope counter on a creature they
+  control. Otherwise, exile this artifact and each creature without a rope counter on it, then
+  remove all rope counters from all creatures."): on its controller's own upkeep declining is
+  the controller's own choice (CR 102.1: "The active player is the player whose turn it is"),
+  which would read the exile in full there (about 3.94 a use on Commander, the review);
+  whether such a decision counts as the controller's on their own turn, for a link that is not
+  that player's own, is the share design's open question, not yet put to the owner. Until it
+  is, DEATH L5c holds every "otherwise" arm the record weighs whose "if" is an option (its "if
+  you do" waits on an option) on a trigger at a step of every player's turn
+  (`reads.every_players_step`, the trigger `links.deaths` writes `turns` "each" for): no
+  "otherwise" outcome, the "if you do" a condition again. On the whole bulk it holds one card:
+  Fraying Line, theirs 0.266 / 0.255 / 0.985 to 0.621 / 0.596 / 2.298 (yours 0.347 / 0.361 /
+  0.546 to 0.810 / 0.842 / 1.275), back in every wipe row (in every removal row throughout).
+  Omen Machine and Wild Evocation have an "otherwise" on such a trigger whose "if" is a state,
+  no option, and no removal link. Pillar Tombs of Aku ("that player may sacrifice a creature
+  of their choice. If that player doesn't, they lose 5 life and you sacrifice this
+  enchantment") and Umbilicus are "if they don't" outcomes, a kind neither number weighs: main's
+  reading throughout, with no row (Pillar Tombs of Aku 0.338 / 0.274 / 0.344, Umbilicus 0.084 /
+  0.069 / 0.086). Carrionette's "unless that creature's controller pays {2}" is no outcome
+  (0.297 / 0.307 / 0.411, unchanged).
+- The proof. After L5b (against the rebased head): numbers move on exactly Plasma Caster and
+  Crooked Scales, each equal to main's in every cell; link facts on the two (their `branch`,
+  `conditional` and its count-once word); lanes 0; the scan 54 rows, all ok. After L5c (against
+  that): numbers on Fraying Line alone, equal to main's; link facts on it alone; lanes 0; the
+  scan 55 rows, all ok. Each held card's link facts differ from main's in `branch` alone (empty,
+  where main carried the outcome no number weighed). The full dump of the last code commit
+  against main's baseline: numbers move on the 30 other cards of the slices (removal of the
+  opponents' creatures 19, of yours 15, mana 7, cards gained 4; the removal row 6, the wipe
+  row 7); lanes 0; the table scan 55 rows, all ok (DRAW 18 rows, 12 blocked; MANA 11, 9; DEATH
+  24, 20; USES 2, 1); link facts on 22 cards. Need pages against the rebased head: no page
+  changes its top 10 or its top 25 on either board. CI's checks (`uvx ty check src/` clean)
+  and the standing checks (PASS 40, KNOWN FAIL 0, FAIL 0; c PASS) pass on that commit
+  (`ci-<sha>.log`, `standing-checks-<sha>.txt` in the proof folder).
+- The wipe row's per use reading adds the outcome's other removal arms, not only its sweep arms
+  (section 2: Myrkul's Edict 1.648 against 1.198 on Commander, both under the line).

@@ -843,9 +843,58 @@ phase-rs issue.
   slice; Mogg Assassin's flip, whose arms take creatures of different sides, keeps its best arm
   at its half (`impact._chooser_unread`) until the record reads phase's `target_chooser` (the
   loss's target is the opponent's pick). The uncovered either/ors above keep today's reading
-  (Six-Sided Die, Breeches, Plasma Caster's lost flip, Vault 11, Scattering Stroke, Crooked
-  Scales's and Goblin Archaeologist's lost flips, Goblin Assassin's and Rakdos, the
-  Showstopper's untyped flips under DEATH L16b).
+  (Six-Sided Die, Breeches, Vault 11, Scattering Stroke and Goblin Assassin's and Rakdos, the
+  Showstopper's untyped flips under DEATH L16b carry no outcome; since the fix round, a typed
+  coin flip one of whose outcomes the text gives holds no instruction is held by DEATH L5b at
+  removal's reading before S7, `terms.Outcome.missing` / `reads.flip_outcomes_missing`: Plasma
+  Caster, whose "Otherwise, this Equipment deals 1 damage to it" phase parks after the flip,
+  0.562 on Commander, and Crooked Scales, whose "If you lose the flip, destroy target creature
+  you control unless you pay {3} and repeat this process" the walk skips as the card's own
+  drawback, 0.524; DEATH L5b is deleted once the record holds an outcome for each). Goblin
+  Archaeologist ("{R}, {T}: Flip a coin. If you win the flip, destroy target artifact and untap
+  this creature. If you lose the flip, sacrifice this creature.") is not held: phase types the
+  text's one flip as two, the first with the win alone, the second (after the untap) with the
+  loss alone, which the walk skips, so no record tells the first flip's loss from a flip whose
+  text has none; its destroy is an artifact's, which no number reads, so nothing moves (the
+  shape is a `misparsed_shapes` row's to fix). Fraying Line ("At the beginning of each
+  player's upkeep, that player may pay {2}. If they do, they put a rope counter on a creature
+  they control. Otherwise, exile this artifact and each creature without a rope counter on
+  it, then remove all rope counters from all creatures.") is held by DEATH L5c at removal's
+  reading before S5 (2.298 on Commander, in every wipe row) until the owner rules on the share
+  design's open question: whether a decision that falls to whichever player's turn it is (the
+  step's player's option) is the controller's own on their own turn, for a link that is not
+  that player's own (weighed as the "otherwise" arm it read 0.985 and left every wipe row; its
+  "if" read as the controller's free choice on their own upkeep, about 3.94 a use there). An
+  "if they don't" is no kind the removal and mana numbers weigh, so Pillar Tombs of Aku and
+  Umbilicus keep main's reading with no row; Carrionette's "unless" is no outcome. LEFT BY THE
+  REVIEW OF S4 TO S7 (`drafts/review-b9-s4-s7.md`), each moving no row answer: Thunderwave
+  ("Roll a d20. 1—9 | Thunderwave deals 3 damage to each creature. 10—19 | You may choose a
+  creature. Thunderwave deals 3 damage to each creature not chosen this way. 20 | Thunderwave
+  deals 6 damage to each creature your opponents control.") reads its 10—19 row under an
+  unread narrowing ("each creature not chosen this way"), 1.284 on Commander, where by the
+  text the controller spares a creature of their own and the row takes the opponents'
+  creatures as 1—9 does: about 3.94 against the code's 2.659; Comet, Stellar Pup's "6 — [+1],
+  and you may activate Comet's loyalty ability two more times this turn." reads none of the
+  extra activations (its "4 or 5" damage row at a third, 0.254 on Commander, at most about
+  1.5 times that with them, still under the removal line of 0.434); Journey to the Lost
+  City's "20 | Put all permanent cards exiled with this enchantment onto the battlefield, then
+  sacrifice it." has no mana link (its 1—9 land at 0.45, 1.445 on Commander, the 20 row worth
+  about 0.05 more); Druid of the Emerald Grove ("search your library for up to two basic land
+  cards and reveal them, then roll a d20. 9 or less | Put those cards into your hand … 10—19 |
+  Put one of those cards onto the battlefield tapped and the other into your hand … 20+ | Put
+  those cards onto the battlefield tapped") is held at main's 4.298 where the text gives about
+  0.5 x 4.298 + 0.05 x two lands, 2.58 (its 20+ row has no link; weighed as it stands it would
+  read 2.149) until each put is a link of its own; Coercive Portal ("Will of the council — At
+  the beginning of your upkeep, starting with you, each player votes for carnage or homage. If
+  carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If
+  homage gets more votes or the vote is tied, draw a card.") counts toward every removal row by
+  the noncreature label while every number reads its carnage arm as never happening (the
+  vote's smaller outcome; the label path reads no vote): the owner's question whether the
+  label-alone path reads a vote; Mirror March ("Whenever a nontoken creature you control
+  enters, flip a coin until you lose a flip. For each flip you won, create a token that's a
+  copy of that creature."), a flip whose number of flips the tree does not give (no share),
+  would read both DEATH L5's condition value and the weighing's smaller outcome were a link of
+  it counted: none is, so nothing moves.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
