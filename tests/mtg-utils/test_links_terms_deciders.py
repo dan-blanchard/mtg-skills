@@ -308,10 +308,16 @@ AS_WRITTEN = {
 #: side the payer is you (CR 118.12a: "[Do something] unless [a player does
 #: something else]" means "[A player may do something else]. If [that player
 #: doesn't], [do something]"), your own option, no condition: the use the link
-#: counts once is worth main's divided by 0.70.
+#: counts once is worth main's divided by 0.70. Since item 4, a permanent "of
+#: their choice" you sacrifice is yours to pick (``CONTEXT.md``, "Free
+#: choice": the outcome best for the thing counted, a creature), so the share
+#: a victim gives up a creature at (``Board.victim_creature``, 0.25) is read
+#: as 1 on your side: Aether Barrier's and Possessed Portal's values are times
+#: 4 again (Possessed Portal on Commander up to the creatures you ever have).
 #: Aether Barrier: "Whenever a player casts a creature spell, that player
 #: sacrifices a permanent of their choice unless they pay {1}." 0.1149 / 0.70
-#: = 0.1641; 0.0875 / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573.
+#: = 0.1641; 0.0875 / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573 (item 1); times
+#: 4: 0.6564; 0.4998; 0.6291.
 #: Plague Fiend: "Whenever this creature deals combat damage to a creature,
 #: destroy that creature unless its controller pays {2}." 0.3365 / 0.70 =
 #: 0.4807; 0.3987 / 0.70 = 0.5696; 0.3406 / 0.70 = 0.4866.
@@ -322,19 +328,22 @@ AS_WRITTEN = {
 #: sacrifices a permanent of their choice unless they discard a card." On
 #: main another player's decision was also a count-once word ("an opponent's
 #: choice"): one use a game. On your side it repeats at every end step (CR
-#: 513.1), the players' count a round (4 on Commander, 2 on limited and Brawl),
+#: 500.1, 512.1: every turn's ending phase begins with its end step), the
+#: players' count a round (4 on Commander, 2 on limited and Brawl),
 #: every turn the artifact is out from its cast turn: the arrival table's
 #: 'other permanent|7' row over the games reaching each turn, times the stay
 #: (limited's per-copy table, else survives_other), each use taking a creature
-#: where you have one (1 - your_spread[turn][0]) at the share a sacrificed
-#: permanent is a creature (victim_creature 0.25): turns out 1.3714 / 2.0389 /
-#: 2.6712, your side 0.6534 / 0.7464 / 2.5043 (``impact/table-b1-3/
-#: handwork.py``, Board fields only).
+#: where you have one (1 - your_spread[turn][0]), a creature of your pick:
+#: turns out 1.3714 / 2.0389 / 2.6712, your side 2.6138 / 2.9855 / 10.0174,
+#: read up to the creatures you ever have while it is out (your_creatures +
+#: arrivals x turns out: 2.8680 / 3.3676 / 5.6683), so 2.6138 / 2.9855 /
+#: 5.6683; at the victim's share 0.25 (item 1) 0.6534 / 0.7464 / 2.5043
+#: (``impact/table-b1-3/handwork.py``, Board fields only; ``handwork.txt``).
 SWITCH_MOVERS = {
-    "Aether Barrier": ((0.1149, 0.0875, 0.1101), (0.1641, 0.1249, 0.1573)),
+    "Aether Barrier": ((0.1149, 0.0875, 0.1101), (0.6564, 0.4998, 0.6291)),
     "Plague Fiend": ((0.3365, 0.3987, 0.3406), (0.4807, 0.5696, 0.4866)),
     "Slow Motion": ((0.4595, 0.3498, 0.4403), (0.6564, 0.4998, 0.6291)),
-    "Possessed Portal": ((0.0783, 0.0678, 0.0994), (0.6534, 0.7464, 2.5043)),
+    "Possessed Portal": ((0.0783, 0.0678, 0.0994), (2.6138, 2.9855, 5.6683)),
 }
 
 
@@ -448,7 +457,9 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 #: 0.7626; 0.5889 / 0.70 = 0.8413.
 #: Fade Away: "For each creature, its controller sacrifices a permanent of
 #: their choice unless they pay {1}." A spell, one use: main / 0.70:
-#: 0.1129 / 0.70 = 0.1613; 0.0834 / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562.
+#: 0.1129 / 0.70 = 0.1613; 0.0834 / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562;
+#: and since item 4 the permanent is yours to pick, times 4 (1 / 0.25): 0.6453;
+#: 0.4768; 0.6247.
 #: Erratic Portal: "{1}, {T}: Return target creature to its owner's hand
 #: unless its controller pays {1}." A {4} artifact. With no condition the
 #: use repeats at the measured rate of a {1}-and-{T} ability (Board.use_grid's
@@ -469,7 +480,7 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 UNLESS_MOVERS = {
     "Crystal Shard": ((0.2793, 0.3216, 0.5284), (0.3990, 0.4594, 0.7548)),
     "Excise": ((0.5235, 0.5338, 0.5889), (0.7478, 0.7626, 0.8413)),
-    "Fade Away": ((0.1129, 0.0834, 0.1093), (0.1613, 0.1192, 0.1562)),
+    "Fade Away": ((0.1129, 0.0834, 0.1093), (0.6453, 0.4768, 0.6247)),
     "Erratic Portal": ((0.4190, 0.4453, 0.5838), (0.5986, 0.6361, 0.9879)),
     "Carrionette": ((0.7874, 0.8138, 1.0921), (0.9264, 0.9574, 1.2848)),
 }
@@ -498,3 +509,96 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
             assert after - before > 4e-3, name
     shard = impact.impact(test_card("Crystal Shard"), impact.COMMANDER, "theirs")[0]
     assert shard == pytest.approx(0.5342, abs=5e-4)
+
+
+#: Item 4: a permanent "of their choice" you sacrifice (or return) is yours to
+#: pick on your side, and the free choice reads the outcome best for what the
+#: number counts, a creature (``CONTEXT.md``, "Free choice"): the share a
+#: victim gives up a creature at (``Board.victim_creature``, 0.25) is read as
+#: 1, and the number on your side is item 3's times 4 (1 / 0.25). Commander:
+#: (card, item 3's value, the value worked by hand). Each text says the player
+#: who gives the permanent up can be you: "Each player sacrifices a permanent
+#: of their choice." (Crack the Earth); "Target player sacrifices a permanent
+#: of their choice." (Misguided Rage); "At the beginning of each player's
+#: upkeep, that player sacrifices a permanent of their choice for each soot
+#: counter" (Smokestack); "Target permanent's controller sacrifices it."
+#: (Reweave: the target is yours to pick); "Whenever a source deals damage to
+#: this creature, that source's controller sacrifices that many permanents of
+#: their choice." (Phyrexian Obliterator); and the rest alike.
+
+
+@pytest.mark.parametrize(
+    ("name", "before", "hand"),
+    [
+        ("Balancing Act", 0.1522, 0.6089),
+        ("Blood Clock", 0.5962, 2.3850),
+        ("Braids, Cabal Minion", 0.4237, 1.6947),
+        ("Catch // Release", 0.1366, 0.5465),
+        ("Crack the Earth", 0.1549, 0.6194),
+        ("Curse of the Cabal", 0.2323, 0.9290),
+        ("Doom Foretold", 0.5468, 2.1870),
+        ("Dystopia", 0.1121, 0.4484),
+        ("Earth-Cult Elemental", 0.2066, 0.8264),
+        ("Essence Leak", 0.1149, 0.4594),
+        ("Hit // Run", 0.1366, 0.5465),
+        ("Misguided Rage", 0.1562, 0.6247),
+        ("Nature's Wrath", 0.0765, 0.3060),
+        ("Nettlevine Blight", 0.1421, 0.5685),
+        ("Omen of Fire", 0.0815, 0.3260),
+        ("Phyrexian Obliterator", 0.2208, 0.8831),
+        ("Pox Plague", 0.1514, 0.6056),
+        ("Renounce the Guilds", 0.0394, 0.1575),
+        ("Reweave", 0.1440, 0.5760),
+        ("Smokestack", 0.5962, 2.3849),
+        ("Tainted Aether", 0.3866, 1.5462),
+        ("Umbilicus", 0.1057, 0.4226),
+        ("Undercity Plague", 0.1440, 0.5760),
+        ("Words of Wind", 0.3064, 1.2256),
+        ("World Queller", 0.1018, 0.4074),
+        # "choose up to one target nonland permanent. Its controller may sacrifice
+        # it.": the target sacrifice (0.1095 on item 3) times 4, its blitz
+        # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394
+        # (``impact/table-b1-3/probe_item4.txt``)
+        ("Star Athlete", 1.0108, 1.3394),
+    ],
+)
+def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
+    from mtg_utils._analysis.links import impact
+
+    got = impact.impact(test_card(name), impact.COMMANDER, "yours")[0]
+    assert got == pytest.approx(hand, abs=2e-3)
+    assert hand - before > 4e-3
+
+
+#: Item 4's held links (``impact.FREE_CHOICE_HELD``): on Commander, (face, your
+#: side's value, held). Each link reads ``whose`` "either" where its text gives
+#: only another player's permanent: "that player" is the opponent whose source
+#: dealt the damage (Michiko Konda); the enchanted permanent is an opponent's
+#: (Strangling Grasp: "Enchant creature or planeswalker an opponent
+#: controls"); "Each opponent returns ..." (Dispersal). With the free choice
+#: they would read 0.8831, 0.6417, 0.5733 (``impact/table-b1-3/
+#: verdict-wip-item4-nohold-vs-8a22ebca.txt``). The test fails once the read
+#: gives such a link another player's permanent alone, and the hold goes.
+
+
+@pytest.mark.parametrize(
+    ("name", "face", "held"),
+    [
+        ("Michiko Konda, Truth Seeker", "Michiko Konda, Truth Seeker", 0.2208),
+        ("Vengeful Strangler // Strangling Grasp", "Strangling Grasp", 0.1604),
+        ("Discovery // Dispersal", "Dispersal", 0.1433),
+    ],
+)
+def test_a_held_link_keeps_the_victims_share(name, face, held):
+    from mtg_utils._analysis.links import deaths, impact
+
+    assert face in impact.FREE_CHOICE_HELD
+    card = test_card(name)
+    whose = {
+        lk.whose
+        for lk in deaths.card_leave_links(card, "you")
+        if lk.card == face and lk.role == "effect"
+    }
+    assert whose == {"either"}, whose
+    got = impact.impact(card, impact.COMMANDER, "yours")[0]
+    assert got == pytest.approx(held, abs=5e-4)

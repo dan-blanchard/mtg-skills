@@ -2304,6 +2304,30 @@ def _edict(link: DeathLink) -> bool:
 _ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
 
 
+#: The faces whose link the free choice on your side holds back (the table
+#: step's B1-3, item 4): each link reads ``whose`` "either" where its text
+#: names only another player's permanent, so your side's number is wrong by
+#: the text whatever the pick, and the free choice would raise it fourfold.
+#: Held at the victim's share until the read of whose permanent it is is
+#: fixed (the backlog); ``test_links_terms_deciders`` fails once a link reads
+#: another player's permanent alone, and the row goes.
+FREE_CHOICE_HELD: Mapping[str, str] = {
+    # "Whenever a source an opponent controls deals damage to you, that player
+    # sacrifices a permanent of their choice." phase writes "that player" as
+    # ParentTargetController, in a trigger with no target
+    "Michiko Konda, Truth Seeker": "the sacrificer is an opponent",
+    # "Enchant creature or planeswalker an opponent controls / At the
+    # beginning of your upkeep, enchanted permanent's controller sacrifices a
+    # nonland permanent of their choice": ParentTargetController again
+    "Strangling Grasp": "the sacrificer controls the permanent an opponent's",
+    # "Each opponent returns a nonland permanent they control with the
+    # greatest mana value among permanents they control to its owner's hand":
+    # phase writes the player ScopedPlayer, with no player scope
+    "Dispersal": "the returner is each opponent, and the greatest mana value"
+    " decides which permanent",
+}
+
+
 def _victim_picks_another(link: DeathLink) -> bool:
     """Whether a sacrifice (or a move, "each player returns a permanent they
     control" — Words of Wind) another player makes lets them pick a permanent
@@ -2337,6 +2361,8 @@ def per_use(
     side: Side,
     stays: Stays = "",
     turn: float | None = None,
+    *,
+    yours_to_pick: bool | None = None,
 ) -> float:
     """How many creatures on ``side`` one use of ``link`` is expected to make
     leave the battlefield. A link that reaches all takes every creature its
@@ -2368,7 +2394,16 @@ def per_use(
     known (``None``: every turn pooled): a repeatable use on each turn it is
     out, a trigger at a step or on another player's action, a forced effect,
     keep-N and counts (:meth:`Board.none_named`). A sweep stays linear in the
-    mean."""
+    mean.
+
+    ``yours_to_pick``: whether a permanent you sacrifice "of your choice" is
+    a free choice of yours, read at its best for what the number counts (the
+    table step's B1-3, item 4): on your own share alone (``side``'s share
+    is yours, :func:`side_share`, where none is given), so the ``"any"``
+    side's reading of your creatures keeps the victim's share; a link held
+    back (:data:`FREE_CHOICE_HELD`) keeps it too."""
+    if yours_to_pick is None:
+        yours_to_pick = side_share(side) == "you"
     if link.whose == "self":
         return 0.0 if side == "theirs" else 1.0
     sides = _sides(link, side)
@@ -2380,10 +2415,16 @@ def per_use(
     # turn pooled where a spread is read at all
     spread_turn = None if is_timed or turn is None else int(turn)
     if len(sides) > 1 and _each_side(link):
-        return sum(per_use(link, board, one, stays, turn) for one in sides)
+        return sum(
+            per_use(link, board, one, stays, turn, yours_to_pick=yours_to_pick)
+            for one in sides
+        )
     if len(sides) > 1 and _edict(link):
         # one player sacrifices: whichever side it is
-        return max(per_use(link, board, one, stays, turn) for one in sides)
+        return max(
+            per_use(link, board, one, stays, turn, yours_to_pick=yours_to_pick)
+            for one in sides
+        )
     # the creatures there its filter names; one player's, for a sweep of what
     # one player controls (Angrath, Minotaur Pirate's -11)
     named = board.names(link.narrowed)
@@ -2612,8 +2653,13 @@ def per_use(
         count *= 1.0 - board.none_named(
             "yours", first, turn=spread_turn
         ) * board.none_named("theirs", first, board.opponents, turn=spread_turn)
-    if _victim_picks_another(link):
-        # the victim gives up a creature only a share of the time
+    if _victim_picks_another(link) and not (
+        yours_to_pick and sides == ("yours",) and link.card not in FREE_CHOICE_HELD
+    ):
+        # the victim gives up a creature only a share of the time; on your
+        # side the player who picks is you, a free choice the number reads
+        # at its best for what it counts, a creature (``CONTEXT.md``, "Free
+        # choice"; the table step's B1-3, item 4)
         count *= board.victim_creature
     return count * level * _chance(link, board)
 
