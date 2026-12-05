@@ -181,17 +181,17 @@ def test_a_reflexive_bite_reads_its_condition(board):
 )
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_sweep_chained_after_a_condition_reads_the_value(board, name, at_one):
-    """The sweep is the "otherwise" arm: since either/or outcomes' S5 it reads
-    the rest of the one value times its number with the arm always taken
-    (the sweep's own reading, checked in test_links_impact): Fraying Line
-    0.30 x 0.8872 = 0.2662 on limited (0.70 x 0.8872 = 0.6210 before, when
-    the arm read the value as a condition). With the value at 0 the arm is
-    always taken, its whole number."""
+    """The sweep is the "otherwise" of an option of the step's player on
+    every player's upkeep, held by row DEATH L5c at removal's reading before
+    either/or outcomes' S5: the one value times its number with the condition
+    at 1 (the sweep's own reading, checked in test_links_impact): Fraying Line
+    0.70 x 0.8872 = 0.6210 on limited (weighed as the "otherwise" arm it read
+    the rest of the value, 0.30 x 0.8872 = 0.2662)."""
     card = test_card(name)
-    always = replace(board, conditional=0.0)
-    assert _theirs(card, always) == pytest.approx(at_one[board.name], rel=WITHIN)
-    want = (1 - COND) * at_one[board.name]
-    assert _theirs(card, board) == pytest.approx(want, rel=WITHIN)
+    assert _theirs(card, _at_one(board)) == pytest.approx(
+        at_one[board.name], rel=WITHIN
+    )
+    assert _theirs(card, board) == pytest.approx(COND * at_one[board.name], rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

@@ -14,7 +14,8 @@ from dataclasses import dataclass
 import pytest
 
 from mtg_utils._analysis.links import impact as removal
-from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links, death_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.mana import card_mana_links
@@ -25,6 +26,7 @@ from mtg_utils._analysis.links.outcomes import (
     combine,
     taken,
 )
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -105,13 +107,33 @@ def test_an_instead_puts_each_arm_in_one_group():
 def test_an_otherwise_arm_is_the_rest():
     """Fraying Line: "that player may pay {2}. If they do, they put a rope
     counter on a creature they control. Otherwise, exile this artifact and
-    each creature without a rope counter on it": both exiles sit in the
-    "otherwise", the arm the "if" does not give."""
-    links = [link for link in _leave("Fraying Line") if link.to == "exile"]
+    each creature without a rope counter on it": in the record both exiles
+    sit in the "otherwise", the arm the "if" does not give (the removal
+    table's row L5c, which reads that "if" as a condition and drops the
+    outcome, set aside: it holds this card at removal's reading before
+    either/or outcomes' S5)."""
+
+    def exiles(table: tuple[legacy.Departure, ...]) -> list[DeathLink]:
+        saved = legacy.DEATH
+        legacy.DEATH = table
+        try:
+            return [
+                link
+                for tree in trees_for(test_card("Fraying Line"))
+                for link in death_links(tree, leaves=True)
+                if link.to == "exile"
+            ]
+        finally:
+            legacy.DEATH = saved
+
+    links = exiles(tuple(dep for dep in legacy.DEATH if dep.flag != "L5c"))
     assert len(links) == 2
     for link in links:
         assert _arms(link.branch) == [("otherwise", "rest", 2, None)]
     _one_group(*(link.branch for link in links))
+    held = exiles(legacy.DEATH)
+    assert len(held) == 2
+    assert all(link.branch == () and link.conditional for link in held)
 
 
 def test_a_vote_carries_its_voters_and_its_tie_rule():

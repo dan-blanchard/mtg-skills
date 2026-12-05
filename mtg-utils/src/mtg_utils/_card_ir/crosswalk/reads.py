@@ -11733,6 +11733,23 @@ def step_player(tree: ConceptTree, unit: AbilityUnit) -> StepPlayer | None:
     )
 
 
+def every_players_step(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether ``unit`` is a step trigger that goes off on every player's
+    turn ("At the beginning of each player's upkeep" — Fraying Line, The
+    Abyss): a phase trigger with no turn constraint whose ``valid_target``
+    names no one player (:func:`step_player` ``None``), the trigger
+    ``links.deaths`` writes ``turns`` ``"each"`` for. Each of those steps is
+    its active player's ("The active player is the player whose turn it
+    is", CR 102.1), so the step's player is the controller on their own turn
+    and another player on each other turn."""
+    return (
+        unit.origin == "trigger"
+        and unit.trigger_event == "phase"
+        and getattr(unit.node, "constraint", None) is None
+        and step_player(tree, unit) is None
+    )
+
+
 #: The derived trigger events of an attack, whose "that player" is the attacking
 #: player: "Whenever a player attacks one of your opponents, … that attacking
 #: player draws a card" (Breena, the Demagogue); "Whenever one or more creatures
