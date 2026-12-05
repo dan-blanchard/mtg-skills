@@ -760,7 +760,9 @@ def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:
     )
 
 
-def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink]]:
+def _by_unit(
+    scored: list[tuple[float, DrawLink]], board: Board
+) -> list[tuple[float, DrawLink]]:
     """Links of one ability unit added (Opt's scry and its draw are one use),
     exclusive outcomes weighed (``outcomes.combine``, its arms each link at
     its chance, ``together`` added), the best of its modes (modes chosen at
@@ -784,6 +786,7 @@ def _by_unit(scored: list[tuple[float, DrawLink]]) -> list[tuple[float, DrawLink
                         together=add,
                         reads_its_own_doing=_reads_its_own_doing,
                         found=_found_dig,
+                        opponents=board.opponents,
                     ),
                     pairs[0][1],
                 )
@@ -811,7 +814,7 @@ def draw_impact(
     if not links:
         return (0.0, None)
     scored = [(link_draws(link, card, board, deck=deck).worth, link) for link in links]
-    total = sum_by_ability(_by_unit(scored), event_rate=board.event_rate)
+    total = sum_by_ability(_by_unit(scored, board), event_rate=board.event_rate)
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1]) if total > 0 else (0.0, None)
 

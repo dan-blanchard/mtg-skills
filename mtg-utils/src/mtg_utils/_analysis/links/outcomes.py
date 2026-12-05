@@ -193,6 +193,25 @@ def arm_chance(
     return 1.0 if branch.share is None else branch.share
 
 
+def forced_arm(branch: Branch, opponents: int | None) -> str | None:
+    """The outcome of a vote its controller forces on a board of one opponent
+    (the owner's vote ruling, the seventh grilling: "on a two-player board it
+    reads the outcome the controller can force with their own vote and the
+    card's stated tie rule, and the smaller outcome where the card states
+    none"): where each player votes (CR 701.38a: "each player, starting with
+    a specified player and proceeding in turn order, chooses one of those
+    choices") and the card names the outcome a tie gives, the controller's
+    vote for it gives it, whatever the other player votes (the same vote is
+    more votes, the other a tie). ``None`` on a board of more opponents, for
+    a vote the controller has no vote in or whose tie rule names no one
+    outcome, and for every other kind: :func:`combine` takes the smaller."""
+    if branch.kind != "vote" or opponents != 1:
+        return None
+    if branch.voters == "each_player" and branch.tie_rule == "arm":
+        return branch.tie_arm
+    return None
+
+
 def _never(_link: object) -> bool:
     return False
 
@@ -215,6 +234,7 @@ def combine[L: Branched](
     reads_its_own_doing: Callable[[L], bool] = _never,
     found: Callable[[L], bool] = _never,
     reads_its_share: Callable[[L], bool] = _never,
+    opponents: int | None = None,
     depth: int = 0,
 ) -> float:
     """The worth of links that resolve together, each ``(worth, link)``,
@@ -222,13 +242,15 @@ def combine[L: Branched](
     chance, never added (the owner's ruling R13 of 2026-12-02): the links in
     no outcome at ``depth`` and each group of outcomes there (:func:`_group`)
     combined by ``together`` (card draw adds them: :func:`add`), each arm the
-    same way one level in. ``value`` is the one condition value; the two
-    hooks are a family's: a link that reads the doing an "if you don't" asks
-    about at a value of its own (:func:`weighed`), one read as found, so
-    the "if you don't" asking about it gives nothing (card draw's dig), and
-    one whose worth already carries its arm's share by the rules (the
-    removal number's mode chosen at random, read in ``impact._chance``), so
-    its arm is added at no chance again."""
+    same way one level in. ``value`` is the one condition value;
+    ``opponents`` the board's, which a vote is read against
+    (:func:`forced_arm`); the hooks are a family's: a link that reads the
+    doing an "if you don't" asks about at a value of its own
+    (:func:`weighed`), one read as found, so the "if you don't" asking about
+    it gives nothing (card draw's dig), and one whose worth already carries
+    its arm's chance (the removal and mana numbers', read in
+    ``impact._chance`` and ``mana_impact.link_mana``), so its arm is added at
+    no chance again."""
     parts: list[float] = []
     groups: dict[GroupKey | None, dict[str, list[tuple[float, L]]]] = {}
     for got, link in items:
@@ -246,6 +268,7 @@ def combine[L: Branched](
                 reads_its_own_doing=reads_its_own_doing,
                 found=found,
                 reads_its_share=reads_its_share,
+                opponents=opponents,
                 depth=depth,
             )
         )
@@ -260,6 +283,7 @@ def _group[L: Branched](
     reads_its_own_doing: Callable[[L], bool],
     found: Callable[[L], bool],
     reads_its_share: Callable[[L], bool],
+    opponents: int | None,
     depth: int,
 ) -> float:
     """One group of exclusive outcomes, its links by arm (an arm with no
@@ -283,6 +307,7 @@ def _group[L: Branched](
             reads_its_own_doing=reads_its_own_doing,
             found=found,
             reads_its_share=reads_its_share,
+            opponents=opponents,
             depth=depth + 1,
         )
 
@@ -319,6 +344,10 @@ def _group[L: Branched](
             * inner(pairs)
             for name, pairs in arms.items()
         )
+    forced = forced_arm(head, opponents)
+    if forced is not None:
+        # one opponent: the outcome the controller's own vote forces
+        return inner(arms.get(forced, []))
     values = [inner(pairs) for pairs in arms.values()]
     complete = len(values) >= head.arms
     if head.kind == "labels":

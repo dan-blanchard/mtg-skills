@@ -255,13 +255,14 @@ def test_links_resolving_together_are_added_one_after_another():
             (1.63893228125, 1.7025753937499999, 1.8688779999999996),
         ),
         ("Winter Sky", (0.37087999999999993, 0.38228474999999995, 0.4087375)),
-        ("Sail into the West", (1.402295, 1.4567489999999998, 1.5990399999999998)),
+        # (Sail into the West's vote moved on the two-player boards with
+        # either/or outcomes' S6: test_links_weighed_outcomes)
         ("Cryptic Annelid", (1.1236695, 1.2017167500000001, 1.2584317499999997)),
     ],
 )
 def test_the_card_draw_number_is_unchanged(name, before):
-    """Contact Other Plane's d20 rows, Winter Sky's coin flip, Sail into the
-    West's vote and Cryptic Annelid's three scries ("scry 1, then scry 2,
+    """Contact Other Plane's d20 rows, Winter Sky's coin flip and Cryptic
+    Annelid's three scries ("scry 1, then scry 2,
     then scry 3", added in one unit) read what they read before the
     weighing moved here."""
     for board, was in zip((LIMITED, BRAWL, COMMANDER), before, strict=True):

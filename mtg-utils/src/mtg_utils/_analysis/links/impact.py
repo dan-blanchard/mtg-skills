@@ -4605,9 +4605,12 @@ def impact(
 #: S3), a die's results table (S4: each row the share of the die's faces it
 #: covers, CR 706.1a, 706.3a), an "otherwise" (S5: the arm its condition
 #: gives at that condition's value with its link, the other arm at the rest of
-#: it, ``terms.weighed_otherwise``). Every other kind keeps the best link of
-#: the ability until its own slice weighs it.
-WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise"})
+#: it, ``terms.weighed_otherwise``), a vote (S6: its smaller outcome on a
+#: board of more than one opponent, on one the outcome the controller forces,
+#: ``outcomes.forced_arm``; G45: no other player's decision besides). Every
+#: other kind keeps the best link of the ability until its own slice weighs
+#: it.
+WEIGHED: frozenset[str] = frozenset({"random", "die", "otherwise", "vote"})
 
 
 def weighed_outcomes(
@@ -4637,6 +4640,7 @@ def use_value(
         value=board.conditional,
         together=max,
         reads_its_share=_reads_its_share,
+        opponents=board.opponents,
     )
 
 

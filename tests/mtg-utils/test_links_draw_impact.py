@@ -537,12 +537,16 @@ def test_an_instead_paid_for_reads_the_one_value(board):
     assert _gained("Spirit Water Revival", board) == pytest.approx(hand, rel=WITHIN)
 
 
-@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+@pytest.mark.parametrize(
+    "board", [b for b in ALL if b.opponents > 1], ids=lambda b: b.name
+)
 def test_a_vote_reads_its_smaller_outcome(board):
     """Sail into the West (will of the council): return up to two cards from
-    your graveyard (2) or discard your hand and draw seven (read at 7: the
-    "may discard" nets no hand, a listed limit): the smaller, 2, at the
-    delivered share (R13, stated): 2 x 0.95 x 0.738 = 1.4022."""
+    your graveyard (2) or discard your hand and draw seven: among more than
+    one opponent the smaller, 2, at the delivered share (R13, the vote
+    ruling): 2 x 0.95 x 0.841 = 1.599 on Commander. Against one opponent the
+    controller's vote forces embark, the tie's choice (either/or outcomes'
+    S6: ``test_links_weighed_outcomes``)."""
     hand = 2 * DELIVERED * _cast(4, board)
     assert _gained("Sail into the West", board) == pytest.approx(hand, rel=WITHIN)
 

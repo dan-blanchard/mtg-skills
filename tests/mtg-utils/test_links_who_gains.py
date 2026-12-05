@@ -248,9 +248,12 @@ def test_sail_into_the_wests_embark_is_each_players_and_the_vote_reads_return(
     or the vote is tied, each player may discard their hand and draw seven
     cards." Embark's draw is each player's, the hand netted: seven less the
     hand at that turn less the spell, 0.95, over the board's casts of a
-    4-mana instant: 2.7778 / 2.8248 / 3.2043. A vote reads its smaller
-    outcome (stated), still return's two cards: 2 x 0.95 x 0.7381 / 0.7667 /
-    0.8416 casts, 1.4023 / 1.4567 / 1.5990, as before the fix."""
+    4-mana instant: 2.7778 / 2.8248 / 3.2043. Among more than one opponent a
+    vote reads its smaller outcome, still return's two cards: 2 x 0.95 x
+    0.8416 casts on Commander, 1.5990, as before the fix (and 2 x 0.95 x
+    0.7381 / 0.7667 on limited and Brawl, 1.4023 / 1.4567); against one
+    opponent the controller's vote forces embark, the tie's choice (the vote
+    ruling; either/or outcomes' S6), 2.7778 / 2.8248."""
     card = test_card("Sail into the West")
     (embark,) = [link for link in draw_links(card) if link.verb == "Draw"]
     assert (embark.whose, embark.hand) == ("each", "graveyard")
@@ -259,7 +262,8 @@ def test_sail_into_the_wests_embark_is_each_players_and_the_vote_reads_return(
     assert link_draws(embark, card, board).worth == pytest.approx(hand, rel=WITHIN)
     returned = 2 * DELIVERED * cast_by(4, board, "spell")
     assert returned == pytest.approx(RETURN[board.name], abs=WITHIN)
-    assert cards_gained(card, board) == pytest.approx(returned, rel=WITHIN)
+    voted = hand if board.opponents == 1 else returned
+    assert cards_gained(card, board) == pytest.approx(voted, rel=WITHIN)
 
 
 # ── the defending player ───────────────────────────────────────────────────────
