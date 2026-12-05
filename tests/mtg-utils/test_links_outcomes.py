@@ -425,3 +425,45 @@ def test_an_if_you_dont_puts_its_own_instruction_in_the_arm_it_gives():
         assert link.whose == "self"
         assert link.conditional
         assert _arms(link.branch) == [("if_not", "taken", 2, None)]
+
+
+def test_a_vote_whose_every_outcome_removes_is_never_never():
+    """The coordinator's ruling G76 of 2026-12-06 (under the owner's
+    delegation): for a row's label a vote's outcome is "never" only where the
+    outcome the rulings read does not remove. Fictional links of one vote
+    ("each player votes for [0] or [1]", each player voting, no tie rule):
+    with three opponents the vote reads its smaller outcome, so a label link
+    in one outcome alone is never, and links of the label in both outcomes
+    are not (whichever comes removes); against one opponent with a tie rule
+    the forced outcome alone comes (``outcomes.forced_arm``), whatever else
+    holds a link."""
+    from types import SimpleNamespace
+
+    from mtg_utils._analysis.links import labels
+    from mtg_utils._analysis.links.outcomes import never
+
+    group = ("A Fictional Council", "trigger", 0, ("execute", "effect"))
+
+    def arm(name: str, tie_rule: str = "none") -> Branch:
+        return Branch(
+            group,
+            "vote",
+            name,
+            2,
+            None,
+            own=False,
+            voters="each_player",
+            tie_rule=tie_rule,
+            tie_arm="1" if tie_rule == "arm" else None,
+        )
+
+    assert never(arm("0"), 3)
+    assert never(arm("0"), 3, {"0"})
+    assert not never(arm("0"), 3, {"0", "1"})
+    assert never(arm("0", "arm"), 1, {"0", "1"})
+    assert not never(arm("1", "arm"), 1, {"0", "1"})
+    one = SimpleNamespace(branch=(arm("0"),))
+    other = SimpleNamespace(branch=(arm("1"),))
+    assert labels._never_there(one, 3, [one])
+    assert not labels._never_there(one, 3, [one, other])
+    assert not labels._never_there(other, 3, [one, other])

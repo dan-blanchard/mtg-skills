@@ -56,6 +56,8 @@ from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.outcomes import never
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
+
     from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._card_ir.crosswalk import ConceptTree
 
@@ -144,13 +146,12 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     the row counts the opponents' creatures)."""
     share = side_share("theirs")
     leaves = card_leave_links(card, share)
-    if any(
-        sweeps(link)
-        and _takes_noncreature(link)
-        and not link.creature
-        and not _never_there(link, board.opponents)
+    labelled = [
+        link
         for link in leaves
-    ):
+        if sweeps(link) and _takes_noncreature(link) and not link.creature
+    ]
+    if any(not _never_there(link, board.opponents, labelled) for link in labelled):
         return True
     links = counted_links(card, share=share)
     # a trigger the board has no rate for is the card's alternative, counted
@@ -218,13 +219,13 @@ def takes_another_permanent(
     no creature and no land (:func:`_takes_noncreature`); on a board of
     ``opponents`` opponents, in no outcome the either/or rulings read as never
     coming there (:func:`_never_there`)."""
-    return any(
-        _takes_noncreature(link) and not _never_there(link, opponents)
-        for link in removal_links(card, share)
-    )
+    labelled = [link for link in removal_links(card, share) if _takes_noncreature(link)]
+    return any(not _never_there(link, opponents, labelled) for link in labelled)
 
 
-def _never_there(link: DeathLink, opponents: int | None) -> bool:
+def _never_there(
+    link: DeathLink, opponents: int | None, labelled: Sequence[DeathLink] = ()
+) -> bool:
     """Whether ``link`` sits in an outcome read as never coming on a board of
     ``opponents`` opponents (``outcomes.never``, the test the numbers'
     weighing reads: the owner's ruling G64 of 2026-12-06, "A row's label
@@ -232,9 +233,19 @@ def _never_there(link: DeathLink, opponents: int | None) -> bool:
     happening": Coercive Portal's "If carnage gets more votes, sacrifice this
     artifact and destroy all nonland permanents. If homage gets more votes or
     the vote is tied, draw a card." against one opponent, whose vote the
-    controller's ties at best, and against more, who outvote it). With no
-    board (``None``), none."""
-    return opponents is not None and any(never(one, opponents) for one in link.branch)
+    controller's ties at best, and against more, who outvote it). A vote each
+    of whose outcomes holds a link of the same label (``labelled``, the
+    card's links the row reads by that label) removes whichever comes, so its
+    links count (the coordinator's ruling G76 of 2026-12-06). With no board
+    (``None``), none."""
+    return opponents is not None and any(
+        never(
+            one,
+            opponents,
+            {b.arm for other in labelled for b in other.branch if b.group == one.group},
+        )
+        for one in link.branch
+    )
 
 
 def removes_for_a_row(card: dict, board: Board) -> bool:

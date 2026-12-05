@@ -40,7 +40,7 @@ from the record lives with the families' other record reads, in
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import NamedTuple, Protocol
 
 #: A group's name: the terms record's key (``terms.TermsKey``, a named tuple
@@ -227,19 +227,31 @@ def forced_arm(branch: Branch, opponents: int | None) -> str | None:
     return None
 
 
-def never(branch: Branch, opponents: int | None) -> bool:
+def never(
+    branch: Branch, opponents: int | None, arms_with: Collection[str] = ()
+) -> bool:
     """Whether the outcome ``branch`` names is read as never coming on a board
     of ``opponents`` opponents: a vote's outcome other than the one its
     controller forces (:func:`forced_arm`: on a board of one opponent, their
-    own vote and the card's tie rule), so every outcome of a vote the
+    own vote and the card's tie rule), and every outcome of a vote the
     controller forces none of (on a board of more opponents the side they
-    outvote: the vote ruling's smaller outcome, :func:`_group`). The one test
-    the numbers' weighing and the rows' labels both read (the owner's ruling
-    G64 of 2026-12-06: "A row's label follows the either/or rulings where
-    they read an outcome as never happening"; ``labels.removes_for_a_row``).
-    A coin flip's, a die's, a mode chosen at random and a label the
-    controller gives do happen: never ``False``."""
-    return branch.kind == "vote" and forced_arm(branch, opponents) != branch.arm
+    outvote: the vote ruling's smaller outcome, :func:`_group`), save where
+    each of the vote's outcomes is among ``arms_with``, the arms of its group
+    a link of the same reading sits in: then whichever outcome comes carries
+    one, and none is never (the coordinator's ruling G76 of 2026-12-06, under
+    the owner's delegation: "For a row's label, a vote's arm is "never" only
+    where the outcome the rulings read does not remove"). The one test the
+    numbers' weighing and the rows' labels both read (the owner's ruling G64
+    of 2026-12-06: "A row's label follows the either/or rulings where they
+    read an outcome as never happening"; ``labels.removes_for_a_row``). A
+    coin flip's, a die's, a mode chosen at random and a label the controller
+    gives do happen: never ``False``."""
+    if branch.kind != "vote":
+        return False
+    forced = forced_arm(branch, opponents)
+    if forced is not None:
+        return branch.arm != forced
+    return len(set(arms_with)) < branch.arms
 
 
 def _never(_link: object) -> bool:
