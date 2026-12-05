@@ -61,7 +61,7 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import wait_skipped_by
-from mtg_utils._analysis.links.draws import Branch, DrawLink, card_draw_links
+from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
@@ -85,6 +85,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
+from mtg_utils._analysis.links.outcomes import Branch, GroupKey
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -809,7 +810,7 @@ def _expected(pairs: list[tuple[float, DrawLink]], depth: int = 0) -> float:
     added; each group of outcomes by :func:`_outcomes` over its arms, each arm
     the same way one level in."""
     total = 0.0
-    groups: dict[int, dict[str, list[tuple[float, DrawLink]]]] = {}
+    groups: dict[GroupKey | None, dict[str, list[tuple[float, DrawLink]]]] = {}
     for got, link in pairs:
         if len(link.branch) <= depth:
             total += got

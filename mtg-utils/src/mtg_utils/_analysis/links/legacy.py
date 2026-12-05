@@ -168,10 +168,11 @@ event, limit, card and delivery words (use facts, the design check's change
 2); the card-draw and mana links' ``random_modes`` (the use facts', 3
 card-draw links on 3 cards); another player's decision on a route that is not
 certain (damage, fight, shrink, loyalty, defense: ``certain`` is False there
-whatever it is, 8 link builds on 5 cards); and an exclusive outcome no derived
-fact reads (an "instead", a die's row, a vote, an "if not", labels, an
-"otherwise" the link reads as no condition: 219 link builds), the same gap as
-L5's.
+whatever it is, 8 link builds on 5 cards); and an exclusive outcome no number
+reads (an "instead", a die's row, a vote, an "if not", labels, an
+"otherwise" the link reads as no condition: 219 link builds; the link carries
+it as ``branch`` since either/or outcomes' S0, ``legacy.branches``, read by
+nothing yet), the same gap as L5's.
 
 The table step deletes the rows, one decision at a time; the slices above
 describe the tables as built. Phase A deletes or splits rows with no per-card
@@ -380,6 +381,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import cost_word
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
@@ -1381,15 +1383,42 @@ def draw_facts(d: DrawRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     return facts
 
 
-def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[tm.Outcome, ...]:
+def branches(s: tm.Site) -> tuple[Branch, ...]:
+    """The exclusive outcomes of the instruction ``s`` is read at, outermost
+    first: the record's (:func:`terms.outcomes`), one ``outcomes.Branch``
+    each, its group the record's key (an "if you win" written as a
+    condition, whose group the record does not type, its ability's). The one
+    conversion the three families share: the death and mana links' ``branch``
+    (:data:`DEATH_DERIVED`, :data:`MANA_DERIVED`), card draw's through
+    :func:`draw_outcomes`."""
+    ability = s.record.ability
+    return tuple(
+        Branch(
+            o.group if o.group is not None else ability,
+            o.kind,
+            o.arm,
+            o.arms,
+            o.share,
+            o.own,
+            o.times,
+            o.held,
+            o.voters,
+            o.tie_rule,
+            o.tie_arm,
+        )
+        for o in tm.outcomes(s)
+    )
+
+
+def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[Branch, ...]:
     """The exclusive outcomes of one card-draw instruction (``DrawLink.branch``,
-    read as its step is walked, before any link): the record's
-    (:func:`terms.outcomes`) as every row of :data:`DRAW` that names
+    read as its step is walked, before any link): the record's, by the
+    shared conversion (:func:`branches`), as every row of :data:`DRAW` that names
     ``branch`` reads it. Such a row's predicate reads the record, the root and
     the instruction only."""
     d = DrawRead(s, s.unit, root, node, tag_of(node) or "", own_unit=True)
     rows = [dep for dep in DRAW if "branch" in dep.facts and dep.applies(d)]
-    return tm.outcomes(_read_for("branch", rows, d))
+    return branches(_read_for("branch", rows, d))
 
 
 def _read_for(
@@ -1450,7 +1479,8 @@ class ManaRead:
 #: Each mana fact the record derives, by the link field it fills. The
 #: activation cost's creatures (``deaths.creatures_sacrificed``, a use fact)
 #: are added to ``sacrifices`` by ``mana`` (the legacy docstring's "outside
-#: the table").
+#: the table"). ``branch`` is the exclusive outcomes (``legacy.branches``),
+#: which no number reads yet.
 MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "conditional": tm.conditional,
     "own_condition": tm.own_condition,
@@ -1458,6 +1488,7 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "optional": tm.optional,
     "opponent_pays": tm.decided,
     "sacrifices": tm.creatures_given,
+    "branch": branches,
 }
 
 
@@ -1599,8 +1630,9 @@ MANA: tuple[Departure, ...] = (
         1,
         _flip,
         reads=_flip_condition,
-        blocked_by="ManaLink holds no outcome fact and MANA_DERIVED reads none"
-        " (card draw's branch has no mana counterpart): with L5 deleted, The"
+        blocked_by="no number reads the outcome fact (ManaLink.branch, built"
+        " and read by nothing: the slice S0 of either/or outcomes): with L5"
+        " deleted, The"
         " Gold Saucer's '{2}, {T}: Flip a coin. If you win the flip, create a"
         " Treasure token.' would read as certain. The same gap covers a die"
         " roll's row, which no row stands for, so it reads as certain with the"
@@ -1899,7 +1931,9 @@ def random_modes(s: tm.Site) -> int:
 #: Each removal fact the record derives, by the name :func:`death_facts`
 #: gives it: ``decided`` is the link's ``certain`` turned over (on a route
 #: that is certain at all, ``deaths.ROUTES``), ``sacrifices`` the resolving
-#: part (an activation cost's are the use facts', :func:`use_facts`).
+#: part (an activation cost's are the use facts', :func:`use_facts`),
+#: ``branch`` the exclusive outcomes (``legacy.branches``), which no number
+#: reads yet.
 DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "conditional": tm.conditional,
     "own_condition": tm.own_condition,
@@ -1907,6 +1941,7 @@ DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "decided": tm.decided,
     "sacrifices": tm.creatures_given,
     "random_modes": random_modes,
+    "branch": branches,
 }
 
 #: The builders that read the shared condition reads (``reads.effect_conditional``
@@ -2278,8 +2313,9 @@ DEATH: tuple[Departure, ...] = (
         19,
         lambda d: _reads_conditions(d) and _flip(d),
         reads=_flip_condition,
-        blocked_by="DeathLink holds no outcome fact and DEATH_DERIVED reads"
-        " none: with L5 deleted, Boompile's '{T}: Flip a coin. If you win the"
+        blocked_by="no number reads the outcome fact (DeathLink.branch, built"
+        " and read by nothing: the slice S0 of either/or outcomes): with L5"
+        " deleted, Boompile's '{T}: Flip a coin. If you win the"
         " flip, destroy all nonland permanents.' would read as certain",
     ),
     Departure(

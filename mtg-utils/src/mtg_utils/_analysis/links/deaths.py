@@ -39,6 +39,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.outcomes import Branch
 
 # The count-once whitelist's cost reads and supplies live in ``links.supplies``
 # (shared with the terms record); the names this module and its readers use
@@ -928,6 +929,12 @@ class DeathLink:
     #: ``legacy.random_modes``): a use comes that share of the time. 0
     #: otherwise.
     random_modes: int = 0
+    #: The exclusive outcomes it sits in, outermost first
+    #: (:class:`~links.outcomes.Branch`, the record's at its key: a die's row,
+    #: a coin flip's win or loss, a vote's choice, a mode chosen at random, an
+    #: "instead" and what it replaces, an "if" and its "otherwise"). ``()``
+    #: for a link every use delivers. Read by no number yet.
+    branch: tuple[Branch, ...] = ()
     #: Whether it takes one target of each opponent ("for each opponent, exile
     #: up to one target permanent that player controls" — King Solomon's Frogs:
     #: ``reads.effect_owner_targets_per_opponent``).
@@ -1127,6 +1134,7 @@ def _death_link(
     gives_up: bool = False,
     random_modes: int = 0,
     sacrifices: int = 0,
+    branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -1173,6 +1181,7 @@ def _death_link(
         gives_up=gives_up,
         random_modes=random_modes,
         sacrifices=sacrifices,
+        branch=branch,
     )
 
 
@@ -1185,13 +1194,14 @@ Share = terms.Share
 def _record_facts(
     found: terms.Site | None, read: dict, *, share: terms.Share | None = None
 ) -> dict[str, Any]:
-    """A leave link's condition, decider, resolving-cost and random-mode facts
-    (``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` as
-    ``decided`` turned over, ``sacrifices`` given up as it resolves,
-    ``random_modes``): the terms record's at the key of the instruction it is
-    built from (``links.terms``' views, the design's §4.3), with removal's
-    departures from it (:func:`legacy.death_facts`, the rows of
-    ``legacy.DEATH``), as keyword arguments of :func:`_death_link`. A link
+    """A leave link's condition, decider, resolving-cost, random-mode and
+    outcome facts (``conditional``, ``own_condition``, ``cast_elsewhere``,
+    ``certain`` as ``decided`` turned over, ``sacrifices`` given up as it
+    resolves, ``random_modes``, ``branch``): the terms record's at the key
+    of the instruction it is built from (``links.terms``' views, the
+    design's §4.3), with removal's departures from it
+    (:func:`legacy.death_facts`, the rows of ``legacy.DEATH``), as keyword
+    arguments of :func:`_death_link`. A link
     with no record at its key raises: it is a root the record's builder does
     not walk (the design check's change 8: every link has a record, no
     legacy path), and any default would be a fact read from nothing. No card
@@ -1208,6 +1218,7 @@ def _record_facts(
         "certain": not facts["decided"],
         "sacrifices": facts["sacrifices"],
         "random_modes": facts["random_modes"],
+        "branch": facts["branch"],
     }
 
 
@@ -4824,9 +4835,10 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
 
 
 def _way(link: DeathLink) -> DeathLink:
-    """A link without its number and its condition: what a restated "it"
-    ("deals 4 damage instead if …") shares with the link it restates."""
-    return replace(link, amount=None, conditional=False, own_condition=False)
+    """A link without its number, its condition and its outcome: what a
+    restated "it" ("deals 4 damage instead if …") shares with the link it
+    restates, whichever arm of the "instead" each sits in."""
+    return replace(link, amount=None, conditional=False, own_condition=False, branch=())
 
 
 def discards_its_namesake(tree: ConceptTree, cost: object) -> bool:

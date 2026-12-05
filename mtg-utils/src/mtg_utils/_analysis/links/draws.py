@@ -52,6 +52,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
@@ -542,39 +543,6 @@ _WINDOWS: dict[str, str] = {
 }
 
 
-class Branch(NamedTuple):
-    """One exclusive outcome of an ability a link sits in (its terms record's
-    :class:`terms.Outcome`, over the shared read ``reads.effect_arms``): links
-    in different arms of one group never resolve together (the owner's ruling
-    R13 of 2026-12-02 weighs them by chance, ``links.draw_impact``)."""
-
-    #: The group's place in its unit's walk (one number a branching node).
-    group: int
-    #: ``die`` | ``flip`` | ``vote`` | ``labels`` | ``random`` | ``instead``
-    #: | ``otherwise`` | ``if_not`` (``reads.ExclusiveArm.kind``).
-    kind: str
-    #: Which outcome: a row's, choice's or mode's index, ``win_effect`` /
-    #: ``lose_effect``, ``taken`` / ``rest``.
-    arm: str
-    #: How many outcomes the group has.
-    arms: int
-    #: The outcome's chance by the rules where the tree fixes it (a plain
-    #: die's row, CR 706.1a; a coin flip, each flip, CR 705.1; a mode at random),
-    #: else ``None``.
-    share: float | None
-    #: For ``instead`` / ``otherwise``: whether its condition is the
-    #: controller's own (``reads.condition_owned``).
-    own: bool
-    #: How many times the outcome is drawn, the arm it gives resolving each
-    #: time: several coin flips at once (``reads.flip_count``), else 1.
-    times: int = 1
-    #: For ``instead`` / ``otherwise`` / ``if_not``: whether the arm its
-    #: condition gives is settled on every use the number counts (``True``
-    #: always, ``False`` never: a cast from the hand, a free decline of your
-    #: own), ``None`` a condition (``reads.ExclusiveArm.held``).
-    held: bool | None = None
-
-
 @dataclass(frozen=True)
 class DrawLink:
     """One way a card's text puts cards at a player's disposal, or lets a
@@ -972,15 +940,14 @@ def _steps(
 ) -> list[_Step]:
     """Every instruction under ``root`` in the order it resolves, over the
     shared effect walk (``reads.effect_child_items``), each with the
-    exclusive outcomes its terms record puts it in (:func:`legacy.draw_outcomes`),
-    a group numbered by where the walk first meets it. A one-shot draw
+    exclusive outcomes its terms record puts it in (:func:`legacy.draw_outcomes`,
+    a group named by the record's key: ``outcomes.Branch``). A one-shot draw
     replacement's body (the Words cycle) is not walked: it is no instruction
     of this ability's own. An "instead"'s ``else_ability`` is the replaced
     instruction's continuation (``reads.exclusive_arms``), so it resolves in
     that instruction's body."""
     out: list[_Step] = []
     bodies = [0]
-    groups: dict[terms.TermsKey | None, int] = {}
 
     def new_body() -> int:
         bodies[0] += 1
@@ -988,21 +955,7 @@ def _steps(
 
     def branch(node: object) -> tuple[Branch, ...]:
         found = terms.site(tree, node)
-        return tuple(
-            Branch(
-                groups.setdefault(o.group, len(groups)),
-                o.kind,
-                o.arm,
-                o.arms,
-                o.share,
-                o.own,
-                o.times,
-                o.held,
-            )
-            for o in (
-                legacy.draw_outcomes(found, root, node) if found is not None else ()
-            )
-        )
+        return legacy.draw_outcomes(found, root, node) if found is not None else ()
 
     def walk(
         node: object, body: int, mode: int | None, *, delayed: bool, depth: int

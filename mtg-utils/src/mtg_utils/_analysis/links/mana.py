@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
+from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import cost_spends
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -790,6 +791,12 @@ class ManaLink:
     #: The record's ``terms.decided`` (another player decides it), with
     #: ``legacy.MANA``'s departure L7h.
     opponent_pays: bool = False
+    #: The exclusive outcomes it sits in, outermost first
+    #: (:class:`~links.outcomes.Branch`, the record's at its key, as a death
+    #: link's: a die's row, a coin flip's win or loss, a mode chosen at
+    #: random, an "instead" and what it replaces …). ``()`` for a link every
+    #: use delivers. Read by no number yet.
+    branch: tuple[Branch, ...] = ()
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
     #: land", Springbloom Druid's "you may sacrifice a land. If you do, …": a
@@ -2842,11 +2849,12 @@ def _record_facts(
     chain: tuple[TypedMirrorNode, ...],
     share: terms.Share,
 ) -> dict[str, Any]:
-    """A link's condition, option, decider and resolving-cost facts
+    """A link's condition, option, decider, resolving-cost and outcome facts
     (``conditional``, ``own_condition``, ``cast_elsewhere``, ``optional``,
-    ``opponent_pays``, ``sacrifices`` given up as it resolves): the terms
-    record's at the key of the instruction it is built from (``links.terms``'
-    views, the design's §4.3), with the mana family's departures from it
+    ``opponent_pays``, ``sacrifices`` given up as it resolves, ``branch``):
+    the terms record's at the key of the instruction it is built from
+    (``links.terms``' views, the design's §4.3), with the mana family's
+    departures from it
     (:func:`legacy.mana_facts`, the rows of ``legacy.MANA``), read on
     ``share``, the player the link is counted for (:func:`counted_share`). A
     link with no record at its key raises: it is a root the record's builder
