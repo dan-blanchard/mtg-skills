@@ -823,10 +823,19 @@ phase-rs issue.
   permanent of their choice unless they pay {1}.") 0.142 / 0.771, Tainted Aether ("Whenever a
   creature enters, its controller sacrifices a creature or land of their choice.") 0.419 /
   1.965, Nature's Wrath 0.125 / 0.431, Phyrexian Obliterator 0.221 / 1.089. An "each player"
-  text read as one take needs the link to read every player (Fade Away's "For each creature,
-  its controller sacrifices a permanent of their choice unless they pay {1}.", by its ruling
-  each player counting their own creatures: 0.151 where the ruling reads 0.776 / 0.616 /
-  0.784; Words of Wind). Slow Motion ("that player sacrifices that creature unless they pay
+  text read as one take (shape d) needs the link to read every player, and that needs MORE
+  THAN THE LINK'S REACH AND PLAYER (the slice's item 4: stopped, nothing built), and moves the
+  "theirs" number too: Words of Wind ("each player returns a permanent they control to its
+  owner's hand"; Tradewind Rider Avatar, legal nowhere, the same) is phase's `Bounce` under
+  `player_scope: All`, a move, and `deaths._death_link` sets `each_player` for a sacrifice
+  only, while `impact._edict` / `_each_side` read only a sacrifice: one take today on each
+  side, where each opponent returns one (Commander "theirs" 0.331, one opponent's). Fade Away
+  ("For each creature, its controller sacrifices a permanent of their choice unless they pay
+  {1}.", by its ruling "each player counts up the number of creatures they control, then they
+  make the required number of payments and/or sacrifices") is a `Sacrifice` by
+  `ParentTargetController` under phase's `repeat_for` (an `ObjectCount` of every creature):
+  no shared read turns that repeat into each player's own count. Commander, "any" / yours +
+  theirs: Fade Away 0.151 / 0.776, Words of Wind 0.334 / 1.557. Slow Motion ("that player sacrifices that creature unless they pay
   {2}") takes the one creature it is on: another player's share is a right interim (0.608; 0.629
   if you pick the creature it goes on, which no ruling reads).
   (f2) PLAGUE FIEND'S OWN SIDE ("Whenever this creature deals combat damage to a creature,
