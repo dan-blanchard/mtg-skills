@@ -285,3 +285,24 @@ and asked two code changes and the text below. Proofs: `~/mtg/tuner-work/cause-g
   every suite under an empty HOME and cache, mtg-utils 14,354 passed); the standing checks PASS
   (`standing-checks-0996658f.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output
   files moved into the proof folder.
+
+### What the verification left
+
+The round's independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-b9-s8-fix1.md`:
+merge after text fixes, no code, fact or number to change) found the mayhem read in the
+shared read every condition walk calls, keyed on the keyword's own name because phase's
+`CastVariantPaid` carries nothing else (as the foretell table is), one card on the bulk
+that it can move, and check (c) guarding what its docstring says (without it the group reads
+0.85, the weighing G57 replaced, where the hold reads 0.70). After the rebase onto main
+7a2a9ae2 ("record fixes, part two"), the coordinator's full dump of the rebased head against
+main's baseline (`impact/verify-outcomes-s8-fix1/`) gives the same movers as above, value
+for value. The table scan has 46 rows, all ok (DRAW 14 rows, 8 blocked; MANA 9, 7; DEATH
+21, 18; USES 2, 1); the scans, CI and standing checks named above are of the commits before
+that rebase, and CI ran again on the rebased head with scoring run N130. Its census of
+phase's cast variants: escape (Kroxa, Titan of Death's Hunger; Uro, Titan of Nature's Wrath;
+Phlage, Titan of Fire's Fury), eleven "escapes with" cards and five flashback statics read
+the condition value today; foretell a condition, as a kicker's; warp, sneak and
+web-slinging cast from the hand. One question goes to the owner: whether "sacrifice it
+unless it escaped" is never met on the counted cast, as a mayhem arm is (Phlage's
+opponents' side 1.202 on Commander today, about 0.758 by a probe under that reading; Kroxa's
+and Uro's numbers do not move either way).

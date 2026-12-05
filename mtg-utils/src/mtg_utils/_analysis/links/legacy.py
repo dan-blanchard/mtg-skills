@@ -2011,8 +2011,8 @@ def _instead_alone(d: DeathRead) -> bool:
 def _instead_of_its_mass_form(d: DeathRead) -> bool:
     """L8f: an "instead" whose base form is another instruction of the unit
     under the mass form of its own verb ("Creatures target player controls
-    get -1/-1 until end of turn. If this spell was kicked, they get -2/-2
-    until end of turn instead" — Marsh Casualties: the ``Pump`` under
+    get -1/-1 until end of turn. If this spell was kicked, those creatures get
+    -2/-2 until end of turn instead" — Marsh Casualties: the ``Pump`` under
     ``AdditionalCostPaidInstead`` beside the ``PumpAll``), which the old
     reading's tag count took for an "instead" with no base form (L8e's
     shape, the rest of which went with either/or outcomes' S8)."""
@@ -2414,7 +2414,8 @@ DEATH: tuple[Departure, ...] = (
         "an 'instead' typed under the one-target form of the verb its base form"
         " writes as a mass effect (a Pump beside a PumpAll: 'Creatures target"
         " player controls get -1/-1 until end of turn. If this spell was"
-        " kicked, they get -2/-2 until end of turn instead.'), read as one with"
+        " kicked, those creatures get -2/-2 until end of turn instead.'), read"
+        " as one with"
         " no base form (the old tag count): no condition. The rest of L8e,"
         " deleted with either/or outcomes' S8, which weighs an 'instead'",
         2,
@@ -2423,7 +2424,8 @@ DEATH: tuple[Departure, ...] = (
         blocked_by="the record types the replacement on one object where the"
         " event it replaces is a sweep, and the removal number holds such a"
         " group unweighed (impact.unread_arms, fewer objects): with L8f deleted,"
-        " Marsh Casualties's 'they get -2/-2 until end of turn instead' would"
+        " Marsh Casualties's 'those creatures get -2/-2 until end of turn"
+        " instead' would"
         " read its -2/-2 on one creature at the condition value beside its"
         " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, its -1/-1 arm alone"
         " (0.4596), as if never kicked",

@@ -926,8 +926,13 @@ phase-rs issue.
   {C}{C}{C} instead.") read a snow Swamp and two named Workers at the one value, 0.70, which
   the review found implausible for both; no ruling asked. (iii) Escape: "sacrifice it unless
   it escaped" (Kroxa, Titan of Death's Hunger; Uro, Titan of Nature's Wrath; Phlage, Titan of
-  Fire's Fury; phase's `CastVariantPaid` `Escape`) still reads the paid condition's value,
-  though escape casts the card from a graveyard (CR 702.138a: "You may cast this card from
+  Fire's Fury; phase's `CastVariantPaid` `Escape`) still reads the paid condition's value
+  in its link fact (`conditional`). No number reads it, since the card leaving itself is
+  counted once either way (Commander: Kroxa yours 0.919, Uro yours 0.901, Phlage yours
+  2.026, the same with or without). Read by G70's reason, the hand-cast titan is sacrificed
+  as it enters, so its "enters or attacks" trigger would go off once: a probe gives Phlage's
+  opponents' side 1.202 to about 0.758 on Commander (the verification's, not a built
+  reading; a question for the owner). Escape casts the card from a graveyard (CR 702.138a: "You may cast this card from
   your graveyard by paying [cost] rather than paying its mana cost") as mayhem does; the
   owner's ruling G70 covers mayhem alone, so `reads._VARIANT_CAST_ZONES` holds mayhem alone.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an

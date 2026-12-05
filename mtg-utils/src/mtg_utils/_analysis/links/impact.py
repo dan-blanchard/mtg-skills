@@ -4695,7 +4695,7 @@ def unread_arms(
       replaces (every link of it one creature where every link of the other
       is a sweep, or fewer targets): the record does not carry the
       replaced instruction's objects to the replacement (Marsh Casualties'
-      "they get -2/-2 instead", typed on one target beside the -1/-1 to
+      "those creatures get -2/-2 ... instead", typed on one target beside the -1/-1 to
       "creatures target player controls"; Shatterskull Smashing's "twice X
       damage divided as you choose among" its two targets, read on one).
     * a repeating ability's upgrade held back by the conservative rule
