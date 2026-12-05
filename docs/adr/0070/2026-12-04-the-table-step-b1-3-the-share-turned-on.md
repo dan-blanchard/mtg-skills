@@ -279,12 +279,12 @@ Scripts and outputs: `~/mtg/tuner-work/cause-graph/impact/table-b1-3-fix1/` (car
    "any" 0.6401 to 5.9108. Brawl: 2.9855 + 0.0567 (0.6471 x 1 x 0.5003 x 0.25 x 0.70),
    0.3277 to 3.0422; limited 2.6137 + 0.0673, 0.3804 to 2.6810. The four other cards whose
    "any" differed between the two readings (Aether Barrier, Fade Away, Plague Fiend, Slow
-   Motion) do not move: each link takes one creature from whichever side (Aether Barrier's
-   caster, Plague Fiend's and Slow Motion's controller of one creature; Fade Away's link reads
-   one creature though its text has each player with creatures decide), where adding the two
-   sides' numbers counts that creature twice (Slow Motion 0.629 + 0.608 = 1.237, above its
-   all-yours reading 0.869) and splitting one take by side is a weighing no ruling gives.
-   They keep another player's share, left for the owner (the backlog). A link the shares
+   Motion) do not move: the fix acts only where the two shares build a link differently and
+   one use takes from each side on its own, which on the whole bulk is Possessed Portal alone.
+   They keep another player's share on the "any" side. That is right for two of them and an
+   under-count for two (the verification, below): Plague Fiend's damaged creature is always
+   another player's, and Slow Motion takes the one creature it is on; Aether Barrier's and
+   Fade Away's uses are each player's own, and the ruling's reading adds yours (the backlog). A link the shares
    build alike reads the code path of before, unchanged; the need pages' dumps against
    bbec470b (below) show the movers.
 3. Text (this section, T1 to T4, F2 above; the item 4 test table's comment; `terms.resolved`'s
@@ -309,3 +309,36 @@ pages 285 in order, 314 in values; Historic Brawl 169 and 169. Aether Barrier, F
 Plague Fiend and Slow Motion moved on no page (fix 2's one-creature links). The kit's verdict
 is "PROOF NOT VALID" for the table scan's DEATH L17b alone (the scan builds the removal links
 with no share; the review's section G).
+
+### What the verification left
+
+`~/mtg/tuner-work/cause-graph/drafts/verify-table-b1-3-fix1.md`: merge after text fixes.
+Every number the round moves equals the verifier's hand value (Possessed Portal on Commander:
+yours 5.6683 + theirs 0.2425 = any 5.9108; on Brawl 2.9855 + 0.0567 = 3.0422); each code fix
+disabled makes exactly its own test fail; no lane changed on any card; the slice's movers move
+by the same amounts before and after the rebase onto phase C part two. Rebased, one more card
+moves against main c51a0045: My Forces Are Innumerable (legal nowhere), yours 0.4512 to 0.6446
+on Commander, through an older misread on the backlog (its "they may sacrifice two creatures of
+their choice", the opponents', read as a sacrifice of yours). Left for a slice of its own:
+
+- **The ruling on the "any" side reaches further than fix 2 built.** It was built where the
+  two shares build a link differently, Possessed Portal alone. But the ruling is about any link
+  where each player decides for their own permanents, and older links read "any" below or above
+  yours plus theirs (Commander): below, Smokestack 2.916 against 4.431, Doom Foretold 2.654
+  against 4.002, Braids, Cabal Minion 2.357 against 3.196, Woebringer Demon 1.720 against
+  2.226; above, with no cap per side, Call to the Grave 11.027 against 10.020, Defiler of Souls
+  8.078 against 6.342; and on triggers each of whose events is one player's (Aether Barrier,
+  "Whenever a player casts a creature spell, that player sacrifices a permanent of their choice
+  unless they pay {1}.": 0.142 where the ruling reads 0.771; Tainted Aether 0.419 against 1.965)
+  and "each player" texts read as one take (Fade Away, "For each creature, its controller
+  sacrifices a permanent of their choice unless they pay {1}.", whose ruling has each player
+  count their own creatures: 0.151 where the ruling reads 0.776; Words of Wind).
+- **Plague Fiend's own side should be nothing** ("Whenever this creature deals combat damage
+  to a creature, destroy that creature unless its controller pays {2}."): the creature it
+  damages in combat is one blocking it or blocked by it, another player's (CR 509.1a: "The
+  defending player chooses which creatures they control, if any, will block."), where its link
+  reads either side and its yours 0.487 on Commander. Older than the slice.
+- Strangling Grasp keeps 0.1604 on your side on Commander behind the structural hold, where
+  its text ("Enchant creature or planeswalker an opponent controls") gives nothing: the
+  cautious interim until phase types the face's enchant restriction (67 Aura faces lack it at
+  phase v0.133.0; not in `dropped_keywords`: the backlog).

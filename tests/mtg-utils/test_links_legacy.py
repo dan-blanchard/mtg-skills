@@ -1058,23 +1058,6 @@ def test_l48_of_card_draw_is_deleted_alone():
     assert _neither("H.M.S. Bounty, Unlikely Timeship", frozenset({"L48"})) == []
 
 
-@pytest.mark.parametrize(
-    ("flag", "name", "verb", "fact"),
-    [
-        # no removal row is deleted with another any more (see the test above)
-    ],
-)
-def test_a_removal_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
-    """Deleting the row alone gives a fact that is neither removal's reading
-    nor the record's; deleting it with the rows it names gives none, and
-    neither does deleting any other row so on the same card."""
-    assert (verb, fact) in _removal_neither(name, frozenset({flag}))
-    for dep in legacy.DEATH:
-        assert (
-            _removal_neither(name, legacy.deleted_with(dep.flag, legacy.DEATH)) == []
-        ), dep.flag
-
-
 def _family_links(name: str, **tables: tuple[legacy.Departure, ...]) -> dict:
     """A card's leave, card-draw and mana links, each family built with the
     tables given in place of ``legacy``'s."""

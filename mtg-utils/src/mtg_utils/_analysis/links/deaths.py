@@ -2022,8 +2022,9 @@ def sacrificer_unread(card: dict, link: DeathLink) -> bool:
     but the card, whose sacrifice of a permanent of phase's
     ``ParentTargetController`` follows no instruction naming an object
     (``reads.names_no_watched_object``), so "that player" can only be the
-    enchanted permanent's controller (CR 303.4: an Aura is attached to the
-    object it enchants), and the face carries no ``Enchant`` keyword
+    enchanted permanent's controller (CR 303.4: "An Aura enters the
+    battlefield attached to an object or player."), and the face carries no
+    ``Enchant`` keyword
     (``ConceptTree.card_enchant_filter`` is ``None``). Strangling Grasp, at
     phase v0.133.0: "Enchant creature or planeswalker an opponent controls /
     At the beginning of your upkeep, enchanted permanent's controller

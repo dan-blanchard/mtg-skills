@@ -809,16 +809,30 @@ phase-rs issue.
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
   creatures) each is to be priced by its supply.
-  (f) THE "ANY" SIDE FOR A ONE-PLAYER LINK (fix round 1's fix 2; for the owner). G59 is
-  built where one use takes from each side on its own (`impact._each_side`: Possessed
-  Portal's "each player sacrifices"); a link that takes one creature from whichever side
-  (Aether Barrier's "that player", Plague Fiend's and Slow Motion's controller of one
-  creature, Fade Away's link, which reads one creature though its text is "For each
-  creature, its controller sacrifices") keeps another player's share on the "any" side:
-  adding the two sides' numbers would count the one creature twice (Slow Motion 0.629 +
-  0.608 = 1.237, above even its all-yours reading 0.869), and splitting one take by side is a
-  weighing no ruling gives. Fade Away's link not reading every player is a link gap of its
-  own.
+  (f) THE RULING ON THE "ANY" SIDE, COMPLETE (fix round 1's fix 2 and its verification; the
+  next slice of this lane). The owner's ruling (a page that watches any creature dying reads
+  each player's share on its own and adds them) is built where the two shares build a link
+  differently and one use takes from each side (`impact._each_share`, `_each_side`): Possessed
+  Portal alone. It reaches every link where each player decides for their own permanents.
+  Commander, "any" now against yours plus theirs: Smokestack 2.916 / 4.431, Doom Foretold
+  2.654 / 4.002, Braids, Cabal Minion 2.357 / 3.196, Woebringer Demon 1.720 / 2.226 (below);
+  Call to the Grave 11.027 / 10.020, Defiler of Souls 8.078 / 6.342 (above: no cap per side);
+  a trigger each of whose events is one player's needs its uses split by whose event it is
+  (Aether Barrier's "Whenever a player casts a creature spell, that player sacrifices a
+  permanent of their choice unless they pay {1}." 0.142 where the ruling reads 0.771 / 0.573
+  / 0.755 on Commander, Brawl and limited; Tainted Aether 0.419 / 1.965); an "each player"
+  text read as one take needs the link to read every player (Fade Away's "For each creature,
+  its controller sacrifices a permanent of their choice unless they pay {1}.", by its ruling
+  each player counting their own creatures: 0.151 where the ruling reads 0.776 / 0.616 /
+  0.784; Words of Wind). Slow Motion ("that player sacrifices that creature unless they pay
+  {2}") takes the one creature it is on: another player's share is a right interim (0.608; 0.629
+  if you pick the creature it goes on, which no ruling reads). Measure every "each player" and
+  "that player" link's any against yours plus theirs on the whole bulk first.
+  (f2) PLAGUE FIEND'S OWN SIDE ("Whenever this creature deals combat damage to a creature,
+  destroy that creature unless its controller pays {2}."): the creature is one in combat with
+  it, another player's (CR 509.1a), but the link reads either side and yours 0.487 on
+  Commander; the combat-damage trigger's other creature read as the opponents', as
+  `boosts.object_recipient` reads the creature in combat with the card.
   (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL" (fix 1b's census,
   `census/scoped_census.txt`): Blot Out, End of the Hunt, Strategic Betrayal, Debt to the
   Kami, Doomfall and Early Winter name the scoped player through a heading target opponent
