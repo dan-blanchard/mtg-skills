@@ -186,12 +186,26 @@ def arm_chance(
     one reads 1 (a die with a modifier or several dice, R13's "the smaller
     outcome", no share)."""
     if branch.kind in CONDITIONED:
-        if branch.arm == "taken" or not weighed(
-            branch, reads_its_own_doing=reads_its_own_doing
+        if (
+            branch.arm == "taken"
+            or free_decline(branch)
+            or not weighed(branch, reads_its_own_doing=reads_its_own_doing)
         ):
             return 1.0
         return 1 - arm_value(branch, value)
     return 1.0 if branch.share is None else branch.share
+
+
+def free_decline(branch: Branch) -> bool:
+    """Whether ``branch`` is an "if you don't" after the controller's own
+    free option (:attr:`Branch.held` ``True``: ``reads.free_decline``): which
+    outcome comes is the controller's free choice, read as the outcome best
+    for the thing counted (the owner's ruling FREE-DECLINE of 2026-12-02, "An
+    "if you don't" after the controller's own free option is no condition";
+    the glossary's "Free choice": "declining an option. The number reads the
+    outcome that is best for the thing it counts"): each arm whole, the best
+    of them taken (:func:`_group`), never the two added."""
+    return branch.kind == "if_not" and branch.held is True
 
 
 def forced_arm(branch: Branch, opponents: int | None) -> str | None:
@@ -288,17 +302,18 @@ def _group[L: Branched](
     depth: int,
 ) -> float:
     """One group of exclusive outcomes, its links by arm (an arm with no
-    counted link worth nothing): an "instead", "otherwise" or "if you don't"
-    its two arms added, the links of an arm that share an :func:`arm_chance`
-    combined and then taken at it, and an "if you don't" after a link read
-    as found that link's arm alone; a die's rows, a coin flip's win and loss
-    and a mode chosen at random added, each arm at its links'
-    :func:`arm_chance` (at none again where its links read their share
-    themselves, ``reads_its_share``), times the draws (:attr:`Branch.times`);
-    friend or
-    foe the controller's own choice, the best label for them, as a spell's
-    modes (R16); a vote, and outcomes no chance is read for (a die with a
-    modifier, several dice, flips until a loss), the smaller (stated)."""
+    counted link worth nothing): an "if you don't" after the controller's own
+    free option the better arm (:func:`free_decline`); an "instead",
+    "otherwise" or "if you don't" its two arms added, the links of an arm
+    that share an :func:`arm_chance` combined and then taken at it, and an
+    "if you don't" after a link read as found that link's arm alone; a die's
+    rows, a coin flip's win and loss and a mode chosen at random added, each
+    arm at its links' :func:`arm_chance` (at none again where its links read
+    their share themselves, ``reads_its_share``), times the draws
+    (:attr:`Branch.times`); friend or foe the controller's own choice, the
+    best label for them, as a spell's modes (R16); a vote, and outcomes no
+    chance is read for (a die with a modifier, several dice, flips until a
+    loss), the smaller (stated)."""
 
     def inner(pairs: list[tuple[float, L]]) -> float:
         return combine(
@@ -318,6 +333,11 @@ def _group[L: Branched](
         rest = arms.get("rest", [])
         if head.kind == "if_not" and any(found(link) for _got, link in rest):
             return inner(rest)
+        if free_decline(head):
+            # the controller's own choice of outcome: the best for the thing
+            # counted, each arm whole (an arm with no link worth nothing)
+            values = [inner(pairs) for pairs in arms.values()]
+            return max(values) if len(values) >= head.arms else max(*values, 0.0)
         # the links that share a chance are combined first, then weighed at
         # it (:func:`arm_chance`): card draw's sums before the weighing moved
         # here, in their order (a link at a time moves Once and Future's

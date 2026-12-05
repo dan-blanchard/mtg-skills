@@ -176,19 +176,20 @@ def test_a_vigilance_creature_still_waits_to_attack(board):
     cast it without paying its mana cost if its mana value is odd. If you
     don't cast it, draw a card." Vigilance keeps the attack from tapping it
     (CR 702.20b), not from waiting out summoning sickness (CR 302.6). Each
-    attack from the turn after the cast, 0.42 x 0.9235 = 0.3879 uses, draws
-    a card (0.95) and offers a free cast (the longer play window's stated
-    share, 0.75, at 0.95): 0.95 x 0.3879 x 1.75 = 0.6449 cards on limited,
-    not 0.95 x 0.42 x 1.6136 x 1.75 = 1.1267. The free cast is optional, so
-    held back: it reads the fewer of its rate's uses and once, the turn after
-    the cast (0.5704 on Brawl, under its rate's 0.6941: 1.0658 cards)."""
+    attack from the turn after the cast, 0.42 x 0.9235 = 0.3879 uses. The
+    free cast and the draw are the two outcomes of an "if you don't" after
+    the controller's own free option, read as the better of them (the owner's
+    ruling FREE-DECLINE; either/or outcomes' S8c), one card either way: the
+    draw, 0.95 x 0.3879 = 0.3685 cards on limited, not 0.95 x 0.42 x 1.6136 =
+    0.6438 with no wait; before S8c the free cast (0.75 at 0.95, held back to
+    the fewer of its rate's uses and once) was added to the draw, 0.6449."""
     attacks = board.attack_rate * turns_out(5, board, "creature", wait=1)
     late = _late(5, board, "creature")
-    hand = DELIVERED * (attacks + FREE_PLAY * min(attacks, late))
+    hand = DELIVERED * max(attacks, FREE_PLAY * min(attacks, late))
     card = test_card("Yennett, Cryptic Sovereign")
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
     early = board.attack_rate * turns_out(5, board, "creature")
-    assert hand < 0.8 * DELIVERED * early * (1 + FREE_PLAY)
+    assert hand < 0.8 * DELIVERED * early
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -333,8 +334,8 @@ HAND = [
     ("Saprazzan Heir", cards_gained, (0.5802, 0.6995, 0.5762)),
     # 0.95 x 0.42 x 0.75 x T3(1); on Brawl once, 0.95 x 0.6582
     ("Shadowmage Infiltrator", cards_gained, (0.4414, 0.6253, 0.5447)),
-    # 0.95 x (0.42 x T5(1) + 0.75 x min(0.42 x T5(1), once))
-    ("Yennett, Cryptic Sovereign", cards_gained, (0.6449, 1.0658, 1.0337)),
+    # 0.95 x max(0.42 x T5(1), 0.75 x min(0.42 x T5(1), once)): the draw
+    ("Yennett, Cryptic Sovereign", cards_gained, (0.3685, 0.6594, 0.6190)),
     # 0.42 x 0.75 x each turn's weight from the next x that turn's take
     ("Dromar, the Banisher", "theirs", (0.2556, 0.4256, 1.5185)),
     ("Oros, the Avenger", "theirs", (0.1595, 0.2623, 0.7343)),

@@ -2273,8 +2273,10 @@ def _chance(link: DeathLink, board: Board) -> float:
     chance = board.conditional if declined or later or link.conditional else 1.0
     # each exclusive outcome the number weighs (:data:`WEIGHED`): this arm
     # its chance of the use (a mode at random one of N, a die's row the faces
-    # it covers of N, a coin flip's side a half, an "otherwise" arm the rest)
-    return chance * outcomes_chance(link, board)
+    # it covers of N, a coin flip's side a half, an "otherwise", "instead" or
+    # "if you don't" arm the rest), a loss another player may decline read at
+    # its own value and not weighed again
+    return chance * outcomes_chance(link, board, reads_its_own_doing=declined)
 
 
 def _levelled(link: DeathLink, board: Board) -> bool:
@@ -4654,10 +4656,15 @@ def impact(
 #: chance nobody knows, a clash's, keeps the one condition value, row DEATH
 #: L5), an "instead" (S8: the arm its condition gives at that condition's
 #: value, read with its link's own condition, the other arm at the rest of
-#: it, R13; where every arm holds its link, :func:`unread_arms`). Every other
-#: kind keeps the best link of the ability until its own slice weighs it.
+#: it, R13; where every arm holds its link, :func:`unread_arms`; on a
+#: repeating ability by the owner's ruling G57, :func:`upgrade_worths`), an
+#: "if you don't" (S8c: after another player's option the arm at its value,
+#: a link that reads that player's doing at a value of its own not weighed
+#: twice, ``outcomes.weighed``; after the controller's own free option the
+#: better arm, ``outcomes.free_decline``). Labels (friend or foe) keep the
+#: best link of the ability, the controller's own choice.
 WEIGHED: frozenset[str] = frozenset(
-    {"random", "die", "otherwise", "vote", "flip", "instead"}
+    {"random", "die", "otherwise", "vote", "flip", "instead", "if_not"}
 )
 
 
@@ -4826,15 +4833,26 @@ def weighed_outcomes(
 
 
 def outcomes_chance(
-    link: object, board: Board, kinds: frozenset[str] | None = None
+    link: object,
+    board: Board,
+    kinds: frozenset[str] | None = None,
+    *,
+    reads_its_own_doing: bool = False,
 ) -> float:
     """The chance of a use of ``link`` its weighed exclusive outcomes give
     (:func:`weighed_outcomes`; ``outcomes.arm_chance`` of each, multiplied):
     the removal number's (:func:`_chance`) and the mana number's
-    (``mana_impact.link_mana``) one reading of it."""
+    (``mana_impact.link_mana``) one reading of it. ``reads_its_own_doing``:
+    the link already reads the doing an "if you don't" asks about at a value
+    of its own (a loss another player may decline, the removal number's; a
+    payment another player may make, ``ManaLink.opponent_pays``, the mana
+    number's), so that arm is not weighed twice (``outcomes.weighed``, the
+    exception card draw reads)."""
     chance = 1.0
     for one in weighed_outcomes(link, kinds):
-        chance *= arm_chance(one, value=board.conditional)
+        chance *= arm_chance(
+            one, value=board.conditional, reads_its_own_doing=reads_its_own_doing
+        )
     return chance
 
 

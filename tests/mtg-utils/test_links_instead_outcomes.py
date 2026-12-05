@@ -13,6 +13,7 @@ rest of it (0.30), added; the range around it is narrower than its move."""
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,6 +21,7 @@ from mtg_utils._analysis.links import impact as removal
 from mtg_utils._analysis.links import labels
 from mtg_utils._analysis.links import mana_impact as mana
 from mtg_utils._analysis.links.deaths import DeathLink
+from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.links.outcomes import Branch
@@ -333,3 +335,93 @@ def test_a_repeating_instead_crosses_the_rows():
     card = test_card("Akoum Hellkite")
     _within(impact(card, LIMITED, "theirs")[0], 0.188, 0.003)
     assert labels.removes_for_a_row(card, LIMITED)
+
+
+# ── S8c: "if you don't" ────────────────────────────────────────────────────────
+
+
+def test_an_if_you_dont_after_another_players_option_adds_its_arms(monkeypatch):
+    """ "Target opponent may sacrifice a creature. If they don't, destroy target
+    creature they control": the sacrifice, a loss another player may decline,
+    reads its own value (0.70 x 0.6, the number's ``declined``) and is not
+    weighed again; the destroy, at its condition (0.70 x 1.0); added, 0.42 +
+    0.70 = 1.12, never the better alone (0.70), as before S8."""
+    rest = _death(_arm("rest", "if_not"), verb="rest", certain=False)
+    taken = replace(_death(_arm("taken", "if_not"), verb="taken"), conditional=True)
+    worths = {rest: 0.6, taken: 1.0}
+    assert _removal(monkeypatch, worths) == pytest.approx(0.42 + 0.70)
+    monkeypatch.setattr(removal, "WEIGHED", removal.WEIGHED - {"if_not"})
+    assert _removal(monkeypatch, worths) == pytest.approx(0.70)
+
+
+def test_a_free_decline_reads_the_better_arm(monkeypatch):
+    """ "You may sacrifice a creature. If you don't, [another outcome]" after the
+    controller's own free option (FREE-DECLINE; the glossary's "Free choice":
+    "The number reads the outcome that is best for the thing it counts"):
+    the sacrifice 0.6 a use, the other outcome 0.4: the better, 0.6, each
+    arm whole; not the two added, and not the declining arm alone (0.4, as an
+    arm settled always would read without ``outcomes.free_decline``)."""
+    rest = _death(_arm("rest", "if_not", held=True), verb="rest")
+    taken = _death(_arm("taken", "if_not", held=True), verb="taken")
+    assert _removal(monkeypatch, {rest: 0.6, taken: 0.4}) == pytest.approx(0.6)
+    from mtg_utils._analysis.links import outcomes
+
+    monkeypatch.setattr(outcomes, "free_decline", lambda _branch: False)
+    assert _removal(monkeypatch, {rest: 0.6, taken: 0.4}) == pytest.approx(0.4)
+
+
+def test_a_mana_if_you_dont_another_player_pays_reads_its_own_value():
+    """A Treasure another player may pay to stop ("unless that player pays
+    {X}": ``ManaLink.opponent_pays``) in the arm an "if you don't" does not
+    give reads its own value, never weighed again by the rest of it."""
+    rest = _arm("rest", "if_not")
+    assert removal.outcomes_chance(
+        SimpleNamespace(branch=(rest,)),
+        COMMANDER,
+        mana.WEIGHED,
+        reads_its_own_doing=True,
+    ) == pytest.approx(1.0)
+    assert removal.outcomes_chance(
+        SimpleNamespace(branch=(rest,)), COMMANDER, mana.WEIGHED
+    ) == pytest.approx(1 - COMMANDER.conditional)
+
+
+@pytest.mark.parametrize(
+    ("name", "want"),
+    [
+        # "You may cast the exiled card without paying its mana cost if it's an
+        # instant spell with mana value 2 or less. If you don't, put that card
+        # into your hand." The controller's own free option: one card either
+        # way, the better outcome, the card to the hand, 1.424 on Commander
+        # (main added the cast's 0.814 to it: two cards from one).
+        ("Discover the Impossible", 1.424),
+        # "You may cast it without paying its mana cost if it's a spell with
+        # lesser mana value. If you don't cast it, put it into your hand": the
+        # hand, 0.659 (main 1.153)
+        ("Rashmi, Eternities Crafter", 0.659),
+        # "You may cast it without paying its mana cost if its mana value is
+        # odd. If you don't cast it, draw a card": the draw, 0.619 (main 1.034)
+        ("Yennett, Cryptic Sovereign", 0.619),
+    ],
+)
+def test_a_free_decline_in_the_card_draw_number(name, want):
+    _within(cards_gained(test_card(name), COMMANDER), want, 0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "want"),
+    [
+        # "At the beginning of each player's upkeep, that player may sacrifice a
+        # creature of their choice. If that player doesn't, they lose 5 life
+        # and you sacrifice this enchantment": the decision falls to each
+        # turn's active player; its one arm holding a counted link, main's
+        # reading is kept with no row (0.344)
+        ("Pillar Tombs of Aku", "theirs", 0.344),
+        # "At the beginning of each player's upkeep, that player may pay 2
+        # life. If they don't, they return a permanent they control to its
+        # owner's hand": 0.086, as main
+        ("Umbilicus", "theirs", 0.086),
+    ],
+)
+def test_an_each_turns_decision_keeps_mains_reading(name, side, want):
+    _within(impact(test_card(name), COMMANDER, side)[0], want, 0.003)

@@ -123,8 +123,9 @@ TRIBE_SHARE = 0.5
 #: (``impact.WEIGHED``): each arm at its chance (:func:`link_mana`), the arms
 #: of one group added (``impact.outcomes_weighed``), never the best of them.
 #: A die's results table (either/or outcomes' S4), an "otherwise" (S5), a
-#: vote (S6), a coin flip (S7: one half), an "instead" (S8, where every arm
-#: holds its link: ``impact.unread_arms``). Not
+#: vote (S6), a coin flip (S7: one half), an "instead" and an "if you don't"
+#: (S8, where every arm holds its link: ``impact.unread_arms``; a payment
+#: another player may make read at its own value, ``opponent_pays``). Not
 #: a mode chosen at random: the one such mana link (Typhoid Mary, Fractured)
 #: has a "you choose one instead" phase drops, which the weighing would read
 #: as never met.
@@ -861,7 +862,9 @@ def _route_reads(
             chance *= board.conditional
         # each exclusive outcome the number weighs: this arm its chance (the
         # removal number's reading, ``impact.outcomes_chance``)
-        chance *= outcomes_chance(read, board, WEIGHED)
+        chance *= outcomes_chance(
+            read, board, WEIGHED, reads_its_own_doing=read.opponent_pays
+        )
         profile = uses(read, when, board, stays)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
