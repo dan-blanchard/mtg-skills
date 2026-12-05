@@ -887,6 +887,14 @@ phase-rs issue.
   701.61a) is a choice of how to pay, and no ruling reads such a choice at its best or by its
   priced arm, so Treetop Sentries, Curious Forager, Bushy Bodyguard and Euru, Acorn Scrounger
   keep the condition value.
+  (f3) DAWN OF A NEW AGE'S NUMBER IS A CEILING (costs part two, the verification of fix round
+  1). "This enchantment enters with a hope counter on it for each creature you control." The
+  uses are capped by the mean creature count over all copies against the mean stay, so copies
+  with many creatures lend uses to copies with none: 1.7114 / 1.2021 / 1.5838 cards (limited,
+  Brawl, Commander) where each copy's own count against its own stay reads 1.1384 / 0.8590 /
+  1.0461 (per arrival turn: 1.4686 / 1.2019 / 1.3801). Read the count by the board's spread
+  of creature counts (`Board.past_kept` already turns that spread into a capped count), in
+  `impact.counter_bound`. Also there: a `basic:` key would read the colour identity as nothing.
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
   controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
   part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:

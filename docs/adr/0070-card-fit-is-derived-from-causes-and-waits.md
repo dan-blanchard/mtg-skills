@@ -196,6 +196,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-05: [either/or outcomes: the shared fact and the shared weighing](0070/2026-12-05-either-or-outcomes-the-shared-fact-and-weighing.md)
 - 2026-12-05: [costs, part one: what a card makes its controller give up on resolution](0070/2026-12-05-costs-part-one-what-is-given-up-on-resolution.md)
 - 2026-12-05: [either/or outcomes: each arm its own link, and a random mode](0070/2026-12-05-either-or-outcomes-each-arm-its-own-link.md)
+- 2026-12-05: [costs, part two: a cost paid as an ability resolves is priced as an activation cost is](0070/2026-12-05-costs-part-two-priced-as-an-activation-cost-is.md)
 
 ## Consequences
 

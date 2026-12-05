@@ -370,8 +370,10 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
         # Commander 0.0226 x 0.057 (turn 1) + 0.1845 x 0.242 + 0.1086 x 0.700
         # + 0.0989 x 1.242 + 0.0883 x 1.904 + 0.0778 x 2.488 + 0.0673 x 2.981
         # + 0.0570 x 3.362 + the twelve later turns: 1.6671 (limited 1.8014,
-        # Brawl 1.2654; the review's hand sums over the board's measured
-        # arrival shares and creature means), x 0.95 a card: 1.7114,
+        # Brawl 1.2654; the review's "at most" sums over the board's measured
+        # arrival shares and creature means: a ceiling, each copy's own count
+        # against its own stay reading 1.1384 / 0.8590 / 1.0461 cards, the
+        # backlog), x 0.95 a card: 1.7114,
         # 1.2021, 1.5838. The cap binds (uncapped 2.9562, 3.3779, 3.8140);
         # the stated X of 3 read before it 2.3654, 2.4318, 2.5003 (main:
         # 0.5519, 0.5674, 0.5834)

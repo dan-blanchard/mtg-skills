@@ -300,17 +300,19 @@ recorded as open in the backlog, and Shadow of the Goblin's discard called optio
    board's count on that turn (`mana_impact.count_on`, which reads your creatures by turn,
    `Board.mean_on`, where asked: `creatures_by_turn`). Of the whole bulk
    (`census-counters-e645818a.txt`), 263 cards enter with a number of counters that is no fixed
-   number; on eight of them the count is of objects the board counts (creatures you control:
-   Dawn of a New Age, Crowd-Control Warden, Squad Captain; Angels you control: Giada, Font of
-   Hope and Miku, Font of Pop, its face; lands: Dakkon, Shadow Slayer, Michelangelo, On the
-   Scene; Islands: Tidewalker), and only Dawn of a New Age has a link reading its counters. **Mover: Dawn of a
+   number; on a handful the count is of objects the board counts (creatures you control:
+   Dawn of a New Age, Crowd-Control Warden, Squad Captain; lands: Dakkon, Shadow Slayer,
+   Michelangelo, On the Scene; Islands: Tidewalker; the census also listed Giada, Font of Hope
+   and its other face, which do not enter with counters themselves: "Each other Angel you
+   control enters with an additional +1/+1 counter on it for each Angel you already control."), and only Dawn of a New Age has a link reading its counters. **Mover: Dawn of a
    New Age, card draw 2.3654 / 2.4318 / 2.5003 to 1.7114 / 1.2021 / 1.5838** (main 0.5519 /
-   0.5674 / 0.5834; the review's hand values, 1.8014 / 1.2654 / 1.6671 creatures over its
-   arrivals x 0.95 a card, to the fourth decimal). No other number and no other link fact moves
+   0.5674 / 0.5834; the review's "at most" figures, 1.8014 / 1.2654 / 1.6671 creatures over its
+   arrivals x 0.95 a card, to the fourth decimal: a CEILING, not an expected value: see "What
+   the verification left"). No other number and no other link fact moves
    (`verdict-bd7ecee9.txt`); no row is crossed (card draw has none). Left as they were, read as
    an X (`costs.X_COST_VALUE`) or, for mana, the sunburst cap: the counters counted off what
    the board does not carry (Academy Elite's and Drakestown Forgotten's graveyard cards, Realm
-   Seekers's hands, Investigator's Journal's suspects, Ulasht, the Hate Seed's sum, Marath,
+   Seekers's hands, Investigator's Journal's "greatest number of creatures a player controls", Ulasht, the Hate Seed's sum, Marath,
    Will of the Wild's mana spent) and sunburst's colours spent (Chamber Sentry, Infused Arrows,
    Suncrusher, Crystalline Crawler, Pentad Prism), each the reading it had on main.
 3. **Raff: left.** The one read, `Board.untapped_others`, takes the others of a creature card,
@@ -331,3 +333,26 @@ recorded as open in the backlog, and Shadow of the Goblin's discard called optio
 Every mover of the round, limited / Brawl / Commander: Dawn of a New Age's card draw, as above.
 The tables are unchanged: DRAW 19 rows (12 blocked), MANA 12 (10 blocked), DEATH 22 (18
 blocked), USES 2 (1 blocked).
+
+### What the verification left
+
+`~/mtg/tuner-work/cause-graph/drafts/verify-costs-part2-fix1.md`: merge after text fixes; no
+code to change. The type check is clean on the fixed head and reports the four errors on the
+head before it; the type fixes' dump is byte-identical to that head's. The Dawn of a New Age
+fix extends the shared reads (a flag on `count_on`; `entering_counted` over `mana._counts`), no
+number typed in, and no other card can move by it (`counter_bound` is called from `paced` alone
+and its path for a fixed number is the old code). With `entering_counted` disabled, the card's
+test fails on all three boards. Leaving Raff, Weatherlight Stalwart was right: Larder Zombie and
+Supportive Parents would move with it, and the fix needs facts the link does not carry.
+
+- **Dawn of a New Age's number is a ceiling.** The code caps the uses by the MEAN creature count
+  over all copies together against the mean number of end steps the card stays out, so a copy
+  that arrives with many creatures lends uses to a copy that arrives with none (0.119 / 0.384 /
+  0.314 of arrivals on limited, Brawl and Commander, by the verifier's count). Three readings,
+  limited / Brawl / Commander: the mean count against the mean stay (the code) 1.7114 / 1.2021 /
+  1.5838; the same cap taken per arrival turn 1.4686 / 1.2019 / 1.3801; each copy's own count
+  against its own stay 1.1384 / 0.8590 / 1.0461. The last is the expected value, and the board
+  already turns its spread of creature counts into a capped count elsewhere (`Board.past_kept`).
+  The card-draw number is read by nothing yet; the backlog, for the next costs slice.
+- A key naming basic land types would read the card's colour identity as nothing in the new
+  count; no card has that shape today.
