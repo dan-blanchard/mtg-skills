@@ -1,0 +1,134 @@
+## Amendment, 2026-12-05: costs, part one: what a card makes its controller give up on resolution
+
+Something a card makes its controller give up for an effect is a cost wherever the card writes
+it. Before this slice the record priced one shape of it, a plain creature given up at the
+controller's option as a REPEATING trigger resolves; this slice measures every shape on the
+whole bulk (35,454 cards, one an oracle id) and builds the ones the rulings plainly cover.
+Proofs with the proof kit (`~/mtg/tuner-work/cause-graph/impact/kit/`), outputs in
+`~/mtg/tuner-work/cause-graph/impact/costs-1/`. Card texts are the repository's own lookups
+(`kit/card.sh`); rules are `rules-lookup` on the 2026-06-19 rules file (`costs-1/rules.txt`).
+
+### The rulings (quoted from the rulings digest, `drafts/rulings-digest.md`)
+
+- COST: "A cost is priced by supply where the board measures it, and is a condition where it
+  does not, wherever the card writes it and whether the ability is one-shot or repeating.
+  Measured supplies (...): mana (the use-rate table), plain creatures, lands, spare cards to
+  discard, life above the winners' lower quartile, untapped creatures to tap, cards in the
+  graveyard. Everything else (an artifact, energy, a sacrifice naming a type or quality, ...)
+  reads the one condition value."
+- CEILING and CREATURE-COST: the amendment "counting once is a ceiling; an optional creature
+  cost is a cost" (rulings 1 and 2 of 2026-12-02).
+- G47: ""Do X. When you do, Y" with X mandatory is no condition."
+- G54: ""Do X. If you do, Y" with X mandatory is a cost priced by its supply. CR 118.12: "The
+  action [do something] is a cost, paid when the spell or ability resolves." Giving up the card
+  itself is always payable and is no condition (Mystery Key: "sacrifice this Equipment. If you
+  do, draw three cards", 1.750 to 2.500); a land, a creature or the card's own counters are read
+  by that supply (The First Eruption's "Sacrifice a Mountain. If you do, ..."; Dawn of a New
+  Age's "remove a hope counter from this enchantment. If you do, draw a card"); what the board
+  cannot price keeps the condition value. An "If they do" that is another player's choice is
+  not this shape (Divert Disaster, Tainted Specter: record errors to fix first)."
+- G55: "The count-once ceiling is one rule in the four numbers."
+- ONE-VALUE: "Every condition in every per-card number reads ONE value, 0.70 (...)" / "A
+  choice the controller makes ("you may") is NOT a condition: an optional effect reads as
+  unconditional."
+
+The rules (`rules-lookup`): CR 118.12, "Some spells, activated abilities, and triggered
+abilities read, "[Do something]. If [a player] [does, doesn't, or can't], [effect]." Or "[A
+player] may [do something]. If [that player] [does, doesn't, or can't], [effect]." The action
+[do something] is a cost, paid when the spell or ability resolves. The "If [a player] [does,
+doesn't, or can't]" clause checks whether the player chose to pay an optional cost or started
+to pay a mandatory cost, regardless of what events actually occurred."; CR 118.12a, "[Do
+something] unless [a player does something else]." This means the same thing as "[A player may
+do something else]. If [that player doesn't], [do something]."; CR 603.12 (reflexive triggers,
+"trigger based on whether the trigger event or events occurred earlier during the resolution of
+the spell or ability that created them"); CR 606.3 (a loyalty ability once a turn).
+
+### Item 1: the measurement (built nothing)
+
+`costs-1/measure.py` (run on main a0de60d3: `measure-main.json`, `measure-main.log`) walks every
+record of every tree of every card the bulk holds whose instruction waits on an "if you do" or
+"when you do" (`terms.After`, relation `did` / `when_did`), and captures the facts each family's
+link derives at that instruction as the links are built. `costs-1/table.py` writes the cells
+(`table-main.md`, one row per relation, what X gives up, one-shot or repeating and family;
+`table-compact-main.md`, the table below). 1,898 records on 1,503 cards: "you may X. If you do"
+1,239; "you may X. When you do" 233; "X. If you do" with X mandatory 194; "X. When you do" with
+X mandatory 119; another player's option 62; an option under a condition of its own 49; none
+found 2. "What X gives up" is the record's payment on X (`terms.After.what`, else the payment
+at X's key); "no payment recorded" is an X that gives nothing up the record types (a return, a
+reveal, a counter) or one phase did not parse (`Unimplemented`). One-shot or repeating is the
+unit's delivery (a spell, a one-shot trigger; an activated or loyalty ability, a repeating
+trigger by `reads.unit_repeats`). "Record today" is `terms.conditional` and
+`terms.creatures_given` at the instruction; "links read today" the derived facts of the links
+built there (`cond`: the one condition value, and on a repeating link the count-once ceiling;
+`sac N`: N creatures, capped by your supply; `opt`: an option; tokens: `bodies` reads no term).
+
+| relation | X gives up | records (cards) | one-shot / repeating | families (records) | record today | links read today | the rulings give | three cards |
+|---|---|---|---|---|---|---|---|---|
+| X. If you do (X mandatory) | a creature with a type or quality named | 2 (2) | 1 / 1 | tokens 2 | cond 2 | no term 2 | condition value (COST: the board cannot price it) | Dreadfeast Demon; Promise of Aclazotz // Foul Rebirth |
+| X. If you do (X mandatory) | a land | 1 (1) | 1 / 0 | removal 1 | cond 1 | cond 1 | cost priced by its supply (G54) | The First Eruption |
+| X. If you do (X mandatory) | a plain creature of yours | 4 (3) | 2 / 2 | card draw 2, no link 2 | cond 4 | cond 2 | cost: no condition, carried, capped by creature supply (G54) | Garruk Relentless // Garruk, the Veil-Cursed; Victimize; Yuna's Decision |
+| X. If you do (X mandatory) | another permanent (a token) | 1 (1) | 1 / 0 | no link 1 | cond 1 | - | condition value (COST: the board cannot price it) | The City on the Edge of Forever |
+| X. If you do (X mandatory) | another permanent (named) | 11 (10) | 6 / 5 | no link 10, removal 1 | cond 11 | no cond 1 | condition value (COST: the board cannot price it) | Basalt Golem; Bronze Bombshell; Daretti, Scrap Savant |
+| X. If you do (X mandatory) | anything else (other_counters) | 2 (2) | 0 / 2 | card draw 1, no link 1 | cond 2 | cond 1 | condition value (COST: the board cannot price it) | Mister Hyde, Monster Within; Woeleecher |
+| X. If you do (X mandatory) | cards from hand | 13 (13) | 6 / 7 | card draw 10, no link 2, removal 1 | cond 13 | cond 11 | cost priced by its supply (COST) (G54) | Akoum Flameseeker; Chains of Mephistopheles; Gristle Glutton |
+| X. If you do (X mandatory) | counters of the card | 6 (6) | 0 / 6 | card draw 2, no link 1, removal 1, tokens 2 | cond 6 | cond 3, no term 2 | cost priced by its supply (G54) | Clockwork Hydra; Dawn of a New Age; Exemplar of Strength |
+| X. If you do (X mandatory) | mana | 1 (1) | 1 / 0 | no link 1 | cond 1 | - | cost priced by its supply (COST) (G54) | Guardian Angel |
+| X. If you do (X mandatory) | no payment recorded (gives nothing up, or not parsed) | 130 (99) | 66 / 64 | card draw 21, mana 8, no link 83, removal 6, tokens 12 | cond 130 | cond 30, no term 12, cond another decides 3, cond opt 2 | condition value (nothing the board prices) | Archfiend's Vessel; Assimilate Essence; Bewitching Leechcraft |
+| X. If you do (X mandatory) | the card itself | 23 (22) | 16 / 7 | card draw 3, no link 10, removal 5, tokens 5 | cond 23 | cond 8, no term 5 | no condition: always payable (G54) | Aang's Iceberg; Aspiring Champion; Awaken the Sky Tyrant |
+| X. When you do (X mandatory) | a plain creature of yours | 2 (2) | 1 / 1 | removal 2 | no cond 2 | no cond 2 | no condition (G47); the creature carried, capped by supply (backlog e9 ii) | Minsc & Boo, Timeless Heroes; Tip the Scales |
+| X. When you do (X mandatory) | another permanent (named) | 2 (1) | 0 / 2 | card draw 1, no link 1 | cond 2 | cond 1 | no condition (G47) | Nyssa of Traken |
+| X. When you do (X mandatory) | anything else (other) | 7 (6) | 5 / 2 | card draw 1, mana 1, no link 3, removal 2 | no cond 5, cond 2 | no cond 4 | no condition (G47) | Kraven's Last Hunt; Primal Witchstalker; Sigil of Myrkul |
+| X. When you do (X mandatory) | cards from hand | 5 (5) | 0 / 5 | no link 5 | cond 5 | - | no condition (G47) | Evie Frye; Seven of Nine, Tertiary Adjunct; Talion's Messenger |
+| X. When you do (X mandatory) | counters of the card | 3 (3) | 0 / 3 | no link 2, removal 1 | no cond 3 | no cond 1 | no condition (G47) | Vhal, Scholar of Elements; Vhal, Scholar of Mortality; Vhal, Scholar of Tactics |
+| X. When you do (X mandatory) | mana | 2 (2) | 0 / 2 | no link 2 | no cond 2 | - | no condition (G47) | Rubble Rouser; Shaun & Rebecca, Agents |
+| X. When you do (X mandatory) | no payment recorded (gives nothing up, or not parsed) | 81 (62) | 44 / 37 | card draw 2, mana 1, no link 50, removal 25, tokens 3 | no cond 70, cond 11 | no cond 23, cond 3, no term 3, cond another decides 1, no cond opt 1 | no condition (G47) | Agatha's Soul Cauldron; Ajani, Nacatl Pariah // Ajani, Nacatl Avenger; Ancient Brass Dragon |
+| X. When you do (X mandatory) | the card itself | 17 (12) | 17 / 0 | card draw 1, mana 5, no link 11 | no cond 17 | no cond 6 | no condition (G47) | Brokers Hideout; Cabaretti Courtyard; Claim the Kingdom |
+| another player's option (another). If you do | no payment recorded (gives nothing up, or not parsed) | 21 (13) | 3 / 18 | card draw 1, no link 17, removal 2, tokens 1 | cond 21 | cond another decides 3, no term 1 | not this shape (another player's choice: G54's last sentence) | Clackbridge Troll; Desecration Demon; Ice Cave |
+| another player's option (any_player). If you do | no payment recorded (gives nothing up, or not parsed) | 9 (9) | 3 / 6 | no link 6, removal 3 | cond 9 | cond another decides 3 | not this shape (another player's choice: G54's last sentence) | Argothian Wurm; Brain Gorgers; Carrion Rats |
+| another player's option (chosen_player). If you do | cards from hand | 1 (1) | 0 / 1 | no link 1 | cond 1 | - | not this shape (another player's choice: G54's last sentence) | Apathy |
+| another player's option (chosen_player). If you do | no payment recorded (gives nothing up, or not parsed) | 2 (2) | 0 / 2 | no link 2 | cond 2 | - | not this shape (another player's choice: G54's last sentence) | Dance of the Dead; Paralyze |
+| another player's option (each_player). If you do | cards from hand | 2 (2) | 0 / 2 | card draw 1, no link 1 | cond 2 | cond 1 | not this shape (another player's choice: G54's last sentence) | Curse of Chaos; Miss Highwater |
+| another player's option (each_player). If you do | no payment recorded (gives nothing up, or not parsed) | 19 (17) | 3 / 16 | card draw 4, no link 15 | cond 19 | cond another decides 2, cond 2 | not this shape (another player's choice: G54's last sentence) | Academy Loremaster; Curse of the Cabal; Gix, Yawgmoth Praetor |
+| another player's option (either_player). If you do | no payment recorded (gives nothing up, or not parsed) | 1 (1) | 0 / 1 | no link 1 | cond 1 | - | not this shape (another player's choice: G54's last sentence) | Checks and Balances |
+| another player's option (target_controller). If you do | cards from hand | 1 (1) | 1 / 0 | no link 1 | cond 1 | - | not this shape (another player's choice: G54's last sentence) | Chain of Plasma |
+| another player's option (target_controller). If you do | no payment recorded (gives nothing up, or not parsed) | 6 (6) | 5 / 1 | no link 6 | cond 6 | - | not this shape (another player's choice: G54's last sentence) | Chain Lightning; Chain Stasis; Chain of Silence |
+| conditional_option. If you do | another permanent (named) | 1 (1) | 0 / 1 | no link 1 | cond 1 | - | not this shape | Search the City |
+| conditional_option. If you do | anything else (reveal_behold) | 2 (1) | 0 / 2 | card draw 1, mana 1 | cond 2 | cond 2 | not this shape | Omnath, Locus of All |
+| conditional_option. If you do | cards from hand | 4 (4) | 3 / 1 | card draw 3, no link 1 | cond 4 | cond 2, cond another decides 1 | not this shape | Chandra's Defeat; Jadzi, Oracle of Arcavios // Journey to the Oracle; Take Out the Trash |
+| conditional_option. If you do | counters of the card | 1 (1) | 0 / 1 | no link 1 | cond 1 | - | not this shape | Magnanimous Magistrate |
+| conditional_option. If you do | no payment recorded (gives nothing up, or not parsed) | 27 (26) | 4 / 23 | card draw 3, no link 19, removal 1, tokens 4 | cond 27 | no term 4, cond opt 3, cond 1 | not this shape | Cartographer's Hawk; Charitable Levy; Conduit of Worlds |
+| conditional_option. If you do | the card itself | 9 (3) | 4 / 5 | card draw 1, mana 1, no link 3, tokens 4 | cond 9 | no term 4, cond 1, cond opt 1 | not this shape | Charitable Levy; Last Light of Durin's Day; The Misty Mountains Cold |
+| conditional_option. When you do | no payment recorded (gives nothing up, or not parsed) | 2 (2) | 0 / 2 | no link 2 | cond 2 | - | not this shape | Ezio Auditore da Firenze; Regenerations Restored |
+| conditional_option. When you do | the card itself | 3 (3) | 0 / 3 | card draw 1, removal 2 | cond 3 | cond 3 | not this shape | Blood Spatter Analysis; Lavabrink Floodgates; Stensia Uprising |
+| unknown. If you do | no payment recorded (gives nothing up, or not parsed) | 2 (2) | 0 / 2 | card draw 1, no link 1 | cond 2 | cond 1 | not this shape | Mila, Crafty Companion // Lukka, Wayward Bonder; The Wilds |
+| you may X. If you do | a creature with a type or quality named | 7 (5) | 2 / 5 | card draw 2, mana 1, no link 3, tokens 1 | cond 7 | cond opt 3, no term 1 | condition value (COST: the board cannot price it) | Altar of the Wretched // Wretched Bonemass; Feed the Pack; Promise of Aclazotz // Foul Rebirth |
+| you may X. If you do | a land | 10 (8) | 7 / 3 | card draw 2, mana 1, no link 7 | cond 10 | cond opt 3 | cost priced by its supply (COST) | Akuta, Born of Ash; Excavating Anurid; Leviathan |
+| you may X. If you do | a plain creature of yours | 51 (35) | 13 / 38 | card draw 16, mana 4, no link 29, removal 1, tokens 1 | no cond + creature 31, cond 19, cond + creature 1 | no cond sac 1 10, cond 5, no cond sac 1 opt 2, cond opt 2, cond sac 1 opt 1, cond sac 1 1, no term 1 | cost: no condition, carried, capped by creature supply (CREATURE-COST, COST) | Ashnod, Flesh Mechanist; Birthing Ritual; Bloodmist Infiltrator |
+| you may X. If you do | another permanent (a token) | 7 (6) | 0 / 7 | card draw 1, no link 6 | cond 7 | cond opt 1 | condition value (COST: the board cannot price it) | Bloodcrazed Socialite; Chitterspitter; Strefan, Maurer Progenitor |
+| you may X. If you do | another permanent (named) | 81 (60) | 29 / 52 | card draw 22, mana 2, no link 49, removal 3, tokens 5 | cond 81 | cond opt 17, cond 9, no term 5, cond another decides 1 | condition value (COST: the board cannot price it) | Automated Warfare System; Beetle-Headed Merchants; Benthic Criminologists |
+| you may X. If you do | anything else (energy) | 36 (31) | 3 / 33 | card draw 2, no link 29, tokens 5 | cond 36 | no term 5, cond opt 2 | condition value (COST: the board cannot price it) | Aether Chaser; Aether Herder; Aether Inspector |
+| you may X. If you do | anything else (other) | 4 (4) | 2 / 2 | card draw 1, no link 1, removal 1, tokens 1 | cond 4 | cond opt 1, cond 1, no term 1 | condition value (COST: the board cannot price it) | Ashcoat of the Shadow Swarm; Izoni, Center of the Web; Impounding Lot-Bot |
+| you may X. If you do | anything else (other_counters) | 4 (2) | 2 / 2 | card draw 2, mana 1, tokens 1 | cond 4 | cond 2, cond opt 1, no term 1 | condition value (COST: the board cannot price it) | Mari, the Killing Quill; Sanctuary Warden |
+| you may X. If you do | anything else (other_permanents_tapped) | 13 (11) | 0 / 13 | card draw 3, no link 8, removal 2 | cond 13 | cond 5 | condition value (COST: the board cannot price it) | Aziza, Mage Tower Captain; Caparocti Sunborn; Civil Servant |
+| you may X. If you do | anything else (reveal_behold) | 4 (4) | 2 / 2 | mana 1, no link 3 | cond 4 | cond opt 1 | condition value (COST: the board cannot price it) | Elven Passage; Sarkhan, Dragon Ascendant; Sorin the Mirthless |
+| you may X. If you do | cards from a graveyard | 2 (2) | 2 / 0 | card draw 1, no link 1 | cond 2 | cond 1 | cost priced by its supply (COST) | Bushy Bodyguard; Treetop Sentries |
+| you may X. If you do | cards from hand | 133 (110) | 65 / 68 | card draw 97, mana 2, no link 31, removal 1, tokens 2 | cond 133 | cond opt 79, cond 21, no term 2 | cost priced by its supply (COST) | Abandon Attachments; Academy Raider; Akki Ronin |
+| you may X. If you do | counters of the card | 16 (11) | 0 / 16 | card draw 2, mana 1, no link 11, removal 1, tokens 1 | cond 16 | cond opt 3, cond 1, no term 1 | no ruling plainly covers an option of the card's own counters (G54 names them a supply for a mandatory X) | Guiding Hydra; Ingenious Prodigy; Lattice-Blade Mantis |
+| you may X. If you do | life | 34 (29) | 4 / 30 | card draw 13, mana 1, no link 13, removal 3, tokens 4 | cond 34 | cond opt 13, cond 4, no term 4 | cost priced by its supply (COST) | Arrogant Poet; Blood Operative; Bringer of the Black Dawn |
+| you may X. If you do | mana | 450 (353) | 92 / 358 | card draw 71, no link 293, removal 27, tokens 60 | cond 450 | cond opt 71, no term 60, cond 25, no cond another decides 1, no cond 1 | cost priced by its supply (COST) | Aerie Worshippers; Agrus Kos, Eternal Soldier; Akoum Firebird |
+| you may X. If you do | no payment recorded (gives nothing up, or not parsed) | 350 (298) | 120 / 230 | card draw 32, mana 4, no link 278, removal 16, tokens 20 | cond 350 | cond 26, cond opt 25, no term 20, no cond 1 | condition value (COST: the board cannot price it) | Abomination of Gudul; Academy Rector; Academy Wall |
+| you may X. If you do | the card itself | 37 (29) | 22 / 15 | card draw 8, no link 19, removal 8, tokens 2 | cond 37 | cond 9, cond opt 7, no term 2 | no condition: G54's reason (always payable) and ONE-VALUE | Ajani's Last Stand; Angelic Renewal; Blind Zealot |
+| you may X. When you do | a plain creature of yours | 26 (17) | 10 / 16 | card draw 2, mana 1, no link 7, removal 15, tokens 1 | no cond + creature 13, cond 11, cond + creature 2 | cond 9, no cond sac 1 5, cond sac 1 2, no term 1, cond opt 1, no cond sac 1 opt 1 | cost: no condition, carried, capped by creature supply (CREATURE-COST, COST) | Bolg of the North; Cabal Therapist; Caesar, Legion's Emperor |
+| you may X. When you do | another permanent (a token) | 1 (1) | 1 / 0 | removal 1 | cond 1 | cond 1 | condition value (COST: the board cannot price it) | Shire Shirriff |
+| you may X. When you do | another permanent (named) | 36 (29) | 16 / 20 | card draw 4, mana 1, no link 13, removal 18 | cond 36 | cond 19, cond opt 2, no cond 1, cond opt another decides 1 | condition value (COST: the board cannot price it) | Ace, Fearless Rebel; Boilerbilges Ripper; Bullseye, Death Dealer |
+| you may X. When you do | anything else (energy) | 14 (10) | 2 / 12 | no link 8, removal 6, tokens 1 | cond 14 | cond 6, no term 1 | condition value (COST: the board cannot price it) | Aurora Shifter; Behemoth of Vault 0; Blaster Hulk |
+| you may X. When you do | anything else (other) | 3 (3) | 0 / 3 | no link 2, removal 1 | cond 3 | cond 1 | condition value (COST: the board cannot price it) | Incinerator of the Guilty; Memory Vampire; Sample Collector |
+| you may X. When you do | anything else (other_counters) | 2 (1) | 0 / 2 | no link 2 | cond 2 | - | condition value (COST: the board cannot price it) | Overseer of Vault 76 |
+| you may X. When you do | anything else (other_permanents_tapped) | 2 (2) | 0 / 2 | no link 2 | cond 2 | - | condition value (COST: the board cannot price it) | Kitt Kanto, Mayhem Diva; Meanders Guide |
+| you may X. When you do | cards from a graveyard | 2 (2) | 2 / 0 | card draw 1, no link 1 | cond 2 | cond 1 | cost priced by its supply (COST) | Curious Forager; Euru, Acorn Scrounger |
+| you may X. When you do | cards from hand | 17 (17) | 8 / 9 | card draw 1, no link 5, removal 11 | cond 17 | cond 11, no cond 1 | cost priced by its supply (COST) | Anthropede; Armix, Filigree Thrasher; Awaken the Honored Dead |
+| you may X. When you do | counters of the card | 7 (6) | 0 / 7 | no link 5, removal 2 | cond 7 | cond 2 | no ruling plainly covers an option of the card's own counters (G54 names them a supply for a mandatory X) | Atraxa's Skitterfang; Biting-Palm Ninja; Forgehammer Centurion |
+| you may X. When you do | life | 2 (2) | 2 / 0 | no link 1, removal 1 | cond 2 | cond 1 | cost priced by its supply (COST) | Ambulatory Edifice; Rankle, Pitiless Trickster |
+| you may X. When you do | mana | 79 (58) | 19 / 60 | card draw 4, no link 57, removal 17, tokens 1 | cond 79 | cond 20, cond opt 1, no term 1 | cost priced by its supply (COST) | Ancestral Katana; Anointer of Valor; Ant-Man, Colony Commander |
+| you may X. When you do | no payment recorded (gives nothing up, or not parsed) | 39 (36) | 25 / 14 | card draw 6, mana 1, no link 17, removal 13, tokens 2 | cond 39 | cond 14, cond opt 6, no term 2 | condition value (COST: the board cannot price it) | Doombot Harbinger; Elektra, Femme Fatale; Fight the _____ Fight |
+| you may X. When you do | the card itself | 3 (3) | 2 / 1 | card draw 1, no link 1, removal 1 | cond 3 | cond 2 | no condition: G54's reason (always payable) and ONE-VALUE | Eden, Seat of the Sanctum; Flaxen Intruder // Welcome Home; The Falcon, Airship Restored |
