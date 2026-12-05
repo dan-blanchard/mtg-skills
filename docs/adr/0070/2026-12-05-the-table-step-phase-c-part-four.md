@@ -213,3 +213,18 @@ The other fifty movers read as their texts say: a free "you may" repeating at it
 a loot's discard taken, Sylvan Library's put-back taken, a "you may" whose downside is no card
 (Peace in Our Time's "If they do, they can't attack this turn", Academy Loremaster's "spells
 they cast this turn cost {2} more"). The tables stay as C5 left them.
+
+### The part against main
+
+A simplify pass (`edbc4e4e`) merged DEATH L4x's two predicates into one and fixed stale row
+names in two docstrings; no value or fact moves. The full dump of `edbc4e4e` against main's
+baseline (`table-c4/verdict-final-vs-main.txt`): numbers move on six cards, C3's and C5's
+(card draw: Shakedown Heavy down; Rewrite History, U.S.S. Farragut, Bold Explorer, The Last
+Ronin, Glissa's Retriever up; removal: Calibrated Blast up on both sides); no row crossing; link
+facts on 26 cards; no lane; no loose link; every table row's recount equal to its stated count.
+The need pages (`needtop-commander.txt`, `needtop-brawl.txt`): on the Commander board 278 pages
+change in order and values, none in its top 10 or top 25 (the deaths and leaves pages, Calibrated
+Blast rising from about rank 3,500 to 2,200 on "the commander dying"); on the Historic Brawl
+board none. CI's checks and the standing checks pass (`ci-final.txt`,
+`standing-checks-edbc4e4e.txt`). The tables, counted from the code: DRAW 19 rows (twelve
+blocked), MANA 14 (ten blocked), DEATH 23 (eighteen blocked), USES 2 (one blocked).
