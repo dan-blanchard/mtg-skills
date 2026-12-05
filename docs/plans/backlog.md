@@ -867,7 +867,22 @@ phase-rs issue.
   "deals damage to each opponent equal to the power of the creature they exiled", which
   `deaths._recovered_link` reads as damage to every creature (theirs 4.141 on Commander where
   the exile alone reads 0.770): a recovered damage clause whose reading names a player with no
-  target is damage to that player, no creature link. Also older than the slice: My Forces Are
+  target is damage to that player, no creature link. The same misread, found by the part's
+  review, on Mjölnir, Storm Hammer ("Then Mjölnir deals damage to each opponent equal to the
+  number of tapped creatures that opponent controls."; theirs 4.103 on Commander) and Searing
+  Rays ("Searing Rays deals damage to each player equal to the number of creatures of that
+  color that player controls."; 4.215): all three count for the removal row AND the wipe row on
+  every board by a link their text does not have; fix the shape (damage to a player measured
+  by creatures), not the cards. Combo Attack ("Two target creatures your team controls each
+  deal damage equal to their power to target creature.") is another shape with the same
+  figures: two dealers into one target read as reach "all". The part's review also left: five
+  held cards a ruling does reach, to move in the next slice (Zurzoth, Chaos Rider behind L27d,
+  theirs 0.531 to 0.372 on Commander and out of its removal row; Freewind Equenaut 0.690 to
+  0.483, Doom Weaver 0.785 to 0.550 and Tandem Lookout 0.856 to 0.599 cards, Ascendant Spirit
+  0.891 to 0.624 cards behind L27b); Riftstone Portal's granted mana link ("As long as this
+  card is in your graveyard, lands you control have ...") is not marked as working only from
+  the graveyard (no number reads it); `legacy.G53_CARD_STATES` reads any `HasCounters` grant
+  as a level (one card today, Joraga Treespeaker). Also older than the slice: My Forces Are
   Innumerable's "they may sacrifice two creatures of their choice" (the opponents') is read as a
   sacrifice of yours.
   C12 deleted DRAW L27, MANA L27 with L56 and DEATH L27 for a granting condition on a state of

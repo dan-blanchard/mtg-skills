@@ -577,7 +577,10 @@ def _no_otherwise(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 #: The granting conditions on the card's own state the owner's ruling of
 #: 2026-12-04 makes a condition for now (a level, a station tier: a Class's
 #: level, a Spacecraft's or Planet's charge counters, a leveler's level
-#: counters; CR 716, 721.2a, 711.2a).
+#: counters; CR 716, 721.2a, 711.2a). ``HasCounters`` is on one card today,
+#: Joraga Treespeaker's "LEVEL 5+" grant: a later grant "as long as it has a
+#: counter" of another kind would be read as a level here, and must be told
+#: apart by the counter then.
 G53_CARD_STATES: frozenset[str] = frozenset(
     {"ClassLevelGE", "CounterThreshold", "HasCounters"}
 )
@@ -869,12 +872,18 @@ _HORN = (
 
 #: What blocks deleting L27b, L27c and L27d of the three tables (the table
 #: step's C12: the owner's ruling "one value for every condition" reads a
-#: state of the game; these granting conditions are no state of the game, and
-#: no ruling yet reads them).
+#: state of the game). The part's review read each card behind them: the
+#: record holds every one as a plain condition, where the rulings read some as
+#: none (a condition the counted use or event always meets; the controller's
+#: own pick of the target, a free choice), one waits on the number weighing an
+#: upgrade beside its plain form (Orochi Merge-Keeper), and five are conditions
+#: a ruling does reach (Freewind Equenaut, the two soulbond cards, Ascendant
+#: Spirit, Zurzoth, Chaos Rider: the next slice moves them).
 _GRANTING_CARD_GAP = (
-    "no ruling reads a condition on the granting card's own state but a level,"
-    " a station tier and 'Solved' (the owner's ruling of 2026-12-04, a payment"
-    " made earlier, a condition for now): with the row deleted, Kellan, Planar"
+    "the record holds a condition on the granting card's own state as a plain"
+    " condition, whatever it asks (the slice let through only a level, a station"
+    " tier and 'Solved', the owner's ruling of 2026-12-04): with the row"
+    " deleted, Kellan, Planar"
     " Trailblazer's '{1}{R}: If Kellan is a Scout, it becomes a Human Faerie"
     ' Detective and gains "Whenever Kellan deals combat damage to a player,'
     " exile the top card of your library. You may play that card this turn.\"'"
@@ -884,11 +893,14 @@ _GRANTING_CARD_GAP = (
     " Orochi Merge-Keeper's 'As long as this creature is modified' and Freewind"
     " Equenaut's 'As long as this creature is enchanted' on an Aura, Equipment"
     " or counter put on it; a soulbond pair (Tandem Lookout) on another"
-    " creature entering"
+    " creature entering (these last four are conditions the rulings reach: left"
+    " for the slice after this one, which moves them)"
 )
 _GRANTING_TARGET_GAP = (
-    "no ruling reads a granting condition on the target or the event as a"
-    " condition of the game: with the row deleted, backup's 'If that's another"
+    "the record holds a granting condition on the target or the event as a"
+    " plain condition, where the controller's own pick of a target is a free"
+    " choice and a condition the counted event always meets is none: with the"
+    " row deleted, backup's 'If that's another"
     " creature, it also gains the non-backup abilities of this creature printed"
     " below this one until end of turn' (CR 702.165a; Doomskar Warrior) would"
     " read the controller's own pick of the target at"
@@ -898,8 +910,11 @@ _GRANTING_TARGET_GAP = (
     " counts"
 )
 _GRANTING_TURN_GAP = (
-    "no ruling reads a condition on whose turn it is (as DEATH L32c): with the"
-    " row deleted, Bello, Bard of the Brambles's 'During your turn, each"
+    "the record holds a condition on whose turn it is as a plain condition"
+    " (DEATH L32c's question; an intervening 'if' on a trigger, Zurzoth, Chaos"
+    " Rider's 'if it's not their turn', is a condition by the ruling on a"
+    " trigger's state condition and is left for the slice after this one): with"
+    " the row deleted, Bello, Bard of the Brambles's 'During your turn, each"
     " non-Equipment artifact and non-Aura enchantment you control with mana"
     ' value 4 or greater is a 4/4 Elemental creature (...) and has "Whenever'
     " this creature deals combat damage to a player, draw a card.\"' would read"
@@ -2557,8 +2572,9 @@ DEATH: tuple[Departure, ...] = (
         blocked_by="the record reads an 'if you do' after the controller's own"
         " instruction as a condition, where the owner's rulings price a cost by"
         " its supply (mana, a measured supply; 'Do X. If you do, Y' with X"
-        " mandatory, a cost priced by its supply: CR 118.12) and have not ruled"
-        " on one after a free option: with L16e deleted, Ib Halfheart, Goblin"
+        " mandatory, a cost priced by its supply: CR 118.12) and read a 'you"
+        " may' of the controller's that gives nothing up as an option, no"
+        " condition: with L16e deleted, Ib Halfheart, Goblin"
         " Tactician's 'Whenever another Goblin you control becomes blocked,"
         " sacrifice it. If you do, it deals 4 damage to each creature blocking"
         " it.' would read the condition value though the Goblin it sacrifices"

@@ -110,7 +110,7 @@ the mark in two ways (`recovery.mark_unread` and `_mark_untyped_shapes`):
 - a limit the text states that the typed ability lacks, on the instruction its sentence
   names: Holistic Wisdom ("{2}, Exile a card from your hand: Return target card from your
   graveyard to your hand if it shares a card type with the card exiled this way."), the
-  "if" on the return itself, and nine "Gotcha" cards legal nowhere ("If an opponent says
+  "if" on the return itself, and ten "Gotcha" cards legal nowhere ("If an opponent says
   "deal" or "damage," you may say "Gotcha!" When you do, return Deal Damage from your
   graveyard to your hand.", and Cardpecker, Creature Guy, Kill! Destroy!, Laughing Hyena,
   Number Crunch, Save Life, Spell Counter, Stop That, Touch and Go). The mark says where the
@@ -168,7 +168,7 @@ instructions in the order written."):
   the text's, and the ruling covers them. L16 goes for them.
 
 **What moved** (`table-c2/verdict-C11-vs-C-G53.txt`). The card-draw number on Holistic
-Wisdom and the nine Gotcha cards, each down by 0.70; the removal number on three cards:
+Wisdom and the ten Gotcha cards (Deal Damage and the nine named above), each down by 0.70; the removal number on three cards:
 
 - Holistic Wisdom: 0.6947 / 0.7934 / 0.8256 to 0.4863 / 0.5554 / 0.5780 (the plan's 0.826
   to 0.578); once as the enchantment arrives, one card: 0.8691 x 0.95 x 0.70 on Commander
@@ -307,6 +307,14 @@ theirs 0.690 / 0.483 (L27b); Doomskar Warrior 0.839 / 0.587 cards, Harold and Bo
 / 0.599 cards, Zurzoth theirs 0.531 / 0.372 (L27d; Zurzoth would leave Commander's removal
 row) (`probe-l27-full.txt` against `probe-l27-no.txt`).
 
+Four more cards' link facts moved with no number: Boneshard Slasher's and Cruel Deceiver's
+granted links turn conditional (the first a sacrifice of the card itself, the second a "that
+creature" with no type, read at nothing), and Riftstone Portal's and Worldknit's (legal
+nowhere) granted mana turns from conditional to not: MANA L56 had set a condition on every
+granted mana ability whatever the record held, and the record holds none for them (Riftstone
+Portal's "As long as this card is in your graveyard" names the zone its grant works from,
+settled by the zone).
+
 **The L48 rows.** DRAW L48 and DEATH L48 were deleted with L27 (`delete_with`): on six
 Station cards (card draw: H.M.S. Bounty, Unlikely Timeship; Infinite Guideline Station;
 Starship Enterprise; Uthros Research Craft; removal: D-7 Battle Cruiser; Dawnsire, Sunstar
@@ -344,3 +352,38 @@ trigger, the destruction and the granted abilities now read at 0.70), and Giant 
 mover reaches on any changed page is 44 (Demon of Wailing Agonies), every move down, as the
 rulings say. CI's checks and the standing checks pass on the part's last commit
 (`table-c2/ci-final.txt`, `table-c2/standing-checks-final.txt`).
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-table-c2.md`: merge after text fixes; every
+mover belongs to one of the three slices and is 0.70 of main's value but Joraga Treespeaker
+(two abilities, one already at the value) and Mul Daya Channelers (the count-once ceiling:
+the smaller of once, 1.390, and every turn, 5.966, then 0.70); the reviewer's hand values
+from the boards' inputs equal the public entries; the four row crossings are right by their
+text. Left for the slice after this one:
+
+- **Five held cards a ruling does reach** (the hold keeps main's higher value, so none reads
+  worse than main). Zurzoth, Chaos Rider ("Whenever an opponent draws their first card each
+  turn, if it's not their turn, ..."): an intervening "if" on a trigger, a condition by the
+  owner's ruling on a trigger's state condition, as Raphael, Fiendish Savior's, which this
+  part moved; theirs 0.531 to 0.372 on Commander, out of its removal row. Freewind Equenaut
+  ("As long as this creature is enchanted, it has ..."; theirs 0.690 to 0.483), Doom Weaver
+  and Tandem Lookout (a soulbond pair; 0.785 to 0.550 and 0.856 to 0.599 cards): each a state
+  the game has to satisfy, with no fact outside the record reading it. Ascendant Spirit ("If
+  this creature is an Angel", reached by its own two earlier activations; 0.891 to 0.624
+  cards): the reason of the ruling on a level, a payment made earlier.
+- **The other holds are right, and their notes now say why**: Kellan, Planar Trailblazer and
+  Nog (the printed type meets the condition on the use counted), backup's own pick of the
+  target (a free choice), Harold and Bob, Old-Growth Troll, Princess Yue and Bello (met
+  whenever the counted event can happen), Matter Reshaper (its hand arm a free decline, by
+  its ruling: "If you don't put the card onto the battlefield for any reason, you put the
+  card into your hand"), Lurking Spinecrawler (the controller's option, nothing given up),
+  Orochi Merge-Keeper (an upgrade beside a plain "{T}: Add {G}": the ruling on a better
+  version "instead", waiting on the weighing).
+- **An older misread, wider than DEATH L16g** (the backlog): `deaths._recovered_link` reads
+  damage dealt to players and measured by creatures as damage to every creature. Olórin's
+  Searing Light (theirs 4.141 on Commander; 0.770 with that link left out), Mjölnir, Storm
+  Hammer ("Then Mjölnir deals damage to each opponent equal to the number of tapped creatures
+  that opponent controls."; 4.103) and Searing Rays ("deals damage to each player equal to
+  the number of creatures of that color that player controls."; 4.215) each count for the
+  removal row and the wipe row on every board by it.
