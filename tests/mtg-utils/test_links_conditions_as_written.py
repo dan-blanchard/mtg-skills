@@ -554,6 +554,24 @@ def test_a_titan_cast_from_the_hand_triggers_once(board, theirs):
 
 
 @pytest.mark.parametrize(
+    ("board", "yours"),
+    [(LIMITED, 1.6120), (BRAWL, 1.6640), (COMMANDER, 1.6557)],
+    ids=lambda v: getattr(v, "name", None),
+)
+def test_a_titan_cast_from_the_hand_on_your_side(board, yours):
+    """Phlage, Titan of Fire's Fury on your side: the card itself leaves once
+    (sacrificed as it enters, G71) and its "enters or attacks" trigger's 3
+    damage goes off once, as it enters, aimed at a creature of yours: the
+    seen copies cast (limited 0.8372, Brawl 0.8760, Commander 0.9013) times
+    (1 + one timed 3 damage to your creature: 0.9253, 0.8995, 0.8370): 1.6120,
+    1.6640, 1.6557. Main counted the trigger on each attack too (1.906,
+    2.237, 2.026); this value orders the Historic Brawl need pages that
+    watch any creature dying."""
+    card = test_card("Phlage, Titan of Fire's Fury")
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, abs=0.005)
+
+
+@pytest.mark.parametrize(
     ("board", "mana"),
     [(LIMITED, 0.6655), (BRAWL, 0.7569), (COMMANDER, 0.7658)],
     ids=lambda v: getattr(v, "name", None),
