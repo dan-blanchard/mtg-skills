@@ -657,11 +657,13 @@ def test_a_modal_triggers_mode_is_its_own_body():
 
 
 def test_a_gift_of_a_card_goes_to_an_opponent():
-    """CR 702.174e: "The chosen player draws a card"; 702.174a: an opponent."""
+    """CR 702.174e: "The chosen player draws a card"; 702.174a: an opponent, "As an
+    additional cost to cast this spell, you may choose an opponent.": the
+    controller's own option, no condition (record fixes, part one, fix 2)."""
     gift = next(
         link for link in _links("Peerless Recycling") if link.verb == "GiftDelivery"
     )
-    assert (gift.whose, gift.conditional) == ("theirs", True)
+    assert (gift.whose, gift.conditional, gift.optional) == ("theirs", False, True)
     assert not gains_cards(gift)
     assert any(gains_cards(link) for link in _links("Peerless Recycling"))
 
