@@ -179,8 +179,10 @@ certain (damage, fight, shrink, loyalty, defense: ``certain`` is False there
 whatever it is, 8 link builds on 5 cards); and an exclusive outcome no number
 reads (an "instead", a die's row, a vote, an "if not", labels, an
 "otherwise" the link reads as no condition: 219 link builds; the link carries
-it as ``branch`` since either/or outcomes' S0, ``legacy.branches``, read by
-nothing yet), the same gap as L5's.
+it as ``branch`` since either/or outcomes' S0, ``legacy.branches``, which the
+removal and mana numbers weigh for a die, an "otherwise", a vote and a coin
+flip since S4 to S7, ``impact.WEIGHED``; an "instead" and an "if not" not
+yet).
 
 The table step deletes the rows, one decision at a time; the slices above
 describe the tables as built. Phase A deletes or splits rows with no per-card
@@ -421,8 +423,15 @@ value DRAW L19b gave by the verb, so no number moved, and L19b narrowed (16
 cards to 4) to the links with no linked play the record reads (Evercoat
 Ursine, The Dragon-Kami Reborn) or whose play's only gate is its own trigger's
 event (Smuggler's Buggy, Watcher for Tomorrow).
-The tables as the code has them now: :data:`DRAW` 17 rows (ten blocked),
-:data:`MANA` 11 (nine blocked), :data:`DEATH` 23 (nineteen blocked),
+Either/or outcomes, S5 and S7 (ADR-0070's amendment "either/or outcomes:
+dice, "otherwise", votes and coin flips, weighed"): the record's view drops an
+"otherwise" arm's flipped "if" where the record holds the outcome
+(:func:`terms.weighed_otherwise`), so DRAW L5 turned nothing and was deleted;
+the removal and mana numbers weigh a typed coin flip at its half, so MANA L5
+turned nothing and was deleted and DEATH L5 was narrowed to an "if you win"
+whose chance nobody knows (a clash's), 19 cards to 6; DEATH L16b stays.
+The tables as the code has them now: :data:`DRAW` 16 rows (ten blocked),
+:data:`MANA` 10 (eight blocked), :data:`DEATH` 23 (nineteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an

@@ -833,7 +833,19 @@ phase-rs issue.
   Assassin's lost flip names the opponent's chosen creature (`target_chooser`), read on your
   side as any creature with no decider; phase's engine still swaps the search itself for
   Embermouth Sentinel's and From Father to Son's "instead" put (its misparse; our reads take
-  the put).
+  the put). LEFT BY S4 TO S7 (ADR-0070, "either/or outcomes: dice, "otherwise", votes and coin
+  flips, weighed"): held by structure, each at today's reading or its best arm: Druid of the
+  Emerald Grove's search (its 20+ row's two lands have no link, so the search takes no row:
+  `mana._deciding_put`; weighed it would read 2.149 on Commander, the text about 2.58, today
+  4.298); a link of the card itself reads no chance of a use, as it reads no condition
+  (`impact.per_use`), so a self-moving arm is not weighed (Loathsome Troll, Goblin Kaboomist's
+  and Bangchuckers' lost flips, Mistbreath Elder's "otherwise"): the self-leave reading's own
+  slice; Mogg Assassin's flip, whose arms take creatures of different sides, keeps its best arm
+  at its half (`impact._chooser_unread`) until the record reads phase's `target_chooser` (the
+  loss's target is the opponent's pick). The uncovered either/ors above keep today's reading
+  (Six-Sided Die, Breeches, Plasma Caster's lost flip, Vault 11, Scattering Stroke, Crooked
+  Scales's and Goblin Archaeologist's lost flips, Goblin Assassin's and Rakdos, the
+  Showstopper's untyped flips under DEATH L16b).
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
@@ -1361,9 +1373,13 @@ phase-rs issue.
   kept at main's reading, its land the searcher's free choice), four phase misparses and one shared read fixed (Chocobo Kick,
   Goblin Kaboomist and Bangchuckers, Mogg Assassin, Burn the Impure and Compleat Devotion,
   The Wilds and four more), and the removal number weighing a mode chosen at random
-  (Rankle, Master of Pranksters; `DeathLink.random_modes` retired). Next: S4 to S8 one kind a
-  slice; the mana number reads no `random` branch until Typhoid Mary's record holds its "you
-  choose one instead" ((e7)). Phase A is under way on branch `overhaul/table-a` (ADR-0070,
+  (Rankle, Master of Pranksters; `DeathLink.random_modes` retired). S4 to S7 are built on
+  branch `overhaul/outcomes-s4-s7` (ADR-0070, "either/or outcomes: dice, "otherwise", votes and
+  coin flips, weighed"; proofs `impact/outcomes-s4-s7/`): the removal and mana numbers weigh a
+  die's rows, an "otherwise" (DRAW L5 deleted), a vote (card draw too, its forced choice on one
+  opponent) and a coin flip (MANA L5 deleted, DEATH L5 narrowed to a clash's "if you win");
+  the wipe row is judged per use. Next: S8, "instead" and "if you don't"; the mana number reads
+  no `random` branch until Typhoid Mary's record holds its "you choose one instead" ((e7)). Phase A is under way on branch `overhaul/table-a` (ADR-0070,
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
   A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional` on main
