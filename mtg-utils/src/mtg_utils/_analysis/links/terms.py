@@ -3451,16 +3451,29 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     family passes its share since the table step's B1-3)."""
     if share is None:
         return record
-    decides = tuple(
-        dataclasses.replace(d, who=share) if _follows_share(d) else d
-        for d in record.decides
-    )
+    decides = tuple(_on_share(d, share) for d in record.decides)
     after = record.after
     if after is not None and after.aligned and after.decider in MAY_BE_YOU:
+        # only the decider: the wait's ``waits_on``, ``what`` and ``supply``
+        # stay as the builder settled them for an option that is not the
+        # controller's alone (``_Builder._settle_afters``: a free option,
+        # nothing of the controller's given up), so on the controller's share
+        # it reads as the controller's free option, never a payment priced by
+        # supply (``_priced_after`` reads ``what``): the table step's B1-3,
+        # item 6; on the bulk no aligned wait waits on an option that gives up
+        # anything (``impact/table-b1-3/scan_afters.txt``)
         after = dataclasses.replace(after, decider=share)
     if decides == record.decides and after is record.after:
         return record
     return dataclasses.replace(record, decides=decides, after=after)
+
+
+def _on_share(d: Decider, share: Share | None) -> Decider:
+    """``d`` as it reads on ``share`` (:func:`resolved`): the share's player
+    where it follows the share (:func:`_follows_share`), else as written."""
+    if share is None or not _follows_share(d):
+        return d
+    return dataclasses.replace(d, who=share)
 
 
 def _follows_share(d: Decider) -> bool:
@@ -3613,9 +3626,9 @@ def your_option(d: Decider, *, share: Share | None = None) -> bool:
     """Whether a decider is a "you may" of the controller's taken for the
     instruction and not carried from an earlier one (:func:`optional`), read
     on ``share`` (an aligned decider who may be the controller is the
-    share's player: :func:`resolved`)."""
-    who = share if share is not None and _follows_share(d) else d.who
-    return who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
+    share's player: the one reading :func:`resolved` gives a decider)."""
+    d = _on_share(d, share)
+    return d.who == "you" and d.how == "may" and d.arm == "taken" and not d.carried
 
 
 def creatures_given(s: Site) -> int:

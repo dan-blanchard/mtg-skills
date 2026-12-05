@@ -625,3 +625,42 @@ def test_any_side_reads_another_players_share():
     assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
         0.1415, abs=5e-4
     )
+
+
+def test_your_option_reads_the_share_as_resolved_does():
+    """``terms.your_option`` on a share reads a decider exactly as
+    ``terms.resolved`` reads it (one path: the review's F9), on every
+    decider of every testkit card's records, on each share."""
+    from mtg_utils.testkit import snapshot_records
+
+    for rec in snapshot_records():
+        for tree in trees_for(test_card(rec["name"])):
+            for record in tm.terms(tree).values():
+                for share in (None, "you", "another"):
+                    on = tm.resolved(record, share).decides
+                    assert [tm.your_option(d, share=share) for d in record.decides] == [
+                        tm.your_option(d) for d in on
+                    ], rec["name"]
+
+
+def test_resolved_keeps_a_waits_payment_fields():
+    """On the controller's share ``terms.resolved`` renames an aligned wait's
+    decider and nothing else: its ``waits_on``, ``what`` and ``supply`` stay
+    as the record settled them for an option not the controller's alone (a
+    free option, nothing given up), so the wait reads as the controller's
+    free option and never as a payment priced by supply. Curse of Chaos:
+    "that attacking player may discard a card. If the player does, they draw
+    a card." (the discard, on the controller's share, is the controller's
+    free option; its condition the controller's own)."""
+    draw = _site("Curse of Chaos", "Draw")
+    written = draw.record.after
+    assert written is not None
+    mine = tm.resolved(draw.record, "you").after
+    assert mine is not None
+    assert (written.decider, mine.decider) == ("each_player", "you")
+    fields = ("on", "relation", "waits_on", "what", "supply", "aligned")
+    assert [getattr(mine, f) for f in fields] == [getattr(written, f) for f in fields]
+    assert (mine.waits_on, mine.what, mine.supply) == ("free_option", (), ())
+    assert not tm._priced_after(tm._at(draw, "you"))
+    assert tm.after_is_condition(draw, share="you")
+    assert tm.own_condition(draw, share="you")
