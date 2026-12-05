@@ -31,6 +31,13 @@ Penitent Warlord's card draw and Honored Hierarch's mana move.
 Fix 5: a clause phase left unparsed that reaches each of the permanents an opponent
 picked earlier in the ability is that opponent's decision (``reads.
 picked_by_an_opponent``, which the removal links read too). DEATH L16d went.
+
+Fix 6: "Its controller may ..." of the object the ability names is the controller of
+that object (``terms._Builder._object_controller``): a decider who may be the
+controller, read on the share (the table step's B1-3). DEATH L17b went and L17 narrowed
+to an object the parse names as the controller's own (Disorienting Choice). On the
+controller's own share the option is theirs, no condition: Livio, Oathsworn Sentinel,
+Star Athlete and Pillar Tombs of Aku move on your side.
 """
 
 from __future__ import annotations
@@ -42,7 +49,7 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -206,3 +213,59 @@ def test_fix_5_an_opponents_pick_decides_the_parked_clause():
     )
     (link,) = [k for k in card_leave_links(test_card("Oracle en-Vec")) if k.creature]
     assert link.certain is False
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "path"),
+    [
+        ("Livio, Oathsworn Sentinel", "ChangeZone", ("sub_ability", "effect")),
+        ("Star Athlete", "Sacrifice", ("execute", "sub_ability", "effect")),
+    ],
+)
+def test_fix_6_its_controller_is_the_controller_of_the_object(name, verb, path):
+    """ "Choose another target creature. Its controller may exile it with an aegis
+    counter on it." (Livio, Oathsworn Sentinel); "choose up to one target nonland
+    permanent. Its controller may sacrifice it." (Star Athlete). The "may" is the
+    target's controller's, who may be the controller: their own option on their
+    share, another player's decision on another's."""
+    tree = next(t for t in trees_for(test_card(name)) if t.name == name)
+    origin = "trigger" if path[0] == "execute" else "ability"
+    rec = tm.terms(tree)[tm.TermsKey(tree.name, origin, 0, path)]
+    (decider,) = rec.decides
+    assert (decider.who, decider.how, decider.aligned) == (
+        "target_controller",
+        "may",
+        True,
+    )
+    for share, certain in (("you", True), ("another", False)):
+        links = [
+            k
+            for k in card_leave_links(test_card(name), share)
+            if k.verb == verb and k.whose == "either"
+        ]
+        assert links
+        assert all(k.certain is certain for k in links)
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # "Its controller may exile it with an aegis counter on it.": on your own
+        # creature your own option, no condition: the reading before (0.5083,
+        # the one condition value 0.70 on the once-counted use) over 0.70
+        ("Livio, Oathsworn Sentinel", 0.5083 / 0.70),
+        # the blitz sacrifice (0.9013, unchanged) plus the attack trigger's
+        # sacrifice of your own permanent at its uses, 0.7645, one of your
+        # creatures a use (the number's own pieces, ``pieces.py``)
+        ("Star Athlete", 0.9013 + 0.7645),
+        # "At the beginning of each player's upkeep, that player may sacrifice a
+        # creature of their choice. If that player doesn't, they lose 5 life and
+        # you sacrifice this enchantment.": on your upkeep your own option, a
+        # creature every time (the owner's ruling G58), at every upkeep of yours
+        # it is out, capped by your creatures (2.3849 from 2.5735 uses)
+        ("Pillar Tombs of Aku", 2.3849),
+    ],
+)
+def test_fix_6_your_own_option_on_your_share(name, hand):
+    got = impact(test_card(name), BOARDS["commander"], "yours")[0]
+    assert hand - WITHIN < got < hand + WITHIN

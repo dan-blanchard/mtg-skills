@@ -1942,6 +1942,16 @@ def _offer_slot(effect: object, wrapper: object = None) -> object:
     return None
 
 
+def _its_controllers(effect: object) -> bool:
+    """Whether an instruction's own actor is the controller of the object the
+    ability names ("Its controller may exile it": phase's ``actor`` of
+    ``ParentTargetController``, under a ``Player`` variant)."""
+    actor = getattr(effect, "actor", None)
+    while isinstance(actor, MirrorVariant):
+        actor = actor.inner
+    return tag_of(actor) == "ParentTargetController"
+
+
 def _declared(named: object, effect: object, root: object) -> object:
     """The player slot a named player's "may" (``optional_player``) is read
     at. phase's ``DeclaredPlayer{group}`` is the player a clause of the
@@ -2668,6 +2678,8 @@ class _Builder:
         player may" and a named player's "may" are read where the wrapper
         writes them (:meth:`_option_decider`)."""
         slot = _offer_slot(node, wrapper)
+        if slot is None and _its_controllers(node):
+            return self._object_controller(ctx)
         if (
             slot is None
             and tag_of(node) == "Sacrifice"
@@ -2737,12 +2749,37 @@ class _Builder:
             return who
         if tax is not None:
             return "another" if r.effect_decided_by_another(ctx.root, effect) else who
-        controller = r.filter_controller(getattr(effect, "target", None))
+        target = getattr(effect, "target", None)
+        if tag_of(target) in r.PLAYER_BACK_REFERENCES:
+            # "Its controller may sacrifice it" (Star Athlete): the object the
+            # ability names, sacrificed by its controller (CR 701.21a)
+            return self._object_controller(ctx)
+        controller = r.filter_controller(target)
         if controller in (None, "You"):
             return who
         return (
             "target_controller" if controller in r.OBJECT_CONTROLLER_TAGS else "another"
         )
+
+    @staticmethod
+    def _object_controller(ctx: _Ctx) -> Who:
+        """The controller of the object the ability names (its first object
+        target, ``reads.root_target_filter``, which ``ParentTarget`` and
+        ``ParentTargetController`` resolve through): you where the filter names
+        your permanents, another player where an opponent's ("For each
+        opponent, choose up to one target artifact or enchantment that player
+        controls. For each permanent chosen this way, its controller may exile
+        it." — Disorienting Choice), else the controller of that object, who
+        may be you ("Choose another target creature. Its controller may exile
+        it with an aegis counter on it." — Livio, Oathsworn Sentinel)."""
+        side = (
+            r.filter_controller_side(r.root_target_filter(ctx.unit))
+            if ctx.unit is not None
+            else None
+        )
+        if side == "you":
+            return "you"
+        return "another" if side == "opponents" else "target_controller"
 
     # ── one instruction ──
     def _job_instruction(

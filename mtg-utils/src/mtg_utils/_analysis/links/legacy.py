@@ -638,8 +638,6 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-
-
 def _otherwise_after(rec: tm.Terms) -> bool:
     return rec.after is not None and rec.after.relation == "otherwise_of"
 
@@ -2132,7 +2130,7 @@ def _after_open_flip(d: DeathRead) -> bool:
 
 
 def _punisher(d: DeathRead) -> bool:
-    """L17b and L17c: a sacrifice its player may decline at a penalty
+    """L17c: a sacrifice its player may decline at a penalty
     (``reads.punisher_choice``)."""
     return (
         d.via == VIA_INSTRUCTION
@@ -2150,9 +2148,8 @@ def _your_own_punisher(d: DeathRead) -> bool:
     (``reads.filter_controller``: "At the beginning of your upkeep, you may
     sacrifice an artifact. If you don't, tap this creature and it deals 2
     damage to you." — Yawgmoth Demon). Star Athlete's "Its controller may
-    sacrifice it", which the record also writes as "you may"
-    (:data:`_ITS_CONTROLLER`), names the target (phase's ``ParentTarget``),
-    not a permanent of the controller's."""
+    sacrifice it" names the target (phase's ``ParentTarget``), whose
+    controller the record names (record fixes, part two, fix 6)."""
     if not _punisher(d):
         return False
     target = getattr(d.node, "target", None)
@@ -2163,16 +2160,6 @@ def _your_own_punisher(d: DeathRead) -> bool:
         )
         and filter_controller(target, d.unit) == "You"
     )
-
-
-#: What blocks deleting L17 and L17b: the record's decider of "its controller
-#: may".
-_ITS_CONTROLLER = (
-    " the record writes the 'may' of the controller of the object an"
-    " instruction names (phase's actor ParentTargetController) as the"
-    " controller's own 'you may', so with the row deleted it would be no other"
-    " player's decision"
-)
 
 
 def _flip_held_in_part(d: DeathRead) -> bool:
@@ -2567,41 +2554,28 @@ DEATH: tuple[Departure, ...] = (
         "L17",
         ("decided",),
         "an optional instruction the controller of the object it names does"
-        " ('Its controller may exile it': phase's actor ParentTargetController)"
-        " is that player's decision",
-        2,
+        " ('Its controller may exile it': phase's actor ParentTargetController),"
+        " where the parse names that object the controller's own, is that"
+        " player's decision",
+        1,
         lambda d: (
             d.via == VIA_INSTRUCTION
             and d.role == "effect"
             and d.root is not None
             and may_by_its_controller(d.root, d.node)
+            and any(x.who == "you" and x.how == "may" for x in d.site.record.decides)
         ),
         sets=True,
-        blocked_by="Livio, Oathsworn Sentinel's 'Choose another target"
-        " creature. Its controller may exile it':" + _ITS_CONTROLLER,
-    ),
-    Departure(
-        "L17b",
-        ("decided",),
-        "a sacrifice a player may decline at a penalty"
-        " (reads.punisher_choice: an optional sacrifice whose next step goes"
-        " off only if it was not made, by each opponent, a target opponent,"
-        " each player on their upkeep, or the controller of a permanent the"
-        " ability names) is another player's decision (removal's reading"
-        " before slice 4; on Pillar Tombs of Aku, 'At the beginning of each"
-        " player's upkeep, that player may sacrifice a creature of their"
-        " choice', the option on the controller's own upkeep is the"
-        " controller's, which that reading does not tell apart). It turns two"
-        " cards (Pillar Tombs of Aku, Star Athlete): on the four whose other"
-        " player's 'may' the record already names (Braids, Arisen Nightmare;"
-        " Braids's Frightful Return; Fandaniel, Telophoroi Ascian; Rakdos,"
-        " Patron of Chaos) it sets the decision the record gives since DEATH"
-        " L25 went (the table step's B1-0 d)",
-        2,
-        lambda d: _punisher(d) and not _your_own_punisher(d),
-        sets=True,
-        blocked_by="Star Athlete's 'choose up to one target nonland permanent."
-        " Its controller may sacrifice it. If they don't, …':" + _ITS_CONTROLLER,
+        blocked_by="the record names the controller of the object the ability"
+        " names (terms._Builder._object_controller) by that object's filter,"
+        " which phase writes as the controller's own where the text names each"
+        " opponent's: Disorienting Choice's 'For each opponent, choose up to"
+        " one target artifact or enchantment that player controls. For each"
+        " permanent chosen this way, its controller may exile it.' (phase's"
+        " filter 'controller: You'), so with L17 deleted the exile would be"
+        " the controller's own option, no other player's decision (a link"
+        " fact, no number): settle first the filter phase misparses, a"
+        " misparsed_shapes row",
     ),
     Departure(
         "L17c",

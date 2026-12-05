@@ -1622,7 +1622,9 @@ phase-rs issue.
   read as no condition; no outcome in the record
   for a flip phase typed with none (Goblin Assassin, L16b); no decider for an opponent's pick
   a parked clause reaches (Oracle en-Vec, L16d; closed by record fixes, part two, fix 5); the record's "its controller may" written as
-  the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b); a guessed outcome
+  the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b; closed by record
+  fixes, part two, fix 6, L17 kept for Disorienting Choice, whose target phase writes as
+  the controller's own); a guessed outcome
   unplaced (The Toymaker's Trap, L28); an ability's own condition the record cannot place kept
   on the ability's record only, carried to none of its instructions (Outfitted Jouster's
   replacement "while it's equipped", L28b; closed by ADR-0070's amendment "record fixes,

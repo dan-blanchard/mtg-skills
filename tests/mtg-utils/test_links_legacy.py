@@ -716,7 +716,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eighteen removal rows cannot be deleted without a wrong answer by the
+    """Seventeen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -727,7 +727,8 @@ def test_the_removal_rows_a_gap_blocks():
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L3b: an "or" of the zones the ability works from held open;
-    L16b, L17, L17b; L28c: a static reduction's condition the record
+    L16b; L17: an object's controller the parse names as the controller;
+    L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
@@ -751,7 +752,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L16b",
         "L16e",
         "L17",
-        "L17b",
         "L17c",
         "L27c",
         "L28c",
@@ -916,13 +916,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # and carries since record fixes part two's fix 4, read as no condition
         # (blocked)
         ("L28c", "Tahngarth's Rage", "AddToughness", "conditional", False, True),
-        # "Choose another target creature. Its controller may exile it with an
-        # aegis counter on it."
-        ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
-        # "Whenever this creature attacks, choose up to one target nonland
-        # permanent. Its controller may sacrifice it. If they don't, this
-        # creature deals 5 damage to that player."
-        ("L17b", "Star Athlete", "Sacrifice", "certain", False, True),
+        # "For each opponent, choose up to one target artifact or enchantment that
+        # player controls. For each permanent chosen this way, its controller
+        # may exile it.": the parse names the target the controller's own, so
+        # the record names the controller (blocked)
+        ("L17", "Disorienting Choice", "ChangeZone", "certain", False, True),
         # "At the beginning of your upkeep, you may sacrifice an artifact. If you
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
@@ -989,10 +987,10 @@ def _removal_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]
 def test_the_removal_rows_each_row_is_deleted_with():
     """One removal row must be deleted with another: it undoes a row it names
     on some card (``impact/terms-4/pairscan.py``, every pair). None is left:
-    L17b was deleted with L25c until the table step's B1-3 deleted L25c, and
-    L48 with L27 until the table step's C12 deleted L27's station tiers."""
+    L17b was deleted with L25c until the table step's B1-3 deleted L25c (and
+    went itself with record fixes, part two, fix 6), and L48 with L27 until
+    the table step's C12 deleted L27's station tiers."""
     assert {dep.flag: dep.delete_with for dep in legacy.DEATH if dep.delete_with} == {}
-    assert legacy.deleted_with("L17b", legacy.DEATH) == {"L17b"}
     assert legacy.deleted_with("L48", legacy.DEATH) == {"L48"}
     # "3+ | At the beginning of combat on your turn, create a 2/1 red Klingon
     # Warrior creature token with haste. Sacrifice it at the beginning of the
@@ -1876,6 +1874,19 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # chosen creatures that didn't attack this turn.": the opponent picks
         # which of theirs it reaches, none among them, their decision
         ("DEATH", "L16d", "Oracle en-Vec", "Unimplemented", {}, "certain", False),
+        # Fix 6: "Whenever this creature attacks, choose up to one target nonland
+        # permanent. Its controller may sacrifice it. If they don't, this creature
+        # deals 5 damage to that player.": the target's controller decides, who
+        # may be the controller (read as written with no share: not certain)
+        (
+            "DEATH",
+            "L17b",
+            "Star Athlete",
+            "Sacrifice",
+            {"whose": "either"},
+            "certain",
+            False,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

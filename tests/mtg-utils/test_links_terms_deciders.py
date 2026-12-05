@@ -296,12 +296,14 @@ def test_no_share_changes_no_fact():
 #: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
 #: choice." (its row False on Commander: under half a plain kill a game). Its
 #: "any" side reads each share on its own since the "any" side's item 2 (the
-#: owner's ruling G59: each upkeep is the active player's), 0.4226 + 0.3437
+#: owner's ruling G59: each upkeep is the active player's), 2.3849 + 0.3437
+#: since record fixes, part two, fix 6 deleted DEATH L17b, which read your own
+#: upkeep's "may" as another player's decision too
 #: (:func:`test_any_side_adds_the_active_players_share_on_each_turn`).
 AS_WRITTEN = {
     "Aether Barrier": (0.1415, 0.1415, True),
     "Crystal Shard": (0.5342, 0.5666, True),
-    "Pillar Tombs of Aku": (0.3438, 0.7663, False),
+    "Pillar Tombs of Aku": (0.3438, 2.7287, False),
 }
 
 
@@ -572,8 +574,11 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         # "choose up to one target nonland permanent. Its controller may sacrifice
         # it.": the target sacrifice (0.1095 on item 3) times 4, its blitz
         # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394
-        # (``impact/table-b1-3/probe_item4.txt``)
-        ("Star Athlete", 1.0108, 1.3394),
+        # (``impact/table-b1-3/probe_item4.txt``); since record fixes, part two,
+        # fix 6 the target's controller's "may" is your own option on your share
+        # (no condition, no count-once word), the sacrifice at its attack
+        # trigger's uses, 0.7645: 0.9013 + 0.7645 = 1.6658
+        ("Star Athlete", 1.0108, 1.6658),
     ],
 )
 def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
@@ -774,16 +779,20 @@ def test_any_side_adds_each_players_share():
 #: longer than limited's ``reaches``).
 #: Pillar Tombs of Aku ({2}{B}{B}): "At the beginning of each player's upkeep,
 #: that player may sacrifice a creature of their choice. If that player
-#: doesn't, they lose 5 life and you sacrifice this enchantment." Both shares
-#: read the "may" at the condition value 0.70 (the "yours" number as main
-#: reads it). Commander: 0.8340 x (1 - 0.2761) x 0.70 + 0.8340 x (1 - 0.4113)
-#: x 0.70 = 0.4226 + 0.3437 = 0.7663; Brawl 0.3279 + 0.2741 = 0.6020; limited
-#: 0.3931 + 0.3382 = 0.7313 (``impact/table-any-side/hand/hand_b.txt``).
+#: doesn't, they lose 5 life and you sacrifice this enchantment." Another
+#: player's share reads the "may" at the condition value 0.70: Commander 0.8340
+#: x (1 - 0.4113) x 0.70 = 0.3437, Brawl 0.2741, limited 0.3382
+#: (``impact/table-any-side/hand/hand_b.txt``). Your share reads your own upkeep's
+#: "may" as your own option (record fixes, part two, fix 6: DEATH L17b, which
+#: read it as another player's decision, 0.4226, is gone; the owner's ruling
+#: G58, a creature every time), at every upkeep of yours the card is out,
+#: capped by your creatures: 2.3849, Brawl 1.5295, limited 1.4984. Commander
+#: 2.3849 + 0.3437 = 2.7287; Brawl 1.8037; limited 1.8364.
 @pytest.mark.parametrize(
     ("name", "before", "hand"),
     [
         ("Woebringer Demon", (1.4597, 1.5997, 1.7197), (1.9726, 1.9998, 2.2259)),
-        ("Pillar Tombs of Aku", (0.3929, 0.3279, 0.4226), (0.7313, 0.6020, 0.7663)),
+        ("Pillar Tombs of Aku", (0.3929, 0.3279, 0.4226), (1.8364, 1.8037, 2.7287)),
     ],
 )
 def test_any_side_adds_the_active_players_share_on_each_turn(name, before, hand):
