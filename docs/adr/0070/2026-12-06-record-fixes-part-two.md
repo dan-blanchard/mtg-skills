@@ -107,9 +107,8 @@ Worldknit (legal nowhere) moves a mana link fact. A static toughness reduction u
 condition keeps no condition behind the new row DEATH L28c, blocked: the record cannot say
 what a condition it does not place asks, so it cannot tell a state of the game from DEATH
 L32b's shape (what the creature is or does) or L32c's (whose turn). Tahngarth's Rage
-("Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it gets -2/-1."), a
-question for the owner: is its "Otherwise" -2/-1, which applies on every turn the creature
-does not attack, a condition (theirs 0.361 on Commander) or none (0.516, kept)? Homarid's
+("Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it gets -2/-1.") was
+put to the owner and is ruled (G68, fix round 1 below): no condition, 0.516 kept. Homarid's
 "-1/-1 as long as there is exactly one tide counter on this creature" (G60 would read it a
 condition, a link fact and no number) is held with it: neither moves. Verdict (`verdict-5b3e73af.txt`): the
 three numbers above, link facts on those four cards, lanes 0, scan clean.
@@ -140,7 +139,8 @@ the controller's own. It now names the controller of the object the ability targ
 `legacy.may_by_its_controller`): `target_controller` where that object may be yours, aligned,
 so the share's reading applies (B1-3); none where the ability targets nothing (Gorbag of Minas
 Morgul's "you may sacrifice it" of the creature its trigger watches, which the first build of
-the fix read as another player's and the simplify commit corrected). DEATH L17b is deleted.
+the fix read as another player's and the simplify commit corrected). DEATH L17b is deleted
+(fix round 1 puts it back, narrowed and blocked, for Pillar Tombs of Aku's shape alone).
 DEATH L17 is narrowed to an object the parse names as the controller's own: Disorienting
 Choice's "choose up to one target artifact or enchantment that player controls. (...) its
 controller may exile it", whose filter phase writes as `controller: You` (a link fact; it
@@ -153,7 +153,7 @@ side). Movers, your side only (the opponents' side and the removal rows do not m
 |---|---|---|
 | Livio, Oathsworn Sentinel | 0.508 / 0.726 (limited 0.442 / 0.632, Brawl 0.580 / 0.829) | the reading before over 0.70 |
 | Star Athlete | 1.339 / 1.666 (1.200 / 1.457, 1.337 / 1.765) | the blitz sacrifice 0.9013 (unchanged) + the target sacrifice at its attack trigger's uses 0.7645 (the number's own pieces, `probe/f6-pieces.txt`) |
-| Pillar Tombs of Aku | 0.423 / 2.385 (0.393 / 1.498, 0.328 / 1.530); "any" 0.766 / 2.729 | your own upkeep's "may", a creature every time (G58), at each of your upkeeps it is out, 2.5735 uses capped by your creatures (the number's own pieces); "any" adds another player's share, 0.3437 (G59) |
+| Pillar Tombs of Aku | 0.423 / 2.385 (0.393 / 1.498, 0.328 / 1.530); "any" 0.766 / 2.729 | your own upkeep's "may", a creature every time (G58), at each of your upkeeps it is out, 2.5735 uses capped by your creatures (the number's own pieces); "any" adds another player's share, 0.3437 (G59). Put back at main's reading by fix round 1 (DEATH L17b, narrowed, blocked) |
 
 Verdict (`verdict-30ae6867.txt`): numbers on exactly those three cards, your side. The
 `test_links_terms_deciders` pins that held the reading before are updated in the commit.
@@ -173,7 +173,7 @@ cards on Commander (limited 0.131 / 0.187, Brawl 0.140 / 0.200: the reading befo
 0.70); link facts of Hex, Kellan's Companion and Inalla, Archmage Ritualist
 (`verdict-f8542a70.txt`).
 
-### Fix 8, stopped: phase's `up_to` where the text has none (MANA L10)
+### Fix 8, stopped: phase's `up_to` where the text has none (MANA L10; deleted in fix round 1)
 
 The record takes an "up to" option from phase's effect-level `up_to`. For the 19 cards of MANA
 L10, by their texts: a "you may" on 8 (Bounty of Skemfar, also "up to one"; Eivor,
@@ -206,6 +206,13 @@ definition).
 
 ### The proof
 
+The per-fix dumps, verdicts, CI run and standing checks named in this section are of the
+commits before the branch was rebased onto main 5f0c0d94; the rebased head 772b05ce was dumped
+in full by the coordinator (`impact/review-record-fixes-2/772b05ce/`, its verdict against main's
+baseline `kit/baselines/c56a9933…` in `verdict-coordinator.txt`: numbers on the seven cards,
+link facts on nine, lanes 0, scan 46 rows, none not ok). Fix round 1's proofs are its own
+(below).
+
 Per commit, against the commit before (`verdict-<sha>.txt`, `noneeds` dumps; `facts-<sha>.txt`
 and `pool-<sha>.txt` list every difference): fix 1 (3f590932, against main's baseline) and fix
 3 (c60e02b8) and fix 5 (972f0f7c) moved nothing; fix 2 (ef8b48bc) link facts on its two cards;
@@ -233,16 +240,102 @@ CI's checks on befa972c (`tools/ci.sh`, `ci-befa972c.txt`: ruff, format, `ty` cl
 14,295 passed, every skill's suite passed) and the standing checks
 (`standing-checks-befa972c.txt`: a/b PASS 40, c PASS) pass.
 
+### Fix round 1
+
+The review (`drafts/review-record-fixes-2.md`, its files in
+`impact/review-record-fixes-2/mine/`) found every fix right by the cards, the rulings and its
+hand values but one number, Pillar Tombs of Aku's your side, and framed DEATH L28c's question
+with two numbers where the rulings give three. The owner ruled on that number and on the
+slice's two open questions (the rulings digest, 2026-12-06):
+
+- G67: "A card that leaves when another player declines stops there": Pillar Tombs of Aku's
+  own sacrifices on your upkeeps are your option, but each opponent's choice reads the one
+  condition value and their decline ends the card, about 0.27 on Commander (the review's hand
+  values 0.268, Brawl 0.614, limited 0.653), not 2.385 and not main's 0.423; "Until the card's
+  own exit on another player's decline is BUILT, the card stays at main's reading behind a
+  blocked row."
+- G68: Tahngarth's Rage's "Otherwise, it gets -2/-1" reads no condition: "not attacking is the
+  creature's normal state and the controller chooses when to cast the Aura." 0.516 of the
+  opponents' creatures on Commander stays, not the condition value (0.361) nor the rest of it
+  (0.155).
+- G69: MANA L10 is deleted now: 17 of its 19 cards read right; Cavalier of Thorns and Hit It!
+  read `optional` wrongly until a parser-correction row tells the two forms apart, "a
+  known-wrong fact on two cards, no number moving, on the backlog".
+
+The review's findings and what this round did with each: (1) Pillar Tombs of Aku's your side
+(2.385 as built, into the top 25 of 116 Commander need pages): back at main's reading, fix 1
+below; (2) DEATH L28c's question carried two numbers where the rulings give three (0.516,
+0.361, 0.155): ruled (G68), the row's text now says so; (3) Livio, Oathsworn Sentinel's "any"
+side (0.508) below its your side (0.726): on the backlog, not this slice's; (4) stale text the
+rebase left: the counts, the pre-rebase proofs and the third number are corrected here (the
+ADR index line and CLAUDE.md's links paragraph wait for the merge); (5) the test pins use the
+number's own pieces: Pillar Tombs of Aku's pin is now main's value on the three boards, Star
+Athlete's the review reproduced by its own loop, and Honored Hierarch stays pinned on
+Commander only.
+
+Proofs: `~/mtg/tuner-work/cause-graph/impact/record-fixes-2-fix1/` (one folder a dump, named
+by its commit; the verdicts; `probe/` the shape scan and Pillar Tombs of Aku's cells against
+main's).
+
+**Fix 1: a decline that ends the card on every player's step keeps main's reading (DEATH L17b,
+narrowed, blocked).** The predicate is the shape, no card name: a sacrifice a player may
+decline at a penalty (`reads.punisher_choice`), on a trigger at a step of every player's turn
+(`reads.every_players_step`; CR 102.1: "The active player is the player whose turn it is."),
+whose decline removes the card itself (`reads.declining_removes_its_card`: the step the
+decline sets off, `reads._punisher_decline`, is among the instructions that happen only as
+the ability removes its own card, the shared `reads.with_its_removal`). The row sets
+`decided` on every share, as main's wider L17b did; its `blocked_by`: the removal number does
+not read the card's own exit on another player's decline (G67). On the whole bulk 16 cards
+hold a punisher sacrifice and one holds the shape (`probe/shape.txt`): Pillar Tombs of Aku.
+Its numbers, your side (limited / Brawl / Commander): main 0.3929 / 0.3279 / 0.4226; as built
+1.4984 / 1.5295 / 2.3849; after 0.3929 / 0.3279 / 0.4226; every cell of its pool row equals
+main's (`probe/pillar-vs-main.txt`). Its theirs side (0.3380 / 0.2741 / 0.3438) and row answers
+never moved. Verdict against the rebased head 772b05ce (`verdict-f34c0e06-vs-772b05ce.txt`):
+numbers on Pillar Tombs of Aku alone (yours), link facts none (the no-share dump), lanes 0, scan
+47 rows, none not ok (L17b recounts 1, on the controller's share's build alone). Livio,
+Oathsworn Sentinel and Star Athlete keep fix 6's reading (Star Athlete's decline deals damage
+and leaves the card in play; Yawgmoth Demon's trigger is at your own upkeep).
+
+**Fix 2: MANA L10 is deleted (G69).** With it the 19 cards' mana links read the record's
+`optional` (True): right on the 17 whose text says "may", "up to" or "any number" (fix 8's
+list above), known wrong on Cavalier of Thorns and Hit It!, pinned so in
+`test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held` and on the backlog. MANA
+L45 had undone L10 on Rampant Frogantua and The Gitrog, Ravenous Ride; it is now deleted alone
+and turns 14 Commander-legal cards, not 16 (the scan of the deleting commit 6c7d8787 found the
+stated count stale, `verdict-6c7d8787-vs-f34c0e06.txt`; fbdc0b92 restates it). Verdict:
+numbers none, link facts on exactly the 19 cards (mana, `optional`), lanes 0.
+
+**DEATH L28c** keeps its reading, now ruled (G68); what blocks deleting the row is the record
+carrying a condition there (`terms._unplaced_held`), which with the row deleted would read the
+-2/-1 at the condition value.
+
+**The proof on the last code commit.** The full dump of fbdc0b92 against main's baseline
+(`verdict-fbdc0b92-vs-main.txt`): numbers moved on six cards (card draw: Kosei, Penitent
+Warlord, Learned Learner, Sidar Jabari of Zhalfir; mana: Honored Hierarch; your side: Livio,
+Oathsworn Sentinel and Star Athlete only); link facts on 28 cards (the nine above and MANA
+L10's 19); lanes 0; the table scan 46 rows, none not ok; the Historic Brawl need pages
+unchanged; the Commander pages change on 240 needs, none in its top 10 or top 25
+(`topn-fbdc0b92-commander.txt`, `topn-fbdc0b92-brawl.txt`: 0 of 505 and 0 of 344 needs differ
+in either). VERDICT: "TUNER-READ VALUES MOVED (scoring run needed): yours on 2 cards; need
+pages (Commander board): 240 in order, 240 in values, 0 needs on one side only". Against fix
+1's dump (`verdict-fbdc0b92-vs-f34c0e06.txt`): numbers none, link facts on the 19 cards, lanes
+0, scan clean.
+CI's checks on fbdc0b92 (`tools/ci.sh`, `ci-fbdc0b92.txt`: ruff, format, `uvx ty check src/`
+clean; mtg-utils 14,351 passed, 952 skipped; every skill's suite passed) and the standing
+checks (`standing-checks-fbdc0b92.txt`, with `standing-tree-fbdc0b92.json`, moved into the
+round's folder: a/b PASS 40, c PASS) pass. The text commit after it (DEATH L28c's reason and
+`blocked_by`, a test comment, this file, the backlog) changes no fact.
+
 ### The tables, and what the slice leaves
 
-The tables as the code has them: DRAW 15 rows (eight blocked), MANA 11 (nine blocked), DEATH
-18 (fourteen blocked), USES 2 (one blocked).
+The tables as the code has them after fix round 1: DRAW 14 rows (eight blocked), MANA 9 (seven
+blocked), DEATH 21 (seventeen blocked), USES 2 (one blocked).
 
-Left, each a question for the owner with both numbers or a gap outside the record's build:
-DEATH L28c (Tahngarth's Rage, 0.516 kept or 0.361 as a condition, theirs on Commander); DEATH
-L17 (Disorienting Choice's target, a `misparsed_shapes` row); MANA L10 (a `misparsed_shapes`
-row, or delete it now: no number moves); the "any" side of a decider who may be the
+Left (the backlog, "What record fixes, part two left"): DEATH L28c, ruled, blocked on the
+record carrying a condition there; DEATH L17 (Disorienting Choice's target, a
+`misparsed_shapes` row); DEATH L17b (Pillar Tombs of Aku, until the removal number reads the
+card's own exit on another player's decline, G67); the two known-wrong `optional` facts MANA
+L10's deletion leaves (a `misparsed_shapes` row); the "any" side of a decider who may be the
 controller reads another player's share where the link is not each player's (Livio's "any"
-0.508 below its your side 0.726), as built in the table step's B1-3; the hand values of Star
-Athlete's and Pillar Tombs of Aku's your side rest on the removal number's own uses and cap
-(`probe/f6-pieces.txt`), not a hand count of the board's turns.
+0.508 below its your side 0.726), as built in the table step's B1-3; Star Athlete's your side
+rests on the removal number's own uses and cap (`probe/f6-pieces.txt`).

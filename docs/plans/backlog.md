@@ -1214,21 +1214,40 @@ phase-rs issue.
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
 - **What record fixes, part two left** (2026-12-06, ADR-0070's amendment "record fixes, part
-  two: eight one-card gaps in the record"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/`).
-  (a) DEATH L28c, blocked: a static reduction under its own condition the record cannot place
-  (Tahngarth's Rage's "Otherwise, it gets -2/-1": a question for the owner, 0.516 kept or
-  0.361 as a condition, theirs on Commander; Homarid). (b) DEATH L17, blocked: Disorienting
-  Choice's "target artifact or enchantment that player controls", which phase writes as
-  `controller: You` (a `misparsed_shapes` row; a link fact). (c) MANA L10, fix 8 stopped:
-  phase types "Put a land card from among them" (Cavalier of Thorns, Hit It!) and "You may
-  put" alike, so the record cannot take an option only from the text without a
-  `misparsed_shapes` row; deleting the row moves no number on its 19 cards (17 have a real
-  "may", "up to" or "any number"): a question for the owner. (d) The "any" side of a
-  decider who may be the controller and is not each player's reads another player's share
-  (Livio, Oathsworn Sentinel's any 0.508 below its your side 0.726). (e) Star Athlete's and
-  Pillar Tombs of Aku's your-side values rest on the number's own uses and cap, not a hand
-  count of the board's turns. (f) A scoring run: Pillar Tombs of Aku enters the top 25 of 116
-  Commander need pages.
+  two: eight one-card gaps in the record", with its fix round 1; proofs
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/` and `record-fixes-2-fix1/`).
+  (a) DEATH L28c, blocked: a static reduction under its own condition the record cannot
+  place. Tahngarth's Rage's reading is ruled (G68: "Otherwise, it gets -2/-1" reads no
+  condition, 0.516 theirs on Commander, not 0.361 nor 0.155); what blocks deleting the row is
+  the record carrying a condition there (Homarid's tide counter, a condition by G60, moves a
+  link fact only). (b) DEATH L17, blocked: Disorienting Choice's "target artifact or
+  enchantment that player controls", which phase writes as `controller: You` (a
+  `misparsed_shapes` row; a link fact). (c) MANA L10 is deleted (G69), leaving two KNOWN-WRONG
+  `optional` facts: Cavalier of Thorns ("Put a land card from among them onto the battlefield
+  and the rest into your graveyard.") and Hit It! ("Put a land card from among them onto the
+  battlefield tapped and the rest into your graveyard."; its ruling: "If there is at least one
+  land card among the top five cards of your library, you must put one onto the
+  battlefield.") have no "may", but phase types the put as it types "You may put a land card
+  from among them" (a `Dig` with `up_to`), so their mana link reads `optional` True. No number
+  moves (`mana_impact.chooses` floors a use at what declining it leaves, nothing for a land put
+  onto the battlefield). The fix: a `misparsed_shapes` row that tells the two forms apart;
+  `test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held` fails then. (d) The "any"
+  side of a decider who may be the controller and is not each player's reads another player's
+  share whole (`impact._read_by_share` reads a one-take link whose target's controller decides
+  as another player's share): Livio, Oathsworn Sentinel's "any" 0.508 sits below its your side
+  0.726 on Commander, a page watching any creature reading less than one watching only yours
+  (the review's finding 3). (e) Star Athlete's your-side value rests on the number's own uses
+  and cap, not a hand count of the board's turns (the review reproduced it with its own loop).
+  (f) THE BUILD G67 ASKS FOR: the card's own exit on another player's decline. Pillar Tombs of
+  Aku ("At the beginning of each player's upkeep, that player may sacrifice a creature of their
+  choice. If that player doesn't, they lose 5 life and you sacrifice this enchantment."): the
+  owner ruled its stay ends when an opponent declines (each opponent's choice at the one
+  condition value; the card survives a round of three opponents 0.70^3 = 0.343 of the time),
+  your side about 0.268 on Commander, 0.614 Brawl, 0.653 limited (the review's hand values,
+  `impact/review-record-fixes-2/mine/pillar_hand.*`), not 2.385 (every upkeep of its stay) and
+  not main's 0.423. Until the removal number reads that exit it stays at main's reading behind
+  DEATH L17b (a punisher sacrifice on a trigger at a step of every player's turn whose decline
+  removes the card itself, `reads.declining_removes_its_card`).
 - **What record fixes, part one left** (2026-12-05, ADR-0070's amendment "record fixes, part
   one: a delayed trigger's wait, a gift's delivery, hideaway's key"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-1/`). (a) DRAW L64 and DEATH L64, blocked:

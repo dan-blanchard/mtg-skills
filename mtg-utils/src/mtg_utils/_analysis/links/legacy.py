@@ -2433,19 +2433,22 @@ DEATH: tuple[Departure, ...] = (
         " only by its text, terms._unplaced_held: 'Enchanted creature gets"
         " +3/+0 as long as it's attacking. Otherwise, it gets -2/-1.' —"
         " Tahngarth's Rage) reads no condition, as before the record carried"
-        " such a condition (record fixes, part two, fix 4)",
+        " such a condition (record fixes, part two, fix 4). On Tahngarth's"
+        " Rage the reading is RULED (the owner's ruling G68): its -2/-1"
+        " 'Otherwise' reads no condition, since not attacking is the"
+        " creature's normal state and the controller chooses when to cast the"
+        " Aura (0.516 of the opponents' creatures on Commander, not the"
+        " condition value's 0.361 nor the rest of it, 0.155)",
         2,
         _static_unread,
         reads=_unread(_unread_carried),
-        blocked_by="the record cannot say what a condition it does not place"
-        " asks, so it cannot tell a state of the game (a condition, the"
-        " ruling 'one value for every condition') from a condition on what"
-        " the creature the static applies to is or does (DEATH L32b's shape)"
-        " or on whose turn it is (L32c's): with L28c deleted, Tahngarth's"
-        " Rage's -2/-1 'Otherwise', which applies whenever the creature is"
-        " not attacking, would read the condition value (theirs 0.516 to"
-        " 0.361 on Commander) where by its text it holds on every turn the"
-        " creature does not attack, a question for the owner; Homarid's '-1/-1"
+        blocked_by="the record carries a condition there (terms._unplaced_held:"
+        " it cannot say what a condition it does not place asks, so it cannot"
+        " tell a state of the game from a condition on what the creature the"
+        " static applies to is or does, DEATH L32b's shape, or on whose turn"
+        " it is, L32c's): with L28c deleted, Tahngarth's Rage's -2/-1"
+        " 'Otherwise' would read the condition value (theirs 0.516 to 0.361 on"
+        " Commander) where the owner's ruling G68 reads none; Homarid's '-1/-1"
         " as long as there is exactly one tide counter on this creature' (its"
         " own counters, a condition by the owner's ruling G60) moves a link"
         " fact and no number",

@@ -909,7 +909,7 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it
         # gets -2/-1.": the static's own condition, which the record cannot place
         # and carries since record fixes part two's fix 4, read as no condition
-        # (blocked)
+        # (ruled so by the owner, G68; blocked: the record carries a condition)
         ("L28c", "Tahngarth's Rage", "AddToughness", "conditional", False, True),
         # "For each opponent, choose up to one target artifact or enchantment that
         # player controls. For each permanent chosen this way, its controller
