@@ -829,7 +829,8 @@ phase-rs issue.
   owner's hand"; Tradewind Rider Avatar, legal nowhere, the same) is phase's `Bounce` under
   `player_scope: All`, a move, and `deaths._death_link` sets `each_player` for a sacrifice
   only, while `impact._edict` / `_each_side` read only a sacrifice: one take today on each
-  side, where each opponent returns one (Commander "theirs" 0.331, one opponent's). Fade Away
+  side, where each opponent returns one (Commander "theirs" 0.331, one creature of any one
+  opponent). Fade Away
   ("For each creature, its controller sacrifices a permanent of their choice unless they pay
   {1}.", by its ruling "each player counts up the number of creatures they control, then they
   make the required number of payments and/or sacrifices") is a `Sacrifice` by
@@ -837,12 +838,22 @@ phase-rs issue.
   no shared read turns that repeat into each player's own count. Commander, "any" / yours +
   theirs: Fade Away 0.151 / 0.776, Words of Wind 0.334 / 1.557. Slow Motion ("that player sacrifices that creature unless they pay
   {2}") takes the one creature it is on: another player's share is a right interim (0.608; 0.629
-  if you pick the creature it goes on, which no ruling reads).
+  if you pick the creature it goes on, which no ruling reads). Also left by the slice (its
+  ADR file's "fits none"): a trigger granted to every creature on its holder's controller's
+  upkeep (Magus of the Tabernacle 0.883 / 1.705, Pendrell Mists, Vile Consumption: no link
+  fact says each holder's controller), "You and that player each sacrifice" (Infernal
+  Offering), "any number of target players each" (Priest of Forgotten Gods); and a target you
+  pick among the active opponent's creatures on each opponent's upkeep (Persistent
+  Constrictor's "-1/-1 counter on up to one target creature they control": "any" 2.888 above
+  the "theirs" 2.526 the text gives; Tooth Collector), read on "any" as either side's.
   (f2) Plague Fiend's own side: CLOSED by the slice "the any side: each share on its own",
   item 5 (`boosts._dealt_combat_damage_by_yours`: the creature the card or a creature of yours
-  deals combat damage to is another player's; 14 cards' "yours" to 0). Left: an Equipment's
+  deals combat damage to is another player's; 13 cards' "yours" to 0). Left: an Equipment's
   or Aura's creature dealing combat damage to a creature ("equipped creature", `AttachedTo`:
-  no card of the shape has a leave link on the bulk today) keeps either side.
+  no card of the shape names the damaged creature in a leave link today) keeps either side;
+  a creature of yours blocking or blocked (`boosts._event_object`'s `_COMBATANT_MODES`) is read
+  as the opponents' only where the card itself is the combatant, a read the combat-damage one
+  does not share (one combatant read for both is its own slice, with movers).
   (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL" (fix 1b's census,
   `census/scoped_census.txt`): Blot Out, End of the Hunt, Strategic Betrayal, Debt to the
   Kami, Doomfall and Early Winter name the scoped player through a heading target opponent
