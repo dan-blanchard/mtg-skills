@@ -259,8 +259,11 @@ cards:
   to its Thrull sacrifice (yours 0.4874 to 0.3745).
 - mana, down by 0.70: Boxing Ring 0.8773 to 0.6141 (0.8773 x 0.70), Sanar 0.6417 to 0.4492,
   Undercity Scrounger 0.6258 to 0.4381 (Commander).
-- card draw, UP by 1 / 0.70 (no restriction of theirs is a timing on the bulk; these five
-  are outside the three rows, each a priced attack restriction card draw read twice): Horizon
+- card draw, UP by 1 / 0.70 (no card-draw link on the bulk sits under a timing restriction;
+  these five are outside the three rows, each a priced attack restriction card draw read
+  twice; `test_links_summoning_sickness.py` had pinned Tuskeri Firewalker's boast with the
+  condition value, as the review of slice 2c's finding 2 left it, and now pins the price
+  alone): Horizon
   Seeker 0.1614 to 0.2305, Draugr Recruiter 0.1241 to 0.1772, Tuskeri Firewalker 0.0989 to
   0.1413, Varragoth, Bloodsky Sire 0.0403 to 0.0576 (boast), Glint-Horn Buccaneer 0.0491 to
   0.0702 ("{1}{R}, Discard a card: Draw a card. Activate only if this creature is
@@ -300,3 +303,8 @@ at 25); none by P1 or P2; no Brawl page. The pages changing most are "creatures 
 and "creatures that dies" (11,129 cards on Commander): every mover falls, as its slice says
 (Zurzoth, Chaos Rider 658 to 756; Gas Guzzler 2,084 to 4,452; Searing Rays and Mjölnir off
 the page; Olórin's Searing Light 7,036 to 9,459), none rises.
+
+CI's checks (`~/mtg/tuner-work/cause-graph/tools/ci.sh`, empty HOME and cache) and the
+standing checks pass on the part's last commit (`table-c3/ci-final.txt`,
+`table-c3/standing-checks-final.txt`). The tables, counted from the code: DRAW 23 rows
+(twelve blocked), MANA 17 (eleven blocked), DEATH 27 (twenty blocked), USES 2 (one blocked).
