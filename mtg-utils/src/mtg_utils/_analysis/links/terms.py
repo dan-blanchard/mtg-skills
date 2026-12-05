@@ -3643,41 +3643,44 @@ def open_conditions(s: Site) -> tuple[Condition, ...]:
     )
 
 
-def _repeats(s: Site) -> bool:
-    """Whether the record's ability is a trigger that goes off again
-    (``reads.unit_repeats``)."""
+def _priced_wait(a: After) -> bool:
+    """An "if you do" / "when you do" on a plain creature of the controller's
+    given up as the ability resolves, at the controller's own option ("you
+    may sacrifice a creature. If you do" — Thomil, the Destroyer's [0]; "you
+    may sacrifice another creature. When you do" — Cavalier of Night's enters
+    trigger): a cost priced by the creatures you have (the owner's rulings on
+    an optional creature cost and on costs, "whether the ability is one-shot
+    or repeating"; CR 118.12: "The action [do something] is a cost, paid when
+    the spell or ability resolves"), no condition and no option."""
     return (
-        s.unit is not None
-        and s.unit.origin == "trigger"
-        and r.unit_repeats(s.unit, s.tree, attacks_again=True)
+        a.relation in ("did", "when_did")
+        and a.what == ("plain_creature",)
+        and a.waits_on in ("action", "payment")
+        and a.decider == "you"
     )
 
 
 def _priced_after(s: Site) -> bool:
-    """An "if you do" / "when you do" on a plain creature of yours given up as
-    a repeating trigger resolves: a cost priced by supply (the owner's ruling
-    of 2026-12-02, CR 118.12), no condition and no option."""
+    """The instruction waits on a plain creature priced as a cost
+    (:func:`_priced_wait`)."""
     a = s.record.after
-    return (
-        a is not None
-        and a.relation in ("did", "when_did")
-        and a.what == ("plain_creature",)
-        and _repeats(s)
-    )
+    return a is not None and _priced_wait(a)
 
 
 def _given_itself(s: Site) -> bool:
-    """The instruction is itself a plain creature of yours given up as a
-    repeating trigger resolves, which an "if you do" / "when you do" asks
-    about."""
+    """The instruction is itself a plain creature of yours given up as the
+    ability resolves, which an "if you do" / "when you do" priced as a cost
+    (:func:`_priced_wait`) asks about."""
     p = s.terms.payments.get(s.key)
     return (
         p is not None
         and p.when == "resolution"
         and p.what == "plain_creature"
         and s.key in s.record.gives_up
-        and s.key in s.terms.asked_keys
-        and _repeats(s)
+        and any(
+            rec.after is not None and rec.after.on == s.key and _priced_wait(rec.after)
+            for rec in s.terms.values()
+        )
     )
 
 
@@ -3698,8 +3701,9 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     """Whether the "if you do" / "if you don't" / "when you do", or the
     "otherwise" of one, that the instruction waits on gates it: any but a
     free decline of the controller's own option (an "if you don't",
-    ``reads.free_decline``), a creature priced on a repeating trigger and a
-    "when you do" after a mandatory instruction (:func:`reflexive_on_mandatory`).
+    ``reads.free_decline``), a creature priced as a cost
+    (:func:`_priced_after`) and a "when you do" after a mandatory instruction
+    (:func:`reflexive_on_mandatory`).
     Read on ``share`` (:func:`resolved`; ``None``: as written), as every
     view below."""
     s = _at(s, share)
@@ -3770,6 +3774,19 @@ def optional(s: Site, *, share: Share | None = None) -> bool:
     return any(map(your_option, s.record.decides)) and not creatures_given(s)
 
 
+def may_decline(s: Site, *, share: Share | None = None) -> bool:
+    """Whether the controller may decline it as it resolves: a "you may" of
+    theirs taken for it (:func:`optional`), or an option of theirs priced as
+    a cost that it waits on or is (:func:`creatures_given`: "you may sacrifice
+    another creature. If you do, add an amount of {R} …" — Fire Lord Ozai):
+    a cost is no option of :func:`optional`'s, yet declining it declines what
+    waits on it (CR 118.12: the "If [a player] [does]" clause "checks whether
+    the player chose to pay an optional cost"). The mana number's floor on a
+    use its controller chooses (``mana_impact.chooses``) reads it."""
+    s = _at(s, share)
+    return any(map(your_option, s.record.decides)) or creatures_given(s) > 0
+
+
 def your_option(d: Decider, *, share: Share | None = None) -> bool:
     """Whether a decider is a "you may" of the controller's taken for the
     instruction and not carried from an earlier one (:func:`optional`), read
@@ -3780,11 +3797,11 @@ def your_option(d: Decider, *, share: Share | None = None) -> bool:
 
 
 def creatures_given(s: Site) -> int:
-    """The plain creatures of the controller's given up for it as a
-    repeating trigger resolves (§4.3 ``sacrifices``, the resolving part: the
-    instruction itself, or the option an "if you do" on it waits on), by each
-    payment's count; an activation cost's are the use facts' own
-    (``deaths.unit_use_facts``)."""
+    """The plain creatures of the controller's given up for it as the ability
+    resolves, priced as a cost (§4.3 ``sacrifices``, the resolving part: the
+    instruction itself, or the option an "if you do" / "when you do" on it
+    waits on, :func:`_priced_wait`), by each payment's count; an activation
+    cost's are the use facts' own (``deaths.unit_use_facts``)."""
     n = 0
     if _given_itself(s):
         p = s.terms.payments[s.key]

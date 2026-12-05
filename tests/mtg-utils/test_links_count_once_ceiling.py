@@ -170,21 +170,27 @@ def test_a_gated_dig_at_the_use_rate(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_loyalty_sacrifice_for_mana_reads_the_smaller(board):
+def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     """Thomil, the Destroyer ({3}{B}{B}, loyalty 4): "[0]: You may sacrifice
-    a creature. If you do, add {B}{B}{B}." Once: 0.70 x 3 x 0.6687 = 1.4043.
-    At its rate, a loyalty ability each turn out (CR 606.3) fed half the
-    creatures that arrive (the mana number's reading of a sacrifice for
-    mana): 0.70 x 3 x 0.56 x 0.5 x 1.7960 = 1.0560, the smaller on limited
-    and Brawl; on Commander, where more creatures arrive, the rate gives
-    3.0820 and once, 1.7508, stands."""
-    once = COND * 3 * cast_by(5, board, "planeswalker")
-    rep = COND * 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
+    a creature. If you do, add {B}{B}{B}." The creature is a cost priced by
+    the creatures you have, on a loyalty ability as on a trigger (costs part
+    one, item 2; the owner's rulings on costs, "whether the ability is
+    one-shot or repeating", and on an optional creature cost; CR 118.12): no
+    condition, no ceiling. A loyalty ability each turn out (CR 606.3) fed
+    half the creatures that arrive (the mana number's reading of a sacrifice
+    for mana): 3 x 0.56 x 0.5 x 1.7960 = 1.5086 on limited (it read the
+    smaller of 0.70 x that and once, 1.0560); on Commander 4.4029 (it read
+    once, 1.7508)."""
+    rep = 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
     card = test_card("Thomil, the Destroyer")
     (link,) = mana_links(card)
     assert link.sacrifices == 1
-    assert mana_made(card, board) == pytest.approx(min(once, rep), rel=WITHIN)
-    assert (rep < once) == (board is not COMMANDER)
+    assert not link.conditional
+    assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(
+        {"limited": 1.5086, "brawl": 1.9107, "commander": 4.4029}[board.name],
+        rel=WITHIN,
+    )
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -475,20 +481,13 @@ def test_a_creature_another_player_sacrifices_is_no_cost_of_yours(name):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_loyalty_ability_and_a_blight_are_not_this_ruling(board):
+def test_a_blight_is_not_this_ruling(board):
     """Not covered as worded, so read as before (and listed for the owner):
-    Thomil, the Destroyer's "[0]: You may sacrifice a creature. If you do,
-    add {B}{B}{B}" is a loyalty ability, not a trigger (counting once is a
-    ceiling reads it, above); Scuzzback Scrounger's "you may blight 1. If you
-    do, create a Treasure token" puts a -1/-1 counter on a creature, it gives
-    none up: 0.70 x 0.5921 = 0.4145 on limited, once, the turn after its cast
-    (its first main phase has passed) while the copy is still out (its rate
-    is above it)."""
-    thomil = test_card("Thomil, the Destroyer")
-    assert all(link.conditional for link in mana_links(thomil))
-    once = COND * 3 * cast_by(5, board, "planeswalker")
-    rep = COND * 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
-    assert mana_made(thomil, board) == pytest.approx(min(once, rep), rel=WITHIN)
+    Scuzzback Scrounger's "you may blight 1. If you do, create a Treasure
+    token" puts a -1/-1 counter on a creature, it gives none up: 0.70 x
+    0.5921 = 0.4145 on limited, once, the turn after its cast (its first
+    main phase has passed) while the copy is still out (its rate is above
+    it)."""
     scuzzback = test_card("Scuzzback Scrounger")
     assert all(link.conditional for link in mana_links(scuzzback))
     once = COND * sum(w for _t, w in once_after(2, board, "creature", 1))
@@ -527,16 +526,22 @@ def test_a_creature_or_artifact_given_up_stays_a_condition(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_one_shot_creature_cost_stays_a_condition(board):
+def test_a_one_shot_creature_cost_is_priced_too(board):
     """Cavalier of Night ({2}{B}{B}{B}): "When this creature enters, you may
     sacrifice another creature. When you do, destroy target creature an
-    opponent controls." An enters trigger is a one-shot: its kill stays a
-    condition, timed at the measured level: 0.70 x 0.915 x the timed take x
-    0.7298 = 0.4675."""
+    opponent controls." An enters trigger is a one-shot, and its creature is
+    a cost all the same (costs part one, item 2: "whether the ability is
+    one-shot or repeating"): no condition, the kill timed at the measured
+    level, 0.915 x the timed take (1.0) x 0.7298 = 0.6678 on limited (it read
+    0.70 x that, 0.4675); 0.7868 on Commander (0.5507)."""
     card = test_card("Cavalier of Night")
     takes = board.timed_takes((("theirs", board.players("theirs")),), 1.0, 1, out=True)
-    hand = COND * board.kill_level * takes * cast_by(5, board, "creature")
+    hand = board.kill_level * takes * cast_by(5, board, "creature")
     assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+    assert impact(card, board, "theirs")[0] == pytest.approx(
+        {"limited": 0.6678, "brawl": 0.7319, "commander": 0.7868}[board.name],
+        rel=WITHIN,
+    )
 
 
 def test_the_no_rate_words_match_what_the_blockers_say():

@@ -132,3 +132,62 @@ built there (`cond`: the one condition value, and on a repeating link the count-
 | you may X. When you do | mana | 79 (58) | 19 / 60 | card draw 4, no link 57, removal 17, tokens 1 | cond 79 | cond 20, cond opt 1, no term 1 | cost priced by its supply (COST) | Ancestral Katana; Anointer of Valor; Ant-Man, Colony Commander |
 | you may X. When you do | no payment recorded (gives nothing up, or not parsed) | 39 (36) | 25 / 14 | card draw 6, mana 1, no link 17, removal 13, tokens 2 | cond 39 | cond 14, cond opt 6, no term 2 | condition value (COST: the board cannot price it) | Doombot Harbinger; Elektra, Femme Fatale; Fight the _____ Fight |
 | you may X. When you do | the card itself | 3 (3) | 2 / 1 | card draw 1, no link 1, removal 1 | cond 3 | cond 2 | no condition: G54's reason (always payable) and ONE-VALUE | Eden, Seat of the Sanctum; Flaxen Intruder // Welcome Home; The Falcon, Airship Restored |
+
+### Item 2: an optional plain creature given up on any unit (deleted: MANA L29, L59)
+
+**What changed.** `terms._priced_wait` (read by `_priced_after` and `_given_itself`) prices a
+plain creature given up at the controller's own option (the wait an `action` or `payment` of
+the controller's) on ANY unit, where it read only a repeating trigger: no condition, no option
+(`terms.optional`), the creature on the link (`terms.creatures_given`, `sacrifices`), capped by
+your supply wherever the link repeats. `terms.may_decline` (new) is whether the controller may
+decline the instruction as it resolves: a "you may" of theirs, or such a priced option; the
+mana links read their `optional` from it, so `mana_impact.chooses` still reads Fire Lord
+Ozai's "you may sacrifice another creature. If you do, add an amount of {R} ..." as its
+controller's choice (the floor: a use the controller chooses is worth no less than declining
+it), as L59 made it; no ruling changes that, so its behaviour is kept. MANA L29 (the creature
+on a non-repeating unit's mana link, the condition kept) and L59 (the option read on a priced
+creature) turn nothing on any card and are deleted. MANA L45 and DRAW L45 now turn one and
+three cards fewer (19, 234 Commander-legal): an option priced as a cost is no option, whatever
+the row reads (Ruthless Technomancer; Disciple of Freyalise, Undercity Scavenger, Unscrupulous
+Contractor).
+
+**Movers** (`costs-1/movers-item2.txt`; the kit, main's baseline against this commit). Every
+one read the one condition value on a link the cost gates and reads none now: main's value over
+0.70, on every board (limited, Brawl, Commander):
+
+- removal theirs (8, all up): Ruthless Lawbringer 0.5362 / 0.5611 / 0.5773 to 0.7661 / 0.8015
+  / 0.8247; Killmonger, Scourge of Wakanda and Skyfisher Spider 0.5051 / 0.5401 / 0.5656 to
+  0.7215 / 0.7716 / 0.8080; Grist, the Hunger Tide 0.5160 / 0.5349 / 0.5567 to 0.7372 / 0.7642
+  / 0.7952; Cavalier of Night 0.4675 / 0.5123 / 0.5507 to 0.6678 / 0.7319 / 0.7868; Kardur's
+  Vicious Return 0.4015 / 0.4488 / 0.4909 to 0.5736 / 0.6412 / 0.7013; Heart-Piercer
+  Manticore 0.3967 / 0.4482 / 0.4779 to 0.5668 / 0.6403 / 0.6828; Bolg of the North 0.3672 /
+  0.4251 / 0.4654 to 0.5246 / 0.6073 / 0.6648.
+- removal yours (2 up): Grist 0.6564 / 0.5846 / 0.6291 to 0.8057 / 0.8352 / 0.8691 and
+  Kardur's Vicious Return 0.5612 / 0.4929 / 0.6037 to 0.6374 / 0.7041 / 0.6981: per ability the
+  best of its links, the sacrifice itself (unchanged) or the kill that can take your own
+  creature (main's over 0.70), which now leads where it did not. Ruthless Lawbringer's and
+  Skyfisher Spider's "yours" differ from main's by under 1e-15 (the order of a product), no
+  move.
+- card draw (7 up): Unscrupulous Contractor 1.1135 / 1.1651 / 1.1987 to 1.5907 / 1.6644 /
+  1.7124; Lord Skitter's Butcher 0.8351 / 0.8738 / 0.8990 to 1.1931 / 1.2483 / 1.2843;
+  Heart-Shaped Herb 0.4581 / 0.5205 / 0.5546 to 0.6544 / 0.7436 / 0.7923; Disciple of
+  Freyalise 0.3948 / 0.4893 / 0.5496 to 0.5640 / 0.6990 / 0.7851; The Huntsman's Redemption
+  0.4692 / 0.4979 / 0.5318 to 0.6703 / 0.7113 / 0.7598; Undercity Scavenger 0.2622 / 0.2804 /
+  0.2936 to 0.3746 / 0.4006 / 0.4195; Crypt Lurker 0.1311 / 0.1402 / 0.1468 to 0.1873 / 0.2003
+  / 0.2097 ("you may sacrifice a creature or discard a creature card. If you do": the record
+  waits on the sacrifice; the discard is another way to pay, a free choice read at its best).
+- mana (2 up): Thomil, the Destroyer 1.0560 / 1.3375 / 1.7508 to 1.5086 / 1.9107 / 4.4029 (a
+  loyalty ability each turn out, CR 606.3, fed half the creatures that arrive: 3 x 0.56 x 0.5 x
+  1.7960 on limited; it read the smaller of 0.70 x that and once); Ruthless Technomancer 0.5520
+  / 0.5903 / 0.6182 to 0.7885 / 0.8433 / 0.8831.
+- link facts only (no number): Shrapnel Slinger (it destroys an artifact), Braids's Frightful
+  Return and Way of the Deathbringer (the sacrificed creature's own leave link carries it; the
+  token count reads no term). No card crosses the removal or the wipe row; lanes: 0 changed.
+
+The plan's figure was 18 cards (8 removal theirs, 2 yours, 2 mana, 8 card draw): its eighth
+card draw mover, Garruk, the Veil-Cursed's "Sacrifice a creature. If you do", is a mandatory
+cost, item 3's.
+
+Tests: `test_links_costs_part_one.py` (every mover on the three boards; Thomil and Cavalier of
+Night worked in full in `test_links_count_once_ceiling.py`), the deleted rows' cards in
+`test_links_legacy.py::test_a_deleted_rows_card_reads_the_record`.

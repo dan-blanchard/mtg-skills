@@ -2158,8 +2158,9 @@ def test_the_sixth_reviews_reads_of_counts_and_conditions():
     Mountains ... damage equal to the number put into a graveyard this way"
     is the X paid in mana, on another's condition (Volcanic Eruption); a
     delayed sweep sized by a later event is no sweep on cast (Arcbond); an
-    own condition that gives up a creature takes the one condition value
-    (Heart-Piercer Manticore, since the owner's rulings of 2026-12-02); "dealt damage to
+    own option that gives up a plain creature is a cost priced by the
+    creatures you have, no condition (Heart-Piercer Manticore, since costs
+    part one, item 2; the one condition value before it); "dealt damage to
     you this turn" is a combat narrowing (Reciprocate: main's reading)."""
     from mtg_utils._analysis.links.impact import _chance, _timed_sweep, with_x
 
@@ -2181,7 +2182,8 @@ def test_the_sixth_reviews_reads_of_counts_and_conditions():
         if lk.route == "damage"
     )
     assert manticore.gives_up
-    assert _chance(manticore, COMMANDER) == pytest.approx(COMMANDER.conditional)
+    assert manticore.sacrifices == 1
+    assert _chance(manticore, COMMANDER) == pytest.approx(1.0)
     (recip,) = [
         lk for lk in counted_links(test_card("Reciprocate")) if lk.reach == "one"
     ]

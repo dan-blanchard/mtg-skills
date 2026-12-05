@@ -1272,7 +1272,10 @@ DRAW: tuple[Departure, ...] = (
         ("optional",),
         "a trigger's own 'you may' is read on every instruction of the trigger,"
         " where the record holds it once and an 'if you do' waits on it",
-        237,
+        # 237 before costs part one's item 2, whose cost priced on any unit is
+        # no option of terms.optional's (Disciple of Freyalise, Undercity
+        # Scavenger, Unscrupulous Contractor)
+        234,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
         # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger): each
@@ -1488,7 +1491,7 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "conditional": tm.conditional,
     "own_condition": tm.own_condition,
     "cast_elsewhere": tm.cast_elsewhere,
-    "optional": tm.optional,
+    "optional": tm.may_decline,
     "opponent_pays": tm.decided,
     "sacrifices": tm.creatures_given,
     "branch": branches,
@@ -1533,30 +1536,6 @@ def _trigger_may_offered(d: ManaRead) -> bool:
     """The trigger's own "may" (:func:`_trigger_may`), offered to no other
     player (``reads.offered_to_controller``)."""
     return _trigger_may(d) and d.unit is not None and offered_to_controller(d.unit.node)
-
-
-def _given_once(d: ManaRead) -> bool:
-    """An "if you do" / "when you do" on a plain creature of the
-    controller's given up as the unit's option resolves, on a link the unit
-    delivers, where the record prices none (:func:`terms.creatures_given`
-    prices one only on a repeating trigger)."""
-    a = d.site.record.after
-    return (
-        d.own
-        and a is not None
-        and a.relation in ("did", "when_did")
-        and a.what == ("plain_creature",)
-        and not tm.creatures_given(d.site)
-    )
-
-
-def _given_count(d: ManaRead) -> int:
-    """The creatures the option an "if you do" waits on gives up: its
-    payment's count, one where the record holds none (the count
-    :func:`terms.creatures_given` reads for a repeating trigger)."""
-    a = d.site.record.after
-    op = d.site.terms.payments.get(a.on) if a is not None and a.on else None
-    return (op.count or 1) if op is not None else 1
 
 
 def _chain_other(d: ManaRead) -> bool:
@@ -1701,7 +1680,9 @@ MANA: tuple[Departure, ...] = (
         ("optional",),
         "a trigger's own 'you may', offered to its controller, is read on every"
         " link the trigger delivers, where the record holds it once",
-        20,
+        # 20 before costs part one's item 2, whose cost priced on any unit is
+        # read by terms.may_decline whatever the row (Ruthless Technomancer)
+        19,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
         # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10
@@ -1816,34 +1797,6 @@ MANA: tuple[Departure, ...] = (
         " condition as the turns before the first use: Replicating Ring's"
         " 'Then if it has eight or more night counters on it' would be both a"
         " delay and a condition",
-    ),
-    Departure(
-        "L59",
-        ("optional",),
-        "the option a creature is given up for as a repeating trigger"
-        " resolves, which the record prices as a cost and no option"
-        " (terms.optional), is the link's option",
-        3,
-        lambda d: _trigger_own(d) and tm.creatures_given(d.site) > 0,
-        sets=True,
-        # kept by the table step's A2, which deleted the other option rows:
-        # mana_impact.chooses reads the link's optional (a use its controller
-        # may decline is worth no less than declining it), and
-        # test_a_may_before_the_mana_is_the_controllers_choice pins Fire Lord
-        # Ozai's "you may sacrifice another creature. If you do, add ..." as
-        # its controller's choice, where the record reads the creature as a
-        # cost and no option; no number moves either way today. Which
-        # reading owns it is the owner's to settle (with the plan's C10).
-    ),
-    Departure(
-        "L29",
-        ("sacrifices",),
-        "a creature given up as any unit's option resolves ('you may"
-        " sacrifice a creature. If you do') is a sacrifice, not only on a"
-        " repeating trigger",
-        2,
-        _given_once,
-        sets=_given_count,
     ),
 )
 

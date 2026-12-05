@@ -562,11 +562,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "Then if it has eight or more night counters on it, remove all of
         # them and create eight … tokens named Replicated Ring"
         ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
-        # "Whenever Fire Lord Ozai attacks, you may sacrifice another
-        # creature. If you do, add an amount of {R} …"
-        ("L59", "Fire Lord Ozai", "Mana", "optional", True, False),
-        # "[0]: You may sacrifice a creature. If you do, add {B}{B}{B}."
-        ("L29", "Thomil, the Destroyer", "Mana", "sacrifices", 1, 0),
     ],
 )
 def test_each_mana_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -1270,7 +1265,11 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         ),
         # "When this creature enters, choose one — … • You may sacrifice another
         # creature. If you do, scry 2, then draw a card.": the controller's own
-        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", {}, "own_condition", True),
+        # option, which since costs part one (item 2) is a cost priced by the
+        # creatures you have: no condition at all, the creature on the link
+        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", {}, "own_condition", False),
+        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", {}, "conditional", False),
+        ("DRAW", "L54", "Lord Skitter's Butcher", "Draw", {}, "sacrifices", 1),
         # "You may pay {2}{W}{W} rather than pay this spell's mana cost. If the
         # {2}{W}{W} cost was paid, an opponent chooses up to two nonland
         # permanents they control and returns them to their owner's hand.": the
@@ -1705,6 +1704,20 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # When you do, it fights up to one target creature you don't control."
         ("DEATH", "L4", "Back for More", "Fight", {}, "conditional", False),
         ("DEATH", "L4", "Back for More", "Fight", {}, "own_condition", False),
+        # Costs, part one, item 2: an optional plain creature given up on any
+        # unit is a cost priced by the creatures you have (the owner's rulings
+        # on costs and on an optional creature cost; CR 118.12). Thomil, the
+        # Destroyer's "[0]: You may sacrifice a creature. If you do, add
+        # {B}{B}{B}.": the creature on the link, no condition (L29 read the
+        # creature and kept the condition)
+        ("MANA", "L29", "Thomil, the Destroyer", "Mana", {}, "sacrifices", 1),
+        ("MANA", "L29", "Thomil, the Destroyer", "Mana", {}, "conditional", False),
+        # Fire Lord Ozai's "Whenever Fire Lord Ozai attacks, you may sacrifice
+        # another creature. If you do, add an amount of {R} equal to the
+        # sacrificed creature's power.": its controller may decline it
+        # (terms.may_decline: the cost is no option of terms.optional's, yet
+        # declining it declines the mana)
+        ("MANA", "L59", "Fire Lord Ozai", "Mana", {}, "optional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

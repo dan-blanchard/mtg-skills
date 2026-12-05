@@ -1235,7 +1235,8 @@ phase-rs issue.
   074c60d5, 96 on 0e718855, where Demolition Field's second search sits under L57); MANA L59
   went and came back (`mana_impact.chooses` reads Fire Lord Ozai's `optional`, which the worth
   amendment's test pins as the controller's choice; the record reads a creature cost, no option:
-  the owner's to settle with C10).
+  the owner's to settle with C10; settled by costs part one, item 2: L59 and L29 deleted, the
+  mana links' `optional` read off `terms.may_decline`, which keeps Ozai's floor).
   A3 deleted DRAW L34, MANA L7e and DEATH L26, L61, L62 (25 cards' conditions).
   A4 made `terms.decided` read no pile's splitter and deleted DEATH L37 (no fact moved).
   A5 split DRAW L25 (L25, L25c), DEATH L25 (L25, L25c), L43 (L43, L43c) and L4 (L4, L4x),

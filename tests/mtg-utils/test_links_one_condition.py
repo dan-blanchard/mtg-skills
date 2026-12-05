@@ -89,9 +89,11 @@ def test_a_kill_on_another_condition(board):
 def test_a_kill_that_gives_up_a_creature(board):
     """Cavalier of Night: "When this creature enters, you may sacrifice another
     creature. When you do, destroy target creature an opponent controls." A
-    creature of yours given up reads the one value too (no longer 0.768):
-    0.70 x 0.915 x 0.7298 = 0.4675 on limited."""
-    hand = COND * board.kill_level * cast_by(5, board, "creature")
+    plain creature of yours given up is a cost priced by the creatures you
+    have, on a one-shot as on a repeating trigger (costs part one, item 2):
+    no condition, 0.915 x 0.7298 = 0.6678 on limited (it read the one value,
+    0.70 x 0.915 x 0.7298 = 0.4675)."""
+    hand = board.kill_level * cast_by(5, board, "creature")
     assert _theirs("Cavalier of Night", board) == pytest.approx(hand, rel=WITHIN)
 
 

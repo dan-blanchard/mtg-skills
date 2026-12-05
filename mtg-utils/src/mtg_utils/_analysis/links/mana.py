@@ -727,9 +727,9 @@ class ManaLink:
     attacked: bool = False
     #: The creatures of yours its activation cost sacrifices each use
     #: (Ashnod's Altar: 1; ``deaths.creatures_sacrificed``, a use fact) and
-    #: those it gives up as it resolves (the record's,
-    #: ``terms.creatures_given``, with ``legacy.MANA``'s L29: Thomil, the
-    #: Destroyer's "You may sacrifice a creature. If you do, add {B}{B}{B}"),
+    #: those it gives up as it resolves, priced as a cost on any unit (the
+    #: record's, ``terms.creatures_given``: Thomil, the Destroyer's "You may
+    #: sacrifice a creature. If you do, add {B}{B}{B}"),
     #: and the other supplies its activation cost spends
     #: (``supplies.cost_spends``): the number counts no more uses than the game
     #: holds them.
@@ -855,13 +855,14 @@ class ManaLink:
     #: hold (CR 903.5b).
     needs_copy: bool = False
     #: Whether its controller may decline a use of the card's own trigger as
-    #: it resolves: the record's "you may" of theirs (``terms.optional``), as
-    #: ``legacy.MANA`` reads it (L10, L45, L55, L57 to L59): an optional
+    #: it resolves: the record's "you may" of theirs, or an option of theirs
+    #: priced as a cost (``terms.may_decline``), as ``legacy.MANA`` reads it
+    #: (L10, L45): an optional
     #: trigger (CR 603.5: "Some triggered abilities' effects are optional
     #: (they contain 'may' …) … The choice is made when the ability
     #: resolves"), or an optional instruction of theirs at or before its mana
     #: instruction ("you may sacrifice another creature. If you do, add …" —
-    #: Fire Lord Ozai), on a link the trigger delivers itself. An activated
+    #: Fire Lord Ozai). An activated
     #: ability is its controller's choice already (CR 117.1b: "A player may
     #: activate an activated ability any time they have priority"), read off
     #: its delivery.

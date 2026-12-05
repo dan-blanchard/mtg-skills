@@ -1,0 +1,130 @@
+"""Costs, part one (ADR-0070's amendment "costs, part one: what a card makes its
+controller give up on resolution"): each mover's number through the public entry
+on the real boards, inside a two-sided range narrower than its move, around a value
+worked by hand from the card's text and the boards' inputs.
+
+Item 2: a plain creature given up at the controller's own option is a cost priced by
+the creatures you have on ANY unit, not only a repeating trigger (the owner's rulings
+on costs, "whether the ability is one-shot or repeating", and on an optional creature
+cost; CR 118.12: "The action [do something] is a cost, paid when the spell or ability
+resolves."). Each one-shot mover below read the one condition value, 0.70, and reads
+none now: its value is main's over 0.70 (main's value, quoted from the proof kit's
+baseline, is the number's own intermediate; the 0.70 is ``Board.conditional``). The
+loyalty-ability movers (Grist's kill, a minus, counted once a game) read the same.
+Thomil, the Destroyer's repeating [0] and Cavalier of Night are worked in full in
+``test_links_count_once_ceiling.py``.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils.testkit import test_card
+
+BOARD_NAMES = ("limited", "brawl", "commander")
+#: Narrower than every move here (each is 1/0.70, +43%).
+WITHIN = 0.005
+
+
+def _value(name: str, value: str, board: str) -> float:
+    card = test_card(name)
+    b = BOARDS[board]
+    if value == "theirs":
+        return impact(card, b, "theirs")[0]
+    if value == "yours":
+        return impact(card, b, "yours")[0]
+    if value == "gained":
+        return cards_gained(card, b)
+    return mana_made(card, b)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Ruthless Lawbringer: "When this creature enters, you may sacrifice another
+        # creature. When you do, destroy target nonland permanent."
+        # main: 0.5362, 0.5611, 0.5773; over 0.70: 0.7661, 0.8015, 0.8247
+        ("Ruthless Lawbringer", "theirs", (0.7661, 0.8015, 0.8247)),
+        # Killmonger, Scourge of Wakanda: "When Killmonger enters, you may sacrifice
+        # another creature. When you do, destroy target nonland permanent an opponent
+        # controls." main: 0.5051, 0.5401, 0.5656
+        ("Killmonger, Scourge of Wakanda", "theirs", (0.7215, 0.7716, 0.8080)),
+        # Skyfisher Spider: "When this creature enters, you may sacrifice another
+        # creature. When you do, destroy target nonland permanent."
+        # main: 0.5051, 0.5401, 0.5656
+        ("Skyfisher Spider", "theirs", (0.7215, 0.7716, 0.8080)),
+        # Grist, the Hunger Tide: "[-2]: You may sacrifice a creature. When you do,
+        # destroy target creature or planeswalker." main: 0.5160, 0.5349, 0.5567
+        ("Grist, the Hunger Tide", "theirs", (0.7372, 0.7642, 0.7952)),
+        # Grist on your side: the destroy can take your own creature; per ability the
+        # best of its links (the sacrifice itself, unchanged: 0.6564 / 0.5846 /
+        # 0.6291 on main, and the destroy, main's 0.5640 / 0.5846 / 0.6084 over
+        # 0.70): 0.8057, 0.8352, 0.8691
+        ("Grist, the Hunger Tide", "yours", (0.8057, 0.8352, 0.8691)),
+        # Cavalier of Night: "When this creature enters, you may sacrifice another
+        # creature. When you do, destroy target creature an opponent controls."
+        # main: 0.4675, 0.5123, 0.5507
+        ("Cavalier of Night", "theirs", (0.6678, 0.7319, 0.7868)),
+        # Kardur's Vicious Return: "I — You may sacrifice a creature. When you do,
+        # this Saga deals 3 damage to any target." main: 0.4015, 0.4488, 0.4909
+        ("Kardur's Vicious Return", "theirs", (0.5736, 0.6412, 0.7013)),
+        # its 3 damage on your side, main's 0.4462 / 0.4929 / 0.4887 over 0.70, now
+        # above the sacrifice (0.5612 on limited, 0.6037 on Commander):
+        # 0.6374, 0.7041, 0.6981
+        ("Kardur's Vicious Return", "yours", (0.6374, 0.7041, 0.6981)),
+        # Heart-Piercer Manticore: "When this creature enters, you may sacrifice
+        # another creature. When you do, this creature deals damage equal to that
+        # creature's power to any target." main: 0.3967, 0.4482, 0.4779
+        ("Heart-Piercer Manticore", "theirs", (0.5668, 0.6403, 0.6828)),
+        # Bolg of the North: "When Bolg enters, you may sacrifice another creature.
+        # When you do, Bolg deals damage equal to that creature's power to another
+        # target creature." main: 0.3672, 0.4251, 0.4654
+        ("Bolg of the North", "theirs", (0.5246, 0.6073, 0.6648)),
+        # Unscrupulous Contractor: "When this creature enters, you may sacrifice a
+        # creature. When you do, target player draws two cards and loses 2 life."
+        # main: 1.1135, 1.1651, 1.1987
+        ("Unscrupulous Contractor", "gained", (1.5907, 1.6644, 1.7124)),
+        # Lord Skitter's Butcher: "When this creature enters, choose one — … • You
+        # may sacrifice another creature. If you do, scry 2, then draw a card."
+        # main: 0.8351, 0.8738, 0.8990
+        ("Lord Skitter's Butcher", "gained", (1.1931, 1.2483, 1.2843)),
+        # Heart-Shaped Herb: "{2}, {T}, Sacrifice this artifact: You may sacrifice a
+        # creature. If you do, return that card to the battlefield under its owner's
+        # control with three +1/+1 counters on it and you become the monarch."
+        # main: 0.4581, 0.5205, 0.5546
+        ("Heart-Shaped Herb", "gained", (0.6544, 0.7436, 0.7923)),
+        # Disciple of Freyalise: "When this creature enters, you may sacrifice
+        # another creature. If you do, you gain X life and draw X cards, where X is
+        # that creature's power." main: 0.3948, 0.4893, 0.5496
+        (
+            "Disciple of Freyalise // Garden of Freyalise",
+            "gained",
+            (0.5640, 0.6990, 0.7851),
+        ),
+        # The Huntsman's Redemption: "II — You may sacrifice a creature. If you do,
+        # search your library for a creature or basic land card, reveal it, put it
+        # into your hand, then shuffle." main: 0.4692, 0.4979, 0.5318
+        ("The Huntsman's Redemption", "gained", (0.6703, 0.7113, 0.7598)),
+        # Undercity Scavenger: "When this creature enters, you may sacrifice another
+        # creature. If you do, put two +1/+1 counters on this creature, then scry 2."
+        # main: 0.2622, 0.2804, 0.2936
+        ("Undercity Scavenger", "gained", (0.3746, 0.4006, 0.4195)),
+        # Crypt Lurker: "When this creature enters, you may sacrifice a creature or
+        # discard a creature card. If you do, draw a card." The record waits on the
+        # sacrifice, a plain creature; the discard is the other way to pay, a free
+        # choice (read at its best). main: 0.1311, 0.1402, 0.1468
+        ("Crypt Lurker", "gained", (0.1873, 0.2003, 0.2097)),
+        # Ruthless Technomancer: "When this creature enters, you may sacrifice
+        # another creature you control. If you do, create a number of Treasure
+        # tokens equal to that creature's power." main: 0.5520, 0.5903, 0.6182
+        ("Ruthless Technomancer", "mana", (0.7885, 0.8433, 0.8831)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
