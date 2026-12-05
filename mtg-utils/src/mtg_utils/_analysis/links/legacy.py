@@ -160,15 +160,17 @@ untyped filter the record files as a plain creature); a loyalty ability's cost
 minus ability's payment and nothing for a plus or zero one; a -X is -1 on the
 link and no count in the record, 15 links on 9 cards); the whitelist's "a
 condition" for an ability's own condition (``deaths._condition_blockers``, on
-the ability, where the record files that condition on each instruction:
-4,110 abilities on 3,567 cards); the restriction, event, limit, card and
-delivery words (use facts, the design check's change 2); the card-draw and
-mana links' ``random_modes`` (the use facts', 3 card-draw links on 3 cards);
-another player's decision on a route that is not certain (damage, fight,
-shrink, loyalty, defense: ``certain`` is False there whatever it is, 8 link
-builds on 5 cards); and an exclusive outcome no derived fact reads (an
-"instead", a die's row, a vote, an "if not", labels, an "otherwise" the link
-reads as no condition: 219 link builds), the same gap as L5's.
+the ability, where the record files that condition on each instruction,
+and not reading a label chosen as the permanent entered, which the record
+files as a free choice: 4,072 abilities on 3,550 cards); the restriction,
+event, limit, card and delivery words (use facts, the design check's change
+2); the card-draw and mana links' ``random_modes`` (the use facts', 3
+card-draw links on 3 cards); another player's decision on a route that is not
+certain (damage, fight, shrink, loyalty, defense: ``certain`` is False there
+whatever it is, 8 link builds on 5 cards); and an exclusive outcome no derived
+fact reads (an "instead", a die's row, a vote, an "if not", labels, an
+"otherwise" the link reads as no condition: 219 link builds), the same gap as
+L5's.
 
 The table step deletes the rows, one decision at a time; the slices above
 describe the tables as built. Phase A deletes or splits rows with no per-card

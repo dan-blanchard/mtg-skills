@@ -3981,13 +3981,15 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
 
     A use fact, outside the terms record: the record files the ability's own
     condition on each instruction it gates, not on the ability, so the
-    whitelist's word stays read here (4,110 abilities on 3,567
-    Commander-legal cards carry it)."""
+    whitelist's word stays read here (4,072 abilities on 3,550
+    Commander-legal cards carry it). A label its controller chose as the
+    permanent entered is no condition (:func:`_chosen_as_it_entered`)."""
     own = getattr(unit.node, "condition", None)
     if (
         not isinstance(own, TypedMirrorNode)
         or _holds_when_cast(unit.node, own)
         or is_zone_fact(unit.node, own)
+        or _chosen_as_it_entered(own)
     ):
         return ()
     if (
@@ -3996,6 +3998,29 @@ def _condition_blockers(unit: AbilityUnit) -> tuple[str, ...]:
     ):
         return ()
     return ("a condition",)
+
+
+def _chosen_as_it_entered(condition: object) -> bool:
+    """Whether an ability's own condition is only the label its controller
+    chose as the permanent entered ("As this enchantment enters, choose Khans
+    or Dragons. • Dragons — Whenever a creature you control leaves the
+    battlefield, …" — Outpost Siege: phase's ``ChosenLabelIs``), alone or
+    with only other labels: a free choice, like a modal spell's mode (the
+    owner's ruling of 2026-12-04, "A mode chosen as the permanent enters
+    (...) is covered by the earlier ruling that such a mode is a free
+    choice"), so no condition and no count-once word, as the record reads it
+    (a :class:`terms.Choice`, never a :class:`terms.Condition`). With any
+    other part (an "And" of the label and a state: Barrensteppe Siege's
+    "Mardu — (...) if a creature died under your control this turn"), that
+    part is still a condition. The record's :data:`terms.MODE_AS_ENTERED`
+    also holds the choice of a Ring-bearer (CR 701.54a), which no ruling
+    names a mode chosen as the permanent enters: the word still reads it."""
+    parts = (
+        list_field(condition, "conditions")
+        if tag_of(condition) == "And"
+        else [condition]
+    )
+    return bool(parts) and all(tag_of(p) == "ChosenLabelIs" for p in parts)
 
 
 def _holds_when_cast(root: object, condition: object) -> bool:
