@@ -808,8 +808,8 @@ phase-rs issue.
   (the "otherwise" damage after its flip), Vault 11: Voter's Dilemma (its "otherwise"
   destruction), Scattering Stroke (the clash's win on the delayed trigger's creation), and
   Crooked Scales's and Goblin Archaeologist's lost flips (no link today). A taken arm counts
-  in full only because its link carries its own condition (Dark Temper's does not while DEATH
-  L8e stands); a free decline makes the other arm worth nothing. (The `labels` and "if you
+  in full only because its link carries its own condition (Dark Temper's did not while DEATH
+  L8e stood: it went with S8); a free decline makes the other arm worth nothing. (The `labels` and "if you
   don't" tests are in, with S2 and S3.) Mistbreath Elder typed "otherwise" for an "if you
   don't"; Gargantuan Gorilla's free decline not marked held. LEFT BY S2 AND S3
   (`impact/outcomes-s2-s3/item2/incomplete-after-s2.txt`): arms that still hold no link of
@@ -864,9 +864,9 @@ phase-rs issue.
   design's open question: whether a decision that falls to whichever player's turn it is (the
   step's player's option) is the controller's own on their own turn, for a link that is not
   that player's own (weighed as the "otherwise" arm it read 0.985 and left every wipe row; its
-  "if" read as the controller's free choice on their own upkeep, about 3.94 a use there). An
-  "if they don't" is no kind the removal and mana numbers weigh, so Pillar Tombs of Aku and
-  Umbilicus keep main's reading with no row; Carrionette's "unless" is no outcome. LEFT BY THE
+  "if" read as the controller's free choice on their own upkeep, about 3.94 a use there). Since
+  S8 the numbers weigh an "if they don't"; Pillar Tombs of Aku and Umbilicus hold a counted
+  link in one arm only and keep main's reading with no row; Carrionette's "unless" is no outcome. LEFT BY THE
   REVIEW OF S4 TO S7 (`drafts/review-b9-s4-s7.md`), each moving no row answer: Thunderwave
   ("Roll a d20. 1—9 | Thunderwave deals 3 damage to each creature. 10—19 | You may choose a
   creature. Thunderwave deals 3 damage to each creature not chosen this way. 20 | Thunderwave
@@ -894,7 +894,24 @@ phase-rs issue.
   enters, flip a coin until you lose a flip. For each flip you won, create a token that's a
   copy of that creature."), a flip whose number of flips the tree does not give (no share),
   would read both DEATH L5's condition value and the weighing's smaller outcome were a link of
-  it counted: none is, so nothing moves.
+  it counted: none is, so nothing moves. LEFT BY S8 (ADR-0070, "either/or outcomes: "instead"
+  and "if you don't", weighed"): the S2/S3 list's arms with no link of their own are held at
+  main's reading by the numbers (`impact.unread_arms`: an arm holding a verb the family reads
+  and no counted link; one creature against a sweep or fewer targets), each a builder gap or
+  record fault to fix before its card is weighed: Arrow Storm, Lightning Surge, Urza's Rage
+  (the upgrade under a `ChooseOneOf`), Shower of Coals and Sundering Stroke (a `DamageAll` on
+  "those ... and/or players", no link), Twinstrike and Gideon's Triumph (links naming no
+  creature), Scorching Lava (its kicked rider parked; the damage resolves in both arms),
+  Whirlpool Whelm (the tuck, no link), Mythos of Snapdax ("you choose ... instead" parked),
+  Mythos of Illuna, Hazel of the Rootbloom, Yidaro; Composer of Spring and Court of Bounty
+  (mana); Golden Demise (its "only creatures your opponents control" typed as a `Pump` on any
+  target), Marsh Casualties ("those creatures get -2/-2 instead" on one target; row DEATH
+  L8f) and Shatterskull Smashing ("twice X ... divided" read on one target with no X). The
+  restated arm's missing planeswalker and battle links move no number (no number reads them).
+  Raka Sanctuary and Safana, Calimport Cutthroat (both arms conditional) read their upgrade's
+  reading under G57, main's; R13's rest on top would read Raka 0.476 on Commander and enter
+  its removal row: the owner's question. Card draw's repeating "instead" is weighed by R13
+  with its own ceiling, not G57; a static's "instead" holds no outcome (DEATH L32d).
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,

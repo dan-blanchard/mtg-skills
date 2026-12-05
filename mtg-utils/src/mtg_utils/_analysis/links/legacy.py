@@ -466,8 +466,12 @@ Cavalier of Thorns and Hit It! (no "may" in their text) until a
 ``misparsed_shapes`` row tells the two forms apart; no number reads it
 there (``mana_impact.chooses``' floor is nothing for a land put onto the
 battlefield), and L45 is deleted alone.
+Either/or outcomes' S8 weighs an "instead" and an "if you don't" in the
+removal and mana numbers: DEATH L8e went, its two cards whose groups the
+numbers hold kept by DEATH L8f (blocked); L32d now waits on the record's
+outcome for a static's "instead".
 The tables as the code has them now: :data:`DRAW` 14 rows (eight blocked),
-:data:`MANA` 9 (seven blocked), :data:`DEATH` 21 (seventeen blocked),
+:data:`MANA` 9 (seven blocked), :data:`DEATH` 21 (eighteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
