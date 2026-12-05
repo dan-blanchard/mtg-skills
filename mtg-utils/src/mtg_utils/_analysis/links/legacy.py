@@ -1837,10 +1837,8 @@ class DeathRead:
     route: str = ""
     hit: bool = True
     #: For a clause phase left unparsed, the recovery stage's reading of it
-    #: (``ConceptNode.subject``), and whether an opponent picks which of
-    #: theirs it reaches (``deaths._recovered_link``'s ``picked``).
+    #: (``ConceptNode.subject``).
     subject: tuple[str, ...] = ()
-    picked: bool = False
     #: For a use read (:data:`VIA_USE`), the mana number's read of a land
     #: given up (``supplies.lands_only``'s ``any_land_type``).
     any_land_type: bool = False
@@ -2564,20 +2562,6 @@ DEATH: tuple[Departure, ...] = (
             and not d.site.tree.is_type("Creature")
         ),
         sets=True,
-    ),
-    Departure(
-        "L16d",
-        ("decided",),
-        "a clause phase left unparsed that reaches the permanents an opponent"
-        " chose is that opponent's decision",
-        1,
-        lambda d: d.via == VIA_RECOVERED and d.picked,
-        sets=True,
-        blocked_by="the record holds no decider for an opponent's choice of which"
-        " of their creatures a parked clause reaches: with L16d deleted, Oracle"
-        " en-Vec's 'Target opponent chooses any number of creatures they"
-        " control. … destroy each of the chosen creatures that didn't attack"
-        " this turn.' would be no other player's decision",
     ),
     Departure(
         "L17",

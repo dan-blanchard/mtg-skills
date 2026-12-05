@@ -716,7 +716,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Nineteen removal rows cannot be deleted without a wrong answer by the
+    """Eighteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -727,7 +727,7 @@ def test_the_removal_rows_a_gap_blocks():
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L3b: an "or" of the zones the ability works from held open;
-    L16b, L16d, L17, L17b; L28c: a static reduction's condition the record
+    L16b, L17, L17b; L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
@@ -749,7 +749,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L8c",
         "L13",
         "L16b",
-        "L16d",
         "L16e",
         "L17",
         "L17b",
@@ -912,9 +911,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         ("L16b", "Goblin Assassin", "Unimplemented", "conditional", True, False),
         # "Equipped creature has '{1}, {T}, Sacrifice Ninja's Kunai: …'"
         ("L16c", "Ninja's Kunai", "Unimplemented", "conditional", True, False),
-        # "Target opponent chooses any number of creatures they control. … destroy
-        # each of the chosen creatures that didn't attack this turn."
-        ("L16d", "Oracle en-Vec", "Unimplemented", "certain", False, True),
         # "Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it
         # gets -2/-1.": the static's own condition, which the record cannot place
         # and carries since record fixes part two's fix 4, read as no condition
@@ -1875,6 +1871,11 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "conditional",
             True,
         ),
+        # Fix 5: "Target opponent chooses any number of creatures they control.
+        # (...) At the beginning of that turn's end step, destroy each of the
+        # chosen creatures that didn't attack this turn.": the opponent picks
+        # which of theirs it reaches, none among them, their decision
+        ("DEATH", "L16d", "Oracle en-Vec", "Unimplemented", {}, "certain", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

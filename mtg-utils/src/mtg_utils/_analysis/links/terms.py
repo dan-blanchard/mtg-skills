@@ -94,7 +94,9 @@ Share = Literal["you", "another"]
 #: ("unless"), the split of a pile, or a choice made as the ability resolves
 #: that decides whether the instruction happens ("chooses": the label that
 #: gates it, "target opponent chooses self or others. If that player chooses
-#: self, ..." — Feed the Machine).
+#: self, ..." — Feed the Machine; the permanents of theirs it reaches, "Target
+#: opponent chooses any number of creatures they control. (...) destroy each
+#: of the chosen creatures that didn't attack this turn." — Oracle en-Vec).
 How = Literal["may", "unless", "splits_pile", "chooses"]
 DecidedArm = Literal["taken", "declined"]
 #: Where the text writes the decision.
@@ -114,6 +116,9 @@ Written = Literal[
     # a label chosen in the ability, the condition on it gating the
     # instruction (:meth:`_Builder._label_choice`)
     "label",
+    # the permanents another player picked earlier in the ability, which a
+    # clause phase left unparsed reaches (``reads.picked_by_an_opponent``)
+    "picked",
 ]
 What = Literal[
     "mana",
@@ -2809,6 +2814,11 @@ class _Builder:
             # choice of how many of the cards to take, none among them
             who = self._offered(ctx, node, wrapper)
             decides.append(_dec(who, "may", "taken", "up_to"))
+        cnode = next((c for c in unit.effects if c.node is node), None)
+        if cnode is not None and r.picked_by_an_opponent(unit, cnode):
+            # the opponent who picked the permanents it reaches, any number
+            # of them, none among them
+            decides.append(_dec("another", "chooses", "taken", "picked"))
         keyword = KEYWORD_DELIVERIES.get(tag_of(node) or "")
         if keyword is not None:
             # the keyword's own optional cost, paid as the spell was cast

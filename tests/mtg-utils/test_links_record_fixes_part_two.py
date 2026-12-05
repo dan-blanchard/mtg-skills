@@ -27,6 +27,10 @@ DEATH L28c holds a static toughness reduction under such a condition at no condi
 (Tahngarth's Rage). A granting condition the record cannot place now reads the one
 condition value (the owner's rulings "one value for every condition" and G60): Kosei,
 Penitent Warlord's card draw and Honored Hierarch's mana move.
+
+Fix 5: a clause phase left unparsed that reaches each of the permanents an opponent
+picked earlier in the ability is that opponent's decision (``reads.
+picked_by_an_opponent``, which the removal links read too). DEATH L16d went.
 """
 
 from __future__ import annotations
@@ -186,3 +190,19 @@ def test_fix_4_honored_hierarch_s_mana_reads_its_granting_condition():
     0.5114, where it read 3.500 every turn before."""
     got = mana_made(test_card("Honored Hierarch"), BOARDS["commander"])
     assert 0.5114 - WITHIN < got < 0.5114 + WITHIN
+
+
+def test_fix_5_an_opponents_pick_decides_the_parked_clause():
+    """ "{T}: Target opponent chooses any number of creatures they control. During
+    that player's next turn, the chosen creatures attack if able, and other
+    creatures can't attack. At the beginning of that turn's end step, destroy
+    each of the chosen creatures that didn't attack this turn." (Oracle en-Vec).
+    The parked destruction reaches only what the opponent picked, none among
+    them: their decision."""
+    (tree,) = trees_for(test_card("Oracle en-Vec"))
+    key = tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "sub_ability", "effect"))
+    assert tm.terms(tree)[key].decides == (
+        tm.Decider("another", "chooses", "taken", carried=False, written="picked"),
+    )
+    (link,) = [k for k in card_leave_links(test_card("Oracle en-Vec")) if k.creature]
+    assert link.certain is False

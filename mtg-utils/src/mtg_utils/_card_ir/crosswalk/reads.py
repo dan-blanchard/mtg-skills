@@ -11677,6 +11677,39 @@ def filter_controller_side(filt: object) -> ControllerSide | None:
     return controller_side(filter_controller(filt))
 
 
+def opponent_chose_before(unit: AbilityUnit, node: object) -> bool:
+    """Whether an instruction of ``unit`` before ``node`` is a choice of
+    permanents an opponent controls ("Target opponent chooses any number of
+    creatures they control" — Oracle en-Vec: phase's ``TargetOnly`` of a
+    filter an opponent controls) or names a target opponent's."""
+    for cnode in unit.effects:
+        if cnode.node is node:
+            return False
+        target = getattr(cnode.node, "target", None)
+        if (
+            tag_of(cnode.node) == "TargetOnly"
+            and filter_controller_side(target) == "opponents"
+        ) or filter_controller(target) == "TargetOpponent":
+            return True
+    return False
+
+
+def picked_by_an_opponent(unit: AbilityUnit, cnode: ConceptNode) -> bool:
+    """Whether a clause phase left unparsed (``Unimplemented``) reaches each of
+    the permanents an opponent chose earlier in the ability (the recovery
+    stage's ``Mass`` subject after :func:`opponent_chose_before`), and is no
+    sacrifice of theirs: "Target opponent chooses any number of creatures they
+    control. (...) destroy each of the chosen creatures that didn't attack
+    this turn." (Oracle en-Vec). That opponent picks which of theirs it
+    reaches, and may pick none: whether it happens is their decision."""
+    return (
+        tag_of(cnode.node) == "Unimplemented"
+        and "Mass" in cnode.subject
+        and cnode.concept != "sacrifice"
+        and opponent_chose_before(unit, cnode.node)
+    )
+
+
 def triggering_player_side(unit: AbilityUnit) -> ControllerSide | None:
     """The side of a trigger's "that player" (phase's ``TriggeringPlayer``):
     the player the trigger watches, read off its ``valid_target``

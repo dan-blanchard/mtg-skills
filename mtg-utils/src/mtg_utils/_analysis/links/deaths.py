@@ -104,7 +104,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     names_no_watched_object,
     negative_pt_field,
+    opponent_chose_before,
     or_arms,
+    picked_by_an_opponent,
     plain_creatures,
     pt_mod_signs,
     random_mode_count,
@@ -3391,7 +3393,7 @@ def _recovered_link(
         if first is not None and _word_type(first) != "Creature":
             return None
     edict = mass and route == "sacrifice"
-    chosen = _an_opponent_chose(unit, cnode.node)
+    chosen = opponent_chose_before(unit, cnode.node)
     if route == "sacrifice":
         whose = _side(cnode.scope, "either")
     elif cnode.scope == "opponents" or chosen:
@@ -3401,7 +3403,8 @@ def _recovered_link(
     # "Target opponent chooses any number of creatures they control … destroy
     # each of the chosen creatures that didn't attack" (Oracle en-Vec): the
     # opponent picks which of theirs it reaches, no sweep, and may pick none
-    picked = mass and not edict and chosen
+    # (their decision: the record's, ``terms``)
+    picked = picked_by_an_opponent(unit, cnode)
     return _death_link(
         tree,
         route,
@@ -3412,7 +3415,7 @@ def _recovered_link(
         repeatable=repeatable,
         verb="Unimplemented",
         each_player=edict,
-        **_record_facts(found, {**read, "picked": picked}, share=share),
+        **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
         one_player=mass
@@ -3433,22 +3436,6 @@ def _word_type(word: str) -> str | None:
         return word
     kind = subtype_card_type(word)
     return kind if kind in PERMANENT_TYPES else None
-
-
-def _an_opponent_chose(unit: AbilityUnit, node: object) -> bool:
-    """Whether an earlier choice of the ability is of permanents an opponent
-    controls ("Target opponent chooses any number of creatures they
-    control")."""
-    for cnode in unit.effects:
-        if cnode.node is node:
-            return False
-        target = getattr(cnode.node, "target", None)
-        if (
-            tag_of(cnode.node) == "TargetOnly"
-            and _side(filter_controller(target), "") == "theirs"
-        ) or filter_controller(target) == "TargetOpponent":
-            return True
-    return False
 
 
 def _static_links(
