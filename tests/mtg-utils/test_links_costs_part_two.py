@@ -332,3 +332,20 @@ def test_item_4_forage_keeps_its_condition():
     links = card_draw_links(test_card("Treetop Sentries"))
     assert links
     assert all(k.conditional for k in links)
+
+
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(board):
+    """Raff, Weatherlight Stalwart: "Whenever you cast an instant or sorcery
+    spell, you may tap two untapped creatures you control. If you do, draw a
+    card." The tap is a cost priced as a tap of two other creatures in an
+    activation cost is: on the share of turns you have two other untapped
+    creatures (``Board.untapped_others``). Its cast trigger's uses
+    (1.7872 / 2.1293 / 1.7986, the number's intermediate) times that share,
+    weighted by them (0.4581 / 0.3771 / 0.4163), one card delivered 0.95:
+    0.7778, 0.7628, 0.7113 (main: 0.5794, 0.6008, 0.6111, the count-once
+    ceiling at 0.70)."""
+    hand = (0.7778, 0.7628, 0.7113)
+    assert _value(
+        "Raff, Weatherlight Stalwart", "gained", BOARD_NAMES[board]
+    ) == pytest.approx(hand[board], rel=WITHIN)

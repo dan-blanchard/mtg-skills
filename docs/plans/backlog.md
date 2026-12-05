@@ -862,7 +862,8 @@ phase-rs issue.
   `spends`, `terms.supplies_given`, so L63 is left with the card's own counters). (ii) The
   optional costs of a measured supply other than a creature (mana 529 records, cards from hand
   150, life 36, a land 10, a graveyard 4): COST prices them, the record reads the controller's
-  own condition; costs part two prices cards from hand, life and a land (item 4). (iii) CLOSED by costs part two,
+  own condition; costs part two prices cards from hand, life, a land, cards from a graveyard
+  (forage keeps its condition: its Food arm is unpriced) and untapped creatures (item 4). (iii) CLOSED by costs part two,
   item 4 (`supplies._any_card`: a resolving discard names no card unless at random or under an
   "unless" filter; the mandatory ones priced by G54's view, Akoum Flameseeker). (iv) CLOSED by costs part two, item 3
   (an optional give-up of the card itself is a cost: no condition, and what waits on it goes
