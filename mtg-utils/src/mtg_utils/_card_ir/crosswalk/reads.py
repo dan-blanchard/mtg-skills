@@ -7016,7 +7016,9 @@ class GatingChain(NamedTuple):
     crossed: bool
 
 
-def gating_wrappers(root: object, effect_node: object) -> GatingChain:
+def gating_wrappers(
+    root: object, effect_node: object, *, delayed: bool = False
+) -> GatingChain:
     """The wrappers under ``root`` whose condition reaches ``effect_node``
     where the text puts it: the wrapper that owns it, then each clause it
     continues in the same sentence — up a ``sub_ability`` that starts no new
@@ -7031,7 +7033,17 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
     ``else_ability`` is the replaced instruction's continuation
     (:func:`exclusive_arms`' ``rest``), not gated by it: the walk ends there,
     as at a clause with no parent (a delayed trigger's body). Empty where no
-    wrapper owns the node."""
+    wrapper owns the node.
+
+    ``delayed``: the walk goes on from a delayed trigger's body to the clause
+    that creates it, and up from there (:func:`_delayed_creator`). A delayed
+    triggered ability is created by an instruction of the resolving ability
+    (CR 603.7a: "Delayed triggered abilities are created during the
+    resolution of spells or abilities"), so what gates that instruction gates
+    whether the body can ever happen ("they may pay {1}. If the player does,
+    they draw a card at the beginning of the next end step" — Horn of Plenty:
+    the draw waits on the payment). The record's "if you do" read
+    (``links.terms``) asks it; the condition reads do not."""
     index = _owner_index(root)
     found = index.owners.get(id(effect_node))
     if found is None:
@@ -7048,12 +7060,29 @@ def gating_wrappers(root: object, effect_node: object) -> GatingChain:
                 break
         elif (parent := index.mode_parents.get(id(wrapper))) is None:
             parent = index.else_parents.get(id(wrapper))
-            if parent is None or _instead_kind(parent) == "instead":
+            if parent is not None and _instead_kind(parent) != "instead":
+                otherwise.add(id(parent))
+            elif parent is None and delayed:
+                parent = _delayed_creator(index, wrapper)
+                if parent is None:
+                    break
+            else:
                 break
-            otherwise.add(id(parent))
         out.append(parent)
         wrapper = parent
     return GatingChain(tuple(out), frozenset(otherwise), crossed=crossed)
+
+
+def _delayed_creator(index: _OwnerIndex, body: object) -> TypedMirrorNode | None:
+    """The clause whose instruction creates the delayed triggered ability
+    ``body`` is the first clause of (phase's ``CreateDelayedTrigger``, whose
+    ``effect`` is ``body``: the owner index notes it as ``body``'s owner),
+    else ``None``."""
+    held = index.owners.get(id(body))
+    if held is None or tag_of(held[0]) != "CreateDelayedTrigger":
+        return None
+    creator = index.owners.get(id(held[0]))
+    return creator[0] if creator is not None else None
 
 
 def scope_condition(wrapper: object) -> object | None:

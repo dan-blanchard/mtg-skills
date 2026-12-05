@@ -398,8 +398,19 @@ trigger or a spell) is a cost, its supply on the links (``spends``,
 what waits on giving up the card itself once (:func:`terms.ends_its_card`), and
 an activated or loyalty ability's links carry its resolving creature beside the
 cost's; DRAW L63 and DEATH L63, whose cost is now capped, were deleted.
-The tables as the code has them now: :data:`DRAW` 19 rows (twelve blocked),
-:data:`MANA` 12 (ten blocked), :data:`DEATH` 22 (eighteen blocked),
+Record fixes, part one (ADR-0070's amendment "record fixes, part one: a
+delayed trigger's wait, a gift's delivery, hideaway's key"): fix 1, an "if [a
+player] does" on the clause that creates a delayed triggered ability reaches
+its body (``reads.gating_wrappers(..., delayed=True)``, :attr:`terms.After.
+delayed`; CR 603.7a), deleted DRAW L45b and L20 (Horn of Plenty's delayed draw
+waits on the casting player's payment; Compulsive Research's, Swallowed by
+Leviathan's and Wesley Crusher, Starfleet Cadet's draws are no other player's
+decision, the "unless" gating its own sentence) and added DRAW L64 and DEATH
+L64, blocked: such a wait on the controller's own free option, on a mandatory
+instruction or on one the record cannot read keeps the reading before (Lat-Nam's
+Legacy; Hazoret's Favor, Junkyo Bell, Winter's Chill).
+The tables as the code has them now: :data:`DRAW` 18 rows (eleven blocked),
+:data:`MANA` 12 (ten blocked), :data:`DEATH` 23 (nineteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -408,8 +419,10 @@ mana reads the record" and "slice 4: removal reads the record"; its
 amendments "the table step, phase A", "the table step, phase C, part one",
 "the table step, phase C, part two", "the table step, phase C, part
 three" and "the table step, phase C, part four"; its amendments "costs, part
-one: what a card makes its controller give up on resolution" and "costs, part
-two: a cost paid as an ability resolves is priced as an activation cost is".
+one: what a card makes its controller give up on resolution", "costs, part
+two: a cost paid as an ability resolves is priced as an activation cost is"
+and "record fixes, part one: a delayed trigger's wait, a gift's delivery,
+hideaway's key".
 """
 
 from __future__ import annotations
@@ -437,7 +450,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_static_defs,
     iter_typed_nodes,
     list_field,
-    memo_on,
     offered_to_controller,
     plain_creatures,
     present,
@@ -450,7 +462,7 @@ from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.mana import ManaLink
-    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
 
 @dataclass(frozen=True)
@@ -916,6 +928,39 @@ def _after_no_decider(rec: tm.Terms, _d: Read) -> tm.Terms:
     return dataclasses.replace(rec, after=dataclasses.replace(rec.after, decider=None))
 
 
+#: What a wait the clause creating a delayed trigger has on the controller's
+#: own instruction is (:attr:`terms.After.waits_on`, decider the controller's
+#: or none) where the rows L64 keep the reading before the record carried it
+#: into the delayed trigger's body: a free option (no ruling reads an "if you
+#: do" after the controller's own free option), a mandatory instruction or
+#: one the record cannot read, an option under a condition of its own. A
+#: payment or an action of the controller's is read as the record reads the
+#: same wait outside a delayed trigger.
+_HELD_DELAYED_WAITS: frozenset[str] = frozenset(
+    {"free_option", "mandatory", "unknown", "conditional_option"}
+)
+
+
+def _held_delayed_wait(d: Read) -> bool:
+    """The instruction is in a delayed trigger's body and waits on the
+    "if you do" of the clause that creates it (:attr:`terms.After.delayed`),
+    on an instruction of the controller's own of a kind
+    :data:`_HELD_DELAYED_WAITS` names."""
+    a = d.site.record.after
+    return (
+        a is not None
+        and a.delayed
+        and a.decider in (None, "you")
+        and a.waits_on in _HELD_DELAYED_WAITS
+    )
+
+
+def _no_delayed_wait(rec: tm.Terms, _d: Read) -> tm.Terms:
+    """The record with no wait: the reading before the record carried the
+    creating clause's "if you do" into the delayed trigger's body."""
+    return dataclasses.replace(rec, after=None)
+
+
 def _wrapper_may_another(x: tm.Decider) -> bool:
     """Another player's "may" on the instruction's own clause (written
     ``OWN_WRAPPER``) whose decider cannot be the controller (not
@@ -999,38 +1044,6 @@ def _trigger_may_here(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
     return dataclasses.replace(rec, decides=(*rec.decides, may))
 
 
-def _opponent_pays(unit: AbilityUnit) -> bool:
-    """Whether another player can pay anywhere in a unit to keep its ability
-    from the controller: an ``unless_pay`` (Rhystic Study) or a ``PayCost``
-    whose payer is not the controller (card draw's reading before slice 2)."""
-    for node in iter_typed_nodes(unit.node):
-        tax = getattr(node, "unless_pay", MISSING)
-        if isinstance(tax, TypedMirrorNode) and tag_of(
-            getattr(tax, "payer", None)
-        ) not in (None, "Controller"):
-            return True
-        if tag_of(node) == "PayCost" and tag_of(getattr(node, "payer", None)) not in (
-            None,
-            "Controller",
-        ):
-            return True
-    return False
-
-
-def _units_another_pays(tree: ConceptTree) -> frozenset[tuple[str, int]]:
-    """The units of a tree (origin, index) another player can pay in."""
-    return frozenset((u.origin, u.index) for u in tree.units if _opponent_pays(u))
-
-
-def _another_pays(d: DrawRead) -> bool:
-    return (
-        d.unit is not None
-        and d.own_unit
-        and (d.unit.origin, d.unit.index)
-        in memo_on(d.site.tree, "_xw_legacy_pays", _units_another_pays)
-    )
-
-
 # ── the table ──────────────────────────────────────────────────────────────────
 
 #: What blocks deleting L25d (the table step's C3 split L25 by whose the gain
@@ -1060,13 +1073,26 @@ _OTHERWISE_READ_TWICE = (
     " once"
 )
 
-#: What blocks deleting L45b, and L20 on that card.
-_HORN = (
-    "Horn of Plenty: 'If the player does, they draw a card at the beginning of"
-    " the next end step' — the record's \"if the player does\" does not reach"
-    " into the delayed trigger's body (the draw's record has no After), so"
-    " with L45b and L20 deleted the draw would be certain and no one's"
-    " decision"
+#: What blocks deleting L64 of card draw and of removal (the record fixes'
+#: part one carried a delayed trigger's creating clause's "if you do" into its
+#: body; the rows keep the reading before it where no ruling or no record
+#: read settles the wait).
+_DELAYED_WAIT_GAP = (
+    "no ruling reads an 'if you do' after the controller's own free option,"
+    " which the record reads as the controller's own condition and the"
+    " owner's ruling on an option of the controller's ('you may') reads as"
+    " none (with the row deleted, Hazoret's Favor's 'you may have target"
+    " creature you control get +2/+0 and gain haste until end of turn. If you"
+    " do, sacrifice it at the beginning of the next end step.' would read your"
+    " creatures leaving at the condition value, 0.629 to 0.440 on Commander;"
+    " Junkyo Bell 0.604 to 0.423); a card shuffled from the hand, which the"
+    " record holds as no payment and the ruling on costs names no supply for"
+    " (Lat-Nam's Legacy, 'Shuffle a card from your hand into your library. If"
+    " you do, draw two cards at the beginning of the next turn's upkeep.':"
+    " 1.648 to 1.153 cards on Commander); and a payment the record cannot read"
+    " (Winter's Chill's 'its controller may pay {1} or {2}. If that player"
+    " doesn't, destroy that creature at end of combat', a wait on nothing the"
+    " record places: 0.770 to 0.539 of their creatures on Commander)"
 )
 
 #: What blocks deleting L27b, L27c and L27d of the three tables (the table
@@ -1338,14 +1364,23 @@ DRAW: tuple[Departure, ...] = (
         delete_with=("L10", "L10c"),
     ),
     Departure(
-        "L45b",
-        ("optional",),
-        "another player's 'may' on a trigger ('they may pay {1}') is read as"
-        " the controller's 'you may' on every instruction of the trigger",
+        "L64",
+        (
+            "conditional",
+            "own_condition",
+            "optional",
+            "opponent_decides",
+            "sacrifices",
+            "spends",
+            "counter_uses",
+        ),
+        "an instruction in a delayed trigger's body reads no 'if you do' of the"
+        " clause that creates it, where that wait is on the controller's own"
+        " free option, a mandatory instruction or one the record cannot read",
         1,
-        lambda d: _trigger_may(d) and _trigger_may_whose(d) != "you",
-        reads=_trigger_may_here,
-        blocked_by=_HORN,
+        _held_delayed_wait,
+        reads=_no_delayed_wait,
+        blocked_by=_DELAYED_WAIT_GAP,
     ),
     Departure(
         "L19",
@@ -1373,21 +1408,6 @@ DRAW: tuple[Departure, ...] = (
         " 10 or greater'), so the link's key never reads it, nor the play"
         " ability's own option ('You may play the exiled card'): the link is"
         " not optional",
-    ),
-    Departure(
-        "L20",
-        ("opponent_decides",),
-        "another player decides every instruction of a unit that holds a"
-        " payment of another's anywhere (an 'unless [a player] pays', a payment"
-        " another player makes)",
-        7,
-        _another_pays,
-        sets=True,
-        blocked_by=_HORN,
-        # it undid L43 on Gix, Yawgmoth Praetor and Unifying Theory until the
-        # table step's B1-3: their draw waits on each player's payment, read
-        # on the controller's share as the controller's own (no row turns
-        # it), so L20 deleted alone gives no fact neither reading has
     ),
     Departure(
         "L2",
@@ -2309,6 +2329,24 @@ DEATH: tuple[Departure, ...] = (
         " and read by nothing: the slice S0 of either/or outcomes): with L5"
         " deleted, Boompile's '{T}: Flip a coin. If you win the"
         " flip, destroy all nonland permanents.' would read as certain",
+    ),
+    Departure(
+        "L64",
+        (
+            "conditional",
+            "own_condition",
+            "decided",
+            "sacrifices",
+            "spends",
+            "counter_uses",
+        ),
+        "an instruction in a delayed trigger's body reads no 'if you do' of the"
+        " clause that creates it, where that wait is on the controller's own"
+        " free option, a mandatory instruction or one the record cannot read",
+        8,
+        _held_delayed_wait,
+        reads=_no_delayed_wait,
+        blocked_by=_DELAYED_WAIT_GAP,
     ),
     Departure(
         "L48",

@@ -293,6 +293,11 @@ class After:
     #: player doesn't, they lose 5 life and you sacrifice this enchantment"
     #: — Pillar Tombs of Aku's own sacrifice); ``None`` otherwise.
     aligned: bool | None = None
+    #: Whether the wait is the one of the clause that creates the delayed
+    #: triggered ability the instruction is in, reaching into its body ("If
+    #: the player does, they draw a card at the beginning of the next end
+    #: step" — Horn of Plenty; CR 603.7a), not one of its own clause chain.
+    delayed: bool = False
 
 
 @dataclass(frozen=True)
@@ -2674,6 +2679,16 @@ class _Builder:
         )
         chain = r.gating_wrappers(root, node)
         done = self._done_wrapper(wrapper, chain)
+        delayed = False
+        if done is None and r.effect_is_delayed(root, node):
+            # an "if you do" on the clause that creates the delayed trigger
+            # this instruction is in reaches it ("If the player does, they
+            # draw a card at the beginning of the next end step" — Horn of
+            # Plenty; CR 603.7a)
+            done = self._done_wrapper(
+                wrapper, r.gating_wrappers(root, node, delayed=True)
+            )
+            delayed = done is not None
         # who decides
         if getattr(node, "optional", None) is True or isinstance(
             getattr(node, "on_decline", None), TypedMirrorNode
@@ -2754,6 +2769,8 @@ class _Builder:
         for mark in self.unread.get(id(node), ()):
             conditions.append(Condition("unread", mark, "game", "unread", "open"))
         after = self._after(ctx, done) if done is not None else None
+        if after is not None and delayed:
+            after = dataclasses.replace(after, delayed=True)
         if after is not None and after.on is None:
             unplaced.append(UNPLACED_AFTER)
         if not self._own_option(root, decides, after):

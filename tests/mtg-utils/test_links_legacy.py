@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Twelve rows cannot be deleted without a wrong answer by the card's text
+    """Eleven rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -93,7 +93,6 @@ def test_the_rows_a_gap_blocks():
         "L12b",
         "L19",
         "L19b",
-        "L20",
         "L25d",
         "L27b",
         "L27c",
@@ -101,7 +100,7 @@ def test_the_rows_a_gap_blocks():
         "L28",
         "L33b",
         "L43b",
-        "L45b",
+        "L64",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
@@ -202,19 +201,16 @@ def test_an_empty_table_reads_the_record_alone():
         # this creature exploits a creature, you draw two cards and you lose 2
         # life."
         ("L10c", "Vulturous Aven", "Draw", "optional", False, True),
-        # "Whenever a player casts a spell, they may pay {1}. If the player does,
-        # they draw a card at the beginning of the next end step.": the casting
-        # player's "may" read as the controller's on the draw
-        ("L45b", "Horn of Plenty", "Draw", "optional", True, False),
+        # "Shuffle a card from your hand into your library. If you do, draw two
+        # cards at the beginning of the next turn's upkeep.": the creating
+        # clause's "if you do" on a mandatory shuffle, unread in the delayed
+        # trigger's body (blocked)
+        ("L64", "Lat-Nam's Legacy", "Draw", "conditional", False, True),
         # "Gift a card (… If you do, they draw a card before its other effects.)"
         ("L19", "Peerless Recycling", "GiftDelivery", "conditional", True, False),
         # "{G}, {T}: You may play the exiled card without paying its mana cost if
         # creatures you control have total power 10 or greater."
         ("L19b", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
-        # "Target player draws three cards. Then that player discards two cards
-        # unless they discard a land card.": the unit holds an "unless" another
-        # player pays
-        ("L20", "Compulsive Research", "Draw", "opponent_decides", True, False),
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
@@ -743,7 +739,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eighteen removal rows cannot be deleted without a wrong answer by the
+    """Nineteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
     outcome fact; L13: one condition for every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
@@ -753,7 +749,9 @@ def test_the_removal_rows_a_gap_blocks():
     mode; L3b: an "or" of the zones the ability works from held open;
     L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
-    supply), a granting condition on the target or the event (L27c), or
+    supply; L64: a delayed trigger's body read with no wait of the clause that
+    creates it where no ruling or no record read settles that wait), a
+    granting condition on the target or the event (L27c), or
     a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L8: ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
@@ -779,6 +777,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L28b",
         "L32b",
         "L32d",
+        "L64",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
@@ -950,6 +949,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option
         ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+        # "At the beginning of combat on your turn, you may have target creature
+        # you control get +2/+0 and gain haste until end of turn. If you do,
+        # sacrifice it at the beginning of the next end step.": the creating
+        # clause's "if you do" on the controller's own free option, unread in
+        # the delayed trigger's body (blocked)
+        ("L64", "Hazoret's Favor", "Sacrifice", "conditional", False, True),
     ],
 )
 def test_each_removal_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -1774,6 +1779,30 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             {"route": "damage"},
             "counter_uses",
             4,
+        ),
+        # Record fixes, part one, fix 1: "Whenever a player casts a spell, they
+        # may pay {1}. If the player does, they draw a card at the beginning of
+        # the next end step." The "if the player does" reaches the delayed
+        # trigger's body (CR 603.7a); the casting player's option, read on the
+        # controller's share (the draw is theirs when they cast): their own
+        # condition, no other player's decision (L45b read the "may" as the
+        # controller's option, L20 as another player's decision)
+        ("DRAW", "L45b", "Horn of Plenty", "Draw", {}, "conditional", True),
+        ("DRAW", "L45b", "Horn of Plenty", "Draw", {}, "own_condition", True),
+        ("DRAW", "L45b", "Horn of Plenty", "Draw", {}, "optional", False),
+        ("DRAW", "L20", "Horn of Plenty", "Draw", {}, "opponent_decides", False),
+        # "Target player draws three cards. Then that player discards two cards
+        # unless they discard a land card.": the "unless" gates the discard's
+        # sentence alone (the owner's ruling "a condition gates what its
+        # sentence says it gates"), not the draw
+        (
+            "DRAW",
+            "L20",
+            "Compulsive Research",
+            "Draw",
+            {},
+            "opponent_decides",
+            False,
         ),
     ],
 )
