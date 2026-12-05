@@ -2948,7 +2948,15 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             words = list(delivery_blockers(delivery, repeatable=link.repeatable))
             if link.delivery == own:
                 words = [*blockers, *words]
-                link = replace(link, **facts, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
+                used = facts
+                if "sacrifices" in facts:
+                    # an activation cost's creatures beside those the record
+                    # says it gives up as it resolves (``terms.creatures_
+                    # given``: Garruk, the Veil-Cursed's "[-1]: Sacrifice a
+                    # creature. If you do, search …"), as ``mana`` adds them
+                    paid = facts["sacrifices"] + link.sacrifices
+                    used = {**facts, "sacrifices": paid}
+                link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
             if link.conditional:
                 words.append("a condition")
             words += _number_words(link)

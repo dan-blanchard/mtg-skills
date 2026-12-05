@@ -5487,10 +5487,13 @@ def death_links(
         unit_links = [
             replace(
                 _with_unpriced(link, words),
-                # a creature of yours given up as a repeating trigger resolves
-                # is a cost, as one in an activation cost is (the owner's
-                # ruling of 2026-12-02; ``reads.creatures_paid_for``)
-                sacrifices=sacrificed if activated else link.sacrifices,
+                # a creature of yours given up as the ability resolves is a
+                # cost, as one in an activation cost is (the owner's ruling of
+                # 2026-12-02; ``terms.creatures_given``): an activated or
+                # loyalty ability's links carry the cost's creatures and the
+                # resolving ones ("[-2]: You may sacrifice a creature. When
+                # you do, destroy …" — Grist, the Hunger Tide)
+                sacrifices=sacrificed + link.sacrifices,
                 spends=spends if activated else link.spends,
                 needs_copy=namesake or link.needs_copy,
                 **(unit_facts if link.delivery == delivery else {}),
