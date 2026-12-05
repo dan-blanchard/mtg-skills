@@ -363,3 +363,17 @@ tree of item 3 (`costs-1/rowless.py`, `rowless-wip3.txt`; item 4 changes none of
 
 The table counts, from the code: DRAW 20 rows (13 blocked), MANA 12 (10 blocked), DEATH 23
 (19 blocked), USES 2 (1 blocked).
+
+### The proof on the last commit
+
+The full dump of the slice's last code commit (9101051c, the simplify pass: one per-tree map
+of the waits on each instruction, `TreeTerms.asked_by`, no fact moving) against main's
+baseline (`costs-1/9101051c/`, `verdict-final.txt`, `movers-final.txt`): numbers moved on
+removal theirs 13 cards (11 up, 2 down), yours 7 (two of them float noise under 1e-15), card
+draw 11, mana 2, every one named above; Bloodletter enters the wipe row on every board; lanes
+0 changed; 0 loose links; the table scan holds (57 rows, none not ok). Need pages: 279 of 505
+Commander pages and 168 of 344 Historic Brawl pages change in order or value past their top
+25; in the top 10 none on either board, in the top 25 one Historic Brawl page ("kills the
+commander's toughness change makes": The First Eruption moves within it;
+`costs-1/topn-commander.txt`, `topn-brawl.txt`). CI's checks pass the way CI sees the machine
+(`costs-1/ci-9101051c.txt`); the standing checks pass (`costs-1/standing-checks-9101051c.txt`).
