@@ -92,3 +92,115 @@ row answer, lane or label moved, and no leave or death link (the need pages read
 were not dumped for this slice). The tables hold every row's recount equal to its stated
 count, closures and pairs clean, no loose link: DRAW 21 rows (eight blocked), MANA 19 (ten
 blocked), DEATH 27 (eighteen blocked), USES 2.
+
+### C11: a stated condition the recovery stage marks is a condition (rows deleted: DRAW L33, DEATH L16 by their ruled shapes; split: DRAW L33b, DEATH L16e and L16g stay, blocked)
+
+**The ruling** ("one value for every condition", 2026-12-02): "Every condition in every
+per-card number reads ONE value, 0.70, whoever's the condition is: the controller's own
+(...), another player's choice (a loss an opponent may decline, `opponent_decides`), a
+state of the game, a count, a flip, a creature of yours given up." DRAW L33 read the
+recovery stage's mark "a condition" (a condition the text states and no node carries) as
+none; DEATH L16 read a clause phase left unparsed with none of the record's terms but that
+mark.
+
+**First, every card of the two rows, read** (`table-c2/cards/l33.txt`, `l16.txt`; the
+recovery's marks in `probe-otherwise-l33.txt`, `probe-recovered-l16.txt`). The stage writes
+the mark in two ways (`recovery.mark_unread` and `_mark_untyped_shapes`):
+
+- a limit the text states that the typed ability lacks, on the instruction its sentence
+  names: Holistic Wisdom ("{2}, Exile a card from your hand: Return target card from your
+  graveyard to your hand if it shares a card type with the card exiled this way."), the
+  "if" on the return itself, and nine "Gotcha" cards legal nowhere ("If an opponent says
+  "deal" or "damage," you may say "Gotcha!" When you do, return Deal Damage from your
+  graveyard to your hand.", and Cardpecker, Creature Guy, Kill! Destroy!, Laughing Hyena,
+  Number Crunch, Save Life, Spell Counter, Stop That, Touch and Go). The mark says where the
+  condition reaches, and it reaches what the text gates: the ruling's shape, deleted.
+- the instruction after a clause phase left unparsed as "Otherwise", typed as a plain next
+  step: Advice from the Fae ("If you control more creatures than each other player, put two
+  of those cards into your hand. Otherwise, put one of them into your hand."), Candles of
+  Leng ("If it has the same name as a card in your graveyard, put it into your graveyard.
+  Otherwise, draw a card."), Gandalf, Westward Voyager ("Otherwise, you draw a card."),
+  Matter Reshaper ("You may put that card onto the battlefield if it's a permanent card
+  with mana value 3 or less. Otherwise, put that card into your hand."), and two legal
+  nowhere (Goblin Tutor's die, Spelling Bee). Here the mark is the negation of the "if"
+  before it, on an arm the record holds no exclusive outcome for, while the "if" arm reads
+  no condition (Advice from the Fae's two cards). Read as a condition, the arm takes the
+  condition value where the ruling on exclusive outcomes weighs an "otherwise" arm "at the
+  rest of" its condition's value (as DRAW L5 holds for a typed one), and Advice from the
+  Fae's plain one card falls while its two stay whole: the mark cannot say what the text
+  says. These stay as **DRAW L33b**, blocked by that gap (Commander, before and with the
+  row deleted, `probe-l33-*.txt`: Advice from the Fae 2.836 / 2.609, Candles of Leng 0.788 /
+  0.551, Gandalf 0.613 / 0.429, Matter Reshaper 0.577 / 0.404 cards).
+
+DEATH L16's seven cards (CR 608.2c: "The controller of the spell or ability follows its
+instructions in the order written."):
+
+- Olórin's Searing Light ("Each opponent exiles a creature with the greatest power among
+  creatures that player controls. Spell mastery — If there are two or more instant and/or
+  sorcery cards in your graveyard, Olórin's Searing Light deals damage to each opponent
+  equal to the power of the creature they exiled."), the plan's largest mover, checked
+  first: the record puts spell mastery's condition on the damage alone, never on the exile
+  (the exile's record holds no condition, deleted or not). But the damage, a clause phase
+  left unparsed, is read by `deaths._recovered_link` as damage to every creature (its
+  reading: Player, PowerScaled, Mass), where the text deals it to each opponent and the
+  creature only measures it; that link is the card's whole removal number (theirs 1.188 /
+  1.043 / 4.141; the exile alone 0.669 limited, 0.770 Commander). Deleted, the number would
+  move on a link the text does not have (to 0.832 / 0.730 / 2.898). It stays as **DEATH
+  L16g**, blocked by that misread.
+- Ib Halfheart, Goblin Tactician ("Whenever another Goblin you control becomes blocked,
+  sacrifice it. If you do, it deals 4 damage to each creature blocking it."): the record
+  waits on a mandatory sacrifice and reads the "if you do" as a condition, where the
+  ruling "'Do X. If you do, Y' with X mandatory is a cost priced by its supply" (CR 118.12:
+  "The action [do something] is a cost, paid when the spell or ability resolves") gives the
+  Goblin the trigger names, there to sacrifice; Lurking Spinecrawler ("you may choose a
+  nonland card in your hand. If you do, that card perpetually incorporates {1}{B} and gains
+  "When you cast this spell, each opponent sacrifices a creature. (...)""), an "if you do"
+  after a free option of the controller's, which no ruling settles; Which of You Burns
+  Brightest? (a Scheme, legal nowhere: "you may pay {X}. If you do"), a mana payment the
+  ruling on costs prices by supply. They stay as **DEATH L16e** (an "if you do" of the
+  controller's own on a clause phase left unparsed reads no condition), blocked by the
+  record's reading of it; Giant Albatross's "you may pay {1}{U}. If you do" sits in it too,
+  and its number moves by its other condition (below). Before and with L16e deleted,
+  Commander theirs: Ib Halfheart 0.181 / 0.127 (out of the limited and Brawl removal rows),
+  Lurking Spinecrawler 1.923 / 1.346 (out of every wipe row), Which of You Burns Brightest?
+  1.461 / 1.022.
+- Arcum's Whistle, Giant Albatross and My Forces Are Innumerable: the record's terms are
+  the text's, and the ruling covers them. L16 goes for them.
+
+**What moved** (`table-c2/verdict-C11-vs-C-G53.txt`). The card-draw number on Holistic
+Wisdom and the nine Gotcha cards, each down by 0.70; the removal number on three cards:
+
+- Holistic Wisdom: 0.6947 / 0.7934 / 0.8256 to 0.4863 / 0.5554 / 0.5780 (the plan's 0.826
+  to 0.578); once as the enchantment arrives, one card: 0.8691 x 0.95 x 0.70 on Commander
+  (`hand-c11.txt`); on limited the repeating reading at the measured use rate is below once
+  and is taken.
+- Arcum's Whistle ("{3}, {T}: Choose target non-Wall creature the active player has
+  controlled continuously since the beginning of the turn. That player may pay {X}, where X
+  is that creature's mana value. If they don't pay, the creature attacks this turn if able,
+  and at the beginning of the next end step, destroy it if it didn't attack this turn."):
+  the destruction now waits on its "if it didn't attack this turn", a state of the game,
+  read once (the other player's payment, which the record does not hold here, adds no
+  second value): theirs 0.7372 / 0.6761 / 0.7952 to 0.5160 / 0.4733 / 0.5567, yours 0.8057
+  / 0.7664 / 0.8691 to 0.5640 / 0.5365 / 0.6084 (the plan's 0.795 to 0.557 and 0.869 to
+  0.608); once as it arrives, theirs a timed kill at the level 0.915: 0.8691 x 0.915 x 0.70
+  on Commander; on Brawl the repeating reading is taken.
+- Giant Albatross ("When this creature dies, you may pay {1}{U}. If you do, for each
+  creature that dealt damage to this creature this turn, destroy that creature unless its
+  controller pays 2 life."): the destruction is now another player's to decline (CR
+  118.12a: "[Do something] unless [a player does something else]" means "[A player may do
+  something else]. If [that player doesn't], [do something]."), `certain` False, the one
+  condition value: theirs and yours 0.1786 / 0.1852 / 0.1884 to 0.1250 / 0.1296 / 0.1319.
+  It leaves the limited and Brawl removal rows (the plan's crossing).
+- My Forces Are Innumerable (a Scheme, legal nowhere: "At the beginning of your opponents'
+  end step, they may sacrifice two creatures of their choice. If they do, abandon this
+  scheme."): their sacrifice is now their decision, `certain` False: yours 0.6482 / 0.5222 /
+  0.6446 to 0.4537 / 0.3655 / 0.4512. The recovered link reads it as a sacrifice of yours,
+  which the text does not (the opponents sacrifice theirs), older than the slice (the
+  backlog).
+
+Row crossings: Giant Albatross leaves the limited and Brawl removal rows; no wipe row
+moves (the plan's Ib Halfheart and Lurking Spinecrawler crossings stay behind L16e). Lanes:
+none (a label's link facts moved on My Forces Are Innumerable, its answers did not). `certain`
+turned False on two cards' links (Giant Albatross, My Forces Are Innumerable), which the need
+pages read: see the last section. The tables hold DRAW 21 rows (nine blocked), MANA
+19 (ten), DEATH 28 (twenty), USES 2.

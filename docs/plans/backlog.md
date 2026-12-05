@@ -854,6 +854,22 @@ phase-rs issue.
   turn." reads three cards played this turn at the stated half each (1.5 a use), where the
   text lets one be played (0.5); pricing a level, a tier or a Case's solving as a delay is the
   ruling's "left for later".
+  C11 deleted DRAW L33 and DEATH L16 for their ruled shapes (a limit the typed ability lacks:
+  Holistic Wisdom 0.826 to 0.578 cards; a parked clause's typed condition or another player's
+  decision: Arcum's Whistle theirs 0.795 to 0.557, Giant Albatross 0.188 to 0.132, out of the
+  limited and Brawl removal rows) and kept three shapes, each blocked: DRAW L33b, the mark on
+  the arm after a parked "Otherwise" (Advice from the Fae, Candles of Leng, Gandalf, Westward
+  Voyager, Matter Reshaper), until the record carries a parked "Otherwise" as an exclusive
+  outcome; DEATH L16e, an "if you do" of the controller's own on a parked clause (Ib
+  Halfheart's mandatory sacrifice, Lurking Spinecrawler's free option, a mana payment), until
+  the record prices such a cost by its supply (the rulings on costs and on a mandatory "Do X.
+  If you do") and the free option's "if you do" is ruled; DEATH L16g, Olórin's Searing Light's
+  "deals damage to each opponent equal to the power of the creature they exiled", which
+  `deaths._recovered_link` reads as damage to every creature (theirs 4.141 on Commander where
+  the exile alone reads 0.770): a recovered damage clause whose reading names a player with no
+  target is damage to that player, no creature link. Also older than the slice: My Forces Are
+  Innumerable's "they may sacrifice two creatures of their choice" (the opponents') is read as a
+  sacrifice of yours.
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now

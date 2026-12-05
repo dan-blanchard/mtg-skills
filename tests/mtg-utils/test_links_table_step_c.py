@@ -629,3 +629,95 @@ def test_g53_a_level_a_tier_or_solved_draws_at_the_condition_value(name, board, 
 )
 def test_g53_a_level_or_a_tier_makes_mana_at_the_condition_value(name, board, hand):
     assert mana_made(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Part two. C11: a stated condition the recovery stage marks is a condition
+# (DRAW L33, DEATH L16; DRAW L33b, DEATH L16e and L16g stay, blocked)
+#
+# The ruling "one value for every condition": "Every condition in every
+# per-card number reads ONE value, 0.70, whoever's the condition is: the
+# controller's own (...), another player's choice (...), a state of the game".
+# Each card's ability counts once, as before (an exile from the hand, a
+# recovered reading); its use now at the condition value. Hand workings:
+# ``table-c2/scripts/hand_c11.py``, ``hand-c11.txt``.
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Holistic Wisdom ({1}{G}{G} enchantment): "{2}, Exile a card from your
+        # hand: Return target card from your graveyard to your hand if it shares
+        # a card type with the card exiled this way." The "if" the typed ability
+        # lacks (the recovery stage's mark) now gates the return. Once as the
+        # enchantment arrives ("other permanent|3" summed: 0.8352 / 0.8691 on
+        # Brawl and Commander), one card. On limited the repeating reading at
+        # the measured use rate, 0.6947 cards (the number's own figure, an
+        # intermediate: main's value), is below once (0.8056 x 0.95 = 0.7653)
+        # and is taken. Was 0.6947 / 0.7934 / 0.8256.
+        # limited: 0.70 x 0.6947 = 0.4863
+        (LIMITED, 0.4863),
+        # brawl: 0.8352 x 0.95 x 0.70 = 0.5554
+        (BRAWL, 0.5554),
+        # commander: 0.8691 x 0.95 x 0.70 = 0.5780
+        (COMMANDER, 0.5780),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c11_a_marked_condition_gates_the_return(board, hand):
+    assert cards_gained(test_card("Holistic Wisdom"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Arcum's Whistle ({3} artifact): "{3}, {T}: Choose target non-Wall
+        # creature the active player has controlled continuously since the
+        # beginning of the turn. That player may pay {X}, where X is that
+        # creature's mana value. If they don't pay, the creature attacks this
+        # turn if able, and at the beginning of the next end step, destroy it if
+        # it didn't attack this turn." The destruction phase leaves unparsed
+        # now reads its "if it didn't attack this turn", a state of the game:
+        # the condition value once (the other player's payment, which the
+        # record does not hold here, is no second value). Once as the artifact
+        # arrives ("other permanent|3": 0.8056 / 0.8691 on limited and
+        # Commander); theirs a timed kill at the level 0.915, yours one of your
+        # creatures there (the active player can be you). On Brawl the
+        # repeating reading is below once and is taken: the number's own
+        # figures, intermediates (main's values 0.6761 theirs, 0.7664 yours).
+        # Was theirs 0.7372 / 0.6761 / 0.7952, yours 0.8057 / 0.7664 / 0.8691.
+        # limited theirs: 0.8056 x 0.915 x 0.70 = 0.5160
+        ("Arcum's Whistle", LIMITED, "theirs", 0.5160),
+        # brawl theirs: 0.70 x 0.6761 = 0.4733
+        ("Arcum's Whistle", BRAWL, "theirs", 0.4733),
+        # commander theirs: 0.8691 x 0.915 x 0.70 = 0.5567
+        ("Arcum's Whistle", COMMANDER, "theirs", 0.5567),
+        # limited yours: 0.8056 x 0.70 = 0.5640
+        ("Arcum's Whistle", LIMITED, "yours", 0.5640),
+        # brawl yours: 0.70 x 0.7664 = 0.5365
+        ("Arcum's Whistle", BRAWL, "yours", 0.5365),
+        # commander yours: 0.8691 x 0.70 = 0.6084
+        ("Arcum's Whistle", COMMANDER, "yours", 0.6084),
+        # Giant Albatross ({1}{U} creature): "When this creature dies, you may
+        # pay {1}{U}. If you do, for each creature that dealt damage to this
+        # creature this turn, destroy that creature unless its controller pays
+        # 2 life." The destruction is another player's to decline (CR 118.12a:
+        # "[Do something] unless [a player does something else]" means "[A
+        # player may do something else]. If [that player doesn't], [do
+        # something]."), the one condition value; the mana paid is no second value
+        # (row L16e keeps the record's "if you do" out). Once on its own dying,
+        # either side's creature: the number's own figures, intermediates
+        # (main's values 0.1786 / 0.1852 / 0.1884), times 0.70. It leaves the
+        # limited and Brawl removal rows.
+        # limited: 0.70 x 0.1786 = 0.1250
+        ("Giant Albatross", LIMITED, "theirs", 0.1250),
+        ("Giant Albatross", BRAWL, "theirs", 0.1296),
+        ("Giant Albatross", COMMANDER, "theirs", 0.1319),
+        ("Giant Albatross", COMMANDER, "yours", 0.1319),
+    ],
+    ids=_id,
+)
+def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
+    value = impact(test_card(name), board, side)[0]
+    assert value == pytest.approx(hand, abs=WITHIN)

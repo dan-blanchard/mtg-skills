@@ -253,7 +253,22 @@ Worldseed's "2+ | {1}, {T}, Sacrifice a land: Draw two cards", Case of the
 Stashed Skeleton's "Solved — {1}{B}, Sacrifice this Case: Search your
 library", Joraga Treespeaker's "LEVEL 1-4 ... {T}: Add {G}{G}"). The tables
 now: :data:`DRAW` 21 rows (eight blocked), :data:`MANA` 19, :data:`DEATH` 27
-(eighteen blocked), :data:`USES` 2.
+(eighteen blocked), :data:`USES` 2. C11, a stated condition the recovery
+stage marks is a condition (the ruling "one value for every condition"),
+deleted DRAW L33 for a limit the typed ability lacks (Holistic Wisdom's
+"Return target card from your graveyard to your hand if it shares a card
+type with the card exiled this way") and kept L33b for the mark on the arm
+after a parked "Otherwise" (Candles of Leng's "Otherwise, draw a card":
+blocked, the record holding no outcome for it); it deleted DEATH L16 for a
+clause phase left unparsed whose record holds a condition or another
+player's decision (Arcum's Whistle's "destroy it if it didn't attack this
+turn", Giant Albatross's "unless its controller pays 2 life", My Forces Are
+Innumerable's opponents' "they may sacrifice") and kept, each
+blocked, L16e (an "if you do" of the controller's own: Ib Halfheart, Goblin
+Tactician's "sacrifice it. If you do") and L16g (damage to players read as
+damage to every creature: Olórin's Searing Light, whose exile spell mastery
+does not gate). The tables now: :data:`DRAW` 21 rows (nine blocked),
+:data:`MANA` 19, :data:`DEATH` 28 (twenty blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -576,6 +591,28 @@ def _unread_condition(c: tm.Condition) -> bool:
     return c.placed == "unread" and c.leaf == tm.UNREAD_CONDITION
 
 
+def _after_parked_otherwise(d: Read) -> bool:
+    """The instruction follows, in its unit, a clause phase left unparsed as
+    "Otherwise" (its ``name``): the recovery stage marks such an instruction
+    "a condition" (``recovery._mark_untyped_shapes``), the text's alternative
+    to the condition before it, which phase types as a plain next step
+    ("Reveal the top card of your library. If it has the same name as a card
+    in your graveyard, put it into your graveyard. Otherwise, draw a card." —
+    Candles of Leng)."""
+    if d.unit is None:
+        return False
+    for c in d.unit.effects:
+        if c.node is d.node:
+            return False
+        if (
+            tag_of(c.node) == "Unimplemented"
+            and not c.recovered_by
+            and getattr(c.node, "name", None) == "otherwise"
+        ):
+            return True
+    return False
+
+
 def _event_condition(d: Read) -> object:
     """The condition of the trigger the walk started from, where it is the
     trigger's event (:func:`terms.trigger_event`), else ``MISSING``."""
@@ -823,13 +860,28 @@ DRAW: tuple[Departure, ...] = (
         " or outcome for it, so the draw would be certain",
     ),
     Departure(
-        "L33",
+        "L33b",
         ("conditional",),
-        "a condition the text states and no node carries (the recovery stage's"
-        " 'a condition' mark) is unread",
-        5,
-        lambda d: any(_unread_condition(c) for c in d.site.record.conditions),
+        "the recovery stage's 'a condition' mark on an instruction after a"
+        " clause phase left unparsed as 'Otherwise' (the alternative to the"
+        " condition before it) is unread: the arm reads no condition",
+        4,
+        lambda d: (
+            _after_parked_otherwise(d)
+            and any(_unread_condition(c) for c in d.site.record.conditions)
+        ),
         reads=lambda rec, _d: _without(rec, _unread_condition),
+        blocked_by="the record holds a parked 'Otherwise' as a plain condition"
+        " on the arm after it and no exclusive outcome, while the 'if' arm"
+        " before it reads no condition at all: with L33b deleted, Advice from"
+        " the Fae's 'If you control more creatures than each other player, put"
+        " two of those cards into your hand. Otherwise, put one of them into"
+        " your hand.' would read its plain one card at the condition value and"
+        " its two cards at none, and Candles of Leng's 'Otherwise, draw a card'"
+        " the condition value where the owner's ruling on exclusive outcomes"
+        " weighs an 'otherwise' arm at the rest of its condition's value (as"
+        " DRAW L5 holds for a typed one): settle first how the record carries"
+        " a parked 'Otherwise' as an outcome",
     ),
     Departure(
         "L48",
@@ -1994,6 +2046,39 @@ def _upgrades_a_plain_reduction(d: DeathRead) -> bool:
     return False
 
 
+def _recovered_after_yours(d: DeathRead) -> bool:
+    """L16e: a clause phase left unparsed whose record waits on an "if you
+    do" of the controller's own instruction (the record's ``After`` decided
+    by the controller or by no one: a payment, an action, a free option, a
+    mandatory instruction)."""
+    a = d.site.record.after
+    return d.via == VIA_RECOVERED and a is not None and a.decider in (None, "you")
+
+
+def _recovered_player_damage(d: DeathRead) -> bool:
+    """L16g: a clause phase left unparsed that deals damage to the players it
+    names, with no target (the recovery stage's reading names a ``Player``,
+    no ``Targeted`` or ``AnyTarget``), which ``deaths._recovered_link`` reads
+    as damage to every creature where the reading also names ``Mass``."""
+    return (
+        d.via == VIA_RECOVERED
+        and d.route == "damage"
+        and "Player" in d.subject
+        and not {"Targeted", "AnyTarget"} & set(d.subject)
+    )
+
+
+def _no_terms_but_unread(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
+    """The record with none of its terms but a condition the text states and
+    no node carries (the recovery stage's mark)."""
+    return dataclasses.replace(
+        _without(rec, lambda c: not _unread_condition(c)),
+        decides=(),
+        after=None,
+        outcome=(),
+    )
+
+
 def _after_open_flip(d: DeathRead) -> bool:
     """L16: a clause phase left unparsed after a coin flip phase typed with no
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
@@ -2308,19 +2393,50 @@ DEATH: tuple[Departure, ...] = (
         " delete it with the weighing of an 'instead'",
     ),
     Departure(
-        "L16",
+        "L16e",
+        ("conditional", "own_condition"),
+        "a clause phase left unparsed that waits on an 'if you do' of the"
+        " controller's own instruction (a payment, an action, a free option or"
+        " a mandatory instruction) reads no condition for it",
+        4,
+        _recovered_after_yours,
+        reads=_drop_after,
+        blocked_by="the record reads an 'if you do' after the controller's own"
+        " instruction as a condition, where the owner's rulings price a cost by"
+        " its supply (mana, a measured supply; 'Do X. If you do, Y' with X"
+        " mandatory, a cost priced by its supply: CR 118.12) and have not ruled"
+        " on one after a free option: with L16e deleted, Ib Halfheart, Goblin"
+        " Tactician's 'Whenever another Goblin you control becomes blocked,"
+        " sacrifice it. If you do, it deals 4 damage to each creature blocking"
+        " it.' would read the condition value though the Goblin it sacrifices"
+        " is the one the trigger names, there to sacrifice (theirs 0.181 to"
+        " 0.127 on Commander, out of the limited and Brawl removal rows), and"
+        " Lurking"
+        " Spinecrawler's 'you may choose a nonland card in your hand. If you"
+        " do, ...' its free option as a condition",
+    ),
+    Departure(
+        "L16g",
         ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "a clause phase left unparsed (the recovery stage's reading) reads none"
-        " of the record's terms but a condition the text states and no node"
+        "a clause phase left unparsed that deals damage to players it names with"
+        " no target, read as damage to every creature (the recovery stage's"
+        " reading names the players and the creatures together), reads none of"
+        " the record's terms but a condition the text states and no node"
         " carries",
-        7,
-        lambda d: d.via == VIA_RECOVERED,
-        reads=lambda rec, _d: dataclasses.replace(
-            _without(rec, lambda c: not _unread_condition(c)),
-            decides=(),
-            after=None,
-            outcome=(),
-        ),
+        1,
+        _recovered_player_damage,
+        reads=_no_terms_but_unread,
+        blocked_by="deaths._recovered_link reads 'Spell mastery — If there are"
+        " two or more instant and/or sorcery cards in your graveyard, Olórin's"
+        " Searing Light deals damage to each opponent equal to the power of the"
+        " creature they exiled.' as damage to every creature (its reading:"
+        " Player, PowerScaled, Mass) where the text deals it to each opponent and"
+        " the creature only measures it: with L16g deleted, spell mastery's"
+        " condition, which by the text gates the damage alone (CR 608.2c: the"
+        " instructions in the order written; the exile is under none, and"
+        " reads none), would move the number on a link the text does not have"
+        " (theirs 4.141 to 2.898 on Commander, where the exile alone reads"
+        " 0.770): settle first the recovered link of damage dealt to a player",
     ),
     Departure(
         "L16b",

@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Eight rows cannot be deleted without a wrong answer by the card's text
+    """Nine rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key or a fact outside the record is
     fixed (each names it); the rest can be deleted once they are ruled on.
     L25 is not among them: who gains reads the defending player's draw as
@@ -94,6 +94,7 @@ def test_the_rows_a_gap_blocks():
         "L25b",
         "L25c",
         "L28",
+        "L33b",
         "L45b",
     }
     # the gap L25 was blocked by, closed: with L25 deleted the defending
@@ -140,8 +141,10 @@ def test_an_empty_table_reads_the_record_alone():
         # "otherwise" arm is a branch, no condition too
         ("L5", "Thrasios, Triton Hero", "Draw", "conditional", False, True),
         # "You may put that card onto the battlefield if it's a permanent card
-        # with mana value 3 or less. Otherwise, put that card into your hand."
-        ("L33", "Matter Reshaper", "ChangeZone", "conditional", False, True),
+        # with mana value 3 or less. Otherwise, put that card into your hand.":
+        # the recovery stage's mark on the arm after a parked "Otherwise"
+        # (blocked: the record holds no outcome for it)
+        ("L33b", "Matter Reshaper", "ChangeZone", "conditional", False, True),
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
@@ -754,15 +757,18 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eighteen removal rows cannot be deleted without a wrong answer by the
+    """Twenty removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact; L13: one condition for every permanent it names; L17c: no
-    narrowing for the kinds of permanent a sacrifice names), in the number
+    outcome fact; L13: one condition for every permanent it names; L16g: the
+    recovered link reads damage to players as damage to every creature; L17c:
+    no narrowing for the kinds of permanent a sacrifice names), in the number
     (L32d: the removal number weighs no "instead"), in the
     record (L8c: the "instead" a condition of the one instruction phase types
     for both forms; L12c: another player's label filed as the controller's
-    mode; L16b, L16d, L17, L17b, L28, L28b; L25c and L43c: a decider
-    who may be the controller, never resolved), or a fact kept outside the
+    mode; L16b, L16d, L17, L17b, L28, L28b; L16e: an "if you do" of the
+    controller's own read as a condition where the rulings price a cost by its
+    supply; L25c and L43c: a decider who may be the controller, never
+    resolved), or a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
     (L3: the whitelist's restriction word and ``attacked``; L8:
     ``DeathLink.x_needed``; L8b and L32b: ``DeathLink.narrowed``). The use
@@ -779,6 +785,8 @@ def test_the_removal_rows_a_gap_blocks():
         "L13",
         "L16b",
         "L16d",
+        "L16e",
+        "L16g",
         "L17",
         "L17b",
         "L17c",
@@ -929,8 +937,22 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # state of the game (blocked: the number weighs no "instead")
         ("L32d", "Precipitous Drop", "AddToughness", "conditional", False, True),
         # "Spell mastery — If there are two or more instant and/or sorcery cards
-        # in your graveyard, …": a clause phase left unparsed
-        ("L16", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
+        # in your graveyard, Olórin's Searing Light deals damage to each
+        # opponent equal to the power of the creature they exiled.": a clause
+        # phase left unparsed that damages players, read as damage to every
+        # creature (blocked)
+        ("L16g", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
+        # "Whenever another Goblin you control becomes blocked, sacrifice it. If
+        # you do, it deals 4 damage to each creature blocking it.": the "if you
+        # do" of the controller's own mandatory sacrifice (blocked)
+        (
+            "L16e",
+            "Ib Halfheart, Goblin Tactician",
+            "Unimplemented",
+            "conditional",
+            False,
+            True,
+        ),
         # "each player flips a coin. Each player whose coin comes up tails
         # sacrifices a creature of their choice."
         ("L16b", "Goblin Assassin", "Unimplemented", "conditional", True, False),
@@ -1557,6 +1579,21 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "conditional",
             True,
         ),
+        # C11, a stated condition the recovery stage marks is a condition (the
+        # ruling "one value for every condition"). A limit the typed ability
+        # lacks: "{2}, Exile a card from your hand: Return target card from
+        # your graveyard to your hand if it shares a card type with the card
+        # exiled this way."
+        ("DRAW", "L33", "Holistic Wisdom", "ChangeZone", {}, "conditional", True),
+        # A clause phase left unparsed reads the record's terms: "That player
+        # may pay {X} (...). If they don't pay, the creature attacks this turn if
+        # able, and at the beginning of the next end step, destroy it if it
+        # didn't attack this turn." The destruction waits on a state of the game
+        ("DEATH", "L16", "Arcum's Whistle", "Unimplemented", {}, "conditional", True),
+        # "for each creature that dealt damage to this creature this turn,
+        # destroy that creature unless its controller pays 2 life": another
+        # player's decision, so not certain
+        ("DEATH", "L16", "Giant Albatross", "Unimplemented", {}, "certain", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
