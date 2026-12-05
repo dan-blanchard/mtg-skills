@@ -428,10 +428,16 @@ def count_on(
     turn: int = 0,
     card: dict | None = None,
     deck: ManaDeck | None = None,
+    *,
+    creatures_by_turn: bool = False,
 ) -> float:
     """A counted amount (``ManaLink.counts`` / ``DeathLink.counts``) on your
     turn ``turn``, the one read the mana number and the removal number share
-    (:func:`_amount`'s counts); :data:`UNCOUNTED` for any other."""
+    (:func:`_amount`'s counts); :data:`UNCOUNTED` for any other.
+    ``creatures_by_turn``: your creatures (and a tribe's half of them) on
+    that turn too, the measured mean (``Board.mean_on``), as the counters a
+    card enters with for each creature you control are read as it arrives
+    (``impact.counter_bound``); else every turn's (``Board.your_creatures``)."""
     if counts.startswith("floor:"):
         # the least the text makes it (``deaths._count_floor``)
         return float(counts.partition(":")[2])
@@ -445,10 +451,13 @@ def count_on(
         # the attacking creatures: the card and the share of your others
         # able to attack that do (``Board.attack_rate``)
         return 1.0 + board.attack_rate * max(0.0, board.your_creatures - 1.0)
+    creatures = (
+        board.mean_on("yours", turn) if creatures_by_turn else board.your_creatures
+    )
     if counts == "creatures":
-        return board.your_creatures
+        return creatures
     if counts == "tribe":
-        return TRIBE_SHARE * board.your_creatures
+        return TRIBE_SHARE * creatures
     if counts.startswith("theirs:"):
         # the opponents' permanents of those types, measured on each board
         return board.their_permanents(frozenset(counts[7:].split("+")), turn)
@@ -763,7 +772,7 @@ def link_mana(
         # another player's, or gated on a cast from another zone than the
         # hand, which the cast counted never is
         return 0.0
-    sunburst = link.counter_uses is not None and link.counter_uses < 0
+    sunburst = isinstance(link.counter_uses, int) and link.counter_uses < 0
     if sunburst and "{X}" not in (card.get("mana_cost") or ""):
         # counters it enters with by the colours spent to cast it (sunburst —
         # Pentad Prism): no more than its mana value

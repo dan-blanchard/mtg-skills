@@ -1743,9 +1743,17 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # ruling on "Do X. If you do"). "At the beginning of your end step,
         # remove a hope counter from this enchantment. If you do, draw a
         # card." (Dawn of a New Age: it enters with a hope counter for each
-        # creature you control, a count read as an X, -1)
+        # creature you control, the board's count as it arrives: ``creatures``)
         ("DRAW", "L63", "Dawn of a New Age", "Draw", {}, "conditional", False),
-        ("DRAW", "L63", "Dawn of a New Age", "Draw", {}, "counter_uses", -1),
+        (
+            "DRAW",
+            "L63",
+            "Dawn of a New Age",
+            "Draw",
+            {},
+            "counter_uses",
+            "creatures",
+        ),
         # "This creature enters with four +1/+1 counters on it. / Whenever this
         # creature attacks or blocks, remove a +1/+1 counter from it. If you
         # do, it deals 1 damage to any target." (Clockwork Hydra)

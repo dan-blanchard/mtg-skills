@@ -749,7 +749,7 @@ class ManaLink:
     #: three coin counters: 3), as a death link's (``deaths.counter_uses``);
     #: and the event of the card's own trigger that untaps a card that doesn't
     #: untap in your untap step (``deaths.untapped_by``).
-    counter_uses: int | None = None
+    counter_uses: int | str | None = None
     untapped_by: str = ""
     #: Whether the card itself enters the battlefield tapped (CR 614.1d: "This
     #: artifact enters tapped" — Worn Powerstone; ``reads.enters_tapped_itself``),
@@ -2845,7 +2845,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     derived["spends"],
                 )
                 derived["counter_uses"] = fewer_uses(
-                    cast("int | None", facts.get("counter_uses")),
+                    cast("int | str | None", facts.get("counter_uses")),
                     derived["counter_uses"],
                 )
                 link = replace(link, **facts)  # type: ignore[arg-type]

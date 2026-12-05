@@ -3412,7 +3412,7 @@ class Paced(Protocol):
     (``deaths.DeathLink``) and a mana link (``mana.ManaLink``) both carry."""
 
     @property
-    def counter_uses(self) -> int | None: ...
+    def counter_uses(self) -> int | str | None: ...
     @property
     def watched(self) -> tuple[str, ...]: ...
     @property
@@ -3438,18 +3438,19 @@ def paced(
 ) -> float:
     """``count`` uses held to what the link's own facts allow, shared by both
     numbers: a use that spends counters the card entered with no more often
-    than those counters pay for (``counter_uses``: Walking Ballista's X, read
-    as ``costs.X_COST_VALUE``; Gnarlbark Elm's two -1/-1 counters, two a use:
-    once; counters it is given later are not read, and such an ability counts
-    once); and a repeatable one on the share of turns its event comes
+    than those counters pay for (``counter_uses``, :func:`counter_bound`:
+    Walking Ballista's X, read as ``costs.X_COST_VALUE``; Gnarlbark Elm's two
+    -1/-1 counters, two a use: once; Dawn of a New Age's hope counter for each
+    creature you control, the board's count as it arrives; counters it is
+    given later are not read, and such an ability counts once); and a
+    repeatable one on the share of turns its event comes
     (:func:`_share`), no more often than you have creatures to sacrifice (the
     creatures you hold plus the ones arriving over the turns it is out) or
     than the game holds another supply it spends (``Board.supply``).
     ``profile``: the uses by turn (:func:`use_turns`), whose turns read the
     measured spread of creature counts by turn where a share depends on it."""
     if link.counter_uses is not None:
-        bound = X_COST_VALUE if link.counter_uses < 0 else float(link.counter_uses)
-        count = min(count, bound * cast_by(mana_value, board, stays))
+        count = min(count, counter_bound(link.counter_uses, mana_value, board, stays))
     if not repeatable:
         return count
     count *= _share(link, board, profile)
@@ -3462,6 +3463,34 @@ def paced(
     for kind, each in link.spends:
         count = min(count, supply_over(board, kind, profiles) / each)
     return count
+
+
+def counter_bound(
+    uses: int | str, mana_value: float, board: Board, stays: Stays = ""
+) -> float:
+    """The uses the counters a card of ``mana_value`` enters with pay for
+    over a game, per seen copy (``counter_uses``,
+    ``supplies.counted_counter_uses``): a number of uses, or an X at
+    ``costs.X_COST_VALUE``, for each copy cast (:func:`cast_by`); a count of
+    objects the board carries ("This enchantment enters with a hope counter
+    on it for each creature you control." — Dawn of a New Age:
+    ``creatures``), that count on the board on the turn each copy arrives
+    (``mana_impact.count_on`` by turn), by the share of copies cast then
+    (:func:`cast_by`'s own weights)."""
+    if not isinstance(uses, str):
+        bound = X_COST_VALUE if uses < 0 else float(uses)
+        return bound * cast_by(mana_value, board, stays)
+    from mtg_utils._analysis.links.mana_impact import count_on
+
+    return sum(
+        share
+        * board.reaches[turn]
+        * count_on(uses, board, turn, creatures_by_turn=True)
+        for turn, share in board.arrival.turns(
+            mana_value, board.reaches, arrival_class(stays)
+        )
+        if turn < len(board.reaches)
+    )
 
 
 def at_chapter(

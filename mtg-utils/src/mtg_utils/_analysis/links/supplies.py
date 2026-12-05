@@ -10,6 +10,7 @@ same (the whole-pool identity of every link fact and number proves it).
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
@@ -64,6 +65,38 @@ def entering_counters(
     have this permanent enter with an additional +1/+1 counter on it. If you
     don't, it gains haste."; CR 614.1c: such an effect is a replacement
     effect)."""
+    node = _entering_put(tree, kind, chosen=chosen)
+    if node is None:
+        return None
+    count = getattr(node, "count", None)
+    if tag_of(count) == "Fixed" and isinstance(
+        value := getattr(count, "value", None), int
+    ):
+        return value
+    return -1
+
+
+def entering_counted(tree: ConceptTree, kind: str | None) -> str:
+    """What the counters of ``kind`` the card enters with count, where they
+    count objects on the battlefield and the board carries that count
+    (``mana._counts`` of an ``ObjectCount``, the read a counted amount takes:
+    "This enchantment enters with a hope counter on it for each creature you
+    control." — Dawn of a New Age: ``creatures``); ``""`` for any other (a
+    fixed number, an X, the colours of mana spent to cast it, a count the
+    board does not carry)."""
+    from mtg_utils._analysis.links.mana import _counts
+
+    count = getattr(_entering_put(tree, kind), "count", None)
+    if tag_of(getattr(count, "qty", None)) != "ObjectCount":
+        return ""
+    return _counts(count)
+
+
+def _entering_put(
+    tree: ConceptTree, kind: str | None, *, chosen: bool = False
+) -> object | None:
+    """The first instruction of the card's own replacements that puts
+    counters of ``kind`` on it as it enters (:func:`entering_counters`)."""
     for unit in tree.iter_units("replacement"):
         if chosen and not _a_choice_as_it_enters(unit.node):
             continue
@@ -75,12 +108,7 @@ def entering_counters(
                 or (kind is not None and getattr(node, "counter_type", None) != kind)
             ):
                 continue
-            count = getattr(node, "count", None)
-            if tag_of(count) == "Fixed" and isinstance(
-                value := getattr(count, "value", None), int
-            ):
-                return value
-            return -1
+            return node
     return None
 
 
@@ -240,14 +268,19 @@ def add_spends(
     return tuple(sorted(out.items()))
 
 
-def fewer_uses(*uses: int | None) -> int | None:
+def fewer_uses(*uses: int | str | None) -> int | str | None:
     """Of the uses counters pay for (:func:`counted_counter_uses`: ``-1`` an
-    X, read as ``costs.X_COST_VALUE``), the fewest; ``None`` where none is
-    read: an activation cost's and those given up as the ability resolves."""
+    X, read as ``costs.X_COST_VALUE``; a count the board carries), the
+    fewest; ``None`` where none is read: an activation cost's and those given
+    up as the ability resolves. A number beside a count the board carries is
+    taken as the fewer (no card of the bulk has both, 2026-12-05)."""
     read = [n for n in uses if n is not None]
     if not read:
         return None
-    return min(read, key=lambda n: X_COST_VALUE if n < 0 else n)
+    return min(
+        read,
+        key=lambda n: math.inf if isinstance(n, str) else X_COST_VALUE if n < 0 else n,
+    )
 
 
 def cost_spends(
@@ -261,13 +294,17 @@ def cost_spends(
     return add_spends(*((spend,) for spend in spent if spend is not None))
 
 
-def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
+def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | str | None:
     """How many times a cost that removes counters from the card itself can
     be paid out of the counters the card enters with: those counters over
     the number each use removes ("Remove two counters": two). ``-1`` where
     it enters with X of them and each use removes one (read as
-    ``costs.X_COST_VALUE`` uses); ``None`` where the read counts none (it
-    enters with none, or gets them later: Karlov, Fire Nation Turret)."""
+    ``costs.X_COST_VALUE`` uses); where it enters with one for each object
+    its controller has that the board counts and each use removes one, what
+    they count (:func:`entering_counted`: ``creatures`` for Dawn of a New
+    Age's hope counters, read at the board's count as the card arrives,
+    ``impact.counter_bound``); ``None`` where the read counts none (it enters
+    with none, or gets them later: Karlov, Fire Nation Turret)."""
     named = getattr(leaf, "counter_type", None)
     # a cost leaf names its kind as a variant's data, an instruction as a
     # string ("remove a +1/+1 counter from it" — Guiding Hydra's ``P1P1``)
@@ -279,7 +316,9 @@ def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | None:
     count = getattr(leaf, "count", 1)
     each = count if isinstance(count, int) and 0 < count < UNBOUNDED_COUNT else 1
     if entering < 0:
-        return -1 if each == 1 else int(X_COST_VALUE) // each
+        if each == 1:
+            return entering_counted(tree, kind) or -1
+        return int(X_COST_VALUE) // each
     return entering // each
 
 

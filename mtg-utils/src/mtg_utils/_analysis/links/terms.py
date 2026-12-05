@@ -251,8 +251,9 @@ class Payment:
     #: ``supplies.SUPPLIES``, from ``supplies.cost_spend``), else "".
     pool: str = ""
     #: For the card's own counters, how many uses the counters it enters with
-    #: pay for (``supplies.counted_counter_uses``: ``-1`` an X), else ``None``.
-    uses: int | None = None
+    #: pay for (``supplies.counted_counter_uses``: ``-1`` an X, a count the
+    #: board carries by its key), else ``None``.
+    uses: int | str | None = None
 
 
 @dataclass(frozen=True)
@@ -4082,7 +4083,7 @@ def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
     )
 
 
-def counters_given(s: Site) -> int | None:
+def counters_given(s: Site) -> int | str | None:
     """How many uses the card's own counters pay for where the instruction
     waits on the option priced as a cost (:func:`priced_option`) or the
     mandatory cost the board prices (:func:`paid_mandatory`) that removes

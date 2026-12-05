@@ -773,7 +773,7 @@ class DrawLink:
     attacked: bool = False
     sacrifices: int = 0
     spends: tuple[tuple[str, int], ...] = ()
-    counter_uses: int | None = None
+    counter_uses: int | str | None = None
     untapped_by: str = ""
     needs_copy: bool = False
     #: For a trigger on its controller's own cast ("Whenever you cast …"), how
@@ -2967,7 +2967,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                         link.spends,
                     )
                     uses = fewer_uses(
-                        cast("int | None", facts["counter_uses"]), link.counter_uses
+                        cast("int | str | None", facts["counter_uses"]),
+                        link.counter_uses,
                     )
                     used = {
                         **facts,

@@ -822,10 +822,12 @@ class DeathLink:
     #: any target" — Walking Ballista), or that gives one up as it resolves
     #: (``terms.counters_given``: "remove a hope counter from this
     #: enchantment. If you do" — Dawn of a New Age), how many uses the
-    #: counters the card enters with pay for: a number, or -1 for X ("enters
-    #: with X +1/+1 counters"); the fewer of the two where both. ``None`` for
+    #: counters the card enters with pay for: a number, -1 for X ("enters
+    #: with X +1/+1 counters"), or what they count where the board carries it
+    #: ("a hope counter on it for each creature you control": ``creatures``,
+    #: ``supplies.counted_counter_uses``); the fewer of the two where both. ``None`` for
     #: any other link, and where the card enters with none the read can see.
-    counter_uses: int | None = None
+    counter_uses: int | str | None = None
     #: Whether a link that reaches all takes only one player's permanents
     #: ("Destroy all creatures target opponent controls" — Angrath, Minotaur
     #: Pirate; "each creature that player controls" — Balefire Dragon), not
@@ -1135,7 +1137,7 @@ def _death_link(
     gives_up: bool = False,
     sacrifices: int = 0,
     spends: tuple[tuple[str, int], ...] = (),
-    counter_uses: int | None = None,
+    counter_uses: int | str | None = None,
     branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
@@ -4538,7 +4540,7 @@ def _taps_itself(unit: AbilityUnit) -> bool:
     )
 
 
-def counter_uses(tree: ConceptTree, unit: AbilityUnit) -> int | None:
+def counter_uses(tree: ConceptTree, unit: AbilityUnit) -> int | str | None:
     """How many times an activated ability whose cost removes counters from
     the card itself can be paid out of the counters the card enters with
     (:func:`_counted_counter_uses`; ``DeathLink.counter_uses``), ``None`` for

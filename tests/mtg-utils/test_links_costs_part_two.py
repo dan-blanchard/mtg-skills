@@ -362,12 +362,20 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
         # Dawn of a New Age: "This enchantment enters with a hope counter on it
         # for each creature you control. / At the beginning of your end step,
         # remove a hope counter from this enchantment. If you do, draw a card."
-        # (G54: no condition). The counters it enters with are a count read as
-        # an X, the stated 3 (``costs.X_COST_VALUE``), so 3 x the copies cast
-        # by its turns out (0.8300 / 0.8533 / 0.8773, the number's
-        # intermediate) x 0.95: 2.3654, 2.4318, 2.5003 (main: 0.5519, 0.5674,
-        # 0.5834; uncapped 2.9562, 3.3779, 3.8140)
-        ("Dawn of a New Age", "gained", (2.3654, 2.4318, 2.5003)),
+        # (G54: no condition). Fix round 1: the counters it enters with are
+        # the creatures you control as each copy arrives (``supplies.
+        # entering_counted``: ``creatures``; ``impact.counter_bound``): over
+        # its arrival turns, each copy's share cast then times the board's
+        # mean count of your creatures on that turn (``Board.mean_on``); on
+        # Commander 0.0226 x 0.057 (turn 1) + 0.1845 x 0.242 + 0.1086 x 0.700
+        # + 0.0989 x 1.242 + 0.0883 x 1.904 + 0.0778 x 2.488 + 0.0673 x 2.981
+        # + 0.0570 x 3.362 + the twelve later turns: 1.6671 (limited 1.8014,
+        # Brawl 1.2654; the review's hand sums over the board's measured
+        # arrival shares and creature means), x 0.95 a card: 1.7114,
+        # 1.2021, 1.5838. The cap binds (uncapped 2.9562, 3.3779, 3.8140);
+        # the stated X of 3 read before it 2.3654, 2.4318, 2.5003 (main:
+        # 0.5519, 0.5674, 0.5834)
+        ("Dawn of a New Age", "gained", (1.7114, 1.2021, 1.5838)),
         # Clockwork Hydra: "This creature enters with four +1/+1 counters on
         # it. / Whenever this creature attacks or blocks, remove a +1/+1 counter
         # from it. If you do, it deals 1 damage to any target." Its attacks and
