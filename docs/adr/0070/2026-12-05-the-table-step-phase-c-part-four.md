@@ -209,7 +209,7 @@ What it needs: either the word row's predicate given the link's record and unit 
 keeps the word on those shapes, read as main reads them), or the four readings fixed first (the
 record reading an option's give-up on the later sentences it gates; a skipped draw step as a
 card taken; a removal in one arm counted once; a player target's comparison as a condition).
-The other fifty movers read as their texts say: a free "you may" repeating at its trigger's rate,
+The other fifty movers were taken to read as their texts say (the review found more among them that do not: below): a free "you may" repeating at its trigger's rate,
 a loot's discard taken, Sylvan Library's put-back taken, a "you may" whose downside is no card
 (Peace in Our Time's "If they do, they can't attack this turn", Academy Loremaster's "spells
 they cast this turn cost {2} more"). The tables stay as C5 left them.
@@ -228,3 +228,41 @@ Blast rising from about rank 3,500 to 2,200 on "the commander dying"); on the Hi
 board none. CI's checks and the standing checks pass (`ci-final.txt`,
 `standing-checks-edbc4e4e.txt`). The tables, counted from the code: DRAW 19 rows (twelve
 blocked), MANA 14 (ten blocked), DEATH 23 (eighteen blocked), USES 2 (one blocked).
+
+### What the review left
+
+`~/mtg/tuner-work/cause-graph/drafts/review-table-c4.md`: merge after text fixes; no code or
+number to change. Exactly the six named cards' numbers moved; link facts on 26 cards (15 by
+C3, 11 by C5, none by the simplify pass); the reviewer's hand values from the boards' inputs
+equal the code's (Shakedown Heavy 0.4162 on Commander, 0.4377 on Brawl; Calibrated Blast
+theirs 0.86307 x 0.915 = 0.7897 and 0.79678 x 0.915 = 0.7291; The Last Ronin 0.6540 / 0.5426;
+U.S.S. Farragut 0.7462 / 0.6566); the two kept rows are right (DRAW L25d: on the deciding
+player's own share the "may" is that player's option, and no number reads that share; DRAW
+L43b: deleting it would read Zur's Weirding's other-player option twice, 0.166 against
+0.2377). Left for later slices:
+
+- **C13 needs more than the eight cards named.** Several of the other fifty repeat a return
+  of a target card from the graveyard and would read as finding one every time (Wort,
+  Boggart Auntie's "you may return target Goblin card from your graveyard to your hand";
+  Ravos, Soultender; Krile Baldesion; Necromantic Thirst; Emeria Shepherd; Treasury Thrull;
+  Sword of Light and Shadow), and others a search for a card type read as always finding
+  one (Ratcatcher, Tempest Hawk, Remembrance): Oath of Ghouls's gap. A trigger with no legal
+  target is removed from the stack (CR 603.3d), so a repeating return needs a graveyard
+  supply and a repeating search a library one before the count-once word can go.
+- **C5 also reaches a "when you do" whose instruction needs something given up**: Tip the
+  Scales ("Sacrifice a creature. When you do, all creatures get -X/-X until end of turn,
+  ..."; its ruling: "You must sacrifice exactly one creature if you control one at that
+  time. Doing so causes a 'reflexive' ability to trigger."), Minsc & Boo, Timeless Heroes's
+  -2, Yannik, Scavenging Sentinel ("exile another creature you control until Yannik leaves
+  the battlefield. When you do, ..."), Cemetery Desecrator, Nyssa of Traken. Main's DEATH L4
+  already read their death links with no condition, so only Minsc & Boo's planeswalker and
+  battle damage links' facts move and no number does; their links count no creature given
+  up. It is the cost ruling's case ("Do X. If you do, Y" with X mandatory: a cost priced by
+  its supply) under "when you do": for the slice on costs. "Any number" read as mandatory
+  (Yotia Declares War) also fits Nihiloor, Teferi Akosa of Zhalfir's -3, Nyssa of Traken and
+  Jalira's Show.
+- **"The waited-on instruction is the controller's own" holds on today's cards, not in the
+  code.** `terms.reflexive_on_mandatory` checks the relation and the wait only; no card of
+  the bulk has a "When they do" or "When that player does", and no reached record's
+  instruction is another player's. A card that printed one would be read as the
+  controller's until the view asks whose instruction it waits on.

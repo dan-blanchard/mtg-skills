@@ -801,6 +801,20 @@ phase-rs issue.
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
   creatures) each is to be priced by its supply.
+  (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
+  optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
+  repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
+  Boggart Auntie; Ravos, Soultender; Krile Baldesion; Necromantic Thirst; Emeria Shepherd;
+  Treasury Thrull; Sword of Light and Shadow) and a repeating SEARCH for a card type a
+  library supply (Ratcatcher, Tempest Hawk, Remembrance): a trigger with no legal target is
+  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: a "when you do" after a
+  mandatory instruction that gives something up reads no condition and counts nothing given
+  up (Tip the Scales's "Sacrifice a creature. When you do, ..."; Minsc & Boo, Timeless
+  Heroes's -2; Yannik, Scavenging Sentinel; Cemetery Desecrator; Nyssa of Traken): the cost
+  ruling's shape under "when you do"; and "any number" read as mandatory (Yotia Declares War,
+  Nihiloor, Teferi Akosa of Zhalfir's -3, Jalira's Show). (iii) `terms.reflexive_on_mandatory`
+  does not ask whose instruction the "when you do" waits on (no card of today's bulk has
+  another player's).
   (f0) LEFT BY THE REVIEW OF "THE ANY SIDE" (`drafts/review-any-side.md`). (i) A CARD COUNTS
   ITSELF AS ITS OWN VICTIM THOUGH ITS FILTER EXCLUDES IT: on the controller's side with the
   card out `impact._edict_takes` reads the creatures out, the card among them, and no filter.
