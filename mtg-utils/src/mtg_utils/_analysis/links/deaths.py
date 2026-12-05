@@ -58,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chai
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
     BLINK_RETURNS,
+    MISSING,
     OPPONENT_ACTOR_TAGS,
     acts_on_a_group,
     affected_tag,
@@ -102,7 +103,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     pt_mod_signs,
     random_mode_count,
     removes_its_card,
-    requires_condition_inner,
     sacrifices_every_match,
     static_affected,
     static_mode_tag,
@@ -3795,7 +3795,7 @@ _PRICED_RESTRICTIONS: frozenset[str] = frozenset(
 )
 
 
-def _restriction_blockers(node: object, *, held: bool = False) -> tuple[str, ...]:
+def _restriction_blockers(node: object, *, held: bool) -> tuple[str, ...]:
     """The activation restrictions the number does not read ("Activate only
     once", a condition on the game the record holds settled). One owner each
     (the owner's ruling of 2026-12-04 on activation restrictions): a timing
@@ -3810,14 +3810,13 @@ def _restriction_blockers(node: object, *, held: bool = False) -> tuple[str, ...
         tag = tag_of(restriction) or ""
         if tag in _PRICED_RESTRICTIONS:
             continue
-        if tag in terms.RESTRICTION_CONDITIONS:
-            inner = (
-                requires_condition_inner(restriction)
-                if tag == "RequiresCondition"
-                else restriction
-            )
-            if inner is not None and (held or not terms.restriction_parts(inner)):
-                continue
+        inner = terms.restriction_condition(restriction)
+        if (
+            inner is not MISSING
+            and inner is not None
+            and (held or not terms.restriction_parts(inner))
+        ):
+            continue
         out.append(f"the restriction {tag}")
     return tuple(out)
 

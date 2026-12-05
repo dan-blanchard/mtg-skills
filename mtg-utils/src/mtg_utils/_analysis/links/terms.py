@@ -821,6 +821,32 @@ def _timing(cond: object) -> bool:
     return bool(leaves) and all(tag_of(x) in TIMING_RESTRICTIONS for x in leaves)
 
 
+def restriction_condition(restriction: object) -> object:
+    """The condition one activation restriction carries, where it is one
+    (:data:`RESTRICTION_CONDITIONS`): a ``RequiresCondition``'s inner
+    (``None`` for the empty marker phase leaves), or the restriction itself
+    for a level, a counter threshold or "Solved"; ``MISSING`` for a timing
+    or count limit, which is no condition (a use fact)."""
+    tag = tag_of(restriction) or ""
+    if tag not in RESTRICTION_CONDITIONS:
+        return MISSING
+    return (
+        r.requires_condition_inner(restriction)
+        if tag == "RequiresCondition"
+        else restriction
+    )
+
+
+def restriction_on_own_zones(c: Condition) -> bool:
+    """An activation restriction the record holds open on the zones the card
+    is in ("Activate only if Skyblade's Boon is on the battlefield or in your
+    graveyard": phase's ``Or`` of two ``SourceInZone``), where the record
+    settles one such zone (``reads.is_zone_fact``) but not an "or" of two.
+    The removal links read it as no condition (``legacy`` DEATH L3b), and
+    :func:`holds_restriction` leaves its count-once word."""
+    return c.placed == "restriction" and c.asks == "zone_fact" and c.settled == "open"
+
+
 def restriction_parts(inner: object) -> tuple[object, ...]:
     """The parts of an activation restriction's condition (``inner``: a
     ``RequiresCondition``'s, or the restriction itself for a level, a
@@ -1376,14 +1402,13 @@ def holds_restriction(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether the record of one of the card's own abilities holds an open
     condition from its activation restrictions (placed ``restriction``,
     :func:`restriction_parts`): a state of the game the ability waits on,
-    which every number reads by that condition alone. Not an "or" of the
-    zones the ability works from, which the record holds open where it
-    settles one zone ("Activate only if Skyblade's Boon is on the battlefield
-    or in your graveyard"): the removal links read it as no condition
-    (``legacy`` DEATH L3b) and the count-once word still holds it."""
+    which every number reads by that condition alone; not an "or" of the
+    zones the ability works from (:func:`restriction_on_own_zones`)."""
     rec = terms(tree).get(TermsKey(tree.name, unit.origin, unit.index, ()))
     return rec is not None and any(
-        c.placed == "restriction" and c.settled == "open" and c.asks != "zone_fact"
+        c.placed == "restriction"
+        and c.settled == "open"
+        and not restriction_on_own_zones(c)
         for c in rec.conditions
     )
 
@@ -2363,14 +2388,9 @@ class _Builder:
             if _won(cond):
                 outcomes.append(_WON)
         for restriction in r.list_field(root, "activation_restrictions"):
-            tag = tag_of(restriction) or ""
-            if tag not in RESTRICTION_CONDITIONS:
+            inner = restriction_condition(restriction)
+            if inner is MISSING:
                 continue
-            inner = (
-                r.requires_condition_inner(restriction)
-                if tag == "RequiresCondition"
-                else restriction
-            )
             if inner is None:
                 unplaced.append("an activation restriction with no condition")
                 continue

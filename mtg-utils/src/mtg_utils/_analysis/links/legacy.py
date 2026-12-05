@@ -761,20 +761,14 @@ def _holds(
 ) -> Callable[[Read], bool]:
     """A row's predicate: a condition of the record ``test`` names, on a read
     ``gate`` (if given) passes."""
-
-    def applies(d: Read) -> bool:
-        return (gate is None or gate(d)) and any(
-            test(c) for c in d.site.record.conditions
-        )
-
-    return applies
+    return _holds_kept(lambda _d, c: test(c), gate)
 
 
 def _unread(
     test: Callable[[tm.Condition], bool],
 ) -> Callable[[tm.Terms, Read], tm.Terms]:
     """A row's reading: the record without the conditions ``test`` names."""
-    return lambda rec, _d: _without(rec, test)
+    return _unread_kept(lambda _d, c: test(c))
 
 
 def _unplaced_condition(d: Read) -> bool:
@@ -1927,14 +1921,6 @@ def _reads_conditions(d: DeathRead) -> bool:
     return d.via in _READS_CONDITIONS and d.root is not None
 
 
-def _own_zones_restriction(c: tm.Condition) -> bool:
-    """L3b: an activation restriction the record holds open on the zones the
-    card is in ("Activate only if Skyblade's Boon is on the battlefield or in
-    your graveyard": phase's ``Or`` of two ``SourceInZone``), where the record
-    settles one such zone (``reads.is_zone_fact``) but not an "or" of two."""
-    return c.placed == "restriction" and c.asks == "zone_fact" and c.settled == "open"
-
-
 def _own_wrapper_condition(d: DeathRead) -> tuple[object, object]:
     """The condition on the instruction's own wrapper, else the condition of
     the nearest clause before it in its sentence that reaches it
@@ -2353,8 +2339,8 @@ DEATH: tuple[Departure, ...] = (
         "an activation restriction on the ability's own zones joined by 'or' is"
         " no condition (the count-once whitelist's restriction word holds it)",
         1,
-        _holds(_own_zones_restriction, _reads_conditions),
-        reads=_unread(_own_zones_restriction),
+        _holds(tm.restriction_on_own_zones, _reads_conditions),
+        reads=_unread(tm.restriction_on_own_zones),
         blocked_by="the record settles an activation restriction on one zone"
         " the ability works from (reads.is_zone_fact: 'Activate only if this"
         " card is in your graveyard' is no condition) but holds an 'or' of two"
