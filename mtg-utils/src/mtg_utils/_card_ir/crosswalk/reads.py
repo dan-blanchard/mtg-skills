@@ -8101,11 +8101,20 @@ def linked_exile_uses(
     on it that refers either to "the exiled cards" or to cards "exiled with
     [this object]," these abilities are linked."): Oblivion Ring's return,
     Mosswort Bridge's "{G}, {T}: You may play the exiled card without paying
-    its mana cost if …" after its hideaway (CR 702.75a)."""
+    its mana cost if …" after its hideaway (CR 702.75a). The instructions
+    are found once per tree (:func:`memo_on`)."""
+    found = memo_on(tree, "_xw_linked_exile_uses", _exiled_by_source_uses)
+    return tuple((other, node) for other, node in found if other is not unit)
+
+
+def _exiled_by_source_uses(
+    tree: ConceptTree,
+) -> tuple[tuple[AbilityUnit, TypedMirrorNode], ...]:
+    """:func:`linked_exile_uses`' walk: every instruction of the tree on
+    ``ExiledBySource``, with its unit."""
     return tuple(
         (other, c.node)
         for other in tree.units
-        if other is not unit
         for c in other.effects
         if isinstance(c.node, TypedMirrorNode)
         and tag_of(getattr(c.node, "target", None)) == "ExiledBySource"

@@ -2719,11 +2719,9 @@ class _Builder:
         keyword = KEYWORD_DELIVERIES.get(tag_of(node) or "")
         if keyword is not None:
             # the keyword's own optional cost, paid as the spell was cast
-            _rule, how, what, when, surface = KEYWORD_TERMS[keyword]
-            decides.append(_dec("you", cast("How", how), "taken", "keyword"))
-            gives_up.extend(
-                self._keyword_payment(keyword, cast("What", what), when, surface)
-            )
+            kw_decides, kw_gives = self._keyword_terms(keyword)
+            decides.extend(kw_decides)
+            gives_up.extend(kw_gives)
         if wrapper is not None:
             if getattr(wrapper, "optional", None) is True or isinstance(
                 getattr(wrapper, "optional_for", None), str
@@ -3581,6 +3579,22 @@ class _Builder:
             unplaced=tuple(dict.fromkeys(unplaced)),
         )
 
+    def _keyword_terms(
+        self, keyword: str
+    ) -> tuple[tuple[Decider, ...], tuple[TermsKey, ...]]:
+        """What a keyword of :data:`KEYWORD_TERMS` has its controller decide
+        and give up, as its own record holds it and as an instruction it
+        delivers (:data:`KEYWORD_DELIVERIES`) carries it."""
+        _rule, how, what, when, surface = KEYWORD_TERMS[keyword]
+        gives_up: tuple[TermsKey, ...] = ()
+        if what:
+            gives_up = self._keyword_payment(keyword, what, when, surface)
+        decides: tuple[Decider, ...] = ()
+        if how:
+            arm: DecidedArm = "declined" if how == "unless" else "taken"
+            decides = (_dec("you", cast("How", how), arm, "keyword"),)
+        return decides, gives_up
+
     def _keywords(self) -> None:
         """A record per keyword the links read by name (:data:`KEYWORD_TERMS`),
         and per rule they carry with no node (:data:`RULE_RECORDS`)."""
@@ -3597,17 +3611,9 @@ class _Builder:
             ),
         ]
         for keyword in dict.fromkeys(k for k in named if isinstance(k, str)):
-            row = KEYWORD_TERMS.get(keyword)
-            if row is None:
+            if keyword not in KEYWORD_TERMS:
                 continue
-            _rule, how, what, when, surface = row
-            gives_up: tuple[TermsKey, ...] = ()
-            if what:
-                gives_up = self._keyword_payment(keyword, what, when, surface)
-            decides: tuple[Decider, ...] = ()
-            if how:
-                arm: DecidedArm = "declined" if how == "unless" else "taken"
-                decides = (_dec("you", cast("How", how), arm, "keyword"),)
+            decides, gives_up = self._keyword_terms(keyword)
             self.records[keyword_key(tree, keyword)] = Terms(
                 role="keyword", ability=None, decides=decides, gives_up=gives_up
             )
@@ -3777,10 +3783,15 @@ def open_conditions(s: Site) -> tuple[Condition, ...]:
     )
 
 
+#: The waits on an instruction that gives something up: an action of the
+#: controller's or a "pay" instruction (:meth:`_Builder._after`).
+GIVING_UP_WAITS: frozenset[WaitsOn] = frozenset({"action", "payment"})
+
+
 def _your_cost(a: After) -> bool:
     """The wait is on an option of the controller's own that gives something
-    up (an ``action`` or a ``payment``, :meth:`_Builder._after`)."""
-    return a.waits_on in ("action", "payment") and a.decider == "you"
+    up (:data:`GIVING_UP_WAITS`)."""
+    return a.waits_on in GIVING_UP_WAITS and a.decider == "you"
 
 
 def _mandatory_cost(a: After) -> bool:

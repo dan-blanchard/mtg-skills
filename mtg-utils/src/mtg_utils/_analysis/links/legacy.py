@@ -940,30 +940,21 @@ def _after_no_decider(rec: tm.Terms, _d: Read) -> tm.Terms:
     return dataclasses.replace(rec, after=dataclasses.replace(rec.after, decider=None))
 
 
-#: What a wait the clause creating a delayed trigger has on the controller's
-#: own instruction is (:attr:`terms.After.waits_on`, decider the controller's
-#: or none) where the rows L64 keep the reading before the record carried it
-#: into the delayed trigger's body: a free option (no ruling reads an "if you
-#: do" after the controller's own free option), a mandatory instruction or
-#: one the record cannot read, an option under a condition of its own. A
-#: payment or an action of the controller's is read as the record reads the
-#: same wait outside a delayed trigger.
-_HELD_DELAYED_WAITS: frozenset[str] = frozenset(
-    {"free_option", "mandatory", "unknown", "conditional_option"}
-)
-
-
 def _held_delayed_wait(d: Read) -> bool:
     """The instruction is in a delayed trigger's body and waits on the
     "if you do" of the clause that creates it (:attr:`terms.After.delayed`),
-    on an instruction of the controller's own of a kind
-    :data:`_HELD_DELAYED_WAITS` names."""
+    on an instruction of the controller's own that gives nothing up the
+    record reads (not :data:`terms.GIVING_UP_WAITS`): a free option (no
+    ruling reads an "if you do" after the controller's own free option), a
+    mandatory instruction or one the record cannot read, an option under a
+    condition of its own. A payment or an action of the controller's is read
+    as the record reads the same wait outside a delayed trigger."""
     a = d.site.record.after
     return (
         a is not None
         and a.delayed
         and a.decider in (None, "you")
-        and a.waits_on in _HELD_DELAYED_WAITS
+        and a.waits_on not in tm.GIVING_UP_WAITS
     )
 
 
