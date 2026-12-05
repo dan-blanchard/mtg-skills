@@ -435,8 +435,28 @@ outcome the text gives holding no instruction, ``terms.Outcome.missing``) at
 removal's reading before S7, 2 cards; DEATH L5c holds an "otherwise" whose
 "if" is an option on a trigger at a step of every player's turn at
 removal's reading before S5 until the owner rules on such a decision, 1 card.
-The tables as the code has them now: :data:`DRAW` 16 rows (ten blocked),
-:data:`MANA` 10 (eight blocked), :data:`DEATH` 25 (twenty-one blocked),
+Record fixes, part two (ADR-0070's amendment "record fixes, part two: eight
+one-card gaps in the record"): fix 1, a Ring-bearer chosen is a condition
+(CR 701.54a; :data:`terms.MODE_AS_ENTERED` holds the chosen label alone, Call
+of the Ring's choice its trigger's event, which DRAW L48 now also reads),
+deleted DRAW L12b; fix 2, a label another player chooses in the ability is
+their decision (``terms.Decider`` ``chooses``), deleted DEATH L12c; fix 3, a
+guessed outcome is the guessing player's condition, deleted DRAW L28 and
+DEATH L28; fix 4, an ability's own condition the record cannot place is
+carried to its instructions (``terms._unplaced_held``), deleted DEATH L28b and
+added DEATH L28c, blocked, for a static reduction under one (Tahngarth's
+Rage); fix 5, the opponent who picked what a parked clause reaches decides it
+(``reads.picked_by_an_opponent``), deleted DEATH L16d; fix 6, "its controller
+may" is the controller of the object the ability targets
+(``terms._Builder._object_controller``), deleted DEATH L17b and narrowed L17
+to an object the parse names as the controller's own (Disorienting Choice);
+fix 7, an "or" of the zones an ability works from is its zone fact
+(``reads.is_zone_fact``), deleted DEATH L3b. Fix 8 (MANA L10) stopped: the
+parse types "Put a land card from among them" and "You may put a land card
+from among them" alike, so the record cannot take an option only from the
+text without a ``misparsed_shapes`` row.
+The tables as the code has them now: :data:`DRAW` 14 rows (eight blocked),
+:data:`MANA` 10 (eight blocked), :data:`DEATH` 20 (sixteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -447,8 +467,9 @@ amendments "the table step, phase A", "the table step, phase C, part one",
 three" and "the table step, phase C, part four"; its amendments "costs, part
 one: what a card makes its controller give up on resolution", "costs, part
 two: a cost paid as an ability resolves is priced as an activation cost is"
-and "record fixes, part one: a delayed trigger's wait, a gift's delivery,
-hideaway's key".
+"record fixes, part one: a delayed trigger's wait, a gift's delivery,
+hideaway's key" and "record fixes, part two: eight one-card gaps in the
+record".
 """
 
 from __future__ import annotations

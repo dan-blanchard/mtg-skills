@@ -1213,6 +1213,22 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **What record fixes, part two left** (2026-12-06, ADR-0070's amendment "record fixes, part
+  two: eight one-card gaps in the record"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/`).
+  (a) DEATH L28c, blocked: a static reduction under its own condition the record cannot place
+  (Tahngarth's Rage's "Otherwise, it gets -2/-1": a question for the owner, 0.516 kept or
+  0.361 as a condition, theirs on Commander; Homarid). (b) DEATH L17, blocked: Disorienting
+  Choice's "target artifact or enchantment that player controls", which phase writes as
+  `controller: You` (a `misparsed_shapes` row; a link fact). (c) MANA L10, fix 8 stopped:
+  phase types "Put a land card from among them" (Cavalier of Thorns, Hit It!) and "You may
+  put" alike, so the record cannot take an option only from the text without a
+  `misparsed_shapes` row; deleting the row moves no number on its 19 cards (17 have a real
+  "may", "up to" or "any number"): a question for the owner. (d) The "any" side of a
+  decider who may be the controller and is not each player's reads another player's share
+  (Livio, Oathsworn Sentinel's any 0.508 below its your side 0.726). (e) Star Athlete's and
+  Pillar Tombs of Aku's your-side values rest on the number's own uses and cap, not a hand
+  count of the board's turns. (f) A scoring run: Pillar Tombs of Aku enters the top 25 of 116
+  Commander need pages.
 - **What record fixes, part one left** (2026-12-05, ADR-0070's amendment "record fixes, part
   one: a delayed trigger's wait, a gift's delivery, hideaway's key"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-1/`). (a) DRAW L64 and DEATH L64, blocked:
