@@ -642,11 +642,8 @@ phase-rs issue.
   takes as a land.
 - **What the review of the table step's B1-0 and B1-1 left** (2026-12-04,
   `~/mtg/tuner-work/cause-graph/drafts/review-table-b1a.md`; card text from the lookups). (a)
-  FOR B1-3: the "unless" payers who control the object the ability names move with the share
-  (Crystal Shard, Carrionette, Erratic Portal, Excise, Fade Away: a commit of their own); on
-  your own share "a permanent of their choice" is still a victim's pick at 0.25 (Aether
-  Barrier, Possessed Portal: `impact._victim_picks_another`); two tests to write first (an
-  aligned "if they do"; `test_no_share_changes_no_fact` against literal values). (b) The
+  and (e) DONE by B1-3 (ADR-0070's amendment "the table step, B1-3: the share, turned on":
+  items 0, 3, 4, 6). (b) The
   step-player "may" recorded as the controller's (B1-0 c, put back) also holds on Braids,
   Conjurer Adept ("At the beginning of each player's upkeep, that player may put an artifact,
   creature, or land card from their hand onto the battlefield."), Cheering Crowd ("At the
@@ -663,10 +660,7 @@ phase-rs issue.
   God of Slaughter's "deals 2 damage to that player unless they sacrifice a creature of their
   choice" as yours; no decider at all on Rhystic Cave ("Add one mana of that color unless any
   player pays {1}.": its mana reads unconditional) and Wumpus Aberration ("target opponent may
-  put a creature card from their hand onto the battlefield."). (e) `terms.your_option`
-  resolves the share inline, beside `terms.resolved`; `resolved` leaves an After's payment
-  fields as set for another player's option (latent: no aligned "if they do" gives up a plain
-  creature today).
+  put a creature card from their hand onto the battlefield.").
 - **What the table step's B1-0 and B1-1 left** (2026-12-04; ADR-0070's amendment "the table
   step, B1: a decider who may be the controller"; the design
   `~/mtg/tuner-work/cause-graph/drafts/design-b1-decider.md`; proofs
@@ -708,7 +702,8 @@ phase-rs issue.
   Sanctum ("Each opponent who does can't attack you during their next turn.") and City Hall, a
   plane legal nowhere ("Each player who does can't attack you during their next turn."), whose
   `AddRestriction` it reads as each player's; no link is built from a restriction, so no fact
-  reads it. Settle before B1-3 (`table-b1a/out/reach-*.txt`).
+  reads it. Checked for B1-3: no link's share asks about those records (the only read is the
+  card-draw outcomes', on no share: `impact/table-b1-3/reach_c.txt`); fix it before one does.
   (i) Fraying Line, Emberwilde Djinn and Umbilicus ("At the beginning of each player's upkeep,
   that player may pay ...") are recorded as the controller's option: phase writes the payer
   `Controller`. B1-0 c read them as the step's player's and was put back: it moved no number,
@@ -725,8 +720,34 @@ phase-rs issue.
   your free decline)? Q2, a commander need page on "any creature dies" (a wait with
   `whose` any) for a link whose certainty differs by share (Pillar Tombs of Aku, Curse of the
   Cabal, Aether Barrier, Possessed Portal, Slow Motion, Plague Fiend): read your share (sure
-  suppliers), the opponents' (unsure), or the better? Until it is answered the `any` side
-  reads no share (`impact.SIDE_SHARE`).
+  suppliers), the opponents' (unsure), or the better? B1-3 built the opponents' (cautious)
+  reading (`impact.SIDE_SHARE["any"]`) and measured the pages under yours (its ADR file and
+  `impact/table-b1-3/`); Q1 kept today's reading (another player's decision on every use;
+  Pillar Tombs of Aku's own sacrifice reads `certain` False on every share since DEATH L43c
+  went). Both stay the owner's.
+- **What the table step's B1-3 (the share, turned on) left** (2026-12-04; ADR-0070's
+  amendment "the table step, B1-3: the share, turned on"; proofs
+  `~/mtg/tuner-work/cause-graph/impact/table-b1-3/`). (a) `impact.FREE_CHOICE_HELD` holds three
+  links at the victim's share whose `whose` reads either side where the text names only an
+  opponent's permanent (wrong by the text before and after B1-3; the free choice would read
+  0.883, 0.642, 0.573 on Commander): Michiko Konda, Truth Seeker and Strangling Grasp (phase
+  writes "that player" / "enchanted permanent's controller" as `ParentTargetController` in a
+  trigger with no target) and Dispersal ("Each opponent returns ...": `ScopedPlayer` with no
+  player scope). Fix the read once per shape (the correction layer or the whose read), then
+  delete the hold and its test. (b) The proof kit's table scan builds the removal links with
+  no share, so a removal row that turns a card only on one share recounts short: DEATH L17b
+  (stated 2: Pillar Tombs of Aku on the controller's share, Star Athlete) recounts 1, and the
+  scan cannot see a share-only turn at all (B1-3's transient L63 recounted 0 of its 9).
+  Per-share counts came from `variants_b13.py`. (c) Cost: another player's leave-link build
+  equals the build with no share on every testkit card (`test_any_side_reads_another_players_share`):
+  checked over the whole bulk it could reuse that build (one build and one write-back
+  namespace fewer); card draw and mana resolve every fact on a share even on a tree that reads
+  the same on every share (`terms.reads_by_share`, removal's shortcut). (d) Carrionette's own
+  exile ("Exile this card ... Activate only if this card is in your graveyard.") is a self
+  leave link counted at 1 on your side though the card is in the graveyard, not on the
+  battlefield (older than B1; its value on your side is that link plus the creature's). (e)
+  `draws._base` takes `whose` and every caller passes it to `DrawLink` again (the review's
+  simplification, not taken: twenty sites for no value).
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
