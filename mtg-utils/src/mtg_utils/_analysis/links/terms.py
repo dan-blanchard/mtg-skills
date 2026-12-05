@@ -3031,8 +3031,11 @@ class _Builder:
             settled: Settled = "open"
             if (holder is root or holder is head) and r.is_zone_fact(root, part):
                 settled = "always"
-            elif placed == "restriction" and met_as_it_enters(self.tree, part):
-                # met by the card's own free choice as it enters: no condition
+            elif placed == "restriction" and (
+                met_as_it_enters(self.tree, part) or r.met_by_its_cost(root, part)
+            ):
+                # met by the card's own free choice as it enters, or by every
+                # use that pays the ability's cost: no condition
                 settled = "always"
             else:
                 held = r.cast_held(root, part, self.counted["chosen_zones"])

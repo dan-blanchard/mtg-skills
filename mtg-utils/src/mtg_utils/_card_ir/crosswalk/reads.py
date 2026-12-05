@@ -10787,6 +10787,34 @@ def is_zone_fact(node: object, condition: object) -> bool:
     )
 
 
+def met_by_its_cost(node: object, condition: object) -> bool:
+    """Whether an activation restriction's part is met by every use that pays
+    the ability's own cost: "Activate only if enchanted land is untapped" on
+    "Tap enchanted land: ..." (Tourach's Gate; Earthlore), phase's
+    ``SourceUntappedAttachedTo`` of a type beside a cost that taps the object
+    the card is attached to (:func:`names_attached_object`) of that type, by
+    a ``SetTapState`` the cost carries or a ``Tap`` leaf of it. CR 118.3: "a
+    permanent that's already tapped can't be tapped to pay a cost", so the
+    object is untapped whenever the cost is paid: a condition the counted use
+    always meets, no condition."""
+    if tag_of(condition) != "SourceUntappedAttachedTo":
+        return False
+    kind = getattr(condition, "required_type", None)
+    for leaf in iter_cost_leaves(getattr(node, "cost", None)):
+        tap = getattr(leaf, "effect", None) if tag_of(leaf) == "EffectCost" else leaf
+        target = getattr(tap, "target", None)
+        if (
+            (
+                (tag_of(tap) == "SetTapState" and settap_state(tap) == "Tap")
+                or tag_of(tap) == "Tap"
+            )
+            and names_attached_object(target)
+            and kind in list_field(target, "type_filters")
+        ):
+            return True
+    return False
+
+
 def _functions_on_battlefield(unit: AbilityUnit) -> bool:
     """Whether an activated ability can be activated while its object is on the
     battlefield: no other :func:`activation_zone` (cycling, CR 702.29a, "functions

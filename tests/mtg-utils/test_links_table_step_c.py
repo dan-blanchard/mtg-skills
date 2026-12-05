@@ -1216,3 +1216,41 @@ def test_fix1_a_restriction_met_as_it_enters_removes_in_full(board, side, hand, 
     assert impact(card, board, side)[0] == pytest.approx(hand, abs=WITHIN)
     if in_row is not None:
         assert removes_for_a_row(card, board) is in_row
+
+
+def test_fix2_a_restriction_its_cost_always_meets_is_no_condition():
+    """Tourach's Gate: "Tap enchanted land: Attacking creatures you control get
+    +2/-1 until end of turn. Activate only if enchanted land is untapped."
+    CR 118.3: "a permanent that's already tapped can't be tapped to pay a
+    cost", so every use that pays the cost meets the restriction: the record
+    holds it met, no open condition."""
+    tree = trees_for(test_card("Tourach's Gate"))[0]
+    (unit,) = [u for u in tree.units if list_field(u.node, "activation_restrictions")]
+    assert not holds_restriction(tree, unit)
+    (pump,) = [
+        link
+        for link in counted_links(test_card("Tourach's Gate"))
+        if link.verb == "PumpAll"
+    ]
+    assert not pump.conditional
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Tourach's Gate, yours: the Thrull sacrifice ("Sacrifice a Thrull: Put
+        # three time counters on this Aura.") plus the pump's -1 toughness to
+        # your attackers, now in full and held once by its restriction word as
+        # on main: the number's own figures, intermediates (Commander: the
+        # sacrifice 0.1109, the pump 0.3765). Was the sacrifice plus 0.70 of
+        # the pump: 0.3009 / 0.3630 / 0.3745. No row: the side is yours.
+        # commander: 0.1109 + 0.3765 = 0.4874
+        (LIMITED, 0.3955),
+        (BRAWL, 0.4858),
+        (COMMANDER, 0.4874),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_fix2_a_restriction_its_cost_always_meets_reads_in_full(board, hand):
+    value = impact(test_card("Tourach's Gate"), board, "yours")[0]
+    assert value == pytest.approx(hand, abs=WITHIN)
