@@ -658,24 +658,26 @@ def _granting_filters(d: Read) -> list[object]:
 
 def _met_or_a_quality(d: Read, flt: object) -> bool:
     """Whether a filter on the card itself is met by its printed type line
-    (subtypes alone, each one the card prints: "If Kellan is a Scout" on a
-    Human Faerie Scout, met on the use the number counts) or names a quality
-    of the card ("As long as this creature is modified" — Orochi Merge-Keeper,
-    an upgrade beside its plain "{T}: Add {G}." that the number does not
-    weigh yet: the owner's ruling on a better version "instead"). A filter
-    naming only subtypes the card does not print ("If this creature is an
-    Angel" on a Snow Creature — Spirit, reached by its own earlier
-    activations) is neither."""
+    (types alone, each one the card prints: "If Kellan is a Scout" on a
+    Human Faerie Scout, met on the use the number counts; the Opal cycle's
+    "if this enchantment is an enchantment") or names a quality of the card
+    ("As long as this creature is modified" — Orochi Merge-Keeper, an upgrade
+    beside its plain "{T}: Add {G}." that the number does not weigh yet: the
+    owner's ruling on a better version "instead"). A filter naming a type the
+    card does not print ("If this creature is an Angel" on a Snow Creature —
+    Spirit, reached by its own earlier activations) is neither."""
     if list_field(flt, "properties"):
         return True
     words = list_field(flt, "type_filters")
-    subtypes = [
-        w.inner for w in words if isinstance(w, MirrorVariant) and w.key == "Subtype"
-    ]
-    return (
-        bool(subtypes)
-        and len(subtypes) == len(words)
-        and all(s in d.site.tree.card_subtypes for s in subtypes)
+    tree = d.site.tree
+    return bool(words) and all(
+        (isinstance(w, str) and w in tree.card_types)
+        or (
+            isinstance(w, MirrorVariant)
+            and w.key == "Subtype"
+            and w.inner in tree.card_subtypes
+        )
+        for w in words
     )
 
 
