@@ -267,3 +267,21 @@ and asked two code changes and the text below. Proofs: `~/mtg/tuner-work/cause-g
 - **Backlog.** Sulfurous Blast's "cast during your main phase" read as a condition (3.836 on
   Commander were the timing its caster's free choice); a snow Swamp (Gangrenous Zombies) and
   two named Workers (Tower Worker) at the one value; escape's arm.
+- **What the round moved, and the checks** (`outcomes-s8-fix1/`). Fix 1 against S8's head
+  (`verdict-0c2850fc-vs-b801d001.txt`): Sandman's Quicksand alone, its numbers and its link
+  facts; fix 2 against fix 1 (`verdict-a6d0ba1b-vs-0c2850fc.txt`): nothing. The full dump of
+  the last code commit, 0996658f (the text commit, whose `legacy.py` change is L8f's
+  `blocked_by` alone), against main's baseline (`verdict-0996658f-vs-main.txt`): numbers move
+  on the opponents' side on 84 cards, on yours 60 (the slice's 85 and 61 less Sandman's
+  Quicksand, back to main's to the bit), mana 14, cards gained 3, the removal row 1 (Akoum
+  Hellkite), the wipe row 1 (Gangrenous Zombies); link facts on 13 cards (L8e's twelve and
+  Sandman's Quicksand's mayhem link, now asking another zone); lanes 0; the table scan 53 rows,
+  all ok (DRAW 16 rows, 10 blocked; MANA 10, 8; DEATH 25, 22; USES 2, 1); need pages 318 of 505
+  reordered on Commander, 169 of 344 on Historic Brawl. Against S8's head
+  (`verdict-0996658f-vs-b801d001.txt`, `needcards-needs*.txt`): Sandman's Quicksand's value
+  alone changes on 252 Commander pages and 152 Historic Brawl pages, and no page changes its
+  top 10 or top 25 on either board (`topn-needs*-0996658f-vs-b801d001.txt`). CI's every step
+  passes on 0996658f (`ci-0996658f.log`: ruff, the format check, `uvx ty check src/` clean,
+  every suite under an empty HOME and cache, mtg-utils 14,354 passed); the standing checks PASS
+  (`standing-checks-0996658f.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output
+  files moved into the proof folder.
