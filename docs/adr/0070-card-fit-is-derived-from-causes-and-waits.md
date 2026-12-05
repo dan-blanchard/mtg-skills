@@ -201,6 +201,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-05: [either/or outcomes: dice, "otherwise", votes and coin flips, weighed](0070/2026-12-05-either-or-outcomes-dice-otherwise-votes-and-flips.md)
 - 2026-12-06: [record fixes, part two: eight one-card gaps in the record](0070/2026-12-06-record-fixes-part-two.md)
 - 2026-12-06: [either/or outcomes: "instead" and "if you don't", weighed](0070/2026-12-06-either-or-outcomes-instead-and-if-you-dont.md)
+- 2026-12-06: [five rulings built: escape, the active player's decision, a card's own exit, a label's never-outcome, a shuffled card](0070/2026-12-06-five-rulings-built.md)
 
 ## Consequences
 
