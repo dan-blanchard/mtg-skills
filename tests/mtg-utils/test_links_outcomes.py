@@ -265,3 +265,30 @@ def test_the_card_draw_number_is_unchanged(name, before):
     for board, was in zip((LIMITED, BRAWL, COMMANDER), before, strict=True):
         got = cards_gained(test_card(name), board)
         assert was * (1 - 1e-9) <= got <= was * (1 + 1e-9), board.name
+
+
+def test_friend_or_foe_puts_each_label_in_one_group():
+    """Pir's Whim: "For each player, choose friend or foe. Each friend
+    searches their library for a land card, puts it onto the battlefield
+    tapped, then shuffles. Each foe sacrifices an artifact or enchantment of
+    their choice." The land is the friend's label (the first), the
+    sacrifice the foe's (the second): two labels of one group, each its own
+    outcome (CR 701.38c: a choice of friend or foe is no vote)."""
+    (land,) = card_mana_links(test_card("Pir's Whim"))
+    (sacrifice,) = [link for link in _leave("Pir's Whim") if link.route == "sacrifice"]
+    assert _arms(land.branch) == [("labels", "0", 2, None)]
+    assert _arms(sacrifice.branch) == [("labels", "1", 2, None)]
+    _one_group(land.branch, sacrifice.branch)
+
+
+def test_an_if_you_dont_puts_its_own_instruction_in_the_arm_it_gives():
+    """Gilded Drake: "exchange control of this creature and up to one target
+    creature an opponent controls. If you don't or can't make an exchange,
+    sacrifice this creature." The sacrifice of the card is the arm the "if
+    you don't" gives (``taken``), under its condition."""
+    links = [link for link in _leave("Gilded Drake") if link.route == "sacrifice"]
+    assert links
+    for link in links:
+        assert link.whose == "self"
+        assert link.conditional
+        assert _arms(link.branch) == [("if_not", "taken", 2, None)]
