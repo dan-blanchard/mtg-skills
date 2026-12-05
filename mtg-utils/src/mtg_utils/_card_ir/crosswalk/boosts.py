@@ -128,9 +128,9 @@ class _Anaphora(NamedTuple):
 def _written_effects(node: object) -> Iterator[TypedMirrorNode]:
     """An ability's effects in the order its text gives them: each body's
     ``effect`` (a delayed trigger's and a choice's branches after it, a coin
-    flip's win and then its loss, CR 705.2), its ``else_ability``, then its
-    ``sub_ability`` chain. ``iter_typed_nodes`` walks fields, not that
-    order."""
+    flip's win and then its loss, the read's own order), its
+    ``else_ability``, then its ``sub_ability`` chain. ``iter_typed_nodes``
+    walks fields, not that order."""
     body = getattr(node, "execute", None) if _is_trigger(node) else node
     while isinstance(body, TypedMirrorNode):
         effect = getattr(body, "effect", None)

@@ -2967,9 +2967,11 @@ def _decided_facts(
     instead" — Embermouth Sentinel). A condition that asks what was
     revealed (the record's ``random_or_revealed``: "Put it onto the
     battlefield tapped if it's a land card" — Archdruid's Charm, whose
-    searcher picks the card) is not taken: no ruling reads a condition on
-    the card a search's own player found, so the number keeps its reading
-    of the search alone until the slice that weighs "otherwise" reads it."""
+    searcher picks the card, CR 701.23a) is not taken: the card a search's
+    own player finds is their free choice, read as the outcome best for the
+    thing counted (the glossary's free choice), so the number keeps its
+    reading of the search alone, which the slice that weighs "otherwise"
+    must keep."""
     found = terms.site(tree, put)
     revealed = found is not None and any(
         cond.asks == "random_or_revealed" for cond in found.record.conditions

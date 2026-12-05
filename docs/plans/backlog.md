@@ -820,9 +820,14 @@ phase-rs issue.
   "instead you may put a creature or land card" from the hand) and for S4 (Druid of the
   Emerald Grove's search takes its 10—19 row's put; its 20+ row, both lands, has no link);
   Grisly Sigil's "Otherwise" and Rhystic Lightning's "If they do" hold no outcome, so their
-  restated "it" stays one link; Archdruid's Charm's condition on the card its searcher picks
-  ("Put it onto the battlefield tapped if it's a land card"), held at main's reading until a
-  ruling (S5); Typhoid Mary, Fractured's "If you discarded a card this turn, you choose one
+  restated "it" stays one link; Archdruid's Charm's "Put it onto the battlefield tapped if
+  it's a land card" is met by its searcher's own pick, a free choice, so main's reading stands
+  (3.851 on Commander; 2.695 as a condition), which S5 must keep; a restated "it" arm has no
+  planeswalker or battle damage link (`deaths` builds `_counter_damage_links` only for an
+  instruction that is not an "it"), so on 23 cards (Burst Lightning, Galvanic Blast, Brimstone
+  Volley, Cackling Flames among them) the loyalty and defense links sit only in the plain arm,
+  and the slice that weighs "instead" would under-read that side until the arm has them;
+  Typhoid Mary, Fractured's "If you discarded a card this turn, you choose one
   instead", which phase drops (only its `SwallowedClause` / `Replacement_Instead` parse
   warning, read by nothing) and the mana number therefore reads no `random` branch; Mogg
   Assassin's lost flip names the opponent's chosen creature (`target_chooser`), read on your
@@ -1271,7 +1276,7 @@ phase-rs issue.
   S2 and S3 are built on branch `overhaul/outcomes-s2-s3` (ADR-0070, "either/or outcomes:
   each arm its own link, and a random mode"; proofs `impact/outcomes-s2-s3/`): each arm its
   own link (14 movers, every one toward its ruled value, measured first; Archdruid's Charm
-  held at main's reading), four phase misparses and one shared read fixed (Chocobo Kick,
+  kept at main's reading, its land the searcher's free choice), four phase misparses and one shared read fixed (Chocobo Kick,
   Goblin Kaboomist and Bangchuckers, Mogg Assassin, Burn the Impure and Compleat Devotion,
   The Wilds and four more), and the removal number weighing a mode chosen at random
   (Rankle, Master of Pranksters; `DeathLink.random_modes` retired). Next: S4 to S8 one kind a

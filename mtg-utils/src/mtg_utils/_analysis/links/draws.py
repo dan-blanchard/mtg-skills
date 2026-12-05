@@ -794,8 +794,9 @@ class DrawLink:
     #: its "otherwise". ``()`` for a link every use delivers.
     branch: tuple[Branch, ...] = ()
     #: How many modes its ability chooses one of at random
-    #: (``deaths.event_facts``' ``random_modes``, the removal number's), 0
-    #: otherwise.
+    #: (``deaths.event_facts``' ``random_modes``, a use fact no number
+    #: reads: the removal number reads a mode chosen at random off a leave
+    #: link's ``branch``), 0 otherwise.
     random_modes: int = 0
     #: A Saga chapter's number (CR 714.2b; ``deaths.event_facts``, as
     #: ``DeathLink.chapter``), 0 for any other link.

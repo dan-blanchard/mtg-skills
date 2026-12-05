@@ -62,9 +62,11 @@ def test_a_condition_on_the_found_card_is_not_taken():
     """Archdruid's Charm's first mode: "Search your library for a creature or
     land card and reveal it. Put it onto the battlefield tapped if it's a
     land card. Otherwise, put it into your hand." The searcher picks the
-    card, and no ruling reads a condition on it: the link takes the arm of
-    the put onto the battlefield but not its condition, and the number keeps
-    its reading of the search alone (3.851 on Commander, as before S2)."""
+    card (CR 701.23a), a free choice read as the outcome best for the thing
+    counted, so "if it's a land card" is no condition: the link takes the
+    arm of the put onto the battlefield but not its condition, and the
+    number keeps its reading of the search alone (3.851 on Commander, as
+    before S2; read as a condition, 2.695)."""
     (link,) = card_mana_links(test_card("Archdruid's Charm"))
     assert _arms(link) == [("otherwise", "taken")]
     assert link.conditional is False

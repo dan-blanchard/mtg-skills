@@ -3796,7 +3796,9 @@ def ref_count_filter(node: object, field: str) -> object | None:
 # next draw (the Words cycle, typed since phase v0.131.0 — "The next time you
 # would draw a card this turn, each opponent discards a card instead", Words of
 # Waste, CR 614.1a): the ability's payoff, under its own ``player_scope``.
-#: A coin flip's outcomes, in the order a text names them (CR 705.2).
+#: A coin flip's outcomes, the win and then the loss (CR 705.2 defines
+#: winning and losing a flip; reading the win first is the read's own
+#: decision).
 FLIP_OUTCOME_FIELDS = ("win_effect", "lose_effect")
 _EFFECT_CHILD_FIELDS = (
     "effect",

@@ -927,7 +927,9 @@ class DeathLink:
     #: (:class:`~links.outcomes.Branch`, the record's at its key: a die's row,
     #: a coin flip's win or loss, a vote's choice, a mode chosen at random, an
     #: "instead" and what it replaces, an "if" and its "otherwise"). ``()``
-    #: for a link every use delivers. Read by no number yet.
+    #: for a link every use delivers. The removal number reads its mode
+    #: chosen at random (``impact._chance``, ``impact._random_modes_added``);
+    #: no number reads its other kinds yet.
     branch: tuple[Branch, ...] = ()
     #: Whether it takes one target of each opponent ("for each opponent, exile
     #: up to one target permanent that player controls" — King Solomon's Frogs:

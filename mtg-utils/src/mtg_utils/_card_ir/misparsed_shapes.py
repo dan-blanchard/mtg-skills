@@ -2369,9 +2369,10 @@ def _flip_self_damages(rec: dict) -> list[dict]:
 
 
 def _flip_target_pairs(rec: dict) -> list[dict]:
-    """Each ``FlipCoins`` whose win and lose outcomes (in the order a text
-    names them, CR 705.2) are the same instruction on ``ParentTarget``, after
-    exactly two ``TargetOnly`` of its chain: one outcome a declared target."""
+    """Each ``FlipCoins`` whose win and lose outcomes (won and lost as CR
+    705.2 defines them; read win first, the row's own order) are the same
+    instruction on ``ParentTarget``, after exactly two ``TargetOnly`` of its
+    chain: one outcome a declared target."""
     out: list[dict] = []
     for flip, declared in _flips_after_targets(rec):
         win, lose = ((flip.get(arm) or {}).get("effect") for arm in FLIP_OUTCOME_FIELDS)
