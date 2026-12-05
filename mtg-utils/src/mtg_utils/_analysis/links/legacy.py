@@ -648,6 +648,9 @@ MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
 OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
 #: The count-once word card draw adds for an optional repeating trigger.
 R6 = "an optional trigger (plan E35 R6)"
+#: The count-once word card draw adds for a conditional link
+#: (``draws._tree_links``).
+A_CONDITION = "a condition"
 
 
 def _tag(leaf: str) -> str:
@@ -1111,12 +1114,13 @@ def _held_optional(
     """A count-once word row's predicate: a link of ``family`` that is
     optional as the table read it before C13 (:func:`tabled_option`) and in
     none of the ``earlier`` rows' families: a link two families hold is the
-    first's, one row each, so every word is one row's (Sword of Light and
-    Shadow's graveyard return is L2a's, not L2h's; Elfhame Sanctuary's search
-    L2c's, not L2d's; Neyam Shai Murad's L2a's, not L2d's; Bob the Claymore's
-    L2c's, not L2h's; Intet, the Dreamer's L2d's, not L2e's). Deleting the
-    first row hands such a link to the later one's family: the slice that
-    deletes it adds the later family's hold back."""
+    first's, one row each, so every word is one row's (Elfhame Sanctuary's
+    search is L2c's, not L2d's; Neyam Shai Murad's return L2a's, not L2d's;
+    Intet, the Dreamer's play L2d's, not L2e's). Deleting the first row hands
+    such a link to the later one's family: the slice that deletes it adds the
+    later family's hold back. L2h adds another word, "a condition", so it
+    holds a link an earlier row holds too (Sword of Light and Shadow's return,
+    L2a's; Bob the Claymore's search, L2c's)."""
 
     def holds(d: DrawRead) -> bool:
         return family(d) and not any(test(d) for test in earlier) and tabled_option(d)
@@ -1211,6 +1215,12 @@ def _noncreature_own_combat(d: DrawRead) -> bool:
 
 def _r6(_link: DrawLink) -> tuple[str, ...]:
     return (R6,)
+
+
+def _a_condition(_link: DrawLink) -> tuple[str, ...]:
+    """The count-once word a condition gives (``draws._tree_links``): the
+    one condition value under the count-once ceiling (G55)."""
+    return (A_CONDITION,)
 
 
 #: What blocks deleting L2a, L2b and L2c: the owner's ruling G72 (2026-12-06)
@@ -1349,17 +1359,17 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger of an Equipment on its equipped"
         " creature ('Whenever equipped creature deals combat damage to a"
         " player, you may draw two cards. If you do, discard a card.' — Mask"
-        " of Memory) is held to one use",
+        " of Memory) reads the one condition value under the count-once"
+        " ceiling (the owner's G73, reaching G51's reading of a carried"
+        " ability): the word 'a condition', in place of its free 'you may'",
         7,
-        _held_optional(_W8, _W1, _W2, _W3, _W4, _W5, _W6, _W7),
-        words=_r6,
-        blocked_by="RULED, not yet built (the owner's G73, 2026-12-06: 'The"
-        " ruling on an Equipment's carried ability (G51) reaches a trigger"
-        " printed on the Equipment itself (...) it reads the one condition"
-        " value under the count-once ceiling until an Equipment's carrier is a"
-        " supply'): the Equipment's own trigger read at the condition value in"
-        " place of this word (Mask of Memory 1.042 to 0.889 cards on"
-        " Commander)",
+        _held_optional(_W8),
+        words=_a_condition,
+        blocked_by="RULED (the owner's G73, 2026-12-06: 'The ruling on an"
+        " Equipment's carried ability (G51) reaches a trigger printed on the"
+        " Equipment itself (...) it reads the one condition value under the"
+        " count-once ceiling until an Equipment's carrier is a supply'):"
+        " released by an Equipment's carrier read as a supply",
     ),
     Departure(
         "L2i",

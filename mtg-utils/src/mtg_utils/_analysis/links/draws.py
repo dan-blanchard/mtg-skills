@@ -3020,7 +3020,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                     }
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
             if link.conditional:
-                words.append("a condition")
+                words.append(legacy.A_CONDITION)
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             repeatable = link.repeatable and not link.spends_itself

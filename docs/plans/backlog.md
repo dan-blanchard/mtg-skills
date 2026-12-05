@@ -1261,7 +1261,17 @@ phase-rs issue.
   among them into your hand ... If you didn't put a card into your hand this way, draw a
   card.") reads its card-draw `optional` True with no "may" in its text; no number moves (an
   activated one-shot); `test_known_wrong_inscribed_tablets_put_reads_optional` fails with the
-  same row. (d) The "any"
+  same row. MANA L45 is deleted too (C13, part one, S3), leaving a fourth: Done for the Day
+  ("At the beginning of your end step, if you control an Employee, a Performer, or a Robot,
+  you may get {TK} or create a Treasure token.") reads its Treasure's mana `optional` False:
+  the record holds the "may" on the ticket, not on the Treasure; no number moves
+  (`mana_impact.chooses` never binds on a use that adds mana);
+  `test_known_wrong_done_for_the_days_treasure_reads_no_option` fails once the record writes
+  the "may" on both arms. G73 (an Equipment's own trigger at the condition value, C13 part
+  one's L2h) is built for the optional ones the design measured (seven cards); by its reason it
+  reaches the Equipment triggers with no "may" too (29 cards on the bulk with such a repeating
+  card-draw link: Skullclamp, Sword of Fire and Ice, Trepanation Blade, ...), which read at
+  their rate with no condition: not built, to measure and confirm first. (d) The "any"
   side of a decider who may be the controller and is not each player's reads another player's
   share whole (`impact._read_by_share` reads a one-take link whose target's controller decides
   as another player's share): Livio, Oathsworn Sentinel's "any" 0.508 sits below its your side

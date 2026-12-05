@@ -170,9 +170,6 @@ def test_a_free_option_reads_at_its_rate(name, value):
         # W7 "... you may cast it without paying its mana cost if it's a spell
         # with mana value less than or equal to Ryan's power." (0.545)
         ("L2g", "Ryan Sinclair", "CastFromZone", 0.4458),
-        # W8 "Whenever equipped creature deals combat damage to a player, you
-        # may draw two cards. If you do, discard a card." (1.270)
-        ("L2h", "Mask of Memory", "Draw", 1.0418),
         # W9 "Whenever this artifact deals combat damage to a player, you may
         # draw a card. If you do, discard a card." (0.284)
         ("L2i", "Izzet Keyrune", "Draw", 0.2064),
@@ -313,3 +310,37 @@ def test_known_wrong_done_for_the_days_treasure_reads_no_option():
     ]
     assert links
     assert not any(k.optional for k in links)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        # "Whenever equipped creature deals combat damage to a player, you may
+        # draw two cards. If you do, discard a card." Commander: 1.0693 uses
+        # at its combat rate (the use profile's sum, the number's own
+        # intermediate) x 0.95 x 0.70 = 0.7111 uses; each 2 drawn, 1
+        # discarded: 0.7111 cards + 0.7111 filtered x 0.25 = 0.8889, under
+        # once (0.8773 x 0.95 x 1.25 = 1.0418)
+        ("Mask of Memory", 0.8889),
+        # "Whenever equipped creature deals combat damage to a player, you may
+        # draw a card. If you do, discard a card." 0.7111 uses, each a loot:
+        # 0.7111 filtered x 0.25 = 0.1778, under once (0.2084)
+        ("Skeleton Key", 0.1778),
+    ],
+)
+def test_an_equipments_own_trigger_reads_the_condition_value(name, value):
+    """The owner's G73: the ruling on an Equipment's carried ability (G51)
+    reaches a trigger printed on the Equipment itself: it needs a creature
+    wearing it, so it reads the one condition value under the count-once
+    ceiling (G55) until an Equipment's carrier is a supply. Row L2h words such
+    a link "a condition" (``legacy.A_CONDITION``) in place of its free
+    option's count-once word; without the row, the free "may" reads at its
+    rate, uncapped."""
+    links = [k for k in _links(name, legacy.DRAW) if k.verb == "Draw"]
+    assert links
+    assert all(legacy.A_CONDITION in k.unpriced for k in links)
+    assert not any(legacy.R6 in k.unpriced for k in links)
+    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L2h")
+    alone = [k for k in _links(name, rest) if k.verb == "Draw"]
+    assert not any(legacy.A_CONDITION in k.unpriced for k in alone)
+    assert value - 0.002 < _commander(name) < value + 0.002
