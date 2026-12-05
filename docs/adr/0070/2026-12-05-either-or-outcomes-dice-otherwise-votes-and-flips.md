@@ -168,8 +168,17 @@ DEATH L16b.
 
 ### What the whole of it moved
 
-The kit's full dump of the last commit against main's baseline
-(`verdict-final-vs-main.txt`): numbers move on exactly the cards above; lanes 0 changed; the
-table scan all rows ok (DRAW 19, MANA 11, DEATH 23, USES 2); link facts on the die, otherwise
-and flip cards only (conditions dropped by the view and the narrowed row, Druid's search's
-branch). Need pages: `topn-commander.txt`, `topn-brawl.txt`.
+The kit's full dump of the docs commit 53823d03 (its source tree the simplify pass's but the
+legacy docstring) against main's baseline (`verdict-final-vs-main.txt`): numbers move on 33
+cards, exactly the cards above (removal of the opponents' creatures 22, of yours 17, mana 7,
+cards gained 4; the removal row 8 cards, the wipe row 8); lanes 0 changed; the table scan 55
+rows, all ok (DRAW 19, MANA 11, DEATH 23, USES 2); link facts on 22 cards, the die, otherwise
+and flip cards only (conditions dropped by the view and the narrowed row, their count-once
+word with them, and Druid of the Emerald Grove's search's `branch`). Need pages
+(`topn-commander.txt`, `topn-brawl.txt`, ranks 1 to 12 of the three most changed pages in
+`top12-commander.txt`, `top12-brawl.txt`): on Commander no page changes its top 10; 65 of 505
+reorder their top 25 (52 "creatures that dies", 11 "leaves", 2 of the commander's toughness
+change), two swapping a card (Bite of the Black Rose out; Choking Miasma, Eyeblight Massacre in).
+On Historic Brawl 52 of 344 pages change their top 10, every one by Comet, Stellar Pup leaving
+it (its 4-or-5 row at a third), Greed's Gambit or Hidden Stockpile entering; 54 reorder their
+top 25, none changing its members.
