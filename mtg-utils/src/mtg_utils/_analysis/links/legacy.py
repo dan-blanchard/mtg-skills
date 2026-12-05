@@ -523,7 +523,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     its_controllers,
     list_field,
-    offered_to_controller,
     plain_creatures,
     present,
     punisher_choice,
@@ -1018,7 +1017,7 @@ def _hideaway_unread_gate(d: DrawRead) -> bool:
     )
 
 
-def _trigger_may(d: DrawRead | ManaRead) -> bool:
+def _trigger_may(d: DrawRead) -> bool:
     return (
         d.unit is not None
         and d.unit.origin == "trigger"
@@ -1040,7 +1039,7 @@ def _trigger_may_whose(d: DrawRead) -> str:
     )
 
 
-def _trigger_may_here(rec: tm.Terms, _d: DrawRead | ManaRead) -> tm.Terms:
+def _trigger_may_here(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     may = tm.Decider("you", "may", "taken", carried=False, written="trigger")
     return dataclasses.replace(rec, decides=(*rec.decides, may))
 
@@ -1625,27 +1624,6 @@ DRAW: tuple[Departure, ...] = (
         " adds no condition')",
     ),
     Departure(
-        "L45",
-        ("optional",),
-        "a trigger's own 'you may' is read on every instruction of the trigger,"
-        " where the record holds it once and an 'if you do' waits on it",
-        # 237 before costs part one's item 2, whose cost priced on any unit is
-        # no option of terms.optional's (Disciple of Freyalise, Undercity
-        # Scavenger, Unscrupulous Contractor); 234 before costs part two's
-        # item 3, whose option giving up the card itself is a cost too (Blood
-        # Speaker, Curse of Silence, Dreamcatcher, Impaler Shrike, Pitchstone
-        # Wall, Sanctum of Ugin, Servant of the Stinger); 227 before its
-        # discard priced by spare cards (54 cards: Akki Ronin, Big Wheel,
-        # Bitter Reunion, Erebos's Titan, Keldon Raider, …), 173 before its
-        # life priced above the quartile (8 cards: Bringer of the Black Dawn,
-        # Seymour Flux, Voracious Tome-Skimmer, …), 165 before its land
-        # (Excavating Anurid, Yuma, Proud Protector), 163 before its counters
-        # (Ingenious Prodigy)
-        162,
-        _your_trigger_may,
-        reads=_trigger_may_here,
-    ),
-    Departure(
         "L19b",
         ("conditional",),
         "a hideaway's link with no linked play (Evercoat Ursine; The Dragon-Kami"
@@ -1849,11 +1827,6 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 }
 
 
-def _trigger_own(d: ManaRead) -> bool:
-    """A link its trigger delivers itself."""
-    return d.own and d.unit is not None and d.unit.origin == "trigger"
-
-
 def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     """An "if you win" read as a condition of chance beside its outcome."""
     return _with(
@@ -1874,12 +1847,6 @@ def may_by_its_controller(root: object, node: object) -> bool:
         if getattr(holder, "effect", None) is node:
             return getattr(holder, "optional", None) is True
     return False
-
-
-def _trigger_may_offered(d: ManaRead) -> bool:
-    """The trigger's own "may" (:func:`_trigger_may`), offered to no other
-    player (``reads.offered_to_controller``)."""
-    return _trigger_may(d) and d.unit is not None and offered_to_controller(d.unit.node)
 
 
 def _chain_other(d: ManaRead) -> bool:
@@ -1978,25 +1945,6 @@ MANA: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L45",
-        ("optional",),
-        "a trigger's own 'you may', offered to its controller, is read on every"
-        " link the trigger delivers, where the record holds it once",
-        # 20 before costs part one's item 2, whose cost priced on any unit is
-        # read by terms.may_decline whatever the row (Ruthless Technomancer);
-        # 19 before costs part two's life, priced as a cost the same way
-        # (Zhentarim Bandit), 18 before its land (Springbloom Druid), 17
-        # before its counters (Purestrain Genestealer); 14 since record fixes,
-        # part two, fix round 1 deleted L10, which it undid on Rampant
-        # Frogantua and The Gitrog, Ravenous Ride
-        14,
-        lambda d: _trigger_own(d) and _trigger_may_offered(d),
-        reads=_trigger_may_here,
-        # it undid L10 on Rampant Frogantua and The Gitrog, Ravenous Ride
-        # (L10 dropped the record's "up to" on the put, L45 adds the trigger's
-        # "you may") until record fixes, part two, fix round 1 deleted L10
     ),
     Departure(
         "L7",

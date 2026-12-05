@@ -186,11 +186,6 @@ def test_an_empty_table_reads_the_record_alone():
         # (blocked: the number weighs that arm at the rest of the option's
         # value already)
         ("L43b", "Zur's Weirding", "Draw", "opponent_decides", False, True),
-        # "Whenever you cast an instant spell, you may pay {1}. If you do, draw a
-        # card.": the trigger's "you may" read on the draw too (Academy Raider's
-        # "you may discard a card. If you do" until costs part two priced the
-        # discard as a cost, no option)
-        ("L45", "Lunar Mystic", "Draw", "optional", True, False),
         # "Exploit (When this creature enters, you may sacrifice a creature.) When
         # this creature exploits a creature, you draw two cards and you lose 2
         # life."
@@ -258,15 +253,14 @@ def test_the_rows_each_row_is_deleted_with():
     """No row must be deleted with or after another. L10 and L10c, deleted with
     L2 while L2 read the finished link's ``optional``, are deleted alone since
     the table step's C13 narrowed L2: its rows read the option as the table
-    read it before (``legacy.tabled_option``); L45, which undid L10 on Trail of
-    Crumbs, is deleted alone since C13 deleted L10. L48,
+    read it before (``legacy.tabled_option``); C13 deleted L10 and L45, which
+    undid L10 on Trail of Crumbs. L48,
     deleted with L27 until the table step's C12 deleted L27's station tiers,
     is deleted alone. (L20 undid L43 until the table step's B1-3 read Gix,
     Yawgmoth Praetor's and Unifying Theory's each-player payment on the
     controller's share; L20b, which undid L25, went with it in the table
     step's C3.)"""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {}
-    assert legacy.deleted_with("L45") == {"L45"}
     assert legacy.deleted_with("L10c") == {"L10c"}
     assert legacy.deleted_with("L2a") == {"L2a"}
 
@@ -275,7 +269,7 @@ def test_a_row_deleted_alone_gives_either_reading():
     """ "Whenever you sacrifice a Food, you may pay {1}. If you do, look at the
     top two cards of your library. You may reveal a permanent card from among
     them and put it into your hand." (Trail of Crumbs): L45 put back the
-    option L10 dropped; since the table step's C13 deleted L10, deleting any
+    option L10 dropped; since the table step's C13 deleted both, deleting any
     row of the table alone gives each fact either card draw's reading or the
     record's."""
     for dep in legacy.DRAW:
@@ -486,12 +480,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
             False,
             True,
         ),
-        # "When this Spacecraft enters, you may sacrifice a land or Lander. If
-        # you do, search …": the trigger's "you may" read on the search too
-        # (Springbloom Druid's "sacrifice a land" until costs part two priced
-        # the land as a cost, which the controller may decline whatever the
-        # row reads)
-        ("L45", "Larval Scoutlander", "SearchLibrary", "optional", True, False),
         # "you may pay {3} and sacrifice it. If you do, choose a land you
         # control. Then search your library …": the "if you do" read past
         # "Then"
@@ -564,17 +552,13 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 def test_the_mana_rows_each_row_is_deleted_with():
     """One mana row must be deleted with another: another row's fact reads
-    the one it turns (L7h; L56 went with L27 in the table step's C12, and
-    L45's L10 with record fixes, part two, fix round 1)."""
+    the one it turns (L7h; L56 went with L27 in the table step's C12, L45's
+    L10 with record fixes, part two, fix round 1, and L45 itself with the
+    table step's C13)."""
     assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
         "L7h": ("L7b",),
     }
-    assert legacy.deleted_with("L45", legacy.MANA) == {"L45"}
-    # "Whenever this creature deals combat damage to a player, you may mill
-    # that many cards. Put any number of land cards from among them onto the
-    # battlefield tapped.": with L10 gone, L45 deleted alone gives no fact
-    # neither reading holds
-    assert _mana_neither("Rampant Frogantua", frozenset({"L45"})) == []
+    assert "L45" not in {dep.flag for dep in legacy.MANA}
 
 
 @pytest.mark.parametrize(

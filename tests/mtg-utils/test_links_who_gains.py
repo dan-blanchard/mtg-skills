@@ -339,10 +339,12 @@ def test_your_own_may_discard_your_hand_and_draw_is_still_yours(board):
     the fix. The damage is a count no board holds, read at the stated one
     card, so a use loses cards: one card less the hand at the turn it enters,
     0.95, over the board's arrivals of a 7-mana creature: -1.5105 / -1.6427 /
-    -1.9441 the link, 0 the card."""
+    -1.9441 the link, 0 the card. Its "may" is the discard's, carried to the
+    draw, which is no option of its own since the table step's C13 deleted
+    DRAW L45 (which wrote the trigger's "may" on every instruction)."""
     card = test_card("Knollspine Dragon")
     (link,) = card_draw_links(card)
-    assert (link.whose, link.hand, link.optional) == ("yours", "graveyard", True)
+    assert (link.whose, link.hand, link.optional) == ("yours", "graveyard", False)
     hand = _wheel(7, board, "creature", UNCOUNTED, cast=False)
     assert hand == pytest.approx(KNOLLSPINE[board.name], abs=WITHIN)
     assert link_draws(link, card, board).worth == pytest.approx(hand, rel=WITHIN)

@@ -18,7 +18,7 @@ import dataclasses
 
 import pytest
 
-from mtg_utils._analysis.links import draw_impact, draws, legacy
+from mtg_utils._analysis.links import draw_impact, draws, legacy, mana, mana_impact
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._card_ir.trees import trees_for
@@ -255,3 +255,61 @@ def test_known_wrong_inscribed_tablets_put_reads_optional():
     links = [k for k in _links("Inscribed Tablet", legacy.DRAW) if k.verb == "Dig"]
     assert links
     assert all(k.optional for k in links)
+
+
+def test_a_triggers_may_is_held_where_the_record_writes_it():
+    """S3 deleted DRAW L45 and MANA L45: a trigger's own "may" is read once,
+    on the instruction the record writes it on, and an "if you do" waits on
+    it. "Whenever you cast an instant spell, you may pay {1}. If you do, draw
+    a card." (Lunar Mystic): the draw is no option of its own; it waits on the
+    mana paid, a condition. "… you may pay {1}. If you do, look at the top
+    two cards of your library. You may reveal a permanent card from among
+    them and put it into your hand." (Trail of Crumbs): the dig is optional
+    by its own "You may reveal" (the record's "up to"), as before. "When this
+    Spacecraft enters, you may sacrifice a land or Lander. If you do, search
+    …" (Larval Scoutlander): the search is no option of its own."""
+    (mystic,) = [k for k in _links("Lunar Mystic", legacy.DRAW) if k.verb == "Draw"]
+    assert not mystic.optional
+    assert mystic.conditional
+    digs = [k for k in _links("Trail of Crumbs", legacy.DRAW) if k.verb == "Dig"]
+    assert digs
+    assert all(k.optional for k in digs)
+    searches = [
+        k
+        for tree in trees_for(test_card("Larval Scoutlander"))
+        for k in mana._held_links(tree)
+        if k.verb == "SearchLibrary"
+    ]
+    assert searches
+    assert not any(k.optional for k in searches)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        # main's mana number on Commander, the number's own output: no mana
+        # number moves with MANA L45 deleted (mana_impact.chooses floors a use
+        # at what declining it leaves; these uses add mana, never below it)
+        ("Larval Scoutlander", 3.1611),
+        ("Done for the Day", 0.6084),
+    ],
+)
+def test_the_mana_floor_reads_nothing_differently(name, value):
+    card = test_card(name)
+    assert value - 0.002 < mana_impact.mana_made(card, im.COMMANDER) < value + 0.002
+
+
+def test_known_wrong_done_for_the_days_treasure_reads_no_option():
+    """KNOWN WRONG (the backlog): "At the beginning of your end step, if you
+    control an Employee, a Performer, or a Robot, you may get {TK} or create a
+    Treasure token." The record holds the "may" on the ticket and not on the
+    Treasure, so with MANA L45 deleted the Treasure's mana link reads
+    ``optional`` False against its text. No number moves (the mana floor,
+    ``mana_impact.chooses``, never binds on a use that adds mana)."""
+    links = [
+        k
+        for tree in trees_for(test_card("Done for the Day"))
+        for k in mana._held_links(tree)
+    ]
+    assert links
+    assert not any(k.optional for k in links)
