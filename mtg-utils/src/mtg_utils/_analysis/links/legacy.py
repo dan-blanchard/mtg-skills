@@ -245,10 +245,21 @@ until the number weighs one (blocked). The tables now: :data:`DRAW` 22 rows
 (eight blocked), :data:`MANA` 20, :data:`DEATH` 27 (eighteen blocked),
 :data:`USES` 2.
 
+Phase C, part two: C-G53, a level, a station tier or "Solved" is a condition
+for now (the owner's ruling of 2026-12-04: the ability waits on a payment
+made earlier that the numbers do not price), deleted DRAW L31 and MANA L31
+(Enclave Cryptologist's "LEVEL 3+ ... {T}: Draw a card", Hearthhull, the
+Worldseed's "2+ | {1}, {T}, Sacrifice a land: Draw two cards", Case of the
+Stashed Skeleton's "Solved — {1}{B}, Sacrifice this Case: Search your
+library", Joraga Treespeaker's "LEVEL 1-4 ... {T}: Add {G}{G}"). The tables
+now: :data:`DRAW` 21 rows (eight blocked), :data:`MANA` 19, :data:`DEATH` 27
+(eighteen blocked), :data:`USES` 2.
+
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
-amendments "the table step, phase A" and "the table step, phase C, part one".
+amendments "the table step, phase A", "the table step, phase C, part one"
+and "the table step, phase C, part two".
 """
 
 from __future__ import annotations
@@ -551,10 +562,6 @@ def _unplaced_as_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     return _with(rec, tm.Condition("unread", "unplaced", "game", "clause", "open"))
 
 
-def _state_restriction(c: tm.Condition) -> bool:
-    return c.placed == "restriction" and _tag(c.leaf) in STATE_RESTRICTIONS
-
-
 def _activation_condition(c: tm.Condition) -> bool:
     """An open "Activate only if" condition (``RequiresCondition``), not one
     of the card's own state (:data:`STATE_RESTRICTIONS`)."""
@@ -814,16 +821,6 @@ DRAW: tuple[Departure, ...] = (
         blocked_by="The Toymaker's Trap's 'If they guessed wrong … you draw a"
         " card' is unplaced (a guessed outcome): the record holds no condition"
         " or outcome for it, so the draw would be certain",
-    ),
-    Departure(
-        "L31",
-        ("conditional", "own_condition"),
-        "an activation restriction on the card's own state (a class level, level"
-        " counters, a counter threshold, solved) is no condition"
-        " (reads.restricting_conditions reads RequiresCondition only)",
-        5,
-        lambda d: any(_state_restriction(c) for c in d.site.record.conditions),
-        reads=lambda rec, _d: _without(rec, _state_restriction),
     ),
     Departure(
         "L33",
@@ -1339,16 +1336,6 @@ MANA: tuple[Departure, ...] = (
         6,
         _granting,
         reads=lambda rec, _d: _without(rec, lambda c: c.placed == "granting"),
-    ),
-    Departure(
-        "L31",
-        ("conditional", "own_condition"),
-        "an activation restriction on the card's own state (a station or level"
-        " threshold) is no condition (reads.restricting_conditions reads"
-        " RequiresCondition only)",
-        4,
-        lambda d: any(_state_restriction(c) for c in d.site.record.conditions),
-        reads=lambda rec, _d: _without(rec, _state_restriction),
     ),
     Departure(
         "L42",

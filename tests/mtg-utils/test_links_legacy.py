@@ -139,9 +139,6 @@ def test_an_empty_table_reads_the_record_alone():
         # card, put it onto the battlefield tapped. Otherwise, draw a card.": the
         # "otherwise" arm is a branch, no condition too
         ("L5", "Thrasios, Triton Hero", "Draw", "conditional", False, True),
-        # "2+ | {1}, {T}, Sacrifice a land: Draw two cards.": the station tier is
-        # no activation restriction card draw reads
-        ("L31", "Hearthhull, the Worldseed", "Draw", "conditional", False, True),
         # "You may put that card onto the battlefield if it's a permanent card
         # with mana value 3 or less. Otherwise, put that card into your hand."
         ("L33", "Matter Reshaper", "ChangeZone", "conditional", False, True),
@@ -522,9 +519,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as the top card of your library is a land card, this
         # creature has '{T}: Add two mana of any one color.'"
         ("L27", "Mul Daya Channelers", "Mana", "conditional", False, True),
-        # "12+ | {G}, {T}: Add {G} for each creature you control.": the
-        # station tier
-        ("L31", "Evendo, Waking Haven", "Mana", "conditional", False, True),
         # "{T}: Create a Treasure token. Activate only if you control a
         # creature that fought this turn."
         ("L42", "Boxing Ring", "Treasure", "conditional", False, True),
@@ -1520,6 +1514,48 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             {"amount": 2},
             "conditional",
             False,
+        ),
+        # The table step, phase C, part two. C-G53, a level, a station tier or
+        # "Solved" is a condition for now (the owner's ruling of 2026-12-04: the
+        # ability waits on a payment made earlier that the numbers do not
+        # price). A station tier (CR 721.2a: "As long as this permanent has N
+        # or more charge counters on it, it has [abilities]"): "2+ | {1}, {T},
+        # Sacrifice a land: Draw two cards."
+        ("DRAW", "L31", "Hearthhull, the Worldseed", "Draw", {}, "conditional", True),
+        # "12+ | {G}, {T}: Add {G} for each creature you control."
+        (
+            "MANA",
+            "L31",
+            "Evendo, Waking Haven",
+            "Mana",
+            {"amount": None},
+            "conditional",
+            True,
+        ),
+        # "Solved" (CR 702.169a; the card's ruling: "Solved — [activated
+        # ability]" means "[Activated ability]. Activate only if this Case is
+        # solved."): "Solved — {1}{B}, Sacrifice this Case: Search your library
+        # for a card, put it into your hand, then shuffle."
+        (
+            "DRAW",
+            "L31",
+            "Case of the Stashed Skeleton",
+            "SearchLibrary",
+            {},
+            "conditional",
+            True,
+        ),
+        # A level (CR 711.2a: "As long as this creature has at least N1 level
+        # counters on it, but no more than N2 level counters on it, it has
+        # ... [abilities]"): "LEVEL 1-4 ... {T}: Add {G}{G}."
+        (
+            "MANA",
+            "L31",
+            "Joraga Treespeaker",
+            "Mana",
+            {"delivery": "activated"},
+            "conditional",
+            True,
         ),
     ],
 )

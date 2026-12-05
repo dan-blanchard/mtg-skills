@@ -1,5 +1,5 @@
-"""The table step, phase C (ADR-0070's amendment "the table step, phase C, part
-one"): the rows the owner ruled on, deleted one decision at a time, each moving
+"""The table step, phase C (ADR-0070's amendments "the table step, phase C, part
+one" and "part two"): the rows the owner ruled on, deleted one decision at a time, each moving
 per-card numbers. For each mover, its number through the public entry
 (``mana_made``, ``impact``, ``cards_gained``) on the three real boards, inside
 a two-sided range narrower than its move, around a value worked by hand in the
@@ -519,3 +519,113 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         if k.route == "legend"
     ]
     assert sorted(k.conditional for k in legend) == [False, True]
+
+
+# ── Part two. C-G53: a level, a station tier or "Solved" is a condition for now
+# (DRAW L31, MANA L31)
+#
+# The owner's ruling of 2026-12-04 (ADR-0070, "four more rulings for the table
+# step"): "A level, a station tier or "Solved" is a condition for now. The
+# ability a card has only from a level (...) waits on a payment made earlier
+# that the numbers do not price: the condition value". Each ability below is
+# used once (its restriction is a count-once word, unchanged), now at the one
+# condition value, 0.70 (``data/general_inputs.json``'s ``condition``). Uses:
+# the arrival row of the card's class and mana value (``data/arrival.json``)
+# summed, the share of seen copies cast, or for a creature's {T} ability (CR
+# 302.6) the turn after each copy arrives, in the games that reach it, while the
+# copy is still out (``Board.reaches``, the stay tables or curves); a card a use
+# at the delivered share 0.95 (``delivered_share``). Hand workings:
+# ``~/mtg/tuner-work/cause-graph/impact/table-c2/scripts/hand_g53.py``, its
+# output ``hand-g53.txt`` beside it.
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Case of the Burning Masks ({1}{R}{R} Case): "Solved — Sacrifice this
+        # Case: Exile the top three cards of your library. Choose one of them. You
+        # may play that card this turn." No mana: once on the turn the Case
+        # arrives (the "other permanent|3" row summed: 0.8056 / 0.8352 / 0.8691);
+        # the number reads three cards played this turn at the stated 0.5 each
+        # (its reading of the play, unchanged). Was 1.1481 / 1.1901 / 1.2385.
+        # limited: 0.8056 x 3 x 0.5 x 0.95 x 0.70 = 0.8036
+        ("Case of the Burning Masks", LIMITED, 0.8036),
+        ("Case of the Burning Masks", BRAWL, 0.8331),
+        ("Case of the Burning Masks", COMMANDER, 0.8669),
+        # Case of the Stashed Skeleton ({1}{B} Case): "Solved — {1}{B}, Sacrifice
+        # this Case: Search your library for a card, put it into your hand, then
+        # shuffle." Once as the Case arrives ("other permanent|2": 0.8300 /
+        # 0.8533 / 0.8773), one card. Was 0.7885 / 0.8106 / 0.8334.
+        # limited: 0.8300 x 0.95 x 0.70 = 0.5519
+        ("Case of the Stashed Skeleton", LIMITED, 0.5519),
+        ("Case of the Stashed Skeleton", BRAWL, 0.5674),
+        ("Case of the Stashed Skeleton", COMMANDER, 0.5834),
+        # Enclave Cryptologist ({U} creature): "LEVEL 3+ ... {T}: Draw a card."
+        # Once, the turn after each copy arrives, while still out ("creature|1"
+        # with the creature stay: 0.6718 / 0.7127 / 0.6578); LEVEL 1-2's loot
+        # shares the tap, the better one taken. Was 0.6382 / 0.6771 / 0.6249
+        # (the ruling's 0.625 to 0.437 on Commander).
+        # commander: 0.6578 x 0.95 x 0.70 = 0.4374
+        ("Enclave Cryptologist", LIMITED, 0.4467),
+        ("Enclave Cryptologist", BRAWL, 0.4740),
+        ("Enclave Cryptologist", COMMANDER, 0.4374),
+        # Hearthhull, the Worldseed ({1}{B}{R}{G} Spacecraft): "2+ | {1}, {T},
+        # Sacrifice a land: Draw two cards." Once as it arrives ("other
+        # permanent|4": 0.7828 / 0.8340 on Brawl and Commander), two cards. On
+        # limited the ability's repeating reading at the measured use rate,
+        # 1.1936 cards (the number's own figure, an intermediate: main's value),
+        # is below once (0.6888 x 2 x 0.95 = 1.3087), and the count-once ceiling
+        # takes it. Was 1.1936 / 1.4873 / 1.5847.
+        # limited: 0.70 x 1.1936 = 0.8355
+        ("Hearthhull, the Worldseed", LIMITED, 0.8355),
+        # commander: 0.8340 x 2 x 0.95 x 0.70 = 1.1093
+        ("Hearthhull, the Worldseed", BRAWL, 1.0411),
+        ("Hearthhull, the Worldseed", COMMANDER, 1.1093),
+        # Susur Secundi, Void Altar (Planet land): "12+ | {1}{B}, {T}, Pay 2 life,
+        # Sacrifice a creature: Draw cards equal to the sacrificed creature's
+        # power." Its {1}{B}: once as a two-mana permanent arrives ("other
+        # permanent|2"); the number reads the counted amount as one card (its
+        # stated UNCOUNTED, unchanged). On limited the repeating reading, 0.6889
+        # cards (the number's own figure, an intermediate: main's value), is
+        # below once (0.8300 x 0.95 = 0.7885) and is taken. Was 0.6889 / 0.8106
+        # / 0.8334.
+        # limited: 0.70 x 0.6889 = 0.4822
+        ("Susur Secundi, Void Altar", LIMITED, 0.4822),
+        # commander: 0.8773 x 0.95 x 0.70 = 0.5834
+        ("Susur Secundi, Void Altar", BRAWL, 0.5674),
+        ("Susur Secundi, Void Altar", COMMANDER, 0.5834),
+    ],
+    ids=_id,
+)
+def test_g53_a_level_a_tier_or_solved_draws_at_the_condition_value(name, board, hand):
+    assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Joraga Treespeaker ({G} creature): "LEVEL 1-4 ... {T}: Add {G}{G}." and
+        # "LEVEL 5+ ... Elves you control have "{T}: Add {G}{G}."", two abilities
+        # added, each once, the turn after each copy arrives, while still out (a
+        # mana creature's curve: 0.6911 / 0.7153 / 0.7306 uses), two mana. The
+        # LEVEL 5+ grant read the condition value already (MANA L56); now LEVEL
+        # 1-4 does too. Was 2.3497 / 2.4321 / 2.4839 (2 x u + 0.70 x 2 x u).
+        # commander: 0.70 x 2 x 0.7306 + 0.70 x 2 x 0.7306 = 2.0456
+        ("Joraga Treespeaker", LIMITED, 1.9350),
+        ("Joraga Treespeaker", BRAWL, 2.0029),
+        ("Joraga Treespeaker", COMMANDER, 2.0456),
+        # Evendo, Waking Haven (Planet land): "12+ | {G}, {T}: Add {G} for each
+        # creature you control." Once, on own turn 2 (its {G} and its own {T}:
+        # CR 107.5), with the land still out (``survives_land[1]`` 0.998),
+        # worth the board's creatures of yours (``Board.your_creatures``: 2.1,
+        # 2.73) less the {G} paid and the land's own {G} forgone. On Brawl
+        # (1.92 creatures) a use is worth less than none and is declined: 0
+        # before and after. Was 0.0998 / 0.7285.
+        # commander: 0.70 x 0.998 x (2.73 - 2) = 0.5100
+        ("Evendo, Waking Haven", LIMITED, 0.0699),
+        ("Evendo, Waking Haven", COMMANDER, 0.5100),
+    ],
+    ids=_id,
+)
+def test_g53_a_level_or_a_tier_makes_mana_at_the_condition_value(name, board, hand):
+    assert mana_made(test_card(name), board) == pytest.approx(hand, abs=WITHIN)

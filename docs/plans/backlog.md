@@ -845,6 +845,15 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **The table step's phase C, part two** (2026-12-04, ADR-0070's amendment "the table step,
+  phase C, part two"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c2/`). C-G53 deleted
+  DRAW L31 and MANA L31 (a level, a station tier or "Solved" is a condition for now: eight
+  numbers down by 0.70, Enclave Cryptologist 0.625 to 0.437 cards and Joraga Treespeaker
+  2.484 to 2.046 mana on Commander). Left, older than the slice: Case of the Burning Masks's
+  "Exile the top three cards of your library. Choose one of them. You may play that card this
+  turn." reads three cards played this turn at the stated half each (1.5 a use), where the
+  text lets one be played (0.5); pricing a level, a tier or a Case's solving as a delay is the
+  ruling's "left for later".
 - **The table step's plan, and what the verification of slice 4's fix round left** (2026-12-04).
   The plan is `~/mtg/tuner-work/cause-graph/drafts/plan-table-step.md` (90 rows: 21 ruled, 4
   ruled to stay, 26 that go with no number moving, 34 blocked, 5 that needed a ruling, now
