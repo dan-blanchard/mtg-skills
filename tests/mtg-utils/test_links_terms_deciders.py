@@ -516,7 +516,14 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
 #: number counts, a creature (``CONTEXT.md``, "Free choice"): the share a
 #: victim gives up a creature at (``Board.victim_creature``, 0.25) is read as
 #: 1, and the number on your side is item 3's times 4 (1 / 0.25). Commander:
-#: (card, item 3's value, the value worked by hand). Each text says the player
+#: (card, item 3's value, the value expected). The expected value is item 3's
+#: value from the code times 4, not a hand value, except where the review of
+#: B1-3 re-derived it from the board's inputs (``impact/review-table-b1-3/
+#: mine/hand.txt``): Smokestack 2.3850 (your upkeeps after the cast times a
+#: creature of yours there), Braids, Cabal Minion 1.6956 (itself a creature),
+#: Doom Foretold 2.1871 (a nontoken creature there), Crack the Earth 0.6195
+#: and Misguided Rage 0.6248 (cast by times a creature of yours there);
+#: Possessed Portal's 5.6683 is tested apart. Each text says the player
 #: who gives the permanent up can be you: "Each player sacrifices a permanent
 #: of their choice." (Crack the Earth); "Target player sacrifices a permanent
 #: of their choice." (Misguided Rage); "At the beginning of each player's
@@ -758,12 +765,15 @@ def test_your_option_reads_the_share_as_resolved_does():
 def test_resolved_keeps_a_waits_payment_fields():
     """On the controller's share ``terms.resolved`` renames an aligned wait's
     decider and nothing else: its ``waits_on``, ``what`` and ``supply`` stay
-    as the record settled them for an option not the controller's alone (a
-    free option, nothing given up), so the wait reads as the controller's
-    free option and never as a payment priced by supply. Curse of Chaos:
-    "that attacking player may discard a card. If the player does, they draw
-    a card." (the discard, on the controller's share, is the controller's
-    free option; its condition the controller's own)."""
+    as the record settled them for an option not the controller's alone
+    (``what`` empty: the record stores no payment for it), so the wait reads
+    as the controller's own condition and is not priced by supply. Curse of
+    Chaos: "that attacking player may discard a card. If the player does,
+    they draw a card." By the text the discard is given up (CR 118.12: "The
+    action [do something] is a cost, paid when the spell or ability
+    resolves"), so on the controller's share it is a cost the owner's ruling
+    on costs prices by its supply, spare cards: the backlog (B1-3 fix round
+    1, the review's F2). Today it reads the condition value, as main did."""
     draw = _site("Curse of Chaos", "Draw")
     written = draw.record.after
     assert written is not None

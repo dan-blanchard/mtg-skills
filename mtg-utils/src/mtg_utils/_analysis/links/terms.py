@@ -3456,12 +3456,16 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     if after is not None and after.aligned and after.decider in MAY_BE_YOU:
         # only the decider: the wait's ``waits_on``, ``what`` and ``supply``
         # stay as the builder settled them for an option that is not the
-        # controller's alone (``_Builder._settle_afters``: a free option,
-        # nothing of the controller's given up), so on the controller's share
-        # it reads as the controller's free option, never a payment priced by
+        # controller's alone (``_Builder._settle_afters`` stores no payment,
+        # ``what`` empty, for such an option), so on the controller's share it
+        # reads as the controller's own condition, never a payment priced by
         # supply (``_priced_after`` reads ``what``): the table step's B1-3,
-        # item 6; on the bulk no aligned wait waits on an option that gives up
-        # anything (``impact/table-b1-3/scan_afters.txt``)
+        # item 6. By the text five of the bulk's ten aligned waits give
+        # something up (Curse of Chaos's discard, Gix, Yawgmoth Praetor's 1
+        # life, Unifying Theory's {2}, The Death of Gwen Stacy's discard,
+        # Pillar Tombs of Aku's creature: CR 118.12, a cost paid as the
+        # ability resolves), still read at the condition value as main read
+        # them; pricing them by supply is the backlog's (B1-3 fix round 1)
         after = dataclasses.replace(after, decider=share)
     if decides == record.decides and after is record.after:
         return record

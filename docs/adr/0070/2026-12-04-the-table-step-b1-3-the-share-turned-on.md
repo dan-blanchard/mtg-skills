@@ -67,7 +67,8 @@ the side each wait watches). The `by_side` switch is gone.
    reads either side where the text names only an opponent's permanent are held at the
    victim's share (`impact.FREE_CHOICE_HELD`, a test that fails once the read is fixed):
    Michiko Konda, Truth Seeker; Strangling Grasp; Dispersal (with the free choice 0.883, 0.642,
-   0.573 on Commander, `verdict-wip-item4-nohold-vs-8a22ebca.txt`).
+   0.573 on Commander, `verdict-wip-item4-nohold-vs-8a22ebca.txt`). Fix round 1 (below)
+   deleted that name map: two reads fixed, Strangling Grasp held by structure.
 5. Q1 keeps today's reading (another player's decision on every use); Q2 is built on the
    cautious reading, another player's share (`impact.SIDE_SHARE["any"]`), which with the rows
    gone reads every fact as the record as written (a test over every testkit card). (c): no
@@ -76,8 +77,19 @@ the side each wait watches). The `by_side` switch is gone.
    decider: `reach_c.txt`).
 6. `terms.your_option` reads a decider through `terms._on_share`, the one reading
    `terms.resolved` gives; on your share `resolved` renames an aligned wait's decider and
-   keeps its `waits_on`, `what` and `supply` (a free option giving up nothing): measured, 10
-   aligned waits on 10 cards, every one a free option giving up nothing (`scan_afters.txt`).
+   keeps its `waits_on`, `what` and `supply`: 10 aligned waits on 10 cards, every one stored
+   with no payment (`what` empty, `scan_afters.txt`). That is what the record stores, not
+   what the cards give up (the review's F2, corrected in fix round 1): `_settle_afters`
+   writes no payment for an option that is not the controller's alone, and by the text five
+   of the ten give something up, a cost paid as the ability resolves (CR 118.12: "The action
+   [do something] is a cost, paid when the spell or ability resolves."): Curse of Chaos
+   ("that attacking player may discard a card. If the player does, they draw a card."),
+   Gix, Yawgmoth Praetor ("its controller may pay 1 life. If they do, they draw a card."),
+   Unifying Theory ("that player may pay {2}. If the player does, they draw a card."), The
+   Death of Gwen Stacy ("Each player may discard a card.") and Pillar Tombs of Aku ("that
+   player may sacrifice a creature of their choice."). On your share they read the
+   condition value, as main did, so no number moved; pricing them by supply is the
+   backlog's.
 
 ### Every mover, removal number on your side (limited / Brawl / Commander)
 
@@ -96,7 +108,7 @@ Nothing else moved on any of the 35,454 cards: no other number, no row answer, n
 | Erratic Portal | 0.419 / 0.445 / 0.584 | 0.599 / 0.636 / 0.988 | 3: the use repeats at its measured rate, no ceiling |
 | Carrionette | 0.787 / 0.814 / 1.092 | 0.926 / 0.957 / 1.285 | 3: x 2 / 1.70 |
 | Star Athlete | 0.928 / 0.991 / 1.011 | 1.200 / 1.337 / 1.339 | 4: its target sacrifice x 4 |
-| 24 more Commander- or Brawl-legal cards | | each x 4 | 4 (Balancing Act, Blood Clock, Braids, Cabal Minion, Catch // Release, Crack the Earth, Curse of the Cabal, Doom Foretold, Dystopia, Earth-Cult Elemental, Essence Leak, Hit // Run, Misguided Rage, Nature's Wrath, Nettlevine Blight, Omen of Fire, Phyrexian Obliterator, Pox Plague, Renounce the Guilds, Reweave, Smokestack, Tainted Aether, Umbilicus, Undercity Plague, Words of Wind, World Queller) |
+| 25 more Commander- or Brawl-legal cards | | each x 4 | 4 (Balancing Act, Blood Clock, Braids, Cabal Minion, Catch // Release, Crack the Earth, Curse of the Cabal, Doom Foretold, Dystopia, Earth-Cult Elemental, Essence Leak, Hit // Run, Misguided Rage, Nature's Wrath, Nettlevine Blight, Omen of Fire, Phyrexian Obliterator, Pox Plague, Renounce the Guilds, Reweave, Smokestack, Tainted Aether, Umbilicus, Undercity Plague, Words of Wind, World Queller) |
 | legal nowhere | | | Tradewind Rider Avatar (1, 4), Handcuffs, Largepox, The Five Stages of Grief, Unleash the Flux (4) |
 
 ### The open questions, measured
@@ -108,12 +120,18 @@ Nothing else moved on any of the 35,454 cards: no other number, no row answer, n
   chance).
 - Q2 (a need page on any creature dying): built on another player's share, the cautious
   reading. Read on your share instead (`q2-your-share/`, a scratch tree with only
-  `SIDE_SHARE["any"]` changed; `topn-*-q2-your-share-vs-6962e9bf.txt`): on Commander 45 of
-  505 distinct need pages differ in their top 10 and the same 45 in their top 25 (36 "creatures
-  that dies", 5 "sacrificed", 2 "exploited", 2 "leaves"), every one by Possessed Portal
-  entering the top 10 (its sacrifice repeating on your share), the rest moving down within
-  the page (Martial Coup leaves the top 10 on 27, Magus of the Abyss on 8); on Historic Brawl
-  none. No number, fact or lane differs between the readings.
+  `SIDE_SHARE["any"]` changed; `topn-*-q2-your-share-vs-6962e9bf.txt`, measured before the
+  rebase onto phase C part one): on Commander 45 of 505 distinct need pages differ in their
+  top 10 and the same 45 in their top 25 (36 "creatures that dies", 5 "sacrificed", 2
+  "exploited", 2 "leaves"), every one by Possessed Portal entering the top 10 (its
+  sacrifice repeating on your share), the rest moving down within the page (Martial Coup
+  leaves the top 10 on 27, Magus of the Abyss on 8); on Historic Brawl none. No number, fact
+  or lane differs between the readings. On the rebased code (the review's whole-bulk
+  `shareall.txt`, at bbec470b) the "any" number differs between the two readings on five
+  cards, Commander / Brawl: Possessed Portal 0.640 to 12.384 / 0.328 to 3.652, Aether
+  Barrier 0.142 to 0.202 / 0.088 to 0.125, Fade Away 0.151 to 0.216 / 0.139 to 0.199, Plague
+  Fiend 0.341 to 0.487 / 0.399 to 0.570, Slow Motion 0.608 to 0.869 / 0.585 to 0.835. The
+  owner answered Q2 with neither reading (G59, fix round 1's fix 2, below).
 
 ### The need pages, against main (the kit's last-commit dump)
 
@@ -155,3 +173,139 @@ DRAW 20 rows (six blocked), MANA 23 (nine blocked), DEATH 24 (twelve blocked), U
 proof kit's table scan builds the removal links with no share, so DEATH L17b, which turns
 Pillar Tombs of Aku on the controller's share only, recounts 1 against its stated 2 (Star
 Athlete and Pillar Tombs, counted per share by `variants_b13.py`, `analyze-rel-wip2.txt`).
+Star Athlete reads two ways on your share (the review's T3): its target link takes your own
+pick (item 4, times 4), while its sacrifice still reads "an opponent's choice" there, set by
+DEATH L17b, which stands blocked by the record writing the "may" of the controller of the
+object the instruction names as the controller's own "you may" (the row's `blocked_by`).
+
+### Fix round 1
+
+The review (`~/mtg/tuner-work/cause-graph/drafts/review-table-b1-3.md`) found one code
+fault, F1: `impact.FREE_CHOICE_HELD` held three cards by name, where a read is keyed on
+structure. It found text faults (T1 to T4, F2, all corrected above), and older faults left
+for the backlog (F3 to F5, and the "commander dying" pages' own side). The owner ruled on
+the two questions it raised (the owner's words, from the rulings digest):
+
+- **G58.** "On your own side, "a permanent of your choice" is a creature every time. Where
+  a card makes its controller sacrifice (or otherwise give up) "a permanent of their
+  choice", the count of the controller's own creatures leaving reads the controller picking
+  a creature each time, capped by the creatures they have, and an "unless [you do something
+  else]" of the controller's own is the controller's option, declined." The owner's words:
+  "Yes, a creature (Recommended)". Item 4 stands as built.
+- **G59.** "A page that watches ANY creature dying reads each player's share on its own, and
+  adds them. For a link where each player decides for their own permanents, the "any" side
+  is the controller's share read as the controller's own option plus every other player's
+  share read as theirs (the one condition value, their pick), never the whole link as
+  another player's (the build before: Possessed Portal 0.64) and never the whole link as the
+  controller's (12.4)." The owner's words: "Each share on its own (Recommended)".
+
+Scripts and outputs: `~/mtg/tuner-work/cause-graph/impact/table-b1-3-fix1/` (card text
+`cards-fix1-2.txt`, `cards-fix3-4.txt`; rules `rules.txt`; censuses `census/`; probes
+`probe/`; hand values `hand/`; one kit dump per code commit, its `verdict-*.txt`).
+
+1. The name-keyed hold went, three commits.
+   - a. The shared read of who sacrifices (`reads._sac_actor_scope`, read by
+     `sacrificing_side`): in a trigger whose sacrifice names a permanent of phase's
+     `ParentTargetController` and no instruction before it names an object, the parent is
+     the watched object, and where the trigger's filter gives that object to an opponent
+     the sacrifice is theirs (`_parent_is_an_opponents_watched_object`, over
+     `_names_the_watched_object` and `_watched_object_side`, the reads `instruction_player`
+     resolves the same player by; CR 701.21a: "A player can't sacrifice ... something
+     that's a permanent they don't control"). Every card of the shape on the bulk
+     (`census/ptc_census.txt`, 15 nodes): Michiko Konda, Truth Seeker ("Whenever a source an
+     opponent controls deals damage to you, that player sacrifices a permanent of their
+     choice") moves; Burning Sands, Earthlink, Tainted Aether (a watched creature of no
+     stated controller), Phyrexian Obliterator ("Whenever a source deals damage to this
+     creature": no controller), Lava Runner (watches only the card), Funeral March (its
+     enchanted creature, "Enchant creature") stay either; Strangling Grasp stays (below);
+     the rest are spells or a targeted ability, not the shape.
+   - b. Dispersal is no phase misparse: its record carries the spell's `player_scope:
+     Opponent` (the review read a truncated print) and writes "they control" as the scoped
+     player's (`controller: ScopedPlayer`). The gap was in the removal links' read of whose
+     permanent such a filter names (`deaths._chosen_by_a_scoped_player`, extended): the
+     scoped player's own permanent, theirs under an opponent scope, either under each
+     player's, and either where a vote or a friend-or-foe label picks the players
+     (Zndrsplt's Judgment's ruling: "You make this choice for yourself as well as each other
+     player."). No correction row, so no retirement canary. Every leave instruction whose
+     filter names the scoped player under a wrapper's scope (`census/scoped_census.txt`):
+     Dispersal and Gilded Ambusher ("each opponent exiles a nonland, nontoken permanent they
+     control") turn theirs; Curfew, Words of Wind, Tradewind Rider Avatar, Unexplained
+     Absence, The Great Aurora, Demonic Junker, Krenko's Buzzcrusher and the Sagas under an
+     every-player scope stay either, Zndrsplt's Judgment stays either. "Target opponent
+     exiles a creature they control" (Blot Out, End of the Hunt, Strategic Betrayal, Debt to
+     the Kami, Doomfall, Early Winter: no wrapper scope) is another shape, on the backlog.
+   - c. Strangling Grasp cannot be built: phase's record gives the face no `Enchant` keyword
+     ("Enchant creature or planeswalker an opponent controls" dropped, as on 66 other Aura
+     faces at v0.133.0, `census/aura_noenchant.txt`), so whose the enchanted permanent is
+     cannot be read (CR 303.4: "What an Aura can be attached to is defined by its enchant
+     keyword ability"). A legacy row cannot hold it: the rows set the record's derived facts,
+     and the pick is none of them. Its hold is structural, behind a retirement canary:
+     `deaths.sacrificer_unread` (an Aura face with no enchant restriction whose trigger,
+     watching no object but the card and naming none before, sacrifices a permanent of the
+     parent's controller: `reads.names_no_watched_object`), which `impact.impact` passes to
+     `per_use` as `yours_to_pick` False on your side; `test_an_unread_host_keeps_the_victims_share`
+     fails once phase types the enchant line. `impact.FREE_CHOICE_HELD` and its test are gone.
+   Movers (the kit: `verdict-3715c185-vs-bbec470b.txt`, `verdict-65488e4b-vs-3715c185.txt`,
+   `verdict-6b5bf8bd-vs-65488e4b.txt`; "any" from `probe/anyside-*.txt`), limited / Brawl /
+   Commander:
+
+   | card | side | before | after |
+   |---|---|---|---|
+   | Michiko Konda, Truth Seeker | yours | 0.1971 / 0.2108 / 0.2208 | 0 / 0 / 0 |
+   | | theirs | 0.1382 / 0.1055 / 0.2054 | unchanged |
+   | | any | 0.1971 / 0.2108 / 0.2208 | 0.1382 / 0.1055 / 0.2054 (theirs alone) |
+   | Dispersal | yours | 0.1213 / 0.1073 / 0.1433 | 0 / 0 / 0 |
+   | | theirs | 0.1632 / 0.1516 / 0.1888 | unchanged |
+   | | any (leaves) | 0.1385 / 0.1185 / 0.1758 | 0.1632 / 0.1516 / 0.1888 (theirs alone) |
+   | Strangling Grasp | every side | 0.1480 / 0.1720 / 0.1604 yours | unchanged (held) |
+   | Gilded Ambusher | every side | | unchanged: its exile link's facts only |
+
+   Dispersal's "any" rises: as an either-side link it read one creature from both sides'
+   boards together; as a theirs link it reads the opponents' side as their number does.
+2. The "any" side reads each share on its own and adds them (G59). `impact.impact` on the
+   "any" side builds a card's links on both shares (one walk, position for position); where
+   the two shares build a link apart and one use takes from each side on its own
+   (`impact._each_side`: a sweep, or a sacrifice each player it names makes, the path
+   `link_impact` already sums over the sides), the value is your side's as the "yours" number
+   reads it (G58's pick) plus the opponents' as the "theirs" number reads it, each capped at
+   what its side ever holds (`impact._each_share`); every other link reads exactly as before,
+   on another player's share. Possessed Portal ("At the beginning of each end step, each
+   player sacrifices a permanent of their choice unless they discard a card.") is the one
+   mover: on Commander your share is 5.6683 (four end steps a round, CR 513.1 and 603.2b,
+   over its 2.6712 turns out, capped at the creatures you ever have, 2.73 + 1.1 x 2.6712) and
+   the three opponents' share 0.2425 (each opponent's own decision, the one condition value
+   0.70, and their pick at the victim's 0.25, counted once by the ceiling: cast by 0.7846 of
+   games x 3 opponents x 0.5887 with a creature x 0.25 x 0.70; `hand/hand_portal.txt`):
+   "any" 0.6401 to 5.9108. Brawl: 2.9855 + 0.0567 (0.6471 x 1 x 0.5003 x 0.25 x 0.70),
+   0.3277 to 3.0422; limited 2.6137 + 0.0673, 0.3804 to 2.6810. The four other cards whose
+   "any" differed between the two readings (Aether Barrier, Fade Away, Plague Fiend, Slow
+   Motion) do not move: each link takes one creature from whichever side (Aether Barrier's
+   caster, Plague Fiend's and Slow Motion's controller of one creature; Fade Away's link reads
+   one creature though its text has each player with creatures decide), where adding the two
+   sides' numbers counts that creature twice (Slow Motion 0.629 + 0.608 = 1.237, above its
+   all-yours reading 0.869) and splitting one take by side is a weighing no ruling gives.
+   They keep another player's share, left for the owner (the backlog). A link the shares
+   build alike reads the code path of before, unchanged; the need pages' dumps against
+   bbec470b (below) show the movers.
+3. Text (this section, T1 to T4, F2 above; the item 4 test table's comment; `terms.resolved`'s
+   comment and `test_resolved_keeps_a_waits_payment_fields`'s docstring).
+4. The backlog: the review's F3 to F5, the "commander dying" pages' own side, F2's pricing,
+   and fix 2's one-creature links.
+
+The need pages, from the kit's full dump of the final source (`final/`;
+`verdict-final-vs-bbec470b.txt`, `verdict-final-vs-main-a400514f.txt`; top N by `topn.py`,
+`topn-*-final-vs-bbec470b.txt`; the cards whose page values moved, `needmovers-*.txt`, a
+reader of the two kit dumps as `topn.py` is). Against bbec470b, Commander: 285 of 505
+distinct needs change in order and values, by three cards alone: Michiko Konda, Truth
+Seeker leaves 240 pages of your side and drops to its opponents' value on the 45 "any"
+pages (0.2208 to 0.2054); Possessed Portal rises on the same 45 "any" pages (0.6401 to
+5.9108); Dispersal leaves 34 leave pages of your side and drops on 2. Top 10: 2 needs change
+("creatures that sacrificed" 1, "exploited" 1), Possessed Portal entering both, Promise of
+Aclazotz leaving both. Top 25: 15 ("creatures that dies" 8, "sacrificed" 5, "exploited" 2),
+Possessed Portal entering all 15; Sheoldred, Whispering One leaves 8, Comet, Stellar Pup 5,
+Silverquill, the Disputant 2. Historic Brawl: 20 pages, Dispersal alone, none in its top 10
+or 25. Against main (a400514f): the removal number on your side moved on 42 cards; Commander
+pages 285 in order, 314 in values; Historic Brawl 169 and 169. Aether Barrier, Fade Away,
+Plague Fiend and Slow Motion moved on no page (fix 2's one-creature links). The kit's verdict
+is "PROOF NOT VALID" for the table scan's DEATH L17b alone (the scan builds the removal links
+with no share; the review's section G).
