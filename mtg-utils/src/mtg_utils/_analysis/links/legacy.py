@@ -317,6 +317,14 @@ and Tandem Lookout's pairing and Ascendant Spirit's "If this creature is an
 Angel" in card draw. The tables now: :data:`DRAW` 23 rows (twelve blocked),
 :data:`MANA` 19 (twelve blocked), :data:`DEATH` 28 (twenty-one blocked),
 :data:`USES` 2.
+P3, damage dealt to players and measured by creatures is no damage to
+creatures (a misread older than phase C: ``deaths._recovered_link`` read a
+parked clause naming each player and counting creatures as a sweep),
+deleted DEATH L16g once its one card's misread link was gone (Olórin's
+Searing Light's "deals damage to each opponent equal to the power of the
+creature they exiled", as Mjölnir, Storm Hammer's and Searing Rays's). The
+tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 19 (twelve
+blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2236,30 +2244,6 @@ def _recovered_after_yours(d: DeathRead) -> bool:
     return d.via == VIA_RECOVERED and a is not None and a.decider in (None, "you")
 
 
-def _recovered_player_damage(d: DeathRead) -> bool:
-    """L16g: a clause phase left unparsed that deals damage to the players it
-    names, with no target (the recovery stage's reading names a ``Player``,
-    no ``Targeted`` or ``AnyTarget``), which ``deaths._recovered_link`` reads
-    as damage to every creature where the reading also names ``Mass``."""
-    return (
-        d.via == VIA_RECOVERED
-        and d.route == "damage"
-        and "Player" in d.subject
-        and {"Targeted", "AnyTarget"}.isdisjoint(d.subject)
-    )
-
-
-def _no_terms_but_unread(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
-    """The record with none of its terms but a condition the text states and
-    no node carries (the recovery stage's mark)."""
-    return dataclasses.replace(
-        _without(rec, lambda c: not _unread_condition(c)),
-        decides=(),
-        after=None,
-        outcome=(),
-    )
-
-
 def _after_open_flip(d: DeathRead) -> bool:
     """L16: a clause phase left unparsed after a coin flip phase typed with no
     outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
@@ -2597,29 +2581,6 @@ DEATH: tuple[Departure, ...] = (
         " Lurking"
         " Spinecrawler's 'you may choose a nonland card in your hand. If you"
         " do, ...' its free option as a condition",
-    ),
-    Departure(
-        "L16g",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "a clause phase left unparsed that deals damage to players it names with"
-        " no target, read as damage to every creature (the recovery stage's"
-        " reading names the players and the creatures together), reads none of"
-        " the record's terms but a condition the text states and no node"
-        " carries",
-        1,
-        _recovered_player_damage,
-        reads=_no_terms_but_unread,
-        blocked_by="deaths._recovered_link reads 'Spell mastery — If there are"
-        " two or more instant and/or sorcery cards in your graveyard, Olórin's"
-        " Searing Light deals damage to each opponent equal to the power of the"
-        " creature they exiled.' as damage to every creature (its reading:"
-        " Player, PowerScaled, Mass) where the text deals it to each opponent and"
-        " the creature only measures it: with L16g deleted, spell mastery's"
-        " condition, which by the text gates the damage alone (CR 608.2c: the"
-        " instructions in the order written; the exile is under none, and"
-        " reads none), would move the number on a link the text does not have"
-        " (theirs 4.141 to 2.898 on Commander, where the exile alone reads"
-        " 0.770): settle first the recovered link of damage dealt to a player",
     ),
     Departure(
         "L16b",

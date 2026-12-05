@@ -755,10 +755,9 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twenty-one removal rows cannot be deleted without a wrong answer by the
+    """Twenty removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L5: ``DeathLink`` holds no
-    outcome fact; L13: one condition for every permanent it names; L16g: the
-    recovered link reads damage to players as damage to every creature; L17c:
+    outcome fact; L13: one condition for every permanent it names; L17c:
     no narrowing for the kinds of permanent a sacrifice names), in the number
     (L32d: the removal number weighs no "instead"), in the
     record (L8c: the "instead" a condition of the one instruction phase types
@@ -784,7 +783,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L16b",
         "L16d",
         "L16e",
-        "L16g",
         "L17",
         "L17b",
         "L17c",
@@ -932,12 +930,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # you've completed a dungeon.": the "instead" upgrade's condition, a
         # state of the game (blocked: the number weighs no "instead")
         ("L32d", "Precipitous Drop", "AddToughness", "conditional", False, True),
-        # "Spell mastery — If there are two or more instant and/or sorcery cards
-        # in your graveyard, Olórin's Searing Light deals damage to each
-        # opponent equal to the power of the creature they exiled.": a clause
-        # phase left unparsed that damages players, read as damage to every
-        # creature (blocked)
-        ("L16g", "Olórin's Searing Light", "Unimplemented", "conditional", False, True),
         # "Whenever another Goblin you control becomes blocked, sacrifice it. If
         # you do, it deals 4 damage to each creature blocking it.": the "if you
         # do" of the controller's own mandatory sacrifice (blocked)
@@ -1607,6 +1599,23 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             {"route": "damage"},
             "conditional",
             True,
+        ),
+        # P3: damage dealt to players, measured by creatures, is no damage to
+        # creatures, so the row that kept Olórin's Searing Light's misread link
+        # from reading spell mastery goes. "Each opponent exiles a creature with
+        # the greatest power among creatures that player controls. Spell mastery
+        # — If there are two or more instant and/or sorcery cards in your
+        # graveyard, Olórin's Searing Light deals damage to each opponent equal
+        # to the power of the creature they exiled.": the exile, under no
+        # condition
+        (
+            "DEATH",
+            "L16g",
+            "Olórin's Searing Light",
+            "ChangeZone",
+            {},
+            "conditional",
+            False,
         ),
     ],
 )

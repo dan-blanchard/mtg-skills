@@ -1,5 +1,5 @@
 """The table step, phase C (ADR-0070's amendments "the table step, phase C, part
-one" and "part two"): the rows the owner ruled on, deleted one decision at a time, each moving
+one", "part two" and "part three"): the rows the owner ruled on, deleted one decision at a time, each moving
 per-card numbers. For each mover, its number through the public entry
 (``mana_made``, ``impact``, ``cards_gained``) on the three real boards, inside
 a two-sided range narrower than its move, around a value worked by hand in the
@@ -21,6 +21,7 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
 )
+from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
@@ -979,3 +980,65 @@ def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
 )
 def test_p1_a_condition_the_counted_use_meets_stays_unread(name, board, hand):
     assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Part three, P3: damage dealt to players, measured by creatures, is no damage to
+# creatures (DEATH L16g deleted) ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Then Mjölnir deals damage to each opponent equal to the number of
+        # tapped creatures that opponent controls."
+        "Mjölnir, Storm Hammer",
+        # "Choose a color. Searing Rays deals damage to each player equal to the
+        # number of creatures of that color that player controls."
+        "Searing Rays",
+        # "Spell mastery — If there are two or more instant and/or sorcery cards
+        # in your graveyard, Olórin's Searing Light deals damage to each opponent
+        # equal to the power of the creature they exiled."
+        "Olórin's Searing Light",
+    ],
+)
+def test_p3_damage_to_each_player_measured_by_creatures_is_no_creature_link(name):
+    """The players are dealt the damage and the creatures only count it: no
+    leave link deals damage (the recovered clause read as a sweep before)."""
+    assert not [
+        link
+        for link in counted_links(test_card(name))
+        if link.route in ("damage", "loyalty", "defense")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "theirs"),
+    [
+        # Neither card's text makes a creature leave the battlefield: Mjölnir's
+        # tap and stun counter is no removal, Searing Rays damages players
+        # alone. Was theirs 1.1090 / 1.0646 / 4.1035 and 1.2280 / 1.0764 /
+        # 4.2155, each in the removal and the wipe rows on every board.
+        ("Mjölnir, Storm Hammer", LIMITED, 0.0),
+        ("Mjölnir, Storm Hammer", BRAWL, 0.0),
+        ("Mjölnir, Storm Hammer", COMMANDER, 0.0),
+        ("Searing Rays", LIMITED, 0.0),
+        ("Searing Rays", BRAWL, 0.0),
+        ("Searing Rays", COMMANDER, 0.0),
+        # "Each opponent exiles a creature with the greatest power among
+        # creatures that player controls.": the exile alone, which spell
+        # mastery does not gate (CR 608.2c, the instructions in the order
+        # written). The value is the number's own figure for that link, an
+        # intermediate (main's number with the damage link left out, the part
+        # two review's 0.669 / 0.682 / 0.770). Was 1.1883 / 1.0427 / 4.1407;
+        # it leaves the wipe row on every board.
+        ("Olórin's Searing Light", LIMITED, 0.6692),
+        ("Olórin's Searing Light", BRAWL, 0.6824),
+        ("Olórin's Searing Light", COMMANDER, 0.7697),
+    ],
+    ids=_id,
+)
+def test_p3_the_removal_number_reads_the_text(name, board, theirs):
+    card = test_card(name)
+    assert impact(card, board, "theirs")[0] == pytest.approx(theirs, abs=WITHIN)
+    assert not sweeps_for_a_row(card, board)
+    assert removes_for_a_row(card, board) is (theirs > 0)

@@ -3223,11 +3223,20 @@ def _recovered_link(
     if (
         route == "damage"
         and "Player" in reading
-        and not ({"Targeted", "AnyTarget", "Mass"} & set(reading))
+        and not ({"Targeted", "AnyTarget", "EachPermanent"} & set(reading))
     ):
         # "deal damage to the player equal to the number of creatures tapped
         # this way" (Angel's Trumpet): a player is dealt the damage, and the
-        # creatures only count it
+        # creatures only count it. So also where the players are each
+        # ("Searing Rays deals damage to each player equal to the number of
+        # creatures of that color that player controls."; Mjölnir, Storm
+        # Hammer's "each opponent equal to the number of tapped creatures that
+        # opponent controls"; Olórin's Searing Light's "each opponent equal to
+        # the power of the creature they exiled"): the "each" is the players
+        # (``Mass``), and no creature is the verb's object unless the reading
+        # names every permanent of a type as one (``EachPermanent``: "deal
+        # damage (...) to that player and each creature that player controls"
+        # — Incite Rebellion, a sweep)
         return None
     if "Targeted" in reading and not mass and route == "destroy":
         first = next((w for w in reading if _word_type(w)), None)
