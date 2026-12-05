@@ -809,10 +809,26 @@ phase-rs issue.
   destruction), Scattering Stroke (the clash's win on the delayed trigger's creation), and
   Crooked Scales's and Goblin Archaeologist's lost flips (no link today). A taken arm counts
   in full only because its link carries its own condition (Dark Temper's does not while DEATH
-  L8e stands); a free decline makes the other arm worth nothing. Tests to add with the first
-  slice that reads them: the `labels` kind (Pir's Whim), "if you don't" (Gilded Drake).
-  Mistbreath Elder typed "otherwise" for an "if you don't"; Gargantuan Gorilla's free decline
-  not marked held.
+  L8e stands); a free decline makes the other arm worth nothing. (The `labels` and "if you
+  don't" tests are in, with S2 and S3.) Mistbreath Elder typed "otherwise" for an "if you
+  don't"; Gargantuan Gorilla's free decline not marked held. LEFT BY S2 AND S3
+  (`impact/outcomes-s2-s3/item2/incomplete-after-s2.txt`): arms that still hold no link of
+  their own, each its own shape, for S8 (Arrow Storm's 5 damage on `TriggeringSource`,
+  Twinstrike's destroy read as no creature, Lightning Surge, Urza's Rage, Shower of Coals,
+  Sundering Stroke, Gideon's Triumph, Mythos of Snapdax and of Illuna, Scorching Lava,
+  Whirlpool Whelm, Hazel of the Rootbloom, Yidaro; Composer of Spring's and Court of Bounty's
+  "instead you may put a creature or land card" from the hand) and for S4 (Druid of the
+  Emerald Grove's search takes its 10—19 row's put; its 20+ row, both lands, has no link);
+  Grisly Sigil's "Otherwise" and Rhystic Lightning's "If they do" hold no outcome, so their
+  restated "it" stays one link; Archdruid's Charm's condition on the card its searcher picks
+  ("Put it onto the battlefield tapped if it's a land card"), held at main's reading until a
+  ruling (S5); Typhoid Mary, Fractured's "If you discarded a card this turn, you choose one
+  instead", which phase drops (only its `SwallowedClause` / `Replacement_Instead` parse
+  warning, read by nothing) and the mana number therefore reads no `random` branch; Mogg
+  Assassin's lost flip names the opponent's chosen creature (`target_chooser`), read on your
+  side as any creature with no decider; phase's engine still swaps the search itself for
+  Embermouth Sentinel's and From Father to Son's "instead" put (its misparse; our reads take
+  the put).
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
   optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
   repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
@@ -1252,7 +1268,15 @@ phase-rs issue.
   `links/outcomes.py` (`Branch`, `arm_chance`, `combine`), `legacy.branches` the one
   conversion from the record (not `outcomes.branches`: the import-graph test), `DeathLink`
   and `ManaLink` carrying `branch`, read by nothing, card draw weighing through `combine`.
-  Next: S2 (each arm its own link), then S3 to S8 one kind a slice. Phase A is under way on branch `overhaul/table-a` (ADR-0070,
+  S2 and S3 are built on branch `overhaul/outcomes-s2-s3` (ADR-0070, "either/or outcomes:
+  each arm its own link, and a random mode"; proofs `impact/outcomes-s2-s3/`): each arm its
+  own link (14 movers, every one toward its ruled value, measured first; Archdruid's Charm
+  held at main's reading), four phase misparses and one shared read fixed (Chocobo Kick,
+  Goblin Kaboomist and Bangchuckers, Mogg Assassin, Burn the Impure and Compleat Devotion,
+  The Wilds and four more), and the removal number weighing a mode chosen at random
+  (Rankle, Master of Pranksters; `DeathLink.random_modes` retired). Next: S4 to S8 one kind a
+  slice; the mana number reads no `random` branch until Typhoid Mary's record holds its "you
+  choose one instead" ((e7)). Phase A is under way on branch `overhaul/table-a` (ADR-0070,
   "the table step, phase A"; proofs `~/mtg/tuner-work/cause-graph/impact/table-a/`): A1
   deleted DRAW L9b, L53, L41, L54 and DEATH L8d, L36 (9 cards' link facts, no number);
   A2 deleted DRAW L10b, L10d and MANA L55, L57, L58, L58b (95 cards' `optional` on main
