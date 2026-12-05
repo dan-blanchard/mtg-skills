@@ -480,9 +480,15 @@ a card shuffled from the hand is a discard's payment,
 Lat-Nam's Legacy. Its follow-ups changed no row: the removal row's floor in events
 reads ``outcomes.never`` (G64), and a vote whose every outcome removes is never
 "never" for a row's label (G76).
-The tables as the code has them now: :data:`DRAW` 13 rows (seven blocked),
-:data:`MANA` 9 (seven blocked), :data:`DEATH` 19 (sixteen blocked),
-:data:`USES` 2 (one blocked).
+The table step's C13, part one (an optional trigger is no count-once
+reason): a word row reads the records its link was read at (S0); DRAW L2 is
+narrowed to nine families, L2a to L2i, held by structure on the option as the
+table read it before (``tabled_option``), L2a to L2c ruled (G72), L2h reading
+the condition value (G73); DRAW L10, L45, L10c and MANA L45 went (S2, S3 and
+S5, exploit's and exert's give-up a cost in the record, G44, G74).
+The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
+blocked), :data:`MANA` 8 (seven blocked), :data:`DEATH` 19 (sixteen
+blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -494,8 +500,9 @@ one: what a card makes its controller give up on resolution", "costs, part
 two: a cost paid as an ability resolves is priced as an activation cost is"
 "record fixes, part one: a delayed trigger's wait, a gift's delivery,
 hideaway's key", "record fixes, part two: eight one-card gaps in the
-record" and "five rulings built: escape, the active player's decision, a
-card's own exit, a label's never-outcome, a shuffled card".
+record", "five rulings built: escape, the active player's decision, a
+card's own exit, a label's never-outcome, a shuffled card" and "an optional
+trigger is no count-once reason".
 """
 
 from __future__ import annotations
