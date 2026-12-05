@@ -1028,16 +1028,12 @@ def test_p3_damage_to_each_player_measured_by_creatures_is_no_creature_link(name
         ("Searing Rays", LIMITED, 0.0),
         ("Searing Rays", BRAWL, 0.0),
         ("Searing Rays", COMMANDER, 0.0),
-        # "Each opponent exiles a creature with the greatest power among
-        # creatures that player controls.": the exile alone, which spell
-        # mastery does not gate (CR 608.2c, the instructions in the order
-        # written). The value is the number's own figure for that link, an
-        # intermediate (main's number with the damage link left out, the part
-        # two review's 0.669 / 0.682 / 0.770). Was 1.1883 / 1.0427 / 4.1407;
-        # it leaves the wipe row on every board.
-        ("Olórin's Searing Light", LIMITED, 0.6692),
-        ("Olórin's Searing Light", BRAWL, 0.6824),
-        ("Olórin's Searing Light", COMMANDER, 0.7697),
+        # Olórin's Searing Light's exile ("Each opponent exiles a creature
+        # with the greatest power among creatures that player controls.") is
+        # read as each opponent's since ADR-0070's amendment "a move a player
+        # must make of their own permanent is an edict, whatever the verb"
+        # (``test_links_edict_moves.py``); its damage is no creature link
+        # (above).
     ],
     ids=_id,
 )

@@ -2296,8 +2296,14 @@ def _sides(link: DeathLink, side: Side) -> tuple[str, ...]:
 
 
 def _edict(link: DeathLink) -> bool:
-    """Whether a link is a sacrifice another player is made to make."""
-    return link.route == "sacrifice" and link.role == "effect"
+    """Whether a link is a sacrifice another player is made to make, or a move
+    every player it names makes of a permanent they pick, whatever the verb
+    (``DeathLink.each_player`` on a move: "Each opponent exiles a creature
+    with the greatest power among creatures that player controls" —
+    Olórin's Searing Light, read as "each opponent sacrifices" is)."""
+    return link.role == "effect" and (
+        link.route == "sacrifice" or (link.route == "move" and link.each_player)
+    )
 
 
 #: What a player can give up instead of a creature that a board holds only

@@ -830,7 +830,10 @@ phase-rs issue.
   `Board.arrivals` is per player; the choice is whether the trigger keeps the stated pooled
   `event_rate`, split by it, or reads `arrivals` (which moves "yours" and "theirs"). (iv)
   MISSED BY THE MEASUREMENT: Curfew ("Each player returns a creature they control to its
-  owner's hand.") and Foreboding Steamboat need what Words of Wind needs; Divine Reckoning's
+  owner's hand.") and Foreboding Steamboat need what Words of Wind needs (Curfew BUILT by the
+  slice "a move a player must make of their own permanent is an edict, whatever the verb",
+  item 3; Foreboding Steamboat left there: its "each player chooses two" is a `TargetOnly`
+  under `player_scope: All` with no count, then an exile of `ParentTarget`); Divine Reckoning's
   "destroy the rest" is read as one take; Killing Wave, Consuming Tide and Descent into
   Madness have no leave link.
   (f) THE RULING ON THE "ANY" SIDE, COMPLETE (fix round 1's fix 2 and its verification).
@@ -856,7 +859,9 @@ phase-rs issue.
   creature enters, its controller sacrifices a creature or land of their choice.") 0.419 /
   1.965, Nature's Wrath 0.125 / 0.431, Phyrexian Obliterator 0.221 / 1.089. An "each player"
   text read as one take (shape d) needs the link to read every player, and that needs MORE
-  THAN THE LINK'S REACH AND PLAYER (the slice's item 4: stopped, nothing built), and moves the
+  THAN THE LINK'S REACH AND PLAYER (the slice's item 4: stopped, nothing built; Words of Wind
+  BUILT by the slice "a move a player must make of their own permanent is an edict, whatever
+  the verb", item 3: Commander theirs 0.331 to 0.813, "any" 0.334 to 2.039), and moves the
   "theirs" number too: Words of Wind ("each player returns a permanent they control to its
   owner's hand"; Tradewind Rider Avatar, legal nowhere, the same) is phase's `Bounce` under
   `player_scope: All`, a move, and `deaths._death_link` sets `each_player` for a sacrifice
@@ -1107,7 +1112,10 @@ phase-rs issue.
   0.5398 / 0.6388 to 0; Strategic Betrayal yours 0.7891 / 0.8034 / 0.8650 to 0; the other
   five's yours on Commander, by the round's verification: Blot Out 0.6554, End of the Hunt
   0.6569, Debt to the Kami 0.8631, Doomfall 0.8631, Azula, Cunning Usurper 0.7610), no row.
-  How many needs more than the read: Liliana's Triumph's "Each opponent sacrifices a creature
+  HOW MANY IS BUILT too (the same slice, item 3: `DeathLink.each_player` and `amount` one on
+  a move each player of an opponent or every-player scope picks, `impact._edict` reading it:
+  theirs 0.7478 / 0.7626 / 1.8319, in Commander's wipe row and no two-player one, as the
+  probe below said). How many needed more than the read: Liliana's Triumph's "Each opponent sacrifices a creature
   of their choice" takes one of each opponent's by the sacrifice path alone
   (`DeathLink.each_player`, set only for a sacrifice; `impact._edict`, `_edict_takes`,
   `_each_side`; `labels.sweeps`), 1.884 on Commander and in its wipe row (line 2); the link

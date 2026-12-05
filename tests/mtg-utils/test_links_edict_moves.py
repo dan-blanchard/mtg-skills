@@ -27,11 +27,11 @@ BOARDS = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
 #: control"). By the text no creature of yours leaves: "yours" reads 0 (each
 #: read either side before: Commander 0.6388, 0.8650, 0.6554, 0.6569, 0.8631,
 #: 0.8631, 0.7610). "Theirs" is unchanged on limited / Brawl / Commander (the
-#: value main read).
+#: value main read). Olórin's "yours" is 0 by the same read; its "theirs" is
+#: item 3's (below).
 @pytest.mark.parametrize(
     ("name", "theirs"),
     [
-        ("Olórin's Searing Light", (0.6692, 0.6824, 0.7697)),
         ("Strategic Betrayal", (0.7220, 0.7351, 0.7915)),
         ("Blot Out", (0.7247, 0.7291, 0.7897)),
         ("End of the Hunt", (0.7220, 0.7351, 0.7915)),
@@ -69,3 +69,95 @@ def test_your_own_target_creature_stays_either():
     ]
     assert link.whose == "either"
     assert impact.impact(card, impact.COMMANDER, "yours")[0] > 0.5
+
+
+#: Item 3, every player named is counted. A move each player of an opponent or
+#: every-player scope makes of a permanent they pick reads one of each such
+#: player's, as the sacrifice form of the same sentence does (CR 101.4: "If
+#: multiple players would make choices and/or take actions at the same time,
+#: the active player (...) makes any choices required, then the next player in
+#: turn order (...)"). Hand values (``impact/edict-moves/hand3.py`` →
+#: ``hand3.txt``) on limited / Brawl / Commander, "theirs" and "yours":
+#: a timed spell is held until one opponent has a creature, who gives one up
+#: (1), each other opponent one at the pooled share 1 - their_spread[0][0]
+#: (Commander 1 - 0.4113 = 0.5887: 1 + 2 x 0.5887 = 2.1776 a cast), times the
+#: share of seen copies cast (``data/arrival.json``'s removal row summed:
+#: Olórin's Searing Light, {2}{R}{W}, 0.7478 / 0.7626 / 0.8413, so Commander
+#: 0.8413 x 2.1776 = 1.8319); your own creature, where every player moves one,
+#: at your pooled share 1 - your_spread[0][0] (not aimed: Curfew, {U}, 0.8558 x
+#: 0.7239 = 0.6194 on Commander). Olórin's "greatest power among creatures
+#: that player controls" names one creature of each opponent whenever they
+#: have one, so no share of them (its ruling: "If a player controls two or more
+#: creatures tied for the greatest power among creatures they control, that
+#: player chooses one of them to exile."). Dispersal's "a nonland permanent"
+#: is the victim's pick, at ``victim_creature`` 0.25 (Commander 0.7550 x 0.25
+#: x 2.1776 = 0.4110). Sothera, the Supervoid ("Whenever a creature you control
+#: dies, each opponent chooses a creature they control and exiles it.") and
+#: Words of Wind ("each player returns a permanent they control ...") repeat:
+#: on each turn t each opponent gives one up at 1 - their_spread[t][0] (Words
+#: of Wind at the victim's 0.25), over the code's own uses by turn, which the
+#: item does not change. Before (Commander theirs): Olórin 0.7697, Curfew
+#: 0.7830, Zndrsplt's Judgment 0.7656, Dispersal 0.1888, Sothera 1.5846, Words
+#: of Wind 0.3310.
+@pytest.mark.parametrize(
+    ("name", "theirs", "yours"),
+    [
+        ("Olórin's Searing Light", (0.7478, 0.7626, 1.8319), (0.0, 0.0, 0.0)),
+        ("Curfew", (0.7905, 0.7929, 1.8635), (0.6441, 0.4745, 0.6194)),
+        ("Zndrsplt's Judgment", (0.7465, 0.7482, 1.8221), (0.6082, 0.4477, 0.6056)),
+        ("Discovery // Dispersal", (0.1632, 0.1516, 0.4110), (0.0, 0.0, 0.0)),
+        ("Sothera, the Supervoid", (0.8469, 0.3691, 3.8710), (0.0, 0.0, 0.0)),
+    ],
+)
+def test_every_player_a_move_names_gives_one_up(name, theirs, yours):
+    """Item 3 on limited / Brawl / Commander: "theirs" and "yours" by hand,
+    and the "any" side their sum (the owner's ruling G59: each share on its
+    own, added; ``impact._each_side`` already adds a link every player makes)."""
+    card = test_card(name)
+    for board, them, mine in zip(BOARDS, theirs, yours, strict=True):
+        got_t = impact.impact(card, board, "theirs")[0]
+        got_y = impact.impact(card, board, "yours")[0]
+        assert got_t == pytest.approx(them, abs=2e-3), (name, board.name)
+        assert got_y == pytest.approx(mine, abs=2e-3), (name, board.name)
+        assert impact.impact(card, board, "any")[0] == pytest.approx(got_t + got_y)
+
+
+def test_a_repeated_move_by_each_player_counts_each_opponent():
+    """Words of Wind ("{1}: The next time you would draw a card this turn,
+    each player returns a permanent they control to its owner's hand
+    instead."): each opponent's share at the victim's pick, Commander
+    0.3310 → 0.8134 (``hand3.txt``); one opponent's boards unchanged (0.2113
+    limited, 0.1806 Brawl); "yours" as before (1.2256 on Commander, your
+    pick a creature by the owner's ruling G58)."""
+    card = test_card("Words of Wind")
+    for board, them in zip(BOARDS, (0.2113, 0.1806, 0.8134), strict=True):
+        assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=2e-3)
+    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
+        1.2256, abs=2e-3
+    )
+
+
+def test_each_opponents_move_is_a_wipe_only_with_more_opponents():
+    """Olórin's Searing Light takes 2.18 creatures a cast on Commander, past
+    its wipe line (2), as Liliana's Triumph's "Each opponent sacrifices a
+    creature of their choice." does; one creature of one opponent is removal
+    and no wipe on a two-player board (the owner's decision of 2026-11-30)."""
+    from mtg_utils._analysis.links.labels import sweeps_for_a_row
+
+    for name in ("Olórin's Searing Light", "Liliana's Triumph"):
+        card = test_card(name)
+        assert sweeps_for_a_row(card, impact.COMMANDER), name
+        assert not sweeps_for_a_row(card, impact.BRAWL), name
+        assert not sweeps_for_a_row(card, impact.BOARDS["limited"]), name
+
+
+def test_you_picking_each_players_permanent_is_no_edict():
+    """Unexplained Absence: "For each player, exile up to one target nonland
+    permanent that player controls." You pick the targets: one take, as
+    before (Commander theirs 0.7697)."""
+    card = test_card("Unexplained Absence")
+    (link,) = [lk for lk in card_leave_links(card) if lk.creature]
+    assert not link.each_player
+    assert impact.impact(card, impact.COMMANDER, "theirs")[0] == pytest.approx(
+        0.7697, abs=5e-4
+    )

@@ -740,8 +740,9 @@ class DeathLink:
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
     #: The fixed number the route works with: 3 damage, 2 for -2 toughness, or
-    #: how many permanents each player sacrifices. ``None`` where the number is
-    #: X or counted off the board, and on a route with no number.
+    #: how many permanents each player sacrifices, or moves where each player
+    #: picks one (``each_player`` on a move: one). ``None`` where the number
+    #: is X or counted off the board, and on a route with no number.
     amount: int | None = None
     #: Whether the instruction happens only under a condition the ability
     #: states ("if you attacked this turn"): the terms record's view at the
@@ -765,7 +766,10 @@ class DeathLink:
     narrowed: tuple[str, ...] = ()
     #: Whether every player a sacrifice names makes it ("each opponent
     #: sacrifices a creature" — Grave Pact), not one chosen or watched player
-    #: ("target opponent sacrifices" — Cruel Edict).
+    #: ("target opponent sacrifices" — Cruel Edict); and a move every player it
+    #: names makes of a permanent they pick, whatever the verb ("Each player
+    #: returns a creature they control to its owner's hand" — Curfew:
+    #: :func:`_moved_by_each_scoped_player`), with ``amount`` one.
     each_player: bool = False
     #: The mana an activated ability asks each time it is used ({T} alone: 0).
     #: ``None`` for a spell (its cost is the card's), a trigger, a static.
@@ -1858,7 +1862,18 @@ def _link(
     # what a player choosing the permanent can give up instead: an edict's,
     # and any move each player makes of a permanent they pick ("each player
     # returns a permanent they control to its owner's hand" — Words of Wind)
-    picked = route == "sacrifice" or _picked_on_resolution(node)
+    # a move each player of an opponent or every-player scope makes of a
+    # permanent they pick, read as the sacrifice form of the same sentence is
+    # (``each_player``: "Each player returns a creature they control to its
+    # owner's hand" — Curfew)
+    moved_by_each = (
+        route == "move"
+        and role == "effect"
+        and reach == "one"
+        and not active
+        and _moved_by_each_scoped_player(root, node, target, unit)
+    )
+    picked = route == "sacrifice" or _picked_on_resolution(node) or moved_by_each
     spares = _noncreature_arms(target) if picked else ()
     chosen = unit is not None and any(tag_of(c.node) == "Choose" for c in unit.effects)
     if (
@@ -1890,7 +1905,8 @@ def _link(
         to=to,
         back=_comes_back(tree, unit, node) if to == "exile" and unit else "",
         creature=bool(hit),
-        amount=amount,
+        # a move of "a creature" by each player: one each
+        amount=1 if moved_by_each and amount is None else amount,
         mana=mana,
         **_record_facts(
             terms.site(tree, node),
@@ -1921,12 +1937,15 @@ def _link(
             root is not None
             and effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
         ),
-        each_player=route == "sacrifice"
-        and role == "effect"
-        and not active
-        and (
-            tag == "ChooseAndSacrificeRest"
-            or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
+        each_player=moved_by_each
+        or (
+            route == "sacrifice"
+            and role == "effect"
+            and not active
+            and (
+                tag == "ChooseAndSacrificeRest"
+                or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
+            )
         ),
         active_player=active,
         bite=_bites(tag, node),
@@ -2030,6 +2049,32 @@ def _chosen_by_a_scoped_player(
     if scope in _EACH_PLAYER_SCOPES:
         return "either"
     return None
+
+
+def _moved_by_each_scoped_player(
+    root: object, node: object, target: object, unit: AbilityUnit | None
+) -> bool:
+    """Whether each player of the wrapper's opponent or every-player scope
+    moves one permanent they control and pick as the instruction resolves
+    (CR 101.4: "If multiple players would make choices and/or take actions
+    at the same time, the active player (...) makes any choices required,
+    then the next player in turn order (...)"): the scoped player's own
+    permanent (:func:`_chosen_by_a_scoped_player`), chosen on resolution
+    (phase's ``selection: at_resolution`` or ``target_choice_timing:
+    Resolution``). "Each opponent exiles a creature with the greatest power
+    among creatures that player controls" (Olórin's Searing Light), "Each
+    player returns a creature they control to its owner's hand" (Curfew),
+    "each opponent chooses a creature they control and exiles it" (Sothera,
+    the Supervoid), "Each foe returns a creature they control" (Zndrsplt's
+    Judgment). Not "For each player, exile up to one target nonland permanent
+    that player controls" (Unexplained Absence: you pick the targets)."""
+    if root is None or effect_owner_player_scope(root, node) not in _EACH_PLAYER_SCOPES:
+        return False
+    if _chosen_by_a_scoped_player(root, node, target, unit) is None:
+        return False
+    return _picked_on_resolution(node) or (
+        effect_wrapper_field(root, node, "target_choice_timing") == "Resolution"
+    )
 
 
 def _bound_over_scoped(target: object) -> bool:
