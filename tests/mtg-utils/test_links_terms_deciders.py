@@ -684,13 +684,14 @@ def test_each_opponent_returns_a_permanent_they_control():
 
 
 def test_any_side_reads_another_players_share():
-    """A wait on any creature dying has no player of its own (the B1 design's
-    question Q2, open): the number on the "any" side and the need pages read
-    another player's share, the cautious one. With the rows the share
-    replaced deleted, that build reads every fact as the record as written:
-    on every testkit card. Aether Barrier's "any" side is main's 0.1415 on
-    Commander (its sacrifice another player's decision there, and a
-    permanent of their choice at the victim's share)."""
+    """A wait on any creature dying builds its links on another player's
+    share: with the rows the share replaced deleted, that build reads every
+    fact as the record as written, on every testkit card. A link that takes
+    one creature from whichever side keeps that reading (fix round 1, fix 2):
+    Aether Barrier's "any" side is main's 0.1415 on Commander (its "that
+    player sacrifices a permanent of their choice unless they pay {1}"
+    another player's decision there, and their pick at the victim's
+    share)."""
     from mtg_utils._analysis.links import deaths, impact
     from mtg_utils.testkit import snapshot_records
 
@@ -703,6 +704,38 @@ def test_any_side_reads_another_players_share():
     card = test_card("Aether Barrier")
     assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
         0.1415, abs=5e-4
+    )
+
+
+def test_any_side_adds_each_players_share():
+    """The owner's ruling G59: "A page that watches ANY creature dying reads
+    each player's share on its own, and adds them." Possessed Portal: "At
+    the beginning of each end step, each player sacrifices a permanent of
+    their choice unless they discard a card." Your share is your own option
+    declined (CR 118.12a) and your pick a creature (G58): the "yours" number,
+    5.6683 on Commander (four end steps a round over the 2.6712 turns it is
+    out, capped at the creatures you ever have, 2.73 + 1.1 x 2.6712) and
+    2.9855 on Brawl (two end steps a round, uncapped under 3.3676). Each
+    opponent's share is their decision (0.70) and their pick (0.25), counted
+    once: cast by 0.7846 of games x 3 opponents x 0.5887 with a creature x
+    0.25 x 0.70 = 0.2425 on Commander; 0.6471 x 1 x 0.5003 x 0.25 x 0.70 =
+    0.0567 on Brawl (``impact/table-b1-3-fix1/hand/hand_portal.txt``). The
+    "any" side is their sum, 5.9108 and 3.0422 (0.6401 and 0.3277 before,
+    the whole link another player's)."""
+    from mtg_utils._analysis.links import impact
+
+    card = test_card("Possessed Portal")
+    for board, hand, before in (
+        (impact.COMMANDER, 5.9108, 0.6401),
+        (impact.BRAWL, 3.0422, 0.3277),
+    ):
+        got = impact.impact(card, board, "any")[0]
+        assert got == pytest.approx(hand, abs=2e-3)
+        assert got - before > 1.0
+    limited = impact.BOARDS["limited"]
+    assert impact.impact(card, limited, "any")[0] == pytest.approx(
+        impact.impact(card, limited, "yours")[0]
+        + impact.impact(card, limited, "theirs")[0]
     )
 
 

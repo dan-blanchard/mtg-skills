@@ -4087,10 +4087,11 @@ def cast_value(card: dict, link: DeathLink) -> float:
 #: link is counted for a player, ADR-0070's amendment "the table step, B1-3:
 #: the share, turned on"): your creatures are yours, an opponent's another
 #: player's. The ``"any"`` side (a commander need page on any creature dying)
-#: has no player of its own, and no ruling says which share it reads (the B1
-#: design's question Q2, open): it reads another player's, the cautious one,
-#: where a decider who may be you is not your own option (with the rows the
-#: share replaced gone, the same facts as the record as written).
+#: has no player of its own: its links are built on another player's share
+#: (with the rows the share replaced gone, the same facts as the record as
+#: written), and :func:`impact` reads each share on its own where a link
+#: each share builds apart takes from each side (:func:`_each_share`: the
+#: owner's ruling G59 of 2026-12-04, "Each share on its own").
 SIDE_SHARE: Mapping[str, Share] = {
     "yours": "you",
     "theirs": "another",
@@ -4401,19 +4402,25 @@ def impact(
     once, and no sum takes more creatures than are ever there.
     ``accepts=lambda link: feeds(link, wait)`` counts for one trigger: a
     sacrifice trigger counts no destroy. The links are built for ``side``'s
-    share (:func:`side_share`)."""
+    share (:func:`side_share`); on the ``"any"`` side a link the controller's
+    share builds apart is read on each share (:func:`_each_share`)."""
     share = side_share(side)
-    scored = [
-        (
-            card_link_impact(
-                card, link, board, side, yours_to_pick=_your_pick(card, link, side)
-            ),
-            link,
+    links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
+    if side == "any":
+        mine = counted_links(
+            card, dies=dies, blinks=blinks, accepts=accepts, share="you"
         )
-        for link in counted_links(
-            card, dies=dies, blinks=blinks, accepts=accepts, share=share
-        )
-    ]
+        scored = _each_share(card, board, links, mine)
+    else:
+        scored = [
+            (
+                card_link_impact(
+                    card, link, board, side, yours_to_pick=_your_pick(card, link, side)
+                ),
+                link,
+            )
+            for link in links
+        ]
     if not scored:
         return (0.0, None)
     total = sum_by_ability(
@@ -4425,6 +4432,44 @@ def impact(
     total = min(total, _ever(card, board, side))
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1] if best[0] > 0 else None)
+
+
+def _each_share(
+    card: dict, board: Board, links: list[DeathLink], mine: list[DeathLink]
+) -> list[tuple[float, DeathLink]]:
+    """The ``"any"`` side's value of each of ``card``'s ``links`` (built on
+    another player's share), beside the same links built on the
+    controller's (``mine``, position for position: one walk builds both).
+    The owner's ruling G59 of 2026-12-04: "A page that watches ANY creature
+    dying reads each player's share on its own, and adds them" — the
+    controller's share read as the controller's own option plus every other
+    player's share read as theirs. Where one use takes from each side on its
+    own (:func:`_each_side`: a sweep, or a sacrifice each player it names
+    makes — Possessed Portal's "each player sacrifices a permanent of their
+    choice unless they discard a card") and the two shares build the link
+    apart (a decider who may be the controller, ``terms.resolved``), the
+    value is your side's as the ``"yours"`` number reads it (your pick, the
+    owner's ruling G58) plus the opponents' as the ``"theirs"`` number reads
+    it, each no more than the creatures its side ever has (:func:`_ever`).
+    Every other link reads as before, on another player's share: one the
+    shares build alike, and one that takes one creature from whichever side
+    (Aether Barrier's "that player", Slow Motion's enchanted creature's
+    controller), where adding the two sides would count that one creature
+    twice and no ruling weighs one take by side."""
+    out: list[tuple[float, DeathLink]] = []
+    for link, own in zip(links, mine, strict=True):
+        if own == link or not _each_side(link):
+            out.append((card_link_impact(card, link, board, "any"), link))
+            continue
+        yours = card_link_impact(
+            card, own, board, "yours", yours_to_pick=_your_pick(card, own, "yours")
+        )
+        theirs = card_link_impact(card, link, board, "theirs")
+        got = min(yours, _ever(card, board, "yours")) + min(
+            theirs, _ever(card, board, "theirs")
+        )
+        out.append((got, link))
+    return out
 
 
 def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
