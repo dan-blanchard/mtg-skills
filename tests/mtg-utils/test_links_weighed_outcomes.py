@@ -527,6 +527,19 @@ def test_a_noncreature_removal_only_in_a_never_outcome_leaves_the_removal_row():
     assert labels.takes_another_permanent(card, removal.side_share("theirs"))
 
 
+def test_a_never_outcome_adds_no_event_to_the_removal_floor():
+    """The interaction row's floor in events (``roles.removals_a_game``) counts
+    a card that takes a noncreature permanent as one removal a game only
+    where its link sits in no outcome read as never on the board (the shared
+    ``outcomes.never``, G64): Coercive Portal's carnage, never on any board,
+    adds nothing (it added 1.0 on every board), its removal number being 0."""
+    from mtg_utils._analysis.roles import removals_a_game
+
+    card = test_card("Coercive Portal")
+    for board in _BOARDS:
+        assert removals_a_game(card, board) == 0.0, board.name
+
+
 # ── S7: coin flips ────────────────────────────────────────────────────────────
 
 _FLIP = (_CARD["name"], "ability", 0, ("effect", "flip"))

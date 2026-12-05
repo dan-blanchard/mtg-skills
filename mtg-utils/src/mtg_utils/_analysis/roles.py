@@ -440,11 +440,14 @@ def removals_a_game(card: dict, board: Board) -> float:
     in, for the removal row's floor in events (Dan's decisions, 2026-11-28):
     the opposing creatures it is expected to remove (``links.labels``), and
     one for a card whose answer the number does not count yet, where it
-    counts less than one: removal of a permanent that is no creature, a
-    counterspell, an Aura that neutralizes a creature in place."""
+    counts less than one: removal of a permanent that is no creature (in no
+    outcome the either/or rulings read as never coming on ``board``, the
+    shared ``outcomes.never``: the owner's ruling G64), a counterspell, an Aura
+    that neutralizes a creature in place."""
     counted = creature_removals(card, board)
     if counted < 1 and (
-        takes_another_permanent(card) or _matches_any(card, _HAND_WRITTEN_INTERACTION)
+        takes_another_permanent(card, None, board.opponents)
+        or _matches_any(card, _HAND_WRITTEN_INTERACTION)
     ):
         return 1.0
     return counted
