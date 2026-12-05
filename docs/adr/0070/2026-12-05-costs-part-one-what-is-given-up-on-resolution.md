@@ -273,3 +273,40 @@ ruling (a cost priced by its supply) moves these seven, keeps the condition on t
 unmeasured ones (Kindle the Carnage's discard, Clockwork Hydra and Dawn of a New Age by the
 rows) and fixes Tainted Specter's record, so neither Clockwork Hydra nor Tainted Specter
 enters the Commander removal row.
+
+### Item 4: the same costs under "when you do" (deleted: DEATH L4x)
+
+**What changed.** `terms._priced_wait` carries a plain creature a mandatory instruction gives
+up before a "when you do" too (no condition already, by G47 and
+`terms.reflexive_on_mandatory`): Tip the Scales ("Sacrifice a creature. When you do, all
+creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness.") and
+Minsc & Boo, Timeless Heroes's "[−2]: Sacrifice a creature. When you do, Minsc & Boo deals X
+damage to any target" carry the creature (`sacrifices` 1); a one-shot is not capped and the
+minus counts once a game, so no number moves. DEATH L4x read an optional action that gives up
+something the board does not price as holding whenever the ability resolves; by the ruling on
+costs it reads the one condition value, and the row is deleted. Its two cards move down by
+0.70 (limited / Brawl / Commander, theirs): Ambergris, Agent of Tyranny ("you may discard
+your hand and draw two cards. When you do, target creature an opponent controls gets -X/-X";
+a whole hand is no fixed number of spare cards) 0.5528 / 0.4219 / 0.8217 to 0.3869 / 0.2953
+/ 0.5752; Gilded Ambusher ("you may sacrifice another nonland permanent. When you do, ..."; a
+permanent of a named kind) 0.3342 / 0.2853 / 0.5510 to 0.2339 / 0.1997 / 0.3857. No row
+crossing.
+
+**Left (measured, not fixed).** Yannik, Scavenging Sentinel's "exile another creature you
+control until Yannik leaves the battlefield. When you do, distribute X +1/+1 counters": the
+record types no payment for an exile by `ChangeZone` (no `COST_WHAT` tag), and its "when you
+do" is no condition already; a creature exiled until the card leaves is a supply no ruling
+prices, so nothing is carried. Cemetery Desecrator's "exile another card from a graveyard"
+likewise (another player's graveyard may pay it). "Any number" read as mandatory: Yotia
+Declares War ("II — Tap any number of untapped artifacts you control. When you do, this Saga
+deals that much damage"), Teferi Akosa of Zhalfir's −3 ("Tap any number of untapped creatures
+you control. When you do"), Nihiloor ("tap up to one untapped creature you control. When you
+do"), Nyssa of Traken ("sacrifice any number of artifacts. When you sacrifice one or more
+artifacts this way") and Jalira's Show (legal nowhere): the record reads each as a mandatory
+instruction because phase's wrapper is not optional; the "any number" is in phase's count on
+Nyssa's sacrifice (`UpTo`) and in no field at all on Yotia's tap, so no one read of the record
+decides it and nothing is fixed. By the rulings, an option of untapped creatures to tap is a
+measured supply (Teferi's −3, Nihiloor: no condition either way) and one of artifacts is not:
+Yotia Declares War would read 0.6102 / 0.4416 / 0.7366 theirs to 0.4272 / 0.3091 / 0.5156,
+0.6850 / 0.5115 / 0.6431 yours to 0.4795 / 0.3581 / 0.4502; Nyssa's draw is conditional
+already (0.3039 / 0.4121 / 0.4039 cards).

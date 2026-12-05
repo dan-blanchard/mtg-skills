@@ -217,3 +217,45 @@ def test_item_3_the_record_errors_another_players_choice():
     )
     ogre = _wait("Skullknocker Ogre", "Draw")
     assert ogre.what == ()
+
+
+# Item 4: the same costs under "when you do". DEATH L4x read an optional action
+# that gives up what the board does not price as holding whenever the ability
+# resolves; it is a cost read at the one condition value (the owner's ruling on
+# costs): main's value times 0.70 (main's, quoted from the proof kit).
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Ambergris, Agent of Tyranny: "Whenever Ambergris, Agent of Tyranny
+        # attacks, you may discard your hand and draw two cards. When you do,
+        # target creature an opponent controls gets -X/-X until end of turn,
+        # where X is the number of cards you've discarded this turn."
+        # main: 0.5528, 0.4219, 0.8217
+        ("Ambergris, Agent of Tyranny", "theirs", (0.3869, 0.2953, 0.5752)),
+        # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
+        # another nonland permanent. When you do, each opponent exiles a
+        # nonland, nontoken permanent they control ..." main: 0.3342, 0.2853,
+        # 0.5510
+        ("Gilded Ambusher", "theirs", (0.2339, 0.1997, 0.3857)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_an_option_the_board_cannot_price(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
+
+
+def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():
+    """ "Sacrifice a creature. When you do, all creatures get -X/-X until end of
+    turn, where X is the sacrificed creature's toughness." (Tip the Scales):
+    no condition (a "when you do" after a mandatory instruction), and the
+    creature is on the link (``sacrifices``), as an activation cost's; a
+    one-shot is not capped, so no number moves."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    links = [
+        k for k in card_leave_links(test_card("Tip the Scales")) if k.verb == "PumpAll"
+    ]
+    assert links
+    assert all(k.sacrifices == 1 and not k.conditional for k in links)

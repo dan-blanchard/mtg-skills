@@ -887,11 +887,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
-        # "Whenever Ambergris, Agent of Tyranny attacks, you may discard your
-        # hand and draw two cards. When you do, target creature an opponent
-        # controls gets -X/-X until end of turn": the "when you do" after an
-        # optional action read as holding
-        ("L4x", "Ambergris, Agent of Tyranny", "Pump", "conditional", False, True),
         # "Create X 1/1 white Soldier creature tokens. If X is 5 or more,
         # destroy all other creatures."
         ("L8", "Martial Coup", "DestroyAll", "conditional", False, True),
@@ -1728,6 +1723,21 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # (terms.may_decline: the cost is no option of terms.optional's, yet
         # declining it declines the mana)
         ("MANA", "L59", "Fire Lord Ozai", "Mana", {}, "optional", True),
+        # Costs, part one, item 4: "Whenever Ambergris, Agent of Tyranny attacks,
+        # you may discard your hand and draw two cards. When you do, target
+        # creature an opponent controls gets -X/-X until end of turn": the
+        # controller's option gives up a whole hand, a cost the board does not
+        # price, so the "when you do" reads the one condition value (the owner's
+        # ruling on costs); L4x read it as holding
+        (
+            "DEATH",
+            "L4x",
+            "Ambergris, Agent of Tyranny",
+            "Pump",
+            {},
+            "conditional",
+            True,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

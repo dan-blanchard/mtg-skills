@@ -819,12 +819,14 @@ phase-rs issue.
   Boggart Auntie; Ravos, Soultender; Krile Baldesion; Necromantic Thirst; Emeria Shepherd;
   Treasury Thrull; Sword of Light and Shadow) and a repeating SEARCH for a card type a
   library supply (Ratcatcher, Tempest Hawk, Remembrance): a trigger with no legal target is
-  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: a "when you do" after a
-  mandatory instruction that gives something up reads no condition and counts nothing given
-  up (Tip the Scales's "Sacrifice a creature. When you do, ..."; Minsc & Boo, Timeless
-  Heroes's -2; Yannik, Scavenging Sentinel; Cemetery Desecrator; Nyssa of Traken): the cost
-  ruling's shape under "when you do"; and "any number" read as mandatory (Yotia Declares War,
-  Nihiloor, Teferi Akosa of Zhalfir's -3, Jalira's Show). (iii) `terms.reflexive_on_mandatory`
+  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: CLOSED for a plain
+  creature by costs part one, item 4 (Tip the Scales's and Minsc & Boo, Timeless Heroes's -2
+  creature carried on the link); left: Yannik, Scavenging Sentinel's exile until it leaves and
+  Cemetery Desecrator's graveyard card (no payment typed, no ruling prices them), and "any
+  number" read as mandatory (Yotia Declares War, Nihiloor, Teferi Akosa of Zhalfir's -3, Nyssa
+  of Traken, Jalira's Show): no one read of the record decides it (phase writes the "any
+  number" on Nyssa's count only); by the rulings only Yotia's artifacts would move (0.7366 to
+  0.5156 theirs on Commander), the ADR's amendment "costs, part one", item 4. (iii) `terms.reflexive_on_mandatory`
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
   (e8) LEFT BY THE REVIEW OF "A FORCED MOVE IS AN EDICT" (`drafts/review-edict-moves.md`). (i)

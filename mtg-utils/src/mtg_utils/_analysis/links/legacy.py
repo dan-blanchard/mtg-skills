@@ -372,9 +372,14 @@ they do" the payer's option; an instruction phase could not parse is a wait
 the record cannot read; a player action's player is its target), and added
 DRAW L63 and DEATH L63, blocked: such a cost on a repeating ability no link
 fact caps by its supply (Dawn of a New Age's hope counters, Clockwork Hydra's
-+1/+1 counters) keeps its condition.
++1/+1 counters) keeps its condition; item 4, a plain creature a mandatory
+instruction gives up before a "when you do" is carried on the link too (Tip
+the Scales, Minsc & Boo, Timeless Heroes's -2), and DEATH L4x went: the
+optional action it read as holding is a cost the board does not price, the
+one condition value (Ambergris, Agent of Tyranny's whole hand, Gilded
+Ambusher's nonland permanent).
 The tables as the code has them now: :data:`DRAW` 20 rows (thirteen blocked),
-:data:`MANA` 12 (ten blocked), :data:`DEATH` 24 (nineteen blocked),
+:data:`MANA` 12 (ten blocked), :data:`DEATH` 23 (nineteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -416,7 +421,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     plain_creatures,
     present,
     punisher_choice,
-    reflexive_holds,
     static_affected,
     tag_of,
     unit_repeats,
@@ -2008,18 +2012,6 @@ def _own_wrapper_condition(d: DeathRead) -> tuple[object, object]:
     return getattr(gate, "condition", None), getattr(gate, "effect", None)
 
 
-def _wrapper_before(root: object, node: object) -> object | None:
-    """The ability wrapper whose ``sub_ability`` is the one that owns ``node``
-    (the instruction a reflexive "When you do" follows), or ``None``."""
-    wrapper = getattr(root, "execute", None) or root
-    while isinstance(wrapper, TypedMirrorNode):
-        sub = getattr(wrapper, "sub_ability", None)
-        if isinstance(sub, TypedMirrorNode) and getattr(sub, "effect", None) is node:
-            return wrapper
-        wrapper = sub
-    return None
-
-
 def _outer_condition(d: DeathRead, cond: object) -> bool:
     """A condition on the ability or its trigger's ``execute`` other than
     ``cond`` (``deaths._conditional``'s ``outer``)."""
@@ -2029,28 +2021,6 @@ def _outer_condition(d: DeathRead, cond: object) -> bool:
         and getattr(h, "condition", None) is not cond
         for h in (d.root, head)
         if h is not None
-    )
-
-
-def _reflexive_after_an_action(d: DeathRead) -> bool:
-    """L4x: the instruction's "when you do" (its own wrapper's, or carried to
-    it) follows an instruction that is no choice and under no condition of
-    its own (``reads.reflexive_holds``), with no other condition on the
-    ability, where the record's "when you do" waits on an optional action of
-    the controller's, not a mandatory instruction (:attr:`terms.After.waits_on`;
-    a "when you do" after a mandatory instruction is no condition in the
-    record's own view since the table step's C5,
-    :func:`terms.reflexive_on_mandatory`, and DEATH L4 went)."""
-    a = d.site.record.after
-    if a is None or a.waits_on == "mandatory":
-        return False
-    if d.via != VIA_INSTRUCTION or d.root is None:
-        return False
-    cond, clause = _own_wrapper_condition(d)
-    return (
-        tag_of(cond) == "WhenYouDo"
-        and not _outer_condition(d, cond)
-        and reflexive_holds(cond, _wrapper_before(d.root, clause))
     )
 
 
@@ -2406,17 +2376,6 @@ DEATH: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L4x",
-        ("conditional", "own_condition"),
-        "a reflexive 'when you do' after an optional action of the controller's"
-        " that gives something up (the record's wait: an action), which"
-        " reads.reflexive_holds takes as no choice, is read as holding whenever"
-        " the ability resolves",
-        2,
-        _reflexive_after_an_action,
-        reads=_drop_after,
     ),
     Departure(
         "L8",

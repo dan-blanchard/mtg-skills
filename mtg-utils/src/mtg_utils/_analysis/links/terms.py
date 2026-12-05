@@ -3726,7 +3726,9 @@ def _priced_wait(a: After) -> bool:
     may sacrifice a creature. If you do" — Thomil, the Destroyer's [0]; "you
     may sacrifice another creature. When you do" — Cavalier of Night's enters
     trigger) or by a mandatory instruction ("Sacrifice a creature. If you do"
-    — Garruk, the Veil-Cursed's -1): a cost priced by the creatures you have
+    — Garruk, the Veil-Cursed's -1; "Sacrifice a creature. When you do, all
+    creatures get -X/-X" — Tip the Scales, no condition already,
+    :func:`reflexive_on_mandatory`): a cost priced by the creatures you have
     (the owner's rulings on an optional creature cost and on costs, "whether
     the ability is one-shot or repeating", and on "Do X. If you do, Y" with X
     mandatory; CR 118.12: "The action [do something] is a cost, paid when the
@@ -3734,7 +3736,7 @@ def _priced_wait(a: After) -> bool:
     return (
         a.relation in ("did", "when_did")
         and a.what == ("plain_creature",)
-        and (_your_cost(a) or _mandatory_cost(a))
+        and (_your_cost(a) or a.waits_on == "mandatory")
     )
 
 
