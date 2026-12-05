@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Eleven rows cannot be deleted without a wrong answer by the card's text
+    """Ten rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -91,7 +91,6 @@ def test_the_rows_a_gap_blocks():
     another player's share, their own "may" there)."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
         "L12b",
-        "L19",
         "L19b",
         "L25d",
         "L27b",
@@ -206,8 +205,6 @@ def test_an_empty_table_reads_the_record_alone():
         # clause's "if you do" on a mandatory shuffle, unread in the delayed
         # trigger's body (blocked)
         ("L64", "Lat-Nam's Legacy", "Draw", "conditional", False, True),
-        # "Gift a card (… If you do, they draw a card before its other effects.)"
-        ("L19", "Peerless Recycling", "GiftDelivery", "conditional", True, False),
         # "{G}, {T}: You may play the exiled card without paying its mana cost if
         # creatures you control have total power 10 or greater."
         ("L19b", "Mosswort Bridge", "HideawayConceal", "conditional", True, False),
@@ -438,9 +435,9 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Ten mana rows cannot be deleted without a wrong answer by the
+    """Nine mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h, L10, L19), in the link (L5: ``ManaLink`` holds no outcome fact),
+    L7h, L10), in the link (L5: ``ManaLink`` holds no outcome fact),
     a fact kept outside the record that reads the same text (L7c's
     ``delay``), or a granting condition a ruling reads as none or the number
     cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its cards."""
@@ -452,7 +449,6 @@ def test_the_mana_rows_a_gap_blocks():
         "L7h",
         "L7c",
         "L10",
-        "L19",
         "L27b",
         "L27c",
     }
@@ -543,9 +539,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # the land as a cost, which the controller may decline whatever the
         # row reads)
         ("L45", "Larval Scoutlander", "SearchLibrary", "optional", True, False),
-        # "Gift a Treasure (You may promise an opponent a gift as you cast
-        # this spell. If you do, they create a Treasure token …)"
-        ("L19", "Blooming Blast", "GiftDelivery", "conditional", True, False),
         # "you may pay {3} and sacrifice it. If you do, choose a land you
         # control. Then search your library …": the "if you do" read past
         # "Then"
@@ -1804,6 +1797,27 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "opponent_decides",
             False,
         ),
+        # Fix 2: "Gift a card (You may promise an opponent a gift as you cast this
+        # spell. If you do, they draw a card before its other effects.)" The
+        # delivery waits on the gift cost, the controller's own optional
+        # additional cost (CR 702.174a: "As an additional cost to cast this
+        # spell, you may choose an opponent."; 702.174b): the controller's
+        # option, no condition
+        (
+            "DRAW",
+            "L19",
+            "Peerless Recycling",
+            "GiftDelivery",
+            {},
+            "conditional",
+            False,
+        ),
+        ("DRAW", "L19", "Peerless Recycling", "GiftDelivery", {}, "optional", True),
+        # "Gift a Treasure (You may promise an opponent a gift as you cast this
+        # spell. If you do, they create a Treasure token before its other
+        # effects. (...))"
+        ("MANA", "L19", "Blooming Blast", "GiftDelivery", {}, "conditional", False),
+        ("MANA", "L19", "Blooming Blast", "GiftDelivery", {}, "optional", True),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

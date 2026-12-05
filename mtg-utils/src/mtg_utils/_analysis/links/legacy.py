@@ -408,9 +408,14 @@ Leviathan's and Wesley Crusher, Starfleet Cadet's draws are no other player's
 decision, the "unless" gating its own sentence) and added DRAW L64 and DEATH
 L64, blocked: such a wait on the controller's own free option, on a mandatory
 instruction or on one the record cannot read keeps the reading before (Lat-Nam's
-Legacy; Hazoret's Favor, Junkyo Bell, Winter's Chill).
-The tables as the code has them now: :data:`DRAW` 18 rows (eleven blocked),
-:data:`MANA` 12 (ten blocked), :data:`DEATH` 23 (nineteen blocked),
+Legacy; Hazoret's Favor, Junkyo Bell, Winter's Chill). Fix 2, gift's delivery
+holds the gift cost, the controller's own optional additional cost (CR
+702.174a, 702.174b; :data:`terms.KEYWORD_DELIVERIES`), deleted DRAW L19 and
+MANA L19: an option of the controller's, no condition (the delivery is the
+opponent's gain, which no number reads); DRAW L10c reads the keyword's "may"
+only where the trigger that buys the instruction holds it (exploit, exert).
+The tables as the code has them now: :data:`DRAW` 17 rows (ten blocked),
+:data:`MANA` 11 (nine blocked), :data:`DEATH` 23 (nineteen blocked),
 :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -1017,6 +1022,19 @@ _your_up_to = _your_may("up_to")
 _your_keyword_may = _your_may("keyword")
 
 
+def _bought_by_keyword_action(d: DrawRead) -> bool:
+    """The instruction carries the "you may" of the card's own optional
+    keyword action, which its trigger's own record holds (an exploit or exert
+    trigger, ``terms.KEYWORD_ACTION_EVENTS``), not a keyword's option the
+    instruction holds alone (gift's delivery, ``terms.KEYWORD_DELIVERIES``:
+    the option of an additional cost paid as the spell was cast)."""
+    rec = d.site.record
+    if rec.role == "keyword" or not any(map(_your_keyword_may, rec.decides)):
+        return False
+    held = d.site.terms.get(rec.ability) if rec.ability is not None else None
+    return held is not None and any(map(_your_keyword_may, held.decides))
+
+
 def _trigger_may(d: DrawRead | ManaRead) -> bool:
     return (
         d.unit is not None
@@ -1326,10 +1344,7 @@ DRAW: tuple[Departure, ...] = (
         " choose to have it not untap'), which the record puts on the"
         " instructions its trigger buys, is no option of the link's",
         8,
-        lambda d: (
-            d.site.record.role != "keyword"
-            and any(_your_keyword_may(x) for x in d.site.record.decides)
-        ),
+        _bought_by_keyword_action,
         reads=_dropping(_your_keyword_may),
         # L2 reads the finished link's optional: deleted alone, L10c hands L2's
         # count-once word to three exert triggers neither reading words
@@ -1381,19 +1396,6 @@ DRAW: tuple[Departure, ...] = (
         _held_delayed_wait,
         reads=_no_delayed_wait,
         blocked_by=_DELAYED_WAIT_GAP,
-    ),
-    Departure(
-        "L19",
-        ("conditional",),
-        "a gift's delivery is conditional by its verb (CR 702.174b: 'If this"
-        " spell's gift cost was paid, [effect]'); the record's keyword option"
-        " is no condition",
-        11,
-        lambda d: d.verb == "GiftDelivery",
-        sets=True,
-        blocked_by="the gift delivery's record holds no 'if its gift cost was"
-        " paid' (Peerless Recycling, Dawn's Truce), though the same card's"
-        " 'instead' arm carries the payment (AdditionalCostPaidInstead)",
     ),
     Departure(
         "L19b",
@@ -1786,17 +1788,6 @@ MANA: tuple[Departure, ...] = (
         # may"; L45 deleted alone, the put is not optional where both
         # readings say optional
         delete_with=("L10",),
-    ),
-    Departure(
-        "L19",
-        ("conditional",),
-        "a gift's delivery is conditional by its verb (CR 702.174b: 'If this"
-        " spell's gift cost was paid, [effect]')",
-        2,
-        lambda d: d.link.verb == "GiftDelivery",
-        sets=True,
-        blocked_by="the gift delivery's record holds no 'if its gift cost was"
-        " paid' (Bilbo's Gambit, Blooming Blast), as card draw's L19",
     ),
     Departure(
         "L7",

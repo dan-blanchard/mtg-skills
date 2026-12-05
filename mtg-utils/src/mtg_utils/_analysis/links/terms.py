@@ -1005,6 +1005,18 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
     "Firebending": ("CR 702.189a", "", "", "resolution", "mandatory"),
 }
 
+#: The instructions phase types for a keyword's second ability that happens
+#: only if the keyword's optional additional cost was paid, by the keyword
+#: (:data:`KEYWORD_TERMS`): gift's delivery (CR 702.174b: "On a permanent, the
+#: second ability represented by gift is 'When this permanent enters, if its
+#: gift cost was paid, [effect].' On an instant or sorcery spell, the second
+#: ability represented by gift is 'If this spell's gift cost was paid,
+#: [effect].'"). The cost is the controller's own option (CR 702.174a: "As an
+#: additional cost to cast this spell, you may choose an opponent."), so the
+#: delivery's record holds that option and its payment, the keyword's, as the
+#: keyword's own record does: an option of the controller's, no condition.
+KEYWORD_DELIVERIES: Mapping[str, str] = {"GiftDelivery": "Gift"}
+
 #: What each keyword whose payment phase writes no cost leaf for (a payment
 #: :data:`Supply` "unread") gives up by its defining rule, quoted, so the
 #: table step can price it: the supply and how many its rule names.
@@ -2704,6 +2716,14 @@ class _Builder:
             # choice of how many of the cards to take, none among them
             who = self._offered(ctx, node, wrapper)
             decides.append(_dec(who, "may", "taken", "up_to"))
+        keyword = KEYWORD_DELIVERIES.get(tag_of(node) or "")
+        if keyword is not None:
+            # the keyword's own optional cost, paid as the spell was cast
+            _rule, how, what, when, surface = KEYWORD_TERMS[keyword]
+            decides.append(_dec("you", cast("How", how), "taken", "keyword"))
+            gives_up.extend(
+                self._keyword_payment(keyword, cast("What", what), when, surface)
+            )
         if wrapper is not None:
             if getattr(wrapper, "optional", None) is True or isinstance(
                 getattr(wrapper, "optional_for", None), str

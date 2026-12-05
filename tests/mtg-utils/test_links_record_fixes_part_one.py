@@ -10,6 +10,14 @@ reaches the ability's body (CR 603.7a: "Delayed triggered abilities are created 
 the resolution of spells or abilities"; ``reads.gating_wrappers(..., delayed=True)``,
 ``terms.After.delayed``). DRAW L45b and L20 went; the waits the rulings do not settle
 stay behind DRAW and DEATH L64.
+
+Fix 2: gift's delivery (CR 702.174b: "On an instant or sorcery spell, the second
+ability represented by gift is 'If this spell's gift cost was paid, [effect].'") holds
+the gift cost, the controller's own optional additional cost (CR 702.174a: "As an
+additional cost to cast this spell, you may choose an opponent."), as the keyword's
+own record does: an option of the controller's, no condition (``terms.
+KEYWORD_DELIVERIES``). DRAW L19 and MANA L19 went; the delivery is the opponent's
+gain, which no number reads, so no number moves.
 """
 
 from __future__ import annotations
@@ -20,6 +28,7 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._card_ir.crosswalk.reads import iter_typed_nodes, tag_of
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -83,3 +92,37 @@ def test_fix_1_another_players_payment_in_another_sentence_decides_nothing(
     got = cards_gained(test_card(name), BOARDS["commander"])
     assert hand - WITHIN < got < hand + WITHIN
     assert abs(before - hand * 0.70) < WITHIN
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Gift a card (You may promise an opponent a gift as you cast this spell.
+        # If you do, they draw a card before its other effects.)"
+        "Peerless Recycling",
+        # "Gift a Treasure (...)"
+        "Blooming Blast",
+        # a permanent's: "When this permanent enters, if its gift cost was paid"
+        # (CR 702.174b)
+        "Octomancer",
+    ],
+)
+def test_fix_2_a_gift_delivery_holds_the_gift_cost_as_the_controllers_option(name):
+    """The delivery's record holds the keyword's own option and payment, the
+    keyword record's: the controller's "may", taken, and gift's payment; no
+    condition and no wait."""
+    found = []
+    for tree in trees_for(test_card(name)):
+        keyword = tm.terms(tree)[tm.keyword_key(tree, "Gift")]
+        for unit in tree.units:
+            for node in iter_typed_nodes(unit.node):
+                if tag_of(node) != "GiftDelivery":
+                    continue
+                site = tm.site(tree, node)
+                assert site is not None
+                found.append(site.record)
+        for rec in found:
+            assert set(keyword.decides) <= set(rec.decides)
+            assert set(keyword.gives_up) <= set(rec.gives_up)
+            assert (rec.conditions, rec.after) == ((), None)
+    assert found
