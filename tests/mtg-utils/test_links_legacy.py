@@ -719,15 +719,14 @@ def test_the_removal_rows_a_gap_blocks():
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
-    chance nobody knows, a clash's; L32d: the removal number weighs no
-    "instead"; L17b: it reads no card's own exit on another player's
-    decline, the owner's ruling G67), in the
+    chance nobody knows, a clash's; L17b: it reads no card's own exit on
+    another player's decline, the owner's ruling G67), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L5c:
     the step's player's option written as the controller's, and no ruling on
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L8f: the "instead" typed on one object where the event it replaces
-    is a sweep;
+    is a sweep; L32d: no outcome for a static's "instead";
     L16b; L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
@@ -803,7 +802,9 @@ def test_the_removal_rows_a_gap_blocks():
     # creature gets -2/-2. It gets -5/-5 instead as long as you've completed
     # a dungeon." With L32d deleted the -5/-5 is conditional and the -2/-2
     # not, and the removal number, which takes the better link under one key
-    # and weighs no "instead", reads the -2/-2 alone
+    # where the record holds no outcome (a static's "instead" carries no
+    # branch; the number weighs an "instead" since either/or outcomes' S8),
+    # reads the -2/-2 alone
     rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L32d")
     drop = {
         k.amount: k.conditional
@@ -892,7 +893,8 @@ def test_an_empty_removal_table_reads_the_record_alone():
         ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
         # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
         # you've completed a dungeon.": the "instead" upgrade's condition, a
-        # state of the game (blocked: the number weighs no "instead")
+        # state of the game (blocked: the record holds no outcome for a
+        # static's "instead")
         ("L32d", "Precipitous Drop", "AddToughness", "conditional", False, True),
         # "Whenever another Goblin you control becomes blocked, sacrifice it. If
         # you do, it deals 4 damage to each creature blocking it.": the "if you

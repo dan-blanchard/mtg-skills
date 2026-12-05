@@ -2514,14 +2514,17 @@ DEATH: tuple[Departure, ...] = (
         1,
         _upgrades_a_plain_reduction,
         sets=_NO_TERMS,
-        blocked_by="the removal number takes the better of the two links under"
-        " one ability key and weighs no 'instead' (the table step's B9; the"
-        " owner's ruling G57: 'the plain part in full, the ceiling on what the"
-        " upgrade adds'): with L32d deleted, Precipitous Drop's -5/-5 reads the"
-        " condition value and the number takes the -2/-2 alone (theirs 0.784"
-        " to 0.649 on Commander), as if no dungeon were ever completed, below"
-        " the weighed reading (0.743) and further from it than with the row:"
-        " delete it with the weighing of an 'instead'",
+        blocked_by="the record holds no outcome for a static's 'instead' (the"
+        " shared walk, reads.effect_arms, enters an ability's effects, not a"
+        " static's modifications), so its two links carry no branch and the"
+        " removal number, which weighs an 'instead' since either/or outcomes'"
+        " S8, takes the better of them: with L32d deleted, Precipitous Drop's"
+        " -5/-5 reads the condition value and the number takes the -2/-2 alone"
+        " (theirs 0.784 to 0.649 on Commander), as if no dungeon were ever"
+        " completed, below the weighed reading (0.743) and further from it than"
+        " with the row: delete it when the record gives a static's 'instead'"
+        " its outcome, which the owner's ruling G57 then reads ('the plain part"
+        " in full, the ceiling on what the upgrade adds')",
     ),
     Departure(
         "L16e",
