@@ -727,40 +727,28 @@ def _after_no_decider(rec: tm.Terms, _d: Read) -> tm.Terms:
     return dataclasses.replace(rec, after=dataclasses.replace(rec.after, decider=None))
 
 
-def _may_of_another(*written: str) -> Callable[[tm.Decider], bool]:
-    """Another player's "may", where the record writes it ``written``."""
-
-    def test(x: tm.Decider) -> bool:
-        return x.who != "you" and x.how == "may" and x.written in written
-
-    return test
-
-
-_wrapper_may_of_another = _may_of_another(*OWN_WRAPPER)
-
-
 def _wrapper_may_another(x: tm.Decider) -> bool:
-    """Another player's "may" on the instruction's own clause
-    (:func:`_may_of_another`) whose decider cannot be the controller (not
+    """Another player's "may" on the instruction's own clause (written
+    ``OWN_WRAPPER``) whose decider cannot be the controller (not
     :data:`MAY_BE_YOU`: the share reads those)."""
-    return _wrapper_may_of_another(x) and x.who not in MAY_BE_YOU
+    return (
+        x.who != "you"
+        and x.how == "may"
+        and x.written in OWN_WRAPPER
+        and x.who not in MAY_BE_YOU
+    )
 
 
-def _wrapper_may_yours(
-    test: Callable[[tm.Decider], bool],
-) -> Callable[[tm.Terms, DrawRead], tm.Terms]:
-    """The record with each decider ``test`` names read as the controller's
-    "you may"."""
-
-    def read(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-        return dataclasses.replace(
-            rec,
-            decides=tuple(
-                dataclasses.replace(x, who="you") if test(x) else x for x in rec.decides
-            ),
-        )
-
-    return read
+def _another_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    """L25: the record with each such "may" read as the controller's "you
+    may"."""
+    return dataclasses.replace(
+        rec,
+        decides=tuple(
+            dataclasses.replace(x, who="you") if _wrapper_may_another(x) else x
+            for x in rec.decides
+        ),
+    )
 
 
 def _dropping(
@@ -1063,7 +1051,7 @@ DRAW: tuple[Departure, ...] = (
         " optional flag), no other player's decision",
         20,
         lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
-        reads=_wrapper_may_yours(_wrapper_may_another),
+        reads=_another_may_yours,
     ),
     Departure(
         "L43",
@@ -1256,7 +1244,7 @@ def _read_for(
     (:func:`terms.resolved`: each aligned decider who may be the controller
     the share's player), after the rows, so a standing row still turns what
     it turned (the table step's B1-1; ``None`` reads the record as written:
-    the removal number's "any" side, the lanes' and labels' builds)."""
+    the lanes' and the removal labels' builds)."""
     rec = d.site.record
     for dep in rows:
         if dep.reads is not None and fact in dep.facts:

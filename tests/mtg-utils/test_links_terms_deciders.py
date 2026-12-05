@@ -96,7 +96,7 @@ def test_that_permanents_controller_may_sacrifice_is_its_controllers():
         ], name
 
 
-# ── B1-1: the alignment fact and the share, switched off ──────────────────────
+# ── B1-1 and B1-3: the alignment fact and the share ──────────────────────────────
 
 
 def _site(name: str, tag: str, index: int = 0) -> tm.Site:

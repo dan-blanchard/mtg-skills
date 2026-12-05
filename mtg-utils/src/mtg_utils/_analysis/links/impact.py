@@ -2399,11 +2399,11 @@ def per_use(
     ``yours_to_pick``: whether a permanent you sacrifice "of your choice" is
     a free choice of yours, read at its best for what the number counts (the
     table step's B1-3, item 4): on your own share alone (``side``'s share
-    is yours, :func:`side_share`, where none is given), so the ``"any"``
+    is yours: ``side`` ``"yours"``, where none is given), so the ``"any"``
     side's reading of your creatures keeps the victim's share; a link held
     back (:data:`FREE_CHOICE_HELD`) keeps it too."""
     if yours_to_pick is None:
-        yours_to_pick = side_share(side) == "you"
+        yours_to_pick = side == "yours"
     if link.whose == "self":
         return 0.0 if side == "theirs" else 1.0
     sides = _sides(link, side)
@@ -2654,7 +2654,7 @@ def per_use(
             "yours", first, turn=spread_turn
         ) * board.none_named("theirs", first, board.opponents, turn=spread_turn)
     if _victim_picks_another(link) and not (
-        yours_to_pick and sides == ("yours",) and link.card not in FREE_CHOICE_HELD
+        yours_to_pick and link.card not in FREE_CHOICE_HELD
     ):
         # the victim gives up a creature only a share of the time; on your
         # side the player who picks is you, a free choice the number reads

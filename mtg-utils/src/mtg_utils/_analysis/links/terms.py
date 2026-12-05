@@ -3447,8 +3447,8 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     decider that is not the instruction's own player ("unless its controller
     pays" before your own scry — Condescend) is read as written, another
     player's decision on every share. ``None``: the record as written (the
-    removal number's "any" side and the lanes' and labels' builds; every
-    family passes its share since the table step's B1-3)."""
+    lanes' and the removal labels' builds; every number passes its share
+    since the table step's B1-3)."""
     if share is None:
         return record
     decides = tuple(_on_share(d, share) for d in record.decides)

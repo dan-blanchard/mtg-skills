@@ -1358,7 +1358,7 @@ def _base(
             step.node,
             verb,
             own_unit=not read.granted,
-            share=counted_share(read.holder if whose == "yours" else whose),
+            share=counted_share(_gainer(whose, read.holder)),
         ),
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
@@ -2700,11 +2700,16 @@ def _holder_whose(tree: ConceptTree, holder: object) -> str:
     return "each"
 
 
+def _gainer(whose: str, holder: str) -> str:
+    """Who gains by a granted ability's link: its "you" is the holder's
+    controller (``holder``), anyone else as the link says."""
+    return holder if whose == "yours" else whose
+
+
 def _as_holder(link: DrawLink, holder: str) -> DrawLink:
     """A link of a granted ability, its "you" the holder's controller."""
-    if link.whose == "yours":
-        return replace(link, whose=holder)
-    return link
+    whose = _gainer(link.whose, holder)
+    return link if whose == link.whose else replace(link, whose=whose)
 
 
 def _granted_links(
@@ -2834,7 +2839,7 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
                 mode or "",
                 own_unit=False,
                 static=True,
-                share=counted_share("yours"),
+                share="you",
             ),
         )
 
@@ -2871,7 +2876,7 @@ def _keyword_links(tree: ConceptTree) -> Iterator[DrawLink]:
                 keyword,
                 own_unit=False,
                 keyword=keyword,
-                share=counted_share("yours"),
+                share="you",
             ),
         )
 
