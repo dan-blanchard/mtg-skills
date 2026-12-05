@@ -858,7 +858,7 @@ def test_an_empty_removal_table_reads_the_record_alone():
     assert deaths.ROUTES["fight"][1] is False
     assert link.certain is False
     assert link.sacrifices == tm.creatures_given(found) == 0
-    assert link.random_modes == legacy.random_modes(found) == 0
+    assert link.branch == legacy.branches(found) == ()
 
 
 @pytest.mark.parametrize(
@@ -1212,17 +1212,20 @@ def test_no_link_of_the_snapshot_is_loose():
         ("Chaos Warp", 0),
     ],
 )
-def test_random_modes_reads_the_record(name, modes):
-    """``legacy.random_modes`` is the record's random outcome's arms on every
-    leave link's instruction (each value written from the card's text
-    first)."""
+def test_a_random_mode_is_the_records_branch(name, modes):
+    """A mode chosen at random is the record's ``random`` outcome on every
+    leave link's instruction, its arms the modes (each value written from
+    the card's text first; ``random_modes`` retired with either/or outcomes'
+    S3)."""
     links = [
         link
         for link in _leave_links(name, legacy.DEATH)
         if not link.ability.endswith("|saga")  # a Saga's own sacrifice (CR 704.5s)
     ]
     assert links
-    assert {link.random_modes for link in links} == {modes}
+    assert {
+        next((b.arms for b in link.branch if b.kind == "random"), 0) for link in links
+    } == {modes}
 
 
 # ── the table step, phase A: rows deleted with no number moving ────────────────

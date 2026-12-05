@@ -174,3 +174,38 @@ def test_the_instruction_before_an_instead_of_another_kind_is_in_no_arm():
     assert sacrifice.branch == ()
     searches = sorted((link.amount, _arms(link)) for link in card_mana_links(card))
     assert searches == [(2, [("instead", "rest")]), (3, [("instead", "taken")])]
+
+
+# ── S3: a mode chosen at random ───────────────────────────────────────────────
+
+
+def test_a_random_mode_reads_its_share_and_the_modes_add():
+    """Umaro, Raging Yeti: "At the beginning of combat on your turn, choose
+    one at random — ... • Umaro deals 5 damage to any target." The damage is
+    one of three modes: each use a third of the time (the record's ``random``
+    outcome, share 1/3, read by ``outcomes.arm_chance``), and no other mode
+    removes a creature, so the modes added are the damage mode alone: 0.735
+    of the opponents' creatures on Commander, as before S3 divided by three."""
+    card = test_card("Umaro, Raging Yeti")
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.735, abs=0.002)
+
+
+def test_a_link_that_reads_its_share_is_added_at_it():
+    """``outcomes.combine``'s ``reads_its_share``: a removal link's worth
+    already carries its mode's share (``impact._chance``), so the arms of a
+    mode chosen at random are added as they are, never weighed twice; card
+    draw's links (the hook off) take their share there. Machinery only: two
+    modes of three, worth 0.2 and 0.1 a use already at a third each."""
+    from mtg_utils._analysis.links.outcomes import Branch, combine
+
+    group = ("Fictional Card", "ability", 0, ("effect",))
+
+    class _Link:
+        def __init__(self, arm: str) -> None:
+            self.branch = (Branch(group, "random", arm, 3, 1 / 3, own=False),)
+
+    items = [(0.2, _Link("0")), (0.1, _Link("1"))]
+    added = combine(items, value=0.7, together=max, reads_its_share=lambda _l: True)
+    assert added == pytest.approx(0.3)
+    weighed = combine(items, value=0.7, together=max)
+    assert weighed == pytest.approx(0.1)

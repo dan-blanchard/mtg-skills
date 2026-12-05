@@ -23,8 +23,10 @@ amendment "either/or outcomes: the shared fact and the shared weighing").
   arms added at those chances (or the best, or the smaller, where no chance
   is read), the links in no outcome combined by the family's ``together``.
 
-Only the card-draw number weighs them (``links.draw_impact``, ``together``
-:func:`add`); the mana and removal numbers do not read ``branch`` yet.
+The card-draw number weighs them (``links.draw_impact``, ``together``
+:func:`add`); the removal number weighs a mode chosen at random
+(``impact.impact``, ``together`` max, the best of the links that resolve
+together; either/or outcomes' S3), the mana number none yet.
 
 This module imports no link module and not the record (``links.terms``): the
 numbers that will weigh outcomes import it, and reach the record only through
@@ -208,6 +210,7 @@ def combine[L: Branched](
     together: Callable[[list[float]], float] = add,
     reads_its_own_doing: Callable[[L], bool] = _never,
     found: Callable[[L], bool] = _never,
+    reads_its_share: Callable[[L], bool] = _never,
     depth: int = 0,
 ) -> float:
     """The worth of links that resolve together, each ``(worth, link)``,
@@ -217,8 +220,11 @@ def combine[L: Branched](
     combined by ``together`` (card draw adds them: :func:`add`), each arm the
     same way one level in. ``value`` is the one condition value; the two
     hooks are a family's: a link that reads the doing an "if you don't" asks
-    about at a value of its own (:func:`weighed`), and one read as found, so
-    the "if you don't" asking about it gives nothing (card draw's dig)."""
+    about at a value of its own (:func:`weighed`), one read as found, so
+    the "if you don't" asking about it gives nothing (card draw's dig), and
+    one whose worth already carries its arm's share by the rules (the
+    removal number's mode chosen at random, read in ``impact._chance``), so
+    its arm is added at no chance again."""
     parts: list[float] = []
     groups: dict[GroupKey | None, dict[str, list[tuple[float, L]]]] = {}
     for got, link in items:
@@ -235,6 +241,7 @@ def combine[L: Branched](
                 together=together,
                 reads_its_own_doing=reads_its_own_doing,
                 found=found,
+                reads_its_share=reads_its_share,
                 depth=depth,
             )
         )
@@ -248,6 +255,7 @@ def _group[L: Branched](
     together: Callable[[list[float]], float],
     reads_its_own_doing: Callable[[L], bool],
     found: Callable[[L], bool],
+    reads_its_share: Callable[[L], bool],
     depth: int,
 ) -> float:
     """One group of exclusive outcomes, its links by arm (an arm with no
@@ -256,7 +264,9 @@ def _group[L: Branched](
     combined and then taken at it, and an "if you don't" after a link read
     as found that link's arm alone; a die's rows, a coin flip's win and loss
     and a mode chosen at random added, each arm at its links'
-    :func:`arm_chance`, times the draws (:attr:`Branch.times`); friend or
+    :func:`arm_chance` (at none again where its links read their share
+    themselves, ``reads_its_share``), times the draws (:attr:`Branch.times`);
+    friend or
     foe the controller's own choice, the best label for them, as a spell's
     modes (R16); a vote, and outcomes no chance is read for (a die with a
     modifier, several dice, flips until a loss), the smaller (stated)."""
@@ -268,6 +278,7 @@ def _group[L: Branched](
             together=together,
             reads_its_own_doing=reads_its_own_doing,
             found=found,
+            reads_its_share=reads_its_share,
             depth=depth + 1,
         )
 
@@ -290,7 +301,12 @@ def _group[L: Branched](
         return inner(arms.get("taken", [])) + inner(kept) + weight * inner(rated)
     if head.kind != "vote" and all(h.share is not None for h in heads.values()):
         return head.times * sum(
-            arm_chance(heads[name], value=value) * inner(pairs)
+            (
+                1.0
+                if all(reads_its_share(link) for _got, link in pairs)
+                else arm_chance(heads[name], value=value)
+            )
+            * inner(pairs)
             for name, pairs in arms.items()
         )
     values = [inner(pairs) for pairs in arms.values()]

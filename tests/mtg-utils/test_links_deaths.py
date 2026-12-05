@@ -2089,7 +2089,7 @@ def test_a_random_mode_and_divided_damage_are_facts():
     """Umaro, Raging Yeti's "choose one at random" of three; Arc Mage's "2
     damage divided as you choose among one or two targets" (CR 601.2d)."""
     umaro = card_leave_links(test_card("Umaro, Raging Yeti"))
-    assert any(link.random_modes == 3 for link in umaro)
+    assert any((b.kind, b.arms) == ("random", 3) for link in umaro for b in link.branch)
     assert _repeating("Arc Mage")[0].divided
     # "any target chosen at random" (Goblin Test Pilot)
     assert _repeating("Goblin Test Pilot")[0].random_target == "any"

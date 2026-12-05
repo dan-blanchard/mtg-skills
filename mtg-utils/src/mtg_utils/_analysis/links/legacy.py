@@ -115,8 +115,9 @@ damaged, the legend rule, a clause phase left unparsed, a static or handed-out
 toughness reduction, a keyword's or a rule's own sacrifice) read
 ``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` (the
 record's :func:`terms.decided` turned over, on a route that is certain at
-all), the resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
-``random_modes`` (:func:`random_modes`) off the literal views at the key of
+all) and the resolving part of ``sacrifices`` (:func:`terms.creatures_given`)
+(as built also ``random_modes``, which retired with either/or outcomes' S3: a
+mode chosen at random is the link's ``branch``) off the literal views at the key of
 the instruction each is built from (a keyword's at its keyword's record, a
 token's keyword at the instruction that makes the token, a Saga's at its
 rule's); :func:`death_facts` applies :data:`DEATH` (30 rows as built) on a
@@ -1954,13 +1955,6 @@ class DeathRead:
     any_land_type: bool = False
 
 
-def random_modes(s: tm.Site) -> int:
-    """The modes of a mode chosen at random the instruction is one of (the
-    record's ``random`` outcome, its ``arms``), 0 for none: the removal
-    link's ``random_modes`` (the design's §4.3)."""
-    return next((o.arms for o in s.record.outcome if o.kind == "random"), 0)
-
-
 #: Each removal fact the record derives, by the name :func:`death_facts`
 #: gives it: ``decided`` is the link's ``certain`` turned over (on a route
 #: that is certain at all, ``deaths.ROUTES``), ``sacrifices`` the resolving
@@ -1973,7 +1967,6 @@ DEATH_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "cast_elsewhere": tm.cast_elsewhere,
     "decided": tm.decided,
     "sacrifices": tm.creatures_given,
-    "random_modes": random_modes,
     "branch": branches,
 }
 

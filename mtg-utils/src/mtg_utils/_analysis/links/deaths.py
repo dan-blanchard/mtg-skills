@@ -923,12 +923,6 @@ class DeathLink:
     #: one each time the trigger goes off, so it is read as a kill of no fixed
     #: size (``impact``).
     grows: bool = False
-    #: For an instruction of a modal ability whose mode is chosen at random
-    #: ("choose one at random" — Umaro, Raging Yeti: three modes), how many
-    #: modes it is one of (the record's ``random`` outcome,
-    #: ``legacy.random_modes``): a use comes that share of the time. 0
-    #: otherwise.
-    random_modes: int = 0
     #: The exclusive outcomes it sits in, outermost first
     #: (:class:`~links.outcomes.Branch`, the record's at its key: a die's row,
     #: a coin flip's win or loss, a vote's choice, a mode chosen at random, an
@@ -1132,7 +1126,6 @@ def _death_link(
     counted_amount: bool = False,
     counts: str = "",
     gives_up: bool = False,
-    random_modes: int = 0,
     sacrifices: int = 0,
     branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
@@ -1179,7 +1172,6 @@ def _death_link(
         counted_amount=counted_amount,
         counts=counts,
         gives_up=gives_up,
-        random_modes=random_modes,
         sacrifices=sacrifices,
         branch=branch,
     )
@@ -1194,11 +1186,11 @@ Share = terms.Share
 def _record_facts(
     found: terms.Site | None, read: dict, *, share: terms.Share | None = None
 ) -> dict[str, Any]:
-    """A leave link's condition, decider, resolving-cost, random-mode and
-    outcome facts (``conditional``, ``own_condition``, ``cast_elsewhere``,
-    ``certain`` as ``decided`` turned over, ``sacrifices`` given up as it
-    resolves, ``random_modes``, ``branch``): the terms record's at the key
-    of the instruction it is built from (``links.terms``' views, the
+    """A leave link's condition, decider, resolving-cost and outcome facts
+    (``conditional``, ``own_condition``, ``cast_elsewhere``, ``certain`` as
+    ``decided`` turned over, ``sacrifices`` given up as it resolves,
+    ``branch``, a mode chosen at random among its outcomes): the terms
+    record's at the key of the instruction it is built from (``links.terms``' views, the
     design's §4.3), with removal's departures from it
     (:func:`legacy.death_facts`, the rows of ``legacy.DEATH``), as keyword
     arguments of :func:`_death_link`. A link
@@ -1217,7 +1209,6 @@ def _record_facts(
         "cast_elsewhere": facts["cast_elsewhere"],
         "certain": not facts["decided"],
         "sacrifices": facts["sacrifices"],
-        "random_modes": facts["random_modes"],
         "branch": facts["branch"],
     }
 
@@ -4368,8 +4359,8 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     an Equipment's equip mana where it waits for its creature's event
     (``hosted``)."""
     out: dict[str, object] = {}
-    # the card-draw, mana and token links' random modes; a leave link's are
-    # the record's (``legacy.random_modes``), which ``death_links`` keeps
+    # the card-draw, mana and token links' random modes (a use fact); a leave
+    # link's mode chosen at random is its ``branch``, the record's
     modes = _random_modes(unit)
     if modes:
         out["random_modes"] = modes
@@ -5488,7 +5479,7 @@ def death_links(
         if activated and _taps_itself(unit) and _doesnt_untap(tree):
             facts = {**facts, "untapped_by": untapped_by(tree, unit)}
         # a mode chosen at random is the record's, read on each link as it is
-        # built (``legacy.random_modes``)
+        # built (its ``branch``)
         unit_facts = {k: v for k, v in facts.items() if k != "random_modes"}
         own = (delivery, "delayed")
         unit_links = [

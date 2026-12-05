@@ -44,6 +44,7 @@ from mtg_utils._analysis.links.deaths import (
     names_its_own_tokens,
     sacrificer_unread,
 )
+from mtg_utils._analysis.links.outcomes import Branch, arm_chance, combine
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_can_name_creature,
@@ -2262,9 +2263,12 @@ def _chance(link: DeathLink, board: Board) -> float:
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
     chance = board.conditional if declined or later or link.conditional else 1.0
-    if link.random_modes:
-        # one of its modes at random: this one that share of the time
-        chance /= link.random_modes
+    for one in link.branch:
+        if one.kind == "random":
+            # one of its modes at random: this one its share of the time (the
+            # shared weighing's chance of the arm, one of N; either/or
+            # outcomes' S3)
+            chance *= arm_chance(one, value=board.conditional)
     return chance
 
 
@@ -4551,7 +4555,9 @@ def impact(
     if not scored:
         return (0.0, None)
     total = sum_by_ability(
-        [(got, link) for got, link in scored if link.whose != "self"],
+        _random_modes_added(
+            [(got, link) for got, link in scored if link.whose != "self"], board
+        ),
         event_rate=board.event_rate,
     )
     # the card leaves once, by whichever of its links
@@ -4559,6 +4565,51 @@ def impact(
     total = min(total, _ever(card, board, side))
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1] if best[0] > 0 else None)
+
+
+def _random_modes_added(
+    scored: list[tuple[float, DeathLink]], board: Board
+) -> list[tuple[float, DeathLink]]:
+    """``scored`` with the links of each ability (:func:`sum_key`) that sit in
+    the modes of a mode chosen at random combined by the shared weighing
+    (``outcomes.combine``; the owner's ruling R13 of 2026-12-02: a mode chosen
+    at random at its share, the modes added, never the best of them): each
+    mode's best link, already at its share (:func:`_chance`), added to the
+    others'; links that resolve together keep the best. Read for the
+    ``random`` outcome alone (either/or outcomes' S3): every other kind keeps
+    the best link of the ability until its own slice weighs it. An ability
+    with no mode chosen at random is left as it is."""
+    if not any(one.kind == "random" for _got, link in scored for one in link.branch):
+        return scored
+    by_key: dict[tuple[str, str], list[tuple[float, DeathLink]]] = {}
+    for got, link in scored:
+        by_key.setdefault(sum_key(link), []).append((got, link))
+    out: list[tuple[float, DeathLink]] = []
+    for items in by_key.values():
+        if not any(one.kind == "random" for _got, link in items for one in link.branch):
+            out.extend(items)
+            continue
+        views = [(got, replace(link, branch=_random_only(link))) for got, link in items]
+        added = combine(
+            views,
+            value=board.conditional,
+            together=max,
+            reads_its_share=_reads_its_share,
+        )
+        out.append((added, items[0][1]))
+    return out
+
+
+def _random_only(link: DeathLink) -> tuple[Branch, ...]:
+    """The modes chosen at random ``link`` sits in, its other outcomes left to
+    their own slices."""
+    return tuple(one for one in link.branch if one.kind == "random")
+
+
+def _reads_its_share(_link: DeathLink) -> bool:
+    """A removal link's worth already carries its random mode's share
+    (:func:`_chance`, read by every reading of a use: the rows' too)."""
+    return True
 
 
 def _each_share(
