@@ -296,14 +296,15 @@ def test_no_share_changes_no_fact():
 #: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
 #: choice." (its row False on Commander: under half a plain kill a game). Its
 #: "any" side reads each share on its own since the "any" side's item 2 (the
-#: owner's ruling G59: each upkeep is the active player's), 0.4226 + 0.3437
-#: (DEATH L17b reads your own upkeep's "may" as another player's decision too,
-#: held since record fixes, part two, fix round 1)
-#: (:func:`test_any_side_adds_the_active_players_share_on_each_turn`).
+#: owner's ruling G59: each upkeep is the active player's), 0.2675 + 0.3438:
+#: your share your own option on your upkeeps, in the rounds no opponent has
+#: declined (the owner's ruling G67, ``impact.own_stay``;
+#: ``test_links_record_fixes_part_two``'s
+#: :func:`test_a_decline_by_another_player_ends_the_stay`).
 AS_WRITTEN = {
     "Aether Barrier": (0.1415, 0.1415, True),
     "Crystal Shard": (0.5342, 0.5666, True),
-    "Pillar Tombs of Aku": (0.3438, 0.7663, False),
+    "Pillar Tombs of Aku": (0.3438, 0.6113, False),
 }
 
 
@@ -777,21 +778,13 @@ def test_any_side_adds_each_players_share():
 #: (1 - 0.4997) + 0.7998 = 1.9998; limited 0.7303 x (2 + 1 - 0.2990) = 1.9726
 #: (the code's cast share reads 0.7298 there: arrival.json's row is one turn
 #: longer than limited's ``reaches``).
-#: Pillar Tombs of Aku ({2}{B}{B}): "At the beginning of each player's upkeep,
-#: that player may sacrifice a creature of their choice. If that player
-#: doesn't, they lose 5 life and you sacrifice this enchantment." Both shares
-#: read the "may" at the condition value 0.70 (the "yours" number as main
-#: reads it: DEATH L17b holds it there, record fixes, part two, fix round 1,
-#: until the number reads the card's exit on another player's decline, the
-#: owner's ruling G67). Commander:
-#: 0.8340 x (1 - 0.2761) x 0.70 + 0.8340 x (1 - 0.4113)
-#: x 0.70 = 0.4226 + 0.3437 = 0.7663; Brawl 0.3279 + 0.2741 = 0.6020; limited
-#: 0.3931 + 0.3382 = 0.7313 (``impact/table-any-side/hand/hand_b.txt``).
+#: Pillar Tombs of Aku's "any" side: ``test_links_record_fixes_part_two``'s
+#: :func:`test_a_decline_by_another_player_ends_the_stay` (the owner's ruling
+#: G67).
 @pytest.mark.parametrize(
     ("name", "before", "hand"),
     [
         ("Woebringer Demon", (1.4597, 1.5997, 1.7197), (1.9726, 1.9998, 2.2259)),
-        ("Pillar Tombs of Aku", (0.3929, 0.3279, 0.4226), (0.7313, 0.6020, 0.7663)),
     ],
 )
 def test_any_side_adds_the_active_players_share_on_each_turn(name, before, hand):

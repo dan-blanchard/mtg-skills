@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.outcomes import (
 )
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
+    ends_on_another_decline,
     filter_can_name_creature,
     filter_controller,
     iter_static_defs,
@@ -479,6 +480,63 @@ def on_curve(board: Board) -> Board:
     (it is not drawn: available from the turn its cost allows, with its own
     stay), and the reading the mechanics tests pin."""
     return replace(board, arrival=ON_CURVE, stay_by_copy=(), stay_by_cast_turn=())
+
+
+def own_stay(card: dict, board: Board) -> Board:
+    """The board ``card``'s own stay is read on: ``board`` itself, save for a
+    card whose stay ends where another player declines
+    (``reads.ends_on_another_decline``: Pillar Tombs of Aku's "At the
+    beginning of each player's upkeep, that player may sacrifice a creature
+    of their choice. If that player doesn't, they lose 5 life and you
+    sacrifice this enchantment."). Each opponent's step is their choice, the
+    one condition value (:attr:`Board.conditional`, the owner's ruling
+    ONE-VALUE), and their decline ends the card (the owner's ruling G67 of
+    2026-12-06, "Ends when an opponent declines"), so the card is still out
+    K of your turns after it arrives only where no opponent declined in the
+    K rounds before: ``board.conditional ** board.opponents`` a round, on
+    every stay it holds (:func:`kept_a_round`). Your own steps are your own
+    option (G61), never your exit."""
+    if not any(ends_on_another_decline(tree) for tree in trees_for(dict(card))):
+        return board
+    return kept_a_round(board, board.conditional**board.opponents)
+
+
+@functools.cache
+def kept_a_round(board: Board, kept: float) -> Board:
+    """``board`` with each of its stays (the curves and the tables by cast
+    turn :func:`_still_out` reads) kept ``kept`` of each later turn: K of your
+    turns after the cast, the stay times ``kept`` to the power K (the turn of
+    the cast itself untouched)."""
+
+    def curve(table: tuple[float, ...]) -> tuple[float, ...]:
+        return tuple(share * kept**later for later, share in enumerate(table))
+
+    def cells(table: StayTable) -> StayTable:
+        return tuple(
+            (
+                key,
+                tuple(
+                    tuple(
+                        None if share is None else share * kept**later
+                        for later, share in enumerate(row)
+                    )
+                    for row in by_cast
+                ),
+            )
+            for key, by_cast in table
+        )
+
+    return replace(
+        board,
+        survives_creature=curve(board.survives_creature),
+        survives_other=curve(board.survives_other),
+        survives_rock=curve(board.survives_rock),
+        survives_mana_creature=curve(board.survives_mana_creature),
+        survives_land=curve(board.survives_land),
+        survives_planeswalker=curve(board.survives_planeswalker),
+        stay_by_copy=cells(board.stay_by_copy),
+        stay_by_cast_turn=cells(board.stay_by_cast_turn),
+    )
 
 
 #: The classes E29 tables (``Arrival.rows``), by what the card is while out
@@ -4369,7 +4427,9 @@ def _card_link_impact(
     *,
     yours_to_pick: bool | None = None,
 ) -> float:
-    """:func:`card_link_impact` for one reading of the link."""
+    """:func:`card_link_impact` for one reading of the link, on the board
+    of the card's own stay (:func:`own_stay`)."""
+    board = own_stay(card, board)
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)

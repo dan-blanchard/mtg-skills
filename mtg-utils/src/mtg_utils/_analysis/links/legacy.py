@@ -502,9 +502,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     TypedMirrorNode,
     condition_owned,
     counted_read,
-    declining_removes_its_card,
     effect_wrapper_field,
-    every_players_step,
     filter_controller,
     filter_predicates,
     gating_wrappers,
@@ -2182,20 +2180,6 @@ def _your_own_punisher(d: DeathRead) -> bool:
     )
 
 
-def _decline_ends_it_each_step(d: DeathRead) -> bool:
-    """L17b: a punisher sacrifice (:func:`_punisher`) on a trigger at a step
-    of every player's turn (``reads.every_players_step``) whose decline
-    removes the card itself (``reads.declining_removes_its_card``): "At the
-    beginning of each player's upkeep, that player may sacrifice a creature of
-    their choice. If that player doesn't, they lose 5 life and you sacrifice
-    this enchantment." (Pillar Tombs of Aku)."""
-    if not _punisher(d) or d.unit is None:
-        return False
-    return every_players_step(d.site.tree, d.unit) and declining_removes_its_card(
-        d.unit, cast("TypedMirrorNode", d.node)
-    )
-
-
 def _flip_held_in_part(d: DeathRead) -> bool:
     """L5b: the instruction sits in a coin flip the record holds in part, an
     outcome the text gives holding no instruction
@@ -2553,28 +2537,6 @@ DEATH: tuple[Departure, ...] = (
         " the controller's own option, no other player's decision (a link"
         " fact, no number): settle first the filter phase misparses, a"
         " misparsed_shapes row",
-    ),
-    Departure(
-        "L17b",
-        ("decided",),
-        "a sacrifice a player may decline at a penalty (reads.punisher_choice),"
-        " on a trigger at a step of every player's turn"
-        " (reads.every_players_step), whose decline removes the card itself"
-        " (reads.declining_removes_its_card), is another player's decision on"
-        " every share (removal's reading before slice 4, which the record"
-        " fixes' part two had left until fix 6 deleted the wider row)",
-        1,
-        _decline_ends_it_each_step,
-        sets=True,
-        blocked_by="the removal number does not read the card's own exit on"
-        " another player's decline (the owner's ruling G67: the card's stay"
-        " ends when an opponent declines): with L17b deleted, Pillar Tombs of"
-        " Aku's 'At the beginning of each player's upkeep, that player may"
-        " sacrifice a creature of their choice. If that player doesn't, they"
-        " lose 5 life and you sacrifice this enchantment.' would read your own"
-        " option on every upkeep of yours for the card's whole measured stay"
-        " (2.385 of your creatures on Commander, where main reads 0.423 and"
-        " the ruling about 0.27)",
     ),
     Departure(
         "L17c",

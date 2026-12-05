@@ -12382,6 +12382,37 @@ def declining_removes_its_card(unit: AbilityUnit, node: TypedMirrorNode) -> bool
     )
 
 
+def ends_on_another_decline(tree: ConceptTree) -> bool:
+    """Whether the card's own stay ends when another player declines: a
+    trigger at a step of every player's turn (:func:`every_players_step`)
+    whose punisher sacrifice (:func:`punisher_choice`) removes the card
+    itself where that step's player declines it
+    (:func:`declining_removes_its_card`). Pillar Tombs of Aku: "At the
+    beginning of each player's upkeep, that player may sacrifice a creature
+    of their choice. If that player doesn't, they lose 5 life and you
+    sacrifice this enchantment." On another player's step the choice is
+    theirs, and their decline ends the card (the owner's ruling G67 of
+    2026-12-06, "Ends when an opponent declines"); on the controller's own
+    step it is the controller's own option (G61), which never ends it on the
+    count of their creatures. The numbers read the stay that leaves
+    (``impact.own_stay``). Memoized on ``tree``."""
+    return memo_on(tree, "_xw_ends_on_another_decline", _ends_on_another_decline)
+
+
+def _ends_on_another_decline(tree: ConceptTree) -> bool:
+    """:func:`ends_on_another_decline`'s walk."""
+    return any(
+        every_players_step(tree, unit)
+        and any(
+            tag_of(c.node) == "Sacrifice"
+            and punisher_choice(unit, c.node)
+            and declining_removes_its_card(unit, c.node)
+            for c in unit.effects
+        )
+        for unit in tree.iter_units("trigger")
+    )
+
+
 def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str | None:
     """The actor of a ``Sacrifice`` of "it" an ability repeats over each object
     of a population — "For each creature, its controller sacrifices it unless

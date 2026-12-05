@@ -41,6 +41,8 @@ and Star Athlete move on your side. Its fix round 1 put DEATH L17b back, narrowe
 blocked: a punisher sacrifice on a trigger at a step of every player's turn whose decline
 removes the card itself keeps main's reading (Pillar Tombs of Aku) until the removal
 number reads the card's own exit on another player's decline (the owner's ruling G67).
+The five rulings built (ADR-0070's amendment of 2026-12-06) read it
+(``reads.ends_on_another_decline``, ``impact.own_stay``) and deleted DEATH L17b.
 
 Fix round 1 also deleted MANA L10 (the owner's ruling G69): the record's option from
 phase's effect-level ``up_to`` is right by the text on 17 of the row's 19 cards and
@@ -305,44 +307,79 @@ def _pillar_sacrifices(table: tuple[legacy.Departure, ...], share: tm.Share) -> 
     return _sacrifices(PILLAR, table, share)
 
 
-def test_fix_round_1_l17b_holds_the_decline_that_ends_the_card():
+def test_the_decline_that_ends_the_card_is_your_own_option_on_your_share():
     """ "At the beginning of each player's upkeep, that player may sacrifice a creature
     of their choice. If that player doesn't, they lose 5 life and you sacrifice this
-    enchantment." The step's player's sacrifice is a punisher choice on a trigger at a
-    step of every player's turn whose decline removes the card itself: DEATH L17b reads
-    it as another player's decision on every share (not certain). With the row deleted
-    the controller's own share reads their own option, certain at every upkeep of
-    theirs, which ignores the card's exit on another player's decline (G67)."""
-    (row,) = [d for d in legacy.DEATH if d.flag == "L17b"]
-    assert row.blocked_by
-    assert "G67" in row.blocked_by
-    for share in ("you", "another"):
-        held = _pillar_sacrifices(legacy.DEATH, share)
-        assert held
-        assert all(k.certain is False for k in held)
-    rest = tuple(d for d in legacy.DEATH if d.flag != "L17b")
-    mine = _pillar_sacrifices(rest, "you")
+    enchantment." On the controller's own share the record reads their own option,
+    certain at every upkeep of theirs (G61, G58); on another player's share it is
+    that player's decision. Row DEATH L17b, which read it as another player's on
+    every share, is gone: the number reads the card's exit on another player's
+    decline in its stay (G67, :func:`test_a_decline_by_another_player_ends_the_stay`)."""
+    assert not [d for d in legacy.DEATH if d.flag == "L17b"]
+    mine = _pillar_sacrifices(legacy.DEATH, "you")
     assert mine
     assert all(k.certain is True for k in mine)
+    theirs = _pillar_sacrifices(legacy.DEATH, "another")
+    assert theirs
+    assert all(k.certain is False for k in theirs)
 
 
-def test_fix_round_1_l17b_holds_no_other_punisher():
-    """A punisher whose decline leaves the card in play (Star Athlete: "Its controller
-    may sacrifice it. If they don't, this creature deals 5 damage to that player.") or
-    whose trigger is at one player's step (Yawgmoth Demon: "At the beginning of your
-    upkeep, you may sacrifice an artifact. If you don't, tap this creature and it deals
-    2 damage to you.") is not the held shape."""
-    (row,) = [d for d in legacy.DEATH if d.flag == "L17b"]
-    for name in ("Star Athlete", "Yawgmoth Demon"):
-        for tree in trees_for(test_card(name)):
-            for unit in tree.iter_units():
-                for c in unit.effects:
-                    if reads.punisher_choice(unit, c.node):
-                        assert not (
-                            reads.every_players_step(tree, unit)
-                            and reads.declining_removes_its_card(unit, c.node)
-                        )
-    assert row.cards == 1
+@pytest.mark.parametrize(
+    ("name", "ends"),
+    [
+        (PILLAR, True),
+        # "Its controller may sacrifice it. If they don't, this creature deals
+        # 5 damage to that player.": the decline leaves the card in play
+        ("Star Athlete", False),
+        # "At the beginning of your upkeep, you may sacrifice an artifact. If
+        # you don't, tap this creature and it deals 2 damage to you.": one
+        # player's step
+        ("Yawgmoth Demon", False),
+        # "At the beginning of each player's upkeep, that player sacrifices a
+        # permanent of their choice for each soot counter on this artifact.":
+        # no decline
+        ("Smokestack", False),
+    ],
+)
+def test_a_stay_that_ends_on_another_players_decline(name, ends):
+    """``reads.ends_on_another_decline``: a punisher sacrifice on a trigger at a
+    step of every player's turn whose decline removes the card itself; and the
+    board its own stay is read on (``impact.own_stay``) is another only then."""
+    from mtg_utils._analysis.links.impact import COMMANDER, own_stay
+
+    card = test_card(name)
+    assert any(reads.ends_on_another_decline(t) for t in trees_for(card)) is ends
+    assert (own_stay(card, COMMANDER) is COMMANDER) is not ends
+
+
+@pytest.mark.parametrize(
+    ("board", "yours", "theirs"),
+    [
+        ("limited", 0.6533, 0.3380),
+        ("brawl", 0.6142, 0.2741),
+        ("commander", 0.2675, 0.3438),
+    ],
+)
+def test_a_decline_by_another_player_ends_the_stay(board, yours, theirs):
+    """Pillar Tombs of Aku ({2}{B}{B}), the owner's ruling G67 of 2026-12-06 ("Ends
+    when an opponent declines"): your own upkeep's sacrifice is your own option, a
+    creature every time (G61, G58); each opponent's is theirs, the one condition value
+    0.70, and their decline ends the card. A 4-mana enchantment's upkeeps of yours after
+    each copy arrives (CR 503.1a, 603.2b: the arrival turn's own has passed), weighted by
+    reach and stay: 2.5735 on Commander, 2.0905 on Brawl, 1.5731 on limited; each K
+    rounds on kept 0.70 to the power of the opponents a round, K times (three opponents:
+    0.343 a round): 0.2953, 0.8319, 0.6858 upkeeps it sees; times the chance you have a
+    creature that turn: 0.2675, 0.6142, 0.6533 (the review's hand values; main held
+    0.4226 on Commander at the one condition value, row DEATH L17b, and every upkeep of
+    its whole stay would read 2.3849). The opponents' side is counted once (the
+    count-once ceiling: "an opponent's choice"), on its first opposing upkeep after the
+    card arrives, which no decline comes before: unchanged (0.3438 on Commander); the
+    "any" side adds the two (G59, G65)."""
+    card = test_card(PILLAR)
+    on = BOARDS[board]
+    assert impact(card, on, "yours")[0] == pytest.approx(yours, abs=WITHIN)
+    assert impact(card, on, "theirs")[0] == pytest.approx(theirs, abs=WITHIN)
+    assert impact(card, on, "any")[0] == pytest.approx(yours + theirs, abs=WITHIN)
     # Star Athlete reads the record on every share, with the table and without it
     # (fix 6: the target's controller decides, who may be the controller)
     for share in (None, "you", "another"):
@@ -351,21 +388,6 @@ def test_fix_round_1_l17b_holds_no_other_punisher():
         assert [k.certain for k in built] == [
             k.certain for k in _sacrifices("Star Athlete", (), share)
         ]
-
-
-@pytest.mark.parametrize(
-    ("board", "main"),
-    [
-        # main 5f0c0d94's reading, your side (the kit's baseline c56a9933): the
-        # sacrifice another player's decision, the one condition value, once
-        ("limited", 0.3929),
-        ("brawl", 0.3279),
-        ("commander", 0.4226),
-    ],
-)
-def test_fix_round_1_pillar_tombs_keeps_main_s_reading(board, main):
-    got = impact(test_card(PILLAR), BOARDS[board], "yours")[0]
-    assert main - 0.0005 < got < main + 0.0005
 
 
 def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
