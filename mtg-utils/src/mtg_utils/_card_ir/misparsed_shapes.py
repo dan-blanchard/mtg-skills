@@ -2370,11 +2370,11 @@ def _flip_target_pairs(rec: dict) -> list[dict]:
                 continue
             if effect.get("type") != "FlipCoins" or declared != 2:
                 continue
-            arms = [(effect.get(arm) or {}).get("effect") for arm in _FLIP_ARMS]
+            win, lose = ((effect.get(arm) or {}).get("effect") for arm in _FLIP_ARMS)
             if (
-                all(isinstance(arm, dict) for arm in arms)
-                and arms[0] == arms[1]
-                and (arms[0].get("target") or {}).get("type") == "ParentTarget"
+                isinstance(win, dict)
+                and win == lose
+                and (win.get("target") or {}).get("type") == "ParentTarget"
             ):
                 out.append(effect)
     return out
