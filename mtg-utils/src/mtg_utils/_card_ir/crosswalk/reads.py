@@ -11975,6 +11975,12 @@ def _watched_object_side(unit: AbilityUnit) -> str:
     return "you"
 
 
+#: The public name of :func:`_watched_object_side`, read by the terms record
+#: for whose an object a trigger's "it" names is (``links.terms``: a resolving
+#: option that gives up the watched object of yours).
+watched_object_side = _watched_object_side
+
+
 def _names_the_watched_object(unit: AbilityUnit, node: object) -> bool:
     """Whether no instruction of a trigger's chain before ``node`` names an
     object, so an object ``node`` names by its controller ("its controller",

@@ -2647,7 +2647,9 @@ GOLDEN = [
     # permanent's controller may pay {R}{R}. If the player does, they may
     # copy this spell …" (Chain Lightning). The "if the player does" waits on
     # the target's controller's option, not on one of yours: the arm follows
-    # the option's own decider, and nothing of yours is given up.
+    # the option's own decider, and nothing of yours is named given up. The
+    # option is a "pay" (``waits_on`` payment: G62's slice, a player who may
+    # be you gives something up, so the wait is no free option on your share).
     (
         "Chain Lightning",
         K("ability", 0, ("sub_ability", "sub_ability", "effect")),
@@ -2666,7 +2668,7 @@ GOLDEN = [
             after=After(
                 on=K("ability", 0, ("sub_ability", "effect")),
                 relation="did",
-                waits_on="free_option",
+                waits_on="payment",
                 what=(),
                 supply=(),
                 decider="target_controller",
@@ -2701,7 +2703,8 @@ GOLDEN = [
         ),
         {},
     ),
-    # ... and its "if the player does" waits on that player's option.
+    # ... and its "if the player does" waits on that player's option, a "pay"
+    # (``waits_on`` payment, G62's slice).
     (
         "Horn of Plenty",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2711,7 +2714,7 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="free_option",
+                waits_on="payment",
                 what=(),
                 supply=(),
                 decider="each_player",
@@ -2729,7 +2732,9 @@ GOLDEN = [
     # payment of yours, as Gix, Yawgmoth Praetor's "its controller may pay 1
     # life" (costs part one, item 3: a player action's player is its
     # target, terms.PLAYER_ACTIONS); the arm names nothing of yours given up,
-    # the option not being yours alone.
+    # the option not being yours alone. The discard is an action that gives
+    # something up (``waits_on`` action: G62's slice, no free option on your
+    # share), still no payment of yours the record writes.
     (
         "Curse of Chaos",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2739,7 +2744,7 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="free_option",
+                waits_on="action",
                 what=(),
                 supply=(),
                 decider="each_player",
@@ -2750,7 +2755,8 @@ GOLDEN = [
     ),
     # "Whenever a creature deals combat damage to one of your opponents, its
     # controller may pay 1 life. If they do, they draw a card." (Gix, Yawgmoth
-    # Praetor): the creature's controller's option, whoever that is.
+    # Praetor): the creature's controller's option, whoever that is; a "pay"
+    # (``waits_on`` payment, G62's slice).
     (
         "Gix, Yawgmoth Praetor",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2760,7 +2766,7 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="free_option",
+                waits_on="payment",
                 what=(),
                 supply=(),
                 decider="each_player",
@@ -2770,7 +2776,8 @@ GOLDEN = [
         {},
     ),
     # "Whenever a player casts a spell, that player may pay {2}. If the player
-    # does, they draw a card." (Unifying Theory): the casting player's.
+    # does, they draw a card." (Unifying Theory): the casting player's; a "pay"
+    # (``waits_on`` payment, G62's slice).
     (
         "Unifying Theory",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2780,7 +2787,7 @@ GOLDEN = [
             after=After(
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
-                waits_on="free_option",
+                waits_on="payment",
                 what=(),
                 supply=(),
                 decider="each_player",
@@ -3097,17 +3104,19 @@ def test_an_arm_carries_the_decider_of_its_option():
     player", "its controller" on each player's turn), the arm carries that
     decider (each player's, you on yours) and names nothing of yours given
     up, and a reader can tell it from another player's option alone."""
-    for name in (
-        "Curse of Chaos",
-        "Gix, Yawgmoth Praetor",
-        "Unifying Theory",
-        "Peace in Our Time",
+    for name, waits in (
+        # what the option gives up of that player's: a discard, a "pay", none
+        # (G62's slice: a player who may be you gives something up)
+        ("Curse of Chaos", "action"),
+        ("Gix, Yawgmoth Praetor", "payment"),
+        ("Unifying Theory", "payment"),
+        ("Peace in Our Time", "free_option"),
     ):
         tree = trees_for(test_card(name))[0]
         afters = [r.after for r in tm.terms(tree).values() if r.after is not None]
         assert afters, name
         assert {(a.decider, a.waits_on, a.what) for a in afters} == {
-            ("each_player", "free_option", ())
+            ("each_player", waits, ())
         }, name
 
 

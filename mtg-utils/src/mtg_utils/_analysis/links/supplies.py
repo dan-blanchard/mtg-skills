@@ -215,6 +215,17 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
         return ("life", life) if life is not None else None
     if from_hand_to_library(leaf):
         return ("discard", 1)
+    moved = _any_cards_moved(leaf)
+    if moved is not None:
+        return moved
+    if tag in ("DealDamage", "LoseLife") and tag_of(getattr(leaf, "target", None)) == (
+        "Controller"
+    ):
+        # a resolving action's damage dealt to you, or life you lose (CR
+        # 120.3a: damage dealt to a player causes that player to lose that
+        # much life): life you can spare, as a payment of life is
+        life = cost_count(getattr(leaf, "amount", None))
+        return ("life", life) if life is not None else None
     if tag == "Discard" and getattr(leaf, "self_ref", None) is not True:
         count = cost_count(getattr(leaf, "count", None))
         if _any_card(leaf) and count is not None:
@@ -269,6 +280,58 @@ def from_hand_to_library(leaf: object) -> bool:
             for prop in list_field(target, "properties")
         )
     )
+
+
+#: The moves phase types for cards changing zones (a zone change, a put at a
+#: library position): one card where phase states no count.
+_CARD_MOVES: frozenset[str] = frozenset({"ChangeZone", "PutAtLibraryPosition"})
+
+
+def _any_cards_moved(leaf: object) -> tuple[str, int] | None:
+    """What a resolving action moving any cards of its controller's out of
+    their hand or their graveyard to another zone spends (``None`` for any
+    other): from the hand to the library or exile, cards they can spare, as
+    a discard (the owner's ruling G63 of 2026-12-06: "A card shuffled from
+    the hand as a cost is priced like a discard", its reason a card given up
+    from the hand either way: "You may put a card from your hand on the
+    bottom of your library. If you do, draw a card." — Fire Prophecy; "you
+    may exile a card from your hand. If you do" — Forsaken City); from the
+    graveyard to exile or the library, cards put there ("you may exile a
+    card from your graveyard. When you do" — Stet, Draconic Proofreader).
+    Any card only (no type named), their own, a fixed count (phase's single
+    ``ChangeZone`` one card: G63's reading); a whole hand or graveyard
+    (``ChangeZoneAll``) and a named kind are none."""
+    tag = tag_of(leaf)
+    if tag not in _CARD_MOVES:
+        return None
+    target = getattr(leaf, "target", None)
+    if (
+        tag_of(target) != "Typed"
+        or filter_controller(target) not in ("You", None)
+        or not set(list_field(target, "type_filters")) <= {"Card"}
+    ):
+        return None
+    zones = [
+        getattr(p, "zone", None)
+        for p in list_field(target, "properties")
+        if tag_of(p) == "InZone"
+    ]
+    if any(tag_of(p) != "InZone" for p in list_field(target, "properties")):
+        return None
+    origin = getattr(leaf, "origin", None)
+    zone = origin if isinstance(origin, str) else (zones[0] if zones else None)
+    destination = getattr(leaf, "destination", None)
+    if tag == "PutAtLibraryPosition":
+        destination = "Library"
+    stated = getattr(leaf, "count", MISSING)
+    count = 1 if stated is MISSING or stated is None else cost_count(stated)
+    if count is None:
+        return None
+    if zone == "Hand" and destination in ("Library", "Exile"):
+        return ("discard", count)
+    if zone == "Graveyard" and destination in ("Library", "Exile"):
+        return ("graveyard", count)
+    return None
 
 
 def _any_card(leaf: object) -> bool:
@@ -374,6 +437,15 @@ def cost_blockers(
         if tag == "Tap" and tag_of(target) in (None, "SelfRef"):
             continue
         if tag in ("Sacrifice", "Exile") and tag_of(named) == "SelfRef":
+            continue
+        if (
+            tag == "SetTapState"
+            and tag_of(getattr(leaf, "state", None)) == "Tap"
+            and tag_of(target) == "SelfRef"
+        ):
+            # a resolving "you may tap it" of the card itself, priced as a
+            # {T} in an activation cost is (CR 107.5: the tap symbol in a cost
+            # means "Tap this permanent")
             continue
         if tag == "Discard" and getattr(leaf, "self_ref", None) is True:
             continue

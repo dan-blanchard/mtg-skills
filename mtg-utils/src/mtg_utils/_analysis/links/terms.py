@@ -1826,6 +1826,192 @@ def _what(leaf: object) -> What | None:
     return COST_WHAT[tag]
 
 
+#: The moves phase types for a card or a permanent changing zones, which a
+#: resolving option gives up where it moves an object of the controller's own
+#: away (:func:`_action_what`).
+_MOVES: frozenset[str] = frozenset(
+    {"ChangeZone", "ChangeZoneAll", "PutAtLibraryPosition", "Bounce"}
+)
+
+#: The zones an object of the controller's own is given up from when a
+#: resolving option moves it to another zone that is not the battlefield
+#: (:func:`_action_what`): a permanent, a card in the hand or the graveyard,
+#: a spell. A card returned from the graveyard to the hand is no give-up.
+_GIVEN_UP_FROM: frozenset[str] = frozenset(
+    {"Battlefield", "Hand", "Graveyard", "Stack"}
+)
+
+
+def _filter_zone(target: object) -> str | None:
+    """The zone a target filter names its objects in (phase's ``InZone``
+    property, an ``Or``'s first arm that names one), else ``None``."""
+    if tag_of(target) in ("Or", "And"):
+        for arm in r.list_field(target, "filters"):
+            zone = _filter_zone(arm)
+            if zone is not None:
+                return zone
+        return None
+    for prop in r.list_field(target, "properties"):
+        if tag_of(prop) == "InZone" and isinstance(getattr(prop, "zone", None), str):
+            return prop.zone
+    return None
+
+
+def _watches_itself(ctx: _Ctx, target: object) -> bool:
+    """Whether ``target`` is the card itself: ``SelfRef``, or the object a
+    trigger watching only the card names (``TriggeringSource`` on a trigger
+    whose ``valid_card`` is the card: "When this creature dies, you may exile
+    it" — Cavalier of Thorns)."""
+    tag = tag_of(target)
+    if tag == "SelfRef":
+        return True
+    return (
+        tag == "TriggeringSource"
+        and ctx.kind in _TRIGGER_KINDS
+        and tag_of(getattr(ctx.root, "valid_card", None)) == "SelfRef"
+    )
+
+
+def _object_zone(ctx: _Ctx, node: object) -> str:
+    """Where the object a resolving move takes is as the move begins: the
+    move's own ``origin``, a bounce's battlefield, the zone its target filter
+    names; for the card itself or the object a trigger watches, the zone the
+    trigger's event put it in (a dies trigger's graveyard, a discarded card's
+    graveyard: CR 701.9a; a cast spell's stack: CR 601.2a), the graveyard of
+    a trigger that works only from there (``reads.works_only_from_graveyard``),
+    a spell's stack for the spell itself; else the battlefield."""
+    origin = getattr(node, "origin", None)
+    if isinstance(origin, str):
+        return origin
+    if tag_of(node) == "Bounce":
+        return "Battlefield"
+    target = getattr(node, "target", None)
+    zone = _filter_zone(target)
+    if zone is not None:
+        return zone
+    tag = tag_of(target)
+    root = ctx.root
+    if ctx.kind in _TRIGGER_KINDS and tag in ("SelfRef", "TriggeringSource"):
+        if (
+            tag == "SelfRef"
+            and ctx.unit is not None
+            and r.works_only_from_graveyard(ctx.unit)
+        ):
+            return "Graveyard"
+        if tag == "TriggeringSource" or _watches_itself(ctx, target):
+            mode = getattr(root, "mode", None)
+            if mode == "Discarded":
+                return "Graveyard"
+            if mode == "SpellCast":
+                # the spell a cast trigger watches, on the stack (CR 601.2a)
+                return "Stack"
+            destination = getattr(root, "destination", None)
+            if mode == "ChangesZone" and isinstance(destination, str):
+                return destination
+    if tag == "SelfRef" and ctx.kind == "Spell":
+        return "Stack"
+    return "Battlefield"
+
+
+def _of_yours(ctx: _Ctx, target: object) -> bool:
+    """Whether a resolving action's ``target`` is the controller's own: the
+    card itself, the controller, a filter naming their objects (its
+    controller, or the owner of every arm: "a nonland permanent you own" —
+    Phenomenon Investigators), or the object a trigger watches where that is
+    theirs (``reads.watched_object_side``: "Whenever you cast a spell, you
+    may put it on the bottom of its owner's library" — Neera, Wild Mage)."""
+    tag = tag_of(target)
+    if tag in ("SelfRef", "Controller") or _watches_itself(ctx, target):
+        return True
+    if tag == "TriggeringSource":
+        return ctx.unit is not None and r.watched_object_side(ctx.unit) == "you"
+    if tag not in ("Typed", "Or", "And"):
+        return False
+    if r.filter_controller(target, ctx.unit) == "You":
+        return True
+    owners = r.filter_owners(target)
+    return bool(owners) and all(o == "You" for o in owners)
+
+
+def _action_what(ctx: _Ctx, node: object) -> What | None:
+    """What a resolving action of the controller's gives up of their own
+    that no cost leaf kind names (:data:`COST_WHAT`), read by its structure
+    (CR 118.12: "[A player] may [do something]. If [that player] [does] (...)
+    The action [do something] is a cost, paid when the spell or ability
+    resolves"; the owner's ruling on costs: "wherever the card writes it"):
+    a move of an object of theirs away from the battlefield, their hand,
+    their graveyard or the stack to any zone but the battlefield (a card
+    returned from the graveyard to the hand is a gain) — the card itself
+    from the battlefield or as a spell (``the_card``), cards from the hand
+    (``discard``: G63's reason, a card given up from the hand), cards from
+    the graveyard, the card itself among them (``graveyard_cards``), a
+    permanent returned to the hand (``return``) or put elsewhere
+    (``exile_other``), a spell (``other``); blight (CR 701.68a: "To "blight
+    N" means to put N -1/-1 counters on a creature you control") and -1/-1
+    counters on their own permanent, damage to their own creature, control of
+    their permanent given away (``other``); damage dealt to them or life they
+    lose (``life``: CR 120.3a, damage dealt to a player causes that player to
+    lose that much life); the card itself tapped (``tap_self``), another
+    untapped permanent of theirs tapped (``other_permanents_tapped``).
+    ``None`` for anything else (a free action: nothing of theirs given up)."""
+    tag = tag_of(node) or ""
+    target = getattr(node, "target", None)
+    if tag in _MOVES:
+        if not _of_yours(ctx, target):
+            return None
+        zone = _object_zone(ctx, node)
+        destination = getattr(node, "destination", None)
+        if tag == "Bounce":
+            destination = "Hand"
+        elif tag == "PutAtLibraryPosition":
+            destination = "Library"
+        if (
+            zone not in _GIVEN_UP_FROM
+            or destination in ("Battlefield", zone)
+            or (zone == "Graveyard" and destination == "Hand")
+        ):
+            return None
+        if zone == "Graveyard":
+            return "graveyard_cards"
+        if zone == "Hand":
+            return "discard"
+        if _watches_itself(ctx, target):
+            return "the_card"
+        if zone == "Stack":
+            return "other"
+        return "return" if destination == "Hand" else "exile_other"
+    if tag == "BlightEffect":
+        return "other"
+    if tag == "PutCounter":
+        return (
+            "other"
+            if getattr(node, "counter_type", None) == "M1M1" and _of_yours(ctx, target)
+            else None
+        )
+    if tag in ("DealDamage", "LoseLife"):
+        if tag_of(target) == "Controller":
+            return "life"
+        return "other" if tag == "DealDamage" and _of_yours(ctx, target) else None
+    if tag == "SetTapState":
+        if tag_of(getattr(node, "state", None)) != "Tap":
+            return None
+        if tag_of(target) == "SelfRef":
+            return "tap_self"
+        return "other_permanents_tapped" if _of_yours(ctx, target) else None
+    if tag == "GiveControl":
+        return "other" if _of_yours(ctx, target) else None
+    if tag == "ExchangeControl":
+        return (
+            "other"
+            if any(
+                _of_yours(ctx, getattr(node, side, None))
+                for side in ("target_a", "target_b")
+            )
+            else None
+        )
+    return None
+
+
 #: What a ``Sacrifice`` cost leaf gives up (:func:`_what`'s readings of
 #: one): a keyword row naming one of them is that leaf where the card has it.
 _SACRIFICED: frozenset[What] = frozenset(
@@ -2107,13 +2293,20 @@ class _Builder:
 
     # ── payments ──
     def _payment(
-        self, key: TermsKey, leaf: object, when: When, surface: Surface
+        self,
+        key: TermsKey,
+        leaf: object,
+        when: When,
+        surface: Surface,
+        what: What | None = None,
     ) -> str:
-        """Writes the payment of one leaf; the reason it can't, else ""."""
+        """Writes the payment of one leaf (what it gives up: ``what`` where
+        the caller read it, else :func:`_what`); the reason it can't, else
+        ""."""
         if key in self.payments:
             return ""
         tag = tag_of(leaf) or type(leaf).__name__
-        what = _what(leaf)
+        what = what or _what(leaf)
         if what is None:
             return UNPLACED_COSTS.get(tag, f"a cost leaf no table names ({tag})")
         count = _count(leaf)
@@ -2929,7 +3122,7 @@ class _Builder:
             for d in decides
             if d.written in ("instruction", "offered", "named_player")
         )
-        own = None if theirs else self._resolving_payment(key, node, wrapper, root)
+        own = None if theirs else self._resolving_payment(key, node, wrapper, ctx)
         if own is not None:
             gives_up.append(own)
         # conditions
@@ -3050,14 +3243,19 @@ class _Builder:
         return None
 
     def _resolving_payment(
-        self, key: TermsKey, node: object, wrapper: object, root: object
+        self, key: TermsKey, node: object, wrapper: object, ctx: _Ctx
     ) -> TermsKey | None:
         """What an instruction gives up as it resolves (CR 118.12: "The action
         [do something] is a cost, paid when the spell or ability resolves"): a
-        ``PayCost``'s cost, or an action a later "if you do" asks about; only
-        where the controller is the one who pays it (another player's payment
-        gives up nothing of theirs: "defending player sacrifices a creature of
-        their choice. If they do" — Gisa's Favorite Shovel)."""
+        ``PayCost``'s cost, or an action a later "if you do" asks about (a
+        cost leaf kind's, :func:`_what`, or one no cost leaf kind names,
+        :func:`_action_what`; of a "you may X or Y", phase's ``ChooseOneOf``,
+        each branch's, held as one of them: "You may discard a card or
+        sacrifice a land. If you do" — Highway Robbery); only where the
+        controller is the one who pays it (another player's payment gives up
+        nothing of theirs: "defending player sacrifices a creature of their
+        choice. If they do" — Gisa's Favorite Shovel)."""
+        root = ctx.root
         surface: Surface = (
             "optional" if getattr(wrapper, "optional", None) is True else "mandatory"
         )
@@ -3073,9 +3271,34 @@ class _Builder:
             ):
                 first = first or pkey
             return first
-        if _what(node) is not None and self._asked_about(wrapper):
-            return key if not self._payment(key, node, "resolution", surface) else None
-        return None
+        if not self._asked_about(wrapper):
+            return None
+        if tag_of(node) == "ChooseOneOf":
+            return self._one_of_payment(key, node, ctx)
+        what = _what(node) or _action_what(ctx, node)
+        if what is None:
+            return None
+        reason = self._payment(key, node, "resolution", surface, what)
+        return key if not reason else None
+
+    def _one_of_payment(
+        self, key: TermsKey, node: object, ctx: _Ctx
+    ) -> TermsKey | None:
+        """The payments of a resolving "X or Y" of the controller's (phase's
+        ``ChooseOneOf``), one per branch that gives something up, each held
+        ``one_of`` (the surface a ``OneOf`` cost leaf's are held at), keyed
+        under the instruction; the first, else ``None``. A branch that gives
+        up nothing makes the choice no payment (none written)."""
+        branches = [getattr(b, "effect", None) for b in r.list_field(node, "branches")]
+        whats = [_what(e) or _action_what(ctx, e) for e in branches]
+        if not branches or any(w is None for w in whats):
+            return None
+        first: TermsKey | None = None
+        for i, (effect, what) in enumerate(zip(branches, whats, strict=True)):
+            pkey = self._key(effect, self._sub(key, "branches", i, "effect"))
+            if not self._payment(pkey, effect, "resolution", "one_of", what):
+                first = first or pkey
+        return first
 
     @staticmethod
     def _paid_by_you(root: object, node: object) -> bool:
@@ -3322,6 +3545,12 @@ class _Builder:
         decider: Who | None = "you"
         if option is None:
             option, waits, decider = self._referent(start, wrapper)
+        elif (tag_of(option) or "") in UNPLACED_COSTS:
+            # an option phase could not parse ("you may sacrifice another
+            # creature or a token. When you do" — Old Man Willow) is no
+            # instruction the record can read: what it gives up, if anything,
+            # is unknown, as a mandatory one's is (:meth:`_mandatory_referent`)
+            waits, decider = "unknown", None
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
         if waits == "mandatory" and option is not None:
@@ -3334,7 +3563,7 @@ class _Builder:
             and waits in ("free_option", "mandatory")
         ):
             owner = r.find_owner_wrapper(root, option)
-            pkey = self._resolving_payment(okey, option, owner, root)
+            pkey = self._resolving_payment(okey, option, owner, ctx)
             payment = self.payments.get(pkey) if pkey is not None else None
         if payment is not None and waits == "free_option":
             # "you may pay …" (a ``PayCost``), or an action that gives
@@ -3423,16 +3652,99 @@ class _Builder:
                 continue
             if whos != {"you"}:
                 who: Who = next(iter(whos)) if len(whos) == 1 else "either_player"
-                if after.decider == who:
+                waits = (
+                    self._theirs_given_up(after.on)
+                    if who in MAY_BE_YOU and after.relation in ("did", "when_did")
+                    else "free_option"
+                )
+                if after.decider == who and after.waits_on == waits:
                     continue
                 settled = dataclasses.replace(
-                    after, waits_on="free_option", what=(), supply=(), decider=who
+                    after, waits_on=waits, what=(), supply=(), decider=who
                 )
             else:
-                if after.decider == "you":
+                carried = self._carried_given_up(key, after)
+                if after.decider == "you" and carried is None:
                     continue
-                settled = self._yours(after)
+                settled = self._yours(after) if after.decider != "you" else after
+                if carried is not None:
+                    waits, what, supply = carried
+                    settled = dataclasses.replace(
+                        settled, waits_on=waits, what=what, supply=supply
+                    )
             self.records[key] = dataclasses.replace(rec, after=settled)
+
+    def _theirs_given_up(self, on: TermsKey) -> WaitsOn:
+        """What the option an "if [that player] does" / "when [that player]
+        does" waits on gives up, where its decider may be the controller
+        (:data:`MAY_BE_YOU`: on the controller's own share it reads as theirs,
+        :func:`resolved`), as its own instruction reads (:meth:`_settle_afters`):
+        a "pay" (``PayCost``: "they may pay {1}. If the player does" — Horn of
+        Plenty) a payment, an action that gives up something of that player's
+        (:func:`_what`, :func:`_action_what`: "that attacking player may
+        discard a card. If the player does" — Curse of Chaos) an action, else a
+        free option. No payment is written for it (the record names no payer
+        it can hold as the controller), so on the controller's own share it
+        reads as the controller's own condition, as before (the backlog's
+        pricing of such a payment by its supply); another player's option
+        alone stays a free option of theirs (nothing of yours given up)."""
+        found = self.instructions.get(on)
+        if found is None:
+            return "free_option"
+        ctx, node = found
+        if tag_of(node) == "PayCost":
+            return "payment"
+        if _what(node) is not None or _action_what(ctx, node) is not None:
+            return "action"
+        return "free_option"
+
+    def _carried_given_up(
+        self, key: TermsKey, after: After
+    ) -> tuple[WaitsOn, tuple[str, ...], tuple[str, ...]] | None:
+        """What an instruction the controller's free option is carried to
+        before the "if you do" gives up as the ability resolves (the
+        instructions :attr:`TreeTerms.given_with` adds for a carried "you
+        may"), where the wait reads a free option of the controller's: its
+        payment ("you may remove a +1/+1 counter from each of two creatures
+        you control. If you do" — Dyadrine, Synthesis Amalgam: phase's choice
+        of the two creatures, then the removal it carries the option to), or
+        a "pay" or an action of its player's that gives something up for which
+        the record writes no payment (another payer: "that player may choose
+        any number of tapped nongreen creatures they control and pay {2} for
+        each creature chosen this way. If the player does" — Dream Tides), as
+        the wait's ``waits_on``, ``what`` and ``supply``; else ``None``."""
+        if (
+            after.on is None
+            or after.waits_on != "free_option"
+            or after.decider not in ("you", None)
+            or after.relation not in ("did", "when_did")
+        ):
+            return None
+        on = after.on
+        for ckey, crec in self.records.items():
+            if (
+                ckey[:3] != on[:3]
+                or crec.role != "instruction"
+                or not len(on.path) < len(ckey.path) < len(key.path)
+                or not any(d.written == "carried" for d in crec.decides)
+            ):
+                continue
+            for pkey, p in self.payments.items():
+                if (
+                    p.when == "resolution"
+                    and pkey[:3] == ckey[:3]
+                    and pkey.path[: len(ckey.path)] == ckey.path
+                ):
+                    return "action", (p.what,), (p.supply,)
+            found = self.instructions.get(ckey)
+            if found is None:
+                continue
+            ctx, node = found
+            if tag_of(node) == "PayCost":
+                return "payment", (), ()
+            if _what(node) is not None or _action_what(ctx, node) is not None:
+                return "action", (), ()
+        return None
 
     def _align(self) -> None:
         """Each instruction record's deciders who may be the controller
@@ -4082,14 +4394,17 @@ def _priced_wait(a: After) -> bool:
 #: quartile), a land (by the lands past those kept), cards exiled from your
 #: graveyard (by the cards put there), untapped creatures of yours tapped
 #: (by the share of turns you have them; the whitelist measures a tap of
-#: plain creatures alone) and the card's own counters (by the counters it
-#: enters with). A plain creature is :func:`_priced_wait`'s.
+#: plain creatures alone), the card itself tapped (as a {T} in an activation
+#: cost is: "you may tap it. When you do" — The Fire Nation Drill) and the
+#: card's own counters (by the counters it enters with). A plain creature is
+#: :func:`_priced_wait`'s.
 #: Mana is not among them: a trigger's or a spell's payment has no reading in
 #: the use-rate table (measured on activated abilities), the amendment's
 #: item 4.
 PRICED_ON_RESOLUTION: frozenset[What] = frozenset(
     {
         "the_card",
+        "tap_self",
         "discard",
         "life",
         "land",

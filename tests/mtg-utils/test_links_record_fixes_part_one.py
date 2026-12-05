@@ -47,14 +47,15 @@ def test_fix_1_the_delayed_draw_waits_on_the_casting_players_payment():
     """ "Whenever a player casts a spell, they may pay {1}. If the player does, they
     draw a card at the beginning of the next end step." (Horn of Plenty). The draw,
     in the delayed trigger's body, waits on the payment: each player's own option
-    (the casting player's), aligned with the draw, which is that player's."""
+    (the casting player's), aligned with the draw, which is that player's; a "pay"
+    (``waits_on`` payment, G62's slice: no free option on your share)."""
     (tree,) = trees_for(test_card("Horn of Plenty"))
     body = ("execute", "sub_ability", "effect", "effect", "effect")
     rec = tm.terms(tree)[tm.TermsKey(tree.name, "trigger", 0, body)]
     assert rec.after == tm.After(
         on=tm.TermsKey(tree.name, "trigger", 0, ("execute", "effect")),
         relation="did",
-        waits_on="free_option",
+        waits_on="payment",
         what=(),
         supply=(),
         decider="each_player",

@@ -2494,7 +2494,11 @@ DEATH: tuple[Departure, ...] = (
         "an instruction in a delayed trigger's body reads no 'if you do' of the"
         " clause that creates it, where that wait is on the controller's own"
         " free option, a mandatory instruction or one the record cannot read",
-        8,
+        # 6 since G62's slice, item 1: Gyrus, Waker of Corpses's and Séance's
+        # "you may exile target creature card from your graveyard. If you do"
+        # gives up a named kind of card, a payment the record now holds, so
+        # their tokens' delayed exile reads the record's wait
+        6,
         _held_delayed_wait,
         reads=_no_delayed_wait,
         blocked_by=_DELAYED_WAIT_GAP,

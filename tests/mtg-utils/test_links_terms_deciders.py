@@ -879,7 +879,9 @@ def test_resolved_keeps_a_waits_payment_fields():
     action [do something] is a cost, paid when the spell or ability
     resolves"), so on the controller's share it is a cost the owner's ruling
     on costs prices by its supply, spare cards: the backlog (B1-3 fix round
-    1, the review's F2). Today it reads the condition value, as main did."""
+    1, the review's F2). Today it reads the condition value, as main did; the
+    record says the option gives something up (``waits_on`` action, G62's
+    slice), so G62's view of a free option does not reach it."""
     draw = _site("Curse of Chaos", "Draw")
     written = draw.record.after
     assert written is not None
@@ -888,7 +890,7 @@ def test_resolved_keeps_a_waits_payment_fields():
     assert (written.decider, mine.decider) == ("each_player", "you")
     fields = ("on", "relation", "waits_on", "what", "supply", "aligned")
     assert [getattr(mine, f) for f in fields] == [getattr(written, f) for f in fields]
-    assert (mine.waits_on, mine.what, mine.supply) == ("free_option", (), ())
+    assert (mine.waits_on, mine.what, mine.supply) == ("action", (), ())
     assert not tm._priced_after(tm._at(draw, "you"))
     assert tm.after_is_condition(draw, share="you")
     assert tm.own_condition(draw, share="you")
