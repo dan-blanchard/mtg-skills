@@ -29,7 +29,7 @@ import functools
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
@@ -2263,12 +2263,11 @@ def _chance(link: DeathLink, board: Board) -> float:
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
     chance = board.conditional if declined or later or link.conditional else 1.0
-    for one in link.branch:
-        if one.kind == "random":
-            # one of its modes at random: this one its share of the time (the
-            # shared weighing's chance of the arm, one of N; either/or
-            # outcomes' S3)
-            chance *= arm_chance(one, value=board.conditional)
+    for one in _random_only(link):
+        # one of its modes at random: this one its share of the time (the
+        # shared weighing's chance of the arm, one of N; either/or outcomes'
+        # S3)
+        chance *= arm_chance(one, value=board.conditional)
     return chance
 
 
@@ -4579,17 +4578,17 @@ def _random_modes_added(
     ``random`` outcome alone (either/or outcomes' S3): every other kind keeps
     the best link of the ability until its own slice weighs it. An ability
     with no mode chosen at random is left as it is."""
-    if not any(one.kind == "random" for _got, link in scored for one in link.branch):
+    if not any(_random_only(link) for _got, link in scored):
         return scored
     by_key: dict[tuple[str, str], list[tuple[float, DeathLink]]] = {}
     for got, link in scored:
         by_key.setdefault(sum_key(link), []).append((got, link))
     out: list[tuple[float, DeathLink]] = []
     for items in by_key.values():
-        if not any(one.kind == "random" for _got, link in items for one in link.branch):
+        if not any(_random_only(link) for _got, link in items):
             out.extend(items)
             continue
-        views = [(got, replace(link, branch=_random_only(link))) for got, link in items]
+        views = [(got, _Outcomes(_random_only(link))) for got, link in items]
         added = combine(
             views,
             value=board.conditional,
@@ -4600,13 +4599,19 @@ def _random_modes_added(
     return out
 
 
+class _Outcomes(NamedTuple):
+    """What ``outcomes.combine`` reads of a link: its outcomes."""
+
+    branch: tuple[Branch, ...]
+
+
 def _random_only(link: DeathLink) -> tuple[Branch, ...]:
     """The modes chosen at random ``link`` sits in, its other outcomes left to
     their own slices."""
     return tuple(one for one in link.branch if one.kind == "random")
 
 
-def _reads_its_share(_link: DeathLink) -> bool:
+def _reads_its_share(_link: _Outcomes) -> bool:
     """A removal link's worth already carries its random mode's share
     (:func:`_chance`, read by every reading of a use: the rows' too)."""
     return True

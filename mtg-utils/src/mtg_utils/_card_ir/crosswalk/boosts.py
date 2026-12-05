@@ -30,6 +30,7 @@ from typing import Literal, NamedTuple
 
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
 from mtg_utils._card_ir.crosswalk.reads import (
+    FLIP_OUTCOME_FIELDS,
     OBJECT_FILTER_TAGS,
     _find_owner_wrapper,
     acts_on_a_group,
@@ -140,7 +141,7 @@ def _written_effects(node: object) -> Iterator[TypedMirrorNode]:
             for branch in _listed(effect, "branches"):
                 yield from _written_effects(branch)
             if tag_of(effect) == "FlipCoins":
-                for outcome in ("win_effect", "lose_effect"):
+                for outcome in FLIP_OUTCOME_FIELDS:
                     yield from _written_effects(getattr(effect, outcome, None))
         yield from _written_effects(getattr(body, "else_ability", None))
         for mode in _listed(body, "mode_abilities"):

@@ -3796,7 +3796,8 @@ def ref_count_filter(node: object, field: str) -> object | None:
 # next draw (the Words cycle, typed since phase v0.131.0 — "The next time you
 # would draw a card this turn, each opponent discards a card instead", Words of
 # Waste, CR 614.1a): the ability's payoff, under its own ``player_scope``.
-_FLIP_OUTCOME_FIELDS = ("win_effect", "lose_effect")
+#: A coin flip's outcomes, in the order a text names them (CR 705.2).
+FLIP_OUTCOME_FIELDS = ("win_effect", "lose_effect")
 _EFFECT_CHILD_FIELDS = (
     "effect",
     "sub_ability",
@@ -3805,7 +3806,7 @@ _EFFECT_CHILD_FIELDS = (
     "unchosen_pile_effect",
     "else_ability",
     "replacement_effect",
-    *_FLIP_OUTCOME_FIELDS,
+    *FLIP_OUTCOME_FIELDS,
 )
 # The LIST-valued branch fields, each entry one alternative outcome of the
 # node that carries it: a modal ability's ``mode_abilities`` (Demonic Pact), a
@@ -3840,7 +3841,7 @@ def effect_child_items(
         child = getattr(node, fname, MISSING)
         if fname == "else_ability" and is_self_sacrifice(child):
             continue
-        if fname in _FLIP_OUTCOME_FIELDS and is_own_drawback(
+        if fname in FLIP_OUTCOME_FIELDS and is_own_drawback(
             child, node, cast_by_you=cast_by_you
         ):
             continue
@@ -4060,15 +4061,15 @@ def exclusive_arms(
             out.append(ExclusiveArm(node, "labels", str(index), arms, None))
         elif tag_of(getattr(node, "tally_mode", None)) == "TopVotes":
             out.append(ExclusiveArm(node, "vote", str(index), arms, None))
-    elif is_flip_coin(node) and field in _FLIP_OUTCOME_FIELDS:
+    elif is_flip_coin(node) and field in FLIP_OUTCOME_FIELDS:
         flips = flip_count(root, node)
-        share = 1 / len(_FLIP_OUTCOME_FIELDS) if flips else None
+        share = 1 / len(FLIP_OUTCOME_FIELDS) if flips else None
         out.append(
             ExclusiveArm(
                 node,
                 "flip",
                 field,
-                len(_FLIP_OUTCOME_FIELDS),
+                len(FLIP_OUTCOME_FIELDS),
                 share,
                 times=flips or 1,
             )
@@ -4109,7 +4110,11 @@ def exclusive_arms(
         out.append(arm(node, "otherwise", "taken" if field == "effect" else "rest"))
     if field == "effect" and isinstance(sub, TypedMirrorNode):
         sub_kind = _instead_kind(sub)
-        if sub_kind and not _asks_this_way(sub) and not _replaces_its_else(node, sub):
+        if (
+            sub_kind
+            and not _asks_this_way(sub)
+            and not (sub_kind == "instead" and _replaces_its_else(node, sub))
+        ):
             out.append(arm(sub, sub_kind, "rest"))
     return tuple(out)
 
@@ -4125,8 +4130,6 @@ def _replaces_its_else(body: object, sub: object) -> bool:
     greater, instead search …" — Entish Restoration). ``body``'s instruction
     resolves in either arm, as under :func:`_asks_this_way`: an "instead"
     replaces only the event it names (CR 614.1a, 614.6)."""
-    if _instead_kind(sub) != "instead":
-        return False
     other = getattr(sub, "else_ability", None)
     own = tag_of(getattr(sub, "effect", None))
     return (
@@ -4298,7 +4301,7 @@ def is_own_drawback(
         return cast_by_you
     own_tokens = {
         getattr(n, "name", None)
-        for field in _FLIP_OUTCOME_FIELDS
+        for field in FLIP_OUTCOME_FIELDS
         if getattr(flip, field, None) is not ability_like
         for n in _iter_typed_nodes(getattr(flip, field, None))
         if tag_of(n) == "Token"
@@ -4332,7 +4335,7 @@ def _shrinks_the_pumped_target(ability_like: object, flip: object) -> bool:
         return False
     if tag_of(getattr(eff, "target", None)) not in _FLIP_ANAPHOR_TAGS:
         return False
-    for field in _FLIP_OUTCOME_FIELDS:
+    for field in FLIP_OUTCOME_FIELDS:
         other = getattr(flip, field, None)
         if other is ability_like:
             continue
@@ -4356,7 +4359,7 @@ def drawback_outcome_node_ids(node: object) -> frozenset[int]:
     for n in _iter_typed_nodes(node):
         if tag_of(n) != "FlipCoins":
             continue
-        for field in _FLIP_OUTCOME_FIELDS:
+        for field in FLIP_OUTCOME_FIELDS:
             outcome = getattr(n, field, None)
             if outcome is not None and is_own_drawback(outcome, n):
                 out.update(id(m) for m in _iter_typed_nodes(outcome))
@@ -4373,7 +4376,7 @@ def _prevents_the_doubled_source(ability_like: object, flip: object) -> bool:
         return False
     if tag_of(getattr(eff, "damage_source_filter", None)) != "ChosenDamageSource":
         return False
-    for field in _FLIP_OUTCOME_FIELDS:
+    for field in FLIP_OUTCOME_FIELDS:
         other = getattr(flip, field, None)
         if other is ability_like:
             continue
@@ -5280,7 +5283,7 @@ def iter_flip_outcomes(node: object) -> Iterator[TypedMirrorNode]:
     for n in _iter_typed_nodes(node):
         if not is_flip_coin(n):
             continue
-        for field in _FLIP_OUTCOME_FIELDS:
+        for field in FLIP_OUTCOME_FIELDS:
             outcome = getattr(n, field, None)
             if isinstance(outcome, TypedMirrorNode):
                 yield outcome

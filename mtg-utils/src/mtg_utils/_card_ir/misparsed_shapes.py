@@ -536,7 +536,7 @@ from mtg_utils._card_ir.clause_grammar import (
     untargeted_object_effects,
     verb_list_pump,
 )
-from mtg_utils._card_ir.crosswalk.reads import INSTEAD_CONDITIONS
+from mtg_utils._card_ir.crosswalk.reads import FLIP_OUTCOME_FIELDS, INSTEAD_CONDITIONS
 from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, add_keyword, static_def
 from mtg_utils._card_ir.perpetual_rules import (
     PERPETUAL_RESIDUES,
@@ -581,10 +581,19 @@ def _is_self_damage_sweep(effect: object) -> bool:
     no earlier effect for its ``ParentTarget`` to name."""
     return (
         isinstance(effect, dict)
+        and _deals_damage_to_itself(effect)
+        and effect.get("amount") == _OWN_POWER
+    )
+
+
+def _deals_damage_to_itself(effect: object) -> bool:
+    """Phase's targeted form of "deals damage to itself": a ``DealDamage`` on
+    ``ParentTarget`` with ``damage_source: Target``."""
+    return (
+        isinstance(effect, dict)
         and effect.get("type") == "DealDamage"
         and effect.get("damage_source") == "Target"
         and (effect.get("target") or {}).get("type") == "ParentTarget"
-        and effect.get("amount") == _OWN_POWER
     )
 
 
@@ -2331,57 +2340,49 @@ def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
     return out
 
 
-def _flip_self_damages(rec: dict) -> list[dict]:
-    """Each ``DealDamage`` on ``ParentTarget`` with ``damage_source: Target``
-    in a coin flip's outcome, the flip's ability chain targeting nothing
-    before it (no ``TargetOnly``): the card dealing damage to itself."""
-    out: list[dict] = []
-    for head in _head_bodies(rec):
-        targeted = False
-        for body in _chain(head):
-            effect = body.get("effect") or {}
-            if effect.get("type") == "TargetOnly":
-                targeted = True
-            if effect.get("type") != "FlipCoins" or targeted:
-                continue
-            for arm in ("win_effect", "lose_effect"):
-                for inner in _ability_bodies(effect.get(arm)):
-                    damage = inner["effect"]
-                    if (
-                        damage.get("type") == "DealDamage"
-                        and (damage.get("target") or {}).get("type") == "ParentTarget"
-                        and damage.get("damage_source") == "Target"
-                    ):
-                        out.append(damage)
-    return out
-
-
-def _flip_target_pairs(rec: dict) -> list[dict]:
-    """Each ``FlipCoins`` whose win and lose outcomes are the same instruction
-    on ``ParentTarget``, after exactly two ``TargetOnly`` of its chain: one
-    outcome a declared target."""
-    out: list[dict] = []
+def _flips_after_targets(rec: dict) -> Iterator[tuple[dict, int]]:
+    """Each ``FlipCoins`` of an ability's chain, with how many ``TargetOnly``
+    come before it in that chain."""
     for head in _head_bodies(rec):
         declared = 0
         for body in _chain(head):
             effect = body.get("effect") or {}
             if effect.get("type") == "TargetOnly":
                 declared += 1
-                continue
-            if effect.get("type") != "FlipCoins" or declared != 2:
-                continue
-            win, lose = ((effect.get(arm) or {}).get("effect") for arm in _FLIP_ARMS)
-            if (
-                isinstance(win, dict)
-                and win == lose
-                and (win.get("target") or {}).get("type") == "ParentTarget"
-            ):
-                out.append(effect)
+            elif effect.get("type") == "FlipCoins":
+                yield effect, declared
+
+
+def _flip_self_damages(rec: dict) -> list[dict]:
+    """Each ``DealDamage`` in a coin flip's outcome in phase's targeted form of
+    "deals damage to itself" (:func:`_deals_damage_to_itself`), the flip's
+    ability chain targeting nothing before it: the card dealing damage to
+    itself."""
+    return [
+        inner["effect"]
+        for flip, declared in _flips_after_targets(rec)
+        if declared == 0
+        for arm in FLIP_OUTCOME_FIELDS
+        for inner in _ability_bodies(flip.get(arm))
+        if _deals_damage_to_itself(inner["effect"])
+    ]
+
+
+def _flip_target_pairs(rec: dict) -> list[dict]:
+    """Each ``FlipCoins`` whose win and lose outcomes (in the order a text
+    names them, CR 705.2) are the same instruction on ``ParentTarget``, after
+    exactly two ``TargetOnly`` of its chain: one outcome a declared target."""
+    out: list[dict] = []
+    for flip, declared in _flips_after_targets(rec):
+        win, lose = ((flip.get(arm) or {}).get("effect") for arm in FLIP_OUTCOME_FIELDS)
+        if (
+            declared == 2
+            and isinstance(win, dict)
+            and win == lose
+            and (win.get("target") or {}).get("type") == "ParentTarget"
+        ):
+            out.append(flip)
     return out
-
-
-#: A coin flip's outcomes, in the order a text names them (CR 705.2).
-_FLIP_ARMS = ("win_effect", "lose_effect")
 
 
 def _keyword_ifs(rec: dict) -> list[dict]:
@@ -2398,11 +2399,12 @@ def _keyword_ifs(rec: dict) -> list[dict]:
         if (sub.get("condition") or {}).get("type") != "TargetHasKeywordInstead":
             continue
         added = sub.get("effect") or {}
-        if _effect_type(body) == "TargetOnly":
+        hung_on = _effect_type(body)
+        if hung_on == "TargetOnly":
             # phase's one-instruction "instead" (Cut Propulsion: the gated
             # damage is the only instruction, beside the target it names)
             continue
-        if added.get("type") != _effect_type(body) or (
+        if added.get("type") != hung_on or (
             (added.get("target") or {}).get("type") != "ParentTarget"
         ):
             out.append(sub)
@@ -2547,7 +2549,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     for flip in flip_targets:
         target = memo[id(flip)]
         assert isinstance(target, dict)
-        for index, arm in enumerate(_FLIP_ARMS):
+        for index, arm in enumerate(FLIP_OUTCOME_FIELDS):
             target[arm]["effect"]["target"] = {
                 "type": "ParentTargetSlot",
                 "index": index,

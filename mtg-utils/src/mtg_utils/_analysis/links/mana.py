@@ -2974,9 +2974,8 @@ def _decided_facts(
     revealed = found is not None and any(
         cond.asks == "random_or_revealed" for cond in found.record.conditions
     )
-    return {
-        fact: at_put[fact] for fact in _DECIDED if not (revealed and fact != "branch")
-    }
+    keep = ("branch",) if revealed else _DECIDED
+    return {fact: at_put[fact] for fact in keep}
 
 
 def _required(

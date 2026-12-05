@@ -52,7 +52,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
-from mtg_utils._analysis.links.outcomes import Branch, decides
+from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
 from mtg_utils._card_ir.crosswalk.reads import (
     SEARCH_COUNT_CAP,
     ability_cost,
@@ -991,17 +991,10 @@ def _steps(
     return out
 
 
-def _compatible(one: tuple[Branch, ...], other: tuple[Branch, ...]) -> bool:
-    """Whether two instructions' outcomes can resolve together: no group in
-    which they sit in different arms."""
-    arms = {b.group: b.arm for b in one}
-    return all(arms.get(b.group, b.arm) == b.arm for b in other)
-
-
 def _together(step: _Step, other: _Step) -> bool:
     """Whether two instructions resolve together: the same body, and no
-    exclusive outcome apart (:func:`_compatible`)."""
-    return step.body == other.body and _compatible(step.branch, other.branch)
+    exclusive outcome apart (``outcomes.other_arm``)."""
+    return step.body == other.body and not other_arm(step.branch, other.branch)
 
 
 @dataclass(frozen=True)
