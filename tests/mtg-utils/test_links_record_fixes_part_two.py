@@ -304,3 +304,18 @@ def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, before):
     got = cards_gained(test_card("Sidar Jabari of Zhalfir"), BOARDS[board])
     hand = before / 0.70
     assert hand - WITHIN < got < hand + WITHIN
+
+
+def test_fix_6_an_it_no_target_names_stays_yours():
+    """ "Whenever a Goblin or Orc you control deals combat damage to a player, you
+    may sacrifice it." (Gorbag of Minas Morgul). The "it" is the creature the
+    trigger watches, no object the ability targets: the "may" stays the
+    controller's own, as before fix 6 (its first build read it as another
+    player's decision)."""
+    links = [
+        k
+        for k in card_leave_links(test_card("Gorbag of Minas Morgul"))
+        if k.verb == "Sacrifice"
+    ]
+    assert links
+    assert all(k.certain for k in links)

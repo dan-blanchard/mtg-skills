@@ -377,11 +377,9 @@ def _dec(
     return Decider(who=who, how=how, arm=arm, carried=carried, written=written)
 
 
-def _unplaced_held(
-    cond: object, placed: Placed, unplaced: list[str]
-) -> list[Condition]:
-    """An ability's own condition the record cannot place (``unplaced``: a
-    leaf of :data:`UNPLACED_CONDITIONS`), held as a condition it does not read
+def _unplaced_held(cond: object, placed: Placed, *, unplaced: bool) -> list[Condition]:
+    """An ability's own condition the record cannot place (``unplaced``: it
+    has a leaf of :data:`UNPLACED_CONDITIONS`), held as a condition it does not read
     (asks ``unread``) on the ability and so on each of its instructions, as a
     condition it places is carried: "If damage would be dealt to Outfitted
     Jouster while it's equipped, prevent that damage. When damage is prevented
@@ -397,11 +395,9 @@ def _unplaced_held(
 def _label_deciders(choices: list[Choice]) -> list[Decider]:
     """The decision of another player who chose a label gating the instruction
     (:meth:`_Builder._label_choice`): whether it happens is theirs."""
-    return [
-        _dec("another", "chooses", "taken", "label")
-        for c in dict.fromkeys(choices)
-        if c.kind == "label"
-    ]
+    if any(c.kind == "label" for c in choices):
+        return [_dec("another", "chooses", "taken", "label")]
+    return []
 
 
 # ── the closed tables (the roster gates' rows) ─────────────────────────────────
@@ -1942,16 +1938,6 @@ def _offer_slot(effect: object, wrapper: object = None) -> object:
     return None
 
 
-def _its_controllers(effect: object) -> bool:
-    """Whether an instruction's own actor is the controller of the object the
-    ability names ("Its controller may exile it": phase's ``actor`` of
-    ``ParentTargetController``, under a ``Player`` variant)."""
-    actor = getattr(effect, "actor", None)
-    while isinstance(actor, MirrorVariant):
-        actor = actor.inner
-    return tag_of(actor) == "ParentTargetController"
-
-
 def _declared(named: object, effect: object, root: object) -> object:
     """The player slot a named player's "may" (``optional_player``) is read
     at. phase's ``DeclaredPlayer{group}`` is the player a clause of the
@@ -2569,7 +2555,7 @@ class _Builder:
         if placed is not None and r.present(cond) and not _is_not_terms(cond):
             got, more = self._condition(root, root, cond, placed)
             conditions.extend(got)
-            conditions.extend(_unplaced_held(cond, placed, more))
+            conditions.extend(_unplaced_held(cond, placed, unplaced=bool(more)))
             unplaced.extend(more)
             if _is_mode_as_entered(cond):
                 choices.append(self._label_choice(ctx))
@@ -2585,7 +2571,9 @@ class _Builder:
             for part in restriction_parts(inner):
                 got, more = self._condition(root, root, part, "restriction")
                 conditions.extend(got)
-                conditions.extend(_unplaced_held(part, "restriction", more))
+                conditions.extend(
+                    _unplaced_held(part, "restriction", unplaced=bool(more))
+                )
                 unplaced.extend(more)
         decides.extend(_label_deciders(choices))
         out = self.records[ctx.key] = Terms(
@@ -2678,8 +2666,10 @@ class _Builder:
         player may" and a named player's "may" are read where the wrapper
         writes them (:meth:`_option_decider`)."""
         slot = _offer_slot(node, wrapper)
-        if slot is None and _its_controllers(node):
-            return self._object_controller(ctx)
+        if slot is None and r.its_controllers(node):
+            named = self._object_controller(ctx)
+            if named is not None:
+                return named
         if (
             slot is None
             and tag_of(node) == "Sacrifice"
@@ -2752,8 +2742,13 @@ class _Builder:
         target = getattr(effect, "target", None)
         if tag_of(target) in r.PLAYER_BACK_REFERENCES:
             # "Its controller may sacrifice it" (Star Athlete): the object the
-            # ability names, sacrificed by its controller (CR 701.21a)
-            return self._object_controller(ctx)
+            # ability targets, sacrificed by its controller (CR 701.21a); an
+            # "it" no target of the ability names keeps the reading below
+            # ("you may sacrifice it" of the creature a trigger watches —
+            # Gorbag of Minas Morgul)
+            named = self._object_controller(ctx)
+            if named is not None:
+                return named
         controller = r.filter_controller(target)
         if controller in (None, "You"):
             return who
@@ -2762,7 +2757,7 @@ class _Builder:
         )
 
     @staticmethod
-    def _object_controller(ctx: _Ctx) -> Who:
+    def _object_controller(ctx: _Ctx) -> Who | None:
         """The controller of the object the ability names (its first object
         target, ``reads.root_target_filter``, which ``ParentTarget`` and
         ``ParentTargetController`` resolve through): you where the filter names
@@ -2771,12 +2766,12 @@ class _Builder:
         controls. For each permanent chosen this way, its controller may exile
         it." — Disorienting Choice), else the controller of that object, who
         may be you ("Choose another target creature. Its controller may exile
-        it with an aegis counter on it." — Livio, Oathsworn Sentinel)."""
-        side = (
-            r.filter_controller_side(r.root_target_filter(ctx.unit))
-            if ctx.unit is not None
-            else None
-        )
+        it with an aegis counter on it." — Livio, Oathsworn Sentinel). ``None``
+        where the ability targets no object."""
+        found = r.root_target_filter(ctx.unit) if ctx.unit is not None else None
+        if found is None:
+            return None
+        side = r.filter_controller_side(found)
         if side == "you":
             return "you"
         return "another" if side == "opponents" else "target_controller"
@@ -2851,7 +2846,11 @@ class _Builder:
             # choice of how many of the cards to take, none among them
             who = self._offered(ctx, node, wrapper)
             decides.append(_dec(who, "may", "taken", "up_to"))
-        cnode = next((c for c in unit.effects if c.node is node), None)
+        cnode = (
+            next((c for c in unit.effects if c.node is node), None)
+            if tag_of(node) == "Unimplemented"
+            else None
+        )
         if cnode is not None and r.picked_by_an_opponent(unit, cnode):
             # the opponent who picked the permanents it reaches, any number
             # of them, none among them

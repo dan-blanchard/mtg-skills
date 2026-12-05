@@ -11696,6 +11696,16 @@ def filter_controller_side(filt: object) -> ControllerSide | None:
     return controller_side(filter_controller(filt))
 
 
+def its_controllers(effect: object) -> bool:
+    """Whether an instruction's own actor is the controller of the object the
+    ability names ("Its controller may exile it": phase's ``actor`` of
+    ``ParentTargetController``, under a ``Player`` variant)."""
+    actor = getattr(effect, "actor", None)
+    while isinstance(actor, MirrorVariant):
+        actor = actor.inner
+    return tag_of(actor) == "ParentTargetController"
+
+
 def opponent_chose_before(unit: AbilityUnit, node: object) -> bool:
     """Whether an instruction of ``unit`` before ``node`` is a choice of
     permanents an opponent controls ("Target opponent chooses any number of

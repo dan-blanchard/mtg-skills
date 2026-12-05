@@ -475,6 +475,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     iter_typed_nodes,
+    its_controllers,
     list_field,
     offered_to_controller,
     plain_creatures,
@@ -1515,10 +1516,7 @@ def may_by_its_controller(root: object, node: object) -> bool:
     ``links.deaths`` in slice 4: the removal family's L17 reads it (and the
     mana family's chain option, rows L58 and L58b, until the table step's A2
     deleted them), no link module."""
-    player = getattr(node, "actor", None)
-    while isinstance(player, MirrorVariant):
-        player = player.inner
-    if tag_of(player) != "ParentTargetController":
+    if not its_controllers(node):
         return False
     for holder in iter_typed_nodes(root):
         if getattr(holder, "effect", None) is node:
