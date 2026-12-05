@@ -957,6 +957,21 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **The table step's phase C, part three** (2026-12-04, ADR-0070's amendment "the table step,
+  phase C, part three"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c3/`). P1 moved the
+  five held cards a ruling reaches (Freewind Equenaut, Doom Weaver, Tandem Lookout, Ascendant
+  Spirit, Zurzoth, Chaos Rider, each by 0.70; Zurzoth out of Commander's removal row) by
+  narrowing DRAW L27b and L27d and deleting DEATH L27b and L27d; left: L27b's kept shape (a
+  filter with a property) also holds Taigam, Ojutai Master's intervening "if Taigam attacked
+  this turn", a condition by the ruling on a trigger's state condition, which carries no link
+  today. P3 fixed the recovered damage clause naming each player and counting creatures
+  (Olórin's Searing Light, Mjölnir, Storm Hammer, Searing Rays: out of every wipe row, the
+  last two out of every removal row too) and deleted DEATH L16g. Left: Combo Attack ("Two
+  target creatures your team controls each deal damage equal to their power to target
+  creature.") is a parked clause read as a sweep (reach "all": `Mass` marks the two dealers),
+  theirs 1.228 / 1.076 / 4.216, in every removal and wipe row, where the text damages one
+  target creature; Olórin's Searing Light's exile ("Each opponent exiles a creature (...)")
+  reads 0.556 / 0.540 / 0.639 yours, the exile read as either side's.
 - **The table step's phase C, part two** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part two"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c2/`). C-G53 deleted
   DRAW L31 and MANA L31 (a level, a station tier or "Solved" is a condition for now: eight
@@ -977,21 +992,8 @@ phase-rs issue.
   the record prices such a cost by its supply (the rulings on costs and on a mandatory "Do X.
   If you do") and the free option's "if you do" is ruled; DEATH L16g, Olórin's Searing Light's
   "deals damage to each opponent equal to the power of the creature they exiled", which
-  `deaths._recovered_link` reads as damage to every creature (theirs 4.141 on Commander where
-  the exile alone reads 0.770): a recovered damage clause whose reading names a player with no
-  target is damage to that player, no creature link. The same misread, found by the part's
-  review, on Mjölnir, Storm Hammer ("Then Mjölnir deals damage to each opponent equal to the
-  number of tapped creatures that opponent controls."; theirs 4.103 on Commander) and Searing
-  Rays ("Searing Rays deals damage to each player equal to the number of creatures of that
-  color that player controls."; 4.215): all three count for the removal row AND the wipe row on
-  every board by a link their text does not have; fix the shape (damage to a player measured
-  by creatures), not the cards. Combo Attack ("Two target creatures your team controls each
-  deal damage equal to their power to target creature.") is another shape with the same
-  figures: two dealers into one target read as reach "all". The part's review also left: five
-  held cards a ruling does reach, to move in the next slice (Zurzoth, Chaos Rider behind L27d,
-  theirs 0.531 to 0.372 on Commander and out of its removal row; Freewind Equenaut 0.690 to
-  0.483, Doom Weaver 0.785 to 0.550 and Tandem Lookout 0.856 to 0.599 cards, Ascendant Spirit
-  0.891 to 0.624 cards behind L27b); Riftstone Portal's granted mana link ("As long as this
+  `deaths._recovered_link` read as damage to every creature (closed by phase C part three's
+  P3, below). The part's review also left: Riftstone Portal's granted mana link ("As long as this
   card is in your graveyard, lands you control have ...") is not marked as working only from
   the graveyard (no number reads it); `legacy.G53_CARD_STATES` reads any `HasCounters` grant
   as a level (one card today, Joraga Treespeaker). Also older than the slice: My Forces Are
@@ -1002,14 +1004,12 @@ phase-rs issue.
   Channelers 5.966 to 0.973 mana counted once; Maestros Diabolist, Possessed Barbarian and
   Raphael, Fiendish Savior out of Commander's removal row) and kept three shapes, each
   blocked, for a ruling: L27b, a condition on the granting card's own state (Kellan, Planar
-  Trailblazer's "If Kellan is a Scout", met by its printed type; Ascendant Spirit's "If this
-  creature is an Angel", reached by earlier activations as a level is; Orochi Merge-Keeper's
-  "modified", 6.465 to 3.233 mana if read as a condition; soulbond's "paired"; Freewind
-  Equenaut's "enchanted"); L27c, a condition on the target or the event (backup's "If that's
+  Trailblazer's "If Kellan is a Scout", met by its printed type; Orochi Merge-Keeper's
+  "modified", 6.465 to 3.233 mana if read as a condition; the rest moved by part three's P1);
+  L27c, a condition on the target or the event (backup's "If that's
   another creature", the controller's own pick; "When [it] dies, if it was a creature", met
   on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue); L27d, whose
-  turn it is (Bello, Bard of the Brambles's "During your turn"; Zurzoth, Chaos Rider's "if
-  it's not their turn", which would take it out of Commander's removal row, 0.531 to 0.372).
+  turn it is (Bello, Bard of the Brambles's "During your turn").
   The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
   Left by the part's simplify pass: `ManaRead.granting` (and `mana._grant_links`' `condition`,
   `_Built.granting`) is read by no row since MANA L56 went, dead plumbing in `links/mana.py`;
