@@ -28,6 +28,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
 
@@ -84,6 +85,8 @@ def _value(name: str, value: str, board: str) -> float:
     b = BOARDS[board]
     if value in ("theirs", "yours"):
         return impact(card, b, value)[0]
+    if value == "mana":
+        return mana_made(card, b)
     return cards_gained(card, b)
 
 
@@ -277,6 +280,34 @@ def test_item_4_a_resolving_discard_carries_its_supply():
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
 def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
+    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
+        hand[board], rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hand"),
+    [
+        # Item 4, a land: a land given up as the ability resolves is priced by the
+        # lands past those kept, as one in an activation cost is. Each read the
+        # one condition value and reads none now: main's over 0.70 (main's value
+        # the number's own intermediate).
+        # Excavating Anurid: "When this creature enters, you may sacrifice a land.
+        # If you do, draw a card." (main: 0.4853, 0.5319, 0.5718)
+        ("Excavating Anurid", "gained", (0.6933, 0.7598, 0.8169)),
+        # Springbloom Druid: "When this creature enters, you may sacrifice a land.
+        # If you do, search your library for up to two basic land cards, put them
+        # onto the battlefield tapped, then shuffle." (main: 2.3711, 2.8121,
+        # 3.3997; the land given up is the mana number's own loss, ``lands_lost``)
+        ("Springbloom Druid", "mana", (3.3873, 4.0173, 4.8567)),
+        # Yuma, Proud Protector: "Whenever Yuma enters or attacks, you may
+        # sacrifice a land. If you do, draw a card." (held to once by its other
+        # words; main: 0.4089, 0.4559, 0.5485)
+        ("Yuma, Proud Protector", "gained", (0.5842, 0.6512, 0.7836)),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+def test_item_4_a_land_priced_by_the_lands_past_those_kept(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
     )

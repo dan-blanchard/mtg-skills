@@ -3784,12 +3784,15 @@ def _priced_wait(a: After) -> bool:
 #: ability is one-shot or repeating"; ADR-0070's amendment "costs, part two"):
 #: the card itself, always there to give up (the reason of the owner's ruling
 #: on a mandatory "Do X. If you do": "always payable"), cards from your hand
-#: (a discard, by spare cards) and life (by the life above the winners' lower
-#: quartile). A plain creature is :func:`_priced_wait`'s.
+#: (a discard, by spare cards), life (by the life above the winners' lower
+#: quartile) and a land (by the lands past those kept). A plain creature is
+#: :func:`_priced_wait`'s.
 #: Mana is not among them: a trigger's or a spell's payment has no reading in
 #: the use-rate table (measured on activated abilities), the amendment's
 #: item 4.
-PRICED_ON_RESOLUTION: frozenset[What] = frozenset({"the_card", "discard", "life"})
+PRICED_ON_RESOLUTION: frozenset[What] = frozenset(
+    {"the_card", "discard", "life", "land"}
+)
 
 
 def priced_option(tt: TreeTerms, a: After | None) -> bool:

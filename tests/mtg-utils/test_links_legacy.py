@@ -498,17 +498,19 @@ def test_an_empty_mana_table_reads_the_record_alone():
     "When this creature enters, you may sacrifice a land. If you do, search
     your library for up to two basic land cards, put them onto the
     battlefield tapped, then shuffle." The search waits on an option of the
-    controller's: a condition, their own; the "you may" is the sacrifice's,
-    so the search is no option of its own; no one else decides it; no
-    creature is given up for it."""
+    controller's that gives up a land: a cost priced by the lands past
+    those kept (ADR-0070's amendment "costs, part two"), no condition, yet
+    one its controller may decline (``terms.may_decline``, which the mana
+    links read as ``optional``); no one else decides it; no creature is given
+    up for it."""
     (link,) = _mana_links("Springbloom Druid", ())
     tree = trees_for(test_card("Springbloom Druid"))[0]
     key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
     found = tm._site(tree, tm.terms(tree), key)
     assert link.verb == "SearchLibrary"
-    assert link.conditional is tm.conditional(found) is True
-    assert link.own_condition is tm.own_condition(found) is True
-    assert link.optional is tm.optional(found) is False
+    assert link.conditional is tm.conditional(found) is False
+    assert link.own_condition is tm.own_condition(found) is False
+    assert link.optional is tm.may_decline(found) is True
     assert link.opponent_pays is tm.decided(found) is False
     assert link.sacrifices == tm.creatures_given(found) == 0
 
@@ -544,9 +546,12 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "Put a land card from among them onto the battlefield": the
         # record's "up to"
         ("L10", "Cavalier of Thorns", "Dig", "optional", False, True),
-        # "When this creature enters, you may sacrifice a land. If you do,
-        # search …": the trigger's "you may" read on the search too
-        ("L45", "Springbloom Druid", "SearchLibrary", "optional", True, False),
+        # "When this Spacecraft enters, you may sacrifice a land or Lander. If
+        # you do, search …": the trigger's "you may" read on the search too
+        # (Springbloom Druid's "sacrifice a land" until costs part two priced
+        # the land as a cost, which the controller may decline whatever the
+        # row reads)
+        ("L45", "Larval Scoutlander", "SearchLibrary", "optional", True, False),
         # "Gift a Treasure (You may promise an opponent a gift as you cast
         # this spell. If you do, they create a Treasure token …)"
         ("L19", "Blooming Blast", "GiftDelivery", "conditional", True, False),

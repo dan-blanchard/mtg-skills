@@ -261,13 +261,6 @@ def test_mana_after_if_you_do_reads_the_value(board):
 @pytest.mark.parametrize(
     ("name", "at_one"),
     [
-        # "When this creature enters, you may sacrifice a land. If you do,
-        # search your library for up to two basic land cards, put them onto
-        # the battlefield tapped": the lands, less the one given up
-        (
-            "Springbloom Druid",
-            {"limited": 3.3873, "brawl": 4.0173, "commander": 4.8567},
-        ),
         # "At the beginning of your first main phase, you may blight 1. If you
         # do, create a Treasure token.": one Treasure, counted once, the turn
         # after the cast (its first main phase has passed) while the copy is
@@ -281,9 +274,9 @@ def test_mana_after_if_you_do_reads_the_value(board):
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_mana_bought_with_an_option_reads_the_value(board, name, at_one):
     """The mana an "if you do" after the controller's own "you may" buys is
-    gated: the one value times the number with the condition at 1, which
-    this slice leaves as it was: Springbloom Druid 0.70 x 3.3873 = 2.3711 on
-    limited (it read 3.3873)."""
+    gated: the one value times the number with the condition at 1 (a payment
+    the board does not price: Scuzzback Scrounger's blight; Springbloom
+    Druid's land is a cost since ADR-0070's amendment "costs, part two")."""
     card = test_card(name)
     assert all(link.conditional for link in mana_links(card))
     assert mana_made(card, _at_one(board)) == pytest.approx(

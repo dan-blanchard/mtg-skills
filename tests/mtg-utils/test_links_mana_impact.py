@@ -308,14 +308,15 @@ def _link_or_zero(name: str):
 def test_a_paired_land_sacrifice_is_a_choice_taken_with_its_search():
     """Springbloom Druid: "you may sacrifice a land. If you do, search …
     two basic lands": the land given up is taken with the search it buys, so
-    the card is one land up; the "if you do" after the controller's own "you
-    may" is a condition, at the one value (the owner's ruling of 2026-12-02,
-    ADR-0070's amendment "a condition is read where the text puts it"; the
-    second review of 2026-11-30 had read it as no condition)."""
+    the card is one land up; the land is a cost priced by the lands past
+    those kept, no condition (ADR-0070's amendment "costs, part two"; it read
+    the one value from the owner's ruling of 2026-12-02 until then), and the
+    mana number's own loss of it (``lands_lost``) is its one reading: the
+    link spends no supply."""
     link = _only("Springbloom Druid")
-    assert (link.conditional, link.lands_lost) == (True, 1.0)
+    assert (link.conditional, link.lands_lost, link.spends) == (False, 1.0, ())
     assert _made("Springbloom Druid", COMMANDER) == pytest.approx(
-        COMMANDER.conditional * turns_out(3, COMMANDER, "land", wait=1)
+        turns_out(3, COMMANDER, "land", wait=1)
     )
 
 

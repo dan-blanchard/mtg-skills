@@ -1354,8 +1354,9 @@ DRAW: tuple[Departure, ...] = (
         # discard priced by spare cards (54 cards: Akki Ronin, Big Wheel,
         # Bitter Reunion, Erebos's Titan, Keldon Raider, …), 173 before its
         # life priced above the quartile (8 cards: Bringer of the Black Dawn,
-        # Seymour Flux, Voracious Tome-Skimmer, …)
-        165,
+        # Seymour Flux, Voracious Tome-Skimmer, …), 165 before its land
+        # (Excavating Anurid, Yuma, Proud Protector)
+        163,
         lambda d: _trigger_may(d) and _trigger_may_whose(d) == "you",
         reads=_trigger_may_here,
         # undoes L10 (Trail of Crumbs) and L10c (Battlefield Scavenger, until
@@ -1581,6 +1582,16 @@ class ManaRead:
     chain: tuple[object, ...] = ()
 
 
+def _spends_but_lands(s: tm.Site) -> tuple[tuple[str, int], ...]:
+    """The supplies given up as the ability resolves
+    (:func:`terms.supplies_given`) on a mana link, a land excepted: the mana
+    link owns a land a use gives up (``ManaLink.lands_lost``, which the mana
+    number subtracts: Springbloom Druid's "you may sacrifice a land. If you
+    do, search …"), so the record's land payment is not read again as a
+    supply (the docstring's "outside the table": one owner each)."""
+    return tuple((pool, n) for pool, n in tm.supplies_given(s) if pool != "lands")
+
+
 #: Each mana fact the record derives, by the link field it fills. The
 #: activation cost's creatures (``deaths.creatures_sacrificed``, a use fact)
 #: are added to ``sacrifices`` by ``mana`` (the legacy docstring's "outside
@@ -1593,7 +1604,7 @@ MANA_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "optional": tm.may_decline,
     "opponent_pays": tm.decided,
     "sacrifices": tm.creatures_given,
-    "spends": tm.supplies_given,
+    "spends": _spends_but_lands,
     "branch": branches,
 }
 
@@ -1783,8 +1794,8 @@ MANA: tuple[Departure, ...] = (
         # 20 before costs part one's item 2, whose cost priced on any unit is
         # read by terms.may_decline whatever the row (Ruthless Technomancer);
         # 19 before costs part two's life, priced as a cost the same way
-        # (Zhentarim Bandit)
-        18,
+        # (Zhentarim Bandit), 18 before its land (Springbloom Druid)
+        17,
         lambda d: _trigger_own(d) and _trigger_may_offered(d),
         reads=_trigger_may_here,
         # undoes L10 on Rampant Frogantua and The Gitrog, Ravenous Ride: L10
