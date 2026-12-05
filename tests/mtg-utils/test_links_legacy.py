@@ -715,15 +715,13 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eighteen removal rows cannot be deleted without a wrong answer by the
+    """Seventeen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's; L17b: it reads no card's own exit on
     another player's decline, the owner's ruling G67), in the
-    record (L5b: no outcome for a coin flip's outcome the text gives; L5c:
-    the step's player's option written as the controller's, and no ruling on
-    such a decision; L8c:
+    record (L5b: no outcome for a coin flip's outcome the text gives; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L8f: the "instead" typed on one object where the event it replaces
     is a sweep; L32d: no outcome for a static's "instead";
@@ -743,7 +741,6 @@ def test_the_removal_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
         "L5",
         "L5b",
-        "L5c",
         "L8",
         "L8b",
         "L8c",
@@ -854,13 +851,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # whose loss the record holds no outcome for (parked "Otherwise"), read
         # as a condition (blocked: the record lacks the loss's outcome)
         ("L5b", "Plasma Caster", "ChangeZone", "conditional", True, False),
-        # "At the beginning of each player's upkeep, that player may pay {2}.
-        # If they do, they put a rope counter on a creature they control.
-        # Otherwise, exile this artifact and each creature without a rope
-        # counter on it, then remove all rope counters from all creatures.":
-        # the "otherwise" of the step's player's option read as a condition
-        # (blocked: no ruling yet)
-        ("L5c", "Fraying Line", "ChangeZoneAll", "conditional", True, False),
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),

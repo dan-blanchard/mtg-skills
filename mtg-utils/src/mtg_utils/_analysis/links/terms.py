@@ -2933,7 +2933,7 @@ class _Builder:
             unplaced.append(UNPLACED_AFTER)
         if not self._own_option(root, decides, after):
             decides.extend(trigger_may)
-        outcome = [*held.outcome, *self._outcomes(root, node)]
+        outcome = [*held.outcome, *self._outcomes(root, node, unit)]
         outcome.extend(_WON for _ in won)
         choice.extend(self._modes(ctx, node, unit))
         self.instructions[key] = (ctx, node)
@@ -3568,9 +3568,13 @@ class _Builder:
             return getattr(before, "effect", None), "free_option", "another"
         return getattr(chain[-1], "effect", None), "mandatory", None
 
-    def _outcomes(self, root: object, node: object) -> Iterator[Outcome]:
+    def _outcomes(
+        self, root: object, node: object, unit: AbilityUnit | None = None
+    ) -> Iterator[Outcome]:
         """The exclusive outcomes the shared walk puts ``node`` in
-        (``reads.effect_arms``), held for the counted cast."""
+        (``reads.effect_arms``), held for the counted cast, and an
+        "otherwise" the step's player declines to end the card on a trigger
+        of every player's turn held never met (:meth:`_declined_once`)."""
         for arm in r.effect_arms(root).get(id(node), ()):
             held = arm.held
             if arm.kind in ("instead", "otherwise"):
@@ -3579,6 +3583,8 @@ class _Builder:
                     getattr(arm.group, "condition", None),
                     self.counted["chosen_zones"],
                 )
+            if held is None and self._declined_once(root, arm, unit):
+                held = False
             voters: Voters = ""
             tie_rule: TieRule = ""
             tie_arm: str | None = None
@@ -3607,6 +3613,41 @@ class _Builder:
                 _SETTLED_BY.get(arm.kind, "condition"),
                 arm.missing,
             )
+
+    def _declined_once(
+        self, root: object, arm: r.ExclusiveArm, unit: AbilityUnit | None
+    ) -> bool:
+        """Whether ``arm``'s group is an "if they do … Otherwise …" whose "if"
+        is an option of the step's player on a trigger at a step of every
+        player's turn (``reads.every_players_step``: "At the beginning of
+        each player's upkeep, that player may pay {2}. If they do, … Otherwise,
+        exile this artifact and each creature without a rope counter on it"
+        — Fraying Line), the "otherwise" removing the card itself, so it goes
+        off once (``reads.with_its_removal``). The owner's ruling G61 of
+        2026-12-06: "A decision that falls to each turn's active player is
+        the controller's own on the controller's own turn" (CR 102.1: "The
+        active player is the player whose turn it is"); declining is the
+        controller's free choice there, so the one use that ends the card
+        comes by the controller's own decline at their first such step after
+        it arrives at the latest (earlier where an opponent declines first),
+        and the "if" is never met on the use counted (``held`` ``False``: the
+        "otherwise" whole). A repeating "otherwise" of the shape (none on the
+        bulk, 2026-12-06) is not read so."""
+        if (
+            unit is None
+            or arm.kind != "otherwise"
+            or _done_part(getattr(arm.group, "condition", None)) is None
+            or not r.every_players_step(self.tree, unit)
+        ):
+            return False
+        removal = r.with_its_removal(unit)
+        arms = r.effect_arms(root)
+        return any(
+            one.group is arm.group and one.arm == "rest"
+            for c in unit.effects
+            if id(c.node) in removal
+            for one in arms.get(id(c.node), ())
+        )
 
     def _modes(self, ctx: _Ctx, node: object, unit: AbilityUnit) -> Iterator[Choice]:
         """The free choices an instruction sits in: a modal spell's mode (phase

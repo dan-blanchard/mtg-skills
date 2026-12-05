@@ -13,7 +13,6 @@ is narrower than its move."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from types import SimpleNamespace
 
 import pytest
 
@@ -299,10 +298,11 @@ def test_an_otherwise_mana_arm_reads_the_rest(monkeypatch):
         # they do, they put a rope counter on a creature they control.
         # Otherwise, exile this artifact and each creature without a rope
         # counter on it": the "if" is the step's player's option, the
-        # controller's own on their own upkeep; held (row DEATH L5c), the
-        # exile reads the one condition value as before S5: 0.70 x 3.283 =
-        # 2.298 (weighed at the rest of it, 0.30 x 3.283 = 0.985).
-        ("Fraying Line", "theirs", 2.298, 0.01),
+        # controller's own on their own upkeep (the owner's ruling G61), and
+        # the exile, which takes the artifact, comes once: whole, 3.283 (held
+        # at the one condition value before, 0.70 x 3.283 = 2.298; weighed at
+        # the rest of it, 0.30 x 3.283 = 0.985).
+        ("Fraying Line", "theirs", 3.283, 0.01),
         # "When this creature enters, draw a card if a creature died this turn.
         # Otherwise, each player sacrifices a creature of their choice": 1.374
         # at the value, 1.374 / 0.7 x 0.3 = 0.589.
@@ -314,66 +314,14 @@ def test_otherwise_arms_in_the_removal_number(name, side, want, tol):
 
 
 def test_fraying_line_stays_in_every_wipe_row():
-    """Held by row DEATH L5c: one upkeep's exile at the one condition value,
-    2.755 creatures a use on Commander, over the line of 2; 0.902 and 0.762
-    on limited and Brawl, over 0.75 (weighed at the rest of the condition,
-    1.181, 0.386 and 0.326, it left every wipe row)."""
+    """One exile of the opposing creatures without a rope counter, read whole
+    (the owner's ruling G61): 3.936 creatures a use on Commander, over the
+    line of 2; 1.288 and 1.088 on limited and Brawl, over 0.75 (held at the
+    one condition value before: 2.755, 0.902 and 0.762; weighed at the rest
+    of it, 1.181, 0.386 and 0.326, it would leave every wipe row)."""
     card = test_card("Fraying Line")
     for board in _BOARDS:
         assert labels.sweeps_for_a_row(card, board), board.name
-
-
-def test_an_otherwise_of_an_option_at_every_players_step_keeps_the_value(
-    monkeypatch,
-):
-    """An "otherwise" arm that destroys 0.8 a use, after "that player may pay
-    {2}. If they do, ..." on a trigger at every player's upkeep: held by row
-    DEATH L5c, read as before either/or outcomes' S5, the "if you do" a
-    condition and no outcome: 0.7 x 0.8 = 0.56, not the rest of the value,
-    0.24. The same arm on a trigger under a turn constraint is weighed:
-    0.24."""
-    rest = tm.Outcome(
-        group=tm.TermsKey(*_IF),
-        kind="otherwise",
-        arm="rest",
-        arms=2,
-        share=None,
-        times=1,
-        own=False,
-        held=None,
-        voters="",
-        tie_rule="",
-        tie_arm=None,
-        settled_by="condition",
-    )
-    paid = tm.After(
-        on=tm.TermsKey(*_IF[:3], ("effect",)),
-        relation="otherwise_of",
-        waits_on="payment",
-        what=("mana",),
-        supply=("measured",),
-        decider="you",
-    )
-    rec = tm.Terms(
-        role="instruction", ability=tm.TermsKey(*_IF), after=paid, outcome=(rest,)
-    )
-
-    def upkeep(**watched: object) -> SimpleNamespace:
-        """A fictional trigger at an upkeep: every player's, with no turn
-        constraint and no ``valid_target``; another's under a constraint."""
-        node = SimpleNamespace(constraint=None, valid_target=None, **watched)
-        return SimpleNamespace(origin="trigger", trigger_event="phase", node=node)
-
-    held = _held_by_row(rec, "L5c", unit=upkeep())
-    assert held.branch == ()
-    assert held.conditional
-    assert _removal(monkeypatch, {held: 0.8}) == pytest.approx(0.7 * 0.8)
-    own = upkeep()
-    own.node.constraint = SimpleNamespace()
-    weighed = _held_by_row(rec, "L5c", unit=own)
-    assert weighed.branch == (_otherwise("rest"),)
-    assert not weighed.conditional
-    assert _removal(monkeypatch, {weighed: 0.8}) == pytest.approx(0.3 * 0.8)
 
 
 def test_both_otherwise_arms_in_the_mana_number():

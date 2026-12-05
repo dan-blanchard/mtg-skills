@@ -2217,37 +2217,6 @@ def _flip_as_before(rec: tm.Terms, d: DeathRead) -> tm.Terms:
     )
 
 
-#: What an "if you do" waits on where it is an option (``terms.WaitsOn``).
-_OPTIONS: frozenset[str] = frozenset({"free_option", "payment", "action"})
-
-
-def _every_step_option_otherwise(d: DeathRead) -> bool:
-    """L5c: an "otherwise" arm the record weighs (:func:`terms.weighed_otherwise`)
-    whose "if" is an option (the "if you do" it is the rest of waits on an
-    option: "that player may pay {2}. If they do, … Otherwise, …"), on a
-    trigger at a step of every player's turn (``reads.every_players_step``):
-    the option is the step's player's, the controller's own on their own turn
-    and another player's on each other turn."""
-    a = d.site.record.after
-    return (
-        d.unit is not None
-        and a is not None
-        and a.relation == "otherwise_of"
-        and a.waits_on in _OPTIONS
-        and tm.weighed_otherwise(d.site)
-        and every_players_step(d.site.tree, d.unit)
-    )
-
-
-def _otherwise_as_before(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
-    """An "otherwise" arm read as removal read it before either/or outcomes'
-    S5: no "otherwise" outcome, so no number weighs it, and the "if you do"
-    it is the rest of a condition again (:func:`terms.after_is_condition`)."""
-    return dataclasses.replace(
-        rec, outcome=tuple(o for o in rec.outcome if o.kind != "otherwise")
-    )
-
-
 #: Every departure of removal's reading from the record: the rewrites of what
 #: it read (each on the facts it names), then the values it set, in table
 #: order. ``cards`` and the table's exhaustiveness are measured by
@@ -2287,31 +2256,6 @@ DEATH: tuple[Departure, ...] = (
         " exile the chosen creature. Otherwise, this Equipment deals 1 damage"
         " to it.' would read its exile at a half, its 1 damage outside the"
         " flip at the condition value",
-    ),
-    Departure(
-        "L5c",
-        ("conditional", "own_condition", "cast_elsewhere", "branch"),
-        "an 'otherwise' whose 'if' is an option on a trigger at a step of every"
-        " player's turn (the step's player's option: the controller's own on"
-        " their turn, another player's on the others) is read as before"
-        " either/or outcomes' S5, the 'if you do' it is the rest of a"
-        " condition and no outcome, so neither number weighs it: whether such"
-        " a decision is the controller's own on their own turn, for a link that"
-        " is not that player's own, is an open question no ruling answers",
-        1,
-        _every_step_option_otherwise,
-        reads=_otherwise_as_before,
-        blocked_by="no ruling says whether one link whose decider is each"
-        " turn's active player reads the controller's own turns as the"
-        " controller's choice (the share design's first question, open since"
-        " the table step's B1-3), and the"
-        " record writes the step's player's option as the controller's (phase's"
-        " payer Controller): with L5c deleted, Fraying Line's 'At the beginning"
-        " of each player's upkeep, that player may pay {2}. If they do, they put"
-        " a rope counter on a creature they control. Otherwise, exile this"
-        " artifact and each creature without a rope counter on it' would read"
-        " its exile at the rest of the condition value on every upkeep, its"
-        " controller's own included",
     ),
     Departure(
         "L64",

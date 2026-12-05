@@ -175,29 +175,34 @@ def test_a_reflexive_bite_reads_its_condition(board):
 
 
 @pytest.mark.parametrize(
-    ("name", "at_one"),
-    [
-        # "At the beginning of each player's upkeep, that player may pay {2}.
-        # … Otherwise, exile this artifact and each creature without a rope
-        # counter on it": the exile is the "otherwise" of another player's
-        # payment (Magmasaur's "If you don't" after its controller's own free
-        # option is no condition: section 6)
-        ("Fraying Line", {"limited": 0.8872, "brawl": 0.8517, "commander": 3.2828}),
-    ],
+    ("board", "theirs", "yours"),
+    [(LIMITED, 0.8872, 1.1572), (BRAWL, 0.8517, 1.2023), (COMMANDER, 3.2828, 1.8215)],
+    ids=lambda v: getattr(v, "name", None),
 )
-@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_sweep_chained_after_a_condition_reads_the_value(board, name, at_one):
-    """The sweep is the "otherwise" of an option of the step's player on
-    every player's upkeep, held by row DEATH L5c at removal's reading before
-    either/or outcomes' S5: the one value times its number with the condition
-    at 1 (the sweep's own reading, checked in test_links_impact): Fraying Line
-    0.70 x 0.8872 = 0.6210 on limited (weighed as the "otherwise" arm it read
-    the rest of the value, 0.30 x 0.8872 = 0.2662)."""
-    card = test_card(name)
-    assert _theirs(card, _at_one(board)) == pytest.approx(
-        at_one[board.name], rel=WITHIN
+def test_an_active_players_decline_that_ends_the_card_reads_whole(board, theirs, yours):
+    """Fraying Line ({4}): "At the beginning of each player's upkeep, that
+    player may pay {2}. If they do, they put a rope counter on a creature they
+    control. Otherwise, exile this artifact and each creature without a rope
+    counter on it, then remove all rope counters from all creatures." The
+    decision falls to each turn's active player (CR 102.1), the controller's
+    own on their own turn (the owner's ruling G61 of 2026-12-06), and the
+    exile takes the artifact with it, so it comes once a copy, by the
+    controller's free decline at their first upkeep after it arrives at the
+    latest: no condition, the "otherwise" whole. The number reads it as the
+    one-shot it is (the use removes its card), in the games the card is cast
+    (a 4-mana artifact's arrival: limited 0.6888, Brawl 0.7828, Commander
+    0.8340), times one exile of the creatures with no counter on a side (the
+    board's stated share without one, 0.8: theirs 1.61, 1.36, 4.92 creatures
+    give 1.288, 1.088, 3.936 a use; yours 2.10, 1.92, 2.73 give 1.680,
+    1.536, 2.184; the rope counter the card puts on a creature of yours as it
+    enters is not read). Main held it at the one condition value (row DEATH
+    L5c): 0.70 of each, theirs 2.298 on Commander."""
+    card = test_card("Fraying Line")
+    assert _theirs(card, board) == pytest.approx(theirs, rel=WITHIN)
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, rel=WITHIN)
+    assert _theirs(card, board) == pytest.approx(
+        _theirs(card, _at_one(board)), rel=1e-9
     )
-    assert _theirs(card, board) == pytest.approx(COND * at_one[board.name], rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -683,7 +688,9 @@ def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
 # chooses the outcome, so the "if you don't" is no condition, in any number,
 # and holds back no repeating use (the owner's ruling of 2026-12-02, "No
 # condition: a free choice"). One another player decides, or after a payment
-# ("you may pay {2}", CR 118.3), stays a condition (Fraying Line, above).
+# ("you may pay {2}", CR 118.3), stays a condition; one each turn's active
+# player decides is the controller's own on their turn (G61: Fraying Line,
+# above, whose decline ends the card).
 
 
 @pytest.mark.parametrize(
