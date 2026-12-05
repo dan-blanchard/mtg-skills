@@ -465,6 +465,18 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (``impact/outcomes-s2-s3/item3/census-raw.json``, shape C).
   ``test_flip_self_damage_canary`` fails once phase types it.
 
+* **A coin flip's two outcomes on one "it".** "You choose target creature an
+  opponent controls, and that opponent chooses target creature. Flip a coin.
+  If you win the flip, destroy the creature you chose. If you lose the flip,
+  destroy the creature your opponent chose" (Mogg Assassin) declares two
+  targets (two ``TargetOnly``, the second's ``target_chooser`` the first's
+  controller) and types both outcomes as the same ``Destroy`` on
+  ``ParentTarget``, so both destroy the first target, the opponent's
+  creature. Phase names the n-th declared target ``ParentTargetSlot``
+  (Duel for Dominance's "that creature"): the win is written on the first,
+  the loss on the second, as the text pairs them. One card at v0.133.0.
+  ``test_flip_two_targets_canary`` fails once phase types the slots.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2325,6 +2337,34 @@ def _flip_self_damages(rec: dict) -> list[dict]:
     return out
 
 
+def _flip_target_pairs(rec: dict) -> list[dict]:
+    """Each ``FlipCoins`` whose win and lose outcomes are the same instruction
+    on ``ParentTarget``, after exactly two ``TargetOnly`` of its chain: one
+    outcome a declared target."""
+    out: list[dict] = []
+    for head in _head_bodies(rec):
+        declared = 0
+        for body in _chain(head):
+            effect = body.get("effect") or {}
+            if effect.get("type") == "TargetOnly":
+                declared += 1
+                continue
+            if effect.get("type") != "FlipCoins" or declared != 2:
+                continue
+            arms = [(effect.get(arm) or {}).get("effect") for arm in _FLIP_ARMS]
+            if (
+                all(isinstance(arm, dict) for arm in arms)
+                and arms[0] == arms[1]
+                and (arms[0].get("target") or {}).get("type") == "ParentTarget"
+            ):
+                out.append(effect)
+    return out
+
+
+#: A coin flip's outcomes, in the order a text names them (CR 705.2).
+_FLIP_ARMS = ("win_effect", "lose_effect")
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -2403,7 +2443,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
     flip_self_damages = _flip_self_damages(rec)
+    flip_targets = _flip_target_pairs(rec)
     found = (
+        flip_targets,
         flip_self_damages,
         restated_bites,
         reissues,
@@ -2442,6 +2484,14 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for flip in flip_targets:
+        target = memo[id(flip)]
+        assert isinstance(target, dict)
+        for index, arm in enumerate(_FLIP_ARMS):
+            target[arm]["effect"]["target"] = {
+                "type": "ParentTargetSlot",
+                "index": index,
+            }
     for damage in flip_self_damages:
         target = memo[id(damage)]
         assert isinstance(target, dict)

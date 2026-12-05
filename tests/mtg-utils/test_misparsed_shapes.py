@@ -2402,3 +2402,41 @@ def test_a_flip_that_damages_the_card_counts_the_card_once():
 
     got = impact(test_card("Goblin Kaboomist"), COMMANDER, "yours")[0]
     assert got == pytest.approx(1.018, abs=0.005)
+
+
+@pytest.mark.retirement_canary
+def test_flip_two_targets_canary():
+    """Mogg Assassin: "{T}: You choose target creature an opponent controls,
+    and that opponent chooses target creature. Flip a coin. If you win the
+    flip, destroy the creature you chose. If you lose the flip, destroy the
+    creature your opponent chose." Phase types both outcomes as one
+    ``Destroy`` on ``ParentTarget``; the stage writes the win on the first
+    declared target and the loss on the second (``ParentTargetSlot``)."""
+    (rec,) = test_phase_records("Mogg Assassin")
+    flip = rec["abilities"][0]["sub_ability"]["sub_ability"]["effect"]
+    assert flip["win_effect"]["effect"] == flip["lose_effect"]["effect"], (
+        "misparsed_shapes flip two targets: RETIRE-READY — phase types Mogg "
+        "Assassin's outcomes on their own targets. Delete the flip-targets row "
+        "and this canary."
+    )
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    links = [
+        link for link in card_leave_links(test_card("Mogg Assassin")) if link.creature
+    ]
+    assert sorted((link.whose, [b.arm for b in link.branch]) for link in links) == [
+        ("either", ["lose_effect"]),
+        ("theirs", ["win_effect"]),
+    ]
+
+
+def test_a_lost_flip_destroys_the_creature_the_opponent_chose():
+    """Mogg Assassin's lost flip destroys any creature the opponent chose,
+    yours among them: 0.438 of your creatures on Commander, the same destroy
+    as the win's (0.401 of theirs, unchanged) read on your side, at the flip's
+    condition value (none before the row)."""
+    from mtg_utils._analysis.links.impact import impact
+
+    card = test_card("Mogg Assassin")
+    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.438, abs=0.005)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.401, abs=0.005)
