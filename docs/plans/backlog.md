@@ -920,12 +920,13 @@ phase-rs issue.
   ruling G71, built (ADR-0070, "five rulings built"): Phlage 1.202 to 0.758 on Commander, Uro's
   mana 0.822 to 0.766.
   (e9) LEFT BY THE REVIEW OF PHASE C PART FOUR (`drafts/review-table-c4.md`). (i) C13 (an
-  optional trigger's count-once word, DRAW L2): beside the eight cards the slice named, a
-  repeating RETURN of a target card from the graveyard needs a graveyard supply (Wort,
-  Boggart Auntie; Ravos, Soultender; Krile Baldesion; Necromantic Thirst; Emeria Shepherd;
-  Treasury Thrull; Sword of Light and Shadow) and a repeating SEARCH for a card type a
-  library supply (Ratcatcher, Tempest Hawk, Remembrance): a trigger with no legal target is
-  removed from the stack (CR 603.3d). (ii) FOR THE SLICE ON COSTS: CLOSED for a spell's
+  optional trigger's count-once word, DRAW L2): RULED and narrowed by C13, part one (S1): a
+  repeating RETURN of a card from the graveyard (Wort, Boggart Auntie; Ravos, Soultender;
+  Krile Baldesion; Necromantic Thirst; Emeria Shepherd; Treasury Thrull; Sword of Light and
+  Shadow), from the card's own exile pile (Endless Horizons, Ethereal Forager) and a
+  repeating SEARCH for a named kind (Ratcatcher, Tempest Hawk, Remembrance) count once by the
+  owner's G72 (rows DRAW L2a, L2b, L2c); open: an input of each supply (the graveyard's
+  stock by kind, the pile's size, the deck's count of the kind), which releases them. (ii) FOR THE SLICE ON COSTS: CLOSED for a spell's
   and a trigger's plain creature by costs part one, item 4 (Tip the Scales's creature carried
   on the link), and for an activated or loyalty ability by costs part two, item 2 (its
   removal and card-draw links carry the activation cost's creatures and the resolving ones:
@@ -1255,7 +1256,12 @@ phase-rs issue.
   from among them" (a `Dig` with `up_to`), so their mana link reads `optional` True. No number
   moves (`mana_impact.chooses` floors a use at what declining it leaves, nothing for a land put
   onto the battlefield). The fix: a `misparsed_shapes` row that tells the two forms apart;
-  `test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held` fails then. (d) The "any"
+  `test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_held` fails then. DRAW L10 is
+  deleted too (C13, part one, S2), leaving a third: Inscribed Tablet ("Put a land card from
+  among them into your hand ... If you didn't put a card into your hand this way, draw a
+  card.") reads its card-draw `optional` True with no "may" in its text; no number moves (an
+  activated one-shot); `test_known_wrong_inscribed_tablets_put_reads_optional` fails with the
+  same row. (d) The "any"
   side of a decider who may be the controller and is not each player's reads another player's
   share whole (`impact._read_by_share` reads a one-take link whose target's controller decides
   as another player's share): Livio, Oathsworn Sentinel's "any" 0.508 sits below its your side
@@ -1326,18 +1332,18 @@ phase-rs issue.
   The Last Ronin, Glissa's Retriever). Left: the record reads Yotia Declares War's "II — Tap any
   number of untapped artifacts you control. When you do" as a mandatory instruction, where "any
   number" lets its controller tap none; main's L4 read it the same way, so nothing moved.
-  C13 (an optional trigger is no count-once reason: DRAW L2 with L10, L10c, L45; measured again
-  by costs part one, item 5: with its items 2 to 4 none of the eight is right yet) was measured
-  and stopped, no row deleted (`table-c4/c13-wip.patch`, 58 card-draw numbers up): eight
-  movers read what their text does not support once the word goes, and a `words` row cannot be
-  split to keep them (its predicate sees only the finished link). Needed first, or a word
-  predicate given the link's record: an option's give-up read on the later sentences it gates
-  (Party Thrasher's discard, Ardent Dustspeaker's graveyard card, Redcap Gutter-Dweller's
-  creature, Neera, Wild Mage's spell, each before "You may play / cast"); a skipped draw step
-  read as a card taken (Elfhame Sanctuary); a discard under an "unless" read (Oblivious
-  Bookworm); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
-  Paladin); a player target's comparison read as a condition (Oath of Ghouls, as MANA L7f's
-  Oath of Lieges).
+  C13 (an optional trigger is no count-once reason) is built in part one (ADR-0070's amendment
+  "an optional trigger is no count-once reason": S0 gave a word row the link's record, S1
+  narrowed DRAW L2 to nine families, 26 card-draw numbers up). Still held, each by its row's
+  `blocked_by`: an option's give-up read on the later sentences it gates (Party Thrasher's
+  discard, Ardent Dustspeaker's graveyard card, Redcap Gutter-Dweller's creature, Neera, Wild
+  Mage's spell, each before "You may play / cast": L2e); a skipped draw step read as a card
+  taken (Elfhame Sanctuary, L2c) and a discard under an "unless" read (Oblivious Bookworm,
+  L2d); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
+  Paladin, L2f); a cast's constraint or alternative cost read (Ryan Sinclair, The Infamous
+  Cruelclaw, L2g); a noncreature's own combat after an animation (Izzet Keyrune, L2i); a
+  player target's comparison read as a condition (Oath of Ghouls, L2a, as MANA L7f's Oath of
+  Lieges).
 - **The table step's phase C, part three** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part three"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c3/`). P1 moved the
   five held cards a ruling reaches (Freewind Equenaut, Doom Weaver, Tandem Lookout, Ascendant

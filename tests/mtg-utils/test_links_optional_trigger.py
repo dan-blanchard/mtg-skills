@@ -215,3 +215,43 @@ def test_a_word_row_reads_the_option_as_tabled(name, verb):
     for flags in ({"L10"}, {"L10c"}, {"L10", "L45"}):
         rest = tuple(dep for dep in legacy.DRAW if dep.flag not in flags)
         assert [k.unpriced for k in _links(name, rest) if k.verb == verb] == full
+
+
+@pytest.mark.parametrize(
+    ("name", "verb"),
+    [
+        # "When this creature enters, look at the top four cards of your
+        # library. You may reveal a land card from among them and put it into
+        # your hand."
+        ("Contagious Vorrac", "Dig"),
+        # "Look at the top five cards of your library. You may reveal a
+        # creature card from among them and put it into your hand."
+        ("Commune with Nature", "Dig"),
+        # "… look at the top five cards of your library. You may reveal a
+        # historic card from among them and put it into your hand."
+        ("Weatherlight", "Dig"),
+    ],
+)
+def test_an_up_to_is_the_controllers_option(name, verb):
+    """S2 deleted DRAW L10: the record's "up to" of the controller's (CR
+    107.1c: "any number" may be zero) is the link's option, by the owner's
+    G69 for mana, reached by REACH; nothing reads it for a number."""
+    links = [k for k in _links(name, legacy.DRAW) if k.verb == verb]
+    assert links
+    assert all(k.optional for k in links)
+
+
+def test_known_wrong_inscribed_tablets_put_reads_optional():
+    """KNOWN WRONG (the backlog, beside G69's Cavalier of Thorns and Hit It!):
+    "{1}, {T}, Sacrifice this artifact: Reveal the top five cards of your
+    library. Put a land card from among them into your hand and the rest on
+    the bottom of your library in a random order. If you didn't put a card
+    into your hand this way, draw a card." has no "may", "up to" or "any
+    number", but phase types the put as the "up to" of "You may reveal a land
+    card from among them", so with L10 deleted the link reads ``optional``.
+    No number moves (an activated one-shot: card draw reads ``optional`` as
+    unconditional either way). Fails once a ``misparsed_shapes`` row tells
+    the two forms apart."""
+    links = [k for k in _links("Inscribed Tablet", legacy.DRAW) if k.verb == "Dig"]
+    assert links
+    assert all(k.optional for k in links)

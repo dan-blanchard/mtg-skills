@@ -1606,17 +1606,6 @@ DRAW: tuple[Departure, ...] = (
         blocked_by=_OTHERWISE_READ_TWICE,
     ),
     Departure(
-        "L10",
-        ("optional",),
-        "an 'up to' of the controller's ('You may reveal a land card from among"
-        " them and put it into your hand' — Contagious Vorrac) is no option of"
-        " the link's: card draw's optional reads the instruction's own 'may'"
-        " and the trigger's only",
-        178,
-        _up_to_here,
-        reads=_dropping(_your_up_to),
-    ),
-    Departure(
         "L10c",
         ("optional",),
         "the 'you may' of the card's own optional keyword action (exploit, CR"
@@ -1655,12 +1644,6 @@ DRAW: tuple[Departure, ...] = (
         162,
         _your_trigger_may,
         reads=_trigger_may_here,
-        # undoes L10 (Trail of Crumbs): L10 drops the record's "you may" on
-        # the instruction, L45 adds the trigger's; L45 deleted alone, the
-        # link is not optional where both readings say optional (it undid
-        # L10c on Battlefield Scavenger until costs part two priced its
-        # discard as a cost, no option)
-        delete_with=("L10",),
     ),
     Departure(
         "L19b",

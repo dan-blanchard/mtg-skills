@@ -191,9 +191,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "you may discard a card. If you do" until costs part two priced the
         # discard as a cost, no option)
         ("L45", "Lunar Mystic", "Draw", "optional", True, False),
-        # "… You may reveal a land card from among them and put it into your
-        # hand.": the record's "up to", which card draw's optional never read
-        ("L10", "Contagious Vorrac", "Dig", "optional", False, True),
         # "Exploit (When this creature enters, you may sacrifice a creature.) When
         # this creature exploits a creature, you draw two cards and you lose 2
         # life."
@@ -258,46 +255,33 @@ def _neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_rows_each_row_is_deleted_with():
-    """One row must be deleted with or after another: L45 undoes L10 on Trail
-    of Crumbs. L10 and L10c, deleted with L2 while L2 read the finished link's
-    ``optional``, are deleted alone since the table step's C13 narrowed L2: its
-    rows read the option as the table read it before (``legacy.tabled_option``).
-    L48,
+    """No row must be deleted with or after another. L10 and L10c, deleted with
+    L2 while L2 read the finished link's ``optional``, are deleted alone since
+    the table step's C13 narrowed L2: its rows read the option as the table
+    read it before (``legacy.tabled_option``); L45, which undid L10 on Trail of
+    Crumbs, is deleted alone since C13 deleted L10. L48,
     deleted with L27 until the table step's C12 deleted L27's station tiers,
     is deleted alone. (L20 undid L43 until the table step's B1-3 read Gix,
     Yawgmoth Praetor's and Unifying Theory's each-player payment on the
     controller's share; L20b, which undid L25, went with it in the table
     step's C3.)"""
-    assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
-        "L45": ("L10",),
-    }
-    assert legacy.deleted_with("L45") == {"L45", "L10"}
+    assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {}
+    assert legacy.deleted_with("L45") == {"L45"}
     assert legacy.deleted_with("L10c") == {"L10c"}
     assert legacy.deleted_with("L2a") == {"L2a"}
 
 
-@pytest.mark.parametrize(
-    ("flag", "name", "verb", "fact"),
-    [
-        # (row, card, the link's verb, the fact that row alone gives neither
-        # reading's value). Each card's text is its oracle text
-        # (``scryfall-lookup``).
-        # "Whenever you sacrifice a Food, you may pay {1}. If you do, look at
-        # the top two cards of your library. You may reveal a permanent card
-        # from among them and put it into your hand.": L45 puts back the
-        # option L10 drops
-        ("L45", "Trail of Crumbs", "Dig", "optional"),
-    ],
-)
-def test_a_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
-    """Deleting the row alone gives a fact that is neither card draw's reading
-    nor the record's; deleting it with the rows it names
-    (:func:`legacy.deleted_with`) gives none, and neither does deleting any
-    other row so on the same card: each row can be deleted with its named rows
-    as one visible change."""
-    assert (verb, fact) in _neither(name, frozenset({flag}))
+def test_a_row_deleted_alone_gives_either_reading():
+    """ "Whenever you sacrifice a Food, you may pay {1}. If you do, look at the
+    top two cards of your library. You may reveal a permanent card from among
+    them and put it into your hand." (Trail of Crumbs): L45 put back the
+    option L10 dropped; since the table step's C13 deleted L10, deleting any
+    row of the table alone gives each fact either card draw's reading or the
+    record's."""
     for dep in legacy.DRAW:
-        assert _neither(name, legacy.deleted_with(dep.flag)) == [], dep.flag
+        assert _neither("Trail of Crumbs", legacy.deleted_with(dep.flag)) == [], (
+            dep.flag
+        )
 
 
 def test_l9_an_if_you_win_is_an_outcome_of_the_record():
