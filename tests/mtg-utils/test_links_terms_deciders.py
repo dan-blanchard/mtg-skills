@@ -384,3 +384,52 @@ def test_a_row_still_turns_what_it_turned_on_every_share():
         # without the row, the share decides
         bare = legacy._read_for("opponent_decides", [], d, share)
         assert tm.decided(bare) is (share != "you"), share
+
+
+def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
+    """Two leave links are wrong by their card's text (the backlog), and the
+    share moves no number through either: the record's wait or payer is not
+    the instruction's own player there, so each reads as written on every
+    share (main's values on Commander, yours and theirs).
+
+    Mind Whip: "At the beginning of the upkeep of enchanted creature's
+    controller, that player may pay {3}. If they don't, this Aura deals 2
+    damage to that player and you tap that creature." phase writes the
+    damage on the enchanted creature, a leave link of 2 damage to a creature
+    the text does not give; the damage instruction acts on that creature, not
+    on the player who declines, so its wait is not aligned.
+
+    Soul Tithe: "At the beginning of the upkeep of enchanted permanent's
+    controller, that player sacrifices it unless they pay {X}, where X is its
+    mana value." phase writes the sacrifice on the Aura itself, where "it" is
+    the enchanted permanent; the payer does not control the Aura, so the
+    payer is not aligned, and the link is the card's own (no number reads a
+    side's creatures through it)."""
+    from mtg_utils._analysis.links import deaths, impact
+
+    damage = _site("Mind Whip", "DealDamage")
+    assert damage.record.after is not None
+    assert (damage.record.after.decider, damage.record.after.aligned) == (
+        "chosen_player",
+        False,
+    )
+    (payer,) = _site("Soul Tithe", "Sacrifice").record.decides
+    assert (payer.who, payer.how, payer.aligned) == ("chosen_player", "unless", False)
+    for name, (yours, theirs) in (
+        ("Mind Whip", (0.4011, 0.4357)),
+        ("Soul Tithe", (0.0, 0.0)),
+    ):
+        card = test_card(name)
+        builds = {
+            share: [
+                (lk.verb, lk.whose, lk.certain, lk.unpriced)
+                for lk in deaths.card_leave_links(card, share)
+            ]
+            for share in (None, "you", "another")
+        }
+        assert builds["you"] == builds["another"] == builds[None], name
+        got = [
+            impact.impact(card, impact.COMMANDER, side)[0]
+            for side in ("yours", "theirs")
+        ]
+        assert got == pytest.approx([yours, theirs], abs=5e-4), name
