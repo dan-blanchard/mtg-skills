@@ -792,10 +792,6 @@ def _unread(
     return _unread_kept(lambda _d, c: test(c))
 
 
-def _unplaced_as_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
-    return _with(rec, tm.Condition("unread", "unplaced", "game", "clause", "open"))
-
-
 def _unread_condition(c: tm.Condition) -> bool:
     return c.placed == "unread" and c.leaf == tm.UNREAD_CONDITION
 
@@ -2032,25 +2028,18 @@ def _holds_for_a_creature(d: DeathRead) -> bool:
     )
 
 
-def _ability_condition_unplaced(d: DeathRead) -> bool:
-    """L28b: the condition of the ability itself (the root's own: a
-    replacement's, a trigger's, a static's) has a leaf the record cannot place
-    (:data:`terms.UNPLACED_CONDITIONS`: "If damage would be dealt to Outfitted
-    Jouster while it's equipped, prevent that damage", a prevention effect by
-    CR 615.1a, "Effects that use the word 'prevent' are prevention effects",
-    which phase writes as a replacement with ``OnlyIfStatic``), which the record
-    keeps on the ability's own record only (``unplaced``) and carries to none
-    of its instructions, as it carries a condition it places."""
-    if not _reads_conditions(d):
-        return False
-    ab = d.site.record.ability
-    if ab is None or ab not in d.site.terms:
-        return False
-    held = d.site.terms[ab].unplaced
-    return any(
-        f"{tm.UNPLACED_CONDITIONS[tag]} ({tag})" in held
-        for tag in map(tag_of, tm.condition_leaves(getattr(d.root, "condition", None)))
-        if tag is not None and tag in tm.UNPLACED_CONDITIONS
+def _unread_carried(c: tm.Condition) -> bool:
+    """An ability's own condition the record cannot place, held as one it does
+    not read (``terms._unplaced_held``: asks ``unread``, placed where the
+    ability puts it, not the recovery stage's ``unread`` mark)."""
+    return c.asks == "unread" and c.placed != "unread"
+
+
+def _static_unread(d: DeathRead) -> bool:
+    """L28c: a static toughness reduction (its own or one an effect hands
+    out) whose record holds such a condition."""
+    return d.via in (VIA_STATIC, VIA_HANDED_OUT) and any(
+        map(_unread_carried, d.site.record.conditions)
     )
 
 
@@ -2446,6 +2435,31 @@ DEATH: tuple[Departure, ...] = (
         " some of the permanents it names always meet",
     ),
     Departure(
+        "L28c",
+        ("conditional", "own_condition"),
+        "a static toughness reduction, its own or one an effect hands out, under"
+        " the static's own condition the record cannot place (phase names it"
+        " only by its text, terms._unplaced_held: 'Enchanted creature gets"
+        " +3/+0 as long as it's attacking. Otherwise, it gets -2/-1.' —"
+        " Tahngarth's Rage) reads no condition, as before the record carried"
+        " such a condition (record fixes, part two, fix 4)",
+        2,
+        _static_unread,
+        reads=_unread(_unread_carried),
+        blocked_by="the record cannot say what a condition it does not place"
+        " asks, so it cannot tell a state of the game (a condition, the"
+        " ruling 'one value for every condition') from a condition on what"
+        " the creature the static applies to is or does (DEATH L32b's shape)"
+        " or on whose turn it is (L32c's): with L28c deleted, Tahngarth's"
+        " Rage's -2/-1 'Otherwise', which applies whenever the creature is"
+        " not attacking, would read the condition value (theirs 0.516 to"
+        " 0.361 on Commander) where by its text it holds on every turn the"
+        " creature does not attack, a question for the owner; Homarid's '-1/-1"
+        " as long as there is exactly one tide counter on this creature' (its"
+        " own counters, a condition by the owner's ruling G60) moves a link"
+        " fact and no number",
+    ),
+    Departure(
         "L32b",
         ("conditional", "own_condition", "cast_elsewhere", "decided"),
         "a static toughness reduction, its own or one an effect hands out,"
@@ -2564,24 +2578,6 @@ DEATH: tuple[Departure, ...] = (
         " en-Vec's 'Target opponent chooses any number of creatures they"
         " control. … destroy each of the chosen creatures that didn't attack"
         " this turn.' would be no other player's decision",
-    ),
-    Departure(
-        "L28b",
-        ("conditional",),
-        "the ability's own condition the record cannot place (a prevention"
-        " effect's 'while it's equipped', CR 615.1a, which phase writes as a"
-        " replacement with OnlyIfStatic), kept on the ability's record only, is"
-        " a condition of its instructions",
-        1,
-        _ability_condition_unplaced,
-        reads=_unplaced_as_condition,
-        blocked_by="the record carries an ability's own conditions to its"
-        " instructions but not one it cannot place (kept in the ability"
-        " record's unplaced): with L28b deleted, Outfitted Jouster's 'If damage"
-        " would be dealt to Outfitted Jouster while it's equipped, prevent that"
-        " damage. When damage is prevented this way, sacrifice an Equipment"
-        " attached to Outfitted Jouster.' would read as a sacrifice under no"
-        " condition, while its count-once word still says 'a condition'",
     ),
     Departure(
         "L17",

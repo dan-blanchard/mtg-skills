@@ -372,6 +372,23 @@ def _dec(
     return Decider(who=who, how=how, arm=arm, carried=carried, written=written)
 
 
+def _unplaced_held(
+    cond: object, placed: Placed, unplaced: list[str]
+) -> list[Condition]:
+    """An ability's own condition the record cannot place (``unplaced``: a
+    leaf of :data:`UNPLACED_CONDITIONS`), held as a condition it does not read
+    (asks ``unread``) on the ability and so on each of its instructions, as a
+    condition it places is carried: "If damage would be dealt to Outfitted
+    Jouster while it's equipped, prevent that damage. When damage is prevented
+    this way, sacrifice an Equipment attached to Outfitted Jouster." (phase's
+    replacement under ``OnlyIfStatic``: CR 615.1a, a prevention effect, and
+    its reflexive sacrifice happens only while that holds). Kept in
+    ``unplaced`` too: what it asks is not read."""
+    if not unplaced:
+        return []
+    return [Condition("unread", condition_leaf(cond), "game", placed, "open")]
+
+
 def _label_deciders(choices: list[Choice]) -> list[Decider]:
     """The decision of another player who chose a label gating the instruction
     (:meth:`_Builder._label_choice`): whether it happens is theirs."""
@@ -2537,6 +2554,7 @@ class _Builder:
         if placed is not None and r.present(cond) and not _is_not_terms(cond):
             got, more = self._condition(root, root, cond, placed)
             conditions.extend(got)
+            conditions.extend(_unplaced_held(cond, placed, more))
             unplaced.extend(more)
             if _is_mode_as_entered(cond):
                 choices.append(self._label_choice(ctx))
@@ -2552,6 +2570,7 @@ class _Builder:
             for part in restriction_parts(inner):
                 got, more = self._condition(root, root, part, "restriction")
                 conditions.extend(got)
+                conditions.extend(_unplaced_held(part, "restriction", more))
                 unplaced.extend(more)
         decides.extend(_label_deciders(choices))
         out = self.records[ctx.key] = Terms(

@@ -727,7 +727,8 @@ def test_the_removal_rows_a_gap_blocks():
     such a decision; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L3b: an "or" of the zones the ability works from held open;
-    L16b, L16d, L17, L17b, L28b; L16e: an "if you do" of the
+    L16b, L16d, L17, L17b; L28c: a static reduction's condition the record
+    cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
     creates it where no ruling or no record read settles that wait), a
@@ -754,7 +755,7 @@ def test_the_removal_rows_a_gap_blocks():
         "L17b",
         "L17c",
         "L27c",
-        "L28b",
+        "L28c",
         "L32b",
         "L32d",
         "L64",
@@ -914,12 +915,11 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Target opponent chooses any number of creatures they control. … destroy
         # each of the chosen creatures that didn't attack this turn."
         ("L16d", "Oracle en-Vec", "Unimplemented", "certain", False, True),
-        # "If damage would be dealt to Outfitted Jouster while it's equipped,
-        # prevent that damage. When damage is prevented this way, sacrifice an
-        # Equipment attached to Outfitted Jouster.": the replacement's own
-        # condition, which the record cannot place (legal in Historic Brawl,
-        # Competitive Brawl, Historic and Timeless)
-        ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
+        # "Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it
+        # gets -2/-1.": the static's own condition, which the record cannot place
+        # and carries since record fixes part two's fix 4, read as no condition
+        # (blocked)
+        ("L28c", "Tahngarth's Rage", "AddToughness", "conditional", False, True),
         # "Choose another target creature. Its controller may exile it with an
         # aegis counter on it."
         ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
@@ -1862,6 +1862,19 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         ("DRAW", "L28", "The Toymaker's Trap", "Draw", {}, "conditional", True),
         ("DRAW", "L28", "The Toymaker's Trap", "Draw", {}, "own_condition", False),
         ("DEATH", "L28", "The Toymaker's Trap", "Sacrifice", {}, "conditional", True),
+        # Fix 4: "If damage would be dealt to Outfitted Jouster while it's equipped,
+        # prevent that damage. When damage is prevented this way, sacrifice an
+        # Equipment attached to Outfitted Jouster.": the replacement's own
+        # condition, which the record cannot place, carried to its instructions
+        (
+            "DEATH",
+            "L28b",
+            "Outfitted Jouster",
+            "Sacrifice",
+            {},
+            "conditional",
+            True,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

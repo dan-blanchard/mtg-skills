@@ -1625,7 +1625,9 @@ phase-rs issue.
   the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b); a guessed outcome
   unplaced (The Toymaker's Trap, L28); an ability's own condition the record cannot place kept
   on the ability's record only, carried to none of its instructions (Outfitted Jouster's
-  replacement "while it's equipped", L28b); no payment for a cost leaf phase could not parse
+  replacement "while it's equipped", L28b; closed by ADR-0070's amendment "record fixes,
+  part two: eight one-card gaps in the record", fix 4, which carries such a condition and
+  holds a static reduction under it behind DEATH L28c); no payment for a cost leaf phase could not parse
   (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
   L8c); and two
@@ -1770,7 +1772,9 @@ phase-rs issue.
   Ring-bearer chosen is
   filed as `Choice(mode_as_entered)` with no condition, so Galadriel of Lothlórien's and
   Gandalf, Friend of the Shire's intervening "if you chose a creature other than ~ as your
-  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b). (Closed by
+  Ring-bearer" is lost, and Call of the Ring's is its trigger's event (L12b). (L28 and L12b
+  closed by ADR-0070's amendment "record fixes, part two: eight one-card gaps in the record",
+  fixes 3 and 1; DEATH L12c by its fix 2.) (Closed by
   ADR-0070's amendment "record fixes, part one: a delayed trigger's wait, a gift's
   delivery, hideaway's key": the gift delivery's cost, L19 of both tables; Horn of Plenty's
   delayed wait, L45b and L20; the hideaway link reads its linked play's record, L19b
