@@ -342,16 +342,26 @@ Boon is on the battlefield or in your graveyard"; no number moves either
 way). The tables now: :data:`DRAW` 23 rows (twelve blocked), :data:`MANA` 17
 (eleven blocked), :data:`DEATH` 27 (twenty blocked), :data:`USES` 2 (one
 blocked).
-The tables as the code has them now, phase C's three parts on main's B1-3:
-:data:`DRAW` 20 rows (ten blocked), :data:`MANA` 16 (ten blocked),
-:data:`DEATH` 25 (eighteen blocked), :data:`USES` 2 (one blocked).
+Phase C, part four: C3, another player's choice reads the one value (the
+ruling "one value for every condition"), deleted DRAW L25 for a gain on the
+controller's share (Shakedown Heavy's "defending player may have you draw a
+card") with L20b, DRAW L43 for an "if a player does / doesn't" (Browbeat's
+"If no one does"), MANA L44 (Divert Disaster's "unless its controller pays
+{2}. If they do") and DEATH L43 (Breaking Point's "If no one does"), and kept,
+each blocked, L25d (a gain that is the deciding player's own, read on their
+share: Harbor Guardian's "defending player may draw a card") and L43b (an
+"otherwise" arm the card-draw number already weighs at the rest of the other
+player's option: Zur's Weirding).
+The tables as the code has them now: :data:`DRAW` 19 rows (twelve blocked),
+:data:`MANA` 15 (ten blocked), :data:`DEATH` 24 (eighteen blocked),
+:data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
 mana reads the record" and "slice 4: removal reads the record"; its
 amendments "the table step, phase A", "the table step, phase C, part one",
-"the table step, phase C, part two" and "the table step, phase C, part
-three".
+"the table step, phase C, part two", "the table step, phase C, part
+three" and "the table step, phase C, part four".
 """
 
 from __future__ import annotations
@@ -373,7 +383,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     gating_reads,
     gating_wrappers,
-    instruction_player,
     is_flip_coin,
     iter_cost_leaves,
     iter_static_defs,
@@ -406,7 +415,10 @@ class DrawRead:
     instruction, its verb (``None`` unit, root and node for a keyword's own
     link), whether the instruction is the unit's own (not a
     body the unit hands out), whether it is a static's play permission
-    (``draws`` sets it; no row reads it since the table step deleted L41)."""
+    (``draws`` sets it; no row reads it since the table step deleted L41),
+    and the share the facts are read on (:func:`draw_facts` sets it: the
+    player the link is counted for, by who gains, ``draws.counted_share``;
+    L25d reads it)."""
 
     site: tm.Site
     unit: AbilityUnit | None
@@ -415,6 +427,7 @@ class DrawRead:
     verb: str
     own_unit: bool
     static: bool = False
+    share: tm.Share | None = None
 
 
 #: What a row's predicate reads: one card-draw, mana or leave link (or, for a
@@ -487,8 +500,9 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 #: ``drafts/design-b1-decider.md`` §2, rule 4), so no row stands for them
 #: (DRAW L25c, L25b, L49, MANA L25 and DEATH L25c, L43c went with B1-3);
 #: another player's and any player's "may" (another player's decision on
-#: every share, an opponent always able to take it: the design's rule 3)
-#: stand in DRAW L25 and DEATH L43.
+#: every share, an opponent always able to take it: the design's rule 3) read
+#: the one condition value since the table step's C3 deleted DRAW L25 and
+#: DEATH L43, but on a gain that is the deciding player's own (DRAW L25d).
 MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
 #: Where the record writes a "may" the instruction's own clause gives
 #: (:attr:`terms.Decider.written`).
@@ -968,17 +982,34 @@ def _another_pays(d: DrawRead) -> bool:
     )
 
 
-def _another_draws(d: DrawRead) -> bool:
-    return (
-        d.unit is not None
-        and d.verb == "Draw"
-        and instruction_player(
-            d.unit, d.root, d.node, getattr(d.node, "target", None), d.site.tree
-        ).opponent_decides
-    )
-
-
 # ── the table ──────────────────────────────────────────────────────────────────
+
+#: What blocks deleting L25d (the table step's C3 split L25 by whose the gain
+#: is, deleting the part on the controller's share).
+_GAINERS_OWN_MAY = (
+    "the record holds another player's 'may' as that player's decision on"
+    " every share, the gaining player's own included (terms.resolved reads"
+    " on the share only a decider who may be the controller): with L25d"
+    " deleted, Harbor Guardian's 'Whenever this creature attacks, defending"
+    " player may draw a card.' would be, on the defending player's own share,"
+    " another player's decision and no option of theirs, where it is their"
+    " own 'may'"
+)
+#: What blocks deleting L43b (the table step's C3 split L43 by the wait's
+#: relation, deleting the "if a player does / doesn't").
+_OTHERWISE_READ_TWICE = (
+    "the card-draw number weighs an 'otherwise' arm at the rest of its"
+    " condition's value (the owner's ruling on exclusive outcomes,"
+    " draw_impact._outcomes), the condition being the other player's option"
+    " here, and reads opponent_decides at the condition value too"
+    " (draw_impact.delivered_share), exempting only an 'if you don't' from"
+    " the second reading (draw_impact._weighed): with L43b deleted, Zur's"
+    " Weirding's 'Then any other player may pay 2 life. If a player does, put"
+    " that card into its owner's graveyard. Otherwise, that player draws a"
+    " card.' would read the other players' option twice (0.30 x 0.70 of each"
+    " draw: 0.2377 to 0.1664 cards on Commander), where the ruling reads it"
+    " once"
+)
 
 #: What blocks deleting L45b, and L20 on that card.
 _HORN = (
@@ -1165,31 +1196,34 @@ DRAW: tuple[Departure, ...] = (
         # and it is deleted alone
     ),
     Departure(
-        "L25",
+        "L25d",
         ("opponent_decides", "optional"),
         "another player's 'may' written on the instruction's own clause (its"
-        " own or a named player's, such as a target opponent's, each opponent's or"
-        " each other player's, the defending player's; 'defending player may"
-        " have you draw a card' — Shakedown Heavy; 'Target opponent may draw a"
-        " card.' — Phelddagrif, since the table step's B1-0 b names that"
-        " target opponent) is the controller's 'you may' (the clause's"
-        " optional flag), no other player's decision",
-        20,
-        lambda d: any(map(_wrapper_may_another, d.site.record.decides)),
+        " own or a named player's: a target opponent's, each opponent's, each"
+        " other player's, the defending player's), on a gain that is that"
+        " player's own (the link counted on another player's share:"
+        " 'defending player may draw a card' — Harbor Guardian; 'Target"
+        " opponent may draw a card.' — Phelddagrif; 'Then each opponent may"
+        " scry 1.' — Myr Custodian), is the gaining player's own 'may' (the"
+        " clause's optional flag), no other player's decision",
+        15,
+        lambda d: (
+            d.share == "another"
+            and any(map(_wrapper_may_another, d.site.record.decides))
+        ),
         reads=_another_may_yours,
+        blocked_by=_GAINERS_OWN_MAY,
     ),
     Departure(
-        "L43",
+        "L43b",
         ("opponent_decides",),
-        "an instruction after another player's option ('if a player does /"
-        " doesn't') is decided by no one else",
-        # 13 before the table step's B1-3: on the controller's share an
-        # each-player option the draw's own player takes is the controller's
-        # (Curse of Chaos, Gix, Yawgmoth Praetor, Unifying Theory), which no
-        # row turns
-        10,
-        _after_another,
+        "an 'otherwise' arm after another player's option ('If a player does,"
+        " put that card into its owner's graveyard. Otherwise, that player"
+        " draws a card.' — Zur's Weirding) is decided by no one else",
+        1,
+        lambda d: _after_another(d) and _otherwise_after(d.site.record),
         reads=_after_no_decider,
+        blocked_by=_OTHERWISE_READ_TWICE,
     ),
     Departure(
         "L10",
@@ -1291,21 +1325,6 @@ DRAW: tuple[Departure, ...] = (
         # it), so L20 deleted alone gives no fact neither reading has
     ),
     Departure(
-        "L20b",
-        ("opponent_decides",),
-        "another player decides a draw the shared player read"
-        " (reads.instruction_player) says another player decides",
-        4,
-        _another_draws,
-        sets=True,
-        # undoes L25 on all four of its cards (Tell Me What You See, Palantír
-        # of Orthanc, Combustible Gearhulk, Bane, Lord of Darkness): L25 reads
-        # the clause's other-player "may" as the controller's, L20b sets the
-        # decision back to the other player's, as the record has it; alone on
-        # an empty table it changes nothing
-        delete_with=("L25",),
-    ),
-    Departure(
         "L2",
         ("unpriced",),
         "an optional repeating trigger with a measured rate is held back to one"
@@ -1338,7 +1357,10 @@ def draw_facts(d: DrawRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     """The card-draw facts of one link (:data:`DERIVED`): each derived from
     the record as every row of :data:`DRAW` whose predicate holds and that
     names the fact reads it, read on ``share`` (:func:`_read_for`), then the
-    rows' values in table order."""
+    rows' values in table order. A row's predicate reads the share too
+    (:attr:`DrawRead.share`)."""
+    if d.share != share:
+        d = dataclasses.replace(d, share=share)
     rows = [dep for dep in DRAW if dep.words is None and dep.applies(d)]
     facts: dict[str, Any] = {
         name: derive(_read_for(name, rows, d, share))
@@ -1444,10 +1466,6 @@ def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     return _with(
         rec, tm.Condition("random_or_revealed", "flip", "chance", "clause", "open")
     )
-
-
-def _others_unless(x: tm.Decider) -> bool:
-    return x.how == "unless" and x.who != "you"
 
 
 def may_by_its_controller(root: object, node: object) -> bool:
@@ -1647,16 +1665,6 @@ MANA: tuple[Departure, ...] = (
         # may"; L45 deleted alone, the put is not optional where both
         # readings say optional
         delete_with=("L10",),
-    ),
-    Departure(
-        "L44",
-        ("opponent_pays",),
-        "an 'unless' another player pays on the spell's first clause is no"
-        " other player's decision: mana reads another player's payment only on"
-        " the unit's clause chain (L7b)",
-        1,
-        lambda d: any(_others_unless(x) for x in d.site.record.decides),
-        reads=_dropping(_others_unless),
     ),
     Departure(
         "L19",
@@ -2229,21 +2237,6 @@ def _after_open_flip(d: DeathRead) -> bool:
     )
 
 
-def _declined_by_another(d: DeathRead) -> bool:
-    """L43: the instruction waits on an option declined ("if no one does",
-    "if that player doesn't") whose decider is another player or any player,
-    not one who may be the controller (:data:`MAY_BE_YOU`: the share reads
-    those)."""
-    a = d.site.record.after
-    return (
-        _reads_conditions(d)
-        and a is not None
-        and a.relation == "did_not"
-        and a.decider not in (None, "you")
-        and a.decider not in MAY_BE_YOU
-    )
-
-
 def _punisher(d: DeathRead) -> bool:
     """L17b and L17c: a sacrifice its player may decline at a penalty
     (``reads.punisher_choice``)."""
@@ -2618,21 +2611,6 @@ DEATH: tuple[Departure, ...] = (
         " damage. When damage is prevented this way, sacrifice an Equipment"
         " attached to Outfitted Jouster.' would read as a sacrifice under no"
         " condition, while its count-once word still says 'a condition'",
-    ),
-    Departure(
-        "L43",
-        ("decided",),
-        "an instruction after another player's option declined ('if no one"
-        " does': any player's, or another player's) is decided by no one else"
-        " (reads.effect_decided_by_another reads only 'if a player does')."
-        " Any player's is another player's decision whoever controls the card:"
-        " Breaking Point's 'Any player may have Breaking Point deal 6 damage to"
-        " them. If no one does, destroy all creatures.' destroys only if no"
-        " player takes the damage, and each opponent may take it, so whether"
-        " the creatures are destroyed is never the controller's choice alone",
-        1,
-        _declined_by_another,
-        reads=_after_no_decider,
     ),
     Departure(
         "L17",

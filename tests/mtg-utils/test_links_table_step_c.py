@@ -1,5 +1,5 @@
 """The table step, phase C (ADR-0070's amendments "the table step, phase C, part
-one", "part two" and "part three"): the rows the owner ruled on, deleted one decision at a time, each moving
+one", "part two", "part three" and "part four"): the rows the owner ruled on, deleted one decision at a time, each moving
 per-card numbers. For each mover, its number through the public entry
 (``mana_made``, ``impact``, ``cards_gained``) on the three real boards, inside
 a two-sided range narrower than its move, around a value worked by hand in the
@@ -1258,3 +1258,67 @@ def test_fix2_a_restriction_its_cost_always_meets_is_no_condition():
 def test_fix2_a_restriction_its_cost_always_meets_reads_in_full(board, hand):
     value = impact(test_card("Tourach's Gate"), board, "yours")[0]
     assert value == pytest.approx(hand, abs=WITHIN)
+
+
+# ── part four, C3: another player's choice reads the one value (DRAW L25, L20b,
+# L43; MANA L44; DEATH L43) ─────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Shakedown Heavy ({2}{B} creature): "Whenever this creature attacks,
+        # defending player may have you draw a card. If they do, untap this
+        # creature and remove it from combat." Your draw, the defending
+        # player's decision: the one condition value, 0.70 ("Every condition in
+        # every per-card number reads ONE value, 0.70, whoever's the condition
+        # is: (...) another player's choice"). It was read as an option of
+        # yours (no value): 0.4921, 0.6253, 0.5945. One card a use, counted
+        # once (held by the count-once word "an opponent's choice"; before, "an
+        # optional trigger"), on the first turn it can attack after it arrives
+        # (it waits out summoning sickness, CR 302.6) while it is still out,
+        # delivered 0.95: the sum over cast turns c of the creature|3 arrival
+        # row's share A[c] / R[c] times the reach R[c + 1] times the copy's stay
+        # one turn on (``impact/table-c4/hand-c3.txt``).
+        # limited: 0.5180 x 0.95 x 0.70 = 0.3444
+        (LIMITED, 0.3444),
+        # brawl: 0.6582 x 0.95 x 0.70 = 0.4377
+        (BRAWL, 0.4377),
+        # commander: 0.6258 x 0.95 x 0.70 = 0.4162
+        (COMMANDER, 0.4162),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c3_another_players_choice_draws_at_the_condition_value(board, hand):
+    assert cards_gained(test_card("Shakedown Heavy"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Zur's Weirding ({3}{U} enchantment), left behind DRAW L43b: "If a
+        # player would draw a card, they reveal it instead. Then any other
+        # player may pay 2 life. If a player does, put that card into its
+        # owner's graveyard. Otherwise, that player draws a card." The
+        # "otherwise" arm is weighed at the rest of the one condition value
+        # (the owner's ruling on exclusive outcomes: "an "instead" or
+        # "otherwise" the arm its condition gives at that condition's (...)
+        # value and the other arm at the rest of it"), the other players'
+        # option read there once; deleting the row would read it a second
+        # time (x 0.70: 0.1374, 0.1562, 0.1664). The uses are the number's own
+        # replacement reading, an intermediate (0.6888, 0.7828, 0.8340).
+        # limited: 0.6888 x 0.95 x 0.30 = 0.1963
+        (LIMITED, 0.1963),
+        # brawl: 0.7828 x 0.95 x 0.30 = 0.2231
+        (BRAWL, 0.2231),
+        # commander: 0.8340 x 0.95 x 0.30 = 0.2377
+        (COMMANDER, 0.2377),
+    ],
+    ids=["limited", "brawl", "commander"],
+)
+def test_c3_an_otherwise_arm_reads_another_players_option_once(board, hand):
+    assert cards_gained(test_card("Zur's Weirding"), board) == pytest.approx(
+        hand, abs=WITHIN
+    )

@@ -80,31 +80,37 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Ten rows cannot be deleted without a wrong answer by the card's text
-    until a gap in the record, the link's key or a fact outside the record is
-    fixed (each names it); the rest can be deleted once they are ruled on.
-    L25 is not among them: who gains reads the defending player's draw as
-    theirs (Harbor Guardian, Sibilant Spirit: "Whenever this creature
-    attacks, defending player may draw a card.")."""
+    """Twelve rows cannot be deleted without a wrong answer by the card's text
+    until a gap in the record, the link's key, a fact outside the record or a
+    number's reading is fixed (each names it); the rest can be deleted once
+    they are ruled on. The table step's C3 split L25 by whose the gain is: the
+    part on the controller's share went (Shakedown Heavy's "defending player
+    may have you draw a card"), L25d stands for a gain that is the deciding
+    player's own (Harbor Guardian, Sibilant Spirit: "Whenever this creature
+    attacks, defending player may draw a card.": their draw, counted on
+    another player's share, their own "may" there)."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
         "L12b",
         "L19",
         "L19b",
         "L20",
+        "L25d",
         "L27b",
         "L27c",
         "L27d",
         "L28",
         "L33b",
+        "L43b",
         "L45b",
     }
-    # the gap L25 was blocked by, closed: with L25 deleted the defending
-    # player's draw is still theirs, so no decision of theirs reaches the
-    # controller's own card-draw number
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L25")
+    assert {"L25", "L20b", "L43"}.isdisjoint(dep.flag for dep in legacy.DRAW)
     for name in ("Harbor Guardian", "Sibilant Spirit"):
-        (draw,) = [link for link in _links(name, rest) if link.verb == "Draw"]
-        assert draw.whose == "theirs"
+        (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
+        assert (draw.whose, draw.optional, draw.opponent_decides) == (
+            "theirs",
+            True,
+            False,
+        )
 
 
 def test_an_empty_table_reads_the_record_alone():
@@ -174,11 +180,16 @@ def test_an_empty_table_reads_the_record_alone():
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
         # "Whenever this creature attacks, defending player may draw a card.":
-        # another player's "may" on the clause read as the controller's
-        ("L25", "Harbor Guardian", "Draw", "opponent_decides", False, True),
-        # "Any player may have Browbeat deal 5 damage to them. If no one does,
-        # target player draws three cards."
-        ("L43", "Browbeat", "Draw", "opponent_decides", False, True),
+        # another player's "may" on the clause, on a draw that is that player's
+        # own (counted on another player's share), read as the gaining
+        # player's own "may" (blocked)
+        ("L25d", "Harbor Guardian", "Draw", "opponent_decides", False, True),
+        # "Then any other player may pay 2 life. If a player does, put that card
+        # into its owner's graveyard. Otherwise, that player draws a card.": the
+        # "otherwise" arm after another player's option decided by no one else
+        # (blocked: the number weighs that arm at the rest of the option's
+        # value already)
+        ("L43b", "Zur's Weirding", "Draw", "opponent_decides", False, True),
         # "Whenever this creature deals combat damage to a player, you may discard
         # a card. If you do, draw a card.": the trigger's "you may" read on the
         # draw too
@@ -203,12 +214,6 @@ def test_an_empty_table_reads_the_record_alone():
         # unless they discard a land card.": the unit holds an "unless" another
         # player pays
         ("L20", "Compulsive Research", "Draw", "opponent_decides", True, False),
-        # "When this enchantment enters, target opponent may have you draw a card.
-        # If they don't, they lose 4 life and you surveil 1.": the shared player
-        # read gives the draw to the opponent's decision. False is L25's reading
-        # (the clause's "may" the controller's), which L20b undoes: the record's
-        # is True, as with the table (``delete_with``; the test below)
-        ("L20b", "Tell Me What You See", "Draw", "opponent_decides", True, False),
         # "… If they guessed wrong, they lose life equal to the number they
         # guessed and you draw a card.": a guessed outcome the record cannot place
         ("L28", "The Toymaker's Trap", "Draw", "conditional", True, False),
@@ -216,8 +221,7 @@ def test_an_empty_table_reads_the_record_alone():
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):
     """The row alone turns the fact: with the table it is card draw's reading
-    before slice 2, with the row removed the record's (L20b's, the reading of
-    the row it undoes: :attr:`legacy.Departure.delete_with`)."""
+    before slice 2, with the row removed the record's."""
     rest = tuple(dep for dep in legacy.DRAW if dep.flag != flag)
     full = [
         getattr(link, field) for link in _links(name, legacy.DRAW) if link.verb == verb
@@ -269,17 +273,17 @@ def _neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_rows_each_row_is_deleted_with():
-    """Five rows must be deleted with or after others: each undoes a row it
+    """Three rows must be deleted with or after others: each undoes a row it
     names on some card, or a row it names (L2) reads the fact it turns. L48,
     deleted with L27 until the table step's C12 deleted L27's station tiers,
     is deleted alone. (L20 undid L43 until the table step's B1-3 read Gix,
     Yawgmoth Praetor's and Unifying Theory's each-player payment on the
-    controller's share.)"""
+    controller's share; L20b, which undid L25, went with it in the table
+    step's C3.)"""
     assert {dep.flag: dep.delete_with for dep in legacy.DRAW if dep.delete_with} == {
         "L10": ("L2",),
         "L10c": ("L2",),
         "L45": ("L10", "L10c"),
-        "L20b": ("L25",),
     }
     assert legacy.deleted_with("L45") == {"L45", "L10", "L10c", "L2"}
     assert legacy.deleted_with("L2") == {"L2"}
@@ -318,9 +322,6 @@ def test_the_rows_each_row_is_deleted_with():
         # "Whenever you exert a creature, you may discard a card. If you do,
         # draw a card.": L45 puts back the option L10c drops
         ("L45", "Battlefield Scavenger", "Draw", "optional"),
-        # "target opponent may have you draw a card": L20b gives back the
-        # decision L25 takes away
-        ("L20b", "Tell Me What You See", "Draw", "opponent_decides"),
     ],
 )
 def test_a_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
@@ -542,9 +543,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "When this creature enters, you may sacrifice a land. If you do,
         # search …": the trigger's "you may" read on the search too
         ("L45", "Springbloom Druid", "SearchLibrary", "optional", True, False),
-        # "Counter target spell unless its controller pays {2}. If they do,
-        # you create a Lander token."
-        ("L44", "Divert Disaster", "Lander", "opponent_pays", False, True),
         # "Gift a Treasure (You may promise an opponent a gift as you cast
         # this spell. If you do, they create a Treasure token …)"
         ("L19", "Blooming Blast", "GiftDelivery", "conditional", True, False),
@@ -951,9 +949,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # condition, which the record cannot place (legal in Historic Brawl,
         # Competitive Brawl, Historic and Timeless)
         ("L28b", "Outfitted Jouster", "Sacrifice", "conditional", True, False),
-        # "Any player may have Breaking Point deal 6 damage to them. If no one
-        # does, destroy all creatures."
-        ("L43", "Breaking Point", "DestroyAll", "certain", True, False),
         # "Choose another target creature. Its controller may exile it with an
         # aegis counter on it."
         ("L17", "Livio, Oathsworn Sentinel", "ChangeZone", "certain", False, True),
@@ -1662,6 +1657,40 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
             "conditional",
             False,
         ),
+        # C3: "Every condition in every per-card number reads ONE value, 0.70,
+        # whoever's the condition is: (...) another player's choice" (the
+        # owner's ruling "one value for every condition"). "Whenever this
+        # creature attacks, defending player may have you draw a card. If they
+        # do, untap this creature and remove it from combat.": your draw,
+        # the defending player's decision, and no option of yours
+        ("DRAW", "L25", "Shakedown Heavy", "Draw", {}, "opponent_decides", True),
+        ("DRAW", "L25", "Shakedown Heavy", "Draw", {}, "optional", False),
+        # "When this enchantment enters, target opponent may have you draw a
+        # card. If they don't, they lose 4 life and you surveil 1.": the draw
+        # the target opponent decides (L20b, deleted with L25)
+        (
+            "DRAW",
+            "L20b",
+            "Tell Me What You See",
+            "Draw",
+            {},
+            "opponent_decides",
+            True,
+        ),
+        # "Any player may have Browbeat deal 5 damage to them. If no one does,
+        # target player draws three cards.": any player's option, another
+        # player's decision whoever controls the card
+        ("DRAW", "L43", "Browbeat", "Draw", {}, "opponent_decides", True),
+        # "Counter target spell unless its controller pays {2}. If they do, you
+        # create a Lander token.": the countered spell's controller decides
+        # (CR 118.12a: "[Do something] unless [a player does something else]"
+        # means "[A player may do something else]. If [that player doesn't],
+        # [do something]."), on your Lander's share too (not the instruction's
+        # own player)
+        ("MANA", "L44", "Divert Disaster", "Lander", {}, "opponent_pays", True),
+        # "Any player may have Breaking Point deal 6 damage to them. If no one
+        # does, destroy all creatures.": not certain, another player's decision
+        ("DEATH", "L43", "Breaking Point", "DestroyAll", {}, "certain", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
