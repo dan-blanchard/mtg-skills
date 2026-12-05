@@ -853,6 +853,25 @@ phase-rs issue.
   0.5156 theirs on Commander), the ADR's amendment "costs, part one", item 4. (iii) `terms.reflexive_on_mandatory`
   does not ask whose instruction the "when you do" waits on (no card of today's bulk has
   another player's).
+  (f2) LEFT BY COSTS, PART TWO AND ITS FIX ROUND 1 (ADR-0070's amendment "costs, part two: a cost
+  paid as an ability resolves is priced as an activation cost is", "Fix round 1"; proofs
+  `impact/costs-2/`, `impact/costs-2-fix1/`). (i) UNTAPPED CREATURES TO TAP ARE READ AS OTHERS
+  OF A CREATURE CARD, whatever the card is (`Board.untapped_others`: of your turns with the card
+  out as a creature of yours, those with as many more). Raff, Weatherlight Stalwart ("Whenever
+  you cast an instant or sorcery spell, you may tap two untapped creatures you control. If you
+  do, draw a card.") can tap itself (CR 302.6 stops only "A creature's activated ability with
+  the tap symbol or the untap symbol in its activation cost"): 0.7778 / 0.7628 / 0.7113 cards
+  (limited / Brawl / Commander) as built, 1.2624 / 1.2494 / 1.0973 with Raff one of the two
+  (`costs-2-fix1/raff-probe.txt`). Not fixed in the one place: of the sixteen cards the read
+  reaches (`costs-2-fix1/census-tapped-bd7ecee9.txt`), four creatures pay {T} beside the tap
+  and so tap others (CR 107.5: "A permanent that's already tapped can't be tapped again to pay
+  the cost": Tradewind Rider, Loam Dryad, Jaspera Sentinel, Saruli Caretaker), four creatures
+  pay none and may tap themselves (Raff; Larder Zombie's and Supportive Parents's activated
+  costs, and one card legal nowhere), and eight are no creature, where the read's condition on the
+  card being one of your creatures does not hold either (Springleaf Drum, Dragonbroods' Relic,
+  Scene of the Crime, Holdout Settlement, Survivors' Encampment, Unerring Sling, Symbiotic
+  Deployment, Prosperous Partnership). It needs the link to say whether the card is a creature
+  and whether its own {T} is paid, and the share read by each.
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
   controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
   part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:
