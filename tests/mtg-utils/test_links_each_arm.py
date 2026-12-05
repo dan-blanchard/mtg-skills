@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -154,3 +155,22 @@ def test_a_repeating_upgrade_reads_its_ceiling():
     assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.394, abs=0.002)
     assert impact(card, LIMITED, "theirs")[0] == pytest.approx(0.269, abs=0.002)
     assert impact(card, BRAWL, "theirs")[0] == pytest.approx(0.193, abs=0.002)
+
+
+# ── an "instead" that replaces the head of its own else_ability ───────────────
+
+
+def test_the_instruction_before_an_instead_of_another_kind_is_in_no_arm():
+    """Entish Restoration: "Sacrifice a land. Search your library for up to
+    two basic land cards, put them onto the battlefield tapped, then shuffle.
+    If you control a creature with power 4 or greater, instead search your
+    library for up to three basic land cards ..." The "instead" replaces the
+    search, not the sacrifice (CR 614.1a, 614.6): the land is sacrificed in
+    either arm, and the two searches are the arms."""
+    card = test_card("Entish Restoration")
+    (sacrifice,) = [
+        link for link in card_leave_links(card) if link.route == "sacrifice"
+    ]
+    assert sacrifice.branch == ()
+    searches = sorted((link.amount, _arms(link)) for link in card_mana_links(card))
+    assert searches == [(2, [("instead", "rest")]), (3, [("instead", "taken")])]

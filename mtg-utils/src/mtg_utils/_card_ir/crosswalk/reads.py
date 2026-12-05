@@ -4109,9 +4109,31 @@ def exclusive_arms(
         out.append(arm(node, "otherwise", "taken" if field == "effect" else "rest"))
     if field == "effect" and isinstance(sub, TypedMirrorNode):
         sub_kind = _instead_kind(sub)
-        if sub_kind and not _asks_this_way(sub):
+        if sub_kind and not _asks_this_way(sub) and not _replaces_its_else(node, sub):
             out.append(arm(sub, sub_kind, "rest"))
     return tuple(out)
+
+
+def _replaces_its_else(body: object, sub: object) -> bool:
+    """Whether an "instead" sub-ability of ``body`` replaces the head of its
+    own ``else_ability`` rather than ``body``'s instruction: its instruction is
+    of another kind than ``body``'s and the ``else_ability`` begins with one
+    of its own kind ("Target player sacrifices a creature of their choice. If
+    they do, you create a Food token. You create two Food tokens instead if
+    the sacrificed creature's toughness was 4 or greater" — The Wilds;
+    "Sacrifice a land. Search … If you control a creature with power 4 or
+    greater, instead search …" — Entish Restoration). ``body``'s instruction
+    resolves in either arm, as under :func:`_asks_this_way`: an "instead"
+    replaces only the event it names (CR 614.1a, 614.6)."""
+    if _instead_kind(sub) != "instead":
+        return False
+    other = getattr(sub, "else_ability", None)
+    own = tag_of(getattr(sub, "effect", None))
+    return (
+        isinstance(other, TypedMirrorNode)
+        and tag_of(getattr(body, "effect", None)) != own
+        and tag_of(getattr(other, "effect", None)) == own
+    )
 
 
 #: Conditions on what an earlier instruction of the ability did ("If you do";
