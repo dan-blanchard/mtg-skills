@@ -4269,8 +4269,10 @@ def ability_blockers(
     """What of one ability of the card itself keeps its links from counting
     every turn: its cost (the record's payments the whitelist does not
     measure, :func:`use_record_facts`), its activation restrictions
-    (:func:`_restriction_blockers`), its trigger (:func:`_event_blockers`), a
-    condition (:func:`_condition_blockers`), an
+    (:func:`_restriction_blockers`), its trigger (:func:`_event_blockers`;
+    an Equipment's trigger on its equipped creature also the word a condition
+    gives, :func:`waits_for_its_carrier`), a condition
+    (:func:`_condition_blockers`), an
     instruction that harms the card, and a limit the ability's text states
     that no node carries (``ConceptNode.unread``, the recovery stage's mark:
     a condition, a narrowing, a parked "Activate no more times each turn than
@@ -4286,6 +4288,11 @@ def ability_blockers(
         )
     elif unit.origin == "trigger":
         words += _event_blockers(tree, unit, rated)
+        if waits_for_its_carrier(tree, unit):
+            # an Equipment's trigger on its creature needs a creature wearing
+            # it (G73, by G51's reason): the word a condition gives, so the
+            # one condition value under the count-once ceiling
+            words.append(legacy.A_CONDITION)
     words += _condition_blockers(unit)
     if _harms_its_card(unit):
         words.append("it harms its own card")
@@ -4423,6 +4430,26 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     return out
+
+
+def waits_for_its_carrier(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger of an Equipment watches only the creature it equips
+    ("Whenever equipped creature deals combat damage to a player" — Sword of
+    Fire and Ice; "Whenever equipped creature dies" — Skullclamp; CR 301.5a):
+    its event comes only while a creature wears it. The owner's ruling G73
+    (2026-12-06), reaching G51's reading of an Equipment's carried ability:
+    such a trigger, with a "may" or without, reads the one condition value
+    under the count-once ceiling until an Equipment's carrier is read as a
+    supply (:func:`ability_blockers`). Not a trigger that also watches the
+    card itself ("Whenever this creature or equipped creature attacks" —
+    Tanuki Transplanter, a creature while it is not attached by reconfigure,
+    CR 702.151b): its own attack needs no carrier. Its equip mana is
+    ``DeathLink.hosted`` either way (:func:`event_facts`)."""
+    return (
+        unit.origin == "trigger"
+        and tag_of(_watched(unit)) == "AttachedTo"
+        and "Equipment" in tree.card_subtypes
+    )
 
 
 def _step_turns(tree: ConceptTree, unit: AbilityUnit) -> str:

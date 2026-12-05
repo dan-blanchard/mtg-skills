@@ -346,7 +346,9 @@ HAND = [
     ("Tuskeri Firewalker", cards_gained, (0.1126, 0.1645, 0.1413)),
     # not moved: haste, an Equipment's creature, an upkeep
     ("Glorybringer", "theirs", (0.2877, 0.3072, 0.4940)),
-    ("Trailblazer's Torch", "theirs", (0.0456, 0.0446, 0.0666)),
+    # its reading at its rate (0.0456, 0.0446, 0.0666) x 0.70, under once:
+    # an Equipment's trigger on its creature reads the condition value (G73)
+    ("Trailblazer's Torch", "theirs", (0.0319, 0.0312, 0.0466)),
     ("Dark Confidant", cards_gained, (1.8420, 2.2208, 1.8292)),
 ]
 

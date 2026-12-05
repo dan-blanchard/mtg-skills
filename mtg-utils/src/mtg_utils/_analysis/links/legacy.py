@@ -486,7 +486,11 @@ narrowed to nine families, L2a to L2i, held by structure on the option as the
 table read it before (``tabled_option``), L2a to L2c ruled (G72), L2h reading
 the condition value (G73); DRAW L10, L45, L10c and MANA L45 went (S2, S3 and
 S5, exploit's and exert's give-up a cost in the record, G44, G74).
-The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
+Small fixes, part one: DRAW L2h went, its word ("a condition", G73) given by
+the shared whitelist to every Equipment's trigger on its equipped creature,
+with a "may" or without, in the three numbers
+(``deaths.waits_for_its_carrier``).
+The tables as the code has them now: :data:`DRAW` 17 rows (fifteen
 blocked), :data:`MANA` 8 (seven blocked), :data:`DEATH` 19 (sixteen
 blocked), :data:`USES` 2 (one blocked).
 
@@ -1125,9 +1129,7 @@ def _held_optional(
     search is L2c's, not L2d's; Neyam Shai Murad's return L2a's, not L2d's;
     Intet, the Dreamer's play L2d's, not L2e's). Deleting the first row hands
     such a link to the later one's family: the slice that deletes it adds the
-    later family's hold back. L2h adds another word, "a condition", so it
-    holds a link an earlier row holds too (Sword of Light and Shadow's return,
-    L2a's; Bob the Claymore's search, L2c's)."""
+    later family's hold back."""
 
     def holds(d: DrawRead) -> bool:
         return family(d) and not any(test(d) for test in earlier) and tabled_option(d)
@@ -1197,12 +1199,6 @@ def _unread_cast_terms(d: DrawRead) -> bool:
     )
 
 
-def _equipment_trigger(d: DrawRead) -> bool:
-    """W8: an Equipment's trigger on its equipped creature (the link carries
-    the equip mana, ``hosted``)."""
-    return _link_of(d).hosted is not None
-
-
 def _noncreature_own_combat(d: DrawRead) -> bool:
     """W9: a trigger on the card's own combat (the trigger watches the card
     itself, ``reads.trigger_watched``) on a card that is no creature and no
@@ -1226,12 +1222,6 @@ def _r6(_link: DrawLink) -> tuple[str, ...]:
     return (R6,)
 
 
-def _a_condition(_link: DrawLink) -> tuple[str, ...]:
-    """The count-once word a condition gives (``draws._tree_links``): the
-    one condition value under the count-once ceiling (G55)."""
-    return (A_CONDITION,)
-
-
 #: What blocks deleting L2a, L2b and L2c: the owner's ruling G72 (2026-12-06)
 #: holds them at main's reading until an input for the supply is measured.
 _SUPPLY_NOT_MEASURED = (
@@ -1243,7 +1233,9 @@ _SUPPLY_NOT_MEASURED = (
 )
 
 
-#: The nine families of C13, in the table's order (W1 to W9 of the design).
+#: The families of C13, in the table's order (W1 to W9 of the design; W8,
+#: an Equipment's trigger on its equipped creature, went with L2h: its word
+#: is the shared whitelist's, ``deaths.waits_for_its_carrier``).
 _W1 = _returns_from("Graveyard")
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
@@ -1251,7 +1243,6 @@ _W4 = _parked_in_its_unit
 _W5 = _wait_not_carried
 _W6 = _with_its_own_removal
 _W7 = _unread_cast_terms
-_W8 = _equipment_trigger
 _W9 = _noncreature_own_combat
 
 
@@ -1363,26 +1354,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " card rather than paying its mana cost')",
     ),
     Departure(
-        "L2h",
-        ("unpriced",),
-        "an optional repeating trigger of an Equipment on its equipped"
-        " creature ('Whenever equipped creature deals combat damage to a"
-        " player, you may draw two cards. If you do, discard a card.' — Mask"
-        " of Memory) reads the one condition value under the count-once"
-        " ceiling (the owner's G73, reaching G51's reading of a carried"
-        " ability): the word 'a condition', in place of its free 'you may'",
-        # 7 at the G73 slice's commit, which stated a count of cards it
-        # moves: Foot Chopper's and Saw's links read "a condition" already
-        6,
-        _held_optional(_W8),
-        words=_a_condition,
-        blocked_by="RULED (the owner's G73, 2026-12-06: 'The ruling on an"
-        " Equipment's carried ability (G51) reaches a trigger printed on the"
-        " Equipment itself (...) it reads the one condition value under the"
-        " count-once ceiling until an Equipment's carrier is a supply'):"
-        " released by an Equipment's carrier read as a supply",
-    ),
-    Departure(
         "L2i",
         ("unpriced",),
         "an optional repeating trigger on the card's own combat on a card that"
@@ -1392,7 +1363,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " — Izzet Keyrune, a creature only after its activated animation) is"
         " held to one use",
         1,
-        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W6, _W7, _W8),
+        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W6, _W7),
         words=_r6,
         blocked_by="the animation's cost read as what the trigger waits on (the"
         " use-rate table measures activated abilities, Board.use_rate, but"

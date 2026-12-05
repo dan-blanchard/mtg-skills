@@ -1886,8 +1886,6 @@ def _repeating(name: str, route: str | None = None) -> list[DeathLink]:
         "Yawgmoth, Thran Physician",
         # "Whenever a creature dies, untap this creature"
         "Goblin Sharpshooter",
-        # "Whenever equipped creature deals combat damage to a player"
-        "Sword of Fire and Ice",
         # "Whenever a player sacrifices a permanent"
         "Mayhem Devil",
         # "Whenever a nontoken creature you control dies"
@@ -1919,11 +1917,29 @@ def _repeating(name: str, route: str | None = None) -> list[DeathLink]:
 def test_a_priced_limit_lets_the_link_repeat(name):
     """Each limit here is one the number now prices from the card's text and
     the board (a timing restriction, a step, an attack, a supply, an event
-    with a narrowing it reads, an untap trigger, an Equipment's creature), so
-    the link counts every turn."""
+    with a narrowing it reads, an untap trigger), so the link counts every
+    turn."""
     assert _repeating(name), [
         (link.route, link.unpriced) for link in card_leave_links(test_card(name))
     ]
+
+
+def test_an_equipments_creature_is_the_condition_word():
+    """Sword of Fire and Ice: "Whenever equipped creature deals combat damage
+    to a player, this Equipment deals 2 damage to any target ...". Its event
+    is priced (its creature's combat, on the share of turns you have a
+    creature to carry it), but it needs a creature wearing it: the owner's
+    G73, reaching G51's carried ability, reads the one condition value under
+    the count-once ceiling, the word "a condition" on every link of it
+    (``deaths.waits_for_its_carrier``), and no ``conditional`` fact."""
+    links = [
+        link
+        for link in card_leave_links(test_card("Sword of Fire and Ice"))
+        if link.creature and link.repeatable
+    ]
+    assert links
+    assert all(link.unpriced == ("a condition",) for link in links)
+    assert not any(link.conditional for link in links)
 
 
 def test_the_supplies_a_cost_spends_are_facts():
@@ -1940,7 +1956,11 @@ def test_the_events_a_trigger_waits_for_are_facts():
     """The card's own combat, an Equipment's creature and its equip mana, the
     other combatant's filter, a dying creature's filter, an untap trigger."""
     assert _repeating("Glorybringer")[0].combat == "exerted"
-    (sword,) = _repeating("Sword of Fire and Ice")
+    (sword,) = [
+        link
+        for link in card_leave_links(test_card("Sword of Fire and Ice"))
+        if link.creature and link.repeatable and link.route == "damage"
+    ]
     assert (sword.combat, sword.hosted) == ("damage_player", 2)
     (lancer,) = _repeating("Suq'Ata Lancer")
     assert (lancer.combat, lancer.watched) == (
@@ -2141,11 +2161,17 @@ def test_a_parked_clause_carries_no_combat_limit_of_its_trigger():
     ],
 )
 def test_a_fallbacks_condition_stays_on_its_own_instruction(name, route):
-    """The mandatory instruction before a fallback counts every turn."""
+    """The mandatory instruction before a fallback carries no condition of
+    its own; it counts every turn, but for an Equipment's trigger on its
+    creature (Gisa's Favorite Shovel: "Whenever equipped creature attacks"),
+    whose word is the owner's G73, "a condition"."""
     assert [
         link
         for link in _creature_links(name)
-        if link.route == route and link.whose != "self" and not link.unpriced
+        if link.route == route
+        and link.whose != "self"
+        and not link.conditional
+        and link.unpriced == (("a condition",) if link.hosted is not None else ())
     ]
 
 

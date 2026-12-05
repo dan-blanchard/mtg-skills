@@ -329,22 +329,24 @@ def test_known_wrong_done_for_the_days_treasure_reads_no_option():
         ("Skeleton Key", 0.1778),
     ],
 )
-def test_an_equipments_own_trigger_reads_the_condition_value(name, value):
+def test_an_equipments_own_trigger_reads_the_condition_value(name, value, monkeypatch):
     """The owner's G73: the ruling on an Equipment's carried ability (G51)
     reaches a trigger printed on the Equipment itself: it needs a creature
     wearing it, so it reads the one condition value under the count-once
-    ceiling (G55) until an Equipment's carrier is a supply. Row L2h words such
-    a link "a condition" (``legacy.A_CONDITION``) in place of its free
-    option's count-once word; without the row, the free "may" reads at its
-    rate, uncapped."""
+    ceiling (G55) until an Equipment's carrier is a supply. The shared
+    whitelist words such a link "a condition" (``legacy.A_CONDITION``;
+    ``deaths.waits_for_its_carrier``, which replaced row L2h); without that
+    read, the free "may" reads at its rate, uncapped."""
+    from mtg_utils._analysis.links import deaths
+
     links = [k for k in _links(name, legacy.DRAW) if k.verb == "Draw"]
     assert links
     assert all(legacy.A_CONDITION in k.unpriced for k in links)
     assert not any(legacy.R6 in k.unpriced for k in links)
-    rest = tuple(dep for dep in legacy.DRAW if dep.flag != "L2h")
-    alone = [k for k in _links(name, rest) if k.verb == "Draw"]
-    assert not any(legacy.A_CONDITION in k.unpriced for k in alone)
     assert value - 0.002 < _commander(name) < value + 0.002
+    monkeypatch.setattr(deaths, "waits_for_its_carrier", lambda _tree, _unit: False)
+    alone = [k for k in _links(name, legacy.DRAW) if k.verb == "Draw"]
+    assert not any(legacy.A_CONDITION in k.unpriced for k in alone)
 
 
 def test_a_keyword_actions_give_up_is_a_cost():
@@ -396,3 +398,65 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
     ]
     assert not cast.conditional
     assert 0.6170 < _commander("Yennett, Cryptic Sovereign") < 0.6210
+
+
+# ── G73 reaches an Equipment's own trigger with no "may" ───────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "number", "values"),
+    [
+        # "Whenever equipped creature deals combat damage to a player, this
+        # Equipment deals 2 damage to any target and you draw a card." Its draw
+        # at its combat rate (1.0512 uses on Commander; 0.8553, 0.7296 on
+        # limited, Brawl) x 0.95 x 0.70, under once (0.8691 x 0.95 = 0.8256 on
+        # Commander). Main read the rate with no condition: 0.8126 / 0.6932 /
+        # 0.9986
+        ("Sword of Fire and Ice", "gained", (0.5688, 0.4852, 0.6990)),
+        # its 2 damage, main's reading at its rate (0.5773 / 0.3729 / 0.8979)
+        # x 0.70, under once (0.4192 / 0.3383 / 0.6594)
+        ("Sword of Fire and Ice", "theirs", (0.4041, 0.2610, 0.6285)),
+        # "Whenever equipped creature attacks, you may search your library for
+        # a basic land card, put it onto the battlefield tapped, then
+        # shuffle." Main's reading at its rate (4.0305 / 3.8758 / 5.9491) x
+        # 0.70, under once (3.5088 / 4.1427 / 4.9042)
+        ("Sword of the Animist", "mana", (2.8214, 2.7130, 4.1644)),
+        # "Whenever equipped creature dies, draw two cards." Counted once
+        # already (no measured rate for a dying equipped creature): 0.8806 /
+        # 0.8726 / 0.8905 uses x 2 x 0.95; G73 changes nothing
+        ("Skullclamp", "gained", (1.6731, 1.6579, 1.6920)),
+    ],
+)
+def test_an_equipments_mandatory_trigger_reads_the_condition_value(
+    name, number, values
+):
+    """G73 by its reason (the coordinator's note under it): an Equipment's
+    trigger on its equipped creature needs a creature wearing it whether or
+    not it says "may", so it reads the one condition value under the
+    count-once ceiling (G55): the smaller of once and the condition value
+    times its reading at its rate, never above main's. The word is the shared
+    whitelist's (``deaths.waits_for_its_carrier``), in the three numbers."""
+    card = test_card(name)
+    for board, value in zip((im.LIMITED, im.BRAWL, im.COMMANDER), values, strict=True):
+        if number == "gained":
+            got = draw_impact.cards_gained(card, board)
+        elif number == "mana":
+            got = mana_impact.mana_made(card, board)
+        else:
+            got = im.impact(card, board, number)[0]
+        assert got == pytest.approx(value, rel=0.002), (name, board.name)
+
+
+def test_an_equipment_that_attacks_itself_has_no_carrier_word():
+    """Tanuki Transplanter: "Whenever this creature or equipped creature
+    attacks, add an amount of {G} equal to its power." While it is not
+    attached it is a creature (CR 702.151b) and attacks with no carrier, so
+    the trigger is not an Equipment's trigger on its equipped creature
+    alone: no word, main's reading."""
+    links = [
+        k
+        for tree in trees_for(test_card("Tanuki Transplanter"))
+        for k in mana._held_links(tree)
+    ]
+    assert links
+    assert not any(legacy.A_CONDITION in k.unpriced for k in links)

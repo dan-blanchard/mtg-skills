@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Sixteen rows cannot be deleted without a wrong answer by the card's text
+    """Fifteen rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -97,7 +97,6 @@ def test_the_rows_a_gap_blocks():
         "L2e",
         "L2f",
         "L2g",
-        "L2h",
         "L2i",
         "L19b",
         "L25d",
