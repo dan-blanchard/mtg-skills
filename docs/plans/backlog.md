@@ -971,6 +971,59 @@ phase-rs issue.
   DEATH L3b, an "or" of the zones the ability works from held open by the record (Skyblade's
   Boon, no number either way), until the record settles such an "or" as it settles one zone or
   the owner rules.
+  Its fix round 1 (proofs `~/mtg/tuner-work/cause-graph/impact/table-c3-fix1/`) read a
+  restriction the card's own choice as it enters meets (Skarrgan Hellkite) and one the
+  ability's own cost always meets (Tourach's Gate) as met, both back at main's figures, and
+  left: (a) *Greater Gargadon's ability counted on the battlefield* ("Suspend 10—{R} /
+  Sacrifice an artifact, creature, or land: Remove a time counter from this card. Activate
+  only if this card is suspended."; CR 702.62b: "A card is "suspended" if it's in the exile
+  zone, has suspend, and has a time counter on it."). The ability works only while the card
+  is suspended, in exile, where the restriction is always met; the number counts it as one
+  used from the battlefield (an older misread of the zone: the record settles the exile zone
+  and holds the rest of "suspended" open), and the condition value now multiplies that use:
+  yours 0.4475 / 0.6588 / 0.7276 to 0.3132 / 0.4611 / 0.5093 (limited / Brawl / Commander).
+  To read: the ability's zone (exile, while suspended) and its uses there, the rest of
+  "suspended" met by that zone. (b) *Chainflinger and the ruling on an upgrade* ("{1}{R}, {T}:
+  This creature deals 1 damage to any target." beside "Threshold — {2}{R}, {T}: This creature
+  deals 2 damage to any target. Activate only if there are seven or more cards in your
+  graveyard."). The two {T} abilities are alternatives and the code reads the better of the
+  plain one and the condition value times the threshold one: theirs 0.1427 / 0.2272 / 0.3911
+  (main 0.2038 / 0.2990 / 0.4532), out of limited's removal row (line 0.16) and Commander's
+  (0.43). The owner's ruling on a better version "instead" ("the plain part in full, the
+  ceiling on what the upgrade adds") gives about 0.1399 + 0.70 x (0.2038 - 0.1399) = 0.185 on
+  limited and 0.3911 + 0.70 x (0.4532 - 0.3911) = 0.435 on Commander, in both rows. Waits on
+  the removal number weighing exclusive outcomes and an upgrade beside its plain form, as
+  Precipitous Drop (DEATH L32d) and Orochi Merge-Keeper (MANA L27b) do; Infected Vermin by
+  the same formula would read about 2.52, where the owner's ruling quotes 2.176. (c) *Combo
+  Attack* (above): 4.216 theirs on Commander, in every removal and wipe row, its two dealers
+  read as reach "all". (d) *Olórin's Searing Light's exile, each opponent's* ("Each opponent
+  exiles a creature with the greatest power among creatures that player controls."), the
+  fix round's fix 3, stopped by its stop rule. Two reads: whose, and how many. Whose is the
+  shared read's (`deaths._chosen_by_a_scoped_player`), extended to a filter phase leaves with
+  no controller under `player_scope: Opponent`, chosen on resolution, whose power bound is
+  over the scoped player's creatures (`PtComparison` of a `PropertyAggregate` whose source
+  filter's controller is `ScopedPlayer`), and to the scoped player named through a heading
+  target opponent (B1-3's entry (g) above: Strategic Betrayal, "Target opponent exiles a
+  creature they control and their graveyard.", Blot Out, End of the Hunt, Debt to the Kami,
+  Doomfall, Azula, Cunning Usurper: phase's `actor` `ParentTarget` over the `TargetOnly` of an
+  opponent, no wrapper scope; Early Winter's creature mode is "Exile target creature", either
+  side rightly). Alone it takes every such card's yours to nothing and moves no theirs
+  (Olórin's link read as theirs gives the same 0.6692 / 0.6824 / 0.7697; yours 0.5561 /
+  0.5398 / 0.6388 to 0; Strategic Betrayal yours 0.7891 / 0.8034 / 0.8650 to 0), no row.
+  How many needs more than the read: Liliana's Triumph's "Each opponent sacrifices a creature
+  of their choice" takes one of each opponent's by the sacrifice path alone
+  (`DeathLink.each_player`, set only for a sacrifice; `impact._edict`, `_edict_takes`,
+  `_each_side`; `labels.sweeps`), 1.884 on Commander and in its wipe row (line 2); the link
+  fact the number reads as one target of each opponent's (`per_opponent`) gives Olórin 0.4854
+  / 0.4877 / 1.2055, below the slice on limited and Brawl, and no wipe row (`sweeps` reads no
+  `per_opponent`). Counting each opponent's own pick as the sacrifice form is counted means
+  the edict path reading a move each player makes, in functions another branch edits. The
+  row consequence: Olórin's Searing Light stays out of every wipe row and in the removal row
+  on every board. Read as the sacrifice form is (a probe of the fix round, its link read with
+  the sacrifice's route and `each_player`, `table-c3-fix1/`, provisional) it gives 0.7478 /
+  0.7626 / 1.8319 theirs and 2.178 creatures a use on Commander, past the wipe line (2): in
+  Commander's wipe row with Liliana's Triumph, and in no two-player wipe row (one creature of
+  one opponent is removal there, the owner's decision of 2026-11-30).
 - **The table step's phase C, part two** (2026-12-04, ADR-0070's amendment "the table step,
   phase C, part two"; proofs `~/mtg/tuner-work/cause-graph/impact/table-c2/`). C-G53 deleted
   DRAW L31 and MANA L31 (a level, a station tier or "Solved" is a condition for now: eight
