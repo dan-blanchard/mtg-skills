@@ -4157,8 +4157,9 @@ def bodies(card: dict, board: Board) -> float:
     record facts, ``bodies.BodyLink``) is read through the pieces the removal,
     mana and card-draw numbers share (ADR-0070's amendment "the token count,
     slice 0"): each link at its chance (:func:`body_chance`), a conditional
-    repeating maker held to the count-once ceiling (:func:`body_readings`),
-    an "instead" on a repeating ability by the owner's ruling G57
+    repeating maker at the condition value times its repeating reading with
+    no one-use cap (:func:`body_worth`: the owner's ruling of 2026-12-09, for
+    the token count only), an "instead" on a repeating ability by the owner's ruling G57
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
     (:func:`use_value`). The token count's own rule stays: the best of the
@@ -4197,33 +4198,28 @@ def body_chance(body: BodyLink, board: Board) -> float:
 
 def body_worth(card: dict, body: BodyLink, board: Board) -> float:
     """The tokens one of ``card``'s body links makes over a game: each route
-    of a use (:func:`wait_routes`) at its weight, counting once a ceiling on
-    what it reads repeating at its own rate (the owner's ruling G55, "the
-    count-once ceiling is one rule in the four numbers")."""
+    of a use (:func:`wait_routes`) at its weight. A link that carries "a
+    condition" (``BodyLink.unpriced``) reads the condition value, and on a
+    repeating maker the value times its repeating reading at the token
+    count's own stated rate, with NO one-use cap: the owner's ruling of
+    2026-12-09, "Condition value, no one-use cap", which departs for the
+    token count only from the count-once ceiling the removal, mana and
+    card-draw numbers keep (G55)."""
     return (body.count or 1) * sum(
-        weight * (once if again is None else min(once, again))
-        for weight, once, again in _body_routes(card, body, board)
+        weight * worth for weight, worth in _body_routes(card, body, board)
     )
 
 
 def body_readings(
     card: dict, body: BodyLink, board: Board
 ) -> tuple[float, float | None]:
-    """:func:`body_worth`'s two readings of ``body``, before the count-once
-    ceiling takes the smaller: counted once, and repeating at its own rate
-    (``None`` where a route has no such reading), each route at its weight.
-    :func:`upgrade_worths` reads the ceiling on what an "instead" upgrade
-    adds from them (the owner's ruling G57)."""
-    once = again = 0.0
-    rated = True
-    for weight, one, more in _body_routes(card, body, board):
-        once += weight * one
-        if more is None:
-            rated = False
-        else:
-            again += weight * more
-    count = body.count or 1
-    return count * once, (count * again if rated else None)
+    """The token count's readings of ``body`` in the shape
+    :func:`upgrade_worths` takes (the owner's ruling G57 on an "instead"
+    upgrade, whose ceiling on the add reads a second reading): one reading,
+    :func:`body_worth`, and no second, since the token count has no one-use
+    cap (the owner's ruling of 2026-12-09), so an upgrade adds its whole
+    difference at its condition's value."""
+    return body_worth(card, body, board), None
 
 
 class _Given(NamedTuple):
@@ -4239,12 +4235,12 @@ class _Given(NamedTuple):
     spends: tuple[tuple[str, int], ...] = ()
 
 
-def _body_routes(
-    card: dict, body: BodyLink, board: Board
-) -> list[tuple[float, float, float | None]]:
-    """Each route of a use of ``body`` (:func:`wait_routes`): its weight, its
-    uses counted once at their chance, and repeating at its own rate
-    (``None`` where it has no such reading), per token."""
+def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, float]]:
+    """Each route of a use of ``body`` (:func:`wait_routes`): its weight and
+    its uses at their chance, per token: a link that carries "a condition"
+    read repeating at its stated rate where it repeats (:func:`repeat_reading`
+    with ``stated``: the condition value kept or added), never capped at one
+    use (the owner's ruling of 2026-12-09)."""
     mana_value = float(card.get("cmc") or 0)
     stays = stays_as(card)
 
@@ -4252,8 +4248,9 @@ def _body_routes(
         if on_its_leaving(read, stays):
             return sum(share for _turn, share in leave_turns(mana_value, board, stays))
         wait, arrival_share = sick_wait(read, board)
-        # a use the conservative rule holds back (a condition or another
-        # player's decision gates it: ``BodyLink.unpriced``) counts once
+        # a link read as it is repeats only with no word on it; one that
+        # carries "a condition" repeats through its repeating reading
+        # (``again``), its word dropped and the condition value kept
         repeatable = read.repeatable and not read.unpriced
         # an X the token waits for is paid on the cast: the use comes with
         # the cast of the card paid that much more (the coordinator's G100),
@@ -4307,12 +4304,10 @@ def _body_routes(
             return None
         return repeat_reading(read, read.unpriced, stated=True)
 
-    out: list[tuple[float, float, float | None]] = []
+    out: list[tuple[float, float]] = []
     for weight, read in wait_routes(body, board, body.skip_wait):
         repeating = again(read)
-        out.append(
-            (weight, worth(read), None if repeating is None else worth(repeating))
-        )
+        out.append((weight, worth(read if repeating is None else repeating)))
     return out
 
 
@@ -5571,8 +5566,9 @@ def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink)](
     rate, the stated one where the board measures none (the token count's:
     the owner's decision of 2026-12-08 keeps its stated event rate for a
     repeating maker on an event the board has no rate for, and builds no
-    count-once reason beyond a condition, so its ceiling is the smaller of
-    once and the condition value times that repeating reading)."""
+    count-once reason beyond a condition, and its ruling of 2026-12-09 no
+    one-use cap, so a held repeating maker reads the condition value times
+    that repeating reading: ``body_worth``)."""
     if not (link.repeatable and held):
         return None
     delivery = getattr(link, "via", "") or link.delivery
