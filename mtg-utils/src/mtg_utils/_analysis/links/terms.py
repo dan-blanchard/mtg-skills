@@ -2358,6 +2358,12 @@ def _picks_a_permanent(node: object) -> bool:
 _TARGETED_SACRIFICERS: frozenset[str] = frozenset({"TargetOpponent", "TargetPlayer"})
 
 
+#: The target of a cast that picks among the cards an earlier clause exiled
+#: ("from among them": phase's ``ExiledBySource``), whose constraint filters a
+#: pool of cards rather than gating one (:meth:`_Builder._cast_terms`).
+POOL_CASTS: frozenset[str] = frozenset({"ExiledBySource"})
+
+
 class _Builder:
     def __init__(self, tree: ConceptTree) -> None:
         self.tree = tree
@@ -3925,13 +3931,20 @@ class _Builder:
         spell with mana value less than or equal to Ryan's power" — Ryan
         Sinclair: phase's ``constraint``), a condition on what was revealed
         (the owner's ruling "one value for every condition": "a state of the
-        game, a count"); and the alternative cost paid as it is cast ("You may
+        game, a count"), where the cast is of one card; a constraint on which of
+        the cards exiled may be cast "from among them" (:data:`POOL_CASTS`:
+        "You may cast any number of spells with mana value 5 or less from among
+        them" — Hazoret's Undying Fury) filters a pool, no chance on one card,
+        and is not read here (DRAW L2g); and the alternative cost paid as it is
+        cast ("You may
         cast that card by discarding a card rather than paying its mana cost"
         — The Infamous Cruelclaw: ``alt_ability_cost``, CR 118.9), given up
         as the ability resolves, priced by its supply where the board
         measures it (:func:`own_cost_paid`)."""
         constraint = getattr(node, "constraint", MISSING)
-        if r.present(constraint):
+        if r.present(constraint) and tag_of(getattr(node, "target", None)) not in (
+            POOL_CASTS
+        ):
             conditions.append(
                 Condition(
                     "random_or_revealed",

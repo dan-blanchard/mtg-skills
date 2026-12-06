@@ -1289,6 +1289,18 @@ def _carried_unmeasured(d: DrawRead) -> bool:
     return held is not None and held.record.after == a
 
 
+def _pool_constraint(d: DrawRead) -> bool:
+    """W7: a cast that picks among the cards an earlier clause exiled
+    (:data:`terms.POOL_CASTS`) under a constraint on which of them may be
+    cast, which the record does not read (a filter on a pool, no chance on one
+    card: ``terms._Builder._cast_terms``)."""
+    return (
+        tag_of(d.node) == "CastFromZone"
+        and present(getattr(d.node, "constraint", None))
+        and tag_of(getattr(d.node, "target", None)) in tm.POOL_CASTS
+    )
+
+
 def _noncreature_own_combat(d: DrawRead) -> bool:
     """W9: a trigger on the card's own combat (the trigger watches the card
     itself, ``reads.trigger_watched``) on a card that is no creature and no
@@ -1385,6 +1397,7 @@ _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
 _W5 = _carried_unmeasured
+_W7 = _pool_constraint
 _W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
 
@@ -1485,6 +1498,27 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         blocked_by=_UNMEASURED_CARRIED,
     ),
     Departure(
+        "L2g",
+        ("unpriced",),
+        "an optional repeating trigger's cast that picks among the cards it"
+        " exiled under a constraint on which may be cast (W7, :func:"
+        "`_pool_constraint`: 'look at the top six cards of your library. You"
+        " may cast a spell from among them with mana value less than or equal to"
+        " the greatest power among attacking creatures you control' — Cosmic"
+        " Cube) is held to one use",
+        # 6 before record fixes, part five, fix 6: a cast of one card reads
+        # its constraint as a condition and its alternative cost as a payment
+        2,
+        _held_optional(_W7, _W1, _W2, _W3, _W4, _W5),
+        words=_r6,
+        blocked_by="the record does not read a constraint on which of a pool of"
+        " exiled cards may be cast (a filter on the pool, no chance on one card;"
+        " no ruling reads it); with L2g deleted, Cosmic Cube's and Kiora,"
+        " Sovereign of the Deep's casts would read a free repeating option, no"
+        " number moving (Cosmic Cube's dig is its ability's better link, 1.928"
+        " cards on Commander; Kiora's X is an amount counted off the board)",
+    ),
+    Departure(
         "L2i",
         ("unpriced",),
         "an optional repeating trigger on the card's own combat on a card that"
@@ -1494,7 +1528,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " — Izzet Keyrune, a creature only after its activated animation) is"
         " held to one use",
         1,
-        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5),
+        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W7),
         words=_r6,
         blocked_by="the animation's cost read as what the trigger waits on (the"
         " use-rate table measures activated abilities, Board.use_rate, but"
@@ -1511,7 +1545,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Curse attached to you to one of your opponents. If you do, draw two"
         " cards.' — Lynde, Cheerful Tormentor) is held to one use",
         1,
-        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W9),
+        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W7, _W9),
         words=_r6,
         blocked_by="RULED (the coordinator's G84, 2026-12-06, under the owner's"
         " delegation: 'An optional repeating trigger whose option needs an"

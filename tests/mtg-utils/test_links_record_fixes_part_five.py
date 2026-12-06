@@ -43,7 +43,9 @@ Fix 6: a cast an instruction permits is subject to its own text
 (``terms._Builder._cast_terms``): a constraint on the spell cast is a condition on what
 was revealed (ONE-VALUE: "a state of the game, a count"), and the alternative cost paid
 as it is cast is a payment, priced by its supply where the board measures it
-(``terms.own_cost_paid``: a discard, from the cards you can spare). DRAW L2g went. Yennett,
+(``terms.own_cost_paid``: a discard, from the cards you can spare). DRAW L2g narrowed to a
+cast that picks among the cards exiled under a constraint on which may be cast (a filter
+on a pool, ``terms.POOL_CASTS``; Cosmic Cube), which the record does not read. Yennett,
 Cryptic Sovereign's dropped parity is outside the row (phase types no constraint: G77,
 known wrong).
 
@@ -392,3 +394,59 @@ def test_yawgmoth_demon_takes_no_creature_of_yours(board):
     # no creature of yours leaves by an artifact's sacrifice on its link: 0,
     # main's, on every board
     assert impact(test_card("Yawgmoth Demon"), BOARDS[board], "yours")[0] == 0.0
+
+
+def test_a_constraint_on_a_pool_of_exiled_cards_is_no_condition():
+    # Hazoret's Undying Fury: "Shuffle your library, then exile the top four
+    # cards. You may cast any number of spells with mana value 5 or less from
+    # among them without paying their mana costs." — a filter on the pool,
+    # read by no condition (main's reading)
+    casts = [
+        k
+        for k in card_draw_links(test_card("Hazoret's Undying Fury"))
+        if k.verb == "CastFromZone"
+    ]
+    assert casts
+    assert not any(k.conditional for k in casts)
+
+
+# ── fix 5's other movers, and fix 4's Nog (their names needed the snapshot) ────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "value", "hand"),
+    [
+        # Rotisserie Elemental: "Whenever this creature deals combat damage to a
+        # player, put a skewer counter on this creature. Then you may sacrifice
+        # it. If you do, exile the top X cards of your library, where X is the
+        # number of skewer counters on this creature. You may play those cards
+        # this turn.": the play waits on the card given up, once (costs, part
+        # two): 0.6578 uses on Commander (its own sacrifice's reading, the
+        # number's) x 0.95 x 0.5; main 0.3036
+        ("Rotisserie Elemental", "commander", cards_gained, 0.6578 * 0.95 * 0.5),
+        # Biting-Palm Ninja: "This creature enters with a menace counter on it.
+        # Whenever this creature deals combat damage to a player, you may remove
+        # a menace counter from it. When you do, (...) you choose a nonland card
+        # from it. Exile that card.": the exile waits on the counter, capped by
+        # the one it enters with; its leave link reads the card itself (a misread
+        # older than this slice, the backlog): the number's own once reading
+        # on Brawl, main 0.8595
+        ("Biting-Palm Ninja", "brawl", None, 0.8131),
+    ],
+)
+def test_fix_5_other_movers(name, board, value, hand):
+    card = test_card(name)
+    got = (
+        value(card, BOARDS[board])
+        if value is not None
+        else impact(card, BOARDS[board], "yours")[0]
+    )
+    assert got == pytest.approx(hand, abs=0.002)
+
+
+def test_nogs_printed_rogue_is_met():
+    # "{1}: If Nog is a Rogue, he becomes a Ferengi Scout with base power and
+    # toughness 3/4 and gains "Whenever Nog becomes tapped, surveil 2."" on a
+    # Ferengi Rogue (record fixes, part five, fix 4)
+    (surveil,) = card_draw_links(test_card("Nog, Ambitious Cadet"))
+    assert (surveil.verb, surveil.conditional) == ("Surveil", False)
