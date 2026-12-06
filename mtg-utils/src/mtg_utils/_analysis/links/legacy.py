@@ -2944,6 +2944,19 @@ def _mandatory(shape: str) -> Callable[[BodyRead], bool]:
     return lambda d: waits(d) and _mandatory_shape(d) == shape
 
 
+def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]:
+    """L1f and L1y: an "if you do" (``did``) or "if you don't" (``did_not``)
+    the record reads as a condition after an option under a condition of its
+    own (:attr:`terms.After.waits_on` ``conditional_option``)."""
+    waits = _waits_on("conditional_option")
+
+    def test(d: BodyRead) -> bool:
+        a = d.site.record.after
+        return waits(d) and a is not None and a.relation == relation
+
+    return test
+
+
 def _carried_unless(x: tm.Decider) -> bool:
     """Another player's "unless" the record carries to the instruction from
     an earlier one ("Counter target spell unless its controller pays {1}.
@@ -3168,11 +3181,30 @@ BODY: tuple[Departure, ...] = (
     Departure(
         "L1f",
         ("conditional", "own_condition"),
-        "an 'if you do' or 'if you don't' after an option under a condition of"
-        " its own is no condition of the token count",
-        8,
-        _body_row(_waits_on("conditional_option")),
+        "an 'if you do' after an option under a condition of its own is no"
+        " condition of the token count",
+        5,
+        _body_row(_after_option_under_a_condition("did")),
         reads=_drop_after,
+    ),
+    # FREE-DECLINE: "An 'if you don't' after the controller's own free option
+    # is no condition": declining is open whether or not the option's own
+    # condition holds
+    Departure(
+        "L1y",
+        ("conditional", "own_condition"),
+        "an 'if you don't' after an option of the controller's under a"
+        " condition of its own is no condition of the token count",
+        3,
+        _body_row(_after_option_under_a_condition("did_not")),
+        reads=_drop_after,
+        blocked_by="terms.after_is_condition reads a free decline only after a"
+        " free option or an action of the controller's, not after an option"
+        " under a condition of its own (waits on 'conditional_option': Fishing"
+        " Gear's 'If it's a permanent card, you may put it onto the"
+        " battlefield (...) If you don't, create'): with L1y deleted, a token"
+        " the controller always gets by declining would read the condition"
+        " value",
     ),
     # COST: an option the record cannot read reads the one condition value
     Departure(

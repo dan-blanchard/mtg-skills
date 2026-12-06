@@ -1881,10 +1881,12 @@ def test_l1a_is_read_with_the_rows_of_its_terms():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Four rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Five rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
-    deleted, where the text gives none); L1t and L1u hold an
+    deleted, where the text gives none), L1y an "if you don't" after an
+    option under a condition of its own, which the record's view reads as a
+    condition (a free decline by the text); L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1895,6 +1897,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1u",
         "L1v",
         "L1x",
+        "L1y",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1966,6 +1969,9 @@ def test_an_empty_body_table_reads_the_record_alone():
         # type with this creature, you may reveal it. If you do, create a 2/2
         # green Wolf creature token."
         ("L1f", "Wolf-Skull Shaman", 0, "conditional", True),
+        # "If it's a permanent card, you may put it onto the battlefield under
+        # your control. If you don't, create a 1/1 blue Fish creature token."
+        ("L1y", "Fishing Gear", 0, "conditional", True),
         # "{T}: You get {E}, then you may pay one or more {E}. If you do, create
         # an X/X black Aetherborn creature token"
         ("L1g", "Aether Refinery", 0, "conditional", True),
