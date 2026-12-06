@@ -922,17 +922,22 @@ def _held_delayed_wait(d: Read) -> bool:
     """The instruction is in a delayed trigger's body and waits on the
     "if you do" of the clause that creates it (:attr:`terms.After.delayed`),
     on an instruction of the controller's own that gives nothing up the
-    record reads (not :data:`terms.GIVING_UP_WAITS`): a free option (no
-    ruling reads an "if you do" after the controller's own free option), a
-    mandatory instruction or one the record cannot read, an option under a
+    record reads (not :data:`terms.GIVING_UP_WAITS`) and is no free option of
+    theirs: a mandatory instruction or one the record cannot read (an option
+    phase could not parse, ``unknown``: Boulder Jockey's "you may pay {D}";
+    a payer the record cannot name: Winter's Chill), an option under a
     condition of its own. A payment or an action of the controller's is read
-    as the record reads the same wait outside a delayed trigger."""
+    as the record reads the same wait outside a delayed trigger, and so,
+    since G62's slice (item 3), is a free option of theirs: no condition
+    (:func:`terms.free_choice`; the owner's ruling G62 of 2026-12-06,
+    Hazoret's Favor and Junkyo Bell)."""
     a = d.site.record.after
     return (
         a is not None
         and a.delayed
         and a.decider in (None, "you")
         and a.waits_on not in tm.GIVING_UP_WAITS
+        and not tm.free_choice(a)
     )
 
 
@@ -1403,25 +1408,24 @@ _OTHERWISE_READ_TWICE = (
     " once"
 )
 
-#: What blocks deleting L64 of card draw and of removal (the record fixes'
-#: part one carried a delayed trigger's creating clause's "if you do" into its
-#: body; the rows keep the reading before it where no ruling or no record
-#: read settles the wait).
+#: What blocks deleting DEATH L64 (the record fixes' part one carried a
+#: delayed trigger's creating clause's "if you do" into its body; the row keeps
+#: the reading before it where no record read settles the wait; DRAW L64 went
+#: with G63, its free-option part with G62's slice).
 _DELAYED_WAIT_GAP = (
-    "the owner has not been asked how an 'if you do' after the controller's"
-    " own free option reads: the record reads it as the controller's own"
-    " condition, the glossary's 'Free choice' reads declining an option at"
-    " the outcome best for the thing counted (with the row deleted,"
-    " Hazoret's Favor's 'you may have target"
-    " creature you control get +2/+0 and gain haste until end of turn. If you"
-    " do, sacrifice it at the beginning of the next end step.' would read your"
-    " creatures leaving at the condition value, 0.629 to 0.440 on Commander;"
-    " Junkyo Bell 0.604 to 0.423); and a payer the record cannot name"
-    " (Winter's Chill's 'its controller may pay {1} or {2}. If that player"
-    " doesn't, destroy that creature at end of combat', a wait on nothing the"
-    " record places: another player's choice on their creature, 0.770 to"
-    " 0.539 on Commander with the row deleted, and the controller's own"
-    " option on their own, the 0.841 the row keeps)"
+    "a wait in a delayed trigger's body on an instruction the record cannot"
+    " read: a payer the record cannot name (Winter's Chill's 'Choose X target"
+    " attacking creatures. For each of those creatures, its controller may pay"
+    " {1} or {2}. If that player doesn't, destroy that creature at end of"
+    " combat', a wait on nothing the record places: another player's choice"
+    " on their creature, 0.770 to 0.539 on Commander with the row deleted,"
+    " and the controller's own option on their own, the 0.841 the row keeps),"
+    " and an option phase could not parse (Boulder Jockey's 'you may pay {D}."
+    " If you do, create a 3/3 (...) Boulder (...) Sacrifice that token at the"
+    " beginning of the next end step', a land drop given up, legal nowhere):"
+    " delete the row when the record names the payer and reads the option"
+    " (a wait on the controller's own free option left the row with G62's"
+    " slice: the record reads it as no condition, terms.free_choice)"
 )
 
 #: What blocks deleting L27b, L27c and L27d of the three tables (the table
@@ -2364,10 +2368,18 @@ def _upgrades_a_plain_reduction(d: DeathRead) -> bool:
 def _recovered_after_yours(d: DeathRead) -> bool:
     """L16e: a clause phase left unparsed whose record waits on an "if you
     do" of the controller's own instruction (the record's ``After`` decided
-    by the controller or by no one: a payment, an action, a free option, a
-    mandatory instruction)."""
+    by the controller or by no one: a payment, an action, a mandatory
+    instruction), not a free option of theirs, which the record reads as no
+    condition since G62's slice (:func:`terms.free_choice`: Lurking
+    Spinecrawler's "you may choose a nonland card in your hand. If you
+    do")."""
     a = d.site.record.after
-    return d.via == VIA_RECOVERED and a is not None and a.decider in (None, "you")
+    return (
+        d.via == VIA_RECOVERED
+        and a is not None
+        and a.decider in (None, "you")
+        and not tm.free_choice(a)
+    )
 
 
 def _after_open_flip(d: DeathRead) -> bool:
@@ -2492,15 +2504,17 @@ DEATH: tuple[Departure, ...] = (
             "counter_uses",
         ),
         "an instruction in a delayed trigger's body reads no 'if you do' of the"
-        " clause that creates it, where that wait is on the controller's own"
-        " free option, a mandatory instruction or one the record cannot read",
+        " clause that creates it, where that wait is on a mandatory instruction"
+        " or one the record cannot read",
         # 6 since G62's slice, item 1: Gyrus, Waker of Corpses's and Séance's
         # "you may exile target creature card from your graveyard. If you do"
         # gives up a named kind of card, a payment the record now holds, so
         # their tokens' delayed exile reads the record's wait; 2 since item 2:
         # the record reads a wait on the controller's own free option as no
         # condition (terms.free_choice), which is the row's reading for
-        # Hazoret's Favor, Junkyo Bell, Attack-in-the-Box and Erica Ortegas
+        # Hazoret's Favor, Junkyo Bell, Attack-in-the-Box and Erica Ortegas;
+        # item 3 narrowed the row to the waits the record cannot read, so it
+        # no longer holds those four
         2,
         _held_delayed_wait,
         reads=_no_delayed_wait,
@@ -2711,11 +2725,12 @@ DEATH: tuple[Departure, ...] = (
         "L16e",
         ("conditional", "own_condition"),
         "a clause phase left unparsed that waits on an 'if you do' of the"
-        " controller's own instruction (a payment, an action, a free option or"
-        " a mandatory instruction) reads no condition for it",
+        " controller's own instruction (a payment, an action or a mandatory"
+        " instruction) reads no condition for it",
         # 3 since G62's slice, item 2: Lurking Spinecrawler's "you may choose
         # a nonland card in your hand. If you do" is the controller's own free
-        # option, no condition by the record (terms.free_choice)
+        # option, no condition by the record (terms.free_choice); item 3
+        # narrowed the row's predicate to leave it
         3,
         _recovered_after_yours,
         reads=_drop_after,
@@ -2730,9 +2745,11 @@ DEATH: tuple[Departure, ...] = (
         " it.' would read the condition value though the Goblin it sacrifices"
         " is the one the trigger names, there to sacrifice (theirs 0.181 to"
         " 0.127 on Commander, out of the limited and Brawl removal rows), and"
-        " Lurking"
-        " Spinecrawler's 'you may choose a nonland card in your hand. If you"
-        " do, ...' its free option as a condition",
+        " Giant Albatross's 'you may pay {1}{U}. If you do' would read mana paid"
+        " on a trigger, which no rate prices yet, as the condition value (a"
+        " free option's part left the row with G62's slice: Lurking"
+        " Spinecrawler's 'you may choose a nonland card in your hand. If you do'"
+        " is no condition by the record, terms.free_choice)",
     ),
     Departure(
         "L16b",

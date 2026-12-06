@@ -451,3 +451,39 @@ def test_item_2_a_give_up_still_reads_the_condition_value():
     main's 0.572 cards on Commander, not the 0.817 a free option reads."""
     got = cards_gained(test_card("Blighted Blackthorn"), BOARDS["commander"])
     assert abs(got - 0.572) < WITHIN
+
+
+# ── item 3: the rows ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        # "At the beginning of combat on your turn, you may have target creature
+        # you control get +2/+0 and gain haste until end of turn. If you do,
+        # sacrifice it at the beginning of the next end step.": main's 0.629 of
+        # your creatures on Commander, which the owner's ruling G62 names
+        ("Hazoret's Favor", 0.629),
+        # "At the beginning of your upkeep, you may have target creature you
+        # control get +X/+X until end of turn (...) If you do, sacrifice that
+        # creature at the beginning of the next end step.": main's 0.604
+        ("Junkyo Bell", 0.604),
+    ],
+)
+def test_item_3_the_free_option_reads_by_the_record_not_by_l64(name, value):
+    """DEATH L64's free-option part went: the record reads the wait on the
+    controller's own free option as no condition (``terms.free_choice``), so
+    the number is the same with the row and without it, main's reading."""
+    from mtg_utils._analysis.links import legacy
+
+    card = test_card(name)
+    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L64")
+    with_row = impact(card, BOARDS["commander"], "yours")[0]
+    saved = legacy.DEATH
+    try:
+        legacy.DEATH = rest
+        without = impact(card, BOARDS["commander"], "yours")[0]
+    finally:
+        legacy.DEATH = saved
+    assert abs(with_row - value) < WITHIN
+    assert with_row == without
