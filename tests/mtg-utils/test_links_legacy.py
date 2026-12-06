@@ -661,14 +661,13 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eleven removal rows cannot be deleted without a wrong answer by the
+    """Ten removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's), in the
-    record (L5b: no outcome for a coin flip's outcome the text gives; L8c:
-    the "instead" a condition of the one instruction phase types for both
-    forms; L8f: the "instead" typed on one object where the event it replaces
+    record (L5b: no outcome for a coin flip's outcome the text gives; L8f:
+    the "instead" typed on one object where the event it replaces
     is a sweep; L32d: no outcome for a static's "instead";
     L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
@@ -681,7 +680,9 @@ def test_the_removal_rows_a_gap_blocks():
     it twice, went with record fixes, part three: L8 and L8b with fixes 1
     and 2, the record marking "If X is N or more" as ``x_needed``'s and a
     check of the target on its own clause as ``narrowed``'s; L32b with G91,
-    a static's check of its creature as ``narrowed``'s; ``terms.carried``.)
+    a static's check of its creature as ``narrowed``'s; L8c with record fixes,
+    part four, fix 2, an "instead" that changes only how much its one typed
+    instruction does as ``amount``'s; ``terms.carried``.)
     The use
     row L60
     likewise (the record holds no payment for a cost leaf phase could not
@@ -689,7 +690,6 @@ def test_the_removal_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
         "L5",
         "L5b",
-        "L8c",
         "L8f",
         "L16e",
         "L17",
@@ -795,10 +795,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
-        # "Target creature deals damage to itself equal to its power. If that
-        # creature has flying, it deals twice that much damage to itself
-        # instead."
-        ("L8c", "Cut Propulsion", "DealDamage", "conditional", False, True),
         # "Creatures target player controls get -1/-1 until end of turn. If this
         # spell was kicked, those creatures get -2/-2 until end of turn
         # instead.": the "instead" typed on one target beside its base form, a

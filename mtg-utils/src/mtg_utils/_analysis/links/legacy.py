@@ -2266,7 +2266,10 @@ def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
 def _single_instead(d: DeathRead) -> object | None:
     """The clause of an "instead" phase types as the only instruction of its
     verb in the unit (the old reading's tag count), with no other condition
-    on the ability, else ``None``: L8c and L8e tell its two shapes apart."""
+    on the ability, else ``None``: L8f's shape (L8c's, an "instead" with no
+    base form beside it, went with record fixes, part four, fix 2: the
+    record marks its condition as the amount's, ``reads.instead_sizes_alone``;
+    L8e's with either/or outcomes' S8)."""
     if d.via != VIA_INSTRUCTION or d.root is None or d.unit is None:
         return None
     cond, clause = _own_wrapper_condition(d)
@@ -2288,17 +2291,6 @@ def _beside_the_instead(d: DeathRead, clause: object) -> bool:
     return any(
         c.node is not clause and tag_of(c.node) != "TargetOnly" for c in d.unit.effects
     )
-
-
-def _instead_alone(d: DeathRead) -> bool:
-    """L8c: an "instead" phase types with no base form beside it (the unit's
-    one instruction, beside the target it names: "Target creature deals
-    damage to itself equal to its power. If that creature has flying, it
-    deals twice that much damage to itself instead" — Cut Propulsion: one
-    ``DealDamage`` under ``TargetHasKeywordInstead``): it stands for the
-    instruction either way."""
-    clause = _single_instead(d)
-    return clause is not None and not _beside_the_instead(d, clause)
 
 
 def _instead_of_its_mass_form(d: DeathRead) -> bool:
@@ -2561,22 +2553,6 @@ DEATH: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L8c",
-        ("conditional", "own_condition"),
-        "an 'instead' phase types with no base form beside it (the unit's one"
-        " instruction beside the target it names) stands for the instruction"
-        " either way, no condition",
-        1,
-        _instead_alone,
-        sets={"conditional": False, "own_condition": False},
-        blocked_by="the record holds the 'instead' as a condition of the one"
-        " instruction phase types for both forms: with L8c deleted, Cut"
-        " Propulsion's 'Target creature deals damage to itself equal to its"
-        " power. If that creature has flying, it deals twice that much damage"
-        " to itself instead.' would read as conditional damage, though damage"
-        " is dealt with flying or without",
     ),
     Departure(
         "L8f",

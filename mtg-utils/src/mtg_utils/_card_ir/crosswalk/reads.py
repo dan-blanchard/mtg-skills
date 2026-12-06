@@ -11296,6 +11296,38 @@ def x_paid_needed(condition: object) -> int:
     return value if isinstance(value, int) else 0
 
 
+def instead_sizes_alone(root: object, wrapper: object) -> bool:
+    """Whether an "instead" on ``wrapper`` (:data:`INSTEAD_CONDITIONS`)
+    changes only how much its instruction does: phase types the instruction
+    once, as its "instead" form, a multiple of an amount (``Multiply``: "twice
+    that much"), and the ability's chain holds no other instruction but the
+    target it names (``TargetOnly``), so its base form is the same
+    instruction with the plain amount ("Target creature deals damage to
+    itself equal to its power. If that creature has flying, it deals twice
+    that much damage to itself instead." — Cut Propulsion: damage is dealt
+    with flying or without; CR 614.1a: an "instead" replaces the event). The
+    one read of that text: a removal link that reads no size from the amount
+    carries it (``deaths``' ``amount`` fact), and the terms record marks the
+    condition as the amount's (``terms.Condition.read_as`` ``amount``)."""
+    if tag_of(getattr(wrapper, "condition", None)) not in INSTEAD_CONDITIONS:
+        return False
+    effect = getattr(wrapper, "effect", None)
+    if tag_of(getattr(effect, "amount", None)) != "Multiply":
+        return False
+    head = getattr(root, "execute", None)
+    clause = head if isinstance(head, TypedMirrorNode) else root
+    for _ in range(40):
+        if not isinstance(clause, TypedMirrorNode):
+            return True
+        other = getattr(clause, "effect", None)
+        if other is not effect and tag_of(other) != "TargetOnly":
+            return False
+        if _present(getattr(clause, "else_ability", MISSING)):
+            return False
+        clause = getattr(clause, "sub_ability", None)
+    return False
+
+
 def target_check(condition: object) -> object | None:
     """The filter an instruction's own "if it's ..." checks its target
     against before it acts (phase's ``TargetMatchesFilter`` over a ``Typed``

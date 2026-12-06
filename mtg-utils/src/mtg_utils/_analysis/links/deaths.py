@@ -1955,15 +1955,17 @@ def _link(
                 "role": role,
                 "route": route,
                 "hit": bool(hit),
-                # the X it waits for, what its target has to be and a
-                # condition every creature it names meets are those facts',
-                # no condition
+                # the X it waits for, what its target has to be, a
+                # condition every creature it names meets and an "instead"
+                # that changes only an amount it reads no size from are
+                # those facts', no condition
                 "carries": frozenset(
                     fact
                     for fact, held in (
                         ("x_needed", bool(x_needed)),
                         ("narrowed", check is not None),
                         ("creature", bool(hit)),
+                        ("amount", amount is None and counted is None),
                     )
                     if held
                 ),

@@ -292,8 +292,12 @@ class Payment:
 #: condition every creature the target can be meets, read for a link that
 #: names a creature ("Destroy target nonland permanent if it's a creature or
 #: if {G}{W} was spent to cast this spell." — Mythos of Nethroi:
-#: ``reads.met_by_a_creature``, ``DeathLink.creature``).
-ReadAs = Literal["", "x_needed", "narrowed", "delay", "creature"]
+#: ``reads.met_by_a_creature``, ``DeathLink.creature``); ``amount``, an
+#: "instead" that changes only how much its one typed instruction does, a
+#: removal link reading no size from that amount ("If that creature has
+#: flying, it deals twice that much damage to itself instead." — Cut
+#: Propulsion: ``reads.instead_sizes_alone``).
+ReadAs = Literal["", "x_needed", "narrowed", "delay", "creature", "amount"]
 
 
 @dataclass(frozen=True)
@@ -1804,7 +1808,12 @@ def _guessed(cond: object) -> bool:
 
 
 def _read_as(
-    part: object, placed: Placed, *, whole: bool, unit: AbilityUnit | None
+    part: object,
+    placed: Placed,
+    *,
+    whole: bool,
+    unit: AbilityUnit | None,
+    sized: bool = False,
 ) -> ReadAs:
     """The link fact that reads a condition's words (:attr:`Condition.
     read_as`), by the shared read that fact is read by: the whole condition
@@ -1812,7 +1821,9 @@ def _read_as(
     is N or more" (``reads.x_paid_needed``: ``x_needed``) or a check of the
     instruction's target ("if it's red", ``reads.target_check``:
     ``narrowed``) or one every creature it targets meets ("if it's a creature
-    or if ...", ``reads.met_by_a_creature``: ``creature``); the whole
+    or if ...", ``reads.met_by_a_creature``: ``creature``) or an "instead"
+    that changes only how much the instruction does (``sized``,
+    ``reads.instead_sizes_alone``: ``amount``); the whole
     condition of a clause at or above it in its
     sentence (``clause`` or ``carried``, as the mana family's chain walk reads
     them) that is a threshold of the card's own counters its step trigger
@@ -1829,6 +1840,8 @@ def _read_as(
             return "narrowed"
         if r.met_by_a_creature(part):
             return "creature"
+        if sized:
+            return "amount"
     if placed in ("clause", "carried") and r.own_counter_delay(unit, part) is not None:
         return "delay"
     if placed == "static" and r.recipient_check(part) is not None:
@@ -3681,7 +3694,14 @@ class _Builder:
                     whose,
                     placed,
                     settled,
-                    _read_as(part, placed, whole=part is cond, unit=unit),
+                    _read_as(
+                        part,
+                        placed,
+                        whole=part is cond,
+                        unit=unit,
+                        sized=placed == "clause"
+                        and r.instead_sizes_alone(root, holder),
+                    ),
                 )
             )
         return out, unplaced

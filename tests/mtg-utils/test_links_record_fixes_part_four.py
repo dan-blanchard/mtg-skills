@@ -13,6 +13,13 @@ condition (unread), the "otherwise" sentence the rest, its recovery mark the fli
 "otherwise" (the owner's ruling R13: "an "instead" or "otherwise" the arm its condition
 gives at that condition's (...) value and the other arm at the rest of it"). DRAW L33b
 narrowed to the parked "Otherwise"s the record holds no outcome for.
+
+Fix 2: an "instead" phase types as the only instruction of its ability, a multiple of
+an amount ("twice that much"), changes only how much it does: its base form is the same
+instruction with the plain amount, done with the condition or without
+(``reads.instead_sizes_alone``). The record marks the condition as the amount's
+(``terms.Condition.read_as`` ``amount``), and a removal link that reads no size from the
+amount carries it, so reads no condition. DEATH L8c went; no number moved.
 """
 
 from __future__ import annotations
@@ -144,3 +151,32 @@ def test_fix_1_l33b_holds_the_parked_otherwise_the_record_holds_no_outcome_for()
     assert dep.cards == 2
     (link,) = card_draw_links(test_card("Matter Reshaper"))
     assert (link.conditional, link.branch) == (False, ())
+
+
+# ── fix 2: an "instead" that changes only an amount ─────────────────────────────
+
+
+def test_fix_2_an_instead_of_the_amount_alone_is_the_amounts():
+    """ "Target creature deals damage to itself equal to its power. If that creature
+    has flying, it deals twice that much damage to itself instead." (Cut Propulsion):
+    the damage is dealt with flying or without, only its size doubled (CR 614.1a: an
+    "instead" replaces the event it names). phase types the doubled form alone; the
+    record marks its condition as the amount's, and the removal link, whose size is
+    the creature's own power (no amount it reads), reads no condition."""
+    assert "L8c" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card("Cut Propulsion"))
+    rec = tm.terms(tree)[
+        tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
+    ]
+    (cond,) = rec.conditions
+    assert (cond.leaf, cond.placed, cond.read_as) == (
+        "TargetHasKeywordInstead",
+        "clause",
+        "amount",
+    )
+    (link,) = [k for k in card_leave_links(test_card("Cut Propulsion")) if k.creature]
+    assert (link.route, link.conditional, link.own_condition) == (
+        "damage",
+        False,
+        False,
+    )
