@@ -2691,15 +2691,18 @@ DEATH: tuple[Departure, ...] = (
         5,
         lambda d: _static_under(d, "target_or_event"),
         sets=_NO_TERMS,
-        blocked_by="DeathLink.narrowed is the reading of what a creature a"
-        " link takes has to be, and the static's own 'as long as it's a"
-        " Vampire. Otherwise' is that, the kind of creature the caster puts"
-        " the Aura on: with L32b deleted, Gift of Fangs's -2/-2 would be read"
-        " as a condition of the game (0.665 to 0.465 on Commander, theirs) and"
-        " never as the narrowing it is (a non-Vampire: 0.665), the same text"
-        " read twice once narrowed reads it: settle first which one owns a"
-        " condition on the creature a static applies to (as L8b's check of a"
-        " target)",
+        blocked_by="no fact owns the static's own check of the creature it"
+        " applies to: DeathLink.narrowed does not read it (deaths._static_shrink"
+        " narrows by the affected filter alone; Gift of Fangs's -2/-2 link holds"
+        " no narrowing). With L32b deleted, Gift of Fangs's -2/-2 would read the"
+        " condition value (theirs 0.665 to 0.465 on Commander); with narrowed"
+        " reading the check (a non-Vampire, 'Non:Vampire'), the record marking"
+        " it narrowed's (terms.Condition.read_as) and the row deleted, the five"
+        " cards' numbers move by the narrowing's own reading (Gift of Fangs"
+        " theirs 0.598 to 0.591 on limited and 0.665 on Commander unchanged,"
+        " yours 0.612 to 0.595 on Commander; Phyrexian Boon yours 0.597 to"
+        " 0.519, Serra's Boon yours 0.421 to 0.353 on Commander): a move left"
+        " to the coordinator (record fixes, part three, fix 3)",
     ),
     Departure(
         "L32c",
