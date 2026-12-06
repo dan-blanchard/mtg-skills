@@ -81,7 +81,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Twelve rows cannot be deleted without a wrong answer by the card's text
+    """Eleven rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -102,7 +102,6 @@ def test_the_rows_a_gap_blocks():
         "L2i",
         "L2j",
         "L19b",
-        "L27b",
         "L27d",
         "L33b",
     }
@@ -143,19 +142,6 @@ def test_an_empty_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
-        # "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective
-        # and gains "Whenever Kellan deals combat damage to a player, exile the
-        # top card of your library. You may play that card this turn."" on a
-        # Human Faerie Scout: the granted trigger read apart from a condition
-        # its printed type meets (blocked)
-        (
-            "L27b",
-            "Kellan, Planar Trailblazer",
-            "GrantCastingPermission",
-            "conditional",
-            False,
-            True,
-        ),
         # "During your turn, each non-Equipment artifact and non-Aura
         # enchantment you control with mana value 4 or greater is a 4/4
         # Elemental creature (...) and has "Whenever this creature deals combat

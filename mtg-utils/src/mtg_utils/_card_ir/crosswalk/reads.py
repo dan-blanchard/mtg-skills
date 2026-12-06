@@ -11512,6 +11512,44 @@ def met_by_its_own_event(tree: ConceptTree, root: object, condition: object) -> 
     )
 
 
+def met_by_its_printed_type(tree: ConceptTree, condition: object) -> bool:
+    """Whether a condition on the card itself asks only for types its printed
+    type line has (phase's ``SourceMatchesFilter`` of a ``Typed`` filter with
+    no controller and no property, each word a card type or a subtype the
+    card prints): "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie
+    Detective and gains ..." on a Human Faerie Scout (Kellan, Planar
+    Trailblazer), "{1}: If Nog is a Rogue, he becomes a Ferengi Scout ..." on
+    a Ferengi Rogue (Nog, Ambitious Cadet). The card the numbers count is the
+    card as it is printed, so its first use meets it: the owner's ruling of
+    2026-12-04 (G60), "Not this: a condition the counted use or event always
+    meets (Kellan, Planar Trailblazer's printed type; ...), which is none". A
+    type the card reaches only by its own earlier activations ("If this
+    creature is an Angel" on a Snow Creature — Spirit, Ascendant Spirit) is
+    not printed, and a quality ("As long as this creature is modified" —
+    Orochi Merge-Keeper) is no type: both stay conditions. ``terms`` settles
+    it ``always``."""
+    if tag_of(condition) != "SourceMatchesFilter":
+        return False
+    flt = getattr(condition, "filter", None)
+    words = list_field(flt, "type_filters")
+    if (
+        tag_of(flt) != "Typed"
+        or getattr(flt, "controller", None) is not None
+        or list_field(flt, "properties")
+        or not words
+    ):
+        return False
+    return all(
+        (isinstance(w, str) and w in tree.card_types)
+        or (
+            isinstance(w, MirrorVariant)
+            and w.key == "Subtype"
+            and w.inner in tree.card_subtypes
+        )
+        for w in words
+    )
+
+
 def counted_takers(wrapper: object) -> str | None:
     """The players a clause's instruction is repeated for, where it counts
     those who took an option an earlier instruction of the ability offered

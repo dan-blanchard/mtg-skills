@@ -19,6 +19,15 @@ it reads no condition there (``terms.after_is_condition``). "Then any other play
 pay 2 life. If a player does, put that card into its owner's graveyard. Otherwise, that
 player draws a card." (Zur's Weirding): the other players' option read once, at the
 rest of the one condition value. DRAW L43b went; no number moved.
+
+Fix 4: a condition on the card itself that asks only for types its printed type line
+has is met by the card the numbers count (``reads.met_by_its_printed_type``; the owner's
+ruling G60: "Not this: a condition the counted use or event always meets (Kellan,
+Planar Trailblazer's printed type; ...), which is none"): the record settles it
+``always``, on the clause and on what it grants. DRAW L27b went; no number moved. A type
+the card reaches by its own earlier activations stays a condition (G60: Ascendant
+Spirit); MANA L27b keeps Orochi Merge-Keeper's quality, an upgrade beside a plain form
+the mana number does not weigh across two abilities (G57), held at main's reading.
 """
 
 from __future__ import annotations
@@ -31,6 +40,7 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -121,5 +131,73 @@ def test_an_otherwise_arm_is_no_decision_of_its_own():
 )
 def test_zurs_weirding_reads_the_option_once(board, hand):
     assert cards_gained(test_card("Zur's Weirding"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+# ── fix 4: a type the card prints is met by the card counted ───────────────────
+
+
+def _settled(name: str, origin: str, unit: int, path: tuple) -> list[str]:
+    tree = trees_for(test_card(name))[0]
+    rec = tm.terms(tree)[tm.TermsKey(tree.name, origin, unit, path)]
+    return [c.settled for c in rec.conditions if c.leaf == "SourceMatchesFilter"]
+
+
+_GRANTED_PLAY = (
+    "effect",
+    "static_abilities",
+    0,
+    "modifications",
+    4,
+    "trigger",
+    "execute",
+    "sub_ability",
+    "effect",
+)
+
+
+def test_a_type_the_card_prints_is_met():
+    # "{1}{R}: If Kellan is a Scout, it becomes a Human Faerie Detective and
+    # gains "Whenever Kellan deals combat damage to a player, exile the top
+    # card of your library. You may play that card this turn."" on a Human
+    # Faerie Scout: met, on the clause and on the play it grants
+    assert _settled("Kellan, Planar Trailblazer", "ability", 0, ("effect",)) == [
+        "always"
+    ]
+    assert _settled("Kellan, Planar Trailblazer", "ability", 0, _GRANTED_PLAY) == [
+        "always"
+    ]
+    # "{2}{R}: If Kellan is a Detective, ...": a type it reaches only by its
+    # own first ability, a condition (G60)
+    assert _settled("Kellan, Planar Trailblazer", "ability", 1, ("effect",)) == ["open"]
+    (play,) = card_draw_links(test_card("Kellan, Planar Trailblazer"))
+    assert play.conditional is False
+
+
+def test_a_type_reached_by_its_own_activations_stays_a_condition():
+    # Ascendant Spirit, a Snow Creature — Spirit: "{S}{S}{S}{S}: If this
+    # creature is an Angel, put two +1/+1 counters on it and it gains
+    # "Whenever this creature deals combat damage to a player, draw a card."":
+    # Angel is reached by its own earlier activations ("{S}{S}{S}: If this
+    # creature is a Warrior, (...) it becomes a Spirit Warrior Angel"), a
+    # condition (G60)
+    (draw,) = card_draw_links(test_card("Ascendant Spirit"))
+    assert draw.conditional is True
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Orochi Merge-Keeper ("{T}: Add {G}. As long as this creature is
+        # modified, it has "{T}: Add {G}{G}.""), held behind MANA L27b at main's
+        # reading: the {G}{G} each turn it is out (the number's own figures)
+        ("limited", 5.1969),
+        ("brawl", 5.6712),
+        ("commander", 6.4651),
+    ],
+)
+def test_orochi_merge_keeper_is_held(board, hand):
+    assert mana_made(test_card("Orochi Merge-Keeper"), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )

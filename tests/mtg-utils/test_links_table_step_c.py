@@ -964,7 +964,8 @@ def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        # Kept behind DRAW L27b: "{1}{R}: If Kellan is a Scout, it becomes a Human
+        # Behind DRAW L27b until record fixes, part five, fix 4 settled it met
+        # in the record (reads.met_by_its_printed_type, the owner's G60): "{1}{R}: If Kellan is a Scout, it becomes a Human
         # Faerie Detective and gains "Whenever Kellan deals combat damage to a
         # player, exile the top card of your library. You may play that card
         # this turn."" on a Legendary Creature — Human Faerie Scout: its printed

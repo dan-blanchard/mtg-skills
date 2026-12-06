@@ -3697,13 +3697,16 @@ class _Builder:
                 # met by the card's own free choice as it enters, or by every
                 # use that pays the ability's cost: no condition
                 settled = "always"
-            elif r.met_by_own_pick(root, part) or r.met_by_its_own_event(
-                self.tree, root, part
+            elif (
+                r.met_by_own_pick(root, part)
+                or r.met_by_its_own_event(self.tree, root, part)
+                or r.met_by_its_printed_type(self.tree, part)
             ):
                 # the controller's own pick of the target it checks, a free
                 # choice read at its best ("If that's another creature" —
-                # backup), or what the event the number counts always is
-                # ("When Harold and Bob dies, if it was a creature"): no
+                # backup), what the event the number counts always is
+                # ("When Harold and Bob dies, if it was a creature"), or a
+                # type the card prints ("If Kellan is a Scout"): no
                 # condition, here and on what it grants
                 settled = "always"
             else:

@@ -321,7 +321,7 @@ own state condition (the ruling on a trigger's state condition), narrowed
 DRAW L27b to a filter on the card its printed type meets (Kellan, Planar
 Trailblazer's "If Kellan is a Scout") and MANA L27b, unchanged in what it
 holds, to one naming a quality beside a plain form (Orochi Merge-Keeper's
-"modified"; :func:`_met_or_a_quality`), narrowed DRAW L27d to a static's
+"modified"; :func:`_a_quality`), narrowed DRAW L27d to a static's
 whose-turn condition (Bello, Bard of the Brambles), and deleted DEATH L27b
 and L27d, whose cards (Freewind Equenaut's "As long as this creature is
 enchanted", Mirage Phalanx's soulbond pairing, Zurzoth, Chaos Rider's "if
@@ -889,48 +889,36 @@ def _granting_filters(d: Read) -> list[object]:
     ]
 
 
-def _met_or_a_quality(d: Read, flt: object) -> bool:
-    """Whether a filter on the card itself is met by its printed type line
-    (types alone, each one the card prints: "If Kellan is a Scout" on a
-    Human Faerie Scout, met on the use the number counts; the Opal cycle's
-    "if this enchantment is an enchantment") or names a quality of the card
-    ("As long as this creature is modified" — Orochi Merge-Keeper, an upgrade
-    beside its plain "{T}: Add {G}." that the number does not weigh yet: the
-    owner's ruling on a better version "instead"). A filter naming a type the
-    card does not print ("If this creature is an Angel" on a Snow Creature —
-    Spirit, reached by its own earlier activations) is neither."""
-    if list_field(flt, "properties"):
-        # any filter with a property is kept as a quality, with no check that
-        # a plain form of the same effect stands beside it: in phase C part
-        # three's census of granting conditions that is Orochi Merge-Keeper
-        # alone, and Taigam, Ojutai Master's "if Taigam attacked this turn",
-        # which gives a spell rebound and carries no link of the families
-        return True
-    words = list_field(flt, "type_filters")
-    tree = d.site.tree
-    return bool(words) and all(
-        (isinstance(w, str) and w in tree.card_types)
-        or (
-            isinstance(w, MirrorVariant)
-            and w.key == "Subtype"
-            and w.inner in tree.card_subtypes
-        )
-        for w in words
-    )
+def _a_quality(flt: object) -> bool:
+    """Whether a filter on the card itself names a quality of it ("As long
+    as this creature is modified" — Orochi Merge-Keeper, an upgrade beside
+    its plain "{T}: Add {G}." that the number does not weigh yet: the owner's
+    ruling G57 on a better version "instead"). A filter its printed type line
+    meets ("If Kellan is a Scout") is settled met by the record since record
+    fixes, part five, fix 4 (``reads.met_by_its_printed_type``, the owner's
+    ruling G60); one naming a type the card does not print ("If this
+    creature is an Angel" on a Snow Creature — Spirit, reached by its own
+    earlier activations) is a condition (G60)."""
+    # any filter with a property is kept as a quality, with no check that a
+    # plain form of the same effect stands beside it: in phase C part three's
+    # census of granting conditions that is Orochi Merge-Keeper alone, and
+    # Taigam, Ojutai Master's "if Taigam attacked this turn", which gives a
+    # spell rebound and carries no link of the families
+    return bool(list_field(flt, "properties"))
 
 
 def _granting_card_kept(d: Read, c: tm.Condition) -> bool:
     """A granting condition on the card's own state (:data:`_GRANTING_CARD`)
     that the owner's ruling of 2026-12-04 ("A granting condition on the
     card's own state is an ordinary condition") does not make one: a filter
-    on the card met by its printed type, or naming a quality beside a plain
-    form (:func:`_met_or_a_quality`). Its pairing, an Aura on it, a type it
-    reaches by its own earlier activations are conditions, read by the
-    record."""
+    on the card naming a quality beside a plain form (:func:`_a_quality`).
+    Its pairing, an Aura on it, a type it reaches by its own earlier
+    activations are conditions, read by the record; a type it prints is
+    settled met there (``reads.met_by_its_printed_type``)."""
     if not _GRANTING_CARD(c) or _tag(c.leaf) != "SourceMatchesFilter":
         return False
     found = _granting_filters(d)
-    return bool(found) and all(_met_or_a_quality(d, f) for f in found)
+    return bool(found) and all(map(_a_quality, found))
 
 
 def _granting_turn_kept(d: Read, c: tm.Condition) -> bool:
@@ -1570,18 +1558,18 @@ _DELAYED_WAIT_GAP = (
 #: another creature", Ascendant Spirit's "If this creature is an Angel" and
 #: Zurzoth, Chaos Rider's "if it's not their turn" read the record's condition.
 _GRANTING_CARD_GAP = (
-    "the record holds a condition on the granting card's own state as a plain"
-    " condition, whatever it asks: with the row deleted, Kellan, Planar"
-    " Trailblazer's '{1}{R}: If Kellan is a Scout, it becomes a Human Faerie"
-    ' Detective and gains "Whenever Kellan deals combat damage to a player,'
-    " exile the top card of your library. You may play that card this turn.\"'"
-    " would read the condition value though the card's printed type, Scout,"
-    " meets it on the use the number counts (the owner's ruling of 2026-12-04:"
-    " a condition the counted use always meets is none), and Orochi"
-    " Merge-Keeper's 'As long as this creature is modified, it has \"{T}: Add"
-    " {G}{G}.\"' would read below its plain '{T}: Add {G}.' plus what the"
-    " upgrade adds, which the number does not weigh yet (the owner's ruling on"
-    " a better version 'instead')"
+    "the mana number weighs no upgrade beside a plain form across two"
+    " abilities (impact.upgrade_worths weighs an 'instead' the record holds as"
+    " one outcome): with the row deleted, Orochi Merge-Keeper's 'As long as"
+    ' this creature is modified, it has "{T}: Add {G}{G}."\' would read the'
+    " condition value under the count-once ceiling and its plain '{T}: Add"
+    " {G}.' alone would count, 6.465 to 3.233 mana on Commander (5.197 to"
+    " 2.598 limited, 5.671 to 2.836 Brawl), where the owner's ruling G60 reads"
+    " it by G57, 'the plain part in full, the ceiling on what the upgrade"
+    " adds': 3.233 + min(0.713, 0.70 x 3.233) = 3.945 (3.259 limited, 3.526"
+    " Brawl; the once reading of the added {G} is the number's own, 0.713)."
+    " Held at main's reading until the record holds the granted upgrade and"
+    " the plain ability as one outcome (record fixes, part five, fix 4)"
 )
 _GRANTING_TURN_GAP = (
     "a question for the coordinator (record fixes, part five, fix 1, measured"
@@ -1611,18 +1599,6 @@ DRAW: tuple[Departure, ...] = (
         1,
         _chance,
         reads=_chance_condition,
-    ),
-    Departure(
-        "L27b",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on the granting card's own"
-        " characteristics that its printed type line meets or that names a"
-        " quality of it (_met_or_a_quality) is read from its own body, that"
-        " condition unread",
-        2,
-        _holds_kept(_granting_card_kept),
-        reads=_unread_kept(_granting_card_kept),
-        blocked_by=_GRANTING_CARD_GAP,
     ),
     Departure(
         "L27d",
@@ -1972,9 +1948,10 @@ MANA: tuple[Departure, ...] = (
         "L27b",
         ("conditional", "own_condition"),
         "a granted ability under a condition on the granting card's own"
-        " characteristics that its printed type line meets or that names a"
-        " quality of it (_met_or_a_quality) is read from its own body, that"
-        " condition unread",
+        " characteristics that names a quality of it (_a_quality: an upgrade"
+        " beside a plain form) is read from its own body, that condition"
+        " unread (a type its printed type line has is settled met by the"
+        " record since record fixes, part five, fix 4: DRAW L27b went)",
         1,
         _holds_kept(_granting_card_kept),
         reads=_unread_kept(_granting_card_kept),
