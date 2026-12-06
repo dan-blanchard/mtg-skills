@@ -160,7 +160,7 @@ condition of its own is Currency Converter's alone (held, above).
 
 `legacy.BODY` 16 rows, ten blocked (L1z, L1aa, L1eg, L1v, L1x, L1y, L1cn, L1t, L1u, L1my);
 L48, L1l, L1n, L1o, L1p and L1q unblocked. The other tables unchanged: DRAW 13 (eleven
-blocked), MANA 2 (one), DEATH 9 (seven), USES 2 (one).
+blocked), MANA 2 (one), DEATH 8 (six), USES 3 (two).
 
 ### Proofs
 
@@ -226,3 +226,32 @@ baseline `kit/baselines/c69499358f1e27d73d4c6a5d770fea4df551f556/` (65490cd2).
    sweeps too.
 2. **Currency Converter's outcome** stays L1n's while L1n stands (L1cn turns its condition
    alone, so no atom is turned by two rows); the outcome slice must hold it on L1cn too.
+
+### The rebase and what the review left (2026-12-08)
+
+The coordinator rebased the stack (slice 1 and this slice) onto main a8d28447 (record fixes,
+part six): head 6aad6921; conflicts in `legacy.py` only (the docstring's table line at most
+commits; its import list once, where three imports the combined code no longer uses were
+dropped). Against main's baseline (`kit/baselines/f39a60a9b1786caee133a5868bd11f457c312807`;
+`review-token-value-2/verdict-coordinator.txt`) the two slices together move `bodies` on 403
+cards (387 Commander-legal) and nothing else; lanes 0; the scan 42 rows, none not ok; the
+need pages change in order on 121 Commander and 69 Historic Brawl pages.
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-2.md`)
+recomputed, with a script of its own that takes the use counts from `impact.times`, the
+smaller of once and 0.70 times the stated-rate repeating reading for all 353 movers of this
+slice and all 403 of the stack on the three boards: none differs from the code. No card
+reads once for a reason the owner decided not to build; `stated` reaches the token count's
+ceiling only. Its own hand values (Georgiou, Terran Emperor 5.785; Thopter Assembly 1.917;
+Siege-Gang Lieutenant 1.236; Josu Vess, Lich Knight 4.945; Ophiomancer 0.631; Hidden
+Stockpile 0.614 and six more) equal the code's. On an X its caster pays the rulings' words
+give 0.788 for Blue Sun's Twilight, the removal number's reading of a timed sweep's X (the
+arrival at printed mana value plus X), not the 0.801 the coordinator's G100 quoted from the
+design's provisional hand value. Six mutations each fail a named test. Until the outcome
+rows go, Faramir, Prince of Ithilien stays at 7.733 (second in Commander's token top 40, in
+all 92 changed top 10s; 2.320 after) and Wedding Announcement is high on Brawl's pages.
+Among the cards entering top 10s, Urza, Planeswalker is a meld result no deck can hold (the
+backlog). Two judgment calls left for the backlog: Séance's optional exile from your
+graveyard reads the condition value where Hofri Ghostforge is held at none (G105); Thopter
+Assembly and Marit Lage's Slumber keep `repeatable` though each use removes the card (no
+number moves: once is the smaller).
