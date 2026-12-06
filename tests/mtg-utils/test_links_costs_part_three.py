@@ -154,8 +154,10 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
         # attack at the board's attack rate 0.42, three a use. Hand
         # (``costs-3/hand2.py``): the uses that supply pays for while it is out,
         # limited 0.2735, Brawl 0.4185, Commander 0.3394 (0.1709, 0.2774, 0.2172
-        # counting from the next turn), each at the worth of one repeating use,
-        # taken flat (0.5319, 0.4069, 0.6335): 0.1455, 0.1703, 0.2150. Main 0.523,
+        # counting from the next turn), are more than its use rate gives from the
+        # turn the energy first pays a use: 0.1776, 0.2881, 0.2263 uses, at 0.836,
+        # 0.603, 0.973 a use = 0.1485, 0.1737, 0.2203 (the verifier of fix round 2;
+        # the energy's uses at a flat worth, 0.1455, 0.1703, 0.2150, do not bind). Main 0.523,
         # 0.487, 0.711 (one aimed use as it arrives); out of limited's and
         # Commander's removal rows, still in Brawl's (its line 0.16).
         ("limited", 0.13, 0.16),

@@ -216,8 +216,8 @@ main itself); Chthonian Nightmare and Recurring Nightmare move on Brawl's yours 
 | Ovinomancer | theirs | 0.379 → 0.474 | 0.397 → 0.602 | 0.526 → 0.573 |
 | Ovinomancer | yours | 1.273 → 1.355 | 1.502 → 1.534 | 1.440 → 1.527 |
 | Recurring Nightmare (not Commander-legal) | yours | 0.806 | 0.791 → 0.835 | 0.869 |
- The
-lanes move on one card: Ovinomancer is no repeatable token maker (`card_reads.
+
+The lanes move on one card: Ovinomancer is no repeatable token maker (`card_reads.
 makes_tokens_repeatedly`: its Sheep token comes once, as the ability ends the card's stay).
 Whether the ceiling reaches a use that ends its card is the backlog's open question (f2) (ii).
 
@@ -433,7 +433,12 @@ accepted, and the deck's own energy and tokens, read per deck, are for the measu
 they read after round 1's items 1 to 3 and before item 0 (`f3-7755c4f1` against
 `final-r2-f1de06dc`: no cell differs): Aethersquall Ancient 0.742 theirs on Commander (limited
 0.123, out of limited's removal row again), Synth Eradicator 0.149 / 0.174 / 0.220 with haste
-(hand 0.1455 / 0.1703 / 0.2150, `hand2.py`: out of limited's and Commander's rows, in Brawl's),
+(the uses its own energy pays for, 0.2735 / 0.4185 / 0.3394 on limited / Brawl / Commander, are
+more than its use rate gives from the turn the energy first pays a use: 0.1776 / 0.2881 / 0.2263
+uses, at 0.836 / 0.603 / 0.973 a use = 0.1485 / 0.1737 / 0.2203, the verifier of fix round 2,
+`verify-costs-3-fix2/mine/hand_energy.py`; `hand2.py`'s 0.1455 / 0.1703 / 0.2150 took the
+energy's uses at a flat worth, which is not what binds: out of limited's and Commander's rows,
+in Brawl's),
 Dynavolt Tower, Roil Cartographer, Servant of the Conduit, Shielded Aether Thief, Aethergeode Miner,
 Aether Theorist, Tempest Harvester, Unstable Amulet, Aethertide Whale. Aethertorch Renegade's hold
 (two abilities share its energy) is back.
@@ -444,7 +449,7 @@ tap read the other-cost rate (0.2957 a turn) and the skipped untap was priced tw
 now left out when the use kind is chosen, so p is the plain tap's rate (a creature's
 `tap_creature`, 0.4076), then p / (1 + p). Fervent Paincaster 0.138 / 0.187 / 0.298 → 0.1745 /
 0.2373 / 0.3777 theirs (limited / Brawl / Commander; hand 0.1741 / 0.2372 / 0.3776, `hand3.py`:
-0.4271 / 0.6126 / 0.5271 uses at 0.4076 / 0.3872 / 0.7164 a use), back in limited's removal row
+0.4271 / 0.6126 / 0.5271 uses at 0.4086 / 0.3872 / 0.7164 a use), back in limited's removal row
 (line 0.16) and in Brawl's, never in Commander's (0.43). Angel of Condemnation (a mana cost, the
 grid) and Oasis Ritualist do not move; Hope Tender, Arena of Glory, Pride Sovereign and Basri pay
 mana too. The token count reads no skipped untap, so `bodies` keeps the exert as a cost
@@ -469,3 +474,24 @@ on 8 cards; yours on 17 cards; lanes on 1 cards; need pages (Commander board): 3
 values, 0 needs on one side only; need pages (Historic Brawl board): 185 in order, 189 in values, 0
 needs on one side only". CI's checks (`ci-f1de06dc.txt`) and the standing checks
 (`standing-checks-f1de06dc.txt`) pass on f1de06dc.
+
+The coordinator rebased the slice onto main 439dc6be (record fixes, part three; the rebase
+conflicted only in `legacy.py`'s docstring, both paragraphs kept): round 2's commits are 34bc1874,
+4f80d179, cbefc87b, 6bb34781. The dump of 6bb34781 against main 439dc6be's baseline
+(`kit/baselines/e581a23f783786340b276e5732c76bd8df5c17cd`; `verify-costs-3-fix2/6bb34781/`,
+`verdict-coordinator.txt`) gives the same 32 movers with the same cells, the same link facts (61
+cards) and the same row answers; lanes on Ovinomancer alone; the scan clean at 40 rows. The
+tables as the code has them now: DRAW 18 rows (sixteen blocked), MANA 6 (five blocked), DEATH 14
+(eleven blocked), USES 2 (one blocked).
+
+### What the verification of fix round 2 left (2026-12-07)
+
+The independent verifier (`~/mtg/tuner-work/cause-graph/drafts/verify-costs-3-fix2.md`) found no
+code problem: the energy refill is item 0 reversed by structure (`PayEnergy` / `GainEnergy`), the
+eleven energy cards equal their state before item 0 in every cell, Fervent Paincaster's hand
+value equals the code's and its removal-row answers equal main's on every board, each of four
+mutations fails named tests, and the rebase changed no mover. Its hand values for Aethersquall
+Ancient (the first payment three upkeeps after it arrives; its use rate binds), Roil Cartographer
+and Synth Eradicator equal the code's. Three text corrections, made above and in the test's
+comment: Synth Eradicator's hand value (the use rate binds, not the energy's uses), the rebase's
+account, a broken table.
