@@ -877,9 +877,11 @@ def test_a_land_that_returns_itself_to_hand_stands_in_for_its_land_drop():
 
 def test_an_opponents_choice_to_give_you_tokens_is_their_choice():
     """Terrapact Intimidator: "target opponent may have you create two Lander
-    tokens": another player's choice, at the board's stated share."""
+    tokens": another player's choice, at the board's one condition value: the
+    mana number reads ``opponent_pays`` so since record fixes, part five, fix
+    8 (MANA L7b, which read it as a condition, went)."""
     link = _link("Terrapact Intimidator")
-    assert (link.conditional, link.opponent_pays) == (True, True)
+    assert (link.conditional, link.opponent_pays) == (False, True)
 
 
 def test_a_creature_given_for_mana_by_an_instruction_is_a_sacrifice_for_mana():
