@@ -689,7 +689,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     TypedMirrorNode,
     condition_owned,
     controller_side,
-    counted_read,
     effect_targets,
     effect_wrapper_field,
     every_players_step,
