@@ -36,6 +36,7 @@ from mtg_utils._analysis.links import spreads
 from mtg_utils._analysis.links.bodies import BodyLink, card_body_links
 from mtg_utils._analysis.links.deaths import (
     ARMS_READ_KINDS,
+    EXERTED,
     ROUTES,
     CounterPlacement,
     DeathLink,
@@ -1769,7 +1770,7 @@ class Board:
             "blocks": blocks,
             "blocksorbecomesblocked": blocks + attack * blocked,
             "attacksorblocks": min(1.0, attack + blocks),
-            "exerted": attack / 2,
+            "exerted": attack / EXERT_EVERY,
             "damage_player": attack * (1.0 - blocked),
             "damage_creature": blocks + attack * blocked,
         }.get(event, self.event_rate)
@@ -3127,6 +3128,14 @@ def turns_out(
 #: phase a permanent is cast in, since most are cast before combat).
 PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
 
+#: An exerted permanent doesn't untap during its controller's next untap step
+#: (CR 701.43a: "To exert a permanent, you choose to have it not untap during
+#: your next untap step"), so a use that exerts it comes at most every other
+#: turn: its attack's (:meth:`Board.combat_rate`, ``exerted``) and an
+#: activated ability's whose cost exerts it (``deaths.EXERTED``), the uses of
+#: a tap ability's turns divided by it.
+EXERT_EVERY = 2
+
 
 class _Stepped(Protocol):
     """A link's step facts (``deaths.event_facts``): a death link or a body
@@ -4051,7 +4060,10 @@ def _share(
     share = board.names(link.watched)
     if link.hosted is not None:
         share *= over(board.carried)
-    if link.untapped_by:
+    if link.untapped_by == EXERTED:
+        # exerted as it is used: it skips its next untap (CR 701.43a)
+        share /= EXERT_EVERY
+    elif link.untapped_by:
         share *= (
             board.attack_rate if link.untapped_by == "attacks" else board.event_rate
         )

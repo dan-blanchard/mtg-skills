@@ -464,8 +464,9 @@ def cost_blockers(
 ) -> tuple[str, ...]:
     """The cost leaves of an activated ability the number does not price.
     It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
-    loyalty, the card's own sacrifice, exile or discard (it then goes off
-    once), a sacrifice of your own creatures with no further type or quality
+    loyalty, the card's own sacrifice, exile, discard or return to its owner's
+    hand (it then goes off once), exerting it (a use every other turn at
+    most), a sacrifice of your own creatures with no further type or quality
     named (capped by the creatures you have: ``DeathLink.sacrifices``),
     counters removed from the card itself where the counters it enters with
     bound the uses (:func:`counted_counter_uses`), and a supply it caps the
@@ -481,7 +482,11 @@ def cost_blockers(
             continue
         if tag == "Tap" and tag_of(target) in (None, "SelfRef"):
             continue
-        if tag in ("Sacrifice", "Exile") and tag_of(named) == "SelfRef":
+        if tag in ("Sacrifice", "Exile", "ReturnToHand") and tag_of(named) == "SelfRef":
+            continue
+        if tag == "Exert":
+            # exert's give-up is the untap it skips (CR 701.43a), read as the
+            # use's rate (``deaths.untapped_by``: ``exerted``)
             continue
         if (
             tag == "SetTapState"

@@ -9277,6 +9277,10 @@ _SELF_REMOVALS: frozenset[str] = frozenset(
         "Bounce",
         "PutAtLibraryPosition",
         "GiveControl",
+        # a cost's "Return this to its owner's hand" (Shigeki, Jukai
+        # Visionary): it goes off once, as the card's own sacrifice or exile
+        # in a cost does (ADR-0070's amendment "costs, part three")
+        "ReturnToHand",
     }
 )
 

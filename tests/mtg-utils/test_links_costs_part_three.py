@@ -12,6 +12,14 @@ supplies itself (its own counters, its own tokens, its own energy) reads as a DE
 a chance"): the ability goes off once the card's own producing trigger, at the rate the
 board already has for it, has paid for a use, and again as often as it refills
 (``supplies.Refill``, ``deaths.own_refill``, ``impact.refill_paid``).
+
+Item 2: a cost on the card itself that is always payable. Its return to its owner's
+hand is priced as its sacrifice is and goes off once (the owner's G54 and G81's reason;
+``reads._SELF_REMOVALS``); exerting it is the untap it skips (CR 701.43a; the owner's
+G74: exert's give-up is "already priced by the number's exert reading"), so a tap
+ability that exerts it reads its turns halved (``deaths.EXERTED``,
+``impact.EXERT_EVERY``); a counter put on it and its untap symbol stay held, no ruling
+pricing them.
 """
 
 from __future__ import annotations
@@ -19,9 +27,15 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import labels
-from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.deaths import EXERTED, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, impact, refill_paid
+from mtg_utils._analysis.links.impact import (
+    BOARDS,
+    EXERT_EVERY,
+    impact,
+    refill_paid,
+)
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils.testkit import test_card
@@ -134,5 +148,97 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
 )
 def test_item_1_row_crossings(name, boards):
     """Each leaves the removal row on these boards (main counted it there)."""
+    card = test_card(name)
+    assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
+
+
+# ── item 2: a cost on the card itself that is always payable ───────────────────
+
+
+def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
+    """ "{1}{G}, {T}, Return Shigeki to its owner's hand: Reveal the top four
+    cards of your library. You may put a land card from among them onto the
+    battlefield tapped." The card itself given up, always payable and no
+    condition, goes off once (the owner's G54 and G81's reason): no count-once
+    word, and the link does not repeat, as a use whose cost sacrifices the card."""
+    card = test_card("Shigeki, Jukai Visionary")
+    (link,) = [k for k in card_mana_links(card) if k.delivery == "activated"]
+    assert not link.unpriced
+    assert not link.repeatable
+
+
+@pytest.mark.parametrize(
+    ("name", "read", "low", "high"),
+    [
+        # "{T}, Return this creature to its owner's hand: Destroy target creature."
+        # Main read the count-once ceiling: the smaller of one use (timed: an
+        # activated ability counted once is aimed, 0.5726) and its repeating
+        # reading (0.5260); now the one use an ability that ends its card has:
+        # 0.5726, up.
+        ("Ovinomancer", "theirs", 0.560, 0.585),
+        # "{2}{W}, {T}, Exert this creature: Exile another target creature until
+        # this creature leaves the battlefield." Main 0.4922 (its repeating
+        # reading, 0.4955 uses, 0.9934 a use, under the ceiling's one use of
+        # 0.5558); exerted, it skips its next untap (CR 701.43a): the tap
+        # ability's turns halved, 0.4955 / 2 = 0.2477 uses, 0.9934 x 0.2477 =
+        # 0.2461, down.
+        ("Angel of Condemnation", "theirs", 0.22, 0.27),
+        # "{T}, Exert this creature: It deals 1 damage to target creature."
+        # Main 0.3627 (one use, under its repeating reading 0.3857 of 0.5383
+        # uses, 0.7165 a use); halved: 0.2691 uses, 0.7165 x 0.2691 = 0.1928.
+        ("Fervent Paincaster", "theirs", 0.17, 0.22),
+    ],
+)
+def test_item_2_movers_read_on_commander(name, read, low, high):
+    assert low <= impact(test_card(name), COMMANDER, read)[0] <= high
+
+
+def test_item_2_exert_halves_a_tap_abilitys_uses():
+    """The exerting ability's link says so (``untapped_by`` ``exerted``), and
+    the number divides its tap ability's turns by ``EXERT_EVERY``."""
+    links = [
+        k
+        for k in card_leave_links(test_card("Fervent Paincaster"))
+        if k.delivery == "activated" and k.narrowed == ()
+    ]
+    assert any(k.untapped_by == EXERTED for k in links)
+    assert EXERT_EVERY == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "read", "main"),
+    [
+        # held, (c): "Put a -0/-1 counter on this creature: Add {G}. Activate only
+        # once each turn." Its own toughness bounds the uses; no ruling prices it.
+        ("Wall of Roots", "mana", 0.919),
+        # held, (c): "{2}, {T}, Put a page counter on this artifact: Draw a card."
+        # and "When there are four or more page counters on this artifact, exile
+        # it": four uses at most; no ruling prices it.
+        ("Mazemind Tome", "cards", 0.833),
+        # held, (c): "{2}{R}, {Q}: ... damage equal to its power to any target." The
+        # untap symbol asks it be tapped first (CR 107.6); no ruling prices it.
+        ("Hateflayer", "theirs", 0.480),
+    ],
+)
+def test_item_2_held_kinds_keep_mains_reading(name: str, read: str, main: float):
+    card = test_card(name)
+    value = {
+        "theirs": lambda: impact(card, COMMANDER, "theirs")[0],
+        "cards": lambda: cards_gained(card, COMMANDER),
+        "mana": lambda: mana_made(card, COMMANDER),
+    }[read]()
+    assert value == pytest.approx(main, abs=5e-4)
+
+
+@pytest.mark.parametrize(
+    ("name", "boards"),
+    [
+        ("Angel of Condemnation", ("limited", "commander")),
+        ("Fervent Paincaster", ("limited", "brawl")),
+    ],
+)
+def test_item_2_row_crossings(name, boards):
+    """Exerted every other turn at most, each leaves the removal row on these
+    boards (main counted it there)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)

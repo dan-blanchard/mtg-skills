@@ -4828,11 +4828,28 @@ def _refill_event(tree: ConceptTree, unit: AbilityUnit) -> str | None:
     return f"cast:{breadth}" if breadth else None
 
 
+#: :func:`untapped_by` for an ability whose cost exerts the card ("{2}{W},
+#: {T}, Exert this creature: …" — Angel of Condemnation).
+EXERTED = "exerted"
+
+
 def untapped_by(tree: ConceptTree, unit: AbilityUnit) -> str:
     """For a {T} ability of a card that doesn't untap during your untap step,
     the event of the card's own trigger that untaps it (:func:`_untapping_event`:
-    ``DeathLink.untapped_by``, ``ManaLink.untapped_by``), else ``""``."""
+    ``DeathLink.untapped_by``, ``ManaLink.untapped_by``); :data:`EXERTED` for
+    one whose cost exerts the card, which then doesn't untap during its
+    controller's next untap step (CR 701.43a: "To exert a permanent, you
+    choose to have it not untap during your next untap step"): the skipped
+    untap is the cost (the owner's G74, exert's give-up "already priced by
+    the number's exert reading"), so the use comes at most every other turn
+    (``impact.EXERT_EVERY``); else ``""``."""
     activated = unit.origin == "ability" and unit.kind == "Activated"
+    if activated and any(
+        tag_of(leaf) == "Exert"
+        for cnode in unit.costs
+        for leaf in iter_cost_leaves(cnode.node)
+    ):
+        return EXERTED
     if activated and _taps_itself(unit) and _doesnt_untap(tree):
         return _untapping_event(tree)
     return ""
@@ -5770,8 +5787,9 @@ def death_links(
             tree, getattr(unit.node, "cost", None)
         )
         facts = event_facts(tree, unit)
-        if activated and _taps_itself(unit) and _doesnt_untap(tree):
-            facts = {**facts, "untapped_by": untapped_by(tree, unit)}
+        untaps = untapped_by(tree, unit)
+        if untaps:
+            facts = {**facts, "untapped_by": untaps}
         # a mode chosen at random is the record's, read on each link as it is
         # built (its ``branch``)
         unit_facts = {k: v for k, v in facts.items() if k != "random_modes"}
