@@ -96,7 +96,10 @@ non-Vampire's presence) = 0.591 on limited; Clutch of Undeath 0.557 x 0.908 (the
 non-Zombie figure) = 0.506; Nyx Infusion 0.547 x 0.9892 = 0.541; a non-black or non-white
 creature's figure 1.0 (Phyrexian Boon, Serra's Boon unchanged); on Commander the three
 opponents' boards together about 1. Your own creatures read the stated share of them
-(`Board.names`: 0.95 for a creature or card type, 0.78 for a colour) through the
+(`Board.names`: 1 − `one_subtype` (0.05, stated) = 0.95 for a creature type; 1 − the
+enchantment share (0.044, measured on limited) = 0.956 for a non-enchantment; 1 −
+`one_colour` (0.22, limited's measured mean of one colour, carried to Brawl and
+Commander) = 0.78 for a colour) through the
 number's own timed take, pinned at the number's values (Phyrexian Boon 0.519, Serra's
 Boon 0.353, Gift of Fangs 0.595 on Commander). No row crossing on any board. Verdict
 against the commit before's dump (`verdict-00000403-vs-3f2bc490.txt`): numbers on
@@ -122,9 +125,11 @@ the permanent is destroyed, either because it's a creature at that time or becau
 {G}{W} was spent to cast the spell."). The condition is read per named type: the shared
 read `reads.met_by_a_creature` (the condition, or an arm of its "or", checks the target
 is a creature) marks it `creature`, and a removal link that names a creature
-(`DeathLink.creature`) reads no condition for it. A noncreature permanent it names
-waits on the other arm; no number reads a condition for a noncreature (the removal row
-counts one by the label alone). Verdict (`verdict-9d9d8e75.txt`): nothing moved, scan 43
+(`DeathLink.creature`) reads no condition for it. Mythos of Nethroi's one leave and death
+link names every nonland permanent (`Permanent`, `Non:Land`) and carries `creature`, so it
+reads no condition for its noncreature reach either, as main's L13 read it. No number
+reads a condition for a noncreature (the removal row counts one by the label alone). A
+condition per named type waits on one link per type (backlog). Verdict (`verdict-9d9d8e75.txt`): nothing moved, scan 43
 rows.
 
 ### Fix 6: a target only some games hold is a condition of every instruction (MANA L7f deleted)
@@ -262,3 +267,19 @@ DEATH 14 (eleven blocked), USES 2 (one blocked).
 
 Both readings this slice left open are ruled: DEATH L32b by G91 (built, the row deleted)
 and Canoptek Wraith by G92 (MANA L7 stays, blocked on the record's read named above).
+
+### What the review left (2026-12-07)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-record-fixes-3.md`)
+recomputed every mover by hand (Rakdos, the Showstopper, Goblin Assassin and the five
+Auras on both sides: all cells equal), found nothing counted twice, and asked for two text
+corrections, made above: Mythos of Nethroi's one link reads no condition for its
+noncreature reach either (as main's L13 did), and the own-side shares are named by their
+inputs. It judged G91 and G92 to follow from the owner's rulings (G92 by CR 608.2c: the
+search names "the chosen land", and no land is chosen unless the payment is made). Four
+low points go to the backlog, none moving a number: `terms.carried` drops a marked
+condition whatever its placement (latent: no card differs); `deaths._condition_blockers`
+still reads Mythos of Nethroi's condition for its `unpriced` word; `target_some_games_hold`
+matches any `ControlsCount` inside a `TargetOnly` (Oath of Lieges and Oath of Druids, both
+right); Rakdos, the Showstopper's sweep reads no narrowing (older than this slice). The
+own-side share is the board's mean, not the colours of the deck playing the card.

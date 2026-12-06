@@ -1269,7 +1269,17 @@ phase-rs issue.
   some games hold as "other" beside the record's condition (kept so a counter threshold
   beside it is no delay); one owner for it when the walk's verdict is retired. (d) Rakdos,
   the Showstopper's recovered sweep reads every creature, where the text gives no coin to a
-  Demon, Devil or Imp (a narrowing the parked clause's link does not carry).
+  Demon, Devil or Imp (a narrowing the parked clause's link does not carry). (e) From the
+  review, no number moving: `terms.carried` drops a marked condition by its fact's name
+  whatever its placement, so a condition placed `granting` (34 cards: Disintegrate's "If
+  it's a creature") would be dropped on a granted ability's link carrying the same fact
+  (latent, no card differs; main's L8b behaved so); `deaths._condition_blockers` is a
+  second reader of Mythos of Nethroi's condition (its `unpriced` says "a condition" while
+  `conditional` is False; a one-shot counts once either way); `reads.target_some_games_hold`
+  matches any `ControlsCount` inside a `TargetOnly` (Oath of Lieges, Oath of Druids: both
+  right); a condition per named type needs one link per type (Mythos of Nethroi's one link
+  reads no condition for its noncreature reach); the Auras' own-side share is the board's
+  mean, not the deck's own colours.
 - **What record fixes, part two left** (2026-12-06, ADR-0070's amendment "record fixes, part
   two: eight one-card gaps in the record", with its fix round 1; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/` and `record-fixes-2-fix1/`).
@@ -1799,7 +1809,8 @@ phase-rs issue.
   part two: eight one-card gaps in the record", fix 4, which carries such a condition and
   holds a static reduction under it behind DEATH L28c); no payment for a cost leaf phase could not parse
   (L60); one condition for every permanent a link names (Mythos of Nethroi, L13; closed by
-  record fixes, part three, fix 5: read per named type); the record's
+  record fixes, part three, fix 5: no condition on a link that names a
+  creature); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
   L8c); and two
   rows whose text a fact outside the record also reads, so one owner must be settled first:
