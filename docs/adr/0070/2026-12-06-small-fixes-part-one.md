@@ -49,7 +49,7 @@ ok. The signals index's key covers `misparsed_shapes` and `clause_grammar` (the 
 `signal_source_files`, checked). Lanes change on that card only: `edict_makers` keeps its key
 (its reason now the trigger's clause) and the card gains `plus_one_makers` (as the eleven typed
 escape faces carry) and `self_etb_payload`, as the cast-gated enters triggers already do
-(Earwig Squad's prowl, the WasCast cards: ninety cards whose own enters trigger is gated on
+(Earwig Squad's prowl, the WasCast cards: 85 cards whose own enters trigger's condition is `WasCast` or `CastVariantPaid`, 97 with such a condition under a "not", "and" or "or" (the verification's scan of the lane's 5,092 holders; 25 of them evoke cards), their enters trigger gated on
 how they were cast carry it; that lane does not read a cast condition on an enters
 trigger). As first built it also gained `recast_etb` ("creatures whose enter-trigger bleeds
 opponents, to bounce and recast"), which is wrong for an escape-only trigger and which
@@ -197,8 +197,11 @@ a recast never sets it off. The coordinator's ruling G79 (under the owner's dele
 lane skips an enters trigger whose cast condition the cast from the hand never meets.
 `_arm_recast_etb_bleed` (`_analysis/tree_synthesis/spells_casting.py`) now asks the shared
 `reads.cast_held` (over `cast_zone_holds`). Measured on the 127 cards that held the key:
-Pharika's Spawn alone loses it; Rafter Demon (spectacle) and Leonardo, Leader in Blue
-(sneak), hand casts a recast can pay again, keep it, as do the holders whose enters
+Pharika's Spawn alone loses it; Rafter Demon (spectacle), a hand cast a recast can pay
+again, keeps it through its enters trigger; Leonardo, Leader in Blue keeps it too, but
+through its sneak keyword and not the enters-trigger path (its trigger pumps your own
+creatures, so the fixed code never reaches it, and the test's line on it checks the
+keyword, not the fix: the verification's note); so do the holders whose enters
 condition is no cast-zone condition (an additional cost paid, a quantity, a controlled
 type). The card's lanes are now main's plus `plus_one_makers` and `self_etb_payload`; it is
 still found by `edict_makers`, `self_recurring` and the graveyard lanes (its best rank on

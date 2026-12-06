@@ -1318,7 +1318,7 @@ phase-rs issue.
   ("At the beginning of your end step, if equipped creature didn't deal combat damage to a
   creature this turn, sacrifice it."): to measure with the rest of the Equipment reads.
   (c) Lanes other than `recast_etb` do not read a cast condition on an enters trigger
-  (`self_etb_payload` on ninety cast-gated cards, Pharika's Spawn now among them).
+  (`self_etb_payload` on 85 cards whose enters trigger's own condition is `WasCast` or `CastVariantPaid`, Pharika's Spawn now among them).
 - **The card-draw standing check was silently broken from either/or outcomes S4 to S7 on** (one
   merged slice and two in flight; found 2026-12-06 by
   the verification of record fixes, part two's fix round). `draw_check.py` (in
