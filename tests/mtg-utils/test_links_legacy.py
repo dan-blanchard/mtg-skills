@@ -1965,6 +1965,11 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "Whenever this creature attacks, you may pay {E}{E}. If you do,
         # create a 1/1 colorless Servo artifact creature token."
         ("L1d", "Aether Chaser", 0, "conditional", True),
+        # "If a nontoken creature an opponent controls would die, exile it
+        # instead. When you do, you may pay {2}. If you do, create a 1/1 black
+        # and green Pest creature token" (the "when you do" after the
+        # mandatory replacement is no condition, G47: a payment is left)
+        ("L1d", "Valentin, Dean of the Vein", 0, "conditional", True),
         # "At the beginning of your end step, sacrifice a non-Demon creature. If
         # you do, create a token that's a copy of this creature."
         ("L1e", "Dreadfeast Demon", 0, "conditional", True),

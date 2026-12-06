@@ -1585211,6 +1585211,581 @@
     "type_line": "Land"
    }
   },
+  "Valentin, Dean of the Vein": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Druid"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 1,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [],
+     "layout": "modal_dfc",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Green",
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "aece7d3f-d168-5b09-849e-b8895dadecb8",
+       "ef89b1c0-dd6f-59fd-9f80-d329f2fb5a2e"
+      ],
+      "source_printing_ids": [
+       "297696bb-0610-45fb-92d3-5b7d9a7da290",
+       "65008352-bc7e-40b2-a832-b46813e5dc4c",
+       "902bc049-5348-47c3-95ad-d9dc935838cb"
+      ]
+     },
+     "name": "Lisette, Dean of the Root",
+     "non_ability_text": null,
+     "oracle_text": "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn.",
+     "power": {
+      "type": "Fixed",
+      "value": 4
+     },
+     "printings": [
+      "PLST",
+      "PRM",
+      "PSTX",
+      "STX"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "6e1aa07a-5d9b-4daf-8dc4-c1717360855f",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 4
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "cost": {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         "payer": {
+          "type": "Controller"
+         },
+         "type": "PayCost"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": true,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "signal": "OptionalEffectPerformed",
+          "type": "EffectOutcome"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "counter_type": "P1P1",
+          "target": {
+           "controller": "You",
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "type": "PutCounterAll"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": "UntilEndOfTurn",
+          "effect": {
+           "duration": "UntilEndOfTurn",
+           "static_abilities": [
+            {
+             "active_zones": [],
+             "affected": {
+              "id": 0,
+              "type": "TrackedSet"
+             },
+             "affected_zone": null,
+             "characteristic_defining": false,
+             "condition": null,
+             "description": "gain trample",
+             "effect_zone": null,
+             "mode": "Continuous",
+             "modifications": [
+              {
+               "keyword": "Trample",
+               "type": "AddKeyword"
+              }
+             ]
+            }
+           ],
+           "target": null,
+           "type": "GenericEffect"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "LifeGained",
+       "optional": true,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": {
+        "type": "Controller"
+       }
+      }
+     ]
+    },
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Vampire",
+       "Warlock"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Menace",
+      "Lifelink"
+     ],
+     "layout": "modal_dfc",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "aece7d3f-d168-5b09-849e-b8895dadecb8",
+       "ef89b1c0-dd6f-59fd-9f80-d329f2fb5a2e"
+      ],
+      "source_printing_ids": [
+       "297696bb-0610-45fb-92d3-5b7d9a7da290",
+       "65008352-bc7e-40b2-a832-b46813e5dc4c",
+       "902bc049-5348-47c3-95ad-d9dc935838cb"
+      ]
+     },
+     "name": "Valentin, Dean of the Vein",
+     "non_ability_text": null,
+     "oracle_text": "Menace, lifelink\nIf a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "PLST",
+      "PRM",
+      "PSTX",
+      "STX"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "If a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, create a 1/1 black and green Pest creature token with \"When ~ dies, you gain 1 life.\"",
+       "destination_zone": "Graveyard",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Exile",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": null,
+         "owner_library": false,
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "type": "WhenYouDo"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "cost": {
+           "cost": {
+            "generic": 2,
+            "shards": [],
+            "type": "Cost"
+           },
+           "type": "Mana"
+          },
+          "payer": {
+           "type": "Controller"
+          },
+          "type": "PayCost"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": true,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": {
+           "signal": "OptionalEffectPerformed",
+           "type": "EffectOutcome"
+          },
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "colors": [
+            "Black",
+            "Green"
+           ],
+           "count": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "enters_attacking": false,
+           "keywords": [],
+           "name": "Pest",
+           "owner": {
+            "type": "Controller"
+           },
+           "power": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "static_abilities": [
+            {
+             "active_zones": [],
+             "affected": {
+              "type": "SelfRef"
+             },
+             "affected_zone": null,
+             "characteristic_defining": false,
+             "condition": null,
+             "description": null,
+             "effect_zone": null,
+             "mode": "Continuous",
+             "modifications": [
+              {
+               "trigger": {
+                "batched": false,
+                "condition": null,
+                "constraint": null,
+                "damage_kind": "Any",
+                "description": "When ~ dies, you gain 1 life.",
+                "destination": "Graveyard",
+                "execute": {
+                 "condition": null,
+                 "cost": null,
+                 "description": null,
+                 "duration": null,
+                 "effect": {
+                  "amount": {
+                   "type": "Fixed",
+                   "value": 1
+                  },
+                  "type": "GainLife"
+                 },
+                 "forward_result": false,
+                 "kind": "Spell",
+                 "optional": false,
+                 "optional_targeting": false,
+                 "sub_ability": null,
+                 "target_prompt": null
+                },
+                "mode": "ChangesZone",
+                "optional": false,
+                "origin": "Battlefield",
+                "phase": null,
+                "secondary": false,
+                "trigger_zones": [
+                 "Graveyard"
+                ],
+                "valid_card": {
+                 "type": "SelfRef"
+                },
+                "valid_source": null,
+                "valid_target": null
+               },
+               "type": "GrantTrigger"
+              }
+             ]
+            }
+           ],
+           "tapped": false,
+           "toughness": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "type": "Token",
+           "types": [
+            "Creature",
+            "Pest"
+           ]
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "controller": "Opponent",
+        "properties": [
+         {
+          "type": "NonToken"
+         },
+         {
+          "type": "InZone",
+          "zone": "Battlefield"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2021-04-16",
+       "text": "An ability that triggers “whenever you gain life” triggers just once for each life-gaining event, no matter how much life you gain."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "Each creature with lifelink dealing combat damage causes a separate life-gaining event. For example, if two creatures you control with lifelink deal combat damage at the same time, a “whenever you gain life” ability will trigger twice. However, if a single creature you control with lifelink deals combat damage to multiple creatures, players, and/or planeswalkers at the same time (perhaps because it has trample or was blocked by more than one creature), the ability will trigger only once."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "If a nontoken creature an opponent controls would die, and both Valentin and another effect are trying to exile it instead, that opponent chooses which effect to apply. If Valentin’s effect ends up not applying because of this choice, the triggered ability that allows you to pay {2} won’t trigger, even if the creature card ends up in exile."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "If you gain an amount of life “for each” of something, that life is gained as one event and the ability will trigger only once."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "If you gain life at the same time a creature you control is dealt lethal damage, that creature dies before Lisette’s ability can put a +1/+1 counter on it."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "You may only pay {1} once for each life gain event."
+      }
+     ],
+     "scryfall_oracle_id": "6e1aa07a-5d9b-4daf-8dc4-c1717360855f",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "2b613822-b9c2-439e-9533-a91bed12b5e9",
+      "name": "Pest",
+      "oracle_id": "37c4adc8-7455-4725-95fb-169a8b0254e5",
+      "type_line": "Token Creature — Pest"
+     }
+    ],
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [
+       "B"
+      ],
+      "keywords": [
+       "Lifelink",
+       "Menace"
+      ],
+      "mana_cost": "{B}",
+      "name": "Valentin, Dean of the Vein",
+      "oracle_text": "Menace, lifelink\nIf a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+      "power": "1",
+      "toughness": "1",
+      "type_line": "Legendary Creature — Vampire Warlock"
+     },
+     {
+      "colors": [
+       "G"
+      ],
+      "keywords": [
+       "Lifelink",
+       "Menace"
+      ],
+      "mana_cost": "{2}{G}{G}",
+      "name": "Lisette, Dean of the Root",
+      "oracle_text": "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn.",
+      "power": "4",
+      "toughness": "4",
+      "type_line": "Legendary Creature — Human Druid"
+     }
+    ],
+    "cmc": 1.0,
+    "color_identity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Menace"
+    ],
+    "layout": "modal_dfc",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "name": "Valentin, Dean of the Vein // Lisette, Dean of the Root",
+    "oracle_id": "6e1aa07a-5d9b-4daf-8dc4-c1717360855f",
+    "type_line": "Legendary Creature — Vampire Warlock // Legendary Creature — Human Druid"
+   }
+  },
   "Valentina Allegra de Fontaine": {
    "phase_records": [
     {

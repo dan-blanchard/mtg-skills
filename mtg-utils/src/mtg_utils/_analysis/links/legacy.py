@@ -3026,6 +3026,38 @@ def _mandatory(shape: str) -> Callable[[BodyRead], bool]:
     return lambda d: waits(d) and _mandatory_shape(d) == shape
 
 
+def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
+    """L1d's second shape: an "if you do" the record reads as a condition
+    after an option under a condition of its own, where that option is the
+    controller's own "you may pay" (phase's ``PayCost``) and its only
+    condition is a "when you do" after a mandatory instruction, which G47
+    reads as none (:func:`terms.reflexive_on_mandatory`: "exile it instead.
+    When you do, you may pay {2}. If you do, create" — Valentin, Dean of the
+    Vein): what is left is a payment, L1d's shape, not L1f's."""
+    if not _waits_on("conditional_option")(d):
+        return False
+    a = d.site.record.after
+    on = d.site.terms.get(a.on) if a is not None and a.on is not None else None
+    return (
+        on is not None
+        and a is not None
+        and a.relation == "did"
+        and not on.conditions
+        and on.after is not None
+        and tm.reflexive_on_mandatory(on.after)
+        and any(tm.your_option(x, share=d.share) for x in on.decides)
+        and tag_of(_waited_on(d)) == "PayCost"
+    )
+
+
+def _payment_wait(d: BodyRead) -> bool:
+    """L1d: an "if you do" the record reads as a condition after a payment or
+    an action of the controller's (:func:`_waits_on`), or after a payment
+    whose only condition G47 reads as none
+    (:func:`_pays_after_a_mandatory_reflexive`)."""
+    return _waits_on("payment", "action")(d) or _pays_after_a_mandatory_reflexive(d)
+
+
 def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]:
     """L1f and L1y: an "if you do" (``did``) or "if you don't" (``did_not``)
     the record reads as a condition after an option under a condition of its
@@ -3034,7 +3066,12 @@ def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]
 
     def test(d: BodyRead) -> bool:
         a = d.site.record.after
-        return waits(d) and a is not None and a.relation == relation
+        return (
+            waits(d)
+            and a is not None
+            and a.relation == relation
+            and not _pays_after_a_mandatory_reflexive(d)
+        )
 
     return test
 
@@ -3239,9 +3276,10 @@ BODY: tuple[Departure, ...] = (
         "L1d",
         ("conditional", "own_condition"),
         "an 'if you do' after a payment or an action of the controller's the"
-        " board does not price is no condition of the token count",
-        90,
-        _body_row(_waits_on("payment", "action")),
+        " board does not price (a 'you may pay' after a 'when you do' on a"
+        " mandatory instruction among them) is no condition of the token count",
+        91,
+        _body_row(_payment_wait),
         reads=_drop_after,
         # deleted alone, L1d leaves the controller's payment as the link's only
         # condition, L1c having dropped the game's intervening "if" beside it:
@@ -3314,7 +3352,7 @@ BODY: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "an 'if you do' after an option under a condition of its own is no"
         " condition of the token count",
-        5,
+        4,
         _body_row(_after_option_under_a_condition("did")),
         reads=_drop_after,
     ),
