@@ -2360,6 +2360,9 @@ class _Builder:
         self.branch_cache: dict[int, dict[int, Choice]] = {}
         #: each instruction record's walk context and node (:meth:`_align`)
         self.instructions: dict[TermsKey, tuple[_Ctx, TypedMirrorNode]] = {}
+        #: each nested ability's record, by the record of the instruction or
+        #: static that hands it out (:meth:`_carry_granting_waits`)
+        self.granted: dict[TermsKey, TermsKey] = {}
 
     # ── keys ──
     def _key(self, node: object, key: TermsKey) -> TermsKey:
@@ -2544,6 +2547,7 @@ class _Builder:
         for job in self.jobs:
             getattr(self, f"_job_{job[0]}")(*job[1:])
         self._settle_afters()
+        self._carry_granting_waits()
         self._align()
         self._card()
         self._keywords()
@@ -2766,6 +2770,8 @@ class _Builder:
         outcomes: list[Outcome] = []
         unplaced: list[str] = []
         grant = self.records.get(granted_by) if granted_by is not None else None
+        if granted_by is not None:
+            self.granted[ctx.key] = granted_by
         if grant is not None:
             conditions.extend(
                 dataclasses.replace(c, placed="granting") for c in grant.conditions
@@ -3788,6 +3794,43 @@ class _Builder:
                         settled, waits_on=waits, what=what, supply=supply
                     )
             self.records[key] = dataclasses.replace(rec, after=settled)
+
+    def _carry_granting_waits(self) -> None:
+        """Each instruction of an ability an instruction hands out (a granted
+        ability, a made token's) whose own clause chain waits on nothing
+        waits on what the instruction that hands it out waits on, as the
+        conditions of what grants a nested ability are carried to it
+        (``granting``, :meth:`_job_root`): the ability exists only once that
+        instruction happened. "When you cast this spell, you may pay {C}. If
+        you do, create a 1/1 colorless Eldrazi Scion creature token for each
+        nontoken creature that died under your control this turn. Those
+        tokens have "Sacrifice this token: Add {C}."" (Vile Redeemer): the
+        tokens' mana waits on the {C} paid. Read up through a static that
+        hands it out to the instruction that made that static (the tokens'
+        "have" is a static its clause creates)."""
+        for key, rec in list(self.records.items()):
+            if rec.role != "instruction" or rec.after is not None:
+                continue
+            after = self._granting_wait(rec.ability)
+            if after is not None:
+                self.records[key] = dataclasses.replace(rec, after=after)
+
+    def _granting_wait(self, ability: TermsKey | None) -> After | None:
+        """The wait of the nearest instruction that hands out the nested
+        ability ``ability`` (:attr:`granted`, up through the statics and
+        nested abilities between), ``None`` where none waits."""
+        seen: set[TermsKey] = set()
+        grant = self.granted.get(ability) if ability is not None else None
+        while grant is not None and grant not in seen:
+            seen.add(grant)
+            held = self.records.get(grant)
+            if held is None:
+                return None
+            if held.after is not None:
+                return held.after
+            up = held.ability if held.role == "instruction" else grant
+            grant = self.granted.get(up) if up is not None else None
+        return None
 
     def _theirs_given_up(self, on: TermsKey) -> WaitsOn:
         """What the option an "if [that player] does" / "when [that player]

@@ -1947,8 +1947,8 @@ def _yours_to_decide(previous: object) -> bool:
 def _unheld_if_you_do(d: ManaRead) -> bool:
     """L7: an "if you do" on the chain after an instruction no other player
     pays (:func:`_yours_to_decide`; whether that instruction is optional is
-    not asked: both of the row's cards say "you may pay"), where the link's
-    own record waits on nothing (no ``After``)."""
+    not asked: the row's card says "you may pay"), where the link's own
+    record waits on nothing (no ``After``)."""
     return (
         _chain_other(d)
         and d.site.record.after is None
@@ -1999,19 +1999,28 @@ MANA: tuple[Departure, ...] = (
         "L7",
         ("conditional",),
         "an 'if you do' after an instruction no other player pays, on the"
-        " unit's clause chain (both its cards: 'you may pay'), gates every link"
-        " the unit delivers, where the link's own record waits on nothing"
-        " (mana._chain_gate 'other')",
-        2,
+        " unit's clause chain ('you may pay {3} and sacrifice it. If you do,"
+        " choose a land you control. Then search your library …' — Canoptek"
+        " Wraith), gates every link the unit delivers, where the link's own"
+        " record waits on nothing (mana._chain_gate 'other')",
+        # 1 since record fixes, part three, fix 7: the record carries the wait
+        # of the instruction that hands out an ability to that ability's
+        # instructions (terms._Builder._carry_granting_waits), so Vile
+        # Redeemer's tokens' "Sacrifice this token: Add {C}." waits on the {C}
+        # paid by the record
+        1,
         _unheld_if_you_do,
         sets=True,
-        blocked_by="the record does not carry the 'if you do' to every link it"
-        " gates: Canoptek Wraith's 'If you do, choose a land you control. Then"
-        " search your library …' reaches no instruction past 'Then' (two"
-        " readings of the text: the search is in the 'if you do' or not); Vile"
-        " Redeemer's 'If you do, create … tokens … Those tokens have"
-        " \"Sacrifice this token: Add {C}.\"' does not reach the tokens'"
-        " ability, so their mana would be certain",
+        blocked_by="the text gives two readings of Canoptek Wraith's 'If you do,"
+        " choose a land you control. Then search your library for up to two"
+        " basic land cards which have the same name as the chosen land': the"
+        " 'if you do' gates its own sentence alone (a condition gates the"
+        " clause it opens and what that clause goes on to do in the same"
+        " sentence), so the search is certain (mana 6.042 on Commander); or"
+        " the search, which reads the land chosen only in the gated sentence"
+        " (phase's SameNameAsParentTarget), waits on the payment by that"
+        " reference (4.229, the row's reading): a question for the coordinator"
+        " (record fixes, part three, fix 7)",
     ),
     Departure(
         "L7b",

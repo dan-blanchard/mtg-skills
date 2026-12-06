@@ -30,6 +30,12 @@ Fix 6: a target only some games hold ("target player who controls more lands tha
 do", ``reads.target_some_games_hold``) is a condition of the game's on every instruction
 of the ability (CR 603.3d: with no legal choice "the ability is simply removed from the
 stack"): the record holds it (placed ``target``). MANA L7f went.
+
+Fix 7: an ability an instruction hands out (a made token's) exists only once that
+instruction happened, so its instructions wait on what that instruction waits on
+(``terms._Builder._carry_granting_waits``), as its conditions are carried. MANA L7 keeps
+one card: Canoptek Wraith's "Then search", which the text gives two readings of (held,
+a question for the coordinator).
 """
 
 from __future__ import annotations
@@ -162,3 +168,44 @@ def test_fix_6_a_target_only_some_games_hold_is_a_condition_of_each_instruction(
     assert all(target in conditions for conditions in held)
     (search,) = card_mana_links(test_card("Oath of Lieges"))
     assert (search.conditional, search.own_condition) == (True, False)
+
+
+def test_fix_7_a_made_tokens_ability_waits_on_what_made_it():
+    """ "When you cast this spell, you may pay {C}. If you do, create a 1/1 colorless
+    Eldrazi Scion creature token for each nontoken creature that died under your
+    control this turn. Those tokens have "Sacrifice this token: Add {C}."" (Vile
+    Redeemer). The tokens' mana instruction waits on the {C} paid, the record's own
+    wait (no row turns it): the controller's payment of mana on a trigger, a
+    condition of their own."""
+    (tree,) = trees_for(test_card("Vile Redeemer"))
+    key = tm.TermsKey(
+        tree.name,
+        "trigger",
+        0,
+        (
+            "execute",
+            "sub_ability",
+            "sub_ability",
+            "effect",
+            "static_abilities",
+            0,
+            "modifications",
+            0,
+            "definition",
+            "effect",
+        ),
+    )
+    after = tm.terms(tree)[key].after
+    assert after is not None
+    assert (after.relation, after.waits_on, after.what, after.decider) == (
+        "did",
+        "payment",
+        ("mana",),
+        "you",
+    )
+    assert after.on == tm.TermsKey(tree.name, "trigger", 0, ("execute", "effect"))
+    (scions,) = card_mana_links(test_card("Vile Redeemer"))
+    assert (scions.conditional, scions.own_condition) == (True, True)
+    held = next(dep for dep in legacy.MANA if dep.flag == "L7")
+    assert held.cards == 1
+    assert "Canoptek Wraith" in held.blocked_by
