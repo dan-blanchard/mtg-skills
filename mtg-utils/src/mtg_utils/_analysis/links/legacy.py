@@ -701,11 +701,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_owned,
     controller_side,
     effect_targets,
-    effect_wrapper_field,
     every_players_step,
     filter_controller,
     filter_owners,
-    gating_wrappers,
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
@@ -2056,92 +2054,9 @@ def _reads_conditions(d: DeathRead) -> bool:
     return d.via in _READS_CONDITIONS and d.root is not None
 
 
-def _own_wrapper_condition(d: DeathRead) -> tuple[object, object]:
-    """The condition on the instruction's own wrapper, else the condition of
-    the nearest clause before it in its sentence that reaches it
-    (``reads.gating_wrappers``, the ability's and the trigger's own aside),
-    with that clause's instruction: what removal's reading before slice 4
-    tested its exemptions on (``deaths._conditional``)."""
-    cond = effect_wrapper_field(d.root, d.node, "condition")
-    if cond is not None:
-        return cond, d.node
-    head = getattr(d.root, "execute", None)
-    gate = next(
-        (
-            w
-            for w in gating_wrappers(d.root, d.node).wrappers[1:]
-            if w is not d.root
-            and w is not head
-            and isinstance(getattr(w, "condition", None), TypedMirrorNode)
-        ),
-        None,
-    )
-    if gate is None:
-        return None, d.node
-    return getattr(gate, "condition", None), getattr(gate, "effect", None)
-
-
-def _outer_condition(d: DeathRead, cond: object) -> bool:
-    """A condition on the ability or its trigger's ``execute`` other than
-    ``cond`` (``deaths._conditional``'s ``outer``)."""
-    head = getattr(d.root, "execute", None)
-    return any(
-        isinstance(getattr(h, "condition", None), TypedMirrorNode)
-        and getattr(h, "condition", None) is not cond
-        for h in (d.root, head)
-        if h is not None
-    )
-
-
 def _drop_after(rec: tm.Terms, _d: Read) -> tm.Terms:
     """The record with no "if you do" / "when you do"."""
     return dataclasses.replace(rec, after=None)
-
-
-def _single_instead(d: DeathRead) -> object | None:
-    """The clause of an "instead" phase types as the only instruction of its
-    verb in the unit (the old reading's tag count), with no other condition
-    on the ability, else ``None``: L8f's shape (L8c's, an "instead" with no
-    base form beside it, went with record fixes, part four, fix 2: the
-    record marks its condition as the amount's, ``reads.instead_sizes_alone``;
-    L8e's with either/or outcomes' S8)."""
-    if d.via != VIA_INSTRUCTION or d.root is None or d.unit is None:
-        return None
-    cond, clause = _own_wrapper_condition(d)
-    tag = tag_of(cond) or ""
-    if (
-        tag.endswith("Instead")
-        and not _outer_condition(d, cond)
-        and sum(tag_of(c.node) == tag_of(clause) for c in d.unit.effects) <= 1
-    ):
-        return clause
-    return None
-
-
-def _beside_the_instead(d: DeathRead, clause: object) -> bool:
-    """Whether the unit holds an instruction beside the "instead" clause
-    other than the target it names (phase's ``TargetOnly``): the base form,
-    under another verb."""
-    assert d.unit is not None
-    return any(
-        c.node is not clause and tag_of(c.node) != "TargetOnly" for c in d.unit.effects
-    )
-
-
-def _instead_of_its_mass_form(d: DeathRead) -> bool:
-    """L8f: an "instead" whose base form is another instruction of the unit
-    under the mass form of its own verb ("Creatures target player controls
-    get -1/-1 until end of turn. If this spell was kicked, those creatures get
-    -2/-2 until end of turn instead" — Marsh Casualties: the ``Pump`` under
-    ``AdditionalCostPaidInstead`` beside the ``PumpAll``), which the old
-    reading's tag count took for an "instead" with no base form (L8e's
-    shape, the rest of which went with either/or outcomes' S8)."""
-    clause = _single_instead(d)
-    if clause is None or not _beside_the_instead(d, clause):
-        return False
-    assert d.unit is not None
-    mass = f"{tag_of(clause)}All"
-    return any(tag_of(c.node) == mass for c in d.unit.effects)
 
 
 def _unread_carried(c: tm.Condition) -> bool:
@@ -2324,28 +2239,6 @@ DEATH: tuple[Departure, ...] = (
         # quest counters is no condition now, so the trigger's "Whenever you
         # attack with two or more creatures" (EventTime) is the link's one
         # condition, which L48 alone gives it
-    ),
-    Departure(
-        "L8f",
-        ("conditional", "own_condition"),
-        "an 'instead' typed under the one-target form of the verb its base form"
-        " writes as a mass effect (a Pump beside a PumpAll: 'Creatures target"
-        " player controls get -1/-1 until end of turn. If this spell was"
-        " kicked, those creatures get -2/-2 until end of turn instead.'), read"
-        " as one with"
-        " no base form (the old tag count): no condition. The rest of L8e,"
-        " deleted with either/or outcomes' S8, which weighs an 'instead'",
-        2,
-        _instead_of_its_mass_form,
-        sets={"conditional": False, "own_condition": False},
-        blocked_by="the record types the replacement on one object where the"
-        " event it replaces is a sweep, and the removal number holds such a"
-        " group unweighed (impact.unread_arms, fewer objects): with L8f deleted,"
-        " Marsh Casualties's 'those creatures get -2/-2 until end of turn"
-        " instead' would"
-        " read its -2/-2 on one creature at the condition value beside its"
-        " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, its -1/-1 arm alone"
-        " (0.4596), as if never kicked",
     ),
     Departure(
         "L28c",

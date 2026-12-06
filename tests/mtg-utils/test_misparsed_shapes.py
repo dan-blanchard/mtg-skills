@@ -2376,6 +2376,35 @@ def test_restated_bite_canary():
 
 
 @pytest.mark.retirement_canary
+def test_mass_instead_as_one_object_canary():
+    """Marsh Casualties: "Creatures target player controls get -1/-1 until end
+    of turn. If this spell was kicked, those creatures get -2/-2 until end of
+    turn instead." Phase types the kicked arm as a ``Pump`` on
+    ``ParentTarget``, one object, after the ``PumpAll``. The stage writes the
+    mass verb over the replaced instruction's creatures (CR 614.1a), so the
+    numbers weigh the kicked sweep against the plain one (record fixes, part
+    six, fix 6)."""
+    (rec,) = test_phase_records("Marsh Casualties")
+    body = rec["abilities"][0]
+    instead = body["sub_ability"]["effect"]
+    assert (instead["type"], instead["target"]) == (
+        "Pump",
+        {"type": "ParentTarget"},
+    ), (
+        "misparsed_shapes mass instead: RETIRE-READY — phase types Marsh "
+        "Casualties' kicked -2/-2 as the mass verb. Delete the mass-instead row "
+        "and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
+    assert fixed["type"] == "PumpAll"
+    assert fixed["target"] == body["effect"]["target"]
+    assert (fixed["power"], fixed["toughness"]) == (
+        instead["power"],
+        instead["toughness"],
+    )
+
+
+@pytest.mark.retirement_canary
 @pytest.mark.parametrize("name", ["Goblin Kaboomist", "Goblin Bangchuckers"])
 def test_flip_self_damage_canary(name):
     """ "If you lose the flip, this creature deals 2 damage to itself" (Goblin

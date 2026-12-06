@@ -26,6 +26,15 @@ cast the exiled card without paying its mana cost." (Smuggler's Buggy); "When th
 creature leaves the battlefield, put the exiled card into its owner's hand." (Watcher for
 Tomorrow). DRAW L19b, which set the same reading, narrowed to the hideaways whose play
 the record does not link; no number moved.
+
+Fix 6: a mass verb's "instead" phase types as its one-object form on ``ParentTarget``
+is written as the mass verb over the replaced instruction's objects
+(``misparsed_shapes``, its retirement canary in ``test_misparsed_shapes``): "Creatures
+target player controls get -1/-1 until end of turn. If this spell was kicked, those
+creatures get -2/-2 until end of turn instead." (Marsh Casualties) weighs its kicked
+sweep at the one condition value and the plain one at the rest (R13, G57 / S8). DEATH
+L8f went: Golden Demise, its other card, reads the record's condition on its
+one-object arm, no number moving.
 """
 
 from __future__ import annotations
@@ -38,6 +47,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.labels import sweeps_for_a_row
 from mtg_utils._card_ir.crosswalk.boosts import PICKED_CARD, named_object
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import linked_exile_uses
@@ -144,3 +154,30 @@ def test_fix_3_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )
+
+
+# ── fix 6: a mass verb's "instead" on the objects it replaces ─────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "plain", "kicked"),
+    [
+        # the plain -1/-1 sweep and the kicked -2/-2 sweep (cast with its {3}
+        # kicker, five mana), each the number's own reading of the link on
+        # the board; weighed 0.30 / 0.70 (R13: a kicker is a condition at the
+        # one value). Main: theirs 0.5359 / 0.5952 / 0.6455, the plain sweep
+        # beside a -2/-2 on one creature
+        ("limited", "theirs", 0.4800, 1.0246),
+        ("brawl", "theirs", 0.5000, 0.9411),
+        ("commander", "theirs", 0.4596, 0.8879),
+        ("commander", "yours", 0.4627, 0.8409),
+    ],
+)
+def test_marsh_casualties_weighs_its_kicked_sweep(board, side, plain, kicked):
+    got = impact(test_card("Marsh Casualties"), BOARDS[board], side)[0]
+    assert got == pytest.approx(0.30 * plain + 0.70 * kicked, abs=0.002)
+
+
+def test_marsh_casualties_enters_limiteds_wipe_row():
+    card = test_card("Marsh Casualties")
+    assert [sweeps_for_a_row(card, BOARDS[b]) for b in BOARDS] == [True, True, False]

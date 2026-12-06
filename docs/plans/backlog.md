@@ -957,8 +957,9 @@ phase-rs issue.
   Whirlpool Whelm (the tuck, no link), Mythos of Snapdax ("you choose ... instead" parked),
   Mythos of Illuna, Hazel of the Rootbloom, Yidaro; Composer of Spring and Court of Bounty
   (mana); Golden Demise (its "only creatures your opponents control" typed as a `Pump` on any
-  target), Marsh Casualties ("those creatures get -2/-2 instead" on one target; row DEATH
-  L8f) and Shatterskull Smashing ("twice X ... divided" read on one target with no X). The
+  target; its link reads the record's condition since DEATH L8f went, no number moving),
+  Marsh Casualties (closed by record fixes, part six, fix 6: `misparsed_shapes` writes the
+  kicked arm as the mass verb, weighed) and Shatterskull Smashing ("twice X ... divided" read on one target with no X). The
   restated arm's missing planeswalker and battle links move no number (no number reads them).
   Raka Sanctuary and Safana, Calimport Cutthroat (both arms conditional) read their upgrade's
   reading under G57, main's (Raka 0.394 on Commander, outside its removal row; R13's rest on

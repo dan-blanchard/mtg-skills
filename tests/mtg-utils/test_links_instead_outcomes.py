@@ -236,11 +236,6 @@ def test_an_instead_in_the_removal_number(name, side, want, tol):
         # — Destroy those creatures instead if you have no cards in hand." The
         # destroy's link names no creature: held, 1.007 (weighed 0.302).
         ("Twinstrike", 1.007),
-        # "Creatures target player controls get -1/-1 until end of turn. If
-        # this spell was kicked, those creatures get -2/-2 until end of turn
-        # instead." The -2/-2 typed on one target beside the sweep: held (and
-        # row DEATH L8f keeps its reading), 0.645 (weighed 0.460).
-        ("Marsh Casualties", 0.645),
         # "deals X damage divided as you choose among up to two target
         # creatures and/or planeswalkers. If X is 6 or more, ... deals twice X
         # damage divided as you choose among them instead." The twice X read on

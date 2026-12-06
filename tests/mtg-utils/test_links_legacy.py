@@ -570,14 +570,15 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seven removal rows cannot be deleted without a wrong answer by the
+    """Six removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's), in the
-    record (L5b: no outcome for a coin flip's outcome the text gives; L8f:
-    the "instead" typed on one object where the event it replaces
-    L28c: a static reduction's condition the record
+    record (L5b: no outcome for a coin flip's outcome the text gives; L8f,
+    the "instead" typed on one object where the event it replaces is a sweep,
+    went with record fixes, part six, fix 6: ``misparsed_shapes`` writes the
+    mass verb; L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
@@ -601,7 +602,6 @@ def test_the_removal_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
         "L5",
         "L5b",
-        "L8f",
         "L16e",
         "L17c",
         "L28c",
@@ -684,12 +684,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "Creatures target player controls get -1/-1 until end of turn. If this
-        # spell was kicked, those creatures get -2/-2 until end of turn
-        # instead.": the "instead" typed on one target beside its base form, a
-        # sweep under the mass form of its verb (blocked: the record carries the
-        # replaced sweep's creatures to no replacement)
-        ("L8f", "Marsh Casualties", "Pump", "conditional", False, True),
         # "Whenever another Goblin you control becomes blocked, sacrifice it. If
         # you do, it deals 4 damage to each creature blocking it.": the "if you
         # do" of the controller's own mandatory sacrifice (blocked)

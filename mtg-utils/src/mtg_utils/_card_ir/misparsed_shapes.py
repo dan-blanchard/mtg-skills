@@ -543,6 +543,27 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (the backlog). ``test_each_opponents_object_written_as_yours_canary``
   fails once phase writes the filter.
 
+* **A mass verb's "instead" typed as its one-object form.** "Creatures target
+  player controls get -1/-1 until end of turn. If this spell was kicked, those
+  creatures get -2/-2 until end of turn instead." (Marsh Casualties) is parsed
+  as a ``PumpAll`` over the creatures, then, as its ``sub_ability`` under
+  ``AdditionalCostPaidInstead``, a ``Pump`` on ``ParentTarget``: one object,
+  where "those creatures" are the ones the replaced instruction affects (an
+  effect that uses "instead" is a replacement effect, CR 614.1a). The
+  ``sub_ability`` is rewritten to the mass verb over the same filter (a copy
+  of the ``PumpAll``'s ``target``), so the record holds the kicked arm on the
+  objects of the arm it replaces and the numbers weigh the "instead". Gate:
+  the replaced instruction is the ``XAll`` of the "instead"'s own verb ``X``
+  and the "instead" names ``ParentTarget``. Census at v0.133.0 (every ability
+  body of the bulk, ``impact/record-fixes-6/probe/shapecensus.txt``, shape
+  (a)): four cards, each "those creatures" of the replaced instruction
+  (Marsh Casualties; Dauntless Unity's kicker, Guul Draz Overseer's Swamp and
+  Pride of Conquerors' city's blessing, pumps of your own creatures); the
+  other "instead" after a ``PumpAll`` (Golden Demise's "instead only
+  creatures your opponents control get -2/-2") names ``Any``, other objects,
+  and is left alone. ``test_mass_instead_as_one_object_canary`` fails once
+  phase types the mass form.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2434,6 +2455,27 @@ def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
     return out
 
 
+def _mass_insteads(rec: dict) -> list[tuple[dict, dict]]:
+    """``(replaced, instead)`` for each "instead" (``reads.INSTEAD_CONDITIONS``)
+    typed as the one-object form ``X`` on ``ParentTarget`` of the mass verb
+    ``XAll`` its ability body's own effect is: 4 cards at v0.133.0 (Marsh
+    Casualties, Dauntless Unity, Guul Draz Overseer, Pride of Conquerors)."""
+    out: list[tuple[dict, dict]] = []
+    for body in _ability_bodies(rec):
+        effect = body["effect"]
+        sub = body.get("sub_ability")
+        if not isinstance(sub, dict):
+            continue
+        instead = sub.get("effect") or {}
+        if (
+            (sub.get("condition") or {}).get("type") in INSTEAD_CONDITIONS
+            and effect.get("type") == f"{instead.get('type')}All"
+            and (instead.get("target") or {}).get("type") == "ParentTarget"
+        ):
+            out.append((effect, instead))
+    return out
+
+
 def _flips_after_targets(rec: dict) -> Iterator[tuple[dict, int]]:
     """Each ``FlipCoins`` of an ability's chain, with how many ``TargetOnly``
     come before it in that chain."""
@@ -2688,6 +2730,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     reissues = _kicked_reissues(rec)
     sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
+    mass_insteads = _mass_insteads(rec)
     flip_self_damages = _flip_self_damages(rec)
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
@@ -2698,6 +2741,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         flip_targets,
         flip_self_damages,
         restated_bites,
+        mass_insteads,
         reissues,
         sacrificed,
         moved_reveals,
@@ -2757,6 +2801,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
                 "type": "ParentTargetSlot",
                 "index": index,
             }
+    for replaced, instead in mass_insteads:
+        target = memo[id(instead)]
+        assert isinstance(target, dict)
+        target["type"] = replaced["type"]
+        target["target"] = copy.deepcopy(replaced["target"])
     for damage in flip_self_damages:
         target = memo[id(damage)]
         assert isinstance(target, dict)
