@@ -1881,12 +1881,14 @@ def test_l1a_is_read_with_the_rows_of_its_terms():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Five rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Six rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
     option under a condition of its own, which the record's view reads as a
-    condition (a free decline by the text); L1t and L1u hold an
+    condition (a free decline by the text), L1z a condition the record marks
+    as another family's link fact's words, which no ruling reads for the
+    token count yet; L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1898,6 +1900,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1v",
         "L1x",
         "L1y",
+        "L1z",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1948,6 +1951,10 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "At the beginning of combat on your turn, if you control your
         # commander, create two 1/1 red Goblin creature tokens."
         ("L1c", "Siege-Gang Lieutenant", 0, "conditional", True),
+        # "Destroy target artifact. If you controlled that artifact, create
+        # three 1/1 red Phyrexian Goblin creature tokens." (the record marks
+        # the check of the target as narrowed's words)
+        ("L1z", "Gleeful Demolition", 0, "conditional", True),
         # "Whenever this creature attacks, you may pay {E}{E}. If you do,
         # create a 1/1 colorless Servo artifact creature token."
         ("L1d", "Aether Chaser", 0, "conditional", True),

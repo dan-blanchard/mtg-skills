@@ -2858,20 +2858,28 @@ def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
     return lambda d: not _each_players_step(d) and test(d)
 
 
-def _open_placed(*, restriction: bool) -> Callable[[BodyRead], bool]:
+#: Which row a condition the record places on a token instruction falls to:
+#: an activation restriction (L1b), one the record marks as read by another
+#: family's link fact (:attr:`terms.Condition.read_as`, L1z), any other (L1c).
+_RESTRICTION, _READ_AS, _PLAIN = "restriction", "read as", "plain"
+
+
+def _condition_kind(c: tm.Condition) -> str:
+    """The row a condition falls to (:data:`_RESTRICTION` and the rest)."""
+    if c.placed == "restriction":
+        return _RESTRICTION
+    return _READ_AS if c.read_as else _PLAIN
+
+
+def _open_condition(kind: str) -> Callable[[BodyRead], bool]:
     """An open condition gating the instruction (:func:`terms.open_conditions`)
-    that is (``restriction``) or is not an activation restriction."""
-    return lambda d: any(
-        (c.placed == "restriction") is restriction for c in tm.open_conditions(d.site)
-    )
+    of the row ``kind`` (:func:`_condition_kind`)."""
+    return lambda d: any(_condition_kind(c) == kind for c in tm.open_conditions(d.site))
 
 
-def _without_placed(*, restriction: bool) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
-    """The record without the conditions that are (``restriction``) or are
-    not an activation restriction."""
-    return lambda rec, _d: _without(
-        rec, lambda c: (c.placed == "restriction") is restriction
-    )
+def _without_condition(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
+    """The record without its conditions of the row ``kind``."""
+    return lambda rec, _d: _without(rec, lambda c: _condition_kind(c) == kind)
 
 
 def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
@@ -3086,8 +3094,8 @@ BODY: tuple[Departure, ...] = (
         "an activation restriction on a state (terms.restriction_parts) is no"
         " condition of the token count",
         17,
-        _body_row(_open_placed(restriction=True)),
-        reads=_without_placed(restriction=True),
+        _body_row(_open_condition(_RESTRICTION)),
+        reads=_without_condition(_RESTRICTION),
     ),
     # ONE-VALUE: every condition reads the one value, wherever the record
     # places it (WHERE-PUT)
@@ -3098,9 +3106,28 @@ BODY: tuple[Departure, ...] = (
         " 'if', its clause's, its sentence's first clause's, a granting"
         " static's, a replacement's, a recovery mark) is no condition of the"
         " token count",
-        272,
-        _body_row(_open_placed(restriction=False)),
-        reads=_without_placed(restriction=False),
+        262,
+        _body_row(_open_condition(_PLAIN)),
+        reads=_without_condition(_PLAIN),
+    ),
+    # held: no ruling says what the token count reads where the record marks
+    # the condition as another family's link fact's words (an X the caster
+    # chooses, CR 107.3; a target the controller aims; a delay)
+    Departure(
+        "L1z",
+        ("conditional", "own_condition"),
+        "a condition the record marks as read by another family's link fact"
+        " (Condition.read_as: x_needed, narrowed, delay) is no condition of the"
+        " token count",
+        10,
+        _body_row(_open_condition(_READ_AS)),
+        reads=_without_condition(_READ_AS),
+        blocked_by="a question for the coordinator, with numbers, in the next"
+        " slice: the body link carries no x_needed, narrowed or delay fact of"
+        " its own, and no ruling says what the token count reads there (Finale"
+        " of Glory's 'If X is 10 or more, also create X 4/4 white Angel"
+        " creature tokens'; Gleeful Demolition's 'If you controlled that"
+        " artifact, create three 1/1 red Phyrexian Goblin creature tokens')",
     ),
     # COST: a payment the board does not price on resolution reads the one
     # condition value
