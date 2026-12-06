@@ -517,6 +517,10 @@ deleting DEATH L16b. By the coordinator's ruling G91 a static reduction's
 check of the creature it applies to is what the creature it takes has to be
 (``deaths._recipient_narrowing`` over ``reads.recipient_check``, marked
 ``narrowed``), deleting DEATH L32b; MANA L7 keeps Canoptek Wraith by G92.
+Costs, part three: no row moved; an activation cost the card supplies
+itself (a delay), its own return to hand, exert, a card exiled from the hand
+and a plain creature exiled are priced by the count-once whitelist the
+record's payments read (``supplies.cost_blockers``), USES L30 and L60 kept.
 The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
 blocked), :data:`MANA` 6 (five blocked), :data:`DEATH` 14 (eleven
 blocked), :data:`USES` 2 (one blocked).

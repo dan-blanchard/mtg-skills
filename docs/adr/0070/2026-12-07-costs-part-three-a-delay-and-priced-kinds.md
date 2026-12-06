@@ -1,0 +1,300 @@
+## Amendment, 2026-12-07: costs, part three: a cost the card supplies itself is a delay, and the kinds other rulings price
+
+Today a repeatable ability whose activation cost no board input measures carries a count-once
+word: it reads one use at full value. The design `drafts/design-cost2.md` measured reading every
+such cost at the one condition value (535 cards down 30%, 50 out of Commander's removal row), and
+the owner decided against it for now. This slice builds only what that decision names: a cost the
+card supplies itself read as a delay, and the kinds other rulings already price. Every other
+unmeasured activation cost (an artifact, a tribe member, a token of a kind the card does not make,
+a card of a kind from hand or graveyard, an X, taps of other permanents, energy the card does not
+make) keeps its one use at full value; USES L30 and L60 stay. Proofs with the proof kit
+(`~/mtg/tuner-work/cause-graph/impact/kit/`), outputs in `~/mtg/tuner-work/cause-graph/impact/costs-3/`.
+Card texts are the repository's own lookups (`kit/card.sh`, `costs-3/texts-*.txt`); rules are
+`rules-lookup` on the 2026-06-19 rules file (`costs-3/rules.txt`). "Main" is 9681795b
+(`kit/baselines/adf2be71…`); every number is Commander's unless a board is named.
+
+### The rulings (quoted from the rulings digest, `drafts/rulings-digest.md`)
+
+- G85 (the owner's, 2026-12-07): "The flat condition value is NOT applied to every unmeasured
+  activation cost now. (...) Decided: build only what follows from rulings already made and what
+  the measurement shows is right: a cost a card supplies itself (its own counters, its own
+  tokens, its own energy) reads as a DELAY, not a chance; kinds other rulings already price are
+  priced by those rulings (a card exiled from the hand: G83; a creature given up: the
+  creature-cost ruling; exert: G74; the card itself returned or given up: once, no condition).
+  Every other unmeasured cost (an artifact, a tribe member, a token of a kind, a card of a kind
+  from hand or graveyard, an X, taps of others) STAYS one use at full value until its supply is
+  measured in the measurement stage (...). USES L30 stays."
+- COST: "A cost is priced by supply where the board measures it, and is a condition where it
+  does not, wherever the card writes it and whether the ability is one-shot or repeating."
+- G54: "Giving up the card itself is always payable and is no condition".
+- G74: "Exert's give-up is already priced by the number's exert reading (...): the slower attack
+  rate is the cost".
+- G81: "An option that exiles the card itself from a graveyard is a cost that goes off once, no
+  condition."
+- G83: "A card exiled from the hand as a cost is priced as a discard, by G63's reason (a card
+  leaving the hand is paid from the spare cards the player holds, wherever it goes)."
+- CREATURE-COST: the amendment "counting once is a ceiling; an optional creature cost is a
+  cost" (a plain creature of yours given up is priced by your creature supply).
+- G53: "A level, a station tier or "Solved" is a condition for now (...) Pricing it as a delay
+  is left for later." (Not built here: a level is no supply the card's own trigger makes.)
+
+The rules (`rules-lookup`): CR 107.14, "To pay {E}, a player removes one energy counter from
+themselves"; CR 118.3, "A player can't pay a cost without having the necessary resources to pay
+it fully"; CR 500.1, each phase "takes place every turn"; CR 302.6 (summoning sickness); CR
+701.43a, "To exert a permanent, you choose to have it not untap during your next untap step";
+CR 107.6, "The untap symbol in an activation cost means 'Untap this permanent.' A permanent
+that's already untapped can't be untapped again to pay the cost."
+
+### Item 1: a cost the card supplies itself is a delay
+
+**The measurement** (`costs-3/census.py` on main, `census-main.jsonl`; `classify.py`,
+`classify-main.txt`). Of 1,231 activated abilities on the whole bulk (35,454 cards) whose
+activation cost gives up a payment the count-once whitelist does not measure, the card's own text
+makes the same supply for 324 abilities on 300 cards: 153 abilities on 149 cards remove counters
+of a kind from the card itself, 60 on 54 pay energy, 111 on 107 sacrifice a kind the card's own
+tokens are (`classify.py`'s type match on the token's types). By what makes it: another activated
+ability of the card, or the same one, 92 (Molten Hydra, Component Pouch, the Thallids' Saproling
+sacrifices); the card's own entering 58; a step 38; your own cast 35; its own combat or an attack
+20; landfall 9; another event or several at once 72 (a death, damage, a draw, evolve, life).
+
+**What is built.** `deaths.own_refill` reads, for an activation cost leaf that removes counters of
+a named kind from the card, pays energy, or sacrifices a filter the card's own tokens pass
+(`reads.filter_admits` on each token's types), every instruction of the card that makes it, and
+gives a `supplies.Refill` (what a use spends, what the card has of it as it arrives, what each
+producing event gives, and the event) where each such instruction is a trigger the board already
+rates: the card's own entering as it is cast from the hand (a start), a step of each of your turns
+(CR 500.1), a land of yours entering (`Board.land_drop_on`), the card's own attack
+(`Board.attack_rate`) or combat event (`Board.combat_rate`), your own cast of a group the card-draw
+number measures (`reads.cast_trigger_breadth`; `cast_trigger` in `data/general_inputs.json`). The
+whitelist prices such an activation leaf (`supplies.cost_blockers(activation=True)`; the record's
+payment `measured`), the link carries the refill as its `counter_uses`, and the three numbers read
+it through the machinery the counters a card enters with already use: `impact.refill_paid` pays a
+use each time the expected supply reaches the cost (whole uses: a cost is paid in full or not, CR
+118.3); `use_turns` holds the ability back, copy by copy, to the turn the refill first pays a use
+(`impact.Wait`, `once_after` and `arrival_profiles` reading a wait per arrival); `counter_bound`
+caps the uses by what the refill pays for while the card is out. No number is typed in: every rate
+is the board's.
+
+**Held, keeping main's one use** (listed in `classify-main.txt`): a producer that is an activated
+ability (45 abilities), an Equipment's carried trigger (Umezawa's Jitte, G51/G73), a trigger on an
+event the board does not rate (a death, damage, a draw, evolve, life gained; "Whenever you attack",
+a player's attack: Long-Range Sensor, fixed in a follow-up commit), a step of every player's turn
+(Koma, Cosmos Serpent), a producer under a condition (Runaway Steam-Kin's "fewer than three",
+Bottomless Vault's "if this land is tapped") or of an amount it does not fix (Ramos, Dragon
+Engine; Aetherflux Conduit's mana spent), two producing events at once (Gwen Stacy), a supply two
+abilities share (Aethertorch Renegade's four energy, Firemind's Research, Weather Maker), and a
+cost of an X, "all" or "any number" (`supplies.OPEN_COUNTS`: Torture Chamber, Geistflame
+Reservoir, Relic Amulet, the Bakus). A card with another unmeasured leaf beside its own supply
+keeps that leaf's word.
+
+**The movers** (main → the item, `costs-3/i1-94534710`, verdict `i1-verdict.txt`; Long-Range
+Sensor back at main by the fix): 27 cards, 7 up, 19 down, 1 both (Kykar, Wind's Fury: its
+mana up on Commander, down on limited and Brawl, its yours side down):
+
+| card | value | limited | Brawl | Commander |
+|---|---|---|---|---|
+| Aether Theorist | cards | 0.136 | 0.163 → 0.164 | 0.135 |
+| Aethergeode Miner | yours | 0.871 → 0.310 | 0.903 → 0.387 | 0.919 → 0.287 |
+| Aethersquall Ancient | theirs | 0.720 → 0.123 | 0.896 → 0.226 | 3.580 → 0.742 |
+| Aethersquall Ancient | yours | 0.940 → 0.160 | 1.265 → 0.319 | 1.986 → 0.412 |
+| Aethertide Whale | yours | 0.594 → 0.563 | 0.736 | 0.826 |
+| Brigone, Soldier of Meletis | cards | 0.545 → 0.255 | 0.654 → 0.318 | 0.541 → 0.236 |
+| Drowner of Hope | yours | 0.002 | 0.004 | 0.005 |
+| Dynavolt Tower | theirs | 0.671 → 0.265 | 0.544 → 0.236 | 0.731 → 0.500 |
+| Dynavolt Tower | yours | 0.745 → 0.288 | 0.625 → 0.267 | 0.727 → 0.426 |
+| Hearthcage Giant | yours | 0.047 | 0.063 | 0.098 |
+| Heroes for Hire | cards | 0.288 | 0.365 → 0.434 | 0.396 → 0.522 |
+| Ior Ruin Expedition | cards | 1.577 → 0.338 | 1.621 → 0.410 | 1.667 → 0.477 |
+| Khalni Heart Expedition | mana | 7.018 → 0.978 | 8.285 → 1.399 | 9.808 → 1.873 |
+| Knight-Captain of Eos | yours | 0.044 | 0.073 → 0.074 | 0.102 |
+| Kykar, Wind's Fury | yours | 0.068 → 0.042 | 0.089 → 0.062 | 0.107 → 0.074 |
+| Kykar, Wind's Fury | mana | 0.789 → 0.520 | 0.843 → 0.791 | 0.883 → 1.486 |
+| Oyaminartok, Polar Werebear (not Commander-legal) | mana | 1.141 → 0.544 | 1.244 → 0.726 | 1.349 → 0.964 |
+| Roil Cartographer | cards | 1.634 → 0.009 | 1.961 → 0.015 | 1.623 → 0.007 |
+| Sai, Master Thopterist | cards | 0.476 → 0.041 | 0.738 → 0.084 | 0.668 → 0.056 |
+| Savvy Hunter | cards | 0.737 → 0.118 | 0.832 → 0.205 | 0.856 → 0.154 |
+| Serum Sovereign | cards | 0.599 → 0.522 | 1.094 → 0.942 | 1.084 → 0.884 |
+| Serum-Core Chimera | theirs | 0.371 → 0.049 | 0.374 → 0.074 | 0.520 → 0.096 |
+| Serum-Core Chimera | yours | 0.437 → 0.055 | 0.531 → 0.115 | 0.517 → 0.088 |
+| Serum-Core Chimera | cards | 0.156 → 0.020 | 0.200 → 0.043 | 0.209 → 0.033 |
+| Servant of the Conduit | mana | 0.661 → 1.743 | 0.690 → 1.807 | 0.713 → 1.838 |
+| Shielded Aether Thief | cards | 0.545 → 0.000 | 0.654 → 0.000 | 0.541 → 0.000 |
+| Soul Stair Expedition | cards | 1.673 → 0.357 | 1.658 → 0.501 | 1.692 → 0.545 |
+| Synth Eradicator | theirs | 0.523 → 0.091 | 0.487 → 0.113 | 0.711 → 0.138 |
+| Synth Eradicator | yours | 0.632 → 0.103 | 0.788 → 0.171 | 0.665 → 0.125 |
+| Tempest Harvester | cards | 0.136 | 0.163 → 0.164 | 0.135 |
+| Thalia's Geistcaller | yours | 0.078 → 0.022 | 0.097 → 0.032 | 0.106 → 0.035 |
+| Thorn Thallid | theirs | 0.300 → 0.089 | 0.374 → 0.136 | 0.522 → 0.208 |
+| Thorn Thallid | yours | 0.404 → 0.116 | 0.517 → 0.208 | 0.435 → 0.143 |
+| Unstable Amulet | cards | 0.591 → 0.554 | 0.608 | 0.625 |
+
+One line of each mover's text (the lookups, `texts-item1.txt`): the Expeditions (Ior Ruin, Soul
+Stair, Khalni Heart): "Landfall — (...) you may put a quest counter on this enchantment. Remove
+three quest counters from this enchantment and sacrifice it: (...)"; Thorn Thallid: "At the
+beginning of your upkeep, put a spore counter on this creature. Remove three spore counters from
+this creature: It deals 1 damage to any target."; Aethersquall Ancient: "At the beginning of your
+upkeep, you get {E}{E}{E}. Pay eight {E}: Return all other creatures to their owners' hands.";
+Roil Cartographer: "Landfall — (...) you get {E}. {T}, Pay six {E}: Draw three cards."; Synth
+Eradicator: "Whenever this creature attacks, (...) You may get {E}{E} (...) {T}, Pay {E}{E}{E}:
+This creature deals 3 damage to any target."; Aethergeode Miner: "Whenever this creature attacks,
+you get {E}{E}. Pay {E}{E}: Exile this creature, then return it"; Shielded Aether Thief:
+"Whenever this creature blocks, you get {E}. {T}, Pay {E}{E}{E}: Draw a card."; Savvy Hunter:
+"Whenever this creature attacks or blocks, create a Food token. Sacrifice two Foods: Draw a
+card."; Serum-Core Chimera: "Whenever you cast a noncreature spell, put an oil counter on this
+creature. Remove three oil counters from this creature: Draw a card (...) this creature deals 3
+damage to target creature or planeswalker."; Serum Sovereign: an oil counter on each noncreature
+spell, "{U}, Remove an oil counter from this creature: Draw a card, then scry 2."; Brigone,
+Soldier of Meletis: heroic "+1/+1 counter on Brigone. {T}, Remove a +1/+1 counter from Brigone:
+Draw a card."; Dynavolt Tower: "Whenever you cast an instant or sorcery spell, you get {E}{E}. {T},
+Pay {E}{E}{E}{E}{E}: This artifact deals 3 damage to any target."; Sai, Master Thopterist: a
+Thopter on each artifact spell, "{1}{U}, Sacrifice two artifacts: Draw a card."; Kykar, Wind's
+Fury: a Spirit on each noncreature spell, "Sacrifice a Spirit: Add {R}."; Thalia's Geistcaller: a
+Spirit on each spell cast from your graveyard, "Sacrifice a Spirit: This creature gains
+indestructible"; Oyaminartok: a Food on its combat damage to a player, "{U}, Sacrifice a Food:
+(...)"; Servant of the Conduit: "When this creature enters, you get {E}{E}. {T}, Pay {E}: Add one
+mana of any color."; Heroes for Hire: "When this enchantment enters, create three Treasure
+tokens. Sacrifice a Treasure: Exile the top card of your library. You may play it this turn.";
+Aether Theorist, Tempest Harvester, Unstable Amulet, Aethertide Whale: energy as they enter, a
+tap or a return paid from it; Drowner of Hope, Hearthcage Giant, Knight-Captain of Eos: tokens
+as they enter, a sacrifice of their kind.
+
+**Hand values** (`costs-3/hand.py`, from the board's raw inputs): down: Ior Ruin Expedition
+1.9001 cards a use × 0.2512 uses = 0.4772 (number 0.477); Soul Stair Expedition 1.9000 × 0.2866
+= 0.5445 (0.545); Thorn Thallid, main's 0.5792 a use taken flat × 0.3774 uses (every third upkeep
+from the third, while out) = 0.2186 (0.208; the worth of a use changes with the board by turn);
+up: Servant of the Conduit, two uses a copy × 0.9189 (copies cast by the share of games reaching
+their turn) = 1.8378 mana (1.838). Heroes for Hire (0.396 → 0.522) and Kykar on Commander (0.883 →
+1.486) move by their own use rate, which stays under what their supply pays for (Heroes 2.50 uses,
+Kykar 2.25): their up value is that rate's reading, not the supply's.
+
+**Row crossings** (every one out; none in): Thorn Thallid ("Remove three spore counters (...) 1
+damage to any target"), Synth Eradicator ("Pay {E}{E}{E}: 3 damage to any target") and Serum-Core
+Chimera ("Remove three oil counters (...) 3 damage to target creature") leave the removal rows of
+all three boards; Aethersquall Ancient ("Pay eight {E}: Return all other creatures") leaves
+limited's. Three leave Commander's removal row, under the brief's stop line of five. No wipe row
+moves. Lanes: none.
+
+**A fix found working the movers by hand** (commit 9381c183): "Whenever you attack a player, put a
+charge counter on this artifact." (Long-Range Sensor) watches no object, a player's attack, and was
+read at the card's own attack rate; the read now takes only the card's own attack (the trigger
+watches the card itself), and Long-Range Sensor is back at main's 0.826 cards.
+
+
+### Item 2: a cost on the card itself that is always payable
+
+**The measurement** (`census-main.jsonl`): the card itself returned to its owner's hand as an
+activation cost, 16 abilities on 16 cards (Shigeki, Jukai Visionary; Grinning Ignus; Ovinomancer;
+Recurring Nightmare; Chthonian Nightmare; Maze's End; Gossamer Chains ...); exert as an activation
+cost, 8 abilities on 8 cards (Angel of Condemnation, Fervent Paincaster, Oasis Ritualist, Hope
+Tender, Pride Sovereign, Steward of Solidarity, Basri, Tomorrow's Champion, Arena of Glory); an
+effect as a cost, 51 abilities (a counter put on the card itself among them: Wall of Roots,
+Mazemind Tome); the untap symbol and other leaves, 100.
+
+**(a) The card itself returned to its owner's hand** is priced as its sacrifice or exile in a cost
+is: the whitelist prices it (`supplies.cost_blockers`) and the cost leaf joins the card's own
+removals (`reads._SELF_REMOVALS`), so the ability does not repeat and goes off once (G54: "always
+payable and is no condition"; G81's reason: "a cost that goes off once"). The brief expected no
+number to move; three do, each up, because main read the count-once ceiling (the smaller of one
+use and the repeating reading) and an ability that ends its card reads its one use, as a cost that
+sacrifices the card already does on main: Ovinomancer ("{T}, Return this creature to its owner's
+hand: Destroy target creature.") 0.526 → 0.573 (its one use, timed: the probe's `once` 0.5726 on
+main itself); Chthonian Nightmare and Recurring Nightmare move on Brawl's yours side only (`table-i2.md`):
+
+| card | value | limited | Brawl | Commander |
+|---|---|---|---|---|
+| Angel of Condemnation | theirs | 0.253 → 0.126 | 0.359 → 0.179 | 0.492 → 0.246 |
+| Angel of Condemnation | yours | 0.285 → 0.143 | 0.545 → 0.272 | 0.495 → 0.248 |
+| Chthonian Nightmare | yours | 0.830 | 0.834 → 0.853 | 0.877 |
+| Fervent Paincaster | theirs | 0.178 → 0.089 | 0.242 → 0.121 | 0.363 → 0.193 |
+| Fervent Paincaster | yours | 0.236 → 0.118 | 0.388 → 0.195 | 0.267 → 0.133 |
+| Ovinomancer | theirs | 0.379 → 0.474 | 0.397 → 0.602 | 0.526 → 0.573 |
+| Ovinomancer | yours | 1.273 → 1.355 | 1.502 → 1.534 | 1.440 → 1.527 |
+| Recurring Nightmare (not Commander-legal) | yours | 0.806 | 0.791 → 0.835 | 0.869 |
+ The
+lanes move on one card: Ovinomancer is no repeatable token maker (`card_reads.
+makes_tokens_repeatedly`: its Sheep token comes once, as the ability ends the card's stay).
+Whether the ceiling reaches a use that ends its card is the backlog's open question (f2) (ii).
+
+**(b) Exert as an activation cost** is the untap it skips (CR 701.43a): the whitelist prices it,
+the link says `untapped_by` `exerted` (`deaths.EXERTED`), and the number divides the tap ability's
+turns by `impact.EXERT_EVERY` (2, the halving the exert attack rate already reads,
+`Board.combat_rate("exerted")`, now named once): G74's "the slower attack rate is the cost", read
+for a tap ability as its rate halved. Removal links now take `untapped_by` from every ability that
+has one (they took it only from a card that doesn't untap). Movers: Angel of Condemnation ("{2}{W},
+{T}, Exert this creature: Exile another target creature until this creature leaves the
+battlefield.") 0.492 → 0.246 (hand: main's repeating reading 0.4922 over 0.4955 uses, 0.9934 a
+use; halved, 0.2477 uses: 0.2461), out of Commander's and limited's removal rows; Fervent
+Paincaster ("{T}, Exert this creature: It deals 1 damage to target creature.") 0.363 → 0.193
+(hand: 0.7165 a use, 0.5383 / 2 = 0.2691 uses: 0.1928), out of limited's and Brawl's rows. The
+other six exert cards (Oasis Ritualist, Arena of Glory, Hope Tender, Pride Sovereign, Steward of
+Solidarity, Basri) do not move on any board.
+
+**(c) Held at main's reading**, no ruling pricing them: a counter put on the card itself as the
+cost (Wall of Roots, "Put a -0/-1 counter on this creature: Add {G}. Activate only once each
+turn.", its toughness bounding the uses: 0.919 mana; Mazemind Tome, "When there are four or more
+page counters on this artifact, exile it", four uses at most: 0.833 cards) and the untap symbol on
+itself (Hateflayer, "{2}{R}, {Q}: ...", which asks it be tapped first, CR 107.6: 0.480).
+
+### Item 3: costs other rulings already price by a measured supply
+
+**The measurement** (`census-main.jsonl`): a card exiled from the hand as an activation cost with
+no type narrower than a card, 3 abilities on 3 cards (Cadaverous Bloom, Holistic Wisdom,
+Sovereign's Realm); a plain creature of yours exiled, 4 abilities on 4 cards (Food Chain, City of
+Shadows, The Soul Stone, Altar of Bhaal); Zombie Assassin's "Exile two cards from your graveyard
+and this creature", one card.
+
+**What is built.** `supplies.activation_spend` is `cost_spend` for an activation cost's leaf, and a
+card exiled from your hand (`supplies.exiles_from_your_hand`) is a discard's payment from the spare
+cards held (G83, by G63's reason); the record's activation payments, the whitelist
+(`cost_blockers(activation=True)`) and the mana family's spends (`cost_spends`) read it, and
+`cost_spend` itself, which what resolves reads, is left alone. A plain creature of yours exiled from
+the battlefield as the cost (`supplies.exiles_your_creature`: a creature you control, no type or
+quality narrower) is a creature given up (the creature-cost ruling): the whitelist prices it and
+`deaths.creatures_sacrificed`, the one owner of an activation cost's creatures, counts it, so the
+link is capped by your creatures (and the mana number feeds it half the arriving creatures, as it
+does a sacrifice for mana).
+
+**The mover**: one card. Cadaverous Bloom ("Exile a card from your hand: Add {B}{B} or {G}{G}.")
+mana 1.337 / 1.535 / 1.667 → 1.988 / 2.678 / 3.280 (limited / Brawl / Commander), up: repeating,
+capped by the spare cards over the turns it is out (hand, `hand.py`: a mana rock's stay, mana value
+5, 1.6400 spare cards, two mana each: 3.2799). Food Chain and City of Shadows keep the word their
+amount counted off the exiled creature gives ("an amount counted off the board": 0.869 mana for
+Food Chain), Holistic Wisdom its condition; The Soul Stone and Altar of Bhaal do not move. No row
+crossing.
+
+**Held**: Zombie Assassin. Phase writes "and this creature" as a third graveyard card of no kind
+(an `Exile` from `Graveyard` with an empty filter), so neither the graveyard supply (it is the card
+itself) nor the card's own exile reads it; a correction row keyed on that structure, with its
+retirement canary, is a slice of its own: 0.452 theirs on Commander, main's.
+
+### The proof on the last code commit (afa35341)
+
+`costs-3/final-afa35341/` (the full kit dump, need pages included), verdict against main's
+baseline `costs-3/final-verdict.txt`. The simplify pass (afa35341: `own_refill` read once a tree,
+`refill_paid` cached, one shared hand filter read) moved no cell (`kit/cmp.py pool` against the
+item-3 dump: 0 of 744,534). Over the three items, 33 cards move (11 up, 21 down, Kykar both;
+`final-movers.txt`); link facts differ on 74 cards; lanes on one (Ovinomancer, item 2 (a)); the
+table scan is clean (46 rows, every recount equal to its stated count, 0 loose links). The removal
+rows lose four cards on Commander (Thorn Thallid, Synth Eradicator, Serum-Core Chimera, Angel of
+Condemnation), six on limited (those four, Aethersquall Ancient, Fervent Paincaster) and four on
+Brawl (Thorn Thallid, Synth Eradicator, Serum-Core Chimera, Fervent Paincaster); no card joins a
+row, and no wipe row moves. The need pages change in order on 311 Commander and 185 Historic Brawl
+pages, none in its top 25 (`final-topn-commander.txt`, `final-topn-brawl.txt`). The kit's line:
+"VERDICT: TUNER-READ VALUES MOVED (scoring run needed): removal_row on 6 cards; theirs on 8 cards;
+yours on 17 cards; lanes on 1 cards; need pages (Commander board): 311 in order, 316 in values, 0
+needs on one side only; need pages (Historic Brawl board): 185 in order, 189 in values, 0 needs on
+one side only". CI's checks (`costs-3/ci-afa35341.txt`) and the standing checks
+(`costs-3/standing-checks-afa35341.txt`: a/b PASS 40, c PASS) pass on afa35341.
+
+The tables are unchanged: DRAW 17 rows (fifteen blocked), MANA 8 (seven blocked), DEATH 19
+(sixteen blocked), USES 2 (one blocked).
+
+### Left, and the questions handed back
+
+- Ovinomancer (item 2 (a)) rises, 0.526 → 0.573, where the brief expected no move: an ability that
+  ends its card reads its one use, as a cost that sacrifices the card does on main, not the
+  count-once ceiling's smaller value. Whether the ceiling reaches such a use is the backlog's open
+  (f2) (ii); the build reads G81's "goes off once" as the one use.
+- Exert halves a tap ability's rate (G74's reading of the attack); a share p of its turns used
+  would give p / (1 + p) by the skipped untap alone: the backlog (f4) (v).
+- The rest of what is held is the backlog's (f4).

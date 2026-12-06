@@ -986,6 +986,31 @@ phase-rs issue.
   1.0461 (per arrival turn: 1.4686 / 1.2019 / 1.3801). Read the count by the board's spread
   of creature counts (`Board.past_kept` already turns that spread into a capped count), in
   `impact.counter_bound`. Also there: a `basic:` key would read the colour identity as nothing.
+  (f4) LEFT BY COSTS, PART THREE (ADR-0070's amendment "costs, part three: a cost the card
+  supplies itself is a delay, and the kinds other rulings price"; proofs `impact/costs-3/`). (i)
+  A SUPPLY THE CARD MAKES WITH NO RATE ON THE BOARD keeps its count-once word: another activated
+  ability of the card makes it (Molten Hydra, Component Pouch, the Thallids' Saproling
+  sacrifices, Skeletal Vampire), an Equipment's carried trigger (Umezawa's Jitte, G51/G73), an
+  event the board does not rate (a death, damage, a draw, evolve, life; "Whenever you attack",
+  a player's attack: Long-Range Sensor), a step of every player's turn (Koma, Cosmos Serpent),
+  a producer under a condition (Runaway Steam-Kin, the storage lands) or of an amount it does
+  not fix (Ramos, Dragon Engine; Aetherflux Conduit), two producing events (Gwen Stacy), and a
+  cost of an X, "all" or "any number" (Torture Chamber, the Bakus): `costs-3/classify-main.txt`.
+  (ii) A SUPPLY TWO ABILITIES SHARE is held whole (Aethertorch Renegade's four energy, Firemind's
+  Research, Weather Maker): splitting it between the abilities is a reading no ruling gives. (iii)
+  THE BOUND IS TAKEN AT THE TURN THE SUPPLY IS PAID, not the turn it can be spent: two energy
+  as Servant of the Conduit enters read two uses a copy (1.838 mana on Commander), though its
+  {T} ability waits a turn and the creature may be gone by the second, as the counters a card
+  enters with are already read (`impact.counter_bound`). (iv) ZOMBIE ASSASSIN: phase writes
+  "Exile two cards from your graveyard and this creature" with the card itself as a third
+  graveyard card of no kind; a correction row (`_card_ir/misparsed_shapes`, keyed on structure,
+  with a retirement canary) would let the card read as the card itself, once: held at 0.452.
+  (v) EXERT HALVES A TAP ABILITY'S RATE (`impact.EXERT_EVERY`), as the exert attack rate does;
+  the skipped untap costs only the turn after a use, so a tap ability used on a share p of the
+  turns it could be is used on p / (1 + p) of its turns, more than p / 2 below p = 1: the
+  halving reads fewer uses (G74's reading of the attack; the measured use rate is per turn out).
+  (vi) A COUNTER PUT ON THE CARD ITSELF AS A COST (Wall of Roots, Mazemind Tome) and ITS UNTAP
+  SYMBOL (Hateflayer, Vikya) keep their count-once word: no ruling prices them.
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
   controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
   part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:
