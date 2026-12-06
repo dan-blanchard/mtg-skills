@@ -628,9 +628,9 @@ class DrawRead:
     link: DrawLink | None = None
 
 
-#: What a row's predicate reads: one card-draw, mana or leave link (or, for a
-#: removal use row, an ability), as the three tables read it.
-type Read = DrawRead | ManaRead | DeathRead
+#: What a row's predicate reads: one card-draw, mana, leave or body link (or,
+#: for a removal use row, an ability), as the four tables read it.
+type Read = DrawRead | ManaRead | DeathRead | BodyRead
 
 #: A row that sets no value (:attr:`Departure.sets`).
 UNSET: Any = object()
@@ -2724,5 +2724,84 @@ def death_facts(d: DeathRead, *, share: tm.Share | None = None) -> dict[str, Any
     facts: dict[str, Any] = {
         name: derive(tm.carried(_read_for(name, rows, d, share), d.carries))
         for name, derive in DEATH_DERIVED.items()
+    }
+    return _settle(rows, d, facts)
+
+
+# ── slice 5: the token links (the body links) ──────────────────────────────────
+
+
+@dataclass(frozen=True)
+class BodyRead:
+    """What a departure's predicate reads of one body link (``links.bodies``):
+    the record it is read at (``site``: the instruction that makes the token),
+    the card's unit whose walk built it, the root that walk starts from (the
+    unit's node, which the shared trigger reads take: :func:`_event_condition`),
+    that instruction, and the share the facts are read on (:func:`body_facts`
+    sets it: the controller's, whose tokens a body link counts)."""
+
+    site: tm.Site
+    unit: AbilityUnit
+    root: object
+    node: object
+    share: tm.Share | None = None
+
+
+#: Each token fact the record derives, by the link field it fills. The token
+#: count (``impact.bodies``) reads none of them yet: :data:`BODY` turns each
+#: back to what it reads.
+BODY_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
+    "conditional": tm.conditional,
+    "own_condition": tm.own_condition,
+    "cast_elsewhere": tm.cast_elsewhere,
+    "optional": tm.optional,
+    "opponent_decides": tm.decided,
+    "sacrifices": tm.creatures_given,
+    "branch": branches,
+}
+
+#: What the token count reads of every fact (:data:`BODY_DERIVED`): no
+#: condition, no decider, no option, no creature given up, no outcome.
+NO_BODY_TERMS: Mapping[str, Any] = {
+    "conditional": False,
+    "own_condition": False,
+    "cast_elsewhere": False,
+    "optional": False,
+    "opponent_decides": False,
+    "sacrifices": 0,
+    "branch": (),
+}
+
+
+#: The token count reads no term (the census's L1: ``bodies.BodyLink`` had no
+#: field for one): one row turns every fact the record's literal views give a
+#: token link back to :data:`NO_BODY_TERMS`, so nothing the token count reads
+#: moves. ``cards`` counts every card the bulk holds whose links it turns
+#: (35,454).
+BODY: tuple[Departure, ...] = (
+    Departure(
+        "L1",
+        tuple(NO_BODY_TERMS),
+        "the token count reads no term: no condition, no decider, no option, no"
+        " creature given up, no exclusive outcome",
+        482,
+        lambda _d: True,
+        sets=NO_BODY_TERMS,
+    ),
+)
+
+
+def body_facts(d: BodyRead, *, share: tm.Share | None = None) -> dict[str, Any]:
+    """The token facts of one body link (:data:`BODY_DERIVED`): each derived
+    from the record as every row of :data:`BODY` whose predicate holds and
+    that names the fact reads it, read on ``share`` (:func:`_read_for`), then
+    the rows' values in table order. A row's predicate reads the share too
+    (:attr:`BodyRead.share`)."""
+    if d.share != share:
+        d = dataclasses.replace(d, share=share)
+    rows = [dep for dep in BODY if dep.applies(d)]
+    facts: dict[str, Any] = {
+        name: derive(_read_for(name, rows, d, share))
+        for name, derive in BODY_DERIVED.items()
     }
     return _settle(rows, d, facts)

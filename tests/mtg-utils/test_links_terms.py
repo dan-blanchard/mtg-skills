@@ -796,15 +796,16 @@ def test_records_are_keyed_by_position_not_identity():
 
 
 def test_the_link_families_read_the_record():
-    """In slices 2 to 4 the card-draw, mana and leave links read the record
-    (``links.draws``, ``links.mana`` and ``links.deaths``, each through
-    ``links.legacy``) and no other module imports it. By the import graph
-    (module-level and lazy imports, type-checking ones too), the numbers
-    (``impact``, ``mana_impact``, ``draw_impact``), ``bodies`` and
-    ``labels`` reach ``terms`` and ``legacy`` only through those three, and
-    so does everything that reads a leave link (``need_reads``, the lanes
-    over ``labels``, the card reads). The tree store's key
-    (``_card_ir.trees``' import closure) holds none of it."""
+    """In slices 2 to 5 the card-draw, mana, leave and body links read the
+    record (``links.draws``, ``links.mana``, ``links.deaths`` and
+    ``links.bodies``, each through ``links.legacy``) and no other module
+    imports it. By the import graph (module-level and lazy imports,
+    type-checking ones too), the numbers (``impact``, ``mana_impact``,
+    ``draw_impact``) and ``labels`` reach ``terms`` and ``legacy`` only
+    through those four, and so does everything that reads a leave or body
+    link (``need_reads``, the lanes over ``labels``, the card reads). The
+    tree store's key (``_card_ir.trees``' import closure) holds none of
+    it."""
     from mtg_utils._import_closure import (
         _imported_mtg_modules,
         _module_file,
@@ -820,6 +821,7 @@ def test_the_link_families_read_the_record():
         in _parse_mtg_imports(path.read_bytes(), str(path))
     }
     assert readers == {
+        "_analysis/links/bodies.py",
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/legacy.py",
@@ -828,7 +830,8 @@ def test_the_link_families_read_the_record():
 
     links = "mtg_utils._analysis.links"
     stops = {
-        _module_file(f"{links}.{family}") for family in ("deaths", "draws", "mana")
+        _module_file(f"{links}.{family}")
+        for family in ("deaths", "draws", "mana", "bodies")
     }
 
     def reached_past_readers(root: str) -> set[str]:
@@ -845,7 +848,7 @@ def test_the_link_families_read_the_record():
                     queue.append(dep)
         return files
 
-    for module in ("impact", "mana_impact", "draw_impact", "bodies", "labels"):
+    for module in ("impact", "mana_impact", "draw_impact", "labels"):
         reached = reached_past_readers(f"{links}.{module}")
         assert "terms.py" not in reached, module
         assert "legacy.py" not in reached, module

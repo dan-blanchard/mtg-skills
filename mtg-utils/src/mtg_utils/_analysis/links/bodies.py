@@ -2,14 +2,19 @@
 
 A first read of the "makes a creature" side of the object links (ADR-0070):
 each token effect of a card that makes creature tokens for its controller,
-with how many and how it is delivered. Facts, never a verdict.
+with how many and how it is delivered, and what the instruction that makes
+the tokens is subject to: the terms record's facts at its key (``links.terms``'
+views, through ``links.legacy``'s :data:`~links.legacy.BODY`, which turns each
+back to what the token count reads today: none). Facts, never a verdict.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
     AbilityCost,
@@ -28,6 +33,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
 )
 from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.outcomes import Branch
+    from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 
 @dataclass(frozen=True)
@@ -80,6 +90,37 @@ class BodyLink:
     #: and such a token maker counts at the cast (``impact.on_its_leaving``
     #: reads the field every link family carries).
     own_death: bool = False
+    #: What the instruction that makes the tokens is subject to, the terms
+    #: record's at its key (:func:`_record_facts`), each as the other families
+    #: carry it: a condition gates it, every one the controller's own, one the
+    #: counted cast never meets, the controller may decline it, another player
+    #: decides it, the plain creatures of the controller's given up as it
+    #: resolves, the exclusive outcomes it sits in. The token count reads none
+    #: of them yet (``legacy.BODY`` turns each back to none).
+    conditional: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    sacrifices: int = 0
+    branch: tuple[Branch, ...] = ()
+
+
+def _record_facts(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
+) -> dict[str, Any]:
+    """The facts of the instruction that makes the tokens
+    (:data:`legacy.BODY_DERIVED`): the terms record's at its key, with the
+    token count's departures from it (:func:`legacy.body_facts`, the rows of
+    ``legacy.BODY``), read on the controller's share (a body link counts the
+    controller's tokens, ``deaths.makes_creature_tokens``). A link with no
+    record at its key raises, as every family's does (the owner's ruling G50:
+    "A link with no record fails loudly"): none on the whole bulk."""
+    found = terms.site(tree, node)
+    if found is None:
+        msg = f"{tree.name}: a body link with no terms record"
+        raise LookupError(msg)
+    return legacy.body_facts(legacy.BodyRead(found, unit, unit.node, node), share="you")
 
 
 @card_read("body_links")
@@ -88,49 +129,52 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     control (``deaths.makes_creature_tokens``: a ``Token`` with ``Creature``
     among its types, or a token copy that is a creature whatever it copies),
     with no other owner."""
+    return tuple(link for tree in trees_for(dict(card)) for link in body_links(tree))
+
+
+def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
+    """The body links of one face (:func:`card_body_links`), built afresh."""
     out: list[BodyLink] = []
-    for tree in trees_for(dict(card)):
-        for unit in tree.units:
-            delivery = unit_delivery(unit, tree)
-            paid = (
-                ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
-            )
-            event = event_facts(tree, unit)
-            for _cnode, node in instructions(unit.effects):
-                if not makes_creature_tokens(tree, unit, node):
-                    continue
-                out.append(
-                    BodyLink(
-                        card=tree.name,
-                        count=(
-                            amount_factor(node, "count")
-                            if has_fixed_count(node, "count")
-                            else None
-                        ),
-                        delivery=delivery,
-                        repeatable=unit_repeats(unit, tree, attacks_again=True),
-                        mana=(
-                            ability_mana(getattr(unit.node, "cost", None))
-                            if delivery == "activated"
-                            else None
-                        ),
-                        **paid._asdict(),
-                        step=str(event.get("step", "")),
-                        turns=str(event.get("turns", "")),
-                        landfall=bool(event.get("landfall", False)),
-                        rate_event=str(event.get("rate_event", "")),
-                        sick=bool(event.get("sick", False)),
-                        skip_wait=str(event.get("skip_wait", "")),
-                        combat=str(event.get("combat", "")),
-                        # the token count reads no skipped untap, so an
-                        # exerting ability keeps exert as another cost
-                        # (``deaths.ability_use_kind``; the backlog)
-                        use_kind=(
-                            ability_use_kind(tree, unit, exert_is_cost=True)
-                            if untapped_by(tree, unit) == EXERTED
-                            else str(event.get("use_kind", ""))
-                        ),
-                        graveyard=bool(event.get("graveyard", False)),
-                    )
+    for unit in tree.units:
+        delivery = unit_delivery(unit, tree)
+        paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
+        event = event_facts(tree, unit)
+        for _cnode, node in instructions(unit.effects):
+            if not makes_creature_tokens(tree, unit, node):
+                continue
+            out.append(
+                BodyLink(
+                    card=tree.name,
+                    count=(
+                        amount_factor(node, "count")
+                        if has_fixed_count(node, "count")
+                        else None
+                    ),
+                    delivery=delivery,
+                    repeatable=unit_repeats(unit, tree, attacks_again=True),
+                    mana=(
+                        ability_mana(getattr(unit.node, "cost", None))
+                        if delivery == "activated"
+                        else None
+                    ),
+                    **paid._asdict(),
+                    step=str(event.get("step", "")),
+                    turns=str(event.get("turns", "")),
+                    landfall=bool(event.get("landfall", False)),
+                    rate_event=str(event.get("rate_event", "")),
+                    sick=bool(event.get("sick", False)),
+                    skip_wait=str(event.get("skip_wait", "")),
+                    combat=str(event.get("combat", "")),
+                    # the token count reads no skipped untap, so an
+                    # exerting ability keeps exert as another cost
+                    # (``deaths.ability_use_kind``; the backlog)
+                    use_kind=(
+                        ability_use_kind(tree, unit, exert_is_cost=True)
+                        if untapped_by(tree, unit) == EXERTED
+                        else str(event.get("use_kind", ""))
+                    ),
+                    graveyard=bool(event.get("graveyard", False)),
+                    **_record_facts(tree, unit, node),
                 )
+            )
     return tuple(out)
