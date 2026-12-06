@@ -892,7 +892,6 @@ def _granting_on(asks: str) -> Callable[[tm.Condition], bool]:
 #: The granting conditions C12's split rows were cut from: on the card's own
 #: state, on the target or the event, on whose turn it is.
 _GRANTING_CARD = _granting_on("the_card")
-_GRANTING_TURN = _granting_on("turn_or_phase")
 
 
 def _granting_filters(d: Read) -> list[object]:
@@ -939,24 +938,6 @@ def _granting_card_kept(d: Read, c: tm.Condition) -> bool:
         return False
     found = _granting_filters(d)
     return bool(found) and all(map(_a_quality, found))
-
-
-def _granting_turn_kept(d: Read, c: tm.Condition) -> bool:
-    """A granting condition on whose turn it is (:data:`_GRANTING_TURN`)
-    from a static ("During your turn, each non-Equipment artifact (...) has
-    "Whenever this creature deals combat damage to a player, draw a card.""
-    — Bello, Bard of the Brambles: met whenever the granted trigger can go
-    off), not a trigger's own intervening "if" ("Whenever an opponent draws
-    their first card each turn, if it's not their turn, you create a 1/1 red
-    Devil (...)" — Zurzoth, Chaos Rider), which the owner's ruling on a
-    trigger's state condition makes a condition for good."""
-    if not _GRANTING_TURN(c):
-        return False
-    unit = d.site.unit
-    if unit is None or unit.origin != "trigger":
-        return True
-    own = getattr(unit.node, "condition", None)
-    return not (present(own) and tm.condition_leaf(own) == c.leaf)
 
 
 def _holds_kept(
@@ -1414,18 +1395,19 @@ _W10 = _needs_an_object_of_yours
 
 #: What blocks deleting L2e and L65 (record fixes, part five, fix 5).
 _UNMEASURED_CARRIED = (
-    "a question for the coordinator: the owner's ruling on costs reads a give-up"
-    " the board does not measure at the one condition value, and G72's reason"
-    " ('A repeating optional trigger that needs a supply no input measures"
-    " counts once') once at full value: with L2e and L65 deleted, Ardent"
-    " Dustspeaker's play (a card of a named kind in the graveyard given up)"
-    " would read the condition value under the count-once ceiling, 0.553 to"
-    " 0.387 cards on Commander (0.369 to 0.258 limited, 0.542 to 0.379 Brawl),"
-    " and Neera, Wild Mage's cast (the spell that set it off, put on the"
-    " bottom: always there as the trigger resolves, read as unmeasured) 0.589"
-    " to 0.412 (0.423 to 0.296, 0.524 to 0.367); read as a cost always payable"
-    " and no condition it would repeat, 0.960 on Commander. Held at main's"
-    " reading (once, no condition)"
+    "RULED, each card at main's reading (the coordinator's, under the owner's"
+    " delegation): G97, Ardent Dustspeaker's 'you may put an instant or"
+    " sorcery card from your graveyard on the bottom of your library. If you do"
+    " (...) You may play those cards this turn.' stays one use in full by the"
+    " owner's G72 (its option needs a card of a named kind in your graveyard,"
+    " a supply no input measures: 0.553 cards on Commander, not the condition"
+    " value's 0.387), released by a measured input of the instant and sorcery"
+    " cards in your graveyard by turn; G98, Neera, Wild Mage's 'you may put it"
+    " on the bottom of its owner's library. If you do, reveal cards (...) You"
+    " may cast that card' stays at 0.589, KNOWN WRONG (the spell given up is a"
+    " card of yours lost for the card gained, near no cards gained at all;"
+    " neither 0.412 nor 0.960 is nearer), released when a spell given up from"
+    " the stack is read as a card taken"
 )
 
 DRAW_HOLDS: tuple[Departure, ...] = (
@@ -1621,20 +1603,6 @@ _GRANTING_CARD_GAP = (
     " Held at main's reading until the record holds the granted upgrade and"
     " the plain ability as one outcome (record fixes, part five, fix 4)"
 )
-_GRANTING_TURN_GAP = (
-    "a question for the coordinator (record fixes, part five, fix 1, measured"
-    " and held at main's reading): the record holds a static's condition on"
-    " whose turn it is as a plain condition (DEATH L32c's question): with the"
-    " row deleted, Bello, Bard of the Brambles's 'During your turn, each"
-    " non-Equipment artifact and non-Aura enchantment you control with mana"
-    ' value 4 or greater is a 4/4 Elemental creature (...) and has "Whenever'
-    " this creature deals combat damage to a player, draw a card.\"' would read"
-    " the condition value (0.796 / 0.832 / 0.856 cards to 0.557 / 0.583 /"
-    " 0.599 on limited / Brawl / Commander), though the trigger can go off only"
-    " on that turn: it is a creature only then, and only an attacking creature"
-    " deals combat damage to a player (CR 508.1, 510.1b), so the reading 'on"
-    " your own turns only' is the row's, 0.856 on Commander"
-)
 
 #: Every departure of card draw's reading from the record: the rewrites of
 #: what it read (each on the facts it names), then the values it set, then the
@@ -1649,16 +1617,6 @@ DRAW: tuple[Departure, ...] = (
         1,
         _chance,
         reads=_chance_condition,
-    ),
-    Departure(
-        "L27d",
-        ("conditional", "own_condition"),
-        "a granted ability under a static's condition on whose turn it is is"
-        " read from its own body, that condition unread",
-        1,
-        _holds_kept(_granting_turn_kept),
-        reads=_unread_kept(_granting_turn_kept),
-        blocked_by=_GRANTING_TURN_GAP,
     ),
     Departure(
         "L33b",
@@ -2074,13 +2032,6 @@ _READS_CONDITIONS: frozenset[str] = frozenset(
     {VIA_INSTRUCTION, VIA_MADE, VIA_DAMAGE_TO}
 )
 
-_NO_TERMS: Mapping[str, Any] = {
-    "conditional": False,
-    "own_condition": False,
-    "cast_elsewhere": False,
-    "decided": False,
-}
-
 
 def _reads_conditions(d: DeathRead) -> bool:
     """A builder that reads the shared condition reads, from a root it has."""
@@ -2187,16 +2138,6 @@ def _static_unread(d: DeathRead) -> bool:
     out) whose record holds such a condition."""
     return d.via in (VIA_STATIC, VIA_HANDED_OUT) and any(
         map(_unread_carried, d.site.record.conditions)
-    )
-
-
-def _static_under(d: DeathRead, asks: str) -> bool:
-    """L32b and L32c: a static toughness reduction (its own or one an effect
-    hands out) whose record holds a condition that asks ``asks``
-    (:attr:`terms.Condition.asks`): ``target_or_event``, what the creature it
-    applies to is; ``turn_or_phase``, whose turn it is."""
-    return d.via in (VIA_STATIC, VIA_HANDED_OUT) and any(
-        c.asks == asks for c in d.site.record.conditions
     )
 
 
@@ -2417,28 +2358,6 @@ DEATH: tuple[Departure, ...] = (
         " fact and no number",
     ),
     Departure(
-        "L32c",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "a static toughness reduction under a condition on whose turn it is"
-        " (the record's turn_or_phase: 'During turns other than yours,"
-        " creatures you control get -0/-2.' — Vibrating Sphere) reads no"
-        " condition: it applies on every turn the text names",
-        1,
-        lambda d: (
-            _static_under(d, "turn_or_phase")
-            and not _static_under(d, "target_or_event")
-        ),
-        sets=_NO_TERMS,
-        blocked_by="a question for the coordinator (record fixes, part five, fix"
-        " 1, measured and held at main's reading): with L32c deleted, Vibrating"
-        " Sphere's 'During turns other than yours, creatures you control get"
-        " -0/-2.' would read the condition value under the count-once ceiling,"
-        " your side 1.507 / 2.113 / 2.205 to 0.547 / 0.684 / 0.654 on limited /"
-        " Brawl / Commander, though the static applies on the opponents' turns of"
-        " every round (CR 611.3a), so the reading 'on the turns it names only' is"
-        " the row's, one application a round",
-    ),
-    Departure(
         "L16e",
         ("conditional", "own_condition"),
         "a clause phase left unparsed that waits on an 'if you do' of the"
@@ -2500,12 +2419,12 @@ DEATH: tuple[Departure, ...] = (
         1,
         lambda d: _your_own_punisher(d) and d.hit,
         sets=True,
-        blocked_by="a question for the coordinator (record fixes, part five, fix"
-        " 7): the record's payment names 'a token' (what='token'), no plain"
-        " creature, yet a creature token is one; the readings: no creature of"
-        " yours (0.425 to 0 on Commander, 0.320 to 0 limited, 0.434 to 0"
-        " Brawl), or a creature each upkeep when one is a token, artifact or"
-        " enchantment (no measured share of those among your creatures). And"
+        blocked_by="RULED (the coordinator's G99, under the owner's delegation:"
+        " Devouring Sugarmaw keeps its link and its 0.425 on your own side on"
+        " Commander): a creature token is among what it can sacrifice, at the"
+        " controller's own choice, so reading no creature of yours (0) would"
+        " drop a real use; released by a measured supply of your creature"
+        " tokens (how often one is the permanent given up). And"
         " the removal number reads what the sacrifice takes off the"
         " link, not the record: with L17c deleted, Devouring Sugarmaw's 'At the"
         " beginning of your upkeep, you may sacrifice an artifact, enchantment,"

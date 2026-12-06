@@ -5,6 +5,11 @@ public entry on the real boards, inside a two-sided range around a value worked 
 from the card's text and the boards' inputs (where a piece is the number's own, the
 comment says so).
 
+Fix 1, built by the coordinator's ruling G96: a static's (or a granting static's) whole
+condition on whose turn it is (``reads.names_whose_turn_only``) is a fact of the turn
+structure, settled ``always`` in the record; DEATH L32c and DRAW L27d went, no number
+moving (Vibrating Sphere, Bello, Bard of the Brambles).
+
 Fix 2: another player's "may" on an instruction that acts for that player is aligned
 with it in the record (``terms.Decider.aligned``), and a gain's view on that player's
 share reads it as their own option (``terms.resolved``'s ``gains``): "Whenever this
@@ -481,3 +486,41 @@ def test_another_players_decision_reads_the_condition_value_in_mana(name, board,
     assert link.opponent_pays
     assert not link.conditional
     assert mana_made(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+# ── fix 1 (G96): a static's condition on whose turn it is ─────────────────────
+
+
+def test_a_static_on_whose_turn_it_is_is_settled():
+    # Vibrating Sphere: "During your turn, creatures you control get +2/+0.
+    # During turns other than yours, creatures you control get -0/-2."
+    tree = trees_for(test_card("Vibrating Sphere"))[0]
+    rec = tm.terms(tree)[tm.TermsKey(tree.name, "static", 1, ())]
+    assert [(c.leaf, c.settled) for c in rec.conditions] == [
+        ("Not(DuringYourTurn)", "always")
+    ]
+    assert "L32c" not in {d.flag for d in legacy.DEATH}
+    assert "L27d" not in {d.flag for d in legacy.DRAW}
+    (draw,) = card_draw_links(test_card("Bello, Bard of the Brambles"))
+    assert draw.conditional is False
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # the numbers' own figures, main's: the -0/-2 on the turns it names,
+        # one application a round; Bello's draw on your own attacks
+        ("Vibrating Sphere", "limited", "yours", 1.507),
+        ("Vibrating Sphere", "brawl", "yours", 2.1125),
+        ("Vibrating Sphere", "commander", "yours", 2.2051),
+        ("Bello, Bard of the Brambles", "commander", "cards", 0.8562),
+    ],
+)
+def test_whose_turn_moves_no_number(name, board, side, hand):
+    card = test_card(name)
+    got = (
+        cards_gained(card, BOARDS[board])
+        if side == "cards"
+        else impact(card, BOARDS[board], side)[0]
+    )
+    assert got == pytest.approx(hand, abs=0.002)

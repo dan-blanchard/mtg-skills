@@ -3729,13 +3729,19 @@ class _Builder:
                 r.met_by_own_pick(root, part)
                 or r.met_by_its_own_event(self.tree, root, part)
                 or r.met_by_its_printed_type(self.tree, part)
+                or (
+                    placed == "static"
+                    and part is cond
+                    and r.names_whose_turn_only(part)
+                )
             ):
                 # the controller's own pick of the target it checks, a free
                 # choice read at its best ("If that's another creature" —
                 # backup), what the event the number counts always is
                 # ("When Harold and Bob dies, if it was a creature"), or a
-                # type the card prints ("If Kellan is a Scout"): no
-                # condition, here and on what it grants
+                # type the card prints ("If Kellan is a Scout"), or a static's
+                # whole condition on whose turn it is (G96): no condition,
+                # here and on what it grants
                 settled = "always"
             else:
                 held = r.cast_held(root, part, self.counted["chosen_zones"])

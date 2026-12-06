@@ -11520,6 +11520,31 @@ def met_by_its_own_event(tree: ConceptTree, root: object, condition: object) -> 
     )
 
 
+#: The conditions that name only whose turn it is, relative to the card's
+#: controller (phase's tags: "During your turn", "As long as it's your turn",
+#: "during an opponent's turn", "unless it's your turn").
+WHOSE_TURN: frozenset[str] = frozenset(
+    {"DuringYourTurn", "IsYourTurn", "IsOpponentsTurn", "UnlessYourTurn"}
+)
+
+
+def names_whose_turn_only(condition: object) -> bool:
+    """Whether a condition names only whose turn it is (:data:`WHOSE_TURN`,
+    or its ``Not``: "During turns other than yours, creatures you control get
+    -0/-2." — Vibrating Sphere). On a static (or what a static grants) it is
+    a fact of the turn structure: the static holds, certainly, on every turn
+    it names, and the numbers count its uses on those turns (the
+    coordinator's ruling G96, under the owner's delegation; G60's "a
+    condition the counted use or event always meets (...) is none": "During
+    your turn, (...) has "Whenever this creature deals combat damage to a
+    player, draw a card."" — Bello, Bard of the Brambles, whose counted event,
+    your own attack, falls on your turn). ``terms`` settles it ``always``
+    there."""
+    if tag_of(condition) == "Not":
+        condition = getattr(condition, "condition", None)
+    return tag_of(condition) in WHOSE_TURN
+
+
 def met_by_its_printed_type(tree: ConceptTree, condition: object) -> bool:
     """Whether a condition on the card itself asks only for types its printed
     type line has (phase's ``SourceMatchesFilter`` of a ``Typed`` filter with

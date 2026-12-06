@@ -81,7 +81,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Twelve rows cannot be deleted without a wrong answer by the card's text
+    """Eleven rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -103,7 +103,6 @@ def test_the_rows_a_gap_blocks():
         "L2j",
         "L19b",
         "L65",
-        "L27d",
         "L33b",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
@@ -143,12 +142,6 @@ def test_an_empty_table_reads_the_record_alone():
         # value with that row alone removed). Each card's text is its oracle text
         # (``scryfall-lookup``); each value the fact card draw read before slice 2
         # (with) and the record's view (without).
-        # "During your turn, each non-Equipment artifact and non-Aura
-        # enchantment you control with mana value 4 or greater is a 4/4
-        # Elemental creature (...) and has "Whenever this creature deals combat
-        # damage to a player, draw a card."": read apart from whose turn it is
-        # (blocked)
-        ("L27d", "Bello, Bard of the Brambles", "Draw", "conditional", False, True),
         # "You may put that card onto the battlefield if it's a permanent card
         # with mana value 3 or less. Otherwise, put that card into your hand.":
         # the recovery stage's mark on the arm after a parked "Otherwise"
@@ -575,7 +568,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Eight removal rows cannot be deleted without a wrong answer by the
+    """Seven removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
@@ -586,9 +579,9 @@ def test_the_removal_rows_a_gap_blocks():
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
-    creates it where no ruling or no record read settles that wait). L32c
-    waits on a reading (record fixes, part five, fix 1: measured and held, a
-    question for the coordinator). (L27c,
+    creates it where no ruling or no record read settles that wait). (L32c,
+    a static's condition on whose turn it is, went with record fixes, part
+    five, G96: the record settles it.) (L27c,
     a granting condition on the target or the event, went with record fixes,
     part four, fix 8: the record settles the controller's own pick and what
     the counted event always is.) (A fact kept
@@ -610,12 +603,9 @@ def test_the_removal_rows_a_gap_blocks():
         "L16e",
         "L17c",
         "L28c",
-        "L32c",
         "L64",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
-    # L32c: "During turns other than yours, creatures you control get -0/-2."
-    assert "Vibrating Sphere" in blocked["L32c"]
     # each names the fact outside the record that reads the same text
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "Whenever this creature becomes blocked, clash with an
@@ -698,9 +688,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # sweep under the mass form of its verb (blocked: the record carries the
         # replaced sweep's creatures to no replacement)
         ("L8f", "Marsh Casualties", "Pump", "conditional", False, True),
-        # "During turns other than yours, creatures you control get -0/-2.": a
-        # condition on whose turn it is
-        ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
         # "Whenever another Goblin you control becomes blocked, sacrifice it. If
         # you do, it deals 4 damage to each creature blocking it.": the "if you
         # do" of the controller's own mandatory sacrifice (blocked)

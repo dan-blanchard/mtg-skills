@@ -972,7 +972,8 @@ def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
         # type meets the condition on the use counted, no condition (the
         # number's own figure, main's, unchanged).
         ("Kellan, Planar Trailblazer", COMMANDER, 0.4457),
-        # Kept behind DRAW L27d: "During your turn, each non-Equipment artifact
+        # Behind DRAW L27d until record fixes, part five settled it in the
+        # record (G96, reads.names_whose_turn_only): "During your turn, each non-Equipment artifact
         # and non-Aura enchantment you control with mana value 4 or greater is a
         # 4/4 Elemental creature (...) and has "Whenever this creature deals
         # combat damage to a player, draw a card."" (Bello, Bard of the
