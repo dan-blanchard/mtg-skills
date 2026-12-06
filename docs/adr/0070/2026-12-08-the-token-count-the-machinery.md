@@ -52,7 +52,7 @@ lookups (`texts.txt`), rules `rules-lookup` on the 2026-06-19 rules file (`rules
 - **The plain creatures given up as it resolves** (`BodyLink.sacrifices`, CREATURE-COST) on a
   repeating link, capped by the creatures you have through `impact.paced` (a small record of
   that one supply, `impact._Given`). No card of the bulk reaches the cap on a measured board
-  (the reviewer checked), so its test reads a real card on a test board (below).
+  (Caesar, Legion's Emperor, the one repeating link carrying `sacrifices`, reads the same with L1k deleted on all three boards: `verdict-69fbd6e5-vs-b43cf461.txt`), so its test reads a real card on a test board (below).
 
 What stays the token count's own: the best of the card's links (never a sum over its
 abilities: `use_value` takes the best where no weighed outcome joins them); a count that is X
@@ -110,7 +110,7 @@ mana value 4 0.83404, of 5 0.8337):
 | a coin flip (G56, CR 705.1) | Bottle of Suleiman ("Flip a coin. If you win the flip, create a 5/5 colorless Djinn") | 0.834 | 0.4170 | 0.83404 x 0.5 |
 | a cast elsewhere (A3) | Increasing Devotion ("If this spell was cast from a graveyard, create ten of those tokens instead.") | 8.173 | 4.0864 | 5 x 0.81727 |
 | a group held (`arms_held`) | Conquest Mission ("Create a 1/1 colorless Borg artifact creature token. If this enchantment has six or more quest counters on it, create two of those tokens instead.", the "instead" left unparsed) | 1.900 | 1.9004 | the plain Borg whole, as shipped (G57), not 0.30 x 1.9004 = 0.5701 |
-| supply caps a resolving sacrifice (`paced`) | Caesar, Legion's Emperor ("Whenever you attack, you may sacrifice another creature. When you do, choose two — • Create two 1/1 red and white Soldier creature tokens") | 2.165 | 2.0 on a test board | the Commander board with one creature of yours and none arriving: one creature to give up, one use, two Soldiers (more than two with the cap removed) |
+| supply caps a resolving sacrifice (`paced`) | Caesar, Legion's Emperor ("Whenever you attack, you may sacrifice another creature. When you do, choose two — • Create two 1/1 red and white Soldier creature tokens") | 2.165 | 2.0 on a test board | the Commander board with one other creature of yours (`your_creatures` 1) and none arriving: one creature to give up, one use, two Soldiers (more than two with the cap removed) |
 
 The "shipped" column is the token count with the table as it stands.
 
@@ -195,3 +195,14 @@ clean (BODY 23, every recount ok), the need pages not dumped (`noneeds`, as aske
 `pool.json`, `lanes.json` and decompressed `facts.jsonl.gz` are byte-identical to the full
 dump of 30be27f8, whose need pages equal the baseline's. ruff, the format check and ty
 clean; CI's checks green on fb0726c0 (`ci-fb0726c0.txt`).
+
+### What the verification of the fix round left (2026-12-08)
+
+The same independent reviewer (`~/mtg/tuner-work/cause-graph/drafts/verify-token-value-0-fix1.md`)
+checked the round: the shared arm read (`deaths.arms_read`) leaves the removal and mana
+families' reads as they were (their verb sets already held an unparsed clause); `pool.json`,
+`lanes.json` and the decompressed facts of the last code commit are byte-identical to the
+full dump of 30be27f8, whose need pages equal main's; in the W scratch scenario only Conquest
+Mission changed (1.9004 held, 0.5701 not); removing `arms_held`, dropping the unparsed clause
+from the arm read, removing `paced` or ignoring another player's decision each fails a named
+test. Two text corrections, made above and in the test's docstring.

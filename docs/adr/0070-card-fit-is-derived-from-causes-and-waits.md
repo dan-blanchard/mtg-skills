@@ -210,6 +210,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-07: [record fixes, part four: outcomes the record lacked, deciders it could not name, and granting conditions](0070/2026-12-07-record-fixes-part-four.md)
 - 2026-12-08: [the token links read the record](0070/2026-12-08-the-token-links-read-the-record.md)
 - 2026-12-08: [record fixes, part five: whose turn, whose gain, and six more one-card gaps](0070/2026-12-08-record-fixes-part-five.md)
+- 2026-12-08: [the token count, slice 0: the machinery, and the rows that move nothing](0070/2026-12-08-the-token-count-the-machinery.md)
 
 ## Consequences
 

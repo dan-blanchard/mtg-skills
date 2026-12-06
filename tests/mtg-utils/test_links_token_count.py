@@ -166,7 +166,7 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     • Create two 1/1 red and white Soldier creature tokens with haste that
     are tapped and attacking." (Caesar, Legion's Emperor). No card of the
     bulk reaches the cap on a measured board (Commander: 2.1653, uncapped), so
-    a test board with one creature of yours and none arriving
+    a test board with one other creature of yours (``your_creatures`` 1) and none arriving
     (``your_creatures`` 1, ``arrivals`` 0) gives one creature to give up: one
     use, two Soldiers. Mutation-proof: without the cap the test board reads
     more than two."""
