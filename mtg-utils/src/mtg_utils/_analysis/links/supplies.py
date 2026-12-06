@@ -261,6 +261,60 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
     return None
 
 
+def activation_spend(
+    leaf: object, *, any_land_type: bool = False
+) -> tuple[str, int] | None:
+    """:func:`cost_spend` for an activation cost's leaf, and a card exiled
+    from your hand (:func:`exiles_from_your_hand`), paid from the spare cards
+    held as a discard is (the owner's G83, "A card exiled from the hand as a
+    cost is priced as a discard", by G63's reason; ADR-0070's amendment
+    "costs, part three")."""
+    spend = cost_spend(leaf, any_land_type=any_land_type)
+    if spend is None and exiles_from_your_hand(leaf):
+        count = cost_count(getattr(leaf, "count", None))
+        return ("discard", count) if count is not None else None
+    return spend
+
+
+def exiles_from_your_hand(leaf: object) -> bool:
+    """Whether a cost leaf exiles any card of its controller's from their hand,
+    naming no type narrower than a card ("Exile a card from your hand: Add
+    {B}{B} or {G}{G}." — Cadaverous Bloom: phase's ``Exile`` from ``Hand`` of
+    a card of yours in your hand). Priced as a discard, by the spare cards the
+    player holds (the owner's G83: "A card exiled from the hand as a cost is
+    priced as a discard")."""
+    filt = getattr(leaf, "filter", None)
+    return (
+        tag_of(leaf) == "Exile"
+        and getattr(leaf, "zone", None) == "Hand"
+        and tag_of(filt) == "Typed"
+        and filter_controller(filt) in ("You", None)
+        and set(list_field(filt, "type_filters")) <= {"Card"}
+        and all(
+            tag_of(prop) == "InZone" and getattr(prop, "zone", None) == "Hand"
+            for prop in list_field(filt, "properties")
+        )
+    )
+
+
+def exiles_your_creature(leaf: object) -> bool:
+    """Whether a cost leaf exiles a plain creature of its controller's from
+    the battlefield ("Exile a creature you control: Add X mana …" — Food
+    Chain: phase's ``Exile`` of creatures you control with no zone named, no
+    type or quality narrower than a creature). A creature given up, priced
+    by the creatures you have as a sacrificed one is (``deaths.
+    creatures_sacrificed``; the owner's ruling on an optional creature
+    cost)."""
+    filt = getattr(leaf, "filter", None)
+    return (
+        tag_of(leaf) == "Exile"
+        and getattr(leaf, "zone", None) in (None, "Battlefield")
+        and filter_controller(filt) == "You"
+        and "Creature" in list_field(filt, "type_filters")
+        and plain_creatures(filt)
+    )
+
+
 def from_hand_to_library(leaf: object) -> bool:
     """Whether an instruction moves any one card of its controller's from
     their hand into their library ("Shuffle a card from your hand into your
@@ -422,7 +476,8 @@ def cost_spends(
     """The supplies an activation cost spends each use (``DeathLink.spends``;
     ``any_land_type``: :func:`cost_spend`)."""
     spent = (
-        cost_spend(leaf, any_land_type=any_land_type) for leaf in iter_cost_leaves(cost)
+        activation_spend(leaf, any_land_type=any_land_type)
+        for leaf in iter_cost_leaves(cost)
     )
     return add_spends(*((spend,) for spend in spent if spend is not None))
 
@@ -460,7 +515,7 @@ def cost_blockers(
     cost: object,
     *,
     any_land_type: bool = False,
-    refilled: bool = False,
+    activation: bool = False,
 ) -> tuple[str, ...]:
     """The cost leaves of an activated ability the number does not price.
     It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
@@ -471,8 +526,9 @@ def cost_blockers(
     counters removed from the card itself where the counters it enters with
     bound the uses (:func:`counted_counter_uses`), and a supply it caps the
     uses by (:func:`cost_spend`: life, cards, lands, other creatures). With
-    ``refilled`` (an activation cost's leaf), also a supply the card's own
-    text makes on a rate the board has (``deaths.own_refill``: a delay)."""
+    ``activation`` (an activation cost's leaf), also a card exiled from your
+    hand (:func:`activation_spend`) and a supply the card's own text makes on
+    a rate the board has (``deaths.own_refill``: a delay)."""
     out: list[str] = []
     for leaf in iter_cost_leaves(cost):
         tag = tag_of(leaf) or ""
@@ -499,16 +555,19 @@ def cost_blockers(
             continue
         if tag == "Discard" and getattr(leaf, "self_ref", None) is True:
             continue
-        if tag == "Sacrifice" and plain_creatures(named):
+        if (tag == "Sacrifice" and plain_creatures(named)) or exiles_your_creature(
+            leaf
+        ):
             continue
-        if cost_spend(leaf, any_land_type=any_land_type) is not None:
+        spend = activation_spend if activation else cost_spend
+        if spend(leaf, any_land_type=any_land_type) is not None:
             continue
         if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
             if loyalty_cost(leaf) is not None:
                 continue
             if counted_counter_uses(tree, leaf) is not None:
                 continue
-        if refilled:
+        if activation:
             from mtg_utils._analysis.links.deaths import own_refill
 
             if own_refill(tree, leaf) is not None:

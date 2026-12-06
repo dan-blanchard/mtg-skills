@@ -20,6 +20,13 @@ G74: exert's give-up is "already priced by the number's exert reading"), so a ta
 ability that exerts it reads its turns halved (``deaths.EXERTED``,
 ``impact.EXERT_EVERY``); a counter put on it and its untap symbol stay held, no ruling
 pricing them.
+
+Item 3: costs other rulings already price by a measured supply. A card exiled from the
+hand as an activation cost is a discard's payment (the owner's G83; ``supplies.
+activation_spend``); a plain creature of yours exiled as the cost is a creature given up
+(the creature-cost ruling; ``supplies.exiles_your_creature``, counted by ``deaths.
+creatures_sacrificed``). Zombie Assassin's "and this creature", which phase writes as a
+graveyard card of no kind, stays held.
 """
 
 from __future__ import annotations
@@ -251,3 +258,46 @@ def test_item_2_row_crossings(name, boards):
     boards (main counted it there)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
+
+
+# ── item 3: costs other rulings already price by a measured supply ─────────────
+
+
+def test_item_3_a_card_exiled_from_the_hand_is_a_discards_payment():
+    """ "Exile a card from your hand: Add {B}{B} or {G}{G}." (Cadaverous Bloom): a
+    card exiled from the hand is paid from the spare cards held (the owner's G83,
+    by G63's reason): the mana link spends one spare card a use, no count-once
+    word."""
+    (link,) = card_mana_links(test_card("Cadaverous Bloom"))
+    assert not link.unpriced
+    assert link.spends == (("discard", 1),)
+
+
+def test_item_3_a_creature_of_yours_exiled_is_a_creature_given_up():
+    """ "Exile a creature you control: Add X mana of any one color, where X is 1
+    plus the exiled creature's mana value." (Food Chain): the creature is given
+    up as a sacrificed one is (the owner's ruling on an optional creature cost),
+    capped by the creatures you have; its amount, counted off the exiled
+    creature, still holds it to one use: main's 0.869 mana on Commander."""
+    (link,) = card_mana_links(test_card("Food Chain"))
+    assert link.sacrifices == 1
+    assert "an exile from a graveyard or hand" not in link.unpriced
+    assert mana_made(test_card("Food Chain"), COMMANDER) == pytest.approx(
+        0.869, abs=5e-4
+    )
+
+
+def test_item_3_mover_cadaverous_bloom():
+    """Up: main 1.667 (one use). Repeating, capped by the spare cards over the
+    turns it is out (a rock's stay, mana value 5): 1.6400 cards, two mana each:
+    3.2799 mana on Commander."""
+    assert 3.20 <= mana_made(test_card("Cadaverous Bloom"), COMMANDER) <= 3.36
+
+
+def test_item_3_zombie_assassin_is_held():
+    """ "{T}, Exile two cards from your graveyard and this creature: Destroy
+    target nonblack creature." phase writes "and this creature" as a third
+    graveyard card of no kind, which no supply prices: held at main's 0.452 on
+    Commander until a correction reads it as the card itself."""
+    card = test_card("Zombie Assassin")
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.452, abs=5e-4)

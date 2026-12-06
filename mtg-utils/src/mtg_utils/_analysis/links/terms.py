@@ -2414,10 +2414,14 @@ class _Builder:
                 if signed >= 0:
                     return ""
                 count = -signed
-        # a supply the card's own text makes is a delay only for an
-        # activation cost (ADR-0070's amendment "costs, part three")
-        blocked = supplies.cost_blockers(self.tree, leaf, refilled=when == "activation")
-        spend = supplies.cost_spend(leaf)
+        # a supply the card's own text makes is a delay, and a card exiled
+        # from the hand a discard's, only for an activation cost (ADR-0070's
+        # amendment "costs, part three")
+        activation = when == "activation"
+        blocked = supplies.cost_blockers(self.tree, leaf, activation=activation)
+        spend = (
+            supplies.activation_spend(leaf) if activation else supplies.cost_spend(leaf)
+        )
         self.payments[key] = Payment(
             what=what,
             when=when,

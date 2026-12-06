@@ -50,6 +50,7 @@ from mtg_utils._analysis.links.supplies import (
     Refill,
     Uses,
     add_spends,
+    exiles_your_creature,
     fewer_uses,
 )
 from mtg_utils._analysis.links.supplies import (
@@ -5068,11 +5069,16 @@ def creatures_sacrificed(cost: object) -> int:
     filter the record files as a plain creature and this read does not
     ("Sacrifice one or more artifacts" — Radiant Lotus) is not. Before a
     number reads the record's payments, the two are settled together (the
-    backlog)."""
+    backlog). A plain creature of yours exiled from the battlefield as the
+    cost ("Exile a creature you control: …" — Food Chain) is a creature given
+    up as a sacrificed one is (the owner's ruling on an optional creature
+    cost: a plain creature of yours given up is priced by your supply;
+    ``supplies.exiles_your_creature``; ADR-0070's amendment "costs, part
+    three")."""
     total = 0
     for leaf in iter_cost_leaves(cost):
         target = getattr(leaf, "target", None)
-        if (
+        if exiles_your_creature(leaf) or (
             tag_of(leaf) == "Sacrifice"
             and tag_of(target) != "SelfRef"
             and filter_can_name_creature(target, self_is_creature=False)
