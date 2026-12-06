@@ -1956,9 +1956,6 @@ def test_an_empty_body_table_reads_the_record_alone():
         # token: Counter target noncreature spell unless its controller pays
         # {1}.""
         ("L1u", "Mage's Attendant", 0, "opponent_decides", True),
-        # "If this spell was cast from a graveyard, create ten of those tokens
-        # instead."
-        ("L1j", "Increasing Devotion", 1, "cast_elsewhere", True),
         # "If this spell was kicked, create twelve of those tokens instead."
         ("L1l", "Conqueror's Pledge", 1, "branch", ("instead",)),
         # "If it's a permanent card, you may put it onto the battlefield under
@@ -2000,7 +1997,8 @@ def test_every_body_row_has_a_real_card():
         # (card, which of its body links, the fact, its value with the table
         # as it stands: the rows that turned it back to none, L1i, L1k, L1m
         # and L1r, were deleted in the token count's slice 0, since the token
-        # count reads none of them for a value, written from the card's text)
+        # count reads none of them for a value, and the later slices' rows as
+        # each reads its fact, written from the card's text)
         # "Whenever one or more +1/+1 counters are put on this creature, you may
         # create a 4/4 green Beast creature token." (a "you may" of the
         # controller's: a fact no number reads for a value)
@@ -2018,6 +2016,11 @@ def test_every_body_row_has_a_real_card():
         # that's a copy of a creature they control." (the controller's own
         # choice of label: the best)
         ("Zndrsplt's Judgment", 0, "branch", ("labels",)),
+        # "If this spell was cast from a graveyard, create ten of those tokens
+        # instead." (a cast elsewhere: L1j was deleted in the token count's
+        # slice 1, and the number reads it as never, the cast counted being
+        # from the hand)
+        ("Increasing Devotion", 1, "cast_elsewhere", True),
     ],
 )
 def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
@@ -2143,7 +2146,8 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot, and with
     the whole table every body link reads no term but those whose rows the
     token count's slice 0 deleted (an option, a creature given up, a label,
-    an "if you win", an "if you don't"), which no number moves on."""
+    an "if you win", an "if you don't"), which no number moves on, and its
+    slice 1's (a cast elsewhere)."""
     seen = 0
     for card in snapshot_records():
         for tree in trees_for(card):
@@ -2155,7 +2159,7 @@ def test_every_body_link_of_the_snapshot_has_a_record():
             for link in bodies.body_links(tree):
                 facts = _body_facts(link)
                 assert set(facts["branch"]) <= {"labels", "won", "if_not"}
-                shown = {"optional", "sacrifices", "branch"}
+                shown = {"optional", "sacrifices", "branch", "cast_elsewhere"}
                 assert {k: v for k, v in facts.items() if k not in shown} == {
                     k: v for k, v in legacy.NO_BODY_TERMS.items() if k not in shown
                 }, card["name"]

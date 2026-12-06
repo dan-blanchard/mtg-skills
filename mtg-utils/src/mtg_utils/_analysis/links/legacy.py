@@ -671,9 +671,14 @@ shared clause grammar reads Ion Storm's counter removal
 (``supplies.unparsed_cost_read``) and ``misparsed_shapes`` writes the
 grandeur cards' cut names whole, narrowing USES L60 to seven cards legal
 nowhere, with Soul Diviner's list fragments split off as L60b.
+The token count, slice 1 (ADR-0070's amendment "the token count, slice 1:
+the small rows"): L1j is deleted (A3, with the owner's G70 for its reason:
+a cast from a graveyard is never the cast the number counts, so Increasing
+Devotion's "If this spell was cast from a graveyard, create ten of those
+tokens instead" never comes).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 23 (eight blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 22 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2929,11 +2934,6 @@ def _no_option_of_yours(rec: tm.Terms, d: BodyRead) -> tm.Terms:
     )
 
 
-def _never_met(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
-    """The record without the conditions the counted cast never meets."""
-    return _without(rec, lambda c: c.settled == "never")
-
-
 def _in_outcome(kind: str) -> Callable[[BodyRead], bool]:
     """The instruction sits in an exclusive outcome of ``kind``
     (:attr:`terms.Outcome.kind`)."""
@@ -2957,7 +2957,8 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: every player's step whole (no other row reads them; it goes with L1c).
 #: Since the token count's slice 0 the token count reads every fact through
 #: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
-#: number are gone (L1i, L1k, L1m but L1my, L1r, L1s).
+#: number are gone (L1i, L1k, L1m but L1my, L1r, L1s). The token count's
+#: slice 1 deletes L1j (a cast elsewhere, never the counted cast).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3209,17 +3210,6 @@ BODY: tuple[Departure, ...] = (
         " pays {1}' on the trigger that makes it (Mage's Attendant), a misparse"
         " no misparsed_shapes row reads yet: with L1u deleted, a token made"
         " every time would read as another player's decision",
-    ),
-    # A3: a condition the counted cast never meets (the counted cast read as
-    # from the hand)
-    Departure(
-        "L1j",
-        ("cast_elsewhere",),
-        "a condition the counted cast never meets (a cast from elsewhere) is"
-        " none of the token count",
-        2,
-        _body_row(lambda d: tm.cast_elsewhere(d.site)),
-        reads=_never_met,
     ),
     # R13 and either/or outcomes' S8: an "instead" weighed, the arm its
     # condition gives at that condition's value and the other at the rest

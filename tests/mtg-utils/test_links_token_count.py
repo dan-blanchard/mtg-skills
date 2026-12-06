@@ -106,17 +106,34 @@ def _bodies_without(
         # creature token with flying." (Bottle of Suleiman, an artifact of
         # mana value 4): 0.83404 x 0.5
         ("Bottle of Suleiman", {"L1p"}, 0.4170),
-        # a cast elsewhere (A3): "Create five 1/1 white Human creature tokens.
-        # If this spell was cast from a graveyard, create ten of those tokens
-        # instead." (Increasing Devotion, a sorcery of mana value 5): the cast
-        # counted is from the hand, so the ten never come: 5 x 0.81727
-        ("Increasing Devotion", {"L1j"}, 4.0864),
     ],
 )
 def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch):
     """With the rows that hold a fact deleted in a test-local table, the token
     count reads it through the shared piece, at the hand value."""
     got = _bodies_without(name, frozenset(deleted), monkeypatch)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # a cast elsewhere (A3; the owner's G70 for its reason), L1j deleted
+        # in the token count's slice 1: "Create five 1/1 white Human creature
+        # tokens. If this spell was cast from a graveyard, create ten of those
+        # tokens instead." (Increasing Devotion, a sorcery of mana value 5,
+        # 8.173 before): the cast counted is from the hand, so the ten never
+        # come: 5 x 0.81727
+        ("Increasing Devotion", 4.0864),
+    ],
+)
+def test_the_token_count_reads_the_rows_deleted(name, hand):
+    """The rows the token count's slices deleted, read by the number with
+    the table as it stands (ADR-0070's amendment "the token count, slice 1:
+    the small rows"): ``impact.bodies`` on the Commander board, inside a
+    two-sided range around a hand value from the card's text and the
+    board's inputs."""
+    got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
 
 
