@@ -206,3 +206,36 @@ step); DRAW L2i (fix 5: Izzet Keyrune's animation, 0.112 by the text against mai
 0.206); DEATH L64 and L16e (fix 8's table); the hideaway gate read at the condition value
 and Watcher for Tomorrow's two links for one card; Golden Demise's "instead" typed on one
 target of any kind; USES L60b (a grammar read of a list of card types).
+
+### What the review left (2026-12-08)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-record-fixes-6.md`) worked
+every mover by hand before reading the builder's (all equal: Neera, Wild Mage 0.8264 x 0.95
+x 0.70 x 0.75 = 0.412; Marsh Casualties 0.30 x 0.4596 + 0.70 x 0.8878 = 0.759, its per-use
+figure 1.33 over limited's wipe line of 0.75; Biting-Palm Ninja's own side 0, the exiled
+card being in the opponent's hand), found each built fix's mutation caught by a named test
+and no need page changing its top 10 or top 25. Corrections to the text above, none
+changing a number:
+
+- Fix 1's census: 152 cards on the bulk pick a card out of a hand (140 "reveal", twelve
+  more "look at"); the whole-bulk proof still moves the Ninja alone.
+- Fix 3: Widespread Thieving's `own_condition` going True to False is KNOWN WRONG by the
+  card's text ("Whenever you cast a multicolored spell" is the controller's own action): the
+  gate writes the event as the game's where `legacy._event_as_intervening` decides that per
+  card. A fact no number reads: the backlog. No number moves by fix 3 because the condition
+  was already read (by L19b for Smuggler's Buggy and Watcher for Tomorrow, by the cards'
+  own conditions for the rest); the link is a one-shot, so the ceiling never applies.
+- Watcher for Tomorrow is not "one card counted by two links": the number takes the larger
+  link (0.9166, the hideaway link alone).
+- Marsh Casualties is a one-shot: its weighing is the either/or slice S8's, not G57's (which
+  is a repeating ability's upgrade).
+
+Rulings on what the builder left open (the coordinator's, checked against the owner's words
+by the reviewer): the hideaway gate reads the one condition value (ONE-VALUE, and G48's
+"until the event's rate reads it"; Smuggler's Buggy 0.832 on Commander against about 0.964
+as the chance it connects at least once, an upper bound with crew unmodelled); Ib Halfheart
+reads no condition by G54 (0.181 on Commander, today's reading; the row holds it until the
+record names the trigger's own Goblin as what is given up). For the backlog, not blocking:
+the gate also multiplies the hideaway's own look by 0.70, though the look happens as the
+card enters (older than this slice: Smuggler's Buggy 1.010 with the look unconditioned); no
+test pins the gate's exemption for step triggers, nor fix 6's three lane removals.

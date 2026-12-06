@@ -1383,7 +1383,15 @@ phase-rs issue.
   as a `Pump` on any one target (a misparse no row writes yet; no number moves: its sweep
   is the ability's better link). (f) USES L60b, Soul Diviner: a grammar read of a list of
   card types, so the removal's filter is the whole list. (g) The anaphora walk skips a
-  `ChooseFromZone` pick as it skipped a hand reveal's; no link reads one there today.
+  `ChooseFromZone` pick as it skipped a hand reveal's; no link reads one there today. From the review, no number moving: `terms.gated_by_its_trigger` writes a
+  hideaway play's gating event as the game's where the trigger is the controller's own
+  action (Widespread Thieving's `own_condition`, known wrong, read by no number); the gate
+  also takes the hideaway's own look at 0.70 though the look happens as the card enters
+  (Smuggler's Buggy 0.832, 1.010 with the look unconditioned; about 0.964 as the chance it
+  connects at least once); no test pins the gate's exemption for step triggers or fix 6's
+  three lane removals; Watcher for Tomorrow's number is its larger link alone (0.9166), not
+  two links counted; Ib Halfheart reads no condition by G54 (0.181 on Commander), held
+  until the record names the trigger's own Goblin as what is given up.
 - **What record fixes, part five left** (2026-12-08, ADR-0070's amendment "record fixes,
   part five: whose turn, whose gain, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d:

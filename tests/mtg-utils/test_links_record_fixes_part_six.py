@@ -32,7 +32,7 @@ is written as the mass verb over the replaced instruction's objects
 (``misparsed_shapes``, its retirement canary in ``test_misparsed_shapes``): "Creatures
 target player controls get -1/-1 until end of turn. If this spell was kicked, those
 creatures get -2/-2 until end of turn instead." (Marsh Casualties) weighs its kicked
-sweep at the one condition value and the plain one at the rest (R13, G57 / S8). DEATH
+sweep at the one condition value and the plain one at the rest (R13, S8). DEATH
 L8f went: Golden Demise, its other card, reads the record's condition on its
 one-object arm, no number moving.
 

@@ -569,7 +569,8 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ability word, CR 207.2c) is parsed as a ``Discard`` whose ``Named`` filter
   holds the name up to its comma ("korlash") and, as the next cost leaf, an
   ``Unimplemented`` leaf holding the rest ("Heir to Blackblade"): a cost no
-  read can place beside a discard of a card no other card is named. The
+  read can place, beside a discard of a card named "korlash", which no card
+  is. The
   leaf is dropped and the name written whole, in phase's spelling (lower
   case). Gate: the ``Named`` name, a comma, and the next leaf's description
   are the face's own name. Census at v0.133.0 (every cost of the bulk,

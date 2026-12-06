@@ -2521,7 +2521,7 @@ USES: tuple[Departure, ...] = (
         " does not read, is the count-once word 'unimplemented'"
         " (supplies.cost_blockers: its tag)",
         # 13 before record fixes, part six, fix 7: Ion Storm's counter removal
-        # is read by the grammar (terms.unparsed_cost_read), the grandeur
+        # is read by the grammar (supplies.unparsed_cost_read), the grandeur
         # cards' cut name is written whole (misparsed_shapes), and Soul
         # Diviner's list fragments are L60b's
         7,
