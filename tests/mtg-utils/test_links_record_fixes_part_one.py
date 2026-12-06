@@ -143,8 +143,10 @@ def test_fix_2_a_gift_delivery_holds_the_gift_cost_as_the_controllers_option(nam
         ("Mosswort Bridge", False),
         # "Whenever you cast a multicolored spell, create a Treasure token. Then
         # you may pay {W}{U}{B}{R}{G}. If you do, you may play the exiled card
-        # without paying its mana cost.": the controller's own payment
-        ("Widespread Thieving", True),
+        # without paying its mana cost.": the controller's own payment, and
+        # since record fixes, part six, fix 3 the trigger's event, a condition
+        # of the game (terms.gated_by_its_trigger)
+        ("Widespread Thieving", False),
     ],
 )
 def test_fix_3_a_hideaway_link_reads_its_linked_plays_record(name, own_condition):
