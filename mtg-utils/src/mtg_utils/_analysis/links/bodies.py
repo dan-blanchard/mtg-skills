@@ -23,10 +23,10 @@ from mtg_utils._analysis.links.deaths import (
     ability_cost,
     ability_mana,
     ability_use_kind,
+    arms_read,
     event_facts,
     instructions,
     makes_creature_tokens,
-    outcome_arm_verbs,
     unit_delivery,
     untapped_by,
 )
@@ -156,14 +156,11 @@ def _count_once_words(facts: Mapping[str, Any]) -> tuple[str, ...]:
 
 def body_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
     """For each "instead" and "if you don't" of ``card`` (its group), each arm
-    the record gives (``deaths.outcome_arm_verbs``) and whether it holds an
-    instruction the token family reads (``deaths.TOKEN_MAKERS``): the token
-    count's own read of ``impact.unread_arms``, as ``deaths.leave_arms_read``
-    and ``mana.mana_arms_read`` are the removal and mana numbers'."""
-    return {
-        group: {arm: bool(verbs & TOKEN_MAKERS) for arm, verbs in arms.items()}
-        for group, arms in outcome_arm_verbs(card).items()
-    }
+    the record gives and whether it holds an instruction the token family
+    reads (``deaths.arms_read`` over ``deaths.TOKEN_MAKERS``, a clause phase
+    left unparsed among them, as the removal and mana families' reads
+    count it): the token count's read of ``impact.unread_arms``."""
+    return arms_read(card, TOKEN_MAKERS)
 
 
 @card_read("body_links")

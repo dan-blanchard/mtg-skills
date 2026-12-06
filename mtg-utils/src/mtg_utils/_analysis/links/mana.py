@@ -41,6 +41,7 @@ from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
+    arms_read,
     card_blockers,
     counter_uses,
     creatures_sacrificed,
@@ -50,7 +51,6 @@ from mtg_utils._analysis.links.deaths import (
     host_side,
     keyword_trigger_sick,
     leave_links,
-    outcome_arm_verbs,
     plain_creatures,
     unit_delivery,
     untapped_by,
@@ -533,15 +533,12 @@ MANA_READ_VERBS: frozenset[str] = (
 
 def mana_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
     """For each "instead" and "if you don't" of ``card`` (its group), each arm
-    the record gives (``deaths.outcome_arm_verbs``) and whether it holds an
-    instruction the mana family reads (:data:`MANA_READ_VERBS`), the mana
+    the record gives and whether it holds an instruction the mana family
+    reads (``deaths.arms_read`` over :data:`MANA_READ_VERBS`), the mana
     number's own read of ``impact.unread_arms``: Composer of Spring's
     "instead you may put a creature or land card from your hand onto the
     battlefield tapped" holds a move the family reads and no mana link."""
-    return {
-        group: {arm: bool(verbs & MANA_READ_VERBS) for arm, verbs in arms.items()}
-        for group, arms in outcome_arm_verbs(card).items()
-    }
+    return arms_read(card, MANA_READ_VERBS)
 
 
 #: Keyword abilities whose own rule makes mana, which phase leaves to its

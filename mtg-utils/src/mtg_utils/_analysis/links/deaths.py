@@ -6470,16 +6470,32 @@ def outcome_arm_verbs(card: dict) -> dict[GroupKey, dict[str, frozenset[str]]]:
     }
 
 
-def leave_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
+#: A clause phase left unparsed: it may hold any family's verb, so every
+#: family's arm read counts it as one it reads (:func:`arms_read`).
+UNPARSED = "Unimplemented"
+
+
+def arms_read(card: dict, verbs: frozenset[str]) -> dict[GroupKey, dict[str, bool]]:
     """For each "instead" and "if you don't" of ``card`` (its group), each arm
-    the record gives and whether it holds an instruction the leave family
-    reads (:data:`LEAVE_READ_VERBS`): an arm that holds only verbs that never
-    make a permanent leave (Divine Smite's "phases out") is rightly worth
-    nothing to the removal number (``impact.unread_arms``)."""
+    the record gives (:func:`outcome_arm_verbs`) and whether it holds an
+    instruction a family reads: one of its ``verbs``, or a clause phase left
+    unparsed (:data:`UNPARSED`), which may be one. Each family's read of
+    ``impact.unread_arms``, which holds a group where such an arm has no
+    counted link (:func:`leave_arms_read`, ``mana.mana_arms_read``,
+    ``bodies.body_arms_read``)."""
+    read = verbs | {UNPARSED}
     return {
-        group: {arm: bool(verbs & LEAVE_READ_VERBS) for arm, verbs in arms.items()}
+        group: {arm: bool(held & read) for arm, held in arms.items()}
         for group, arms in outcome_arm_verbs(card).items()
     }
+
+
+def leave_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
+    """:func:`arms_read` for the leave family (:data:`LEAVE_READ_VERBS`): an
+    arm that holds only verbs that never make a permanent leave (Divine
+    Smite's "phases out") is rightly worth nothing to the removal number
+    (``impact.unread_arms``)."""
+    return arms_read(card, LEAVE_READ_VERBS)
 
 
 def leave_links(
