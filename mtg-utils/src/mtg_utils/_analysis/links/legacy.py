@@ -583,6 +583,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_owned,
     counted_read,
     effect_wrapper_field,
+    every_players_step,
     filter_controller,
     gating_wrappers,
     iter_cost_leaves,
@@ -2773,20 +2774,320 @@ NO_BODY_TERMS: Mapping[str, Any] = {
 }
 
 
+def _each_players_step(d: BodyRead) -> bool:
+    """The token link is on a trigger at a step of every player's turn
+    (``reads.every_players_step``: "At the beginning of each upkeep", the
+    link's ``turns`` ``each``)."""
+    return every_players_step(d.site.tree, d.unit)
+
+
+def _on_share(d: BodyRead) -> tm.Site:
+    """The link's site with its record read on the link's share."""
+    return dataclasses.replace(d.site, record=tm.resolved(d.site.record, d.share))
+
+
+def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
+    """A row's predicate: ``test`` on a token link that is not on a trigger
+    at every player's step, which L1a holds whole."""
+    return lambda d: not _each_players_step(d) and test(d)
+
+
+def _open_placed(*, restriction: bool) -> Callable[[BodyRead], bool]:
+    """An open condition gating the instruction (:func:`terms.open_conditions`)
+    that is (``restriction``) or is not an activation restriction."""
+    return lambda d: any(
+        (c.placed == "restriction") is restriction for c in tm.open_conditions(d.site)
+    )
+
+
+def _without_placed(*, restriction: bool) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
+    """The record without the conditions that are (``restriction``) or are
+    not an activation restriction."""
+    return lambda rec, _d: _without(
+        rec, lambda c: (c.placed == "restriction") is restriction
+    )
+
+
+def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
+    """An "if you do" the record reads as a condition
+    (:func:`terms.after_is_condition`) on an instruction of the controller's
+    own or of no one's that waits on one of ``waits``
+    (:attr:`terms.After.waits_on`), read on the link's share."""
+
+    def test(d: BodyRead) -> bool:
+        s = _on_share(d)
+        a = s.record.after
+        return (
+            a is not None
+            and a.decider in (None, "you")
+            and a.waits_on in waits
+            and tm.after_is_condition(s)
+        )
+
+    return test
+
+
+def _no_wait(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
+    """The record with no "if you do"."""
+    return dataclasses.replace(rec, after=None)
+
+
+def _no_other_decider(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
+    """The record with no decider but the controller and no "if [a player]
+    does" of another player's."""
+    after = rec.after
+    if after is not None and after.decider not in (None, "you"):
+        after = None
+    return dataclasses.replace(
+        rec, decides=tuple(x for x in rec.decides if x.who == "you"), after=after
+    )
+
+
+def _no_option_of_yours(rec: tm.Terms, d: BodyRead) -> tm.Terms:
+    """The record with no "you may" of the controller's taken for it
+    (:func:`terms.your_option`, on the link's share)."""
+    return dataclasses.replace(
+        rec,
+        decides=tuple(x for x in rec.decides if not tm.your_option(x, share=d.share)),
+    )
+
+
+def _never_met(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
+    """The record without the conditions the counted cast never meets."""
+    return _without(rec, lambda c: c.settled == "never")
+
+
+def _in_outcome(kind: str) -> Callable[[BodyRead], bool]:
+    """The instruction sits in an exclusive outcome of ``kind``
+    (:attr:`terms.Outcome.kind`)."""
+    return lambda d: any(o.kind == kind for o in d.site.record.outcome)
+
+
+def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
+    """The record without its exclusive outcomes of ``kind``."""
+    return lambda rec, _d: dataclasses.replace(
+        rec, outcome=tuple(o for o in rec.outcome if o.kind != kind)
+    )
+
+
 #: The token count reads no term (the census's L1: ``bodies.BodyLink`` had no
-#: field for one): one row turns every fact the record's literal views give a
-#: token link back to :data:`NO_BODY_TERMS`, so nothing the token count reads
-#: moves. ``cards`` counts every card the bulk holds whose links it turns
-#: (35,454).
+#: field for one): every place the record's literal views give a token link a
+#: term is one row here, turning it back to :data:`NO_BODY_TERMS`, one shape
+#: a row, split by what the rulings do with the shape (the comment above each
+#: row: the ruling the next slice applies). The rows rewrite what the
+#: derivation reads, so a link with two shapes is turned by either row
+#: deleted alone; two set values: L1a holds the token links on a trigger at
+#: every player's step whole (no other row reads them), and L1k sets the one
+#: ``sacrifices`` fact (the creatures given up are read off the wait, the
+#: instruction's own payment and a keyword action's alike).
+#: ``cards`` counts every card the bulk holds whose links the row alone turns
+#: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
+#: this table added).
 BODY: tuple[Departure, ...] = (
+    # G46: held until the token count reads a trigger's condition and counts
+    # such a trigger on every player's turn (G46's held change)
     Departure(
-        "L1",
+        "L1a",
         tuple(NO_BODY_TERMS),
-        "the token count reads no term: no condition, no decider, no option, no"
-        " creature given up, no exclusive outcome",
-        482,
-        lambda _d: True,
+        "a token link on a trigger at a step of every player's turn ('At the"
+        " beginning of each upkeep') reads no term",
+        20,
+        _each_players_step,
         sets=NO_BODY_TERMS,
+        blocked_by="the owner's ruling G46: a trigger at each upkeep in the token"
+        " count is held until the token count reads a trigger's condition and"
+        " the shared step count no longer counts the card's own upkeep on the"
+        " turn it arrives",
+    ),
+    # G52: an activation restriction on a state is a condition in every number
+    Departure(
+        "L1b",
+        ("conditional", "own_condition"),
+        "an activation restriction on a state (terms.restriction_parts) is no"
+        " condition of the token count",
+        17,
+        _body_row(_open_placed(restriction=True)),
+        reads=_without_placed(restriction=True),
+    ),
+    # ONE-VALUE: every condition reads the one value, wherever the record
+    # places it (WHERE-PUT)
+    Departure(
+        "L1c",
+        ("conditional", "own_condition"),
+        "a condition the record places on the instruction (an intervening"
+        " 'if', its clause's, its sentence's first clause's, a granting"
+        " static's, a replacement's, a recovery mark) is no condition of the"
+        " token count",
+        272,
+        _body_row(_open_placed(restriction=False)),
+        reads=_without_placed(restriction=False),
+    ),
+    # COST: a payment the board does not price on resolution reads the one
+    # condition value
+    Departure(
+        "L1d",
+        ("conditional", "own_condition"),
+        "an 'if you do' after a payment or an action of the controller's the"
+        " board does not price is no condition of the token count",
+        90,
+        _body_row(_waits_on("payment", "action")),
+        reads=_no_wait,
+        # deleted alone, L1d leaves the controller's payment as the link's only
+        # condition, L1c having dropped the game's intervening "if" beside it:
+        # own_condition True, where the whole table and the empty one both
+        # read False (Death-Priest of Myrkul's "if a creature died this turn,
+        # you may pay {1}. If you do, create", Fathom Fleet Captain, Liliana's
+        # Devotee, Tivash, Gloom Summoner: the pair scan's four links)
+        delete_with=("L1c",),
+    ),
+    # G54: "Do X. If you do, Y" with X mandatory is a cost priced by its
+    # supply, the condition value where the board cannot price it (G47's view
+    # already reads a "when you do" there as none)
+    Departure(
+        "L1e",
+        ("conditional", "own_condition"),
+        "an 'if you do' after a mandatory instruction the board does not price"
+        " is no condition of the token count",
+        11,
+        _body_row(_waits_on("mandatory")),
+        reads=_no_wait,
+    ),
+    # ONE-VALUE: an option under a condition of its own is that condition
+    Departure(
+        "L1f",
+        ("conditional", "own_condition"),
+        "an 'if you do' or 'if you don't' after an option under a condition of"
+        " its own is no condition of the token count",
+        8,
+        _body_row(_waits_on("conditional_option")),
+        reads=_no_wait,
+    ),
+    # COST: an option the record cannot read reads the one condition value
+    Departure(
+        "L1g",
+        ("conditional", "own_condition"),
+        "an 'if you do' after an option phase could not parse (waits on"
+        " 'unknown') is no condition of the token count",
+        3,
+        _body_row(_waits_on("unknown")),
+        reads=_no_wait,
+    ),
+    # ONE-VALUE: another player's choice reads the one value (C3)
+    Departure(
+        "L1h",
+        ("conditional", "own_condition", "opponent_decides"),
+        "another player's decision (their 'may' or 'unless', an 'if a player"
+        " does') is no condition and no decider of the token count",
+        8,
+        _body_row(lambda d: tm.decided(d.site, share=d.share)),
+        reads=_no_other_decider,
+    ),
+    # ONE-VALUE: "a choice the controller makes ('you may') is NOT a
+    # condition"; the free choice reads the outcome best for the count
+    Departure(
+        "L1i",
+        ("optional",),
+        "a 'you may' of the controller's is no option of the token count",
+        42,
+        _body_row(lambda d: tm.optional(d.site, share=d.share)),
+        reads=_no_option_of_yours,
+    ),
+    # A3: a condition the counted cast never meets (the counted cast read as
+    # from the hand)
+    Departure(
+        "L1j",
+        ("cast_elsewhere",),
+        "a condition the counted cast never meets (a cast from elsewhere) is"
+        " none of the token count",
+        2,
+        _body_row(lambda d: tm.cast_elsewhere(d.site)),
+        reads=_never_met,
+    ),
+    # CREATURE-COST: a plain creature given up as it resolves is a cost
+    # priced by the creatures you have
+    Departure(
+        "L1k",
+        ("sacrifices",),
+        "a plain creature of the controller's given up as it resolves is no"
+        " cost of the token count",
+        2,
+        _body_row(lambda d: tm.creatures_given(d.site) > 0),
+        sets={"sacrifices": 0},
+    ),
+    # R13 and either/or outcomes' S8: an "instead" weighed, the arm its
+    # condition gives at that condition's value and the other at the rest
+    Departure(
+        "L1l",
+        ("branch",),
+        "an 'instead' (a kicker's or another condition's) is no exclusive"
+        " outcome of the token count",
+        24,
+        _body_row(_in_outcome("instead")),
+        reads=_no_outcome("instead"),
+    ),
+    # R13 and either/or outcomes' S8: an "if you don't" weighed as an "instead"
+    Departure(
+        "L1m",
+        ("branch",),
+        "an 'if you don't' / 'if not' is no exclusive outcome of the token count",
+        5,
+        _body_row(_in_outcome("if_not")),
+        reads=_no_outcome("if_not"),
+    ),
+    # R13 and either/or outcomes' S5: an "otherwise" arm at the rest of its
+    # condition's value
+    Departure(
+        "L1n",
+        ("branch",),
+        "an 'otherwise' is no exclusive outcome of the token count",
+        10,
+        _body_row(_in_outcome("otherwise")),
+        reads=_no_outcome("otherwise"),
+    ),
+    # R13 and either/or outcomes' S4: a die's row at the faces it covers
+    Departure(
+        "L1o",
+        ("branch",),
+        "a die's row is no exclusive outcome of the token count",
+        6,
+        _body_row(_in_outcome("die")),
+        reads=_no_outcome("die"),
+    ),
+    # G56: a coin flip reads one half in every number
+    Departure(
+        "L1p",
+        ("branch",),
+        "a coin flip's side is no exclusive outcome of the token count",
+        5,
+        _body_row(_in_outcome("flip")),
+        reads=_no_outcome("flip"),
+    ),
+    # R13 and either/or outcomes' S3: a mode chosen at random at its share
+    Departure(
+        "L1q",
+        ("branch",),
+        "a mode chosen at random is no exclusive outcome of the token count",
+        1,
+        _body_row(_in_outcome("random")),
+        reads=_no_outcome("random"),
+    ),
+    # R13: a label another player chooses in the ability, their decision
+    Departure(
+        "L1r",
+        ("branch",),
+        "a label chosen in the ability is no exclusive outcome of the token count",
+        1,
+        _body_row(_in_outcome("labels")),
+        reads=_no_outcome("labels"),
+    ),
+    # G56: an "if you win" whose chance nobody knows keeps the condition value
+    Departure(
+        "L1s",
+        ("branch",),
+        "an 'if you win' is no exclusive outcome of the token count",
+        1,
+        _body_row(_in_outcome("won")),
+        reads=_no_outcome("won"),
     ),
 )
 
