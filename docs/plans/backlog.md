@@ -1345,23 +1345,21 @@ phase-rs issue.
   declining was built: no card on the bulk has one (every view mover rose).
 - **What record fixes, part five left** (2026-12-08, ADR-0070's amendment "record fixes,
   part five: whose turn, whose gain, and six more one-card gaps"; proofs
-  `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d,
-  measured and held for the coordinator: Vibrating Sphere's "During turns other than yours"
-  (your side 2.205 on Commander, 0.654 at the condition value; the static applies every
-  round) and Bello, Bard of the Brambles's "During your turn" (0.856 cards, 0.599 at the
-  condition value; the granted trigger can go off only on that turn): no condition
-  recommended for both. (b) MANA L27b, Orochi Merge-Keeper: G60 reads it by G57 (3.945 mana
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d:
+  closed by G96 (the record settles a static's condition on whose turn it is,
+  `reads.names_whose_turn_only`; no number moved). (b) MANA L27b, Orochi Merge-Keeper: G60 reads it by G57 (3.945 mana
   on Commander, main 6.465): needs the record to hold a granted upgrade and the plain ability
   beside it as one outcome. (c) DRAW L2e and L65, Ardent Dustspeaker and Neera, Wild Mage: a
-  carried wait on a give-up the board does not measure, the ruling on costs (0.387, 0.412 on
-  Commander) against G72's reason (once at full, 0.553, 0.589; Neera's spell is always there,
-  0.960 as a cost always payable): a question for the coordinator. (d) DRAW L2g, Cosmic Cube
+  carried wait on a give-up the board does not measure: RULED, G97 (Ardent Dustspeaker one
+  use in full by G72, 0.553 on Commander; released by a measured input of the instant and
+  sorcery cards in your graveyard by turn) and G98 (Neera at main's 0.589, KNOWN WRONG: a
+  spell given up from the stack is a card taken, near no cards gained; released when that is
+  read). (d) DRAW L2g, Cosmic Cube
   and Kiora: a constraint filtering a pool of exiled cards ("from among them"), which the
   record does not read (no number either way); the five spells of that shape (Hazoret's
   Undying Fury, Villainous Wealth) read it as no condition, main's reading. (e) DEATH L17c,
-  Devouring Sugarmaw's "an artifact, enchantment, or token": no creature of yours (0) or a
-  creature when one is a token, artifact or enchantment (no measured share): a question for
-  the coordinator, held at main's 0.425. (f) Biting-Palm Ninja's "Exile that card" (a card
+  Devouring Sugarmaw's "an artifact, enchantment, or token": RULED, G99 (it keeps its link
+  and its 0.425; released by a measured supply of your creature tokens). (f) Biting-Palm Ninja's "Exile that card" (a card
   chosen from a hand) is a leave link of the Ninja itself (whose self), an older misread;
   fix 5 caps it by its one menace counter. (g) A "may" of a player who may be the
   controller, on a gain that is that player's own, still reads on another player's share as
@@ -1725,7 +1723,7 @@ phase-rs issue.
   on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue; closed by
   record fixes, part four, fix 8); L27d, whose
   turn it is (Bello, Bard of the Brambles's "During your turn": measured and held by record
-  fixes, part five, fix 1).
+  fixes, part five, fix 1; deleted by G96).
   The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
   Left by the part's simplify pass: `ManaRead.granting` (and `mana._grant_links`' `condition`,
   `_Built.granting`) is read by no row since MANA L56 went, dead plumbing in `links/mana.py`;

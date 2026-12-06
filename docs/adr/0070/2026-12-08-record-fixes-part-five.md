@@ -32,8 +32,14 @@ repository's own lookups (`kit/card.sh`, `cards/`); rules are `rules-lookup` on 
 - G72: "A repeating optional trigger that needs a supply no input measures counts once".
 - G92: "Canoptek Wraith's search waits on the payment that chose its land (...) the search
   acts on the land the paid-for instruction chose, so it happens only if that was paid."
+- G96 to G99 (the coordinator's, under the owner's delegation, on this slice's questions):
+  G96, "A static's condition on whose turn it is is no condition: it is a fact of the turn
+  structure, counted on the turns it names."; G97, "Ardent Dustspeaker stays at one use in
+  full, by the owner's G72"; G98, "Neera, Wild Mage stays held at main's 0.589 cards, known
+  wrong" ("the spell given up is a card of yours lost for the card gained"); G99, "Devouring
+  Sugarmaw keeps its link and its 0.425 on your own side".
 
-### Fix 1: whose turn it is, measured and held (DEATH L32c, DRAW L27d)
+### Fix 1: whose turn it is, measured, then built by G96 (DEATH L32c, DRAW L27d deleted)
 
 "During turns other than yours, creatures you control get -0/-2." (Vibrating Sphere, its
 your-side removal number) and "During your turn, each non-Equipment artifact and
@@ -47,11 +53,19 @@ Commander, `probe/f1-main.jsonl`, `f1-norow.jsonl`):
 | Vibrating Sphere, yours | 1.507 / 2.113 / 2.205 | 0.547 / 0.684 / 0.654 (under the count-once ceiling) | main's: the static applies on the opponents' turns of every round (CR 611.3a), one application a round, as the number reads it |
 | Bello, cards | 0.795 / 0.832 / 0.856 | 0.557 / 0.583 / 0.599 | main's: the artifact is a creature only on your turn, and only an attacking creature deals combat damage to a player (CR 508.1, 510.1b) |
 
-Both held at main's, as the brief asks; each row's `blocked_by` now says so (L32c gained
-one). The recommendation: no condition for either. Bello's is G60's "a condition the
-counted (...) event always meets", by its words; Vibrating Sphere's whose-turn static is a
-timing every round passes through (G52 makes a timing restriction none). No value moved
-(`verdict-10945451-vs-2b9befc6….txt`).
+Both were held at main's first, as the brief asked (10945451; no value moved,
+`verdict-10945451-vs-2b9befc6….txt`), with the recommendation of no condition for either.
+The coordinator ruled it (G96), and commit 6a4f75b8 builds it: a static's whole condition
+that names only whose turn it is (`reads.names_whose_turn_only`: phase's `DuringYourTurn`,
+`IsYourTurn`, `IsOpponentsTurn`, `UnlessYourTurn`, or the `Not` of one) is settled `always`
+in the record, on the static and on what it grants, beside `reads.met_by_own_pick` and
+`met_by_its_own_event`. DEATH L32c and DRAW L27d turned nothing and went. Every link the bulk holds that the read reaches (`verdict-6a4f75b8-full-vs-fb68b123-full.txt`,
+`probe/g96-facts.txt`): Vibrating Sphere's -0/-2 and Bello's granted draw (the rows' reading,
+kept: no fact moved), and one more, Gourmand's Talent ("During your turn, artifacts you
+control are Foods in addition to their other types and have "{2}, {T}, Sacrifice this
+artifact: You gain 3 life.""): its granted sacrifice of the artifact itself reads
+`conditional` False (was True, with its "a condition" word gone); no creature, so its
+numbers stay 0. No number moved on any card, no removal-row or wipe-row answer, no need page.
 
 ### Fix 2: a gain that is the deciding player's own (DRAW L25d deleted)
 
@@ -130,10 +144,13 @@ With both, DRAW L2e's cards read:
 Ardent Dustspeaker's and Neera's give-ups are unmeasured: the ruling on costs reads them at
 the one condition value (0.387 and 0.412 on Commander under the ceiling), G72's reason once
 at full (main's); Neera's spell is always there as its trigger resolves (read as a cost
-always payable, it would repeat: 0.960). A question for the coordinator: L2e is narrowed to
-them (W5, `legacy._carried_unmeasured`: a carried wait on an unmeasured give-up of the
-controller's) and the new DRAW L65 reads them as before the carry (no condition), both
-blocked. The proof found three more movers (`verdict-7ad72e7e-vs-7d42d84b.txt`, the fix with
+always payable, it would repeat: 0.960). L2e is narrowed to them (W5,
+`legacy._carried_unmeasured`: a carried wait on an unmeasured give-up of the controller's)
+and the new DRAW L65 reads them as before the carry (no condition), both blocked and RULED:
+G97 keeps Ardent Dustspeaker at one use in full by G72 (0.553), released by a measured input
+of the instant and sorcery cards in your graveyard; G98 keeps Neera at main's 0.589, known
+wrong (the spell given up is a card taken, near no cards gained), released when a spell given
+up from the stack is read as a card taken. The proof found three more movers (`verdict-7ad72e7e-vs-7d42d84b.txt`, the fix with
 its W5 follow-up 7ad72e7e, which keeps an instruction's own "if you do" out of W5: Reno and
 Rude's "Then you may sacrifice another creature or artifact. If you do, you may play the
 exiled card this turn" read no condition in the first proof, 871d293b, whose scan showed
@@ -189,7 +206,9 @@ creature too: counting no creature of yours (0.425 to 0 on Commander, 0.320 to 0
 0.434 to 0 Brawl) is not the text's, and counting one each upkeep when one is a token,
 artifact or enchantment needs a share no input measures. L17c is narrowed (2 cards to 1)
 to a punisher sacrifice that can take a creature (`DeathRead.hit`), Devouring Sugarmaw held
-at main's as a question for the coordinator. Verdict (`verdict-8cd9d133-vs-5d444bbd.txt`):
+at main's; RULED by G99 (it keeps its link and its 0.425: a creature token is among what it
+can sacrifice, so 0 would drop a real use), released by a measured supply of your creature
+tokens. Verdict (`verdict-8cd9d133-vs-5d444bbd.txt`):
 no number; Yawgmoth Demon's sacrifice link `certain` False to True and its "an opponent's
 choice" word gone (and its sacrifice-outlet label facts, booleans unchanged); lanes 0.
 
@@ -248,15 +267,27 @@ Historic Brawl needs (10 in order), none in its top 10 or top 25 (`topn-commande
 
 CI's checks on fb68b123 (`tools/ci.sh`, `ci-fb68b123.txt`: ruff, format, `uvx ty check src/` clean; mtg-utils 14,626 passed, 952 skipped; every skill's suite passed) and the standing checks (`standing-checks-fb68b123.txt`, with `standing-tree-fb68b123.json`, moved into the folder: a/b PASS 40, c PASS) pass.
 
+G96's commit (6a4f75b8): against fb68b123, numbers none, link facts on Gourmand's Talent
+alone, need pages unchanged, "VERDICT: nothing the tuner reads moved (no scoring run
+needed)". Its full dump against main's baseline (`verdict-final.txt`) is the same as
+fb68b123's but for that card and the two rows' scan (26 rows, none not ok): "VERDICT:
+TUNER-READ VALUES MOVED (scoring run needed): yours on 1 cards; need pages (Commander board):
+0 in order, 26 in values, 0 needs on one side only; need pages (Historic Brawl board): 10 in
+order, 11 in values, 0 needs on one side only"; no row answer differs from main; need pages 0
+of 505 / 344 changed in their top 10 or top 25. CI on 6a4f75b8 (`ci-6a4f75b8.txt`: lint,
+format, ty clean; mtg-utils 14,629 passed, 952 skipped; every skill's suite passed) and the
+standing checks (`standing-checks-6a4f75b8.txt`: a/b PASS 40, c PASS) pass.
+
 ### The tables, and what the slice leaves
 
-The tables as the code has them: DRAW 14 rows (twelve blocked), MANA 2 (one blocked), DEATH
-10 (eight blocked), USES 2 (one blocked).
+The tables as the code has them (since G96's commit): DRAW 13 rows (eleven blocked), MANA 2
+(one blocked), DEATH 9 (seven blocked), USES 2 (one blocked).
 
-Left (the backlog's "What record fixes, part five left"): the two whose-turn readings for
-the coordinator (fix 1); Orochi Merge-Keeper's upgrade (G57 across two abilities); Ardent
-Dustspeaker's and Neera's unmeasured give-ups (costs against G72); Devouring Sugarmaw's "a
-token"; a pool of exiled cards' constraint (Cosmic Cube, Kiora); Biting-Palm Ninja's exile
+Left (the backlog's "What record fixes, part five left"): Orochi Merge-Keeper's upgrade (G57
+across two abilities); Ardent Dustspeaker (G97: released by a measured input of a named kind
+of card in your graveyard), Neera (G98, known wrong: released when a spell given up from the
+stack is read as a card taken) and Devouring Sugarmaw (G99: released by a measured token
+supply), each ruled and held at main's; a pool of exiled cards' constraint (Cosmic Cube, Kiora); Biting-Palm Ninja's exile
 link of the card itself (an older misread); a decider who may be the controller on a gain
 that is that player's own (Arcane Denial); the per-opponent count (MANA L7b's cards); and
 three steps of the slice's process that slipped: the backlog entries closed in the docs

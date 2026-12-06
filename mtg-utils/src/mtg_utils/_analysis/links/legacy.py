@@ -629,9 +629,10 @@ deleted with L1z), L1aa (a first clause's condition carried onto a token
 with none of its own: Springheart Nantuko, blocked) split off L1c, and
 Valentin, Dean of the Vein's wait moved from L1f to L1d.
 Record fixes, part five (ADR-0070's amendment "record fixes, part five:
-whose turn, whose gain, and six more one-card gaps"): DEATH L32c and DRAW
-L27d were measured and held as a question for the coordinator (whose turn
-it is); another player's "may" on a gain that is that player's own reads on
+whose turn, whose gain, and six more one-card gaps"): a static's condition
+on whose turn it is is settled in the record (the coordinator's G96,
+``reads.names_whose_turn_only``), deleting DEATH L32c and DRAW L27d; another
+player's "may" on a gain that is that player's own reads on
 their share as their own option (:func:`terms.resolved`'s ``gains``),
 deleting DRAW L25d; the "otherwise" of another player's option is no
 decider of its arm apart (:func:`terms.decided`), deleting DRAW L43b; a
@@ -644,9 +645,11 @@ constraint and alternative cost are read (``terms._Builder._cast_terms``,
 :func:`terms.own_cost_paid`), narrowing DRAW L2g to a pool of exiled cards;
 a punisher sacrifice naming no creature reads the record, narrowing DEATH
 L17c; the mana number reads ``opponent_pays`` at the one condition value,
-deleting MANA L7b.
-The tables as the code has them now: :data:`DRAW` 14 rows (twelve
-blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 10 (eight
+deleting MANA L7b. DRAW L2e and L65 hold Ardent Dustspeaker and Neera,
+Wild Mage by the coordinator's G97 and G98, DEATH L17c Devouring Sugarmaw by
+G99.
+The tables as the code has them now: :data:`DRAW` 13 rows (eleven
+blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 9 (seven
 blocked), :data:`USES` 2 (one blocked), :data:`BODY` 27 (seven blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
