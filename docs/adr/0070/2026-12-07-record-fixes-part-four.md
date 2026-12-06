@@ -54,7 +54,10 @@ option there (Matter Reshaper's "You may put that card onto the battlefield if (
 Otherwise, put that card into your hand.", its ruling: "If you don't put the card onto the
 battlefield for any reason, you put the card into your hand": a decline as well as a
 condition, which no outcome kind of an "otherwise" holds; the row's reading, the one card,
-is the glossary's free choice at its best). DRAW L33b is narrowed to those (4
+is the glossary's free choice at its best); and a parked "Otherwise" the ability's own
+chain does not reach (a mode: Etched Host Doombringer; a made token's granted trigger: Scriv,
+the Obligator), held with no outcome and no number at stake. The census holds 37 cards: 12
+weighed and 25 held. DRAW L33b is narrowed to those (4
 Commander-legal cards to 2: Advice from the Fae, Matter Reshaper).
 
 The movers (limited / Brawl / Commander), each by R13 and G55 on the number's own pieces
@@ -177,7 +180,10 @@ patch in (`<sha>p` folders). Verdict (`verdict-41d19232p-vs-7a923477.txt`): no n
 Disorienting Choice's exile link reads `whose` theirs (was yours) and the removal label
 holds, so the card enters the removal row on every board (limited, Brawl, Commander:
 noncreature removal by the label alone, `labels.removes`: "a permanent an opponent controls
-can leave", membership by the rules alone; here at the opponent's own option); lanes 0; scan
+can leave", membership by the rules alone; here at the opponent's own option). Its row floor
+in events (`roles.removals_a_game`) reads 1.0 a seen copy on every board, the noncreature
+rule's one, not discounted for the opponent's option; its creature number is 0 (the
+coordinator's ruling G94: the label as defined admits it); lanes 0; scan
 36 rows.
 
 ### Fix 7: card draw reads the shared once-with-its-removal (DRAW L2f deleted)
@@ -265,3 +271,24 @@ cards that share fix 6's misparse with no "its controller" clause (Mega Flare, S
 Tolarian Contempt); Rose Room Treasurer's "When you do" after its "otherwise" is a new sentence
 the arm does not reach (it keeps its condition, as on main); Bounty of the Luxa's lopsided
 reading by the rulings as built (above).
+
+Rebased onto 238a8866 (costs, part three) as 01786e78 (fix 6's row fix is 5c45cf5e, the simplify
+pass 3b9bf4d4; the shas above are pre-rebase; the rebase conflicted only in `legacy.py`'s
+docstring). Against main's baseline `kit/baselines/719b6e82f3a1a1ec1fb021f685b67536fa7cae84`
+(`review-record-fixes-4/verdict-coordinator.txt`): the same ten cards' numbers (and Clay Pigeon,
+an Un-card), bit-equal to 88e10209's; link facts on 13 cards; lanes 0; scan 32 rows, none not
+ok; need pages 0 of 505 / 344 changed in their top 10 or top 25.
+
+### What the review left (2026-12-08)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-record-fixes-4.md`)
+reproduced every moved number by hand to four decimals, read all twelve weighed "Otherwise"
+cards and eleven held ones (every bucket right), found each of eight mutations caught by a
+named test, and judged the coordinator's rulings G93 (Crooked Scales held), G94 (Disorienting
+Choice counts by the label) and G95 (Bounty of the Luxa as built: a hold would only keep
+main's numbers, no more right) to follow the owner's words. Five text corrections, made above
+and in the backlog. Two code points move no number and go to the backlog: fix 6's row writes
+`controller: Opponent` (any opponent) where the text means that player; two walks write the
+clause cap as a literal. Two weighed outcomes read as the rulings give them and are known
+wrong by the text, neither read by the tuner: Candles of Leng and Rose Room Treasurer (the
+backlog).

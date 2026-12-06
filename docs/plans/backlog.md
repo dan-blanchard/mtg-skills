@@ -1312,7 +1312,8 @@ phase-rs issue.
   and Matter Reshaper ("You may put ... if ... Otherwise", a free decline as well as a
   condition: an outcome kind for it). (b) DEATH L5b, Crooked Scales: "unless you pay {3} and
   repeat this process" (how many repeats the mana buys; your own creature lost read nowhere):
-  0.524 held, 0.374 at a half alone, 0.562 with one repeat, a question for the coordinator.
+  0.524 held, 0.374 at a half alone, 0.562 with one repeat; held by the coordinator's ruling
+  G93.
   (c) MANA L7b: the mana number reading another player's decision at the one condition value
   (the plan's B8) and a per-opponent count (Tempting Contract's Treasure, Rootweaver Druid's
   land; Tempt with Bunnies's second draw reads one opponent too). (d) "That player controls"
@@ -1325,8 +1326,17 @@ phase-rs issue.
   arms alternate. (g) The simplify review's skipped items: `reads._toughness_taken` beside
   `deaths._static_amount` (they differ on a counted toughness); memoizing
   `reads.once_with_its_removal`. (h) Disorienting Choice entered every removal row by the
-  label (an opponent's own option to exile their permanent): whether such an option is
-  removal for a row is for the coordinator.
+  label (an opponent's own option to exile their permanent): decided by G94 (the label as
+  defined; the floor counts 1.0 a game, `roles.removals_a_game`). (i) Two weighed outcomes
+  the rulings read as built, known wrong by the text, which the tuner does not read: Candles
+  of Leng's draw is the rest arm, 0.788 to 0.236 cards on Commander, though in a singleton
+  deck "the same name as a card in your graveyard" rarely holds; Rose Room Treasurer's "the
+  first or second time this ability has resolved this turn" is a per-turn cap nearly always
+  met, read as a 0.70 condition under the ceiling, 1.289 to 0.618 mana. (j) From the review,
+  no number moving: fix 6's `misparsed_shapes` row writes `controller: Opponent` (any
+  opponent) where the text means that player (the per-opponent row beside it writes
+  `TargetPlayer`); `reads._parked_otherwise_after` and `_parked_otherwise_of` write the
+  clause cap as a literal 40 beside `_CLAUSE_CAP`.
 - **What record fixes, part three left** (2026-12-07, ADR-0070's amendment "record fixes,
   part three: one owner per text, and four one-card gaps"). (a) DEATH L32b: ruled by G91 and
   built (a static reduction's check of its creature is its narrowing,
@@ -1355,8 +1365,8 @@ phase-rs issue.
   place. Tahngarth's Rage's reading is ruled (G68: "Otherwise, it gets -2/-1" reads no
   condition, 0.516 theirs on Commander, not 0.361 nor 0.155); what blocks deleting the row is
   the record carrying a condition there (Homarid's tide counter, a condition by G60, moves a
-  link fact only). (b) DEATH L17 (closed by record fixes, part four, fix 6, a
-  `misparsed_shapes` row), blocked: Disorienting Choice's "target artifact or
+  link fact only). (b) DEATH L17, closed by record fixes, part four, fix 6 (a
+  `misparsed_shapes` row); it was blocked by Disorienting Choice's "target artifact or
   enchantment that player controls", which phase writes as `controller: You` (a
   `misparsed_shapes` row; a link fact). (c) MANA L10 is deleted (G69), leaving two KNOWN-WRONG
   `optional` facts: Cavalier of Thorns ("Put a land card from among them onto the battlefield
