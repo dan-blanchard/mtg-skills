@@ -211,6 +211,8 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-08: [the token links read the record](0070/2026-12-08-the-token-links-read-the-record.md)
 - 2026-12-08: [record fixes, part five: whose turn, whose gain, and six more one-card gaps](0070/2026-12-08-record-fixes-part-five.md)
 - 2026-12-08: [the token count, slice 0: the machinery, and the rows that move nothing](0070/2026-12-08-the-token-count-the-machinery.md)
+- 2026-12-08: [record fixes, part six: a misread exile, a ruled cost, and six more one-card gaps](0070/2026-12-08-record-fixes-part-six.md)
+- 2026-12-08: [the token count keeps its event rate (the token yardstick)](0070/2026-12-08-the-token-count-keeps-its-event-rate.md)
 
 ## Consequences
 
