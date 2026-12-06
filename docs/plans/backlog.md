@@ -555,13 +555,18 @@ phase-rs issue.
   never checked.
 - **The token count reads the record: the next slice** (2026-12-08; ADR-0070's amendment "the
   token links read the record", which built the facts and `legacy.BODY`, every row turning its
-  shape back to none). The next slice makes `impact.bodies` read them by deleting the rows with
-  the rulings the table names (L1b to L1s but L1t and L1u), and adds two rows no deletion can
-  give, since the record and today's token count agree on them: a trigger's event written as a
-  condition (G48, 7 links: the other tables' L48 predicate, `legacy._event_condition`) and an
-  Equipment's trigger on its carrier (G51, G73, 19 links: `deaths.waits_for_its_carrier`). It
-  moves the token count the tuner reads (about 424 cards by the plan's measure), so it is reviewed
-  card by card and scored. Found on the way, none changed by the slice: (a) BODY L1t and L1u are
+  shape back to none; its fix round 1 split it to 26 rows). The next slice makes
+  `impact.bodies` read them by deleting the rows with the rulings the table names, in this
+  order (the amendment's "what the next slice must do"): delete L1c with the outcome rows L1l,
+  L1m, L1n, or read an arm's condition once (30 links sit in both); delete L1a with L1c, L1d,
+  L1h; add the two kinds of row no deletion can give, since the record and today's token count
+  agree on them: a trigger's event written as a condition (G48, 7 links: the other tables' L48
+  predicate, `legacy._event_condition`) and an Equipment's trigger on its carrier (G51, G73, 19
+  links: `deaths.waits_for_its_carrier`); price the 18 links whose activated ability's cost
+  gives up creatures (CREATURE-COST); settle L1z (11 links, a condition another family's link
+  fact owns) with the coordinator; then G46's count on every player's turn. L1t, L1u, L1v,
+  L1x and L1y stay blocked. It moves the token count the tuner reads (about 424 cards by the
+  plan's measure), so it is reviewed card by card and scored. Found on the way, none changed by the slice: (a) BODY L1t and L1u are
   blocked by an "unless" the text does not put on the token instruction: the record carries a
   spell's first-clause "unless" to every instruction after it (Abstruse Interference, Flip the
   Switch: "Counter target spell unless its controller pays …", then "create"), and phase writes

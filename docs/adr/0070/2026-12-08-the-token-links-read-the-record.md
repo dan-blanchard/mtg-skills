@@ -128,15 +128,29 @@ and an activated ability's own cost creatures (`deaths.creatures_sacrificed`, 18
 17 cards: Bloodsoaked Altar, Goblin Warrens and more), which the other families add to
 their `sacrifices` as a use fact, where `BodyLink.sacrifices` is the resolving part alone.
 
-### What the next slice does
+### What the next slice must do
 
-It makes `impact.bodies` read the new facts (the condition value on a conditional link or
-one another player decides, a cast elsewhere as none, the exclusive outcomes weighed by
-the shared weighing, the count-once ceiling on a conditional repeating link) by deleting
-the rows the table names with their rulings, adds the G48 and G51/G73 rows above, and is
-reviewed card by card with a scoring run, since `bodies` orders the event pages' fodder
-(`_tuner/issues._event_page_kind`). L1t, L1u, L1v, L1x, L1y and L1z stay until their
-gaps are closed.
+It makes `impact.bodies` read the new facts by deleting rows with the rulings the table
+names, never by a predicate of its own, and is reviewed card by card with a scoring run,
+since `bodies` orders the event pages' fodder (`_tuner/issues._event_page_kind`). Checked
+against the review's list on the rebased head:
+
+1. Delete L1c together with the outcome rows L1l, L1m and L1n, or read an arm's condition
+   once: 30 links on 30 cards sit in both (Conqueror's Pledge's kicked twelve, Brood
+   Birthing's "Otherwise", Charismatic Conqueror's "If they don't" among them), and a
+   number that took the condition value and weighed the arm by the same condition would
+   read it twice, which the fact-level pair scan cannot see.
+2. Delete L1a with L1c, L1d and L1h (finding 1 of the review): G46's count on every
+   player's turn is a later slice on top.
+3. Add the event-qualifier rows (G48, 7 links) and the Equipment-carrier rows (G51, G73,
+   19 links on 18 cards) on the other tables' predicates, one value on a link that already
+   holds a condition.
+4. Price the 18 links on 17 cards whose activated ability's cost gives up creatures
+   (CREATURE-COST): `BodyLink` carries no use fact for them yet.
+5. Settle L1z (11 links on 10 cards) with the coordinator, with numbers.
+6. Then G46.
+
+L1t, L1u, L1v, L1x and L1y stay until their gaps are closed.
 
 ### Proofs
 
