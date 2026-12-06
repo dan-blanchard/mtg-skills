@@ -501,8 +501,22 @@ card given up (G81) and a discard or life of a player who may be the
 controller is priced on their share (G82); DRAW L2j holds, blocked, a free
 option that needs an object of the controller's no input measures (G84:
 Lynde, Cheerful Tormentor, once).
+Record fixes, part three (ADR-0070's amendment "record fixes, part three: one
+owner per text, and four one-card gaps"): a condition whose words a link fact
+reads is marked in the record with that fact (:attr:`terms.Condition.read_as`,
+by one shared read each) and a link that carries the fact reads no condition
+there (:func:`terms.carried`), which deleted DEATH L8 (``x_needed``), L8b
+(``narrowed``) and L13 (``creature``: a condition every creature the target
+can be meets) and MANA L7c (``delay``); the record holds a target only some
+games hold as a condition of every instruction (CR 603.3d), deleting MANA L7f;
+an ability an instruction hands out waits on what that instruction waits on
+(``terms._Builder._carry_granting_waits``), leaving MANA L7 one card, held
+(Canoptek Wraith's "Then search"); a clause phase parks as what each object's
+coin does is one side of that coin, a half (``reads.parked_flip_outcome``),
+deleting DEATH L16b. DEATH L32b stays, held: no fact reads a static's check of
+its creature.
 The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
-blocked), :data:`MANA` 8 (seven blocked), :data:`DEATH` 19 (sixteen
+blocked), :data:`MANA` 6 (five blocked), :data:`DEATH` 15 (twelve
 blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -517,7 +531,8 @@ two: a cost paid as an ability resolves is priced as an activation cost is"
 hideaway's key", "record fixes, part two: eight one-card gaps in the
 record", "five rulings built: escape, the active player's decision, a
 card's own exit, a label's never-outcome, a shuffled card", "an optional
-trigger is no count-once reason" and "a free "you may" and what waits on it".
+trigger is no count-once reason", "a free "you may" and what waits on it" and
+"record fixes, part three: one owner per text, and four one-card gaps".
 """
 
 from __future__ import annotations

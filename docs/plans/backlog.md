@@ -848,8 +848,9 @@ phase-rs issue.
   slice; Mogg Assassin's flip, whose arms take creatures of different sides, keeps its best arm
   at its half (`impact._chooser_unread`) until the record reads phase's `target_chooser` (the
   loss's target is the opponent's pick). The uncovered either/ors above keep today's reading
-  (Six-Sided Die, Breeches, Vault 11, Scattering Stroke and Goblin Assassin's and Rakdos, the
-  Showstopper's untyped flips under DEATH L16b carry no outcome; since the fix round, a typed
+  (Six-Sided Die, Breeches, Vault 11 and Scattering Stroke carry no outcome; Goblin
+  Assassin's and Rakdos, the Showstopper's untyped flips, once under DEATH L16b, are weighed
+  at a half since record fixes, part three, fix 8; since the fix round, a typed
   coin flip one of whose outcomes the text gives holds no instruction is held by DEATH L5b at
   removal's reading before S7, `terms.Outcome.missing` / `reads.flip_outcomes_missing`: Plasma
   Caster, whose "Otherwise, this Equipment deals 1 damage to it" phase parks after the flip,
@@ -1258,6 +1259,23 @@ phase-rs issue.
   Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
+- **What record fixes, part three left** (2026-12-07, ADR-0070's amendment "record fixes,
+  part three: one owner per text, and four one-card gaps"). (a) DEATH L32b, held: no fact
+  reads a static's own check of the creature it applies to (Gift of Fangs's "as long as it's
+  a Vampire. Otherwise, it gets -2/-2"); read as a narrowing (`deaths._static_shrink`
+  reading the condition into `narrowed`, the record marking it `narrowed`), the five cards
+  move (Gift of Fangs theirs 0.598 to 0.591 on limited, unchanged on Commander, yours 0.612
+  to 0.595 on Commander; Phyrexian Boon yours 0.597 to 0.519; Serra's Boon yours 0.421 to
+  0.353): a question for the coordinator, the narrowing recommended. (b) MANA L7, held on
+  Canoptek Wraith: "If you do, choose a land you control. Then search your library for up
+  to two basic land cards which have the same name as the chosen land" read by WHERE-PUT
+  (the search certain, 6.042 mana on Commander) or by the reference to the land the gated
+  sentence chose (waiting on the payment, 4.229, the row's reading): a question for the
+  coordinator, the reference recommended. (c) The mana chain walk still reads a target only
+  some games hold as "other" beside the record's condition (kept so a counter threshold
+  beside it is no delay); one owner for it when the walk's verdict is retired. (d) Rakdos,
+  the Showstopper's recovered sweep reads every creature, where the text gives no coin to a
+  Demon, Devil or Imp (a narrowing the parked clause's link does not carry).
 - **What record fixes, part two left** (2026-12-06, ADR-0070's amendment "record fixes, part
   two: eight one-card gaps in the record", with its fix round 1; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/` and `record-fixes-2-fix1/`).
@@ -1631,7 +1649,9 @@ phase-rs issue.
   theirs 0.784 to 0.649 on Commander, below the weighed 0.743; DEATH L32b, a condition on what the enchanted creature is (Gift of
   Fangs's "as long as it's a Vampire. Otherwise, it gets -2/-2"; five cards), blocked on the
   plan's B7 (one owner: `narrowed` or the condition; measured both ways in
-  `impact/table-c1/probe-c7-measure.txt`), and DEATH L32c, Vibrating Sphere's "During turns
+  `impact/table-c1/probe-c7-measure.txt`; record fixes, part three, fix 3, held it: no fact
+  reads the static's check, and read as a narrowing the five cards' numbers move, a question
+  for the coordinator), and DEATH L32c, Vibrating Sphere's "During turns
   other than yours, creatures you control get -0/-2", a condition on whose turn it is, for the
   owner: read as a condition it falls 2.205 to 0.654 on Commander (your side), which its text
   does not support. C8 deleted DRAW L12, MANA L12 and DEATH L12 (a mode chosen as the card
@@ -1774,7 +1794,8 @@ phase-rs issue.
   or clash's arm would read as certain (Boompile, L5), and 219 link builds whose record holds an
   exclusive outcome no number reads ("instead", a die's row, a vote, "if not", labels) already
   read as no condition; no outcome in the record
-  for a flip phase typed with none (Goblin Assassin, L16b); no decider for an opponent's pick
+  for a flip phase typed with none (Goblin Assassin, L16b; closed by record fixes, part
+  three, fix 8, a parked per-object flip read as one side of each coin); no decider for an opponent's pick
   a parked clause reaches (Oracle en-Vec, L16d; closed by record fixes, part two, fix 5); the record's "its controller may" written as
   the controller's (Livio, Oathsworn Sentinel, L17; Star Athlete, L17b; closed by record
   fixes, part two, fix 6, L17 kept for Disorienting Choice, whose target phase writes as
@@ -1784,12 +1805,14 @@ phase-rs issue.
   replacement "while it's equipped", L28b; closed by ADR-0070's amendment "record fixes,
   part two: eight one-card gaps in the record", fix 4, which carries such a condition and
   holds a static reduction under it behind DEATH L28c); no payment for a cost leaf phase could not parse
-  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13); the record's
+  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13; closed by
+  record fixes, part three, fix 5: read per named type); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
   L8c); and two
   rows whose text a fact outside the record also reads, so one owner must be settled first:
   "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
-  target on its own clause (`narrowed`: Hydroblast, L8b).
+  target on its own clause (`narrowed`: Hydroblast, L8b); both closed by record fixes, part
+  three, fixes 1 and 2 (`terms.Condition.read_as`, `terms.carried`: one owner).
   Open for the step that lets a number read the record's payments: an activation cost's
   creatures differ between `deaths.creatures_sacrificed` (the owner) and the record's
   plain-creature payments on 145 abilities of 140 cards (a creature named by a type or quality
@@ -1855,13 +1878,16 @@ phase-rs issue.
   none (Cavalier of Thorns, L10); a decider who may be the controller never resolved against the
   link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Natural Balance, L25); the gift
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
-  does not carry past "Then" (Canoptek Wraith, two readings) or to the tokens it buys (Vile
-  Redeemer), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f; no decider
+  does not carry past "Then" (Canoptek Wraith, two readings; still L7, held, a question for
+  the coordinator) or to the tokens it buys (Vile Redeemer; closed by record fixes, part
+  three, fix 7), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f
+  (closed by its fix 6); no decider
   or condition for an amount others' choices count (Tempting Contract, L7h and L7b), and no
   derived `conditional` or mana number that reads another player's decision as a condition
   (Terrapact Intimidator's Landers, "target opponent may have you create two Lander tokens",
   would be counted as certain, L7b); `delay`
-  and `lasts` reading the same text as L7c and L21. Open ends of the land trap, for the step that
+  and `lasts` reading the same text as L7c and L21 (L7c closed by record fixes, part three,
+  fix 4; L21 by the table step's P2). Open ends of the land trap, for the step that
   lets a number read the record's payment (slice 3's review, its probe
   `impact/review-terms-3/out/audit.json`, per ability unit): on 98 units only `lands_lost` holds
   the land (16 hold it in both, with equal counts), and on one only the record does: Edge of
