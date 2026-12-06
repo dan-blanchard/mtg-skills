@@ -569,9 +569,11 @@ phase-rs issue.
   clause in every family's arm read; S5 G46) each move the number
   and are scored. SLICE 1 LANDED (ADR-0070's amendment "the token count, slice 1: the small
   rows"): L1j, L1b, L1e, L1w, L1f and L1g deleted, L48 added on the other tables' predicate
-  (G48) and the carrier word on `deaths.waits_for_its_carrier` (G51, G73): 54 cards down, none
-  up. Open from it: **Hofri Ghostforge** is held behind L1eg (split off L1e, blocked) on a
-  question for the coordinator, its mandatory "exile it. If you do" on the card that died:
+  (G48) and the carrier word on `deaths.waits_for_its_carrier` (G51, G73): 52 cards down (46 Commander-legal), none up; Fishing Pole and Gisa's Favorite
+  Shovel move in two parts. From it: **Hofri Ghostforge** is held behind L1eg (split off L1e,
+  blocked) by the coordinator's G105 (no condition, 1.141 on Commander; with L1eg deleted it
+  would read 0.602; released when the record prices a graveyard card given up on resolution,
+  `terms.paid_mandatory`), its mandatory "exile it. If you do" on the card that died:
   COST names cards in the graveyard a measured supply and G54's reason (always payable)
   reaches it, while the record reads a condition (1.141 to 0.602 on Commander if L1eg goes;
   recommended: no condition); **Fishing Pole**'s bait counters, which its own granted ability

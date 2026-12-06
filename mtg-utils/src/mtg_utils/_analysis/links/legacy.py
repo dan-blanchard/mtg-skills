@@ -700,8 +700,8 @@ quality (Dreadfeast Demon), the card's own counters it does not enter with
 (Fishing Pole), another player's sacrifice (a state of the game: Gisa's
 Favorite Shovel), an option under a condition of its own (Wolf-Skull
 Shaman's kinship), an option phase could not parse (Aether Refinery's
-energy), each the one value; L1eg, split off L1e and blocked on a question
-for the coordinator, keeps Hofri Ghostforge's mandatory exile of the card
+energy), each the one value; L1eg, split off L1e and held by the coordinator's
+G105 (no condition), keeps Hofri Ghostforge's mandatory exile of the card
 that died, a supply COST names as measured.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
@@ -3122,7 +3122,8 @@ BODY: tuple[Departure, ...] = (
         1,
         _body_row(_mandatory_from_a_graveyard),
         reads=_drop_after,
-        blocked_by="a question for the coordinator: the owner's COST names"
+        blocked_by="held by G105 (no condition, 1.141 on Commander) until the"
+        " record prices a graveyard card given up on resolution: the owner's COST names"
         " 'cards in the graveyard' a measured supply ('A cost is priced by"
         " supply where the board measures it, and is a condition where it does"
         " not'), and the card Hofri Ghostforge exiles is the one whose death"
@@ -3130,8 +3131,7 @@ BODY: tuple[Departure, ...] = (
         " payable'), while the record reads the wait as a condition"
         " (terms.paid_mandatory): with L1eg deleted, Hofri Ghostforge reads"
         " the condition value under the ceiling (1.141 to 0.602 on Commander,"
-        " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl); recommended: no"
-        " condition, the reading it keeps",
+        " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl)",
     ),
     # G54: "Giving up the card itself is always payable and is no condition"
     Departure(

@@ -213,3 +213,35 @@ Files in `~/mtg/tuner-work/cause-graph/impact/token-value-1/`; main's baseline
    fixes, in the same commit); CI's checks on e53dd4bf (`ci-e53dd4bf.txt`: every suite green)
    and the standing checks (`standing-checks-e53dd4bf.txt`: PASS, a/b 40 PASS, c PASS; check
    d's table `draw-check-e53dd4bf.txt`).
+
+### What the review left (2026-12-08)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-1.md`) read
+every mover, worked the hand values before reading the builder's (all equal), and found each
+of eight mutations caught by a named test. Its most important check: NO card reads once for
+a reason the owner decided not to build into the token count. For the 53 cards whose token
+links carry "a condition" it recomputed the ceiling the ruling's way on the three boards,
+the smaller of once and 0.70 times the token count's own stated-rate repeating reading, and
+the result equals the code on every card and board. So where the tables above say "once:
+(...) no rate" (Avacyn's Collar, Fishing Pole, Dark Depths, Type-03 Borg Vessel), read: the
+smaller of once and 0.70 times its stated-rate reading (Avacyn's Collar 0.8905 against 0.70
+x 2.133 = 1.493; Andúril, Flame of the West 1.738 against 2.235; Captain's Claws 0.877
+against 1.180; the narrowest margin Xyris, the Writhing Storm, 0.602 against 0.844). The
+code reaches that number by a path that has no repeating reading for a gated trigger on an
+unrated event; it can only read higher than the ruling, never lower, and each later
+condition slice re-runs this comparison (the backlog).
+
+The movers are 52 cards (46 Commander-legal), none up; the parts sum to 54 because Fishing
+Pole and Gisa's Favorite Shovel move in two parts. Hofri Ghostforge is no longer an open
+question: the coordinator's G105 holds it at no condition (1.141 on Commander) behind L1eg
+until the record prices a graveyard card given up on resolution. The need pages: 92
+Commander pages change inside their top 10 as Increasing Devotion leaves them; Thopter
+Assembly's rise is interim (L1c still holds its condition); D-7 Battle Cruiser leaves 67
+Historic Brawl top 25s, fair by the rulings though by its text it is under-read. Two notes
+for the costs slice (G104): Aether Refinery pays with energy it makes in the same ability,
+and Fishing Pole with its own counters: the owner's G85 reads a self-supplied cost as a
+delay, which points to main's readings (1.628; 0.891), not the built 0.550 and 0.623.
+The reviewer judged G101, G102, G103 and G105 to follow the owner's words, and flagged that
+G100's "one use on a repeating link" and G104's "every other unmeasured cost one use" are
+count-once words beyond "a condition": neither is built here, and both go to the owner
+before the slices that would build them.

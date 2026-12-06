@@ -211,7 +211,7 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # artifact of mana value 2, 1.686 on main, 0.877 with the word alone):
         # 0.8773 x 0.70, not 0.70 twice (0.4298)
         ("Gisa's Favorite Shovel", 0.6141),
-        # held behind L1eg (a question for the coordinator): "Whenever another
+        # held behind L1eg by G105 (no condition): "Whenever another
         # nontoken creature you control dies, exile it. If you do, create a
         # token that's a copy of that creature" (Hofri Ghostforge) keeps its
         # reading, every death of a nontoken creature of yours at the measured
