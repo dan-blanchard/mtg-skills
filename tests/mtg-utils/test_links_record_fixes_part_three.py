@@ -218,9 +218,9 @@ def test_fix_7_a_made_tokens_ability_waits_on_what_made_it():
     assert after.on == tm.TermsKey(tree.name, "trigger", 0, ("execute", "effect"))
     (scions,) = card_mana_links(test_card("Vile Redeemer"))
     assert (scions.conditional, scions.own_condition) == (True, True)
-    held = next(dep for dep in legacy.MANA if dep.flag == "L7")
-    assert held.cards == 1
-    assert "Canoptek Wraith" in held.blocked_by
+    # MANA L7, which held Canoptek Wraith, went with record fixes, part five,
+    # fix 5: the record carries the wait to the search
+    assert "L7" not in {dep.flag for dep in legacy.MANA}
 
 
 @pytest.mark.parametrize("name", ["Goblin Assassin", "Rakdos, the Showstopper"])

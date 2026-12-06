@@ -161,10 +161,12 @@ def test_a_free_option_reads_at_its_rate(name, value):
         # permanent entered the battlefield face down under your control this
         # turn or you turned a permanent face up this turn." (2.702)
         ("L2d", "Oblivious Bookworm", "Draw", 0.8732),
-        # W5 "you may discard a card. If you do, exile the top two cards of
-        # your library, then choose one of them. You may play that card this
-        # turn." (1.829)
-        ("L2e", "Party Thrasher", "GrantCastingPermission", 0.6096),
+        # W5 "you may put an instant or sorcery card from your graveyard on
+        # the bottom of your library. If you do, exile the top two cards of
+        # your library. You may play those cards this turn." (record fixes,
+        # part five, fix 5: the wait carried to the play, a give-up the board
+        # does not measure; 0.387 with L2e and L65 deleted)
+        ("L2e", "Ardent Dustspeaker", "GrantCastingPermission", 0.5529),
         # W7 "... you may cast it without paying its mana cost if it's a spell
         # with mana value less than or equal to Ryan's power." (0.545)
         ("L2g", "Ryan Sinclair", "CastFromZone", 0.4458),

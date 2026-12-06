@@ -28,6 +28,16 @@ Planar Trailblazer's printed type; ...), which is none"): the record settles it
 the card reaches by its own earlier activations stays a condition (G60: Ascendant
 Spirit); MANA L27b keeps Orochi Merge-Keeper's quality, an upgrade beside a plain form
 the mana number does not weigh across two abilities (G57), held at main's reading.
+
+Fix 5: an instruction whose own chain waits on nothing and that acts on what the
+nearest earlier clause of its chain made or chose (``reads.acts_on_earlier_result``: a
+``TrackedSet``, a ``ParentTarget``, a card with the same name as the one chosen) waits
+on what that clause waits on (``terms._Builder._carry_result_waits``; the coordinator's
+ruling G92). MANA L7 went (Canoptek Wraith reads main's 4.229 mana on Commander); DRAW
+L2e narrowed to the plays that wait on a give-up the board does not measure (Ardent
+Dustspeaker, Neera, Wild Mage), held with the new L65 at main's reading. Party Thrasher's
+discard and Redcap Gutter-Dweller's creature are supplies the board measures: their
+plays repeat, capped by them (the owner's ruling on costs).
 """
 
 from __future__ import annotations
@@ -40,6 +50,7 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -199,5 +210,86 @@ def test_a_type_reached_by_its_own_activations_stays_a_condition():
 )
 def test_orochi_merge_keeper_is_held(board, hand):
     assert mana_made(test_card("Orochi Merge-Keeper"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+# ── fix 5: a wait carried to what acts on the waiting clause's result ─────────
+
+
+def test_a_search_on_the_chosen_land_waits_on_its_payment():
+    # Canoptek Wraith: "you may pay {3} and sacrifice it. If you do, choose a
+    # land you control. Then search your library for up to two basic land
+    # cards which have the same name as the chosen land, put them onto the
+    # battlefield tapped, then shuffle."
+    path = ("execute", "sub_ability", "sub_ability", "sub_ability", "effect")
+    found = _site("Canoptek Wraith", "trigger", path)
+    a = found.record.after
+    assert a is not None
+    assert (a.relation, a.waits_on, a.what) == ("did", "payment", ("mana",))
+    (search,) = card_mana_links(test_card("Canoptek Wraith"))
+    assert search.conditional is True
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # G92: the search waits on the {3} paid (mana on a trigger, a
+        # condition): main's reading, the number's own figures
+        ("limited", 2.5923),
+        ("brawl", 3.7520),
+        ("commander", 4.2291),
+    ],
+)
+def test_canoptek_wraith_reads_main(board, hand):
+    assert mana_made(test_card("Canoptek Wraith"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+def test_a_play_on_the_chosen_card_waits_on_the_discard():
+    # Party Thrasher: "At the beginning of your first main phase, you may
+    # discard a card. If you do, exile the top two cards of your library, then
+    # choose one of them. You may play that card this turn."
+    path = ("execute", "sub_ability", "sub_ability", "sub_ability", "effect")
+    found = _site("Party Thrasher", "trigger", path)
+    a = found.record.after
+    assert a is not None
+    assert (a.waits_on, a.what, a.supply) == ("action", ("discard",), ("measured",))
+    (play,) = card_draw_links(test_card("Party Thrasher"))
+    assert (play.conditional, play.spends, play.unpriced) == (
+        False,
+        (("discard", 1),),
+        (),
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Party Thrasher: each first main phase it is out, capped by the cards
+        # you can spare (the uses are the number's own: 0.8637, 1.0573,
+        # 0.9154) x 0.95 delivered x 1 card (the number's own window share);
+        # main read one use (0.5625, 0.6536, 0.6096)
+        ("Party Thrasher", "limited", 0.8637 * 0.95),
+        ("Party Thrasher", "brawl", 1.0573 * 0.95),
+        ("Party Thrasher", "commander", 0.9154 * 0.95),
+        # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
+        # sacrifice another creature. If you do, put a +1/+1 counter on this
+        # creature and exile the top card of your library. You may play that
+        # card this turn.": each upkeep, capped by your other creatures (the
+        # uses its own sacrifice reads, 1.1731, 1.8819, 1.6947, the number's)
+        # x 0.95 x 0.5 (a play this turn, stated); main one use (0.2171,
+        # 0.2944, 0.2885)
+        ("Redcap Gutter-Dweller", "limited", 1.1731 * 0.95 * 0.5),
+        ("Redcap Gutter-Dweller", "brawl", 1.8819 * 0.95 * 0.5),
+        ("Redcap Gutter-Dweller", "commander", 1.6947 * 0.95 * 0.5),
+        # held at main's by L2e and L65 (a give-up the board does not measure)
+        ("Ardent Dustspeaker", "commander", 0.5529),
+        ("Neera, Wild Mage", "commander", 0.5888),
+    ],
+)
+def test_the_plays_that_wait_on_a_measured_cost_repeat(name, board, hand):
+    assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )

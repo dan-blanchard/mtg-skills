@@ -16071,6 +16071,50 @@ def _parent_names_no_target(
     return False
 
 
+#: The back references by which an instruction acts on what an earlier clause
+#: of its chain named or made: the objects it named or chose ("You may play
+#: that card this turn." — Party Thrasher's ``TrackedSet``; "that creature" —
+#: ``ParentTarget``) and a card with the same name as the one it chose ("search
+#: your library for up to two basic land cards which have the same name as the
+#: chosen land" — Canoptek Wraith's ``SameNameAsParentTarget``).
+EARLIER_RESULTS: frozenset[str] = frozenset(
+    {"TrackedSet", "TrackedSetFiltered", "ParentTarget", "SameNameAsParentTarget"}
+)
+
+
+def acts_on_earlier_result(root: object, effect_node: object) -> object | None:
+    """The effect of the nearest earlier clause of ``effect_node``'s chain
+    (the clause its ``sub_ability`` continues, ``owner_index``), where
+    ``effect_node`` acts on what an earlier clause named or made: its target,
+    or a property of what it looks for, is a back reference
+    (:data:`EARLIER_RESULTS`), never a player slot's (a player an earlier
+    clause named is no object it made). "you may discard a card. If you do,
+    exile the top two cards of your library, then choose one of them. You may
+    play that card this turn." (Party Thrasher): the play acts on the card the
+    choice made; "If you do, choose a land you control. Then search your
+    library for up to two basic land cards which have the same name as the
+    chosen land" (Canoptek Wraith): the search acts on the land chosen.
+    ``None`` where it acts on no such reference or has no earlier clause."""
+    if not _acts_on_a_result(effect_node):
+        return None
+    index = owner_index(root)
+    found = index.owners.get(id(effect_node))
+    wrapper = found[0] if found is not None else None
+    parent = index.sub_parents.get(id(wrapper)) if wrapper is not None else None
+    return getattr(parent, "effect", None) if parent is not None else None
+
+
+def _acts_on_a_result(effect_node: object) -> bool:
+    """Whether the effect's target, or a property of a filter it holds, is a
+    back reference of :data:`EARLIER_RESULTS`."""
+    target = getattr(effect_node, "target", None)
+    if tag_of(target) in EARLIER_RESULTS:
+        return True
+    return any(
+        tag_of(n) == "SameNameAsParentTarget" for n in iter_typed_nodes(effect_node)
+    )
+
+
 def has_variable_target_count(node: object) -> bool:
     """Whether one ability node's targets are a VARIABLE number of two or more
     (CR 601.2c: "If the spell has a variable number of targets, the player

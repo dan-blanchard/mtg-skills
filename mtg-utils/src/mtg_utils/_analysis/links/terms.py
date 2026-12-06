@@ -2582,6 +2582,7 @@ class _Builder:
             getattr(self, f"_job_{job[0]}")(*job[1:])
         self._settle_afters()
         self._carry_granting_waits()
+        self._carry_result_waits()
         self._align()
         self._card()
         self._keywords()
@@ -3907,6 +3908,32 @@ class _Builder:
             after = self._granting_wait(rec.ability)
             if after is not None:
                 self.records[key] = dataclasses.replace(rec, after=after)
+
+    def _carry_result_waits(self) -> None:
+        """Each instruction whose own clause chain waits on nothing, and that
+        acts on what the nearest earlier clause of its chain named or made
+        (``reads.acts_on_earlier_result``), waits on what that clause waits
+        on, whatever sentence it is in: it acts on the objects that clause
+        made, so it happens only if that clause did (the coordinator's ruling
+        G92: "the search acts on the land the paid-for instruction chose, so
+        it happens only if that was paid"; record fixes, part five, fix 5).
+        "you may pay {3} and sacrifice it. If you do, choose a land you
+        control. Then search your library for up to two basic land cards which
+        have the same name as the chosen land" (Canoptek Wraith); "you may
+        discard a card. If you do, exile the top two cards of your library,
+        then choose one of them. You may play that card this turn." (Party
+        Thrasher). Carried in chain order, so a later instruction on the
+        same objects reads the wait too."""
+        keys = {id(node): key for key, (_ctx, node) in self.instructions.items()}
+        chain = sorted(self.instructions.items(), key=lambda kv: len(kv[0].path))
+        for key, (ctx, node) in chain:
+            rec = self.records[key]
+            if rec.role != "instruction" or rec.after is not None:
+                continue
+            earlier = r.acts_on_earlier_result(ctx.root, node)
+            held = self.records.get(keys.get(id(earlier))) if earlier else None
+            if held is not None and held.after is not None:
+                self.records[key] = dataclasses.replace(rec, after=held.after)
 
     def _granting_wait(self, ability: TermsKey | None) -> After | None:
         """The wait of the nearest instruction that hands out the nested

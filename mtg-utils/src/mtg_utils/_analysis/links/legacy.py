@@ -664,6 +664,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     PARKED_OTHERWISE,
     TypedMirrorNode,
+    acts_on_earlier_result,
     condition_owned,
     controller_side,
     counted_read,
@@ -1256,19 +1257,29 @@ def _parked_in_its_unit(d: DrawRead) -> bool:
     )
 
 
-def _wait_not_carried(d: DrawRead) -> bool:
-    """W5: the instruction's record waits on nothing while an earlier
-    instruction of its ability (a shorter field path of the same unit, not a
-    cost) waits on something: an "if you do" the record does not carry to a
-    later instruction acting on what the waiting one made."""
-    k = d.site.key
-    return d.site.record.after is None and any(
-        key.origin == k.origin
-        and key.unit == k.unit
-        and key.path[:1] != ("costs",)
-        and len(key.path) < len(k.path)
-        and rec.after is not None
-        for key, rec in d.site.terms.items()
+def _no_wait(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
+    """L65: the record with no wait (the reading before the carry)."""
+    return dataclasses.replace(rec, after=None)
+
+
+def _carried_unmeasured(d: DrawRead) -> bool:
+    """W5: the instruction acts on what the nearest earlier clause of its
+    chain made (``reads.acts_on_earlier_result``), and the wait the record
+    carries to it from that clause (record fixes, part five, fix 5) is a
+    give-up of the controller's own whose supply the board does not measure
+    ("you may put an instant or sorcery card from your graveyard on the
+    bottom of your library. If you do, exile the top two cards of your
+    library. You may play those cards this turn." — Ardent Dustspeaker;
+    "you may put it on the bottom of its owner's library. If you do, reveal
+    cards (...) You may cast that card" — Neera, Wild Mage)."""
+    a = d.site.record.after
+    return (
+        a is not None
+        and a.decider == "you"
+        and a.waits_on in tm.GIVING_UP_WAITS
+        and "unmeasured" in a.supply
+        and d.node is not None
+        and acts_on_earlier_result(d.root, d.node) is not None
     )
 
 
@@ -1380,11 +1391,27 @@ _W1 = _returns_from("Graveyard")
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
-_W5 = _wait_not_carried
+_W5 = _carried_unmeasured
 _W7 = _unread_cast_terms
 _W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
 
+
+#: What blocks deleting L2e and L65 (record fixes, part five, fix 5).
+_UNMEASURED_CARRIED = (
+    "a question for the coordinator: the owner's ruling on costs reads a give-up"
+    " the board does not measure at the one condition value, and G72's reason"
+    " ('A repeating optional trigger that needs a supply no input measures"
+    " counts once') once at full value: with L2e and L65 deleted, Ardent"
+    " Dustspeaker's play (a card of a named kind in the graveyard given up)"
+    " would read the condition value under the count-once ceiling, 0.553 to"
+    " 0.387 cards on Commander (0.369 to 0.258 limited, 0.542 to 0.379 Brawl),"
+    " and Neera, Wild Mage's cast (the spell that set it off, put on the"
+    " bottom: always there as the trigger resolves, read as unmeasured) 0.589"
+    " to 0.412 (0.423 to 0.296, 0.524 to 0.367); read as a cost always payable"
+    " and no condition it would repeat, 0.960 on Commander. Held at main's"
+    " reading (once, no condition)"
+)
 
 DRAW_HOLDS: tuple[Departure, ...] = (
     Departure(
@@ -1448,20 +1475,22 @@ DRAW_HOLDS: tuple[Departure, ...] = (
     Departure(
         "L2e",
         ("unpriced",),
-        "an optional repeating trigger whose play acts on a set an earlier"
-        " instruction made under an 'if you do' the record does not carry to"
-        " it ('you may discard a card. If you do, exile the top two cards of"
-        " your library, then choose one of them. You may play that card this"
-        " turn.' — Party Thrasher) is held to one use",
-        4,
+        "an optional repeating trigger whose play or cast acts on what an"
+        " earlier instruction made under an 'if you do' on a give-up of the"
+        " controller's whose supply the board does not measure (the wait the"
+        " record carries to it since record fixes, part five, fix 5, W5: 'you"
+        " may put an instant or sorcery card from your graveyard on the bottom"
+        " of your library. If you do, exile the top two cards of your library."
+        " You may play those cards this turn.' — Ardent Dustspeaker) is held to"
+        " one use, as before the carry",
+        # 4 before record fixes, part five, fix 5: the record carries the wait
+        # to the play (Party Thrasher's discard, Redcap Gutter-Dweller's
+        # creature: supplies the board measures, so they repeat capped by
+        # them, the owner's ruling on costs)
+        2,
         _held_optional(_W5, _W1, _W2, _W3, _W4),
         words=_r6,
-        blocked_by="two record fixes: the wait carried to an instruction acting"
-        " on the set a waiting instruction made, and the give-ups the record"
-        " calls free held as payments (Ardent Dustspeaker's graveyard card,"
-        " Neera, Wild Mage's spell put on the bottom); with L2e deleted, Party"
-        " Thrasher's play would read every attack free, 0.610 to 1.829 cards"
-        " on Commander",
+        blocked_by=_UNMEASURED_CARRIED,
     ),
     Departure(
         "L2g",
@@ -1692,6 +1721,20 @@ DRAW: tuple[Departure, ...] = (
         " The Dragon-Kami Reborn 1.387 to 1.982, whose plays the record does"
         " not link)",
     ),
+    Departure(
+        "L65",
+        ("conditional", "own_condition"),
+        "the wait the record carries to an instruction acting on what an"
+        " earlier one made (record fixes, part five, fix 5), where it is a"
+        " give-up of the controller's whose supply the board does not measure"
+        " (W5, :func:`_carried_unmeasured`: Ardent Dustspeaker's graveyard card,"
+        " Neera, Wild Mage's spell put on the bottom), is read as before the"
+        " carry: no condition (L2e holds it to one use)",
+        2,
+        _carried_unmeasured,
+        reads=_no_wait,
+        blocked_by=_UNMEASURED_CARRIED,
+    ),
     # L2 ("an optional repeating trigger with a measured rate is held back to
     # one use", 182 cards) narrowed by the table step's C13: a free "you may"
     # is no count-once reason; its nine families that would read wrong stand
@@ -1883,54 +1926,6 @@ def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     )
 
 
-def _chain_other(d: ManaRead) -> bool:
-    """The mana family's chain walk read a condition on the unit's clause
-    chain that gates every link the unit delivers (``mana._chain_gate``
-    ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The row L7 names one shape of it (L7e went with the table step's A3,
-    L7g with its C1, L7d with its C4, L7f with record fixes, part three, fix
-    6: the record holds a target only some games hold)."""
-    return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
-
-
-def _chain_conditions(d: ManaRead) -> list[tuple[int, object, object]]:
-    """The conditions on the unit's clause chain (``ManaRead.chain``) the
-    chain walk counts, each with its wrapper's place in the chain and the
-    wrapper before it: a clause given up as a repeating trigger resolves
-    (``reads.paid_on_resolution``) is no condition to the walk."""
-    paid = counted_read(d.site.tree)["paid_clauses"]
-    out: list[tuple[int, object, object]] = []
-    previous: object = None
-    for place, wrapper in enumerate(d.chain):
-        cond = getattr(wrapper, "condition", None)
-        if isinstance(cond, TypedMirrorNode) and id(wrapper) not in paid:
-            out.append((place, cond, previous))
-        previous = wrapper
-    return out
-
-
-def _yours_to_decide(previous: object) -> bool:
-    """The option a wrapper's "if you do / don't" waits on is no payment of
-    another player's (``mana._condition_kind``'s payer test)."""
-    effect = getattr(previous, "effect", None)
-    return tag_of(getattr(effect, "payer", None)) in (None, "Controller")
-
-
-def _unheld_if_you_do(d: ManaRead) -> bool:
-    """L7: an "if you do" on the chain after an instruction no other player
-    pays (:func:`_yours_to_decide`; whether that instruction is optional is
-    not asked: the row's card says "you may pay"), where the link's own
-    record waits on nothing (no ``After``)."""
-    return (
-        _chain_other(d)
-        and d.site.record.after is None
-        and any(
-            tag_of(cond) == "EffectOutcome" and _yours_to_decide(previous)
-            for _place, cond, previous in _chain_conditions(d)
-        )
-    )
-
-
 #: Every departure of the mana family's reading from the record: the
 #: rewrites of what it read (each on the facts it names), then the values it
 #: set, in the order the mana links set them before slice 3.
@@ -1956,32 +1951,6 @@ MANA: tuple[Departure, ...] = (
         _holds_kept(_granting_card_kept),
         reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
-    ),
-    Departure(
-        "L7",
-        ("conditional",),
-        "an 'if you do' after an instruction no other player pays, on the"
-        " unit's clause chain ('you may pay {3} and sacrifice it. If you do,"
-        " choose a land you control. Then search your library …' — Canoptek"
-        " Wraith), gates every link the unit delivers, where the link's own"
-        " record waits on nothing (mana._chain_gate 'other')",
-        # 1 since record fixes, part three, fix 7: the record carries the wait
-        # of the instruction that hands out an ability to that ability's
-        # instructions (terms._Builder._carry_granting_waits), so Vile
-        # Redeemer's tokens' "Sacrifice this token: Add {C}." waits on the {C}
-        # paid by the record
-        1,
-        _unheld_if_you_do,
-        sets=True,
-        blocked_by="the reading is ruled (the coordinator's ruling G92):"
-        " Canoptek Wraith's 'If you do, choose a land you control. Then search"
-        " your library for up to two basic land cards which have the same name"
-        " as the chosen land' waits on the payment that chose its land (4.229"
-        " mana on Commander, the row's reading), not certain because a new"
-        " sentence begins (6.042); the record does not carry a wait to an"
-        " instruction that acts on what a waiting instruction chose (phase's"
-        " SameNameAsParentTarget, past 'Then'), and that read releases the row"
-        " (record fixes, part three, fix 7)",
     ),
     Departure(
         "L7b",

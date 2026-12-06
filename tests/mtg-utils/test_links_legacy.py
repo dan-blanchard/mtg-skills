@@ -81,7 +81,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Eleven rows cannot be deleted without a wrong answer by the card's text
+    """Twelve rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -102,6 +102,7 @@ def test_the_rows_a_gap_blocks():
         "L2i",
         "L2j",
         "L19b",
+        "L65",
         "L27d",
         "L33b",
     }
@@ -353,9 +354,11 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Three mana rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: a gap in the record or the number (L7,
-    L7b; L7h went with record fixes, part four, fix 5: the record holds each
+    """Two mana rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: a gap in the record or the number (L7b;
+    L7 went with record fixes, part five, fix 5: the record carries a wait to
+    an instruction acting on what a waiting one chose; L7h went with record
+    fixes, part four, fix 5: the record holds each
     opponent's decision on an amount their choices count), or
     a granting condition a ruling reads as none or the number cannot weigh
     yet (L27b; L27c went with record fixes, part four, fix 8). (L7c, a fact kept outside the record that read the
@@ -366,7 +369,6 @@ def test_the_mana_rows_a_gap_blocks():
     outcomes' S7: the mana number weighs a flip at its half; L10 went by the
     owner's ruling G69 in record fixes, part two, fix round 1.)"""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
-        "L7",
         "L7b",
         "L27b",
     }
@@ -440,10 +442,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as this creature is modified, it has "{T}: Add {G}{G}.""
         # (blocked: a condition on the granting card's own state)
         ("L27b", "Orochi Merge-Keeper", "Mana", "conditional", False, True),
-        # "you may pay {3} and sacrifice it. If you do, choose a land you
-        # control. Then search your library …": the "if you do" read past
-        # "Then"
-        ("L7", "Canoptek Wraith", "SearchLibrary", "conditional", True, False),
         # "target opponent may have you create two Lander tokens": another
         # player's option read as a condition
         ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
