@@ -701,9 +701,9 @@ class DrawRead:
     (``draws`` sets it; no row reads it since the table step deleted L41),
     and the share the facts are read on (:func:`draw_facts` sets it: the
     player the link is counted for, by who gains, ``draws.counted_share``;
-    L25d reads it). A count-once word row's predicate also reads the finished
-    link (``link``: :func:`draw_words` sets it on each read the link's facts
-    were read at)."""
+    L2j and :func:`tabled_option` read it). A count-once word row's predicate
+    also reads the finished link (``link``: :func:`draw_words` sets it on
+    each read the link's facts were read at)."""
 
     site: tm.Site
     unit: AbilityUnit | None
@@ -791,11 +791,10 @@ DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
 #: another player's and any player's "may" (another player's decision on
 #: every share, an opponent always able to take it: the design's rule 3) read
 #: the one condition value since the table step's C3 deleted DRAW L25 and
-#: DEATH L43, but on a gain that is the deciding player's own (DRAW L25d).
+#: DEATH L43, but on a gain that is the deciding player's own, read as that
+#: player's own option on their share since record fixes, part five, fix 2
+#: deleted DRAW L25d (:func:`terms.resolved`'s ``gains``).
 MAY_BE_YOU: frozenset[str] = tm.MAY_BE_YOU
-#: Where the record writes a "may" the instruction's own clause gives
-#: (:attr:`terms.Decider.written`).
-OWN_WRAPPER: frozenset[str] = frozenset({"instruction", "named_player"})
 #: The count-once word card draw adds for an optional repeating trigger.
 R6 = "an optional trigger (plan E35 R6)"
 #: The count-once word card draw adds for a conditional link
@@ -1085,30 +1084,6 @@ def _no_delayed_wait(rec: tm.Terms, _d: Read) -> tm.Terms:
     return dataclasses.replace(rec, after=None)
 
 
-def _wrapper_may_another(x: tm.Decider) -> bool:
-    """Another player's "may" on the instruction's own clause (written
-    ``OWN_WRAPPER``) whose decider cannot be the controller (not
-    :data:`MAY_BE_YOU`: the share reads those)."""
-    return (
-        x.who != "you"
-        and x.how == "may"
-        and x.written in OWN_WRAPPER
-        and x.who not in MAY_BE_YOU
-    )
-
-
-def _another_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
-    """L25d: the record with each such "may" read as the controller's "you
-    may"."""
-    return dataclasses.replace(
-        rec,
-        decides=tuple(
-            dataclasses.replace(x, who="you") if _wrapper_may_another(x) else x
-            for x in rec.decides
-        ),
-    )
-
-
 def _dropping(
     test: Callable[[tm.Decider], bool],
 ) -> Callable[[tm.Terms, Read], tm.Terms]:
@@ -1245,7 +1220,7 @@ def tabled_option(d: DrawRead) -> bool:
     for _flag, holds, reading in _TABLED_OPTION:
         if holds(d):
             rec = reading(rec, d)
-    rec = tm.resolved(rec, d.share)
+    rec = tm.resolved(rec, d.share, gains=True)
     optional = tm.optional(dataclasses.replace(d.site, record=rec))
     for dep in rows:
         if dep.sets is not UNSET:
@@ -1573,17 +1548,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
 
 # ── the table ──────────────────────────────────────────────────────────────────
 
-#: What blocks deleting L25d (the table step's C3 split L25 by whose the gain
-#: is, deleting the part on the controller's share).
-_GAINERS_OWN_MAY = (
-    "the record holds another player's 'may' as that player's decision on"
-    " every share, the gaining player's own included (terms.resolved reads"
-    " on the share only a decider who may be the controller): with L25d"
-    " deleted, Harbor Guardian's 'Whenever this creature attacks, defending"
-    " player may draw a card.' would be, on the defending player's own share,"
-    " another player's decision and no option of theirs, where it is their"
-    " own 'may'"
-)
 #: What blocks deleting L43b (the table step's C3 split L43 by the wait's
 #: relation, deleting the "if a player does / doesn't").
 _OTHERWISE_READ_TWICE = (
@@ -1761,25 +1725,6 @@ DRAW: tuple[Departure, ...] = (
         # and it is deleted alone
     ),
     Departure(
-        "L25d",
-        ("opponent_decides", "optional"),
-        "another player's 'may' written on the instruction's own clause (its"
-        " own or a named player's: a target opponent's, each opponent's, each"
-        " other player's, the defending player's), on a gain that is that"
-        " player's own (the link counted on another player's share:"
-        " 'defending player may draw a card' — Harbor Guardian; 'Target"
-        " opponent may draw a card.' — Phelddagrif; 'Then each opponent may"
-        " scry 1.' — Myr Custodian), is the gaining player's own 'may' (the"
-        " clause's optional flag), no other player's decision",
-        15,
-        lambda d: (
-            d.share == "another"
-            and any(map(_wrapper_may_another, d.site.record.decides))
-        ),
-        reads=_another_may_yours,
-        blocked_by=_GAINERS_OWN_MAY,
-    ),
-    Departure(
         "L43b",
         ("opponent_decides",),
         "an 'otherwise' arm after another player's option ('If a player does,"
@@ -1910,7 +1855,7 @@ def _read_for(
     for dep in rows:
         if dep.reads is not None and fact in dep.facts:
             rec = dep.reads(rec, d)
-    rec = tm.resolved(rec, share)
+    rec = tm.resolved(rec, share, gains=isinstance(d, DrawRead))
     return d.site if rec is d.site.record else dataclasses.replace(d.site, record=rec)
 
 

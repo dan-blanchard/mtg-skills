@@ -246,13 +246,16 @@ class TermsKey(NamedTuple):
 class Decider:
     """Who may decline the instruction, or decide whether it happens.
     ``aligned``, for a decider who may be the controller (:data:`MAY_BE_YOU`)
-    on an INSTRUCTION's record (``None`` for any other decider, and on an
-    ability's own record, which no link reads: 42 of them hold such a decider
-    unaligned): whether the deciding player is the instruction's
-    own player, the one it acts on or for (:meth:`_Builder._aligned`): "Each
-    player may search their library" (Weird Harvest) is; "Counter target
-    spell unless its controller pays {X}. Scry 2." (Condescend: the scry is
-    yours, whoever pays) is not."""
+    or another player's "may" on an INSTRUCTION's record (``None`` for any
+    other decider, and on an ability's own record, which no link reads: 42 of
+    them hold such a decider unaligned): whether the deciding player is the
+    instruction's own player, the one it acts on or for
+    (:meth:`_Builder._aligned`; for another player's "may", the player it acts
+    for, :meth:`_Builder._acts_for`): "Each player may search their library"
+    (Weird Harvest) is; "Counter target spell unless its controller pays {X}.
+    Scry 2." (Condescend: the scry is yours, whoever pays) is not; "defending
+    player may draw a card" (Harbor Guardian) is, "defending player may have
+    you draw a card" (Shakedown Heavy) is not."""
 
     who: Who
     how: How
@@ -4038,12 +4041,19 @@ class _Builder:
         """Each instruction record's deciders who may be the controller
         (:data:`MAY_BE_YOU`), and its "if you do" on such a player's option,
         with whether that player is the instruction's own
-        (:meth:`_aligned`), once every record and every wait is settled."""
+        (:meth:`_aligned`), once every record and every wait is settled; and
+        each other player's "may" with whether the instruction acts for that
+        player (:meth:`_acts_for`: "defending player may draw a card" —
+        Harbor Guardian, the draw that player's own; "defending player may
+        have you draw a card" — Shakedown Heavy, yours), which a gain's view
+        reads (:func:`resolved`'s ``gains``)."""
         for key, (ctx, node) in self.instructions.items():
             rec = self.records[key]
             decides = tuple(
                 dataclasses.replace(d, aligned=self._aligned(ctx, node, d))
                 if d.who in MAY_BE_YOU
+                else dataclasses.replace(d, aligned=self._acts_for(ctx, node) == d.who)
+                if d.who == "another" and d.how == "may"
                 else d
                 for d in rec.decides
             )
@@ -4544,7 +4554,7 @@ def _site(tree: ConceptTree, tt: TreeTerms, key: TermsKey) -> Site:
     return Site(tree, tt, key, rec, unit)
 
 
-def resolved(record: Terms, share: Share | None) -> Terms:
+def resolved(record: Terms, share: Share | None, *, gains: bool = False) -> Terms:
     """The record as it reads for the player a link is counted for (the B1
     design's rule, ADR-0070's amendment "the table step, B1: a decider who
     may be the controller"): each decider who may be the controller
@@ -4555,10 +4565,20 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     pays" before your own scry — Condescend) is read as written, another
     player's decision on every share. ``None``: the record as written (the
     lanes' and the removal labels' builds; every number passes its share
-    since the table step's B1-3)."""
+    since the table step's B1-3).
+
+    ``gains``: the link counts what the instruction gives the share's player
+    (card draw's links, counted for who gains, ``draws.counted_share``). On
+    another player's share another player's "may" on an instruction that acts
+    for that player (:attr:`Decider.aligned`) is the gaining player's own
+    option there, read as the share's own ``you``, and no other player's
+    decision: "Whenever this
+    creature attacks, defending player may draw a card." (Harbor Guardian)
+    is the defending player's free option on their share, and no gain of the
+    controller's at all (record fixes, part five, fix 2)."""
     if share is None:
         return record
-    decides = tuple(_on_share(d, share) for d in record.decides)
+    decides = tuple(_on_share(d, share, gains=gains) for d in record.decides)
     after = record.after
     if after is not None and after.aligned and after.decider in MAY_BE_YOU:
         # only the decider: the wait's ``waits_on``, ``what`` and ``supply``
@@ -4575,12 +4595,24 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     return dataclasses.replace(record, decides=decides, after=after)
 
 
-def _on_share(d: Decider, share: Share | None) -> Decider:
+def _on_share(d: Decider, share: Share | None, *, gains: bool = False) -> Decider:
     """``d`` as it reads on ``share`` (:func:`resolved`): the share's player
-    where it follows the share (:func:`_follows_share`), else as written."""
+    where it follows the share (:func:`_follows_share`), else as written; on
+    another player's share of a gain, the gaining player's own "may" is the
+    share's own (:func:`_gainers_own_may`)."""
+    if share == "another" and gains and _gainers_own_may(d):
+        return dataclasses.replace(d, who="you")
     if share is None or not _follows_share(d):
         return d
     return dataclasses.replace(d, who=share)
+
+
+def _gainers_own_may(d: Decider) -> bool:
+    """Another player's "may" on an instruction that acts for that player
+    (:attr:`Decider.aligned`). A decider who may be the controller keeps the
+    B1 reading on another player's share, another player's decision ("Its
+    controller may draw up to two cards" — Arcane Denial: the backlog)."""
+    return d.how == "may" and d.aligned is True and d.who == "another"
 
 
 def _follows_share(d: Decider) -> bool:

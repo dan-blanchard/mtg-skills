@@ -81,15 +81,17 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Fourteen rows cannot be deleted without a wrong answer by the card's text
+    """Thirteen rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
     part on the controller's share went (Shakedown Heavy's "defending player
-    may have you draw a card"), L25d stands for a gain that is the deciding
+    may have you draw a card"), and L25d, a gain that is the deciding
     player's own (Harbor Guardian, Sibilant Spirit: "Whenever this creature
     attacks, defending player may draw a card.": their draw, counted on
-    another player's share, their own "may" there)."""
+    another player's share, their own "may" there), went with record fixes,
+    part five, fix 2: the record's view reads it so (``terms.resolved``'s
+    ``gains``)."""
     assert {dep.flag for dep in legacy.DRAW if dep.blocked_by} == {
         "L2a",
         "L2b",
@@ -100,7 +102,6 @@ def test_the_rows_a_gap_blocks():
         "L2i",
         "L2j",
         "L19b",
-        "L25d",
         "L27b",
         "L27d",
         "L33b",
@@ -170,11 +171,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
-        # "Whenever this creature attacks, defending player may draw a card.":
-        # another player's "may" on the clause, on a draw that is that player's
-        # own (counted on another player's share), read as the gaining
-        # player's own "may" (blocked)
-        ("L25d", "Harbor Guardian", "Draw", "opponent_decides", False, True),
         # "Then any other player may pay 2 life. If a player does, put that card
         # into its owner's graveyard. Otherwise, that player draws a card.": the
         # "otherwise" arm after another player's option decided by no one else
