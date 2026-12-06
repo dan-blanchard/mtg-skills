@@ -422,15 +422,14 @@ def test_a_trigger_on_the_cards_own_death_waits_for_it_to_die():
     assert _made("Ancient Adamantoise", COMMANDER) == pytest.approx(10 * left)
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["Bounty of the Luxa", "Jared Carthalion"],
-)
+@pytest.mark.parametrize("name", ["Jared Carthalion"])
 def test_a_condition_phase_drops_is_read_from_the_recovery_mark(name):
-    """Bounty of the Luxa's "Otherwise, add {C}{G}{U}" and Jared Carthalion's
-    "If that card was all colors, … create two Treasure tokens" are typed as
-    plain steps; the recovery stage marks them (``ConceptNode.unread``), so
-    the link is conditional and counts once."""
+    """Jared Carthalion's "If that card was all colors, … create two Treasure
+    tokens" is typed as a plain step; the recovery stage marks it
+    (``ConceptNode.unread``), so the link is conditional and counts once.
+    Bounty of the Luxa's "Otherwise, add {C}{G}{U}", marked so too, is the
+    "otherwise" arm of an outcome the record holds since record fixes, part
+    four, fix 1 (``test_links_record_fixes_part_four.py``)."""
     link = _only(name)
     assert link.conditional
     assert "a condition" in link.unpriced

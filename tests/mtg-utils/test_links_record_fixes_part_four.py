@@ -1,0 +1,146 @@
+"""Record fixes, part four (ADR-0070's amendment "record fixes, part four: outcomes the
+record lacked, deciders it could not name, and granting conditions"): what each fix puts
+in the terms record, read on a real card of the row it lets go or narrows, and each
+mover's number through the public entry on the real boards, inside a two-sided range
+around a value worked by hand from the card's text and the boards' inputs (where a
+piece is the number's own, the comment says so).
+
+Fix 1: a clause phase parks as "Otherwise" after an "if" sentence whose condition it
+drops is one exclusive outcome (``reads.parked_otherwise_weighed``,
+``reads.exclusive_arms``): the "if" sentence the arm its condition gives, holding that
+condition (unread), the "otherwise" sentence the rest, its recovery mark the flipped
+"if" (placed ``otherwise_of``), so every number weighs it as it weighs a typed
+"otherwise" (the owner's ruling R13: "an "instead" or "otherwise" the arm its condition
+gives at that condition's (...) value and the other arm at the rest of it"). DRAW L33b
+narrowed to the parked "Otherwise"s the record holds no outcome for.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.mana import card_mana_links
+from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+# ── fix 1: a parked "Otherwise" is an exclusive outcome ────────────────────────
+
+
+def _arms(links) -> list[tuple[str, str]]:
+    return [(b.kind, b.arm) for link in links for b in link.branch]
+
+
+def test_fix_1_the_otherwise_sentence_is_the_rest_arm():
+    """ "Whenever you cast a spell with mana value 5 or greater, each opponent reveals
+    the top card of their library. If any of those cards shares a card type with that
+    spell, copy that spell (...). Otherwise, you draw a card." (Gandalf, Westward
+    Voyager). phase types the copy and the draw as plain steps around a clause it parks
+    as "Otherwise"; the record holds the "if" sentence as the arm its condition gives,
+    with that condition, and the draw as the rest, its recovery mark the flipped
+    "if"."""
+    (tree,) = trees_for(test_card("Gandalf, Westward Voyager"))
+    records = {
+        k.path: rec for k, rec in tm.terms(tree).items() if rec.role == "instruction"
+    }
+    copy = records[("execute", "sub_ability", "effect")]
+    draw = records[("execute", "sub_ability", "sub_ability", "sub_ability", "effect")]
+    assert [(o.kind, o.arm) for o in copy.outcome] == [("otherwise", "taken")]
+    assert [(c.leaf, c.placed) for c in copy.conditions] == [("a condition", "clause")]
+    assert [(o.kind, o.arm) for o in draw.outcome] == [("otherwise", "rest")]
+    assert [(c.leaf, c.placed) for c in draw.conditions] == [
+        ("a condition", "otherwise_of")
+    ]
+    (link,) = card_draw_links(test_card("Gandalf, Westward Voyager"))
+    assert (link.verb, link.conditional, _arms([link])) == (
+        "Draw",
+        False,
+        [("otherwise", "rest")],
+    )
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    # main's reading, the draw at every trigger it reads (the number's own:
+    # 0.3972 / 0.6315 / 0.6127 cards on limited / Brawl / Commander), times the
+    # rest of the one condition value, 1 - 0.70
+    [
+        ("limited", 0.3972 * 0.30),
+        ("brawl", 0.6315 * 0.30),
+        ("commander", 0.6127 * 0.30),
+    ],
+)
+def test_fix_1_the_rest_arm_reads_the_rest_of_the_condition_value(board, hand):
+    got = cards_gained(test_card("Gandalf, Westward Voyager"), BOARDS[board])
+    assert hand * 0.995 < got < hand * 1.005
+
+
+def test_fix_1_a_repeating_if_arm_reads_its_condition_under_the_ceiling():
+    """ "At the beginning of your first main phase, remove all flood counters from this
+    enchantment. If no counters were removed this way, put a flood counter on this
+    enchantment and draw a card. Otherwise, add {C}{G}{U}." (Bounty of the Luxa). The
+    draw is the "if" arm, conditional: a conditional repeating use reads the smaller of
+    once and the condition value times its repeating reading (the owner's ruling G55),
+    here once; the mana the "otherwise" arm, no condition of its own, every turn at the
+    rest of the condition value (R13)."""
+    card = test_card("Bounty of the Luxa")
+    (draw,) = card_draw_links(card)
+    (mana,) = card_mana_links(card)
+    assert (draw.conditional, _arms([draw])) == (True, [("otherwise", "taken")])
+    assert (mana.conditional, _arms([mana])) == (False, [("otherwise", "rest")])
+    board = BOARDS["commander"]
+    # one card a use, the use counted once (the number's own share of games it is
+    # cast and its first main phase comes, 0.6240), delivered at 0.95, times 0.70
+    hand_draw = 1 * 0.6240 * 0.95 * 0.70
+    assert hand_draw * 0.995 < cards_gained(card, board) < hand_draw * 1.005
+    # three mana a use at each first main phase it is out (the number's own count,
+    # 3.2260 on Commander), times 1 - 0.70
+    hand_mana = 3 * 3.2260 * 0.30
+    assert hand_mana * 0.995 < mana_made(card, board) < hand_mana * 1.005
+
+
+def test_fix_1_the_if_arm_of_another_player_reads_the_condition_value():
+    """ "Target player chooses a card name, then reveals the top card of their library.
+    If that card has the chosen name, that player puts it into their hand. Otherwise,
+    they put it into their graveyard and this artifact deals 2 damage to them." (Vexing
+    Arcanix): the move to a hand is the "if" arm, conditional."""
+    (link,) = card_draw_links(test_card("Vexing Arcanix"))
+    assert (link.conditional, _arms([link])) == (True, [("otherwise", "taken")])
+    # Commander: the once reading is the smaller (G55): 0.8340 uses (the number's
+    # own), one card, 0.95 delivered, 0.70
+    hand = 0.8340 * 0.95 * 0.70
+    got = cards_gained(test_card("Vexing Arcanix"), BOARDS["commander"])
+    assert hand * 0.995 < got < hand * 1.005
+
+
+def test_fix_1_the_otherwise_arm_is_a_link_of_its_own():
+    """ "Choose target creature or planeswalker. If it was dealt noncombat damage this
+    turn, Grisly Sigil deals 3 damage to it and you gain 3 life. Otherwise, Grisly Sigil
+    deals 1 damage to it and you gain 1 life." Each arm is a link of its own (the 1
+    damage no longer a restatement of the 3), weighed: the 3 at the condition value,
+    the 1 at the rest."""
+    card = test_card("Grisly Sigil")
+    damage = [link for link in card_leave_links(card) if link.route == "damage"]
+    assert sorted(_arms(damage)) == [("otherwise", "rest"), ("otherwise", "taken")]
+    board = BOARDS["commander"]
+    # the 3 damage at 0.70, main's reading (0.5065), plus the 1 damage, the number's
+    # own reading of the arm (0.4987 an unconditioned use), at 1 - 0.70
+    hand = 0.5065 + 0.4987 * 0.30
+    got = impact(card, board, "theirs")[0]
+    assert hand * 0.995 < got < hand * 1.005
+
+
+def test_fix_1_l33b_holds_the_parked_otherwise_the_record_holds_no_outcome_for():
+    """Matter Reshaper's "You may put that card onto the battlefield if (...).
+    Otherwise, put that card into your hand." (a decline as well as a condition, its
+    ruling) keeps no outcome; the row reads its arm as main did."""
+    (dep,) = [d for d in legacy.DRAW if d.flag == "L33b"]
+    assert dep.cards == 2
+    (link,) = card_draw_links(test_card("Matter Reshaper"))
+    assert (link.conditional, link.branch) == (False, ())

@@ -3238,8 +3238,28 @@ class _Builder:
             "AdditionalCostPaid" in c.leaf for c in conditions
         ):
             gives_up.extend(self.optional_cast)
+        parked = {
+            a.arm
+            for a in r.effect_arms(root).get(id(node), ())
+            if a.kind == "otherwise" and r.is_parked_otherwise(a.group)
+        }
+        if "taken" in parked:
+            # the "if" phase drops before a parked "Otherwise"
+            # (``reads.parked_otherwise_weighed``): a condition the record
+            # cannot place, on the arm it gives
+            conditions.append(
+                Condition("unread", UNREAD_CONDITION, "game", "clause", "open")
+            )
         for mark in self.unread.get(id(node), ()):
-            conditions.append(Condition("unread", mark, "game", "unread", "open"))
+            # the recovery stage's "a condition" after a parked "Otherwise" is
+            # that "if" turned over: the arm's own flipped condition, which
+            # the outcome weighs (:func:`weighed_otherwise`)
+            placed: Placed = (
+                "otherwise_of"
+                if "rest" in parked and mark == UNREAD_CONDITION
+                else "unread"
+            )
+            conditions.append(Condition("unread", mark, "game", placed, "open"))
         after = self._after(ctx, done) if done is not None else None
         if after is not None and delayed:
             after = dataclasses.replace(after, delayed=True)

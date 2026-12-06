@@ -4110,14 +4110,130 @@ def _parked_otherwise_after(root: object, node: object) -> bool:
     for _ in range(40):
         if not isinstance(sub, TypedMirrorNode):
             return False
-        effect = getattr(sub, "effect", None)
-        if (
-            tag_of(effect) == "Unimplemented"
-            and getattr(effect, "name", None) == PARKED_OTHERWISE
-        ):
+        if is_parked_otherwise(sub):
             return True
         sub = getattr(sub, "sub_ability", None)
     return False
+
+
+def is_parked_otherwise(wrapper: object) -> bool:
+    """Whether a clause's instruction is one phase parked as "Otherwise"
+    (an ``Unimplemented`` node named :data:`PARKED_OTHERWISE`), read on its
+    ``name``, never its text."""
+    effect = getattr(wrapper, "effect", None)
+    return (
+        tag_of(effect) == "Unimplemented"
+        and getattr(effect, "name", None) == PARKED_OTHERWISE
+    )
+
+
+#: The instructions that settle an outcome by chance or by vote (a die, a
+#: vote; a coin flip, :func:`is_flip_coin`): before a parked "Otherwise" the
+#: "if" it is the rest of may ask what they gave, an outcome with a chance
+#: of its own (:func:`parked_otherwise_weighed`).
+_CHANCE_TAGS: frozenset[str] = frozenset({"RollDie", "Vote"})
+
+#: The instructions that look at or set aside cards a later instruction names
+#: ("those cards", "them"): in the "if" sentence before a parked "Otherwise"
+#: such a step is one both arms share, typed as one node with the "if" arm's
+#: own move ("Look at the top five cards of your library. If you control more
+#: creatures than each other player, put two of those cards into your hand.
+#: Otherwise, put one of them into your hand." — Advice from the Fae, one
+#: ``Dig`` keeping two), so the sentence is no arm of its own
+#: (:func:`parked_otherwise_weighed`).
+_SHARED_SETUP_TAGS: frozenset[str] = frozenset(
+    {"Dig", "RevealTop", "RevealUntil", "ExileTop", "ExileFromTopUntil"}
+)
+
+
+def _sentence_before(root: object, parked: object) -> list[object] | None:
+    """The clauses of the sentence a parked "Otherwise" (``parked``) follows
+    on the ability's own chain (its head, a trigger's ``execute``, then each
+    ``sub_ability``): from the last clause phase marks as a new sentence
+    (:func:`starts_sentence`), or the head, to the clause before it;
+    ``None`` where the chain does not reach it."""
+    head = getattr(root, "execute", None)
+    wrapper = head if isinstance(head, TypedMirrorNode) else root
+    sentence: list[object] = []
+    for _ in range(40):
+        if not isinstance(wrapper, TypedMirrorNode):
+            return None
+        if wrapper is parked:
+            return sentence
+        if starts_sentence(wrapper):
+            sentence = []
+        sentence.append(wrapper)
+        wrapper = getattr(wrapper, "sub_ability", None)
+    return None
+
+
+def _clause_option(wrapper: object) -> bool:
+    """Whether a clause holds a player's option on its own instruction (a
+    "you may", phase's ``optional`` on the clause or its instruction, an "up
+    to", another player's ``optional_for``)."""
+    effect = getattr(wrapper, "effect", None)
+    return (
+        getattr(wrapper, "optional", None) is True
+        or isinstance(getattr(wrapper, "optional_for", None), str)
+        or getattr(effect, "optional", None) is True
+        or getattr(effect, "up_to", None) is True
+    )
+
+
+def parked_otherwise_weighed(root: object, parked: object) -> bool:
+    """Whether a parked "Otherwise" (``parked``, :func:`is_parked_otherwise`)
+    is an "if" and its "otherwise" the record holds as one exclusive outcome
+    (:func:`exclusive_arms`): phase drops the "if" of the sentence before it
+    and types both sentences as plain steps ("If it has the same name as a
+    card in your graveyard, put it into your graveyard. Otherwise, draw a
+    card." — Candles of Leng). Not where the ability's chain before it holds
+    a clause phase left unparsed (the "if" may ask what that clause did:
+    Spelling Bee's word, Vault 11: Voter's Dilemma's votes), a die, a coin
+    flip or a vote (an outcome with a chance of its own: Poultrygeist's "If
+    you roll a 1"; Plasma Caster's flip, ``flip_outcomes_missing``), where
+    the "if" sentence holds a step both arms share (:data:`_SHARED_SETUP_TAGS`:
+    Advice from the Fae's one ``Dig``), nor where
+    a clause of the "if" sentence is a player's option (:func:`_clause_option`:
+    "You may put that card onto the battlefield if it's a permanent card
+    with mana value 3 or less. Otherwise, put that card into your hand." —
+    Matter Reshaper, whose ruling reads "If you don't put the card onto the
+    battlefield for any reason, you put the card into your hand": a decline
+    as well as a condition, which no outcome kind holds)."""
+    sentence = _sentence_before(root, parked)
+    if not sentence:
+        return False
+    head = getattr(root, "execute", None)
+    wrapper = head if isinstance(head, TypedMirrorNode) else root
+    while isinstance(wrapper, TypedMirrorNode) and wrapper is not parked:
+        for node in _iter_typed_nodes(getattr(wrapper, "effect", None)):
+            if (
+                tag_of(node) == "Unimplemented"
+                or tag_of(node) in _CHANCE_TAGS
+                or is_flip_coin(node)
+            ):
+                return False
+        wrapper = getattr(wrapper, "sub_ability", None)
+    return not any(
+        _clause_option(w) or tag_of(getattr(w, "effect", None)) in _SHARED_SETUP_TAGS
+        for w in sentence
+    )
+
+
+def parked_otherwise_of(root: object, wrapper: object) -> object | None:
+    """The parked "Otherwise" whose "if" sentence ``wrapper``'s instruction
+    is in (the clauses after it reach the parked clause with no new sentence
+    between), where the record holds the two as one outcome
+    (:func:`parked_otherwise_weighed`); ``None`` otherwise."""
+    sub = getattr(wrapper, "sub_ability", None)
+    for _ in range(40):
+        if not isinstance(sub, TypedMirrorNode):
+            return None
+        if is_parked_otherwise(sub):
+            return sub if parked_otherwise_weighed(root, sub) else None
+        if starts_sentence(sub):
+            return None
+        sub = getattr(sub, "sub_ability", None)
+    return None
 
 
 def random_mode_count(node: object) -> int:
@@ -4212,6 +4328,19 @@ def exclusive_arms(
                 1 / len(FLIP_OUTCOME_FIELDS),
             )
         )
+    if field == "effect" and (parked := parked_otherwise_of(root, node)) is not None:
+        # the "if" sentence before a parked "Otherwise" (:func:`parked_
+        # otherwise_weighed`): the arm its dropped condition gives
+        out.append(ExclusiveArm(parked, "otherwise", "taken", 2, None))
+    elif (
+        field == "sub_ability"
+        and is_parked_otherwise(node)
+        and not starts_sentence(getattr(node, "sub_ability", None))
+        and parked_otherwise_weighed(root, node)
+    ):
+        # the "otherwise" sentence after it, to the next new sentence
+        # (:func:`open_arms`): the rest
+        out.append(ExclusiveArm(node, "otherwise", "rest", 2, None))
 
     def arm(wrapper: object, kind: str, which: str) -> ExclusiveArm:
         cond = getattr(wrapper, "condition", None)
@@ -4308,13 +4437,20 @@ def open_arms[A: _Arm](path: tuple[A, ...], field: str, child: object) -> tuple[
     """The exclusive outcomes of ``path`` a walk over an ability's effects
     (:func:`effect_child_items`) is still inside as it enters ``child`` down
     ``field``: a new sentence (:func:`starts_sentence`) ends an "instead"'s
-    replacement or an "if you don't"'s chain, so what follows resolves in
-    either arm (:func:`exclusive_arms`)."""
+    replacement or an "if you don't"'s chain, and the "otherwise" sentence
+    after a parked "Otherwise" (:func:`is_parked_otherwise`, the group of the
+    arm a walk's own record carries), so what follows resolves in either arm
+    (:func:`exclusive_arms`)."""
     if field == "sub_ability" and starts_sentence(child):
         return tuple(
             a
             for a in path
             if not (a.kind in ("instead", "if_not") and a.arm == "taken")
+            and not (
+                a.kind == "otherwise"
+                and a.arm == "rest"
+                and is_parked_otherwise(getattr(a, "group", None))
+            )
         )
     return path
 

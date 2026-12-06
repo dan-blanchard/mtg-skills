@@ -1633,24 +1633,37 @@ DRAW: tuple[Departure, ...] = (
         ("conditional",),
         "the recovery stage's 'a condition' mark on an instruction after a"
         " clause phase left unparsed as 'Otherwise' (the alternative to the"
-        " condition before it) is unread: the arm reads no condition",
-        4,
+        " condition before it) that the record holds no outcome for"
+        " (reads.parked_otherwise_weighed: the 'if' sentence holds a step both"
+        " arms share or a player's option, or a die or a clause phase left"
+        " unparsed comes before it) is unread: the arm reads no condition."
+        " Where the record holds the outcome (record fixes, part four, fix 1)"
+        " the mark is the arm's flipped 'if' (placed otherwise_of), weighed",
+        # 4 before record fixes, part four, fix 1: Candles of Leng's and
+        # Gandalf, Westward Voyager's draw are the weighed "otherwise" arm now
+        2,
         lambda d: (
             any(map(_unread_condition, d.site.record.conditions))
             and _after_parked_otherwise(d)
         ),
         reads=_unread(_unread_condition),
-        blocked_by="the record holds a parked 'Otherwise' as a plain condition"
-        " on the arm after it and no exclusive outcome, while the 'if' arm"
-        " before it reads no condition at all: with L33b deleted, Advice from"
-        " the Fae's 'If you control more creatures than each other player, put"
-        " two of those cards into your hand. Otherwise, put one of them into"
-        " your hand.' would read its plain one card at the condition value and"
-        " its two cards at none, and Candles of Leng's 'Otherwise, draw a card'"
-        " the condition value where the owner's ruling on exclusive outcomes"
-        " weighs an 'otherwise' arm at the rest of its condition's value (as"
-        " DRAW L5 holds for a typed one): settle first how the record carries"
-        " a parked 'Otherwise' as an outcome",
+        blocked_by="the record holds no outcome for these parked 'Otherwise's:"
+        " Advice from the Fae's 'Look at the top five cards of your library. If"
+        " you control more creatures than each other player, put two of those"
+        " cards into your hand. Otherwise, put one of them into your hand.' is"
+        " one Dig for the look both arms share and the 'if' arm's two cards, so"
+        " weighed as the 'if' arm the 'otherwise' arm's one card would find no"
+        " cards set aside (draws._from_library_before reads only an instruction"
+        " that resolves with it) and read nothing; Matter Reshaper's 'You may"
+        " put that card onto the battlefield if it's a permanent card with mana"
+        " value 3 or less. Otherwise, put that card into your hand.' is a"
+        " decline as well as a condition (its ruling: 'If you don't put the"
+        " card onto the battlefield for any reason, you put the card into your"
+        " hand'), the controller's free choice of outcome (the glossary's 'Free"
+        " choice': the best for the thing counted, the one card the row reads),"
+        " which no outcome kind of an 'otherwise' holds; Goblin Tutor's die and"
+        " Spelling Bee's word (legal nowhere) come before a clause phase left"
+        " unparsed",
     ),
     Departure(
         "L48",
