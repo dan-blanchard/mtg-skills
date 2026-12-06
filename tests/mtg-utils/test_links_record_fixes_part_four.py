@@ -20,6 +20,11 @@ instruction with the plain amount, done with the condition or without
 (``reads.instead_sizes_alone``). The record marks the condition as the amount's
 (``terms.Condition.read_as`` ``amount``), and a removal link that reads no size from the
 amount carries it, so reads no condition. DEATH L8c went; no number moved.
+
+Fix 3: a static's "instead" (two statics on the same creatures, the one under a
+condition taking more toughness than the plain one beside it) is the two arms of one
+outcome (``reads.static_arms``), and the removal number weighs it by the owner's ruling
+G57: "the plain part in full, the ceiling on what the upgrade adds". DEATH L32d went.
 """
 
 from __future__ import annotations
@@ -180,3 +185,39 @@ def test_fix_2_an_instead_of_the_amount_alone_is_the_amounts():
         False,
         False,
     )
+
+
+# ── fix 3: a static's "instead" ─────────────────────────────────────────────────
+
+
+def test_fix_3_a_statics_instead_is_one_outcome():
+    """ "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as you've
+    completed a dungeon." (Precipitous Drop): the -5/-5 is the arm its condition gives,
+    the -2/-2 the rest; an "additional" reduction of the same size (Patriarch's
+    Desire's "an additional +2/-2") is no arm."""
+    assert "L32d" not in {dep.flag for dep in legacy.DEATH}
+    links = card_leave_links(test_card("Precipitous Drop"))
+    arms = {k.amount: (k.conditional, _arms([k])) for k in links}
+    assert arms == {
+        2: (False, [("instead", "rest")]),
+        5: (True, [("instead", "taken")]),
+    }
+    assert not _arms(card_leave_links(test_card("Patriarch's Desire")))
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    # one use: 0.30 x the -2/-2 + 0.70 x the -5/-5, from the boards' inputs
+    # (``record-fixes-4/probe/hand_fix3.py``: the arrival row's uses times the
+    # timed take of a creature of toughness 2 or 5 or less, the level 0.915 on
+    # the opponents' side)
+    [
+        ("limited", "theirs", 0.8060 * 0.8392),
+        ("brawl", "theirs", 0.8352 * 0.8390),
+        ("commander", "theirs", 0.8691 * 0.8552),
+        ("commander", "yours", 0.8691 * 0.8822),
+    ],
+)
+def test_fix_3_the_upgrade_reads_the_plain_part_and_its_add(board, side, hand):
+    got = impact(test_card("Precipitous Drop"), BOARDS[board], side)[0]
+    assert hand * 0.998 < got < hand * 1.002

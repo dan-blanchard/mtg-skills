@@ -4485,6 +4485,75 @@ def _effect_arms(root: object) -> dict[int, tuple[ExclusiveArm, ...]]:
     return out
 
 
+def toughness_taken(sdef: object) -> int | None:
+    """The fixed toughness a static's modifications take away, a positive
+    number; ``None`` where they take none or any part is counted."""
+    values = [
+        getattr(mod, "value", None)
+        for mod in list_field(sdef, "modifications")
+        if tag_of(mod) == "AddToughness"
+    ]
+    fixed = [value for value in values if isinstance(value, int)]
+    if not values or len(fixed) != len(values):
+        return None
+    taken = -sum(fixed)
+    return taken if taken > 0 else None
+
+
+def static_arms(tree: ConceptTree) -> dict[int, ExclusiveArm]:
+    """The static abilities of a card that are the two arms of an "instead",
+    by the ``id`` of each static definition: the walk over an ability's
+    effects (:func:`effect_arms`) enters no static's modifications, so a
+    static's "instead" is read here. phase types "Enchanted creature gets
+    -2/-2. It gets -5/-5 instead as long as you've completed a dungeon."
+    (Precipitous Drop) as two statics on the enchanted creature, the -5/-5
+    under its condition: a static under a condition (not a check of the
+    creature it applies to, :func:`recipient_check`, which is that creature's
+    narrowing) that takes more toughness (:func:`toughness_taken`) than a
+    static of the same objects beside it with no condition is the arm its
+    condition gives (``taken``, the group its own definition), the plain one
+    the rest (CR 614.1a: an "instead" is a replacement effect; the owner's
+    ruling G57 reads such an upgrade). phase types an "additional" reduction
+    the same way ("Enchanted creature gets an additional +2/-2 as long as
+    there are seven or more cards in your graveyard." — Patriarch's Desire),
+    which takes no more than the plain one, so is no arm. Memoized on
+    ``tree``."""
+    return memo_on(tree, "_xw_static_arms", _static_arms)
+
+
+def _unconditioned(sdef: object) -> bool:
+    cond = getattr(sdef, "condition", None)
+    return cond is None or not _present(cond)
+
+
+def _static_arms(tree: ConceptTree) -> dict[int, ExclusiveArm]:
+    """:func:`static_arms`' read."""
+    defs = [
+        (unit, sdef)
+        for unit in tree.iter_units("static")
+        for sdef in iter_static_defs(unit.node)
+    ]
+    out: dict[int, ExclusiveArm] = {}
+    for unit, upgrade in defs:
+        taken = toughness_taken(upgrade)
+        cond = getattr(upgrade, "condition", None)
+        if _unconditioned(upgrade) or taken is None or recipient_check(cond):
+            continue
+        affected = static_affected(upgrade, unit)
+        for other_unit, plain in defs:
+            plain_taken = toughness_taken(plain)
+            if (
+                plain is not upgrade
+                and _unconditioned(plain)
+                and plain_taken is not None
+                and plain_taken < taken
+                and static_affected(plain, other_unit) == affected
+            ):
+                out[id(upgrade)] = ExclusiveArm(upgrade, "instead", "taken", 2, None)
+                out[id(plain)] = ExclusiveArm(upgrade, "instead", "rest", 2, None)
+    return out
+
+
 def effect_children(node: object, *, cast_by_you: bool = False) -> Iterator[object]:
     """The child nodes :func:`effect_child_items` names. ``cast_by_you``: the
     walk started at a trigger watching spells you cast, so its triggering spell

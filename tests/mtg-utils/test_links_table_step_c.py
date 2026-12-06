@@ -163,37 +163,35 @@ def test_c7_a_granted_triggers_state_is_a_condition(board, hand):
     ("board", "side", "hand"),
     [
         # Precipitous Drop: "Enchanted creature gets -2/-2. It gets -5/-5
-        # instead as long as you've completed a dungeon." The -5/-5's dungeon
-        # is a state of the game, but the removal number takes the better of
-        # the two links under one key and weighs no "instead", so read as a
-        # condition the card would count as if no dungeon were ever completed
-        # (0.547 / 0.619 / 0.649 theirs): row L32d (the fix round) keeps
-        # main's reading, the -5/-5 with no condition, until the number weighs
-        # an "instead". One use: the Aura cast, once, in the share of seen
-        # copies cast (``data/arrival.json``'s "other permanent|3" summed),
-        # aimed at a creature; theirs the level 0.915 times the chance one of
-        # the opponents' creatures has toughness 5 or less
-        # (``toughness_at_most[5]``) over their pooled spreads, given one is
+        # instead as long as you've completed a dungeon." Since record fixes,
+        # part four, fix 3 the record holds the two statics as the arms of
+        # one "instead" (``reads.static_arms``) and the removal number weighs
+        # it by the owner's ruling G57 ("the plain part in full, the ceiling on
+        # what the upgrade adds"): one use, so 0.30 x the -2/-2 + 0.70 x the
+        # -5/-5. One use: the Aura cast, once, in the share of seen copies
+        # cast (``data/arrival.json``'s "other permanent|3" summed), aimed at
+        # a creature; theirs the level 0.915 times the chance one of the
+        # opponents' creatures has toughness 5 (or 2) or less
+        # (``toughness_at_most``) over their pooled spreads, given one is
         # there; yours that chance over your own pooled spread, no level
-        # (``table-c1-fix1/scripts/hand_fix1.py``, ``hand-fix1.txt``).
-        # Limited theirs: 0.8060 x 0.915 x 0.9921 (share 0.98, one opponent)
-        #   = 0.732 (the number's 0.7314: its uses 0.8056)
-        (LIMITED, "theirs", 0.7317),
-        # Brawl theirs: 0.8352 x 0.915 x 0.9628 (share 0.92) = 0.7358
-        (BRAWL, "theirs", 0.7358),
-        # Commander theirs: 0.8691 x 0.915 x 0.9857 (share 0.90, three
-        #   opponents) = 0.7839
-        (COMMANDER, "theirs", 0.7839),
-        # Limited yours: 0.8060 x 0.9937 = 0.8009 (the number's 0.8006)
-        (LIMITED, "yours", 0.8009),
-        # Brawl yours: 0.8352 x 0.9646 = 0.8056
-        (BRAWL, "yours", 0.8056),
-        # Commander yours: 0.8691 x 0.9659 = 0.8394
-        (COMMANDER, "yours", 0.8394),
+        # (``record-fixes-4/probe/hand_fix3.py``, ``hand_fix3.txt``).
+        # Limited theirs: 0.8060 x 0.8392 = 0.6764 (the number's 0.6761)
+        (LIMITED, "theirs", 0.6764),
+        # Brawl theirs: 0.8352 x 0.8390 = 0.7007
+        (BRAWL, "theirs", 0.7007),
+        # Commander theirs: 0.8691 x 0.8552 = 0.7433 (main 0.7839, the
+        #   -5/-5 alone with no condition)
+        (COMMANDER, "theirs", 0.7433),
+        # Limited yours: 0.8060 x 0.9280 = 0.7480 (the number's 0.7476)
+        (LIMITED, "yours", 0.7480),
+        # Brawl yours: 0.8352 x 0.9202 = 0.7685
+        (BRAWL, "yours", 0.7685),
+        # Commander yours: 0.8691 x 0.8822 = 0.7667
+        (COMMANDER, "yours", 0.7667),
     ],
     ids=_id,
 )
-def test_c7_an_instead_upgrade_keeps_its_reading(board, side, hand):
+def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
     value = impact(test_card("Precipitous Drop"), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)
 

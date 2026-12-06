@@ -661,14 +661,13 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Ten removal rows cannot be deleted without a wrong answer by the
+    """Nine removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L8f:
     the "instead" typed on one object where the event it replaces
-    is a sweep; L32d: no outcome for a static's "instead";
     L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
@@ -696,7 +695,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L17c",
         "L27c",
         "L28c",
-        "L32d",
         "L64",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
@@ -733,22 +731,6 @@ def test_the_removal_rows_a_gap_blocks():
     assert sacrifice.narrowed == ()
     assert {"Artifact", "Enchantment"} <= set(sacrifice.types)
     assert "Devouring Sugarmaw" in blocked["L17c"]
-    # L32d's gap (the table step's C part one, fix round 1): "Enchanted
-    # creature gets -2/-2. It gets -5/-5 instead as long as you've completed
-    # a dungeon." With L32d deleted the -5/-5 is conditional and the -2/-2
-    # not, and the removal number, which takes the better link under one key
-    # where the record holds no outcome (a static's "instead" carries no
-    # branch; the number weighs an "instead" since either/or outcomes' S8),
-    # reads the -2/-2 alone
-    rest = tuple(dep for dep in legacy.DEATH if dep.flag != "L32d")
-    drop = {
-        k.amount: k.conditional
-        for k in _leave_links("Precipitous Drop", rest)
-        if k.verb == "AddToughness"
-    }
-    assert drop == {2: False, 5: True}
-    assert "Precipitous Drop" in blocked["L32d"]
-    assert "G57" in blocked["L32d"]
 
 
 def test_an_empty_removal_table_reads_the_record_alone():
@@ -804,11 +786,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "During turns other than yours, creatures you control get -0/-2.": a
         # condition on whose turn it is
         ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
-        # "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
-        # you've completed a dungeon.": the "instead" upgrade's condition, a
-        # state of the game (blocked: the record holds no outcome for a
-        # static's "instead")
-        ("L32d", "Precipitous Drop", "AddToughness", "conditional", False, True),
         # "Whenever another Goblin you control becomes blocked, sacrifice it. If
         # you do, it deals 4 damage to each creature blocking it.": the "if you
         # do" of the controller's own mandatory sacrifice (blocked)
@@ -1366,7 +1343,8 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # "This creature gets -2/-2 as long as black is the most common color
         # among all permanents or is tied for most common.": a state of the
         # game (Precipitous Drop's "-5/-5 instead as long as you've completed
-        # a dungeon", the row's other shape, is L32d's since the fix round)
+        # a dungeon", the row's other shape, was L32d's from the fix round to
+        # record fixes, part four, fix 3)
         ("DEATH", "L32", "Goham Djinn", "AddToughness", {}, "conditional", True),
         # "Enchanted creature gets -2/-2. It gets -5/-5 instead ...": the
         # -2/-2 is under nothing

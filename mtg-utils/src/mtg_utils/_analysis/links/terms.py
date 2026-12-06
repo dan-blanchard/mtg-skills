@@ -2903,6 +2903,8 @@ class _Builder:
                 )
                 unplaced.extend(more)
         decides.extend(_label_deciders(choices))
+        if ctx.kind == "static":
+            outcomes.extend(self._static_outcome(root))
         out = self.records[ctx.key] = Terms(
             role="static" if ctx.kind == "static" else "ability",
             ability=ctx.key,
@@ -4216,6 +4218,37 @@ class _Builder:
                 _SETTLED_BY.get(arm.kind, "condition"),
                 arm.missing,
             )
+
+    def _static_outcome(self, root: object) -> Iterator[Outcome]:
+        """The arm of a static's "instead" a static definition is
+        (``reads.static_arms``: "Enchanted creature gets -2/-2. It gets -5/-5
+        instead as long as you've completed a dungeon." — Precipitous Drop),
+        its group the key of the static under the condition."""
+        arm = r.static_arms(self.tree).get(id(root))
+        if arm is None:
+            return
+        group = next(
+            (
+                TermsKey(self.tree.name, u.origin, u.index, ())
+                for u in self.tree.units
+                if u.node is arm.group
+            ),
+            None,
+        )
+        yield Outcome(
+            group=group,
+            kind="instead",
+            arm=arm.arm,
+            arms=arm.arms,
+            share=None,
+            times=1,
+            own=False,
+            held=None,
+            voters="",
+            tie_rule="",
+            tie_arm=None,
+            settled_by="condition",
+        )
 
     def _declined_once(
         self, root: object, arm: r.ExclusiveArm, unit: AbilityUnit | None

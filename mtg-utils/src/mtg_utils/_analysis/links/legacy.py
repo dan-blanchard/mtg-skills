@@ -560,13 +560,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     gating_wrappers,
     iter_cost_leaves,
-    iter_static_defs,
     iter_typed_nodes,
     its_controllers,
     list_field,
     present,
     punisher_choice,
-    static_affected,
     tag_of,
     trigger_watched,
     with_its_removal,
@@ -2334,60 +2332,6 @@ def _static_under(d: DeathRead, asks: str) -> bool:
     )
 
 
-def _toughness_taken(sdef: object) -> int | None:
-    """The fixed toughness a static's modifications take away, a positive
-    number; ``None`` where they take none or any part is counted."""
-    values = [
-        getattr(mod, "value", None)
-        for mod in list_field(sdef, "modifications")
-        if tag_of(mod) == "AddToughness"
-    ]
-    fixed = [value for value in values if isinstance(value, int)]
-    if not values or len(fixed) != len(values):
-        return None
-    taken = -sum(fixed)
-    return taken if taken > 0 else None
-
-
-def _upgrades_a_plain_reduction(d: DeathRead) -> bool:
-    """L32d: a static toughness reduction under a condition on a state of the
-    game (no condition of its record asks what the creature is or whose turn
-    it is) that takes more toughness than a reduction of the same creatures
-    beside it on the card with no condition: the shape of an "instead"
-    upgrade ("Enchanted creature gets -2/-2. It gets -5/-5 instead as long as
-    you've completed a dungeon." — Precipitous Drop: phase types two statics
-    on the enchanted creature, the -5/-5 under ``CompletedADungeon``). phase
-    types an "additional" reduction the same way (Patriarch's Desire's
-    threshold +2/-2 beside its +2/-2), which takes no more than the plain
-    one, so the number's better link is the plain one either way and the
-    row leaves it."""
-    if d.via != VIA_STATIC or d.unit is None:
-        return False
-    conditions = d.site.record.conditions
-    if not conditions or any(
-        c.asks in ("target_or_event", "turn_or_phase") for c in conditions
-    ):
-        return False
-    taken = _toughness_taken(d.node)
-    if taken is None:
-        return False
-    affected = static_affected(d.node, d.unit)
-    for unit in d.site.tree.iter_units("static"):
-        for other in iter_static_defs(unit.node):
-            plain = _toughness_taken(other)
-            site = tm.site(d.site.tree, other)
-            if (
-                other is not d.node
-                and plain is not None
-                and plain < taken
-                and site is not None
-                and not site.record.conditions
-                and static_affected(other, unit) == affected
-            ):
-                return True
-    return False
-
-
 def _recovered_after_yours(d: DeathRead) -> bool:
     """L16e: a clause phase left unparsed whose record waits on an "if you
     do" of the controller's own instruction (the record's ``After`` decided
@@ -2617,29 +2561,6 @@ DEATH: tuple[Departure, ...] = (
             and not _static_under(d, "target_or_event")
         ),
         sets=_NO_TERMS,
-    ),
-    Departure(
-        "L32d",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "a static toughness reduction under a condition on a state of the game"
-        " that takes more than a plain reduction of the same creatures beside"
-        " it, an 'instead' upgrade ('Enchanted creature gets -2/-2. It gets"
-        " -5/-5 instead as long as you've completed a dungeon.' — Precipitous"
-        " Drop), reads no condition",
-        1,
-        _upgrades_a_plain_reduction,
-        sets=_NO_TERMS,
-        blocked_by="the record holds no outcome for a static's 'instead' (the"
-        " shared walk, reads.effect_arms, enters an ability's effects, not a"
-        " static's modifications), so its two links carry no branch and the"
-        " removal number, which weighs an 'instead' since either/or outcomes'"
-        " S8, takes the better of them: with L32d deleted, Precipitous Drop's"
-        " -5/-5 reads the condition value and the number takes the -2/-2 alone"
-        " (theirs 0.784 to 0.649 on Commander), as if no dungeon were ever"
-        " completed, below the weighed reading (0.743) and further from it than"
-        " with the row: delete it when the record gives a static's 'instead'"
-        " its outcome, which the owner's ruling G57 then reads ('the plain part"
-        " in full, the ceiling on what the upgrade adds')",
     ),
     Departure(
         "L16e",
