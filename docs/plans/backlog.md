@@ -990,8 +990,9 @@ phase-rs issue.
   supplies itself is a delay, and the kinds other rulings price"; proofs `impact/costs-3/`). (i)
   A SUPPLY THE CARD MAKES WITH NO RATE ON THE BOARD keeps its count-once word: another activated
   ability of the card makes it (Molten Hydra, Component Pouch, the Thallids' Saproling
-  sacrifices, Skeletal Vampire), an Equipment's carried trigger (Umezawa's Jitte, G51/G73), an
-  event the board does not rate (a death, damage, a draw, evolve, life; "Whenever you attack",
+  sacrifices, Skeletal Vampire), an event the board does not rate (a death; damage, among it
+  Umezawa's Jitte's "deals combat damage" to anything, which has no combat rate; a draw, evolve,
+  life; "Whenever you attack",
   a player's attack: Long-Range Sensor), a step of every player's turn (Koma, Cosmos Serpent),
   a producer under a condition (Runaway Steam-Kin, the storage lands) or of an amount it does
   not fix (Ramos, Dragon Engine; Aetherflux Conduit), two producing events (Gwen Stacy), and a
@@ -1001,16 +1002,26 @@ phase-rs issue.
   THE BOUND IS TAKEN AT THE TURN THE SUPPLY IS PAID, not the turn it can be spent: two energy
   as Servant of the Conduit enters read two uses a copy (1.838 mana on Commander), though its
   {T} ability waits a turn and the creature may be gone by the second, as the counters a card
-  enters with are already read (`impact.counter_bound`). (iv) ZOMBIE ASSASSIN: phase writes
+  enters with are already read (`impact.counter_bound`); since G90 energy is held, so the
+  example now stands for a card's own tokens. (iv) ZOMBIE ASSASSIN: phase writes
   "Exile two cards from your graveyard and this creature" with the card itself as a third
   graveyard card of no kind; a correction row (`_card_ir/misparsed_shapes`, keyed on structure,
   with a retirement canary) would let the card read as the card itself, once: held at 0.452.
-  (v) EXERT HALVES A TAP ABILITY'S RATE (`impact.EXERT_EVERY`), as the exert attack rate does;
-  the skipped untap costs only the turn after a use, so a tap ability used on a share p of the
-  turns it could be is used on p / (1 + p) of its turns, more than p / 2 below p = 1: the
-  halving reads fewer uses (G74's reading of the attack; the measured use rate is per turn out).
+  (v) CLOSED by fix round 1 (G88): an exerting tap ability reads p / (1 + p)
+  (`impact.skipped_untap`); the attack's halving is (ix).
   (vi) A COUNTER PUT ON THE CARD ITSELF AS A COST (Wall of Roots, Mazemind Tome) and ITS UNTAP
   SYMBOL (Hateflayer, Vikya) keep their count-once word: no ruling prices them.
+  (vii) ENERGY IS HELD (G90, fix round 1): energy counters are the player's, one pool every
+  energy card of the deck feeds, so every energy cost keeps one use at full value until the
+  measurement stage reads the deck's energy, per deck (Aethersquall Ancient 3.580, Roil
+  Cartographer 1.623 on Commander, as on main). (viii) THE TOKEN COUNT READS NO COST AND SO NO
+  REFILL: Thallid 1.014 tokens on Commander where the refill would give 0.436, Zektar Shrine
+  Expedition 0.877 against 0.251 (the review of costs part three); tuner-read when built. (ix)
+  THE EXERT ATTACK READING STILL HALVES (`impact.EXERT_EVERY`) where the activation cost now
+  reads p / (1 + p) (G88): making the attack the same is to be measured (it moves attack-exert
+  cards up slightly). (x) A SUPPLY TWO ABILITIES SHARE and A CARD TYPE SACRIFICED (G89: Sai,
+  Master Thopterist's "two artifacts") wait for the measurement stage's supplies of your
+  artifacts and tokens.
   (f1) LEFT BY COSTS, PART ONE (ADR-0070's amendment "costs, part one: what a card makes its
   controller give up on resolution", items 3 and 5; proofs `impact/costs-1/`). (i) CLOSED by costs
   part two, item 4 (the card's own counters, `terms.counters_given`; DRAW and DEATH L63 deleted:

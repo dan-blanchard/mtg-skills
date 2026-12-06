@@ -126,8 +126,8 @@ def test_item_1_movers_read_on_commander(name, read, low, high):
     ("name", "main"),
     [
         # held: "Whenever equipped creature deals combat damage, put two charge
-        # counters on Umezawa's Jitte": its producer is a carried trigger (G51/G73),
-        # which the board does not rate here; main's one use.
+        # counters on Umezawa's Jitte": combat damage to anything has no combat rate
+        # on the board (``_refill_event`` reads none); main's one use.
         ("Umezawa's Jitte", 0.508),
         # held, energy (the delegated G90: the player's, one pool every energy
         # card of the deck feeds): "{T}, Pay {E}{E}: ..."; main's one use.

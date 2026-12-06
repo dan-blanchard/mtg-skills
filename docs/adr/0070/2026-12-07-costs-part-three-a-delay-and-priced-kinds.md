@@ -10,8 +10,11 @@ a card of a kind from hand or graveyard, an X, taps of other permanents, energy 
 make) keeps its one use at full value; USES L30 and L60 stay. Proofs with the proof kit
 (`~/mtg/tuner-work/cause-graph/impact/kit/`), outputs in `~/mtg/tuner-work/cause-graph/impact/costs-3/`.
 Card texts are the repository's own lookups (`kit/card.sh`, `costs-3/texts-*.txt`); rules are
-`rules-lookup` on the 2026-06-19 rules file (`costs-3/rules.txt`). "Main" is 9681795b
-(`kit/baselines/adf2be71…`); every number is Commander's unless a board is named.
+`rules-lookup` on the 2026-06-19 rules file (`costs-3/rules.txt`). The slice was rebased onto main
+12e6b0d5 (baseline `kit/baselines/03478ecc…`) after its first build; the items' sections below
+describe that first build, proved before the rebase against main 9681795b (`adf2be71…`), and "Fix
+round 1" says which proofs are of which commits. Every number is Commander's unless a board is
+named.
 
 ### The rulings (quoted from the rulings digest, `drafts/rulings-digest.md`)
 
@@ -76,8 +79,9 @@ caps the uses by what the refill pays for while the card is out. No number is ty
 is the board's.
 
 **Held, keeping main's one use** (listed in `classify-main.txt`): a producer that is an activated
-ability (45 abilities), an Equipment's carried trigger (Umezawa's Jitte, G51/G73), a trigger on an
-event the board does not rate (a death, damage, a draw, evolve, life gained; "Whenever you attack",
+ability (45 abilities), a trigger on an event the board does not rate (a death; damage, among
+it Umezawa's Jitte's "Whenever equipped creature deals combat damage", to anything, which has no
+combat rate, `_refill_event` reading none; a draw, evolve, life gained; "Whenever you attack",
 a player's attack: Long-Range Sensor, fixed in a follow-up commit), a step of every player's turn
 (Koma, Cosmos Serpent), a producer under a condition (Runaway Steam-Kin's "fewer than three",
 Bottomless Vault's "if this land is tapped") or of an amount it does not fix (Ramos, Dragon
@@ -165,7 +169,7 @@ from the third, while out) = 0.2186 (0.208; the worth of a use changes with the 
 up: Servant of the Conduit, two uses a copy × 0.9189 (copies cast by the share of games reaching
 their turn) = 1.8378 mana (1.838). Heroes for Hire (0.396 → 0.522) and Kykar on Commander (0.883 →
 1.486) move by their own use rate, which stays under what their supply pays for (Heroes 2.50 uses,
-Kykar 2.25): their up value is that rate's reading, not the supply's.
+Kykar 2.03 at its mana value 4, {1}{U}{R}{W}; first written 2.25, at 3): their up value is that rate's reading, not the supply's.
 
 **Row crossings** (every one out; none in): Thorn Thallid ("Remove three spore counters (...) 1
 damage to any target"), Synth Eradicator ("Pay {E}{E}{E}: 3 damage to any target") and Serum-Core
@@ -286,8 +290,8 @@ needs on one side only; need pages (Historic Brawl board): 185 in order, 189 in 
 one side only". CI's checks (`costs-3/ci-afa35341.txt`) and the standing checks
 (`costs-3/standing-checks-afa35341.txt`: a/b PASS 40, c PASS) pass on afa35341.
 
-The tables are unchanged: DRAW 17 rows (fifteen blocked), MANA 8 (seven blocked), DEATH 19
-(sixteen blocked), USES 2 (one blocked).
+The tables are unchanged (after the rebase onto 12e6b0d5): DRAW 18 rows (sixteen blocked), MANA
+8 (seven blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked).
 
 ### Left, and the questions handed back
 
@@ -295,6 +299,106 @@ The tables are unchanged: DRAW 17 rows (fifteen blocked), MANA 8 (seven blocked)
   ends its card reads its one use, as a cost that sacrifices the card does on main, not the
   count-once ceiling's smaller value. Whether the ceiling reaches such a use is the backlog's open
   (f2) (ii); the build reads G81's "goes off once" as the one use.
-- Exert halves a tap ability's rate (G74's reading of the attack); a share p of its turns used
-  would give p / (1 + p) by the skipped untap alone: the backlog (f4) (v).
+- Exert as an activation cost reads p / (1 + p) since fix round 1 (G88); the exert ATTACK
+  reading still halves (`EXERT_EVERY`): the backlog (f4) (v), to be measured.
+- Energy is held (G90): energy counters are the player's, fed by every energy card of the deck;
+  the measurement stage's list gains the deck's energy, read per deck.
+- The token count (`bodies`) reads no cost, so no refill: Thallid ("Remove three spore counters:
+  Create a 1/1 green Saproling") reads 1.014 tokens on Commander where the refill would give 0.436,
+  Zektar Shrine Expedition 0.877 against 0.251 (the review's figures): tuner-read when built.
+- A start supply's uses are counted on the turn they are paid, not the turns they can be spent:
+  as first built, Servant of the Conduit's two energy read 1.838 mana against 1.305 timed (the
+  review's); moot for energy since G90, it stands for a card's own tokens and counters as it
+  does for the counters a card enters with (`impact.counter_bound`).
 - The rest of what is held is the backlog's (f4).
+
+### Fix round 1 (after the independent review, `drafts/review-costs-3.md`, and the scoring run N134)
+
+The coordinator rebased the slice onto main 12e6b0d5; the first build's commits are 3f510020 (item
+1), 84cc9550 (item 2), fc9f386e (the "whenever you attack" fix), 30c65cc0 (item 3), 60b5fc04 (the
+simplify pass) and 5585e514 (its docs). The sections above describe that first build: their
+proofs were made before the rebase, against main 9681795b (baseline `adf2be71…`): `i1-94534710`,
+`i2a-fc029be3`, `i3-6bfabfef`, `final-afa35341`; the coordinator's dump of the rebased head
+(`review-costs-3/5585e514/`) gives the same 33 movers and the same cells, against main 12e6b0d5's
+baseline `kit/baselines/03478ecc…`. The round's proofs, each against the commit before it:
+`f1-82b079f5` (against 5585e514), `f2-7f85b37e`, `f3-7755c4f1`, `f0-715f8000`, and the full dump
+`final-f20baae6` (against main's baseline). Four rulings settle what the first build left open
+(the rulings digest, quoted in a line each):
+
+- G87: "An activation cost that returns the card itself to its owner's hand reads one use, as a
+  sacrifice of the card itself does." (Ovinomancer 0.526 to 0.573 stands.)
+- G88 (revised): "Exert as an activation cost is a skipped untap: the ability cannot be used on
+  its controller's turn after a use. (...) With p the plain tap ability's use rate a turn, the
+  exerted one reads p over (1 + p)".
+- G89: "The self-supplied delay applies only where the cost names the kind of token the card
+  itself makes, not a card type."
+- G90: "Energy is not a supply a card has to itself: an energy cost keeps one use at full value,
+  as G85 keeps every shared supply." Energy counters are the player's, one pool every energy card
+  of the deck feeds; the scoring run N134 read the two energy precons as short of removal on the
+  first build's delayed energy cards.
+
+**Item 0 (G90; commit 715f8000, made after items 1 to 3 since the round's order came later; the
+branch is not rebased again).** `deaths.own_refill` reads a card's own counters and own tokens
+only; every energy cost keeps its count-once word. Eleven cards go back, each equal to main's
+baseline in every cell (`f0-verdict.txt`, `table-f0.md`): Aethersquall Ancient (theirs 0.742 → 3.580
+on Commander), Synth Eradicator (0.220 → 0.711), Dynavolt Tower, Roil Cartographer (cards 0.007 →
+1.623), Servant of the Conduit (mana 1.838 → 0.713), Shielded Aether Thief, Aethergeode Miner,
+Aether Theorist, Tempest Harvester, Unstable Amulet, Aethertide Whale. Aethertorch Renegade's hold
+is now energy's. Back in the removal rows: Aethersquall Ancient (limited), Synth Eradicator
+(limited, Commander; it was never out of Brawl's after item 1).
+
+**Item 1 (commit 82b079f5): the refill reads haste and blocks.** `impact.refill_paid` read the
+card's own combat only from the turn after it arrives; it now reads the arrival turn as a link of
+that combat does, through the shared `impact.sick_wait` over `deaths.summoning_sick` of the
+producing trigger (`supplies.Refill.sick`): in full where it does not wait (haste, CR 702.10b; a
+block alone, CR 302.6), at its block's share where a block sets it off too, none for an attack
+alone. Its one mover was an energy card (Synth Eradicator 0.138 → 0.220, `f1-verdict.txt`), which
+item 0 then put back at main's; no counter or token card of today's bulk moves (Savvy Hunter,
+Spincrusher, Kellogg: equal in every cell), and the reading is proved by its machinery test.
+
+**Item 2 (commits 7f85b37e and f20baae6): exert is a skipped untap (G88).** `impact.skipped_untap`
+reads an exerting tap ability's rate p a turn as p / (1 + p) (`use_turns`, each turn's rate; the
+exert attack reading keeps its halving, `EXERT_EVERY`). Hand (`costs-3/hand3.py`, each turn's use
+rate from the board's table, the worth of one repeating use taken flat from the first build):
+
+| card | limited | Brawl | Commander | rows |
+|---|---|---|---|---|
+| Angel of Condemnation | 0.126 → 0.200 (hand 0.2005) | 0.179 → 0.275 (0.2753) | 0.246 → 0.377 (0.3769) | back in limited's; in Brawl's throughout; out of Commander's (main 0.492) |
+| Fervent Paincaster | 0.089 → 0.138 (0.1372) | 0.121 → 0.187 (0.1869) | 0.193 → 0.298 (0.2976) | back in Brawl's; out of limited's (main 0.178); never in Commander's |
+
+The first commit multiplied the use rate by a boast's attack factor before the turn's weight,
+which moved six other cards in their last bits (Ancient Hellkite, Hagi Mob, Forgestoker Dragon,
+Broadside Bombardiers, Tuskeri Firewalker, Usher of the Fallen); f20baae6 keeps main's product
+order, and they are equal to main again.
+
+**Item 3 (commit 7755c4f1): a kind of token, not a card type (G89).** A sacrifice is refilled only
+where every arm of its filter names a subtype. Sai, Master Thopterist goes back to main's (cards
+0.056 → 0.668 on Commander); eight more lose a refill that moved no number (Breya's Apprentice,
+Breya, Etherium Shaper, Junkyard Genius, L'Rell, Fierce Visionary, Pia and Kiran Nalaar, Prosperity
+Tycoon, Skullport Merchant, Stone-Giant of High Pass).
+
+**Item 4 (commit 8ae6daa6): an Equipment's carried combat makes no refill.** `_refill_event` reads
+only the card's own combat; a carried one (the creature's combat only while attached, G51, G73) is
+held. No card of today's bulk has the shape; a machinery test on Sword of Fire and Ice.
+
+**What remains of item 1's delay** (counters and tokens): fifteen movers, Brigone, Soldier of
+Meletis; Drowner of Hope; Hearthcage Giant; Heroes for Hire; Ior Ruin Expedition; Khalni Heart
+Expedition; Knight-Captain of Eos; Kykar, Wind's Fury; Oyaminartok, Polar Werebear; Savvy Hunter;
+Serum Sovereign; Serum-Core Chimera; Soul Stair Expedition; Thalia's Geistcaller; Thorn Thallid,
+each as in item 1's table. Row crossings left from item 1: Thorn Thallid and Serum-Core Chimera,
+out of the removal rows of all three boards.
+
+**The proof on the last code commit (f20baae6)**: `final-f20baae6/`, the full kit dump, verdict
+`final2-verdict.txt` against main 12e6b0d5's baseline. Over the slice, 21 cards move (8 up, 12 down,
+Kykar both; `final2-movers.txt`): item 1's fifteen counter and token cards, item 2's five
+(Ovinomancer, Angel of Condemnation, Fervent Paincaster, Chthonian Nightmare, Recurring
+Nightmare), item 3's Cadaverous Bloom. Removal rows: Commander loses Thorn Thallid, Serum-Core
+Chimera and Angel of Condemnation; limited Thorn Thallid, Serum-Core Chimera and Fervent
+Paincaster; Brawl Thorn Thallid and Serum-Core Chimera; none joins, no wipe row moves. Lanes: one
+card (Ovinomancer). Need pages: 311 Commander and 185 Historic Brawl pages change in order, none in
+its top 10 or top 25 (`final2-topn-*.txt`). Table scan clean, 47 rows. The kit's line: "VERDICT:
+TUNER-READ VALUES MOVED (scoring run needed): removal_row on 4 cards; theirs on 5 cards; yours on
+12 cards; lanes on 1 cards; need pages (Commander board): 311 in order, 316 in values, 0 needs on
+one side only; need pages (Historic Brawl board): 185 in order, 189 in values, 0 needs on one side
+only". CI's checks (`ci-f20baae6.txt`) and the standing checks (`standing-checks-f20baae6.txt`:
+a/b PASS 40, c PASS) pass on f20baae6.
