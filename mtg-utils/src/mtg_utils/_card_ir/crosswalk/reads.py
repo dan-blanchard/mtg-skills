@@ -4087,7 +4087,12 @@ def flip_outcomes_missing(root: object, flip: object) -> tuple[str, ...]:
     )
     typed = _typed_flip_outcomes(flip)
     missing = typed - entered
-    if len(typed) < len(FLIP_OUTCOME_FIELDS) and _parked_otherwise_after(root, flip):
+    parked = _parked_otherwise_after(root, flip)
+    if (
+        len(typed) < len(FLIP_OUTCOME_FIELDS)
+        and parked is not None
+        and parked_flip_otherwise(root, parked) is not flip
+    ):
         missing |= set(FLIP_OUTCOME_FIELDS) - typed
     return tuple(field for field in FLIP_OUTCOME_FIELDS if field in missing)
 
@@ -4102,18 +4107,49 @@ def _typed_flip_outcomes(flip: object) -> set[str]:
     }
 
 
-def _parked_otherwise_after(root: object, node: object) -> bool:
-    """Whether the chain of instructions after ``node`` (its wrapper's
-    ``sub_ability`` and theirs) holds a clause phase parked as "Otherwise"
-    (:data:`PARKED_OTHERWISE`)."""
+def _parked_otherwise_after(root: object, node: object) -> object | None:
+    """The first clause phase parked as "Otherwise" (:data:`PARKED_OTHERWISE`)
+    on the chain of instructions after ``node`` (its wrapper's
+    ``sub_ability`` and theirs), else ``None``."""
     sub = getattr(_find_owner_wrapper(root, node), "sub_ability", None)
     for _ in range(40):
         if not isinstance(sub, TypedMirrorNode):
-            return False
+            return None
         if is_parked_otherwise(sub):
-            return True
+            return sub
         sub = getattr(sub, "sub_ability", None)
-    return False
+    return None
+
+
+def parked_flip_otherwise(root: object, parked: object) -> object | None:
+    """The coin flip a parked "Otherwise" (``parked``) is the other outcome
+    of: the "if" sentence before it (:func:`_sentence_before`) holds a coin
+    flip phase types one outcome for ("Flip a coin. If you win the flip,
+    exile the chosen creature. Otherwise, this Equipment deals 1 damage to
+    it." — Plasma Caster: a flip with a ``win_effect`` alone, the damage a
+    plain next step), so the sentence after it is the flip's untyped outcome
+    (:func:`exclusive_arms`; CR 705.1); ``None`` otherwise."""
+    for wrapper in reversed(_sentence_before(root, parked) or []):
+        effect = getattr(wrapper, "effect", None)
+        if is_flip_coin(effect) and len(_typed_flip_outcomes(effect)) == 1:
+            return effect
+    return None
+
+
+def parked_arm(arm: object) -> bool:
+    """Whether an exclusive outcome a walk carries was entered through a
+    parked "Otherwise" (:func:`is_parked_otherwise`): an "otherwise" whose
+    group is the parked clause, or a coin flip's outcome phase types no
+    instruction for (:func:`parked_flip_otherwise`). Such an arm ends at the
+    next new sentence (:func:`open_arms`), and the recovery stage's "a
+    condition" mark on its instructions is the "if" it is the rest of."""
+    group = getattr(arm, "group", None)
+    kind = getattr(arm, "kind", None)
+    if kind == "otherwise":
+        return is_parked_otherwise(group)
+    return kind == "flip" and getattr(arm, "arm", None) in set(
+        FLIP_OUTCOME_FIELDS
+    ) - _typed_flip_outcomes(group)
 
 
 def is_parked_otherwise(wrapper: object) -> bool:
@@ -4336,11 +4372,26 @@ def exclusive_arms(
         field == "sub_ability"
         and is_parked_otherwise(node)
         and not starts_sentence(getattr(node, "sub_ability", None))
-        and parked_otherwise_weighed(root, node)
     ):
-        # the "otherwise" sentence after it, to the next new sentence
-        # (:func:`open_arms`): the rest
-        out.append(ExclusiveArm(node, "otherwise", "rest", 2, None))
+        if parked_otherwise_weighed(root, node):
+            # the "otherwise" sentence after it, to the next new sentence
+            # (:func:`open_arms`): the rest
+            out.append(ExclusiveArm(node, "otherwise", "rest", 2, None))
+        elif (flip := parked_flip_otherwise(root, node)) is not None:
+            # the coin flip's outcome phase types nothing for (CR 705.1:
+            # "equal likelihood that either side lands face up")
+            flips = flip_count(root, flip)
+            (other,) = set(FLIP_OUTCOME_FIELDS) - _typed_flip_outcomes(flip)
+            out.append(
+                ExclusiveArm(
+                    flip,
+                    "flip",
+                    other,
+                    len(FLIP_OUTCOME_FIELDS),
+                    1 / len(FLIP_OUTCOME_FIELDS) if flips else None,
+                    times=flips or 1,
+                )
+            )
 
     def arm(wrapper: object, kind: str, which: str) -> ExclusiveArm:
         cond = getattr(wrapper, "condition", None)
@@ -4446,11 +4497,7 @@ def open_arms[A: _Arm](path: tuple[A, ...], field: str, child: object) -> tuple[
             a
             for a in path
             if not (a.kind in ("instead", "if_not") and a.arm == "taken")
-            and not (
-                a.kind == "otherwise"
-                and a.arm == "rest"
-                and is_parked_otherwise(getattr(a, "group", None))
-            )
+            and not (a.arm != "taken" and parked_arm(a))
         )
     return path
 

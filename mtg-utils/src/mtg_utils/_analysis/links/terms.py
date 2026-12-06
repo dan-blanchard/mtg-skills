@@ -3254,11 +3254,11 @@ class _Builder:
         ):
             gives_up.extend(self.optional_cast)
         parked = {
-            a.arm
+            (a.kind, a.arm)
             for a in r.effect_arms(root).get(id(node), ())
-            if a.kind == "otherwise" and r.is_parked_otherwise(a.group)
+            if r.parked_arm(a)
         }
-        if "taken" in parked:
+        if ("otherwise", "taken") in parked:
             # the "if" phase drops before a parked "Otherwise"
             # (``reads.parked_otherwise_weighed``): a condition the record
             # cannot place, on the arm it gives
@@ -3266,12 +3266,17 @@ class _Builder:
                 Condition("unread", UNREAD_CONDITION, "game", "clause", "open")
             )
         for mark in self.unread.get(id(node), ()):
+            if mark == UNREAD_CONDITION and any(kind == "flip" for kind, _ in parked):
+                # after a parked "Otherwise" that is a coin flip's other
+                # outcome (``reads.parked_flip_otherwise``) the mark is the
+                # lost flip, weighed at its half: no condition
+                continue
             # the recovery stage's "a condition" after a parked "Otherwise" is
             # that "if" turned over: the arm's own flipped condition, which
             # the outcome weighs (:func:`weighed_otherwise`)
             placed: Placed = (
                 "otherwise_of"
-                if "rest" in parked and mark == UNREAD_CONDITION
+                if ("otherwise", "rest") in parked and mark == UNREAD_CONDITION
                 else "unread"
             )
             conditions.append(Condition("unread", mark, "game", placed, "open"))

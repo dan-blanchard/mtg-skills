@@ -669,11 +669,12 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         ("Crooked Scales", "theirs", 0.524, 0.005),
         # "Flip a coin. If you win the flip, exile the chosen creature.
         # Otherwise, this Equipment deals 1 damage to it": the loss parked
-        # after the flip, the record holding no outcome for it: held (row
-        # DEATH L5b), the better link of the ability at the condition value,
-        # the exile's 0.70 x 0.803 = 0.562 (weighed it read the exile's half,
-        # 0.401, beside the 1 damage outside the flip at its condition, 0.356).
-        ("Plasma Caster", "theirs", 0.562, 0.005),
+        # after the flip is the flip's other outcome since record fixes, part
+        # four, fix 4 (``reads.parked_flip_otherwise``; row DEATH L5b held it
+        # before, the exile's 0.70 x 0.803 = 0.562): each side a half, added,
+        # the exile's 0.5 x 0.803 = 0.401 and the 1 damage's 0.5 x 0.508 =
+        # 0.254 (its reading the number's own), 0.656.
+        ("Plasma Caster", "theirs", 0.656, 0.005),
         # "Flip a coin. If you win the flip, Winter Sky deals 1 damage to each
         # creature and each player": 1.378 a half, 0.689.
         ("Winter Sky", "theirs", 0.689, 0.005),
@@ -721,9 +722,10 @@ def test_a_clash_and_a_parked_flip_in_the_removal_number(name, want):
 
 def test_coin_flips_cross_the_rows():
     """Creepy Doll leaves limited's removal row; Mogg Assassin, held, stays
-    out of Commander's; Crooked Scales and Plasma Caster, held by row DEATH
-    L5b, stay in every removal row, as before S7 (weighed, Crooked Scales
-    left limited's and Commander's, Plasma Caster Commander's). Boompile
+    out of Commander's; Crooked Scales, held by row DEATH L5b, stays in every
+    removal row, as before S7 (weighed, it left limited's and Commander's),
+    and Plasma Caster, its lost flip held as an outcome since record fixes,
+    part four, fix 4, stays in every one. Boompile
     leaves Brawl's wipe row (0.68 a use at its half, under 0.75), Volatile
     Rig Brawl's and Commander's (0.578, 1.968). Puppet's Verdict stays in
     Brawl's: one use is both sweeps, 0.656 + 0.329 = 0.985 (each alone under

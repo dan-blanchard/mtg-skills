@@ -25,6 +25,11 @@ Fix 3: a static's "instead" (two statics on the same creatures, the one under a
 condition taking more toughness than the plain one beside it) is the two arms of one
 outcome (``reads.static_arms``), and the removal number weighs it by the owner's ruling
 G57: "the plain part in full, the ceiling on what the upgrade adds". DEATH L32d went.
+
+Fix 4: a parked "Otherwise" after a coin flip phase types one outcome for is the flip's
+other outcome (``reads.parked_flip_otherwise``), each side a half (CR 705.1; the owner's
+ruling G56). DEATH L5b narrowed to Crooked Scales, whose lost flip phase types and the
+walk skips as the card's own drawback ("unless you pay {3} and repeat this process").
 """
 
 from __future__ import annotations
@@ -221,3 +226,38 @@ def test_fix_3_a_statics_instead_is_one_outcome():
 def test_fix_3_the_upgrade_reads_the_plain_part_and_its_add(board, side, hand):
     got = impact(test_card("Precipitous Drop"), BOARDS[board], side)[0]
     assert hand * 0.998 < got < hand * 1.002
+
+
+# ── fix 4: a coin flip's parked other outcome ──────────────────────────────────
+
+
+def test_fix_4_a_parked_otherwise_after_a_flip_is_its_other_side():
+    """ "Pay {E}{E}: Choose target creature that's blocking equipped creature. Flip a
+    coin. If you win the flip, exile the chosen creature. Otherwise, this Equipment
+    deals 1 damage to it." (Plasma Caster): the exile the won flip, the damage the lost
+    one, neither under a condition; the record misses no outcome."""
+    (dep,) = [d for d in legacy.DEATH if d.flag == "L5b"]
+    assert dep.cards == 1
+    links = card_leave_links(test_card("Plasma Caster"))
+    assert sorted((k.route, k.conditional, *_arms([k])) for k in links) == [
+        ("damage", False, ("flip", "lose_effect")),
+        ("move", False, ("flip", "win_effect")),
+    ]
+    (tree,) = trees_for(test_card("Plasma Caster"))
+    assert not any(o.missing for rec in tm.terms(tree).values() for o in rec.outcome)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    # each side a half, added: the exile (main's 0.5316 / 0.5064 / 0.5619 was
+    # it at 0.70, so 0.7594 / 0.7234 / 0.8027 whole) and the 1 damage (the
+    # number's own reading of one use, 0.2833 / 0.3028 / 0.5084)
+    [
+        ("limited", 0.5 * 0.5316 / 0.70 + 0.5 * 0.2833),
+        ("brawl", 0.5 * 0.5064 / 0.70 + 0.5 * 0.3028),
+        ("commander", 0.5 * 0.5619 / 0.70 + 0.5 * 0.5084),
+    ],
+)
+def test_fix_4_each_side_of_the_flip_reads_a_half(board, hand):
+    got = impact(test_card("Plasma Caster"), BOARDS[board], "theirs")[0]
+    assert hand * 0.995 < got < hand * 1.005

@@ -765,12 +765,12 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # you win, this creature deals 4 damage to each creature blocking
         # it.": the clash's "if you win" read as a condition
         ("L5", "Fire Juggler", "DamageAll", "conditional", True, False),
-        # "Pay {E}{E}: Choose target creature that's blocking equipped
-        # creature. Flip a coin. If you win the flip, exile the chosen
-        # creature. Otherwise, this Equipment deals 1 damage to it.": a flip
-        # whose loss the record holds no outcome for (parked "Otherwise"), read
-        # as a condition (blocked: the record lacks the loss's outcome)
-        ("L5b", "Plasma Caster", "ChangeZone", "conditional", True, False),
+        # "{4}, {T}: Flip a coin. If you win the flip, destroy target creature
+        # an opponent controls. If you lose the flip, destroy target creature
+        # you control unless you pay {3} and repeat this process.": a flip
+        # whose loss the record holds no instruction for (the walk skips it as
+        # the card's own drawback), read as a condition (blocked)
+        ("L5b", "Crooked Scales", "Destroy", "conditional", True, False),
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),

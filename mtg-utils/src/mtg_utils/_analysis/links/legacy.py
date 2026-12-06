@@ -2386,8 +2386,9 @@ def _flip_held_in_part(d: DeathRead) -> bool:
     """L5b: the instruction sits in a coin flip the record holds in part, an
     outcome the text gives holding no instruction
     (:attr:`terms.Outcome.missing`, ``reads.flip_outcomes_missing``: the
-    loss phase types and the walk skips as the card's own drawback, or the
-    loss a clause parked as "Otherwise" gives)."""
+    loss phase types and the walk skips as the card's own drawback; the loss
+    a clause parked as "Otherwise" gives is the flip's other outcome since
+    record fixes, part four, fix 4, ``reads.parked_flip_otherwise``)."""
     return any(o.missing for o in d.site.record.outcome)
 
 
@@ -2434,14 +2435,24 @@ DEATH: tuple[Departure, ...] = (
         " number weighs it: weighed, its typed outcome alone would read at its"
         " half beside the outcome it lacks (the slices' rule: a card the fact"
         " does not cover keeps today's reading)",
-        2,
+        # 2 before record fixes, part four, fix 4: Plasma Caster's "Otherwise,
+        # this Equipment deals 1 damage to it", a parked "Otherwise" after a
+        # flip typed with one outcome, is the flip's other outcome now
+        # (reads.parked_flip_otherwise), weighed at its half
+        1,
         _flip_held_in_part,
         reads=_flip_as_before,
-        blocked_by="the record holds no outcome for the flip's other outcome:"
-        " with L5b deleted, Plasma Caster's 'Flip a coin. If you win the flip,"
-        " exile the chosen creature. Otherwise, this Equipment deals 1 damage"
-        " to it.' would read its exile at a half, its 1 damage outside the"
-        " flip at the condition value",
+        blocked_by="the record holds no instruction for Crooked Scales's lost"
+        " flip, which phase types and the walk skips as the card's own drawback"
+        " (reads.is_own_drawback): 'If you lose the flip, destroy target"
+        " creature you control unless you pay {3} and repeat this process.'"
+        " (its ruling: 'If you lose again, you get the same choice, and so on."
+        " You can keep trying to destroy your opponent's creature as long as you"
+        " have mana to pay'): with L5b deleted its win arm would read at a half"
+        " alone (theirs 0.524 to 0.374 on Commander), where each {3} paid flips"
+        " again (one more flip: 0.75 a win, 0.562), and your own creature lost"
+        " is read nowhere: a question for the coordinator (how many repeats the"
+        " mana a turn buys), the Outcome.missing hold kept",
     ),
     Departure(
         "L64",
