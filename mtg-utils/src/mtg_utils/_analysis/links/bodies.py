@@ -123,15 +123,17 @@ class BodyLink:
     opponent_decides: bool = False
     sacrifices: int = 0
     branch: tuple[Branch, ...] = ()
-    #: The conservative rule's words that hold a repeating use to once, its
-    #: repeating reading the ceiling (the owner's ruling G55, "the count-once
-    #: ceiling is one rule in the four numbers"): only "a condition", where a
+    #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
-    #: (:func:`_count_once_words`). The other
-    #: numbers' words beyond a condition (an event the board has no rate for,
-    #: the card's own limits, a delivery with no rate) are not read: the
-    #: owner's ruling of 2026-12-08, "measure tokens first, then decide".
+    #: (:func:`_count_once_words`): the link reads the condition value, and a
+    #: repeating one the value times its repeating reading at the stated rate
+    #: (``impact.body_worth``). For the token count it holds no use to once:
+    #: the owner's ruling of 2026-12-09, "Condition value, no one-use cap",
+    #: departs for tokens from the count-once ceiling the other numbers keep
+    #: on the same word. Their words beyond a condition (an event the board
+    #: has no rate for, the card's own limits, a delivery with no rate) are
+    #: not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
 
 
@@ -173,8 +175,9 @@ def _record_facts(
 def _count_once_words(
     facts: Mapping[str, Any], *, carried: bool = False
 ) -> tuple[str, ...]:
-    """The count-once words of a body link with these record facts
-    (:attr:`BodyLink.unpriced`): "a condition" (``legacy.A_CONDITION``, the
+    """The word that marks a body link with these record facts as read at
+    the condition value (:attr:`BodyLink.unpriced`), named as the other
+    numbers' count-once word is: "a condition" (``legacy.A_CONDITION``, the
     word the removal, mana and card-draw links carry for one) where a
     condition or another player's decision gates it (the owner's ruling "one
     value for every condition": "another player's choice" is one), or where
@@ -182,9 +185,10 @@ def _count_once_words(
     ``deaths.waits_for_its_carrier``: the owner's G73, reaching G51, "the one
     condition value under the count-once ceiling", the word the shared
     whitelist ``deaths.ability_blockers`` gives the other numbers), and no
-    other. The word alone holds the link to the smaller of once and its
-    repeating reading at the value (``impact._held_at_its_rate``); a link a
-    condition also gates reads the value once, the word adding none."""
+    other. The word alone gives the link the value (``impact._held_at_its_rate``
+    in its repeating reading); a link a condition also gates reads the value
+    once, the word adding none. In the token count it caps no use (the
+    owner's ruling of 2026-12-09)."""
     gated = facts["conditional"] or facts["opponent_decides"]
     return (legacy.A_CONDITION,) if gated or carried else ()
 
