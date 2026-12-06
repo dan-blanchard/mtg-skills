@@ -801,7 +801,9 @@ phase-rs issue.
   alone, so the scan read what was stored. On your share these read `own_condition` True,
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
-  creatures) each is to be priced by its supply.
+  creatures) each is to be priced by its supply. Since G62's slice (item 1) the record says
+  their option gives something up (`waits_on` `payment` / `action`, still no payment written),
+  so G62's view does not read them as free options; the pricing is still to do.
   (e7) LEFT BY THE REVIEW OF EITHER/OR OUTCOMES S0 AND S1 (`drafts/review-b9-s0-s1.md`), FOR THE
   SLICES THAT WEIGH BY `branch`: the fact covers only the outcomes the record types. No
   outcome in the record, so no branch on the link: Six-Sided Die (its die rows typed as
@@ -1238,6 +1240,25 @@ phase-rs issue.
   on Commander (0.593 = 0.6240 uses x 0.95 x 1), where three opponents give three: the
   per-opponent gap the mana number has (above, "What the review of the mana links' read of who
   receives left", (a), where the card is added), in the card-draw number.
+- **What G62's slice left** (2026-12-06, ADR-0070's amendment "a free "you may" and what
+  waits on it"; proofs `~/mtg/tuner-work/cause-graph/impact/g62-free-choice/`). (a) The card
+  itself exiled from a graveyard ("When this creature dies, you may exile it. If you do",
+  20 cards) is held as a give-up no input measures, by the slice's sort, while the same exile
+  in an activation cost is priced (the card's own exile, once): to be ruled; with it priced,
+  The Balrog of Moria 1.454 to 2.077 theirs on Commander, Sinister Concierge 0.612 to 0.874,
+  Doombot Harbinger 0.404 to 0.577 cards. (b) A blink of the card itself by the same ability
+  (Obzedat, Teysa, Hikari, Cosima, Estrid's Invocation, Sentinel of the Pearl Trident) is held
+  as the card itself given up (`the_card`, priced): no number moves, but it is no give-up for
+  good. (c) Phase types "exile two / five / eight cards from your graveyard" as one card
+  (Aegis Sculptor, Kroxa and Kunoros, Emeritus of Ideation, Young Necromancer; Winter,
+  Cynical Opportunist's "any number"): read as one, as G63 reads the shape; a
+  `misparsed_shapes` row would carry the count. (d) Facts read wrong, no number: Clash of
+  Elements (the record reads its target's owner's "may" as yours), Priority Boarding (the
+  revealed card's exile read as a permanent's), Arteeoh, Dread Scavenger and Assault Suit
+  (control given away, unread as a give-up). (e) An option phase could not parse (28 cards:
+  Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
+  clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
+  declining was built: no card on the bulk has one (every view mover rose).
 - **What record fixes, part two left** (2026-12-06, ADR-0070's amendment "record fixes, part
   two: eight one-card gaps in the record", with its fix round 1; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-2/` and `record-fixes-2-fix1/`).
@@ -1339,7 +1360,9 @@ phase-rs issue.
   a delayed trigger's body now waits on the creating clause's "if you do" in the record
   (`terms.After.delayed`), but where that wait is on the controller's own free option, a
   mandatory instruction or one the record cannot read, the rows keep the reading before,
-  each to be ruled: an "if you do" after the controller's own free option (a question for
+  each to be ruled: an "if you do" after the controller's own free option (RULED, G62, and
+  BUILT: ADR-0070, "a free "you may" and what waits on it": the record reads it as no
+  condition and DEATH L64 holds only Winter's Chill and Boulder Jockey; before: a question for
   the owner: the record reads the controller's own condition, here and outside a delayed
   body; the glossary's "Free choice" reads declining an option at the outcome best for the
   thing counted: Hazoret's Favor 0.629 to 0.440 and
@@ -1491,7 +1514,8 @@ phase-rs issue.
   the arm after a parked "Otherwise" (Advice from the Fae, Candles of Leng, Gandalf, Westward
   Voyager, Matter Reshaper), until the record carries a parked "Otherwise" as an exclusive
   outcome; DEATH L16e, an "if you do" of the controller's own on a parked clause (Ib
-  Halfheart's mandatory sacrifice, Lurking Spinecrawler's free option, a mana payment), until
+  Halfheart's mandatory sacrifice, Lurking Spinecrawler's free option (left the row with G62's
+  slice), a mana payment), until
   the record prices such a cost by its supply (the rulings on costs and on a mandatory "Do X.
   If you do") and the free option's "if you do" is ruled (costs part one measured it again,
   item 5: still needed, the optional measured costs and a ruling on sacrificing the very

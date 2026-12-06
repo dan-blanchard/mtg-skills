@@ -490,6 +490,11 @@ Small fixes, part one: DRAW L2h went, its word ("a condition", G73) given by
 the shared whitelist to every Equipment's trigger on its equipped creature,
 with a "may" or without, in the three numbers
 (``deaths.waits_for_its_carrier``).
+A free "you may" and what waits on it (ADR-0070's amendment of that name, G62):
+the record holds a give-up of the controller's as a payment
+(``terms._action_what``) and reads a wait on their own free option as no
+condition (``terms.free_choice``); DEATH L64 and L16e lost their free-option
+part (2 and 3 cards, blocked).
 The tables as the code has them now: :data:`DRAW` 17 rows (fifteen
 blocked), :data:`MANA` 8 (seven blocked), :data:`DEATH` 19 (sixteen
 blocked), :data:`USES` 2 (one blocked).
@@ -505,8 +510,8 @@ two: a cost paid as an ability resolves is priced as an activation cost is"
 "record fixes, part one: a delayed trigger's wait, a gift's delivery,
 hideaway's key", "record fixes, part two: eight one-card gaps in the
 record", "five rulings built: escape, the active player's decision, a
-card's own exit, a label's never-outcome, a shuffled card" and "an optional
-trigger is no count-once reason".
+card's own exit, a label's never-outcome, a shuffled card", "an optional
+trigger is no count-once reason" and "a free "you may" and what waits on it".
 """
 
 from __future__ import annotations
