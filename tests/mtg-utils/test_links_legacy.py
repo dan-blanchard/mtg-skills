@@ -628,7 +628,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Seven removal rows cannot be deleted without a wrong answer by the
+    """Eight removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
@@ -639,7 +639,9 @@ def test_the_removal_rows_a_gap_blocks():
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
-    creates it where no ruling or no record read settles that wait). (L27c,
+    creates it where no ruling or no record read settles that wait). L32c
+    waits on a reading (record fixes, part five, fix 1: measured and held, a
+    question for the coordinator). (L27c,
     a granting condition on the target or the event, went with record fixes,
     part four, fix 8: the record settles the controller's own pick and what
     the counted event always is.) (A fact kept
@@ -661,9 +663,12 @@ def test_the_removal_rows_a_gap_blocks():
         "L16e",
         "L17c",
         "L28c",
+        "L32c",
         "L64",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
+    # L32c: "During turns other than yours, creatures you control get -0/-2."
+    assert "Vibrating Sphere" in blocked["L32c"]
     # each names the fact outside the record that reads the same text
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "Whenever this creature becomes blocked, clash with an

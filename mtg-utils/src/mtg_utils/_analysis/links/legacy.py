@@ -1651,14 +1651,18 @@ _GRANTING_CARD_GAP = (
     " a better version 'instead')"
 )
 _GRANTING_TURN_GAP = (
-    "the record holds a static's condition on whose turn it is as a plain"
-    " condition (DEATH L32c's question): with the row deleted, Bello, Bard"
-    " of the Brambles's 'During your turn, each"
+    "a question for the coordinator (record fixes, part five, fix 1, measured"
+    " and held at main's reading): the record holds a static's condition on"
+    " whose turn it is as a plain condition (DEATH L32c's question): with the"
+    " row deleted, Bello, Bard of the Brambles's 'During your turn, each"
     " non-Equipment artifact and non-Aura enchantment you control with mana"
     ' value 4 or greater is a 4/4 Elemental creature (...) and has "Whenever'
     " this creature deals combat damage to a player, draw a card.\"' would read"
-    " the condition value though the trigger can go off only on that turn"
-    " (it is a creature only then, and attacks then)"
+    " the condition value (0.796 / 0.832 / 0.856 cards to 0.557 / 0.583 /"
+    " 0.599 on limited / Brawl / Commander), though the trigger can go off only"
+    " on that turn: it is a creature only then, and only an attacking creature"
+    " deals combat damage to a player (CR 508.1, 510.1b), so the reading 'on"
+    " your own turns only' is the row's, 0.856 on Commander"
 )
 
 #: Every departure of card draw's reading from the record: the rewrites of
@@ -2589,6 +2593,14 @@ DEATH: tuple[Departure, ...] = (
             and not _static_under(d, "target_or_event")
         ),
         sets=_NO_TERMS,
+        blocked_by="a question for the coordinator (record fixes, part five, fix"
+        " 1, measured and held at main's reading): with L32c deleted, Vibrating"
+        " Sphere's 'During turns other than yours, creatures you control get"
+        " -0/-2.' would read the condition value under the count-once ceiling,"
+        " your side 1.507 / 2.113 / 2.205 to 0.547 / 0.684 / 0.654 on limited /"
+        " Brawl / Commander, though the static applies on the opponents' turns of"
+        " every round (CR 611.3a), so the reading 'on the turns it names only' is"
+        " the row's, one application a round",
     ),
     Departure(
         "L16e",
