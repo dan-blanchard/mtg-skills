@@ -496,8 +496,10 @@ the record holds a give-up of the controller's as a payment
 condition (``terms.free_choice``); DEATH L64 and L16e lost their free-option
 part (2 and 3 cards, blocked); the card itself exiled from a graveyard is the
 card given up (G81) and a discard or life of a player who may be the
-controller is priced on their share (G82).
-The tables as the code has them now: :data:`DRAW` 17 rows (fifteen
+controller is priced on their share (G82); DRAW L2j holds, blocked, a free
+option that needs an object of the controller's no input measures (G84:
+Lynde, Cheerful Tormentor, once).
+The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
 blocked), :data:`MANA` 8 (seven blocked), :data:`DEATH` 19 (sixteen
 blocked), :data:`USES` 2 (one blocked).
 

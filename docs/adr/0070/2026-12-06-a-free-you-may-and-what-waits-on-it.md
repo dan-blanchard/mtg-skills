@@ -186,8 +186,8 @@ measurement on the branch (`g81/`, `g82/`), G83 confirming item 1.
   1.096 to 1.229 on Commander, Paramecia Coloniex, Flitting Guerrilla, Cavalier of Thorns
   (each "When this creature dies, you may exile it. If / When you do, return / put target
   card from your graveyard ..."). The other eleven read no number this changes. No row
-  crossing. DRAW L45 recounts 155 (the seven card-draw movers' option is now a cost, no
-  option of `terms.optional`'s, as costs part two's were).
+  crossing. (On the branch before its rebase DRAW L45 recounted 155: the seven card-draw
+  movers' option is now a cost, no option of `terms.optional`'s; main has since deleted L45.)
 - G82: "A discard or life a player who may be the controller gives up is priced on the
   controller's share as their own." `terms._Builder._theirs_paid` writes such an option's
   discard or life as a payment given up as the ability resolves: priced on the controller's
@@ -200,25 +200,50 @@ measurement on the branch (`g81/`, `g82/`), G83 confirming item 1.
 - G83: "A card exiled from the hand as a cost is priced as a discard, by G63's reason": item
   1's reading (The Wrath of Khan 0.532 to 0.760 on Commander, Forsaken City) confirmed.
 
+### Rebased onto main 9681795b, and G84
+
+The slice was rebased onto main 9681795b (conflicts only in `legacy.py`'s docstring and in
+DRAW L45, which main had deleted). Main had gained "an optional trigger is no count-once
+reason": a free "you may" on a rated repeating trigger now repeats (DRAW L2 became the
+structural word rows L2a to L2i on `legacy.tabled_option`). With that and G62's view
+together, Lynde, Cheerful Tormentor ("At the beginning of your upkeep, you may attach a
+Curse attached to you to one of your opponents. If you do, draw two cards.") read every
+upkeep, 2.229 / 3.576 / 3.220 cards (limited / Brawl / Commander), though its option needs
+a Curse attached to you, which no input measures.
+
+- G84 (the coordinator's, under the owner's delegation): "An optional repeating trigger
+  whose option needs an object of the controller's that no input measures counts once, by
+  G72's reason, even where the option gives nothing up."
+
+Built as DRAW L2j (blocked: released by a measured input of such objects), a word row beside
+L2a to L2i, its own family W10 (`legacy._needs_an_object_of_yours`): the link waits on the
+controller's own free option (`terms.free_choice`) whose instruction attaches an object of a
+named kind (phase's `Attach` of an `attachment`) or acts on one under the controller's control
+(its target's controller `You`), outside the plain creatures and lands the board measures. A
+row of its own, not an extension of L2a to L2c: theirs hold a return or a search whose supply
+is a card in a zone; this one an object the option itself acts on. It reaches Lynde alone
+(the table scan: 1 card, `g84/measure.txt`): 2.229 / 3.576 / 3.220 to 0.868 / 1.178 / 1.154,
+main's 0.608 / 0.824 / 0.808 over the condition value. None of the optional-trigger slice's
+risers and none of this slice's other movers moves.
+
 ### Proof on the last code commit
 
-The full dump of f16413e8 (G82) against main's baseline (`f16413e8/verdict-vs-main.txt`):
-"VERDICT: TUNER-READ VALUES MOVED (scoring run needed): removal_row on 2 cards; theirs on 12
-cards; yours on 12 cards; need pages (Commander board): 314 in order, 319 in values, 0 needs on
-one side only; need pages (Historic Brawl board): 167 in order, 171 in values, 0 needs on one
-side only". The movers are exactly items 1 and 2's, G81's and G82's (37 cards: card draw 21,
-mana 3, removal theirs 12 and yours 12; the rows: Stet, Draconic Proofreader and Wolf in _____
-Clothing); lanes 0 cards; link facts on 55 cards, none loose; the table scan clean (43 rows,
-every recount equal to its stated count). Each commit's verdict against the one before names
-its own movers alone (`c7de8455/`, `c4070887/`, `09ab69cf/verdict-vs-c4070887.txt`: none,
-`d49d7a56/verdict.txt`: G81's 9, `f16413e8/verdict-vs-d49d7a56.txt`: Curse of Chaos). Need pages
-(`table-b1-3/topn.py`): none of the 505 Commander needs and none of the 344 Historic Brawl needs
-changes in its top 10 or top 25 (at 09ab69cf the three most changed pages first differ at rank
-1015, 1015 and 1045: `09ab69cf/pages-most-changed.txt`). The tables as the code has them: DRAW
-13 rows (seven blocked), MANA 9 (seven blocked), DEATH 19 (sixteen blocked), USES 2 (one
-blocked); no row was deleted, DEATH L64 and L16e narrowed, DRAW L45 recounted (155). CI's checks
-(`ci-f16413e8.txt`: ruff, the format check, ty, every suite under an empty HOME and cache) pass;
-the standing checks pass (`standing-checks-f16413e8.txt`: a/b PASS 40, c PASS).
+The full dump of f13049b9 (G84) against the rebased head 261b24d1
+(`f13049b9/verdict-vs-261b24d1.txt`): "VERDICT: nothing the tuner reads moved (no scoring run
+needed)", Lynde's card draw alone, need pages unchanged. Against main 9681795b's baseline
+(`kit/baselines/adf2be71…`, `f13049b9/verdict-vs-main.txt`): "VERDICT: TUNER-READ VALUES MOVED
+(scoring run needed): removal_row on 2 cards; theirs on 12 cards; yours on 12 cards; need pages
+(Commander board): 314 in order, 319 in values, 0 needs on one side only; need pages (Historic
+Brawl board): 167 in order, 171 in values, 0 needs on one side only". The movers are items 1
+and 2's, G81's and G82's, with Lynde held by G84 (card draw 21, mana 3, removal theirs 12 and
+yours 12; the rows: Stet, Draconic Proofreader and Wolf in _____ Clothing); lanes 0 cards; link
+facts on 54 cards, none loose; the table scan clean (47 rows). Need pages
+(`table-b1-3/topn.py`): none of the 505 Commander needs and none of the 344 Historic Brawl
+needs changes in its top 10 or top 25. Each commit's verdict against the one before names its
+own movers alone (`c7de8455/`, `c4070887/`, `09ab69cf/`, `d49d7a56/`, `f16413e8/`, before the
+rebase). The tables as the code has them: DRAW 18 rows (sixteen blocked), MANA 8 (seven
+blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked). CI's checks (`ci-f13049b9.txt`)
+pass; the standing checks pass (`standing-checks-f13049b9.txt`: a/b PASS 40, c PASS).
 
 ### What it left (the backlog)
 
