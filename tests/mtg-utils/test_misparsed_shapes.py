@@ -2376,6 +2376,45 @@ def test_restated_bite_canary():
 
 
 @pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    "name", ["Korlash, Heir to Blackblade", "Page, Loose Leaf", "Skoa, Embermage"]
+)
+def test_name_split_discard_canary(name):
+    """ "Grandeur — Discard another card named Korlash, Heir to Blackblade:
+    …": phase cuts the name at its comma, a ``Discard`` of "korlash" and an
+    ``Unimplemented`` cost leaf "Heir to Blackblade". The stage writes the name
+    whole and drops the leaf (record fixes, part six, fix 7)."""
+    (rec,) = test_phase_records(name)
+    (cost,) = [
+        body["cost"]
+        for body in rec["abilities"]
+        if (body.get("cost") or {}).get("type") == "Composite"
+        and body["cost"]["costs"][0].get("type") == "Discard"
+    ]
+    rest = cost["costs"][1]
+    assert rest["type"] == "Unimplemented", (
+        f"misparsed_shapes name split: RETIRE-READY — phase keeps {name}'s name "
+        "whole in its grandeur discard. Delete the name-split row and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)
+    (fixed_cost,) = [
+        body["cost"]
+        for body in fixed["abilities"]
+        if (body.get("cost") or {}).get("type") == "Composite"
+        and body["cost"]["costs"][0].get("type") == "Discard"
+    ]
+    assert [leaf["type"] for leaf in fixed_cost["costs"]] == [
+        leaf["type"] for leaf in cost["costs"] if leaf is not rest
+    ]
+    (named,) = [
+        prop["name"]
+        for prop in fixed_cost["costs"][0]["filter"]["properties"]
+        if prop["type"] == "Named"
+    ]
+    assert named == name.lower()
+
+
+@pytest.mark.retirement_canary
 def test_mass_instead_as_one_object_canary():
     """Marsh Casualties: "Creatures target player controls get -1/-1 until end
     of turn. If this spell was kicked, those creatures get -2/-2 until end of

@@ -609,7 +609,7 @@ def test_the_removal_rows_a_gap_blocks():
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
-    assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
+    assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60", "L60b"}
     # L5's gap: "Whenever this creature becomes blocked, clash with an
     # opponent. If you win, this creature deals 4 damage to each creature
     # blocking it." With L5 deleted the damage reads as certain; a typed coin
@@ -831,17 +831,12 @@ def _family_links(name: str, **tables: tuple[legacy.Departure, ...]) -> dict:
             "mana",
             "a sacrifice that names a type or quality",
         ),
-        # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
-        # you control: This enchantment deals 2 damage to any target.": a cost
-        # phase could not parse
-        ("L60", "Ion Storm", "removal", "unimplemented"),
-        # "Grandeur — Discard another card named Page, Loose Leaf: Reveal cards
-        # from the top of your library …"
-        ("L60", "Page, Loose Leaf", "card draw", "unimplemented"),
-        # "Grandeur — Discard another card named Korlash, Heir to Blackblade:
-        # Search your library for up to two Swamp cards, put them onto the
-        # battlefield tapped"
-        ("L60", "Korlash, Heir to Blackblade", "mana", "unimplemented"),
+        # "{T}, Remove a counter from an artifact, creature, land, or
+        # planeswalker you control: Draw a card.": the list phase split at its
+        # commas after the removal (L60's other cards are legal nowhere; Ion
+        # Storm's removal and the grandeur cards' cut names are read since
+        # record fixes, part six, fix 7)
+        ("L60b", "Soul Diviner", "card draw", "unimplemented"),
     ],
 )
 def test_each_use_row_turns_a_real_card_of_its_families(flag, name, family, word):
@@ -852,7 +847,7 @@ def test_each_use_row_turns_a_real_card_of_its_families(flag, name, family, word
     rest = tuple(d for d in legacy.USES if d.flag != flag)
     full = [word in k.unpriced for k in _family_links(name)[family]]
     alone = [word in k.unpriced for k in _family_links(name, USES=rest)[family]]
-    # L30 drops a word the record gives; L60 adds one the record cannot
+    # L30 drops a word the record gives; L60 and L60b add one the record cannot
     adds = flag != "L30"
     assert (True in full) is adds
     assert (True in alone) is not adds
@@ -872,13 +867,17 @@ def _activated(name: str) -> list[tuple[object, object]]:
     "name",
     [
         # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
-        # you control: …": a cost leaf phase could not parse (L60)
+        # you control: …": a cost leaf phase could not parse, read by the
+        # shared clause grammar (record fixes, part six, fix 7)
         "Ion Storm",
         # "Grandeur — Discard another card named Korlash, Heir to Blackblade:
-        # …" (L60)
+        # …" (its cut name written whole, misparsed_shapes)
         "Korlash, Heir to Blackblade",
-        # "Grandeur — Discard another card named Page, Loose Leaf: …" (L60)
+        # "Grandeur — Discard another card named Page, Loose Leaf: …"
         "Page, Loose Leaf",
+        # "{T}, Remove a counter from an artifact, creature, land, or
+        # planeswalker you control: …" (L60b)
+        "Soul Diviner",
         # "{T}, Sacrifice a Forest or Plains: …" (L30, with any_land_type)
         "Knight of the Reliquary",
         # "{1}{R}, Sacrifice a Goblin creature: …": an unmeasured payment

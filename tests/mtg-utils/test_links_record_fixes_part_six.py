@@ -35,6 +35,15 @@ creatures get -2/-2 until end of turn instead." (Marsh Casualties) weighs its ki
 sweep at the one condition value and the plain one at the rest (R13, G57 / S8). DEATH
 L8f went: Golden Demise, its other card, reads the record's condition on its
 one-object arm, no number moving.
+
+Fix 7: of the thirteen cards whose activation cost holds a leaf phase could not parse
+(USES L60), Ion Storm's "Remove a +1/+1 counter or a charge counter from a permanent you
+control" is read by the shared clause grammar as a typed removal's payment, counters of
+another permanent (``supplies.unparsed_cost_read``: one use in full, the owner's G85),
+and the grandeur cards' "Discard another card named Korlash, Heir to Blackblade", whose
+name phase cuts at its comma, have the name written whole (``misparsed_shapes``). Soul
+Diviner's list fragments are L60b's; the rest, legal nowhere, stay L60's. No number
+moves.
 """
 
 from __future__ import annotations
@@ -181,3 +190,33 @@ def test_marsh_casualties_weighs_its_kicked_sweep(board, side, plain, kicked):
 def test_marsh_casualties_enters_limiteds_wipe_row():
     card = test_card("Marsh Casualties")
     assert [sweeps_for_a_row(card, BOARDS[b]) for b in BOARDS] == [True, True, False]
+
+
+# ── fix 7: a cost leaf phase could not parse, read where the grammar can ───────
+
+
+def test_ion_storms_counter_removal_is_a_payment():
+    (tree,) = trees_for(test_card("Ion Storm"))
+    tt = tm.terms(tree)
+    (pay,) = [p for p in tt.payments.values() if p.what != "mana"]
+    assert (pay.what, pay.supply, pay.leaf) == (
+        "other_counters",
+        "unmeasured",
+        "RemoveCounter",
+    )
+    assert not any(rec.unplaced for rec in tt.values())
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # one use in full either way (main's, 'unimplemented' then 'counters
+        # it cannot count'): the number's own
+        ("Ion Storm", "commander", "theirs", 0.6485),
+        ("Ion Storm", "limited", "theirs", 0.5177),
+    ],
+)
+def test_fix_7_numbers(name, board, side, hand):
+    assert impact(test_card(name), BOARDS[board], side)[0] == pytest.approx(
+        hand, abs=0.002
+    )

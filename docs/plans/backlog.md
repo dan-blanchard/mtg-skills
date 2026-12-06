@@ -1992,7 +1992,9 @@ phase-rs issue.
   replacement "while it's equipped", L28b; closed by ADR-0070's amendment "record fixes,
   part two: eight one-card gaps in the record", fix 4, which carries such a condition and
   holds a static reduction under it behind DEATH L28c); no payment for a cost leaf phase could not parse
-  (L60); one condition for every permanent a link names (Mythos of Nethroi, L13; closed by
+  (L60; narrowed by record fixes, part six, fix 7 to seven cards legal nowhere, with Soul
+  Diviner's list fragments split off as L60b, blocked on a grammar read of a list of card
+  types); one condition for every permanent a link names (Mythos of Nethroi, L13; closed by
   record fixes, part three, fix 5: no condition on a link that names a
   creature); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,

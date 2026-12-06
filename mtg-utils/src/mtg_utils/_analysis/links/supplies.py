@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._card_ir.clause_grammar import parse_clause
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     filter_controller,
@@ -26,6 +27,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.recovery import SELF, YOURS, read_clause
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import ConceptTree
@@ -142,6 +144,30 @@ COST_WORDS: dict[str, str] = {
     "Sacrifice": "a sacrifice that names a type or quality",
     "RemoveCounter": "counters it cannot count",
 }
+
+
+def unparsed_cost_read(leaf: object) -> tuple[str, str] | None:
+    """What a cost leaf phase could not parse gives up, where the shared
+    clause grammar reads its clause, as ``(what, tag)``: ``terms.What`` and
+    the tag of the cost leaf phase types for it elsewhere, whose word the
+    count-once whitelist gives it (:data:`COST_WORDS`). A counter removed from
+    a permanent of yours that is not the card itself ("Remove a +1/+1 counter
+    or a charge counter from a permanent you control" — Ion Storm:
+    ``clause_grammar.parse_clause``'s ``remove_counter``,
+    ``recovery.read_clause``'s ``Permanent`` and ``Yours`` marks, no
+    ``Self``) is a typed ``RemoveCounter``'s ``other_counters``, one use in
+    full by the owner's G85 (record fixes, part six, fix 7). ``None`` for any
+    other leaf."""
+    if tag_of(leaf) != "Unimplemented":
+        return None
+    text = getattr(leaf, "description", None)
+    if not isinstance(text, str) or parse_clause(text) != "remove_counter":
+        return None
+    _scope, subject, _zones = read_clause(text)
+    # "Permanent": the clause's type word (``recovery._TYPE_WORDS``)
+    if "Permanent" in subject and YOURS in subject and SELF not in subject:
+        return "other_counters", "RemoveCounter"
+    return None
 
 
 def cost_word(tag: str) -> str:
@@ -575,5 +601,6 @@ def cost_blockers(
 
             if own_refill(tree, leaf) is not None:
                 continue
-        out.append(cost_word(tag))
+        read = unparsed_cost_read(leaf)
+        out.append(cost_word(read[1] if read is not None else tag))
     return tuple(dict.fromkeys(out))

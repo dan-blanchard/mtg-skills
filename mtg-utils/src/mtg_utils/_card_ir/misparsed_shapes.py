@@ -564,6 +564,21 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   and is left alone. ``test_mass_instead_as_one_object_canary`` fails once
   phase types the mass form.
 
+* **A card's own name cut at its comma in a discard cost.** "Grandeur —
+  Discard another card named Korlash, Heir to Blackblade: …" (grandeur is an
+  ability word, CR 207.2c) is parsed as a ``Discard`` whose ``Named`` filter
+  holds the name up to its comma ("korlash") and, as the next cost leaf, an
+  ``Unimplemented`` leaf holding the rest ("Heir to Blackblade"): a cost no
+  read can place beside a discard of a card no other card is named. The
+  leaf is dropped and the name written whole, in phase's spelling (lower
+  case). Gate: the ``Named`` name, a comma, and the next leaf's description
+  are the face's own name. Census at v0.133.0 (every cost of the bulk,
+  ``impact/record-fixes-6/probe/shapecensus.txt``, shape (b)): six cards
+  (Baru, Fist of Krosa; Korlash, Heir to Blackblade; Linessa, Zephyr Mage;
+  Oriss, Samite Guardian; Page, Loose Leaf; Skoa, Embermage), every
+  ``Unimplemented`` leaf after a ``Discard`` naming a card.
+  ``test_name_split_discard_canary`` fails once phase keeps the name whole.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2476,6 +2491,46 @@ def _mass_insteads(rec: dict) -> list[tuple[dict, dict]]:
     return out
 
 
+def _cost_composites(node: object) -> Iterator[dict]:
+    """Every ``Composite`` cost under ``node``."""
+    if isinstance(node, list):
+        for item in node:
+            yield from _cost_composites(item)
+        return
+    if not isinstance(node, dict):
+        return
+    if node.get("type") == "Composite" and isinstance(node.get("costs"), list):
+        yield node
+    for value in node.values():
+        yield from _cost_composites(value)
+
+
+def _name_split_discards(rec: dict) -> list[tuple[dict, int]]:
+    """``(composite, index)`` for each ``Discard`` cost leaf at ``index`` whose
+    ``Named`` name and the next leaf (``Unimplemented``) make the face's own
+    name, cut at its comma: 6 cards at v0.133.0 (the grandeur cards)."""
+    own = str(rec.get("name") or "").lower()
+    out: list[tuple[dict, int]] = []
+    for composite in _cost_composites(rec):
+        leaves = composite["costs"]
+        for i, (leaf, rest) in enumerate(itertools.pairwise(leaves)):
+            if not (
+                isinstance(leaf, dict)
+                and isinstance(rest, dict)
+                and leaf.get("type") == "Discard"
+                and rest.get("type") == "Unimplemented"
+            ):
+                continue
+            named = [
+                prop.get("name")
+                for prop in (leaf.get("filter") or {}).get("properties") or ()
+                if isinstance(prop, dict) and prop.get("type") == "Named"
+            ]
+            if named and f"{named[0]}, {rest.get('description')}".lower() == own:
+                out.append((composite, i))
+    return out
+
+
 def _flips_after_targets(rec: dict) -> Iterator[tuple[dict, int]]:
     """Each ``FlipCoins`` of an ability's chain, with how many ``TargetOnly``
     come before it in that chain."""
@@ -2731,6 +2786,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
     mass_insteads = _mass_insteads(rec)
+    name_splits = _name_split_discards(rec)
     flip_self_damages = _flip_self_damages(rec)
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
@@ -2742,6 +2798,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         flip_self_damages,
         restated_bites,
         mass_insteads,
+        name_splits,
         reissues,
         sacrificed,
         moved_reveals,
@@ -2801,6 +2858,13 @@ def correct_misparsed_shapes(rec: dict) -> dict:
                 "type": "ParentTargetSlot",
                 "index": index,
             }
+    for composite, index in name_splits:
+        target = memo[id(composite)]
+        assert isinstance(target, dict)
+        rest = target["costs"].pop(index + 1)
+        for prop in target["costs"][index]["filter"]["properties"]:
+            if prop.get("type") == "Named":
+                prop["name"] = f"{prop['name']}, {rest['description']}".lower()
     for replaced, instead in mass_insteads:
         target = memo[id(instead)]
         assert isinstance(target, dict)

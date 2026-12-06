@@ -1065,6 +1065,7 @@ UNPLACED_COSTS: Mapping[str, str] = {
     "Unimplemented": "a cost phase could not parse",
 }
 
+
 #: The keywords whose own rule makes a decision or a payment the links read by
 #: the keyword's name (no node carries it), with the terms the defining rule
 #: states: who decides and how, what is given up, when and on what surface
@@ -2439,6 +2440,9 @@ class _Builder:
         if key in self.payments:
             return ""
         tag = tag_of(leaf) or type(leaf).__name__
+        read = None if what else supplies.unparsed_cost_read(leaf)
+        if read is not None:
+            what, tag = cast("What", read[0]), read[1]
         what = what or _what(leaf)
         if what is None:
             return UNPLACED_COSTS.get(tag, f"a cost leaf no table names ({tag})")

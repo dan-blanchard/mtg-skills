@@ -2444,6 +2444,37 @@ def _unparsed_costs(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
     )
 
 
+def _removal_list_fragments(d: DeathRead) -> frozenset[tm.TermsKey]:
+    """The keys of the cost leaves phase could not parse that continue a
+    counter removal's filter, a list phase split at its commas ("Remove a
+    counter from an artifact, creature, land, or planeswalker you control" —
+    Soul Diviner: a ``RemoveCounter`` from an artifact, then ``creature``,
+    ``land``, ``or planeswalker you control``)."""
+    keys: set[tm.TermsKey] = set()
+    continues = False
+    for leaf in iter_cost_leaves(getattr(d.root, "cost", None)):
+        tag = tag_of(leaf)
+        if tag == "Unimplemented" and continues:
+            key = d.site.terms.key_of(leaf)
+            if key is not None:
+                keys.add(key)
+            continue
+        continues = tag == "RemoveCounter"
+    return frozenset(keys)
+
+
+def _unparsed_elsewhere(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
+    """L60's words: :func:`_unparsed_costs` but a removal's list fragment."""
+    cut = _removal_list_fragments(d)
+    return tuple(kw for kw in _unparsed_costs(d) if kw[0] not in cut)
+
+
+def _unparsed_fragments(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
+    """L60b's words: a removal's list fragment (:func:`_removal_list_fragments`)."""
+    cut = _removal_list_fragments(d)
+    return tuple(kw for kw in _unparsed_costs(d) if kw[0] in cut)
+
+
 USES: tuple[Departure, ...] = (
     Departure(
         "L30",
@@ -2459,15 +2490,43 @@ USES: tuple[Departure, ...] = (
     Departure(
         "L60",
         ("cost_words",),
-        "a cost leaf phase could not parse is the count-once word"
-        " 'unimplemented' (supplies.cost_blockers: its tag)",
-        13,
-        lambda d: d.via == VIA_USE and bool(_unparsed_costs(d)),
-        words=_unparsed_costs,
-        blocked_by="the record holds no payment for a cost leaf phase could not"
-        " parse (unplaced: 'a cost phase could not parse'), so with L60 deleted"
-        " the ability would read as priced",
+        "a cost leaf phase could not parse, which the shared clause grammar"
+        " does not read, is the count-once word 'unimplemented'"
+        " (supplies.cost_blockers: its tag)",
+        # 13 before record fixes, part six, fix 7: Ion Storm's counter removal
+        # is read by the grammar (terms.unparsed_cost_read), the grandeur
+        # cards' cut name is written whole (misparsed_shapes), and Soul
+        # Diviner's list fragments are L60b's
+        7,
+        lambda d: d.via == VIA_USE and bool(_unparsed_elsewhere(d)),
+        words=_unparsed_elsewhere,
+        blocked_by="the record holds no payment for these costs, each an act"
+        " outside the game's own actions or a clause phase cut into the cost,"
+        " on cards legal nowhere ('{A}' acorn counters, Acornelia, Fashionable"
+        " Filcher; a throw, Clay Pigeon; a node marked, Gold Mine; a secret"
+        " word, The Secret Lair; Built Bear's '2 points', Loopy Lobster's"
+        " 'Vigilance.' and Mijo, the Bull's 'When ~ enters' read as costs): with"
+        " L60 deleted Built Bear would read 0.919 to 4.151 mana on Commander,"
+        " Loopy Lobster 1.712 to 1.766 cards and The Secret Lair 0.212 to 0.300"
+        " cards, on costs no input measures",
         families=("removal", "card draw", "mana"),
+    ),
+    Departure(
+        "L60b",
+        ("cost_words",),
+        "a cost leaf phase could not parse that continues a counter removal's"
+        " filter, a list phase split at its commas ('Remove a counter from an"
+        " artifact, creature, land, or planeswalker you control' — Soul"
+        " Diviner), is the count-once word 'unimplemented'",
+        1,
+        lambda d: d.via == VIA_USE and bool(_unparsed_fragments(d)),
+        words=_unparsed_fragments,
+        blocked_by="the shared clause grammar reads no list of card types, so"
+        " the removal's filter keeps phase's first type (an artifact) and the"
+        " fragments stay unplaced; no number moves with L60b deleted (the"
+        " removal's own word, 'counters it cannot count', holds the ability to"
+        " one use, the owner's G85: 0.541 cards on Commander)",
+        families=("card draw",),
     ),
 )
 

@@ -3478,8 +3478,9 @@ def test_supplies_spent(name, spent):
         # "{R}, {T}, Exile two cards from your graveyard: …": measured
         ("Grim Lavamancer", 0, ()),
         # "{1}{R}, Remove a +1/+1 counter or a charge counter from a permanent
-        # you control: …": a cost phase could not parse, no payment
-        ("Ion Storm", 0, ()),
+        # you control: …": a cost phase could not parse, read by the shared
+        # clause grammar as a typed removal's (record fixes, part six, fix 7)
+        ("Ion Storm", 0, ("RemoveCounter",)),
     ],
 )
 def test_unmeasured_costs(name, index, leaves):
