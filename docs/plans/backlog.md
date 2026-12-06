@@ -1343,6 +1343,36 @@ phase-rs issue.
   Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
+- **What record fixes, part five left** (2026-12-08, ADR-0070's amendment "record fixes,
+  part five: whose turn, whose gain, and six more one-card gaps"; proofs
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d,
+  measured and held for the coordinator: Vibrating Sphere's "During turns other than yours"
+  (your side 2.205 on Commander, 0.654 at the condition value; the static applies every
+  round) and Bello, Bard of the Brambles's "During your turn" (0.856 cards, 0.599 at the
+  condition value; the granted trigger can go off only on that turn): no condition
+  recommended for both. (b) MANA L27b, Orochi Merge-Keeper: G60 reads it by G57 (3.945 mana
+  on Commander, main 6.465): needs the record to hold a granted upgrade and the plain ability
+  beside it as one outcome. (c) DRAW L2e and L65, Ardent Dustspeaker and Neera, Wild Mage: a
+  carried wait on a give-up the board does not measure, the ruling on costs (0.387, 0.412 on
+  Commander) against G72's reason (once at full, 0.553, 0.589; Neera's spell is always there,
+  0.960 as a cost always payable): a question for the coordinator. (d) DRAW L2g, Cosmic Cube
+  and Kiora: a constraint filtering a pool of exiled cards ("from among them"), which the
+  record does not read (no number either way); the five spells of that shape (Hazoret's
+  Undying Fury, Villainous Wealth) read it as no condition, main's reading. (e) DEATH L17c,
+  Devouring Sugarmaw's "an artifact, enchantment, or token": no creature of yours (0) or a
+  creature when one is a token, artifact or enchantment (no measured share): a question for
+  the coordinator, held at main's 0.425. (f) Biting-Palm Ninja's "Exile that card" (a card
+  chosen from a hand) is a leave link of the Ninja itself (whose self), an older misread;
+  fix 5 caps it by its one menace counter. (g) A "may" of a player who may be the
+  controller, on a gain that is that player's own, still reads on another player's share as
+  another player's decision (Arcane Denial's "Its controller may draw up to two cards"),
+  where fix 2 reads another player's own "may" as theirs; no number reads either. (h)
+  Bismuth Mindrender's "paying life equal to the spell's mana value": a payment of an amount
+  the record cannot count (unmeasured), no number moving. (i) The per-opponent count of an
+  amount each opponent's choice gives (part four's (c)). (j) From the slice's simplify
+  review, skipped: `_Builder._align` computes `_acts_for` up to three times an instruction;
+  the key-prefix test (`k[:3] == key[:3]` and a path prefix) is written in six places in
+  `terms.py`.
 - **What record fixes, part four left** (2026-12-07, ADR-0070's amendment "record fixes,
   part four: outcomes the record lacked, deciders it could not name, and granting
   conditions"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-4/`). (a) DRAW L33b:
@@ -1353,8 +1383,9 @@ phase-rs issue.
   0.524 held, 0.374 at a half alone, 0.562 with one repeat; held by the coordinator's ruling
   G93.
   (c) MANA L7b: the mana number reading another player's decision at the one condition value
-  (the plan's B8) and a per-opponent count (Tempting Contract's Treasure, Rootweaver Druid's
-  land; Tempt with Bunnies's second draw reads one opponent too). (d) "That player controls"
+  (the plan's B8; closed by record fixes, part five, fix 8, L7b deleted) and a per-opponent
+  count (Tempting Contract's Treasure, Rootweaver Druid's land; Tempt with Bunnies's second
+  draw reads one opponent too: still open). (d) "That player controls"
   under "for each opponent" written as yours with no "its controller" clause after it (Mega
   Flare, Shellshock, Tolarian Contempt: the misparse fix 6's row fixes for Disorienting Choice;
   a row of their own moves their removal numbers). (e) Rose Room Treasurer's "When you do"
@@ -1380,8 +1411,8 @@ phase-rs issue.
   built (a static reduction's check of its creature is its narrowing,
   `deaths._recipient_narrowing`); closed. (b) MANA L7, held on Canoptek Wraith, its reading
   ruled by G92 (the search waits on the payment that chose its land, 4.229 mana on
-  Commander): released when the record carries a wait to an instruction that acts on what
-  a waiting instruction chose (phase's `SameNameAsParentTarget`, past "Then"). (c) The mana chain walk still reads a target only
+  Commander): closed by record fixes, part five, fix 5 (the record carries the wait,
+  `terms._Builder._carry_result_waits`). (c) The mana chain walk still reads a target only
   some games hold as "other" beside the record's condition (kept so a counter threshold
   beside it is no delay); one owner for it when the walk's verdict is retired. (d) Rakdos,
   the Showstopper's recovered sweep reads every creature, where the text gives no coin to a
@@ -1686,13 +1717,15 @@ phase-rs issue.
   Channelers 5.966 to 0.973 mana counted once; Maestros Diabolist, Possessed Barbarian and
   Raphael, Fiendish Savior out of Commander's removal row) and kept three shapes, each
   blocked, for a ruling: L27b, a condition on the granting card's own state (Kellan, Planar
-  Trailblazer's "If Kellan is a Scout", met by its printed type; Orochi Merge-Keeper's
-  "modified", 6.465 to 3.233 mana if read as a condition; the rest moved by part three's P1);
+  Trailblazer's "If Kellan is a Scout", met by its printed type, closed by record fixes,
+  part five, fix 4; Orochi Merge-Keeper's "modified", 6.465 to 3.233 mana if read as a
+  condition; the rest moved by part three's P1);
   L27c, a condition on the target or the event (backup's "If that's
   another creature", the controller's own pick; "When [it] dies, if it was a creature", met
   on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue; closed by
   record fixes, part four, fix 8); L27d, whose
-  turn it is (Bello, Bard of the Brambles's "During your turn").
+  turn it is (Bello, Bard of the Brambles's "During your turn": measured and held by record
+  fixes, part five, fix 1).
   The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
   Left by the part's simplify pass: `ManaRead.granting` (and `mana._grant_links`' `condition`,
   `_Built.granting`) is read by no row since MANA L56 went, dead plumbing in `links/mana.py`;

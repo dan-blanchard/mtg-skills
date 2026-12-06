@@ -616,9 +616,6 @@ carried ability and its own trigger on its carrier) give a condition neither
 reads, which the next slice adds as rows on the predicates the other tables
 already hold (:func:`_event_condition` with :func:`_event_as_intervening`, the other
 tables' L48; ``deaths.waits_for_its_carrier``), not by deleting one.
-The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
-blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 27 (seven blocked).
 Its fix round 1 (on main 6f9ac633, where record fixes, part four gave the
 Tempt with Reflections and Tempt with Vengeance "For each opponent who
 does" links a decider, so L1h turns 7 links): L1a is unblocked (reading the
@@ -631,6 +628,26 @@ what the caster aims or pays by structure (five links from L1c; L1c is now
 deleted with L1z), L1aa (a first clause's condition carried onto a token
 with none of its own: Springheart Nantuko, blocked) split off L1c, and
 Valentin, Dean of the Vein's wait moved from L1f to L1d.
+Record fixes, part five (ADR-0070's amendment "record fixes, part five:
+whose turn, whose gain, and six more one-card gaps"): DEATH L32c and DRAW
+L27d were measured and held as a question for the coordinator (whose turn
+it is); another player's "may" on a gain that is that player's own reads on
+their share as their own option (:func:`terms.resolved`'s ``gains``),
+deleting DRAW L25d; the "otherwise" of another player's option is no
+decider of its arm apart (:func:`terms.decided`), deleting DRAW L43b; a
+type the card prints is met (``reads.met_by_its_printed_type``), deleting
+DRAW L27b and narrowing MANA L27b to Orochi Merge-Keeper's quality; an
+instruction acting on what a waiting clause made waits on that wait
+(``terms._Builder._carry_result_waits``), deleting MANA L7 and narrowing
+DRAW L2e to an unmeasured give-up, held with the new DRAW L65; a cast's own
+constraint and alternative cost are read (``terms._Builder._cast_terms``,
+:func:`terms.own_cost_paid`), narrowing DRAW L2g to a pool of exiled cards;
+a punisher sacrifice naming no creature reads the record, narrowing DEATH
+L17c; the mana number reads ``opponent_pays`` at the one condition value,
+deleting MANA L7b.
+The tables as the code has them now: :data:`DRAW` 14 rows (twelve
+blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 10 (eight
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 27 (seven blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -647,7 +664,9 @@ card's own exit, a label's never-outcome, a shuffled card", "an optional
 trigger is no count-once reason", "a free "you may" and what waits on it",
 "record fixes, part three: one owner per text, and four one-card gaps",
 "record fixes, part four: outcomes the record lacked, deciders it could not
-name, and granting conditions" and "the token links read the record".
+name, and granting conditions", "the token links read the record" and
+"record fixes, part five: whose turn, whose gain, and six more one-card
+gaps".
 """
 
 from __future__ import annotations
