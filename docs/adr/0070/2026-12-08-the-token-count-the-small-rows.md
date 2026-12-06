@@ -170,7 +170,7 @@ removal number prices it, waits for the token count's cost slice (G104).
 
 `legacy.BODY` 19 rows, nine blocked (L1t, L1u, L1v, L1x, L1y, L1my, L1z, L1aa, L1eg); L48 the
 one row that adds a fact. The other tables unchanged: DRAW 13 (eleven blocked), MANA 2 (one),
-DEATH 9 (seven), USES 2 (one).
+DEATH 8 (six), USES 3 (two) (as rebased onto main a8d28447; DEATH 9 (seven), USES 2 (one) when the slice was built).
 
 ### Proofs
 
