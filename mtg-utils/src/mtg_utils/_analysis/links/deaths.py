@@ -2654,8 +2654,10 @@ class _Made(NamedTuple):
     tokens: bool
 
 
-#: The effects that make tokens a later instruction names.
-_TOKEN_MAKERS: frozenset[str] = frozenset({"Token", "CopyTokenOf"})
+#: The effects that make tokens a later instruction names: the token family's
+#: verbs, read by the body links (``links.bodies``) and their outcomes' arms
+#: (``bodies.body_arms_read``).
+TOKEN_MAKERS: frozenset[str] = frozenset({"Token", "CopyTokenOf"})
 
 
 def _made_by(
@@ -2674,7 +2676,7 @@ def _made_by(
     the player under whose control it entered). Tokens another player creates
     and cards that enter under another player's control are not."""
     tag = tag_of(node)
-    if tag in _TOKEN_MAKERS:
+    if tag in TOKEN_MAKERS:
         if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
             return None
         if tag == "Token":
@@ -2764,7 +2766,7 @@ def makes_creature_tokens(
     (Shelob, Child of Ungoliant's Food) are not; nor are tokens another player
     creates."""
     tag = tag_of(node)
-    if tag not in _TOKEN_MAKERS or tag_of(getattr(node, "owner", None)) not in (
+    if tag not in TOKEN_MAKERS or tag_of(getattr(node, "owner", None)) not in (
         None,
         "Controller",
     ):

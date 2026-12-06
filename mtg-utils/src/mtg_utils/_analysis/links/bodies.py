@@ -5,11 +5,12 @@ each token effect of a card that makes creature tokens for its controller,
 with how many and how it is delivered, and what the instruction that makes
 the tokens is subject to: the terms record's facts at its key (``links.terms``'
 views, through ``links.legacy``'s :data:`~links.legacy.BODY`, which turns each
-back to what the token count reads today: none). Facts, never a verdict.
+the token count does not read yet back to none). Facts, never a verdict.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
+    TOKEN_MAKERS,
     AbilityCost,
     ability_cost,
     ability_mana,
@@ -24,6 +26,7 @@ from mtg_utils._analysis.links.deaths import (
     event_facts,
     instructions,
     makes_creature_tokens,
+    outcome_arm_verbs,
     unit_delivery,
     untapped_by,
 )
@@ -35,7 +38,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from mtg_utils._analysis.links.outcomes import Branch
+    from mtg_utils._analysis.links.outcomes import Branch, GroupKey
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
@@ -95,8 +98,13 @@ class BodyLink:
     #: carry it: a condition gates it, every one the controller's own, one the
     #: counted cast never meets, the controller may decline it, another player
     #: decides it, the plain creatures of the controller's given up as it
-    #: resolves, the exclusive outcomes it sits in. The token count reads none
-    #: of them yet (``legacy.BODY`` turns each back to none).
+    #: resolves, the exclusive outcomes it sits in. The token count
+    #: (``impact.bodies``) reads them through the pieces the other numbers
+    #: share: a condition or another player's decision at the one condition
+    #: value, a cast elsewhere as none, the outcomes weighed, the creatures
+    #: given up priced by supply; ``optional`` and ``own_condition`` are facts
+    #: no number reads for a value. ``legacy.BODY`` turns each back to none
+    #: where the token count does not read it yet.
     conditional: bool = False
     own_condition: bool = False
     cast_elsewhere: bool = False
@@ -104,6 +112,15 @@ class BodyLink:
     opponent_decides: bool = False
     sacrifices: int = 0
     branch: tuple[Branch, ...] = ()
+    #: The conservative rule's words that hold a repeating use to once, its
+    #: repeating reading the ceiling (the owner's ruling G55, "the count-once
+    #: ceiling is one rule in the four numbers"): only "a condition", where a
+    #: condition or another player's decision gates the link
+    #: (:func:`_count_once_words`). The other
+    #: numbers' words beyond a condition (an event the board has no rate for,
+    #: the card's own limits, a delivery with no rate) are not read: the
+    #: owner's ruling of 2026-12-08, "measure tokens first, then decide".
+    unpriced: tuple[str, ...] = ()
 
 
 def _record_facts(
@@ -120,7 +137,33 @@ def _record_facts(
     if found is None:
         msg = f"{tree.name}: a body link with no terms record"
         raise LookupError(msg)
-    return legacy.body_facts(legacy.BodyRead(found, unit, unit.node, node), share="you")
+    facts = legacy.body_facts(
+        legacy.BodyRead(found, unit, unit.node, node), share="you"
+    )
+    return {**facts, "unpriced": _count_once_words(facts)}
+
+
+def _count_once_words(facts: Mapping[str, Any]) -> tuple[str, ...]:
+    """The count-once words of a body link with these record facts
+    (:attr:`BodyLink.unpriced`): "a condition" (``legacy.A_CONDITION``, the
+    word the removal, mana and card-draw links carry for one) where a
+    condition or another player's decision gates it (the owner's ruling "one
+    value for every condition": "another player's choice" is one), and no
+    other."""
+    gated = facts["conditional"] or facts["opponent_decides"]
+    return (legacy.A_CONDITION,) if gated else ()
+
+
+def body_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:
+    """For each "instead" and "if you don't" of ``card`` (its group), each arm
+    the record gives (``deaths.outcome_arm_verbs``) and whether it holds an
+    instruction the token family reads (``deaths.TOKEN_MAKERS``): the token
+    count's own read of ``impact.unread_arms``, as ``deaths.leave_arms_read``
+    and ``mana.mana_arms_read`` are the removal and mana numbers'."""
+    return {
+        group: {arm: bool(verbs & TOKEN_MAKERS) for arm, verbs in arms.items()}
+        for group, arms in outcome_arm_verbs(card).items()
+    }
 
 
 @card_read("body_links")

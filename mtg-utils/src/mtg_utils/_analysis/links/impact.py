@@ -33,7 +33,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
-from mtg_utils._analysis.links.bodies import BodyLink, card_body_links
+from mtg_utils._analysis.links.bodies import (
+    BodyLink,
+    body_arms_read,
+    card_body_links,
+)
 from mtg_utils._analysis.links.deaths import (
     ARMS_READ_KINDS,
     EXERTED,
@@ -4142,47 +4146,170 @@ def bodies(card: dict, board: Board) -> float:
     share of games in which the card leaves play (:func:`on_its_leaving`, as
     the other numbers read it). A trigger on the card's own combat goes off at
     the measured combat rate (:meth:`Board.combat_rate`), as in the other
-    numbers, by each of its routes at its weight (:func:`wait_routes`)."""
+    numbers, by each of its routes at its weight (:func:`wait_routes`).
+
+    What the instruction that makes the tokens is subject to (the link's
+    record facts, ``bodies.BodyLink``) is read through the pieces the removal,
+    mana and card-draw numbers share (ADR-0070's amendment "the token count,
+    slice 0"): each link at its chance (:func:`body_chance`), a conditional
+    repeating maker held to the count-once ceiling (:func:`body_readings`),
+    an "instead" on a repeating ability by the owner's ruling G57
+    (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
+    link held (:func:`arms_held`), and the arms of a weighed outcome added
+    (:func:`use_value`). The token count's own rule stays: the best of the
+    card's links, never a sum over its abilities. ``legacy.BODY`` turns back
+    to none each fact the token count does not read yet."""
+    links = arms_held(list(card_body_links(card)), body_arms_read(card))
+    if not links:
+        return 0.0
+    scored = [(body_worth(card, body, board), body) for body in links]
+    read = upgrade_worths(
+        scored,
+        lambda body: body_worth(card, body, board),
+        lambda body: body_readings(card, body, board),
+    )
+    return use_value(read, board)
+
+
+def body_chance(body: BodyLink, board: Board) -> float:
+    """How often a use of a body link happens at all, as the removal number's
+    :func:`_chance` and the mana number's ``link_mana`` read it: none where a
+    cast from another zone than the hand gates it (``cast_elsewhere``: the
+    cast the number counts is from the hand); the one condition value
+    (:attr:`Board.conditional`) for a condition, whoever's it is, and for
+    another player's decision (the owner's ruling "one value for every
+    condition"); each exclusive outcome the number weighs (:data:`WEIGHED`)
+    its arm's chance (:func:`outcomes_chance`), an "if you don't" asking
+    about another player's decision the link already reads not weighed
+    twice."""
+    if body.cast_elsewhere:
+        return 0.0
+    chance = board.conditional if body.conditional or body.opponent_decides else 1.0
+    return chance * outcomes_chance(
+        body, board, reads_its_own_doing=body.opponent_decides
+    )
+
+
+def body_worth(card: dict, body: BodyLink, board: Board) -> float:
+    """The tokens one of ``card``'s body links makes over a game: each route
+    of a use (:func:`wait_routes`) at its weight, counting once a ceiling on
+    what it reads repeating at its own rate (the owner's ruling G55, "the
+    count-once ceiling is one rule in the four numbers")."""
+    return (body.count or 1) * sum(
+        weight * (once if again is None else min(once, again))
+        for weight, once, again in _body_routes(card, body, board)
+    )
+
+
+def body_readings(
+    card: dict, body: BodyLink, board: Board
+) -> tuple[float, float | None]:
+    """:func:`body_worth`'s two readings of ``body``, before the count-once
+    ceiling takes the smaller: counted once, and repeating at its own rate
+    (``None`` where a route has no such reading), each route at its weight.
+    :func:`upgrade_worths` reads the ceiling on what an "instead" upgrade
+    adds from them (the owner's ruling G57)."""
+    once = again = 0.0
+    rated = True
+    for weight, one, more in _body_routes(card, body, board):
+        once += weight * one
+        if more is None:
+            rated = False
+        else:
+            again += weight * more
+    count = body.count or 1
+    return count * once, (count * again if rated else None)
+
+
+class _Given(NamedTuple):
+    """What :func:`paced` reads of a body link: the plain creatures of the
+    controller's its use gives up as it resolves (``BodyLink.sacrifices``),
+    and no other supply."""
+
+    sacrifices: int
+    counter_uses: Uses | None = None
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    untapped_by: str = ""
+    spends: tuple[tuple[str, int], ...] = ()
+
+
+def _body_routes(
+    card: dict, body: BodyLink, board: Board
+) -> list[tuple[float, float, float | None]]:
+    """Each route of a use of ``body`` (:func:`wait_routes`): its weight, its
+    uses counted once at their chance, and repeating at its own rate
+    (``None`` where it has no such reading), per token."""
     mana_value = float(card.get("cmc") or 0)
     stays = stays_as(card)
 
-    def made(body: BodyLink) -> float:
-        if on_its_leaving(body, stays):
+    def made(read: BodyLink) -> float:
+        if on_its_leaving(read, stays):
             return sum(share for _turn, share in leave_turns(mana_value, board, stays))
-        wait, arrival_share = sick_wait(body, board)
-        return times(
-            body.delivery,
+        wait, arrival_share = sick_wait(read, board)
+        # a use the conservative rule holds back (a condition or another
+        # player's decision gates it: ``BodyLink.unpriced``) counts once
+        repeatable = read.repeatable and not read.unpriced
+        count = times(
+            read.delivery,
             mana_value,
             board,
-            repeatable=body.repeatable,
-            mana=body.mana,
-            loyalty=body.loyalty,
-            loyalty_wait=body.loyalty_wait,
-            x=body.x,
+            repeatable=repeatable,
+            mana=read.mana,
+            loyalty=read.loyalty,
+            loyalty_wait=read.loyalty_wait,
+            x=read.x,
             stays=stays,
-            attacked=body.attacked,
+            attacked=read.attacked,
             # the card's own combat at the measured combat rate, as the
             # removal and card-draw numbers read it
-            rate=board.combat_rate(body.combat) if body.combat else None,
-            step=own_turn_step(body),
-            landfall=body.landfall,
-            event=body.rate_event,
+            rate=board.combat_rate(read.combat) if read.combat else None,
+            step=own_turn_step(read),
+            landfall=read.landfall,
+            event=read.rate_event,
             wait=wait,
             arrival_share=arrival_share,
-            use_kind=body.use_kind,
+            use_kind=read.use_kind,
+        )
+        if repeatable and read.sacrifices:
+            # the plain creatures given up as it resolves, no more often than
+            # you have them (CREATURE-COST, :func:`paced`)
+            count = paced(
+                count,
+                _Given(read.sacrifices),
+                mana_value,
+                board,
+                repeatable=True,
+                start=mana_value,
+                stays=stays,
+            )
+        return count
+
+    def worth(read: BodyLink) -> float:
+        return body_chance(read, board) * made(read)
+
+    def again(read: BodyLink) -> BodyLink | None:
+        # read repeating at its own rate (:func:`repeat_reading`), as the
+        # other numbers' ``_at_its_rate``; a use on the card's leaving counts
+        # once either way
+        if on_its_leaving(read, stays):
+            return None
+        return repeat_reading(
+            read,
+            read.unpriced,
+            use_kind=read.use_kind,
+            loyalty=read.loyalty is not None,
+            # its own combat, a land of yours, a creature of yours leaving
+            event_rated=bool(read.combat or read.landfall or read.rate_event),
         )
 
-    return max(
-        (
-            (body.count or 1)
-            * sum(
-                weight * made(read)
-                for weight, read in wait_routes(body, board, body.skip_wait)
-            )
-            for body in card_body_links(card)
-        ),
-        default=0.0,
-    )
+    out: list[tuple[float, float, float | None]] = []
+    for weight, read in wait_routes(body, board, body.skip_wait):
+        repeating = again(read)
+        out.append(
+            (weight, worth(read), None if repeating is None else worth(repeating))
+        )
+    return out
 
 
 def link_impact(
@@ -4939,14 +5066,14 @@ def unread_arms(
     return frozenset(held)
 
 
-def held_back(link: DeathLink | ManaLink) -> bool:
+def held_back(link: DeathLink | ManaLink | BodyLink) -> bool:
     """Whether a link is a repeating use the conservative rule holds back,
     counted once with its repeating reading the ceiling (its words,
     ``unpriced``; the owner's ruling of 2026-12-02)."""
     return bool(link.repeatable and link.unpriced)
 
 
-def upgrade_worths[L: (DeathLink, ManaLink)](
+def upgrade_worths[L: (DeathLink, ManaLink, BodyLink)](
     scored: list[tuple[float, L]],
     full: Callable[[L], float],
     readings: Callable[[L], tuple[float, float | None]],
@@ -5016,7 +5143,7 @@ def _fewer_objects(taken: Sequence[Any], rest: Sequence[Any]) -> bool:
     )
 
 
-def arms_held[L: (DeathLink, ManaLink)](
+def arms_held[L: (DeathLink, ManaLink, BodyLink)](
     links: list[L], arms: Mapping[GroupKey, Mapping[str, bool]]
 ) -> list[L]:
     """``links`` with the outcome of each group :func:`unread_arms` holds
@@ -5421,7 +5548,7 @@ def _held_at_its_rate(unpriced: tuple[str, ...], *, conditional: bool) -> bool:
     return conditional or bool(_CONDITION_WORDS & set(unpriced))
 
 
-def repeat_reading[L: (DeathLink, ManaLink, DrawLink)](
+def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink)](
     link: L,
     held: tuple[str, ...],
     *,
