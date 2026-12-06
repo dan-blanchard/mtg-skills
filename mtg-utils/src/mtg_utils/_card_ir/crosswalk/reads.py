@@ -4060,10 +4060,7 @@ def parked_flip_outcome(wrapper: object) -> object | None:
     parked = getattr(sub, "effect", None)
     if (
         not is_flip_coin(flip)
-        or any(
-            isinstance(getattr(flip, f, None), TypedMirrorNode)
-            for f in FLIP_OUTCOME_FIELDS
-        )
+        or _typed_flip_outcomes(flip)
         or tag_of(parked) != "Unimplemented"
         or getattr(parked, "name", None) != PARKED_FLIP_OUTCOME
     ):
@@ -4088,15 +4085,21 @@ def flip_outcomes_missing(root: object, flip: object) -> tuple[str, ...]:
     entered = {field for field, _i, _child in effect_child_items(flip)} & set(
         FLIP_OUTCOME_FIELDS
     )
-    typed = {
-        field
-        for field in FLIP_OUTCOME_FIELDS
-        if isinstance(getattr(flip, field, None), TypedMirrorNode)
-    }
+    typed = _typed_flip_outcomes(flip)
     missing = typed - entered
     if len(typed) < len(FLIP_OUTCOME_FIELDS) and _parked_otherwise_after(root, flip):
         missing |= set(FLIP_OUTCOME_FIELDS) - typed
     return tuple(field for field in FLIP_OUTCOME_FIELDS if field in missing)
+
+
+def _typed_flip_outcomes(flip: object) -> set[str]:
+    """The outcomes of a coin flip (:data:`FLIP_OUTCOME_FIELDS`) phase types
+    an instruction for."""
+    return {
+        field
+        for field in FLIP_OUTCOME_FIELDS
+        if isinstance(getattr(flip, field, None), TypedMirrorNode)
+    }
 
 
 def _parked_otherwise_after(root: object, node: object) -> bool:

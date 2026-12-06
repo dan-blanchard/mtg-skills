@@ -1820,13 +1820,14 @@ def _read_as(
     for every other condition."""
     if not whole:
         return ""
-    if placed == "clause" and r.x_paid_needed(part):
-        return "x_needed"
-    if placed == "clause" and r.target_check(part) is not None:
-        return "narrowed"
-    if placed == "clause" and r.met_by_a_creature(part):
-        return "creature"
-    if placed in ("clause", "carried") and r.own_counter_delay(unit, part):
+    if placed == "clause":
+        if r.x_paid_needed(part):
+            return "x_needed"
+        if r.target_check(part) is not None:
+            return "narrowed"
+        if r.met_by_a_creature(part):
+            return "creature"
+    if placed in ("clause", "carried") and r.own_counter_delay(unit, part) is not None:
         return "delay"
     return ""
 
@@ -2363,6 +2364,9 @@ class _Builder:
         #: each nested ability's record, by the record of the instruction or
         #: static that hands it out (:meth:`_carry_granting_waits`)
         self.granted: dict[TermsKey, TermsKey] = {}
+        #: per unit (by ``id``, the tree alive), whether one of its
+        #: instructions chooses a target only some games hold
+        self.some_games: dict[int, bool] = {}
 
     # ── keys ──
     def _key(self, node: object, key: TermsKey) -> TermsKey:
@@ -3520,9 +3524,7 @@ class _Builder:
                         settled,
                     )
                 )
-        if ctx.unit is not None and any(
-            r.target_some_games_hold(c.node) for c in ctx.unit.effects
-        ):
+        if ctx.unit is not None and self._targets_some_games_hold(ctx.unit):
             # "that player chooses target player who controls more lands than
             # they do and is their opponent" (Oath of Lieges): a target only
             # some games hold, a condition of the game's on every instruction
@@ -3532,6 +3534,15 @@ class _Builder:
                 Condition("target_or_event", "ControlsCount", "game", "target", "open")
             )
         return out, unplaced, choices, won
+
+    def _targets_some_games_hold(self, unit: AbilityUnit) -> bool:
+        """Whether an instruction of ``unit`` chooses a target only some games
+        hold (``reads.target_some_games_hold``), once a unit."""
+        found = self.some_games.get(id(unit))
+        if found is None:
+            found = any(r.target_some_games_hold(c.node) for c in unit.effects)
+            self.some_games[id(unit)] = found
+        return found
 
     @staticmethod
     def _reaches(
@@ -3808,6 +3819,8 @@ class _Builder:
         tokens' mana waits on the {C} paid. Read up through a static that
         hands it out to the instruction that made that static (the tokens'
         "have" is a static its clause creates)."""
+        if not self.granted:
+            return
         for key, rec in list(self.records.items()):
             if rec.role != "instruction" or rec.after is not None:
                 continue
@@ -4498,9 +4511,7 @@ def carried(s: Site, facts: Collection[str]) -> Site:
     such fact (another family's, built from the same instruction) still
     reads it as one. The fact and the record's mark are read by one shared
     read each (:func:`_read_as`)."""
-    keep = tuple(
-        c for c in s.record.conditions if not (c.read_as and c.read_as in facts)
-    )
+    keep = tuple(c for c in s.record.conditions if c.read_as not in facts)
     if len(keep) == len(s.record.conditions):
         return s
     return dataclasses.replace(s, record=dataclasses.replace(s.record, conditions=keep))

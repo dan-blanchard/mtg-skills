@@ -62,8 +62,9 @@ Each row's ``cards`` and the table's exhaustiveness are measured by
 ``impact/terms-3-fix1/``): with :data:`MANA` empty, 170 field differences
 from the table's on 126 Commander-legal cards' 3,668 mana links, every one
 named by a row whose removal alone moves it, one of them by two (Oath of
-Lieges's count-once word "a condition": L7f sets the condition it needs, L25
-drops the ``opponent_pays`` that would withhold it); its pair scan,
+Lieges's count-once word "a condition": L7f set the condition it needs, L25
+dropped the ``opponent_pays`` that would withhold it; L7f was deleted by record
+fixes, part three, the record holding that condition); its pair scan,
 ``impact/terms-3/pairscan.py``.
 No row of one table turns a link of the other family (each family reads its
 own table). Outside :data:`MANA` (counts on the Commander-legal
@@ -105,9 +106,9 @@ derived facts read it only through rows:
 its verdict (``ManaRead.gate``) in L7 to L7h but L7d, L7e and L7g
 (deleted by the table step's C4, A3 and C1; as built also in L4, which its
 C5 deleted), the wrappers it reads
-(``ManaRead.chain``) in L7 and L7f (as built also in L7d and L7g, which
-the table step's C4 and C1 deleted, and in L55, L58 and L58b, which its A2
-deleted).
+(``ManaRead.chain``) in L7 (as built also in L7f, which record fixes,
+part three deleted, in L7d and L7g, which the table step's C4 and C1
+deleted, and in L55, L58 and L58b, which its A2 deleted).
 
 Slice 4: removal. The leave and death links (``links.deaths``, every
 builder: an instruction or cost leaf, a made object, a planeswalker or battle
@@ -429,7 +430,8 @@ dice, "otherwise", votes and coin flips, weighed"): the record's view drops an
 (:func:`terms.weighed_otherwise`), so DRAW L5 turned nothing and was deleted;
 the removal and mana numbers weigh a typed coin flip at its half, so MANA L5
 turned nothing and was deleted and DEATH L5 was narrowed to an "if you win"
-whose chance nobody knows (a clash's), 19 cards to 6; DEATH L16b stays.
+whose chance nobody knows (a clash's), 19 cards to 6; DEATH L16b stayed
+(deleted by record fixes, part three, fix 8).
 Their fix round 1: DEATH L5b holds a coin flip the record holds in part (an
 outcome the text gives holding no instruction, ``terms.Outcome.missing``) at
 removal's reading before S7, 2 cards; DEATH L5c holds an "otherwise" whose

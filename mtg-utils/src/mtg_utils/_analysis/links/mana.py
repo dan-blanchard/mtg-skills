@@ -2513,6 +2513,9 @@ def _chain_gate(
             thresholds.setdefault(kind, getattr(wrapper, "condition", None))
         effect = getattr(wrapper, "effect", None)
         if target_some_games_hold(effect):
+            # the record holds it as a condition too (placed ``target``); the
+            # walk's verdict keeps it so a threshold beside it is no delay and
+            # MANA L7's chain reads stay as they were
             kinds.add("other")
         if (
             tag_of(effect) in _MANA_INSTRUCTIONS
