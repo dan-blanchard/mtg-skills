@@ -424,10 +424,10 @@ def add_spends(
 class Refill(NamedTuple):
     """What the card's own text makes of the supply one activation cost
     spends, where that cost is a delay and not a chance (ADR-0070's amendment
-    "costs, part three": the owner's G85, "a cost a card supplies itself (its
-    own counters, its own tokens, its own energy) reads as a DELAY"): what
-    one use spends (``each``), what the card has of it as it arrives
-    (``start``: energy or tokens its own enters trigger gives), and what each
+    "costs, part three": the owner's G85, "a cost a card supplies itself (...)
+    reads as a DELAY"; its own counters and tokens, never energy, the
+    player's, G90): what one use spends (``each``), what the card has of it as
+    it arrives (``start``: tokens its own enters trigger makes), and what each
     of its producing events gives (``per``) on the event's rate the board
     already has (``event``: ``step:<Step>`` a step of each of your turns,
     ``landfall``, ``combat:<event>`` its own combat, ``cast:<breadth>`` your
