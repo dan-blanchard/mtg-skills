@@ -842,10 +842,6 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     )
 
 
-def _otherwise_after(rec: tm.Terms) -> bool:
-    return rec.after is not None and rec.after.relation == "otherwise_of"
-
-
 #: The granting conditions on the card's own state the owner's ruling of
 #: 2026-12-04 makes a condition for now (a level, a station tier: a Class's
 #: level, a Spacecraft's or Planet's charge counters, a leveler's level
@@ -1049,12 +1045,6 @@ def _event_as_intervening(rec: tm.Terms, d: Read) -> tm.Terms:
     )
 
 
-def _after_no_decider(rec: tm.Terms, _d: Read) -> tm.Terms:
-    """The record with its "if you do" decided by no one."""
-    assert rec.after is not None
-    return dataclasses.replace(rec, after=dataclasses.replace(rec.after, decider=None))
-
-
 def _held_delayed_wait(d: Read) -> bool:
     """The instruction is in a delayed trigger's body and waits on the
     "if you do" of the clause that creates it (:attr:`terms.After.delayed`),
@@ -1096,11 +1086,6 @@ def _dropping(
         )
 
     return read
-
-
-def _after_another(d: DrawRead) -> bool:
-    a = d.site.record.after
-    return a is not None and a.decider not in (None, "you")
 
 
 def _your_may(*written: str) -> Callable[[tm.Decider], bool]:
@@ -1548,22 +1533,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
 
 # ── the table ──────────────────────────────────────────────────────────────────
 
-#: What blocks deleting L43b (the table step's C3 split L43 by the wait's
-#: relation, deleting the "if a player does / doesn't").
-_OTHERWISE_READ_TWICE = (
-    "the card-draw number weighs an 'otherwise' arm at the rest of its"
-    " condition's value (the owner's ruling on exclusive outcomes,"
-    " outcomes.combine), the condition being the other player's option"
-    " here, and reads opponent_decides at the condition value too"
-    " (draw_impact.delivered_share), exempting only an 'if you don't' from"
-    " the second reading (outcomes.weighed): with L43b deleted, Zur's"
-    " Weirding's 'Then any other player may pay 2 life. If a player does, put"
-    " that card into its owner's graveyard. Otherwise, that player draws a"
-    " card.' would read the other players' option twice (0.30 x 0.70 of each"
-    " draw: 0.2377 to 0.1664 cards on Commander), where the ruling reads it"
-    " once"
-)
-
 #: What blocks deleting DEATH L64 (the record fixes' part one carried a
 #: delayed trigger's creating clause's "if you do" into its body; the row keeps
 #: the reading before it where no record read settles the wait; DRAW L64 went
@@ -1723,17 +1692,6 @@ DRAW: tuple[Departure, ...] = (
         # for a station tier, the record's condition of the static that grants
         # the trigger, so L48 alone turns no fact there now (39 cards to 35),
         # and it is deleted alone
-    ),
-    Departure(
-        "L43b",
-        ("opponent_decides",),
-        "an 'otherwise' arm after another player's option ('If a player does,"
-        " put that card into its owner's graveyard. Otherwise, that player"
-        " draws a card.' — Zur's Weirding) is decided by no one else",
-        1,
-        lambda d: _after_another(d) and _otherwise_after(d.site.record),
-        reads=_after_no_decider,
-        blocked_by=_OTHERWISE_READ_TWICE,
     ),
     Departure(
         "L19b",

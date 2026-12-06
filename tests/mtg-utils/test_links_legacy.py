@@ -81,7 +81,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Thirteen rows cannot be deleted without a wrong answer by the card's text
+    """Twelve rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -105,7 +105,6 @@ def test_the_rows_a_gap_blocks():
         "L27b",
         "L27d",
         "L33b",
-        "L43b",
     }
     for name in ("Harbor Guardian", "Sibilant Spirit"):
         (draw,) = [link for link in _links(name, legacy.DRAW) if link.verb == "Draw"]
@@ -171,12 +170,6 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
-        # "Then any other player may pay 2 life. If a player does, put that card
-        # into its owner's graveyard. Otherwise, that player draws a card.": the
-        # "otherwise" arm after another player's option decided by no one else
-        # (blocked: the number weighs that arm at the rest of the option's
-        # value already)
-        ("L43b", "Zur's Weirding", "Draw", "opponent_decides", False, True),
         # "Whenever this Vehicle deals combat damage to a player, you may cast the
         # exiled card without paying its mana cost.": the hideaway's linked
         # play, gated only by its trigger's event, which the link does not read

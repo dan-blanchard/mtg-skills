@@ -11,6 +11,14 @@ share reads it as their own option (``terms.resolved``'s ``gains``): "Whenever t
 creature attacks, defending player may draw a card." (Harbor Guardian) is the defending
 player's free option on their share, and no gain of the controller's at all. DRAW L25d
 went; no number moved.
+
+Fix 3: the "otherwise" of another player's option, where the record holds the outcome,
+is that outcome's arm: the numbers weigh it at the rest of the option's value, so the
+record's view reads the option there as no decider of it apart (``terms.decided``), as
+it reads no condition there (``terms.after_is_condition``). "Then any other player may
+pay 2 life. If a player does, put that card into its owner's graveyard. Otherwise, that
+player draws a card." (Zur's Weirding): the other players' option read once, at the
+rest of the one condition value. DRAW L43b went; no number moved.
 """
 
 from __future__ import annotations
@@ -68,3 +76,50 @@ def test_no_gain_of_the_controllers_moves(board):
     # Harbor Guardian's only card link is the defending player's draw: the
     # card-draw number counts the controller's gains alone, 0 on every board
     assert cards_gained(test_card("Harbor Guardian"), BOARDS[board]) == 0.0
+
+
+# ── fix 3: an "otherwise" arm reads another player's option once ──────────────
+
+
+def test_an_otherwise_arm_is_no_decision_of_its_own():
+    # Zur's Weirding's "Otherwise, that player draws a card": the arm the rest
+    # of the other players' option, which the record holds as an outcome
+    found = _site(
+        "Zur's Weirding",
+        "replacement",
+        ("execute", "sub_ability", "sub_ability", "else_ability", "effect"),
+    )
+    a = found.record.after
+    assert a is not None
+    assert (a.relation, a.decider) == ("otherwise_of", "another")
+    assert tm.weighed_otherwise(found)
+    assert tm.decided(found) is False
+    assert tm.conditional(found) is False
+    # the arm the option gives ("If a player does") is that player's decision
+    taken = _site(
+        "Zur's Weirding",
+        "replacement",
+        ("execute", "sub_ability", "sub_ability", "effect"),
+    )
+    assert tm.decided(taken) is True
+    (draw,) = card_draw_links(test_card("Zur's Weirding"))
+    assert [(b.kind, b.arm) for b in draw.branch] == [("otherwise", "rest")]
+    assert draw.opponent_decides is False
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # the draw at the rest of the one condition value, once: uses (the
+        # number's own replacement reading, an intermediate: 0.6888, 0.7828,
+        # 0.8340) x the delivered share 0.95 x (1 - 0.70); read twice it would
+        # be x 0.70 more (0.1374, 0.1562, 0.1664)
+        ("limited", 0.6888 * 0.95 * 0.30),
+        ("brawl", 0.7828 * 0.95 * 0.30),
+        ("commander", 0.8340 * 0.95 * 0.30),
+    ],
+)
+def test_zurs_weirding_reads_the_option_once(board, hand):
+    assert cards_gained(test_card("Zur's Weirding"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )

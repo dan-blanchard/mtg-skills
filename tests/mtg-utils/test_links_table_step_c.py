@@ -1293,7 +1293,9 @@ def test_c3_another_players_choice_draws_at_the_condition_value(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        # Zur's Weirding ({3}{U} enchantment), left behind DRAW L43b: "If a
+        # Zur's Weirding ({3}{U} enchantment), behind DRAW L43b until record
+        # fixes, part five, fix 3 gave the record's view (terms.decided) the
+        # row's reading: "If a
         # player would draw a card, they reveal it instead. Then any other
         # player may pay 2 life. If a player does, put that card into its
         # owner's graveyard. Otherwise, that player draws a card." The
@@ -1301,8 +1303,8 @@ def test_c3_another_players_choice_draws_at_the_condition_value(board, hand):
         # (the owner's ruling on exclusive outcomes: "an "instead" or
         # "otherwise" the arm its condition gives at that condition's (...)
         # value and the other arm at the rest of it"), the other players'
-        # option read there once; deleting the row would read it a second
-        # time (x 0.70: 0.1374, 0.1562, 0.1664). The uses are the number's own
+        # option read there once; reading it again as another player's
+        # decision would take x 0.70 (0.1374, 0.1562, 0.1664). The uses are the number's own
         # replacement reading, an intermediate (0.6888, 0.7828, 0.8340).
         # limited: 0.6888 x 0.95 x 0.30 = 0.1963
         (LIMITED, 0.1963),

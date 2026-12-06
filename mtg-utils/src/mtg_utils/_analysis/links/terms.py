@@ -4958,10 +4958,20 @@ def decided(s: Site, *, share: Share | None = None) -> bool:
     which cards are in which pile, not whether the pile's instruction happens
     (the owner's ruling of 2026-12-04, "piles are certain; the other player
     shapes how many": ADR-0070's amendment "rulings for the table step"); the
-    picker of a pile is a choice (:attr:`Terms.choice`), no decider."""
+    picker of a pile is a choice (:attr:`Terms.choice`), no decider. The
+    "otherwise" of another player's option, where the record holds the
+    outcome (:func:`weighed_otherwise`), is that outcome's arm: the numbers
+    weigh it at the rest of the option's value (``outcomes.arm_chance``; the
+    owner's ruling R13 of 2026-12-02: "the other arm at the rest of it"), so
+    the option is no decider of it apart, read once ("Then any other player
+    may pay 2 life. If a player does, put that card into its owner's
+    graveyard. Otherwise, that player draws a card." — Zur's Weirding; record
+    fixes, part five, fix 3), as :func:`after_is_condition` reads no condition
+    there."""
     s = _at(s, share)
     a = s.record.after
-    return (a is not None and a.decider not in (None, "you")) or any(
+    weighed = a is not None and a.relation == "otherwise_of" and weighed_otherwise(s)
+    return (a is not None and not weighed and a.decider not in (None, "you")) or any(
         d.who != "you" and d.how != "splits_pile" for d in s.record.decides
     )
 
