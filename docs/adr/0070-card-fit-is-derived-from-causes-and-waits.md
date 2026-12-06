@@ -213,6 +213,8 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-08: [the token count, slice 0: the machinery, and the rows that move nothing](0070/2026-12-08-the-token-count-the-machinery.md)
 - 2026-12-08: [record fixes, part six: a misread exile, a ruled cost, and six more one-card gaps](0070/2026-12-08-record-fixes-part-six.md)
 - 2026-12-08: [the token count keeps its event rate (the token yardstick)](0070/2026-12-08-the-token-count-keeps-its-event-rate.md)
+- 2026-12-08: [the token count, slice 1: the small rows](0070/2026-12-08-the-token-count-the-small-rows.md)
+- 2026-12-08: [the token count, slice 2: the condition rows](0070/2026-12-08-the-token-count-the-condition-rows.md) (with the owner's ruling of 2026-12-09: the token count has no one-use cap)
 
 ## Consequences
 
