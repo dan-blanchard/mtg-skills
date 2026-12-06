@@ -2111,8 +2111,18 @@ def test_the_body_rows_each_row_is_deleted_with():
     game's), so every condition reads as the controller's own, neither the
     token count's reading nor the record's. Deleted together, either."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
-        "L1d": ("L1c",)
+        "L1d": ("L1c",),
+        "L1c": ("L1z",),
     }
+    # "Return target creature card from your graveyard to the battlefield.
+    # Then if the gift was promised and that creature isn't legendary, create
+    # a token that's a copy of that creature" (Coiling Rebirth)
+    assert _body_neither("Coiling Rebirth", frozenset({"L1c"})) == [
+        (0, "own_condition")
+    ]
+    assert (
+        _body_neither("Coiling Rebirth", legacy.deleted_with("L1c", legacy.BODY)) == []
+    )
     assert _body_neither("Death-Priest of Myrkul", frozenset({"L1d"})) == [
         (0, "own_condition")
     ]

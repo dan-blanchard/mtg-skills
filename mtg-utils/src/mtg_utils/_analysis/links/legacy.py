@@ -3183,6 +3183,12 @@ BODY: tuple[Departure, ...] = (
         258,
         _body_row(_open_condition(_PLAIN)),
         reads=_without_condition(_PLAIN),
+        # deleted alone, L1c leaves Coiling Rebirth's gift ("if the gift was
+        # promised", the controller's own) as its one condition, L1z having
+        # dropped "and that creature isn't legendary": own_condition True,
+        # where the whole table and the empty one both read False (the pair
+        # scan's one link)
+        delete_with=("L1z",),
     ),
     # held: no ruling says what the token count reads for a check of what the
     # instruction's own caster aims or pays (an X its controller chooses, CR
