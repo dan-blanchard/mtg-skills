@@ -1881,13 +1881,21 @@ def test_l1a_is_read_with_the_rows_of_its_terms():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Two rows cannot be deleted without a wrong answer: L1t and L1u hold an
+    """Four rows cannot be deleted without a wrong answer: L1v holds a wait
+    on giving up the card itself that the record names nothing for, L1x a
+    wait on an "up to" phase's parse drops (both read the condition value
+    deleted, where the text gives none); L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
     token." — Abstruse Interference; the made token's own "unless its
     controller pays {1}" — Mage's Attendant)."""
-    assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {"L1t", "L1u"}
+    assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {
+        "L1t",
+        "L1u",
+        "L1v",
+        "L1x",
+    }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
         assert link.opponent_decides is True
@@ -1943,6 +1951,17 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "At the beginning of your end step, sacrifice a non-Demon creature. If
         # you do, create a token that's a copy of this creature."
         ("L1e", "Dreadfeast Demon", 0, "conditional", True),
+        # "At the beginning of your end step, if this creature attacked this
+        # turn, return it to its owner's hand. If you do, create a number of
+        # 1/1 white Human Soldier creature tokens equal to its toughness."
+        ("L1v", "Riders of the Mark", 0, "conditional", True),
+        # "Whenever equipped creature attacks, defending player sacrifices a
+        # creature of their choice. If they do, you create a Walker token."
+        ("L1w", "Gisa's Favorite Shovel", 0, "conditional", True),
+        # "At the beginning of your end step, exile up to one target creature
+        # card from an opponent's graveyard. If you do, create a token that's a
+        # copy of this creature."
+        ("L1x", "Uchuulon", 0, "conditional", True),
         # "you may look at the top card of your library. If it shares a creature
         # type with this creature, you may reveal it. If you do, create a 2/2
         # green Wolf creature token."

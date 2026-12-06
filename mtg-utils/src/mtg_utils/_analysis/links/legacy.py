@@ -638,15 +638,18 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import cost_word
+from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     PARKED_OTHERWISE,
     TypedMirrorNode,
     condition_owned,
+    controller_side,
     counted_read,
     effect_wrapper_field,
     every_players_step,
     filter_controller,
+    filter_owners,
     gating_wrappers,
     iter_cost_leaves,
     iter_typed_nodes,
@@ -2890,6 +2893,57 @@ def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
     return test
 
 
+def _waited_on(d: BodyRead) -> object:
+    """The instruction the link's "if you do" waits on (the record's
+    ``After.on``), found among the nodes of the link's unit; ``None`` where
+    the record names none or it is not there."""
+    a = d.site.record.after
+    if a is None or a.on is None:
+        return None
+    key_of = d.site.terms.key_of
+    return next((x for x in iter_typed_nodes(d.unit.node) if key_of(x) == a.on), None)
+
+
+#: What an "if you do" after a mandatory instruction the board does not price
+#: waits on, where the record names nothing given up (``After.what`` empty):
+#: the card itself, another player's sacrifice, a card of another player's.
+_ITSELF, _THEIR_SACRIFICE, _THEIR_CARD = "itself", "their sacrifice", "their card"
+
+
+def _mandatory_shape(d: BodyRead) -> str:
+    """Which shape a mandatory wait with nothing given up named is
+    (:data:`_ITSELF` and the rest), ``""`` for any other: the instruction
+    waited on acts on the card itself (``boosts.named_object``: the card, or
+    an "it" the shared read places nowhere, which on such a trigger is the
+    card: "return it to its owner's hand. If you do" — Riders of the Mark),
+    is a sacrifice of another player's permanent, which its controller makes
+    (CR 701.21a: "its controller moves it from the battlefield directly to its
+    owner's graveyard"), or moves a card another player owns or controls."""
+    a = _on_share(d).record.after
+    if a is None or a.waits_on != "mandatory" or a.what:
+        return ""
+    on = _waited_on(d)
+    if on is None:
+        return ""
+    target = getattr(on, "target", None)
+    named = named_object(d.unit, on)
+    if tag_of(named) == "SelfRef" or (
+        named is None and tag_of(target) == "ParentTarget"
+    ):
+        return _ITSELF
+    if any(controller_side(o) == "opponents" for o in filter_owners(target)):
+        return _THEIR_SACRIFICE if tag_of(on) == "Sacrifice" else _THEIR_CARD
+    return ""
+
+
+def _mandatory(shape: str) -> Callable[[BodyRead], bool]:
+    """L1e and its splits: an "if you do" the record reads as a condition
+    after a mandatory instruction, of the shape ``shape``
+    (:func:`_mandatory_shape`)."""
+    waits = _waits_on("mandatory")
+    return lambda d: waits(d) and _mandatory_shape(d) == shape
+
+
 def _carried_unless(x: tm.Decider) -> bool:
     """Another player's "unless" the record carries to the instruction from
     an earlier one ("Counter target spell unless its controller pays {1}.
@@ -3059,11 +3113,56 @@ BODY: tuple[Departure, ...] = (
     Departure(
         "L1e",
         ("conditional", "own_condition"),
-        "an 'if you do' after a mandatory instruction the board does not price"
-        " is no condition of the token count",
-        11,
-        _body_row(_waits_on("mandatory")),
+        "an 'if you do' after a mandatory instruction that gives up something"
+        " of the controller's the board does not price is no condition of the"
+        " token count",
+        6,
+        _body_row(_mandatory("")),
         reads=_drop_after,
+    ),
+    # G54: "Giving up the card itself is always payable and is no condition"
+    Departure(
+        "L1v",
+        ("conditional", "own_condition"),
+        "an 'if you do' after a mandatory instruction on the card itself (exile,"
+        " return or convert it) is no condition of the token count",
+        3,
+        _body_row(_mandatory(_ITSELF)),
+        reads=_drop_after,
+        blocked_by="the record names nothing given up for the wait (After.what"
+        " empty, not the card itself), so terms.paid_mandatory does not read"
+        " G54's card itself there (Liliana, Heretical Healer's 'exile Liliana"
+        " (...) If you do', Soundwave, Sonic Spy's 'convert Soundwave. If you"
+        " do'; Riders of the Mark's 'return it', an 'it' the shared read cannot"
+        " place): with L1v deleted, these would read the condition value",
+    ),
+    # ONE-VALUE: whether another player has a creature to sacrifice is a state
+    # of the game, not their choice (the sacrifice is mandatory) and not a
+    # cost of the controller's
+    Departure(
+        "L1w",
+        ("conditional", "own_condition"),
+        "an 'if they do' after another player's mandatory sacrifice is no"
+        " condition of the token count",
+        1,
+        _body_row(_mandatory(_THEIR_SACRIFICE)),
+        reads=_drop_after,
+    ),
+    # held: "exile up to one target creature card from an opponent's graveyard.
+    # If you do" is the controller's option, which phase's parse drops
+    Departure(
+        "L1x",
+        ("conditional", "own_condition"),
+        "an 'if you do' after a mandatory move of a card another player owns"
+        " is no condition of the token count",
+        1,
+        _body_row(_mandatory(_THEIR_CARD)),
+        reads=_drop_after,
+        blocked_by="phase's parse drops the 'up to' of Uchuulon's 'exile up to"
+        " one target creature card from an opponent's graveyard. If you do'"
+        " (no up_to, no TargetOnly), so the record reads the wait as on a"
+        " mandatory instruction where the text gives the controller's option"
+        " (G62, G84): with L1x deleted, it would read the condition value",
     ),
     # ONE-VALUE: an option under a condition of its own is that condition
     Departure(
