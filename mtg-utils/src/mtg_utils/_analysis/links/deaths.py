@@ -45,13 +45,17 @@ from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 # (shared with the terms record); the names this module and its readers use
 # are kept here.
 from mtg_utils._analysis.links.supplies import (
+    OPEN_COUNTS,
     SUPPLIES,  # noqa: F401
+    Refill,
+    Uses,
     add_spends,
     fewer_uses,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
 )
+from mtg_utils._analysis.links.supplies import cost_count as _cost_count
 from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
 )
@@ -64,17 +68,21 @@ from mtg_utils._card_ir.crosswalk.reads import (
     COLOR_WORDS,
     MISSING,
     OPPONENT_ACTOR_TAGS,
+    LoggedObject,
+    ObjectFacts,
     acts_on_a_group,
     affected_tag,
     aggregate_filter,
     amount_factor,
     attack_trigger_side,
     cast_held,
+    cast_trigger_breadth,
     cast_with_keyword_name,
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
     delayed_trigger_conditions,
+    effect_conditional,
     effect_doer,
     effect_filter,
     effect_owner_player_scope,
@@ -86,6 +94,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     exiles_until_host_leaves,
     exiles_what_it_hits_instead,
+    filter_admits,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -113,6 +122,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     recipient_check,
     removes_its_card,
     sacrifices_every_match,
+    set_off_by_its_cast,
     static_affected,
     static_mode_tag,
     step_player,
@@ -833,7 +843,7 @@ class DeathLink:
     #: ("a hope counter on it for each creature you control": ``creatures``,
     #: ``supplies.counted_counter_uses``); the fewer of the two where both. ``None`` for
     #: any other link, and where the card enters with none the read can see.
-    counter_uses: int | str | None = None
+    counter_uses: Uses | None = None
     #: Whether a link that reaches all takes only one player's permanents
     #: ("Destroy all creatures target opponent controls" — Angrath, Minotaur
     #: Pirate; "each creature that player controls" — Balefire Dragon), not
@@ -1143,7 +1153,7 @@ def _death_link(
     gives_up: bool = False,
     sacrifices: int = 0,
     spends: tuple[tuple[str, int], ...] = (),
-    counter_uses: int | str | None = None,
+    counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
@@ -4618,14 +4628,204 @@ def _taps_itself(unit: AbilityUnit) -> bool:
     )
 
 
-def counter_uses(tree: ConceptTree, unit: AbilityUnit) -> int | str | None:
+def counter_uses(tree: ConceptTree, unit: AbilityUnit) -> Uses | None:
     """How many times an activated ability whose cost removes counters from
     the card itself can be paid out of the counters the card enters with
-    (:func:`_counted_counter_uses`; ``DeathLink.counter_uses``), ``None`` for
-    any other ability. The mana family reads it too (``ManaLink.counter_uses``:
-    Noble's Purse's three coin counters)."""
+    (:func:`_counted_counter_uses`; ``DeathLink.counter_uses``), or, where it
+    enters with none, out of what the card's own text makes of what a cost
+    leaf spends (:func:`own_refill`); ``None`` for any other ability. The mana
+    family reads it too (``ManaLink.counter_uses``: Noble's Purse's three coin
+    counters)."""
     spent = _spent_counter(unit)
-    return None if spent is None else _counted_counter_uses(tree, spent)
+    uses = None if spent is None else _counted_counter_uses(tree, spent)
+    if uses is not None:
+        return uses
+    return next(
+        (
+            found
+            for cnode in unit.costs
+            for leaf in iter_cost_leaves(cnode.node)
+            if (found := own_refill(tree, leaf)) is not None
+        ),
+        None,
+    )
+
+
+def own_refill(tree: ConceptTree, leaf: object) -> Refill | None:
+    """What the card's own text makes of what one activation cost leaf
+    spends, where the board has a rate for every instruction that makes it:
+    counters of the kind it removes from the card itself that the card's own
+    trigger puts on it ("At the beginning of your upkeep, put a spore counter
+    on this creature. Remove three spore counters from this creature: …" —
+    Thorn Thallid), energy its own trigger gives ("When this creature enters,
+    you get {E}{E}{E}{E}. {T}, Pay {E}{E}: …" — Aethertorch Renegade's first
+    ability), tokens it makes that the sacrifice it asks names ("When this
+    creature enters, create three 1/1 red Goblin creature tokens. {1}{R},
+    Sacrifice a Goblin: …" — Siege-Gang Commander). Such a cost is certain and
+    only late (the owner's G85: "a cost a card supplies itself (its own
+    counters, its own tokens, its own energy) reads as a DELAY, not a
+    chance"): :class:`supplies.Refill`. ``None`` (the count-once word stays)
+    where any instruction of the card that makes it is not a trigger the
+    board rates (:func:`_refill_event`), is under a condition, or makes an
+    amount the read does not fix; where another activated ability of the card
+    spends the same supply; or where the leaf's own amount is not fixed (an
+    X, "all")."""
+    spent = _refill_spent(leaf)
+    if spent is None:
+        return None
+    each, makes = spent
+    start = per = 0
+    events: set[str] = set()
+    sources: list[object] = []
+    for unit in tree.units:
+        made = [c.node for c in unit.effects if makes(c.node) != 0]
+        if not made:
+            continue
+        event = _refill_event(tree, unit)
+        if event is None or getattr(unit.node, "condition", None) is not None:
+            return None
+        for node in made:
+            amount = makes(node)
+            if amount < 0 or effect_conditional(unit.node, node):
+                return None
+            sources.append(node)
+            if event == "":
+                start += amount
+            else:
+                per += amount
+                events.add(event)
+    if len(events) > 1 or (not events and start < each):
+        return None
+    for unit in tree.units:
+        if unit.origin != "ability" or unit.kind != "Activated":
+            continue
+        for cnode in unit.costs:
+            for other in iter_cost_leaves(cnode.node):
+                found = None if other is leaf else _refill_spent(other)
+                if found is not None and any(found[1](n) != 0 for n in sources):
+                    # another ability spends the same supply: they share it
+                    return None
+    return Refill(each=each, start=start, per=per, event=next(iter(events), ""))
+
+
+def _fixed_spend(value: object) -> int | None:
+    """A cost leaf's fixed amount, ``None`` for one it leaves open (an X,
+    "all", "any number": ``supplies.OPEN_COUNTS``)."""
+    found = _cost_count(value)
+    return None if found is None or found in OPEN_COUNTS else found
+
+
+def _refill_spent(leaf: object) -> tuple[int, Callable[[object], int]] | None:
+    """What one activation cost leaf spends that the card's own text can make
+    (:func:`own_refill`): how much each use spends (a fixed amount, else
+    ``None``) and a read of an instruction giving how much of it the
+    instruction makes (``0`` none, ``-1`` an amount it does not fix):
+    counters of a named kind removed from the card itself (a +1/+1 counter, a
+    spore counter; a loyalty cost is loyalty's), energy paid (CR 107.14),
+    permanents sacrificed that its own tokens can be (a filter naming no
+    plain creature: those are priced by the creatures you have)."""
+    tag = tag_of(leaf)
+    target = getattr(leaf, "target", None)
+    if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
+        named = getattr(leaf, "counter_type", None)
+        kind = getattr(named, "data", named)
+        each = _fixed_spend(getattr(leaf, "count", 1))
+        if _loyalty_cost(leaf) is not None or not isinstance(kind, str) or not each:
+            return None
+        return each, lambda node: _puts_counters(node, kind)
+    if tag == "PayEnergy":
+        each = _fixed_spend(getattr(leaf, "amount", None))
+        return None if not each else (each, _gives_energy)
+    if (
+        tag == "Sacrifice"
+        and tag_of(target) not in (None, "SelfRef")
+        and not plain_creatures(target)
+    ):
+        each = _fixed_spend(getattr(leaf, "count", 1))
+        return None if not each else (each, lambda node: _makes_named(node, target))
+    return None
+
+
+def _fixed_amount(value: object) -> int:
+    """An instruction's amount for :func:`_refill_spent`: the fixed number, or
+    ``-1`` where it fixes none (a count, an X)."""
+    found = _cost_count(value)
+    return -1 if found is None else found
+
+
+def _puts_counters(node: object, kind: str) -> int:
+    """The counters of ``kind`` an instruction puts on the card itself."""
+    if (
+        tag_of(node) != "PutCounter"
+        or tag_of(getattr(node, "target", None)) != "SelfRef"
+        or getattr(node, "counter_type", None) != kind
+    ):
+        return 0
+    return _fixed_amount(getattr(node, "count", None))
+
+
+def _gives_energy(node: object) -> int:
+    """The energy an instruction gives its controller ("you get {E}{E}{E}")."""
+    if tag_of(node) != "GainEnergy":
+        return 0
+    return _fixed_amount(getattr(node, "amount", None))
+
+
+def _makes_named(node: object, named: object) -> int:
+    """The tokens an instruction makes under your control that ``named`` (a
+    sacrifice's filter) takes: each token's types read as the object's
+    (``reads.filter_admits`` on a token of yours that is not the card)."""
+    if tag_of(node) != "Token" or tag_of(getattr(node, "owner", None)) not in (
+        None,
+        "Controller",
+    ):
+        return 0
+    words = [w for w in list_field(node, "types") if isinstance(w, str)]
+    facts = ObjectFacts(
+        types=frozenset(w for w in words if w in PERMANENT_TYPES),
+        subtypes=frozenset(w for w in words if w not in PERMANENT_TYPES),
+        supertypes=frozenset(),
+        colors=frozenset(),
+    )
+    token = LoggedObject(
+        is_source=False, token=True, controller_side="you", owner_side="you"
+    )
+    if filter_admits(named, facts, token) is not True:
+        return 0
+    return _fixed_amount(getattr(node, "count", None))
+
+
+def _refill_event(tree: ConceptTree, unit: AbilityUnit) -> str | None:
+    """The rate the board has for a trigger of the card that makes what an
+    activation cost spends (:attr:`supplies.Refill.event`): ``""`` its own
+    entering as the card cast from the hand enters (once, as it arrives), a
+    step of each of your own turns, a land of yours entering, its own combat
+    (an attack: ``Board.attack_rate``; a combat event,
+    ``Board.combat_rate``), your own cast of a group the card-draw number
+    measures (``reads.cast_trigger_breadth``); ``None`` for any other (an
+    activated ability, a static, another event, a step of other players'
+    turns, an ability that works only from the graveyard)."""
+    if unit.origin != "trigger" or works_only_from_graveyard(unit):
+        return None
+    if is_self_enters_trigger(unit) and set_off_by_its_cast(unit):
+        return ""
+    facts = event_facts(tree, unit)
+    step = facts.get("step")
+    if (
+        unit.trigger_event == "phase"
+        and facts.get("turns") == ""
+        and isinstance(step, str)
+    ):
+        return f"step:{step}"
+    if facts.get("landfall"):
+        return "landfall"
+    combat = facts.get("combat")
+    if isinstance(combat, str) and combat:
+        return f"combat:{combat}"
+    if unit.trigger_event == "attacks" and tag_of(_watched(unit)) in (None, "SelfRef"):
+        return "combat:attacks"
+    breadth = cast_trigger_breadth(unit.node)
+    return f"cast:{breadth}" if breadth else None
 
 
 def untapped_by(tree: ConceptTree, unit: AbilityUnit) -> str:

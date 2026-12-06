@@ -75,6 +75,7 @@ from mtg_utils._analysis.links.impact import (
     paced,
     passed_step_share,
     printed_value,
+    refill_of,
     repeat_reading,
     sick_wait,
     stays_as,
@@ -562,6 +563,7 @@ def uses(
         event=link.rate_event,
         use_kind=link.use_kind,
         arrival_rate=arrival,
+        refill=refill_of(link),
     )
     if phase_step:
         profile = tuple((turn, count * each) for turn, count in profile)

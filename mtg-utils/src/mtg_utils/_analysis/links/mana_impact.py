@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.impact import (
     outcomes_weighed,
     paced,
     printed_value,
+    refill_of,
     repeat_reading,
     sick_wait,
     stays_as,
@@ -336,6 +337,7 @@ def uses(
         event=link.rate_event,
         cap=math.inf if fed is None or fed_rate else fed,
         own_tap=_taps_its_land(link),
+        refill=refill_of(link),
     )
     if fed is not None:
         if fed_rate:

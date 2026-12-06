@@ -2414,7 +2414,9 @@ class _Builder:
                 if signed >= 0:
                     return ""
                 count = -signed
-        blocked = supplies.cost_blockers(self.tree, leaf)
+        # a supply the card's own text makes is a delay only for an
+        # activation cost (ADR-0070's amendment "costs, part three")
+        blocked = supplies.cost_blockers(self.tree, leaf, refilled=when == "activation")
         spend = supplies.cost_spend(leaf)
         self.payments[key] = Payment(
             what=what,
@@ -4984,7 +4986,7 @@ def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
     )
 
 
-def counters_given(s: Site) -> int | str | None:
+def counters_given(s: Site) -> supplies.Uses | None:
     """How many uses the card's own counters pay for where the instruction
     waits on the option priced as a cost (:func:`priced_option`) or the
     mandatory cost the board prices (:func:`paid_mandatory`) that removes

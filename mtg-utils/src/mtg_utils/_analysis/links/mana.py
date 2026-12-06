@@ -57,7 +57,12 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, decides, other_arm
-from mtg_utils._analysis.links.supplies import add_spends, cost_spends, fewer_uses
+from mtg_utils._analysis.links.supplies import (
+    Uses,
+    add_spends,
+    cost_spends,
+    fewer_uses,
+)
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
@@ -775,7 +780,7 @@ class ManaLink:
     #: three coin counters: 3), as a death link's (``deaths.counter_uses``);
     #: and the event of the card's own trigger that untaps a card that doesn't
     #: untap in your untap step (``deaths.untapped_by``).
-    counter_uses: int | str | None = None
+    counter_uses: Uses | None = None
     untapped_by: str = ""
     #: Whether the card itself enters the battlefield tapped (CR 614.1d: "This
     #: artifact enters tapped" — Worn Powerstone; ``reads.enters_tapped_itself``),
@@ -2875,7 +2880,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     derived["spends"],
                 )
                 derived["counter_uses"] = fewer_uses(
-                    cast("int | str | None", facts.get("counter_uses")),
+                    cast("Uses | None", facts.get("counter_uses")),
                     derived["counter_uses"],
                 )
                 link = replace(link, **facts)  # type: ignore[arg-type]

@@ -11,7 +11,7 @@ same (the whole-pool identity of every link fact and number proves it).
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -34,6 +34,12 @@ if TYPE_CHECKING:
 #: The count phase writes for a number the cost leaves open (an X: u32's
 #: largest value).
 UNBOUNDED_COUNT = 2**32 - 1
+
+#: The counts phase writes for an amount a cost leaves open, u32's three
+#: largest values: an X (:data:`UNBOUNDED_COUNT`), "all" ("Remove all pain
+#: counters" — Torture Chamber) and "any number" ("Remove any number of
+#: charge counters" — Geistflame Reservoir).
+OPEN_COUNTS: frozenset[int] = frozenset(UNBOUNDED_COUNT - k for k in range(3))
 
 
 def loyalty_cost(leaf: object) -> int | None:
@@ -362,18 +368,51 @@ def add_spends(
     return tuple(sorted(out.items()))
 
 
-def fewer_uses(*uses: int | str | None) -> int | str | None:
+class Refill(NamedTuple):
+    """What the card's own text makes of the supply one activation cost
+    spends, where that cost is a delay and not a chance (ADR-0070's amendment
+    "costs, part three": the owner's G85, "a cost a card supplies itself (its
+    own counters, its own tokens, its own energy) reads as a DELAY"): what
+    one use spends (``each``), what the card has of it as it arrives
+    (``start``: energy or tokens its own enters trigger gives), and what each
+    of its producing events gives (``per``) on the event's rate the board
+    already has (``event``: ``step:<Step>`` a step of each of your turns,
+    ``landfall``, ``combat:<event>`` its own combat, ``cast:<breadth>`` your
+    own cast of a measured group; ``""`` none, the start alone). Read by
+    ``impact.refill_wait`` (the turns before it first pays a use) and
+    ``impact.counter_bound`` (the uses it pays for over a game), as a
+    ``counter_uses`` the counters it enters with are."""
+
+    each: int
+    start: int = 0
+    per: int = 0
+    event: str = ""
+
+
+#: What a cost's uses are bounded by (``DeathLink.counter_uses``): a number of
+#: uses (``-1`` an X), a count the board carries, or the card's own refill.
+Uses = int | str | Refill
+
+
+def fewer_uses(*uses: Uses | None) -> Uses | None:
     """Of the uses counters pay for (:func:`counted_counter_uses`: ``-1`` an
-    X, read as ``costs.X_COST_VALUE``; a count the board carries), the
-    fewest; ``None`` where none is read: an activation cost's and those given
-    up as the ability resolves. A number beside a count the board carries is
-    taken as the fewer (no card of the bulk has both, 2026-12-05)."""
+    X, read as ``costs.X_COST_VALUE``; a count the board carries; a
+    :class:`Refill`), the fewest; ``None`` where none is read: an activation
+    cost's and those given up as the ability resolves. A number beside a
+    count the board carries or a refill is taken as the fewer (no card of the
+    bulk has both, 2026-12-05)."""
     read = [n for n in uses if n is not None]
     if not read:
         return None
     return min(
         read,
-        key=lambda n: math.inf if isinstance(n, str) else X_COST_VALUE if n < 0 else n,
+        key=lambda n: (
+            n
+            if isinstance(n, int) and n >= 0
+            else X_COST_VALUE
+            if isinstance(n, int)
+            else math.inf
+        ),
     )
 
 
@@ -417,7 +456,11 @@ def counted_counter_uses(tree: ConceptTree, leaf: object) -> int | str | None:
 
 
 def cost_blockers(
-    tree: ConceptTree, cost: object, *, any_land_type: bool = False
+    tree: ConceptTree,
+    cost: object,
+    *,
+    any_land_type: bool = False,
+    refilled: bool = False,
 ) -> tuple[str, ...]:
     """The cost leaves of an activated ability the number does not price.
     It prices mana (an X at ``costs.X_COST_VALUE``), a tap of the card,
@@ -426,7 +469,9 @@ def cost_blockers(
     named (capped by the creatures you have: ``DeathLink.sacrifices``),
     counters removed from the card itself where the counters it enters with
     bound the uses (:func:`counted_counter_uses`), and a supply it caps the
-    uses by (:func:`cost_spend`: life, cards, lands, other creatures)."""
+    uses by (:func:`cost_spend`: life, cards, lands, other creatures). With
+    ``refilled`` (an activation cost's leaf), also a supply the card's own
+    text makes on a rate the board has (``deaths.own_refill``: a delay)."""
     out: list[str] = []
     for leaf in iter_cost_leaves(cost):
         tag = tag_of(leaf) or ""
@@ -457,6 +502,11 @@ def cost_blockers(
             if loyalty_cost(leaf) is not None:
                 continue
             if counted_counter_uses(tree, leaf) is not None:
+                continue
+        if refilled:
+            from mtg_utils._analysis.links.deaths import own_refill
+
+            if own_refill(tree, leaf) is not None:
                 continue
         out.append(cost_word(tag))
     return tuple(dict.fromkeys(out))

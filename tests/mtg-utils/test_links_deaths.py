@@ -21,6 +21,7 @@ from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     feeds,
 )
+from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils.testkit import test_card, test_phase_records
 
@@ -1604,9 +1605,13 @@ def test_an_attached_creatures_effect_reaches_one():
 def test_boast_and_energy_are_read():
     """A boast can be activated only in a turn its creature attacked (CR
     702.142a: Eradicator Valkyrie); "Pay eight {E}" (Aethersquall Ancient) is
-    energy, which the number does not price (CR 107.14)."""
+    energy (CR 107.14) its own upkeep trigger gives three of each of your
+    turns: a delay the number reads (ADR-0070's amendment "costs, part
+    three"), no count-once word."""
     assert _link_by("Eradicator Valkyrie", "sacrifice", role="effect").attacked
-    assert "energy" in _link_by("Aethersquall Ancient", "move").unpriced
+    link = _link_by("Aethersquall Ancient", "move")
+    assert "energy" not in link.unpriced
+    assert link.counter_uses == Refill(each=8, per=3, event="step:Upkeep")
 
 
 def test_an_or_of_narrowings_is_one_token():

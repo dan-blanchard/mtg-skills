@@ -53,6 +53,7 @@ from mtg_utils._analysis.links.outcomes import (
     arm_chance,
     combine,
 )
+from mtg_utils._analysis.links.supplies import Refill, Uses
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     ends_on_another_decline,
@@ -2993,11 +2994,22 @@ def from_turn(
     )
 
 
+#: How many of your turns a use waits after a copy arrives: one number for
+#: every copy, or one read off each copy's own arrival turn (``None``: that
+#: copy's use never comes; :func:`refill_wait`).
+Wait = int | Callable[[int], int | None]
+
+
+def _lag_at(wait: Wait, cast: int) -> int | None:
+    """:data:`Wait` for the copy that arrives on own turn ``cast``."""
+    return wait if isinstance(wait, int) else wait(cast)
+
+
 def turn_weights(
     mana_value: float,
     board: Board,
     stays: Stays = "",
-    wait: int = 0,
+    wait: Wait = 0,
 ) -> tuple[tuple[int, float], ...]:
     """Each of your turns a card of ``mana_value`` is out, from the one it can
     first be cast (and ``wait`` turns more: a creature's {T} ability waits out
@@ -3019,22 +3031,24 @@ def turn_weights(
 
 
 def arrival_profiles(
-    mana_value: float, board: Board, stays: Stays = "", wait: int = 0
+    mana_value: float, board: Board, stays: Stays = "", wait: Wait = 0
 ) -> tuple[tuple[int, tuple[tuple[int, float], ...]], ...]:
     """:func:`turn_weights` kept apart by the turn the card arrives: for each
     arrival turn, the weights of the turns out from it (its share times
-    :func:`from_turn`). A stock a cost spends (life, lands) is counted from
-    each arrival on its own (:func:`supply_over`)."""
+    :func:`from_turn`; a copy whose ``wait`` never ends has none). A stock a
+    cost spends (life, lands) is counted from each arrival on its own
+    (:func:`supply_over`)."""
     return tuple(
-        (cast, from_turn(cast, board, stays, wait, mana_value, share))
+        (cast, from_turn(cast, board, stays, lag, mana_value, share))
         for cast, share in board.arrival.turns(
             mana_value, board.reaches, arrival_class(stays)
         )
+        if (lag := _lag_at(wait, cast)) is not None
     )
 
 
 def once_after(
-    mana_value: float, board: Board, stays: Stays, later: int, ready: int = 0
+    mana_value: float, board: Board, stays: Stays, later: Wait, ready: int = 0
 ) -> tuple[tuple[int, float], ...]:
     """A one-shot use ``later`` of your turns after each copy of a card of
     ``mana_value`` arrives (:func:`use_turns`: one held back, as by summoning
@@ -3049,7 +3063,10 @@ def once_after(
     for cast, share in board.arrival.turns(
         mana_value, board.reaches, arrival_class(stays)
     ):
-        turn = max(cast + later, ready)
+        lag = _lag_at(later, cast)
+        if lag is None:
+            continue
+        turn = max(cast + lag, ready)
         if turn >= len(board.reaches):
             continue
         weight = (
@@ -3066,7 +3083,7 @@ def _arrival_weighted(
     mana_value: float,
     board: Board,
     stays: Stays,
-    wait: int,
+    wait: Wait,
     first: float,
     later: float = 1.0,
 ) -> tuple[tuple[int, float], ...]:
@@ -3243,6 +3260,7 @@ def use_turns(
     arrival_share: float | None = None,
     cap: float = math.inf,
     own_tap: bool = False,
+    refill: Refill | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3307,7 +3325,11 @@ def use_turns(
     the asked mana is: a one-shot is not ready before that turn, and a
     repeatable one is held back a turn past its mana (a wait it shares with
     one held back for another reason, not added to it). The measured use-rate
-    path does not read it."""
+    path does not read it. With ``refill``, the cost spends what the card's
+    own text makes (:class:`supplies.Refill`): the ability waits for the turn
+    that first pays a use (:func:`refill_wait`, a wait it shares with the
+    others), and never goes off where none ever comes; how often the refill
+    pays again bounds the uses (``paced``, :func:`counter_bound`)."""
 
     cls = arrival_class(stays)
 
@@ -3334,6 +3356,19 @@ def use_turns(
             (turn, share * _still_out(board, stays, loyalty_wait))
             for turn, share in once(mana_value + loyalty_wait)
         )
+
+    def after(base: int, more: int = 0) -> Wait:
+        # ``base`` turns, or the turn the card's own refill first pays a
+        # use, whichever is later (each copy by its own arrival), and
+        # ``more`` turns past it
+        if refill is None:
+            return base + more
+        return lambda cast: (
+            None
+            if (filled := refill_wait(refill, cast, board)) is None
+            else max(base, filled) + more
+        )
+
     asked = float(mana or 0) + x * X_COST_VALUE
     start = max(mana_value, asked)
     # a land of yours entering: under the on-curve cast the cast turn's land
@@ -3343,7 +3378,7 @@ def use_turns(
     # one more land than the mana asked (CR 107.5)
     own = int(own_tap and asked > 0)
     if not repeatable:
-        if wait > 0 or passed or own:
+        if wait > 0 or passed or own or refill is not None:
             # a one-shot held back ``wait`` turns (summoning sickness, CR
             # 302.6: a {T} ability, a trigger on the card's own attack; the
             # mana number's activation of a card that enters tapped or asks
@@ -3355,7 +3390,7 @@ def use_turns(
             # still out; not as a card that much dearer
             paid = asked + own
             ready = board.arrival.first(paid) if paid > mana_value else 0
-            return once_after(mana_value, board, stays, wait + passed, ready)
+            return once_after(mana_value, board, stays, after(wait + passed), ready)
         # a one-shot on the turn the card arrives; one asking more mana than
         # its card with no wait keeps the dearer card's arrival until the
         # use-rate rows it waits for are measured (ADR-0070's amendment "a
@@ -3371,7 +3406,7 @@ def use_turns(
         cost = round(asked)
         factor = board.attack_rate if attacked else 1.0
         used: dict[int, float] = {}
-        for cast, weights in arrival_profiles(mana_value, board, stays, wait):
+        for cast, weights in arrival_profiles(mana_value, board, stays, after(wait)):
             for turn, weight in weights:
                 # E28's mana left: the turn's mana less the cost, and on the
                 # turn the card arrives its own mana value too (E28 v5.1's
@@ -3384,7 +3419,7 @@ def use_turns(
         return tuple(sorted(used.items()))
     # held back a turn past its mana by the land's own tap, or as long as
     # another wait holds it, whichever is longer
-    held = max(wait, own) + passed
+    held = after(max(wait, own), passed)
     if arrival_rate is not None and rate is not None:
         # the turn each copy arrives at its own rate, the later turns at ``rate``
         return _arrival_weighted(start, board, stays, held, arrival_rate, rate)
@@ -3478,7 +3513,7 @@ class Paced(Protocol):
     (``deaths.DeathLink``) and a mana link (``mana.ManaLink``) both carry."""
 
     @property
-    def counter_uses(self) -> int | str | None: ...
+    def counter_uses(self) -> Uses | None: ...
     @property
     def watched(self) -> tuple[str, ...]: ...
     @property
@@ -3532,7 +3567,7 @@ def paced(
 
 
 def counter_bound(
-    uses: int | str, mana_value: float, board: Board, stays: Stays = ""
+    uses: Uses, mana_value: float, board: Board, stays: Stays = ""
 ) -> float:
     """The uses the counters a card of ``mana_value`` enters with pay for
     over a game, per seen copy (``counter_uses``,
@@ -3542,7 +3577,21 @@ def counter_bound(
     on it for each creature you control." — Dawn of a New Age:
     ``creatures``), that count on the board on the turn each copy arrives
     (``mana_impact.count_on`` by turn), by the share of copies cast then
-    (:func:`cast_by`'s own weights)."""
+    (:func:`cast_by`'s own weights); the card's own refill
+    (:class:`supplies.Refill`: what its own text makes of what the cost
+    spends), each use it pays for on the turn it has paid for it, while the
+    copy is still out (:func:`refill_paid`)."""
+    if isinstance(uses, Refill):
+        return sum(
+            share
+            * board.reaches[turn]
+            * _still_out(board, stays, turn - cast, cast, mana_value)
+            * paid
+            for cast, share in board.arrival.turns(
+                mana_value, board.reaches, arrival_class(stays)
+            )
+            for turn, paid in refill_paid(uses, cast, board)
+        )
     if not isinstance(uses, str):
         bound = X_COST_VALUE if uses < 0 else float(uses)
         return bound * cast_by(mana_value, board, stays)
@@ -3557,6 +3606,60 @@ def counter_bound(
         )
         if turn < len(board.reaches)
     )
+
+
+def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int], ...]:
+    """The uses the card's own refill (:class:`supplies.Refill`) pays for on
+    each of your turns from own turn ``cast``, the turn its copy arrives:
+    what it has of the supply grows by what its producing event makes on
+    each turn, at the rate the board already has for the event (a step of
+    your turn each turn, CR 500.1, one the arrival turn has passed from the
+    next, :data:`PASSED_STEPS`; a land of yours entering at
+    :meth:`Board.land_drop_on` from the next, as :func:`use_turns` reads
+    landfall; its own combat at :attr:`Board.attack_rate` or
+    :meth:`Board.combat_rate` from the next, summoning sickness, CR 302.6;
+    your own cast at the card-draw number's measured group rate, the
+    arrival round's on the turn it arrives), and a use is paid each time
+    what it has reaches another ``each`` (the expected supply, whole uses
+    only: a cost is paid in full or not, CR 118.3)."""
+    kind, _, detail = refill.event.partition(":")
+    have = float(refill.start)
+    paid = 0
+    out: list[tuple[int, int]] = []
+    for turn in range(cast, len(board.reaches)):
+        later = turn > cast
+        if kind == "step":
+            have += refill.per if later or detail not in PASSED_STEPS else 0
+        elif kind == "landfall" and later:
+            have += refill.per * board.land_drop_on(turn)
+        elif kind == "combat" and later:
+            rate = (
+                board.attack_rate if detail == "attacks" else board.combat_rate(detail)
+            )
+            have += refill.per * rate
+        elif kind == "cast":
+            group = _figure("cast_trigger", detail)
+            rate = group["per_turn_out" if later else "arrival_round"]["value"]
+            have += refill.per * float(rate)
+        now = math.floor(have / refill.each + 1e-9)
+        if now > paid:
+            out.append((turn, now - paid))
+            paid = now
+    return tuple(out)
+
+
+def refill_of(link: Paced) -> Refill | None:
+    """The card's own refill a link's cost spends (``counter_uses``), if any."""
+    uses = link.counter_uses
+    return uses if isinstance(uses, Refill) else None
+
+
+def refill_wait(refill: Refill, cast: int, board: Board) -> int | None:
+    """Your turns after a copy arrives on own turn ``cast`` until the card's
+    own refill first pays a use (:func:`refill_paid`): a delay, not a chance
+    (the owner's G85); ``None`` where it never does within the board's
+    turns."""
+    return next((turn - cast for turn, _paid in refill_paid(refill, cast, board)), None)
 
 
 def at_chapter(
@@ -3758,6 +3861,7 @@ def uses_by_turn(
         wait=wait,
         arrival_share=arrival_share,
         use_kind="" if link.via else link.use_kind,
+        refill=None if link.via else refill_of(link),
     )
     if link.back_face and link.chapter and profile:
         # a Saga chapter on the back face of a card that transforms (CR 712.2:

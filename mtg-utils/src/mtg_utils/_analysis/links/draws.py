@@ -54,7 +54,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
-from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
+from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_CHOOSERS,
     SEARCH_COUNT_CAP,
@@ -777,7 +777,7 @@ class DrawLink:
     attacked: bool = False
     sacrifices: int = 0
     spends: tuple[tuple[str, int], ...] = ()
-    counter_uses: int | str | None = None
+    counter_uses: Uses | None = None
     untapped_by: str = ""
     needs_copy: bool = False
     #: For a trigger on its controller's own cast ("Whenever you cast …"), how
@@ -3009,7 +3009,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                         link.spends,
                     )
                     uses = fewer_uses(
-                        cast("int | str | None", facts["counter_uses"]),
+                        cast("Uses | None", facts["counter_uses"]),
                         link.counter_uses,
                     )
                     used = {
