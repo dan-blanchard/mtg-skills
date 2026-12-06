@@ -303,7 +303,7 @@ Skeletal Swarming 4.509 (the two every end step at the value, 0.70 x 6.4413, now
 link) and 5.475 once the "instead" is read (the plain Skeleton 3.2207 plus 0.70 x (6.4413 -
 3.2207); 3.804 with the cap).
 
-Two cards the review left as judgment calls now read a number their text does not allow:
+Three cards now read every use at the value although each use removes the card: Marit Lage's Slumber, Dark Depths and Thopter Assembly (Marit Lage's Slumber, 2.196, and Dark Depths, 1.493, read more than the one Marit Lage their text can make; Thopter Assembly, 4.899, is under one use's five tokens: its error is the repeat). Of them,
 Marit Lage's Slumber ("At the beginning of your upkeep, if you control ten or more snow
 permanents, sacrifice Marit Lage's Slumber. If you do, create Marit Lage") reads every
 upkeep at the value, 2.196 on Commander (main 3.137, the cap 0.468), though its one use
@@ -356,3 +356,19 @@ which no value reads).
    plus this commit's `legacy.py` docstring, the source dumped: "STANDING CHECKS
    (08b51b82-dirty): PASS", a/b 40 PASS, c PASS; check d's table
    `draw-check-08b51b82-dirty.txt`).
+
+### What the verification of fix round 1 left (2026-12-09)
+
+The same independent reviewer (`~/mtg/tuner-work/cause-graph/drafts/verify-token-value-2-fix1.md`)
+recomputed, from `impact.times`, the value on a one-shot and 0.70 times the repeating reading
+on a repeating maker for the 403 movers on the three boards: none differs. Against main no
+card is up, none above main's value, nothing else moved, lanes 0; the round changes only
+`body_worth`, `body_readings` and `_body_routes`, which only `bodies` calls. Its hand values
+on Commander equal the code's (Georgiou, Terran Emperor 15.583; Jadar, Ghoulcaller of
+Nephalia 1.991, main 2.844; Ophiomancer 1.905, main 2.722; Hidden Stockpile 2.810; Siege-Gang
+Lieutenant 3.609; Andúril, Flame of the West 2.235). With the cap put back nineteen named
+tests fail. Of the five repeatable token links on the bulk whose use removes the card, two
+read rightly (Stensia Uprising; Tellah, Great Sage: the removal is a later, optional or
+conditioned step) and three are misread, all below main's value and left for a slice of
+their own (the backlog): Thopter Assembly 6.999 on main, 4.899 now; Marit Lage's Slumber
+3.137, 2.196; Dark Depths 2.133, 1.493.
