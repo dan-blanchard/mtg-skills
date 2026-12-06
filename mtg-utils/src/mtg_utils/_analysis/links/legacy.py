@@ -1230,6 +1230,58 @@ def _noncreature_own_combat(d: DrawRead) -> bool:
     )
 
 
+#: The kinds of object the board measures a supply of, which an option
+#: acting on one of the controller's own always finds (plain creatures and
+#: lands; ``supplies.SUPPLIES``), and a filter's words that name no kind.
+_MEASURED_OR_NO_KIND: frozenset[str] = frozenset(
+    {"Creature", "Land", "Card", "Permanent"}
+)
+
+
+def _option_node(d: DrawRead, on: tm.TermsKey) -> object | None:
+    """The instruction at ``on`` in the link's unit (the option an "if you
+    do" waits on)."""
+    if d.unit is None:
+        return None
+    tt = d.site.terms
+    return next((n for n in iter_typed_nodes(d.unit.node) if tt.key_of(n) == on), None)
+
+
+def _named_kind(flt: object) -> bool:
+    """Whether a filter names a kind of object other than those
+    :data:`_MEASURED_OR_NO_KIND` covers (a subtype, an artifact, an
+    enchantment: "a Curse")."""
+    if tag_of(flt) in ("Or", "And"):
+        return any(_named_kind(arm) for arm in list_field(flt, "filters"))
+    words = [
+        w.inner if isinstance(w, MirrorVariant) else w
+        for w in list_field(flt, "type_filters")
+    ]
+    return tag_of(flt) == "Typed" and any(
+        isinstance(w, str) and w not in _MEASURED_OR_NO_KIND for w in words
+    )
+
+
+def _needs_an_object_of_yours(d: DrawRead) -> bool:
+    """W10: the link waits on the controller's own free option
+    (``terms.free_choice``, on its share) whose instruction acts on an object
+    of a named kind the controller must already have, outside the supplies
+    the board measures: one attached to them that they attach elsewhere
+    (phase's ``Attach`` of an ``attachment``: "you may attach a Curse attached
+    to you to one of your opponents. If you do, draw two cards." — Lynde,
+    Cheerful Tormentor), or one under their control the instruction names
+    (its target's controller ``You``). A plain creature or a land, which the
+    board measures, and the card itself, always there, are none."""
+    a = tm.resolved(d.site.record, d.share).after
+    if a is None or a.on is None or not tm.free_choice(a):
+        return False
+    node = _option_node(d, a.on)
+    if tag_of(node) == "Attach":
+        return _named_kind(getattr(node, "attachment", None))
+    target = getattr(node, "target", None)
+    return filter_controller(target, d.unit) == "You" and _named_kind(target)
+
+
 def _r6(_link: DrawLink) -> tuple[str, ...]:
     return (R6,)
 
@@ -1256,6 +1308,7 @@ _W5 = _wait_not_carried
 _W6 = _with_its_own_removal
 _W7 = _unread_cast_terms
 _W9 = _noncreature_own_combat
+_W10 = _needs_an_object_of_yours
 
 
 DRAW_HOLDS: tuple[Departure, ...] = (
@@ -1382,6 +1435,26 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " nothing ties an animation to a combat trigger); with L2i deleted,"
         " Izzet Keyrune would read a combat rate it has only when animated,"
         " 0.206 to 0.284 cards on Commander",
+    ),
+    Departure(
+        "L2j",
+        ("unpriced",),
+        "an optional repeating trigger whose free option acts on an object of a"
+        " named kind the controller must already have, outside the supplies the"
+        " board measures ('At the beginning of your upkeep, you may attach a"
+        " Curse attached to you to one of your opponents. If you do, draw two"
+        " cards.' — Lynde, Cheerful Tormentor) is held to one use",
+        1,
+        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W6, _W7, _W9),
+        words=_r6,
+        blocked_by="RULED (the coordinator's G84, 2026-12-06, under the owner's"
+        " delegation: 'An optional repeating trigger whose option needs an"
+        " object of the controller's that no input measures counts once, by"
+        " G72's reason, even where the option gives nothing up'): released by"
+        " a measured input of the objects of the named kind attached to the"
+        " controller or under their control by turn (Lynde's Curses attached"
+        " to you); with L2j deleted, Lynde would read every upkeep, 1.154 to"
+        " 3.220 cards on Commander",
     ),
 )
 

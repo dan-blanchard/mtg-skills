@@ -456,8 +456,13 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
     [
         # "At the beginning of your upkeep, you may attach a Curse attached to you
         # to one of your opponents. If you do, draw two cards.": nothing of yours
-        # given up. Main 0.808 = 0.70 x 1.154 on Commander; free: 0.808 / 0.70.
+        # given up, but it needs a Curse attached to you, which no input
+        # measures, so it counts once (G84, G72's reason: row L2j). Main 0.808 =
+        # 0.70 x 1.154 on Commander; free and once: 0.808 / 0.70 = 1.154
+        # (limited 0.608 / 0.70 = 0.868, Brawl 0.824 / 0.70 = 1.178)
         ("Lynde, Cheerful Tormentor", "commander", 1.154, "gained"),
+        ("Lynde, Cheerful Tormentor", "limited", 0.868, "gained"),
+        ("Lynde, Cheerful Tormentor", "brawl", 1.178, "gained"),
         # "At the beginning of each upkeep, you may transform Aang (...) If you
         # do, you gain 4 life, draw four cards (...)": the card itself turned
         # over, nothing given up. Main 2.657 / 0.70 = 3.796.
@@ -547,3 +552,38 @@ def test_g82_curse_of_chaos_draws_on_your_share_from_spare_cards():
     priced, 0.144 / 0.70 = 0.2057 (the move +0.062)."""
     got = cards_gained(test_card("Curse of Chaos"), BOARDS["commander"])
     assert abs(got - 0.2057) < WITHIN
+
+
+# ── G84: a free option that needs an object of yours no input measures ───────
+
+
+def test_g84_the_hold_is_what_keeps_lynde_to_one_use():
+    """Row L2j (the coordinator's G84, under the owner's delegation, by G72's
+    reason): Lynde, Cheerful Tormentor's free option needs a Curse attached to
+    you, which no input measures, so its upkeep draw counts once (1.154 cards
+    on Commander). The row alone puts the count-once word on its draw: built
+    with the row removed, the draw carries no such word and would read every
+    upkeep (3.220). Its predicate reads the option's own structure (an
+    ``Attach`` of a named kind, ``legacy._needs_an_object_of_yours``)."""
+    from mtg_utils._analysis.links import draws, legacy
+
+    def words(table: tuple[legacy.Departure, ...]) -> list[tuple[str, ...]]:
+        saved = legacy.DRAW
+        legacy.DRAW = table
+        try:
+            return [
+                link.unpriced
+                for tree in trees_for(test_card("Lynde, Cheerful Tormentor"))
+                for link in draws._tree_links(tree)
+                if link.verb == "Draw"
+            ]
+        finally:
+            legacy.DRAW = saved
+
+    held = words(legacy.DRAW)
+    free = words(tuple(dep for dep in legacy.DRAW if dep.flag != "L2j"))
+    assert held
+    assert all(legacy.R6 in w for w in held)
+    assert not any(legacy.R6 in w for w in free)
+    got = cards_gained(test_card("Lynde, Cheerful Tormentor"), BOARDS["commander"])
+    assert abs(got - 1.154) < WITHIN
