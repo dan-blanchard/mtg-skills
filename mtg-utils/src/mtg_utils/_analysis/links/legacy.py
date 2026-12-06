@@ -555,13 +555,13 @@ instruction of one of the card's own units, a keyword's own trigger among
 them, each found by ``terms.site``), read on the controller's share, whose
 tokens a body link counts (on every body link of the bulk the record reads
 the same on either share). The token count (``impact.bodies``) reads none of
-them yet: :func:`body_facts` applies :data:`BODY` (21 rows, L1a to L1u: the
+them yet: :func:`body_facts` applies :data:`BODY` (26 rows, L1a to L1z: the
 census's L1, "bodies reads no terms", one letter a shape) on a
 :class:`BodyRead`, and every row turns its shape back to
 :data:`NO_BODY_TERMS`, split by the ruling the next slice applies to it
-(the comment above each row). With :data:`BODY` empty, 721 field
+(the comment above each row). With :data:`BODY` empty, 723 field
 differences on 482 cards' 3,063 body links (``conditional`` 428,
-``own_condition`` 152, ``optional`` 46, ``opponent_decides`` 9,
+``own_condition`` 152, ``optional`` 46, ``opponent_decides`` 11,
 ``cast_elsewhere`` 2, ``sacrifices`` 2, ``branch`` 82), every one turned by
 a row whose removal alone moves it, each row's removal alone moving exactly
 its ``cards`` (the kit's table scan with :data:`BODY` added,
@@ -594,21 +594,37 @@ not on ``BodyLink``: the record's ``random`` outcome is the link's
 ``branch``, L1q); and the record's own facts at the instruction that no
 derived fact reads, its free choices (``Terms.choice``, 139 links) and the
 payments on cast or resolution it gives up (64 links: the views read them
-for ``optional`` and the wait). Two shapes the rulings hold have no row: a
+for ``optional`` and the wait); an activated ability's own cost creatures
+(``deaths.creatures_sacrificed``, the use fact the other families add to
+their ``sacrifices``: 18 body links on 17 cards; ``BodyLink.sacrifices`` is
+the resolving part alone). Two shapes the rulings hold have no row: a
 trigger's event written as a condition (the L48 shape, 7 links on 7 cards:
-the record reads no condition there, :data:`terms.TRIGGER_EVENT_CONDITIONS`)
-and an Equipment's trigger on its carrier (``deaths.waits_for_its_carrier``,
-19 links on 18 cards: no condition in the record, the count-once whitelist's
-word in the other numbers). The record and the token count agree on both
-(no term), so nothing departs; the rulings that hold them (G48: an event's
-qualifier keeps the condition value; G51 and G73: an Equipment's carried
-ability and its own trigger on its carrier) give a condition neither reads,
-which the next slice adds as rows on the predicates the other tables already
-hold (:func:`_event_condition` with :func:`_event_as_intervening`, the other
+the record reads no condition for the event,
+:data:`terms.TRIGGER_EVENT_CONDITIONS`; 2 of them, D-7 Battle Cruiser's and
+Type-03 Borg Vessel's, carry a station tier of their own under L1c) and an
+Equipment's trigger on its carrier (``deaths.waits_for_its_carrier``, 19
+links on 18 cards: no condition in the record for the carrier, the
+count-once whitelist's word in the other numbers; 6 of them carry conditions
+of their own under L1c, L1e, L1w or L1y: Andúril, Flame of the West,
+Avacyn's Collar, Fishing Gear, Fishing Pole, Gisa's Favorite Shovel,
+Slayer's Plate). The record and the token count agree on the event and the
+carrier (no term), so nothing departs; the rulings that hold them (G48: an
+event's qualifier keeps the condition value; G51 and G73: an Equipment's
+carried ability and its own trigger on its carrier) give a condition neither
+reads, which the next slice adds as rows on the predicates the other tables
+already hold (:func:`_event_condition` with :func:`_event_as_intervening`, the other
 tables' L48; ``deaths.waits_for_its_carrier``), not by deleting one.
 The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
 blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 21 (three blocked).
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 26 (six blocked).
+Its fix round 1 (on main 6f9ac633, where record fixes, part four gave the
+Tempt with Reflections and Tempt with Vengeance "For each opponent who
+does" links a decider, so L1h turns 7 links): L1a is unblocked (reading the
+trigger's condition is G46's prerequisite) and goes with L1c; L1e split into
+L1e, L1v (the card itself, blocked), L1w (another player's sacrifice) and L1x
+(a dropped "up to", blocked); L1f into L1f and L1y (an "if you don't", a
+free decline the view misses, blocked); L1z (a condition another family's
+link fact owns, blocked) split off L1c.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3373,7 +3389,9 @@ BODY: tuple[Departure, ...] = (
         _body_row(_in_outcome("random")),
         reads=_no_outcome("random"),
     ),
-    # R13: a label another player chooses in the ability, their decision
+    # R13: the controller chooses each player's label ("You make this choice
+    # for yourself as well as each other player", Zndrsplt's Judgment's
+    # ruling of 2018-06-08), a free choice read at its best outcome
     Departure(
         "L1r",
         ("branch",),

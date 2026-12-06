@@ -567,10 +567,11 @@ phase-rs issue.
   Switch: "Counter target spell unless its controller pays …", then "create"), and phase writes
   Mage's Attendant's made token's own "unless its controller pays {1}" on the trigger that
   makes it; (b) the Tempt with Bunnies / Reflections / Vengeance body link for "Each opponent
-  may create" is counted as the controller's tokens (`deaths.makes_creature_tokens`), and the
-  link for "For each opponent who does, create" holds no condition or decider in the record
-  (MANA L7b's gap for Tempting Contract); `bodies` takes the best link, so no number moves on
-  it today; (c) the route that skips summoning sickness (`impact.wait_routes`: ninjutsu and
+  may create" is counted as the controller's tokens (`deaths.makes_creature_tokens`), and on
+  Tempt with Bunnies the link for "For each opponent who does, create" holds no condition or
+  decider in the record (MANA L7b's gap for Tempting Contract; record fixes, part four gave
+  Tempt with Reflections' and Tempt with Vengeance's one); `bodies` takes the best link, so
+  no number moves on it today; (c) the route that skips summoning sickness (`impact.wait_routes`: ninjutsu and
   kin) is a condition the numbers make for themselves that `terms.NUMBERS_OWN_CONDITIONS` does
   not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
   `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into

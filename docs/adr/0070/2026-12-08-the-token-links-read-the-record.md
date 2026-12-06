@@ -39,35 +39,41 @@ numbers reach them only through `deaths`, `draws`, `mana` and `bodies`.
 
 The token count reads no term, so every row turns its shape back to none (the census's
 L1, one letter a shape). Rows rewrite what the derivation reads, so a link with two
-shapes is turned by either row deleted alone. Cards over the whole bulk, recounted by the
-kit's table scan with `BODY` added (`tablescan5.py`); with `BODY` empty, 721 field
-differences on 482 cards' 3,063 body links (`conditional` 428, `own_condition` 152,
-`optional` 46, `opponent_decides` 9, `cast_elsewhere` 2, `sacrifices` 2, `branch` 82),
-every one turned by a row whose removal alone moves it.
+shapes is turned by either row deleted alone. Cards and links over the whole bulk,
+recounted by the kit's table scan with `BODY` added (`tablescan5.py`); with `BODY` empty,
+723 field differences on 482 cards' 3,063 body links (`conditional` 428,
+`own_condition` 152, `optional` 46, `opponent_decides` 11, `cast_elsewhere` 2,
+`sacrifices` 2, `branch` 82), every one turned by a row whose removal alone moves it.
+The table as it stands after the fix round (below):
 
-| Row | Shape | Cards | The next slice applies | Blocked by | Delete with |
-|---|---|---|---|---|---|
-| L1a | a token link on a trigger at a step of every player's turn, held whole (Angelic Accord) | 20 | G46: held until its count on every player's turn lands | G46 | |
-| L1b | an activation restriction on a state (Luminarch Ascension) | 17 | G52 | | |
-| L1c | a condition the record places on the instruction (Siege-Gang Lieutenant's "if you control your commander") | 272 | ONE-VALUE | | |
-| L1d | an "if you do" after a payment or action of the controller's the board does not price (Aether Chaser's {E}{E}) | 90 | COST | | L1c |
-| L1e | an "if you do" after a mandatory instruction the board does not price (Dreadfeast Demon) | 11 | G54 | | |
-| L1f | an "if you do" / "if you don't" after an option under a condition of its own (Wolf-Skull Shaman) | 8 | ONE-VALUE | | |
-| L1g | an "if you do" after an option phase could not parse (Aether Refinery) | 3 | COST | | |
-| L1h | another player's decision on the instruction (Charismatic Conqueror) | 5 | ONE-VALUE (C3) | | |
-| L1t | another player's "unless" the record carries from a spell's first clause (Abstruse Interference, Flip the Switch) | 2 | none: held | the record's carry past the sentence (WHERE-PUT) | |
-| L1u | an "unless" of either player on the trigger that makes the token (Mage's Attendant) | 1 | none: held | phase's parse puts the made token's own "unless" on the trigger | |
-| L1i | the controller's own "you may" (Herd Baloth) | 42 | ONE-VALUE ("you may" is no condition) | | |
-| L1j | a condition the counted cast never meets (Increasing Devotion) | 2 | A3 | | |
-| L1k | a plain creature given up as it resolves (Caesar, Legion's Emperor) | 2 | CREATURE-COST | | |
-| L1l | an "instead" (Conqueror's Pledge) | 24 | R13, either/or outcomes' S8 | | |
-| L1m | an "if you don't" (Baral and Kari Zev) | 5 | R13, S8 | | |
-| L1n | an "otherwise" (Brood Birthing) | 10 | R13, S5 | | |
-| L1o | a die's row (Swarming Goblins) | 6 | R13, S4 | | |
-| L1p | a coin flip (Bottle of Suleiman) | 5 | G56 | | |
-| L1q | a mode chosen at random (Cult of Skaro) | 1 | R13, S3 | | |
-| L1r | a label chosen in the ability (Zndrsplt's Judgment) | 1 | R13 | | |
-| L1s | an "if you win" (Side to Side, legal nowhere) | 1 | G56 (a chance nobody knows) | | |
+| Row | Shape | Cards | Links | The next slice applies | Blocked by | Delete with |
+|---|---|---|---|---|---|---|
+| L1a | a token link on a trigger at a step of every player's turn, held whole (Angelic Accord) | 20 | 20 | ONE-VALUE (COST on Séance, C3 on Reservoir Kraken): deleted with L1c, L1d, L1h; G46's count on every player's turn after | | |
+| L1b | an activation restriction on a state (Luminarch Ascension) | 17 | 18 | G52 | | |
+| L1c | a condition the record places on the instruction (Siege-Gang Lieutenant's "if you control your commander") | 262 | 267 | ONE-VALUE | | |
+| L1z | a condition the record marks as another family's link fact's words, `read_as` (Gleeful Demolition, Finale of Glory) | 10 | 11 | none yet: a question for the coordinator | no ruling for the token count | |
+| L1d | an "if you do" after a payment or action of the controller's the board does not price (Aether Chaser's {E}{E}) | 90 | 91 | COST | | L1c |
+| L1e | an "if you do" after a mandatory give-up of the controller's the board does not price (Dreadfeast Demon) | 6 | 7 | G54 | | |
+| L1v | an "if you do" after a mandatory instruction on the card itself (Riders of the Mark) | 3 | 4 | G54: the card itself, no condition | the record names nothing given up | |
+| L1w | an "if they do" after another player's mandatory sacrifice (Gisa's Favorite Shovel) | 1 | 1 | ONE-VALUE: a state of the game | | |
+| L1x | an "if you do" after a mandatory move of another player's card (Uchuulon) | 1 | 1 | G62, G84: the controller's option | the parse drops "up to" | |
+| L1f | an "if you do" after an option under a condition of its own (Wolf-Skull Shaman) | 5 | 8 | ONE-VALUE | | |
+| L1y | an "if you don't" after such an option (Fishing Gear) | 3 | 3 | FREE-DECLINE: no condition | `after_is_condition`'s free-decline test | |
+| L1g | an "if you do" after an option phase could not parse (Aether Refinery) | 3 | 3 | COST | | |
+| L1h | another player's decision on the instruction (Charismatic Conqueror) | 5 | 7 | ONE-VALUE (C3) | | |
+| L1t | another player's "unless" the record carries from a spell's first clause (Abstruse Interference) | 2 | 2 | none: held | the record's carry past the sentence (WHERE-PUT) | |
+| L1u | an "unless" of either player on the trigger that makes the token (Mage's Attendant) | 1 | 1 | none: held | the parse puts the made token's own "unless" on the trigger | |
+| L1i | the controller's own "you may" (Herd Baloth) | 42 | 46 | ONE-VALUE ("you may" is no condition) | | |
+| L1j | a condition the counted cast never meets (Increasing Devotion) | 2 | 2 | A3 | | |
+| L1k | a plain creature given up as it resolves (Caesar, Legion's Emperor) | 2 | 2 | CREATURE-COST | | |
+| L1l | an "instead" (Conqueror's Pledge) | 24 | 44 | R13, either/or outcomes' S8 | | |
+| L1m | an "if you don't" (Baral and Kari Zev) | 5 | 5 | R13, S8 | | |
+| L1n | an "otherwise" (Brood Birthing) | 10 | 13 | R13, S5 | | |
+| L1o | a die's row (Swarming Goblins) | 6 | 12 | R13, S4 | | |
+| L1p | a coin flip (Bottle of Suleiman) | 5 | 5 | G56 | | |
+| L1q | a mode chosen at random (Cult of Skaro) | 1 | 1 | R13, S3 | | |
+| L1r | a label the controller chooses for each player (Zndrsplt's Judgment) | 1 | 1 | R13: the best outcome of a free choice | | |
+| L1s | an "if you win" (Side to Side, legal nowhere) | 1 | 1 | G56 (a chance nobody knows) | | |
 
 No body link sits in a vote. Every row but L1d gives, deleted alone, either the token
 count's reading or the record's on every link; L1d deleted alone gives `own_condition`
@@ -91,9 +97,13 @@ Two shapes the brief named as held have no row, because the record and the token
 already agree on them (no condition) and nothing departs: a trigger's event written as a
 condition (the other tables' L48 shape, 7 links: D-7 Battle Cruiser, Dark Depths, Haazda
 Marshal, Mongrel Pack, Thousand Moons Smithy, Type-03 Borg Vessel, Xyris, the Writhing
-Storm; the record holds no condition there, `terms.TRIGGER_EVENT_CONDITIONS`) and an
-Equipment's trigger on its carrier (`deaths.waits_for_its_carrier`, 19 links on 18 cards;
-the other numbers read the count-once whitelist's word). The rulings that hold them (G48:
+Storm; the record holds no condition for the event, `terms.TRIGGER_EVENT_CONDITIONS`;
+D-7 Battle Cruiser's and Type-03 Borg Vessel's carry a station tier of their own under
+L1c) and an Equipment's trigger on its carrier (`deaths.waits_for_its_carrier`, 19 links
+on 18 cards; no condition in the record for the carrier, the count-once whitelist's word
+in the other numbers; Andúril, Flame of the West, Avacyn's Collar, Fishing Gear, Fishing
+Pole, Gisa's Favorite Shovel and Slayer's Plate carry conditions of their own under L1c,
+L1e, L1w or L1y). The rulings that hold them (G48:
 an event's qualifier keeps the condition value; G51 and G73: an Equipment's carried
 ability and its own trigger on its carrier) give a condition neither reads, so the next
 slice adds them as rows on the predicates the other tables already hold
@@ -113,7 +123,10 @@ the token's own stay (a leave link that takes only the tokens it made,
 summoning sickness (`impact.wait_routes`, 3 links), a condition the number makes for
 itself that `terms.NUMBERS_OWN_CONDITIONS` does not list; the random-mode use fact
 (1 link, not on `BodyLink`); and the record's free choices (139 links) and payments on
-cast or resolution (64 links), read by the views but by no derived fact of their own.
+cast or resolution (64 links), read by the views but by no derived fact of their own;
+and an activated ability's own cost creatures (`deaths.creatures_sacrificed`, 18 links on
+17 cards: Bloodsoaked Altar, Goblin Warrens and more), which the other families add to
+their `sacrifices` as a use fact, where `BodyLink.sacrifices` is the resolving part alone.
 
 ### What the next slice does
 
@@ -122,7 +135,8 @@ one another player decides, a cast elsewhere as none, the exclusive outcomes wei
 the shared weighing, the count-once ceiling on a conditional repeating link) by deleting
 the rows the table names with their rulings, adds the G48 and G51/G73 rows above, and is
 reviewed card by card with a scoring run, since `bodies` orders the event pages' fodder
-(`_tuner/issues._event_page_kind`). L1a, L1t and L1u stay.
+(`_tuner/issues._event_page_kind`). L1t, L1u, L1v, L1x, L1y and L1z stay until their
+gaps are closed.
 
 ### Proofs
 
@@ -142,7 +156,8 @@ On the last code commit (6821f7db), files in `~/mtg/tuner-work/cause-graph/impac
    `tablescan5.py`): 721 atoms with `BODY` empty, none unexplained, every row's removal
    alone moving exactly its stated cards. Against the plan's measure (454 conditional,
    9 another player's, 48 optional, 2 cast elsewhere, 82 in an outcome; now 428, 9, 46,
-   2, 82, read on the controller's share, which reads the same as written on every body
+   2, 82 on 6821f7db, and 723 atoms with 428, 11, 46, 2, 82 after the rebase onto
+   6f9ac633 (the fix round's proofs below), read on the controller's share, which reads the same as written on every body
    link): main's slices since the plan made 27 links no condition (a mandatory give-up of
    the card itself or its counters, G54; an option priced as a cost, costs part two; a
    free option, G62; an "otherwise" arm the record weighs, S5; an attack restriction the
@@ -167,3 +182,36 @@ Caches: the signals index's code key and the write-back sidecars' (the card-read
 sidecar that holds `card_body_links`, the job-reads and provenance sidecars) cover
 `bodies.py`, `terms.py` and `legacy.py`; the tree store's covers none of them
 (`codekeys.py`).
+
+### Fix round 1 (the independent review, `drafts/review-terms-5-tokens.md`)
+
+The coordinator rebased the slice onto main 6f9ac633 (record fixes, part four, and costs,
+part three). Record fixes, part four gave the "For each opponent who does, create" links of
+Tempt with Reflections and Tempt with Vengeance a decider, so with `BODY` empty there are
+723 atoms (`opponent_decides` 11, not 9) and L1h turns 7 links on its 5 cards. The review
+found four rows whose cards the next ruling would read against their text, each split by
+structure, one commit each:
+
+1. L1a was blocked by G46, but reading the trigger's condition is G46's prerequisite ("hold
+   it until the token count reads a trigger's condition"): unblocked, deleted with L1c (and
+   L1d for Séance, L1h for Reservoir Kraken), G46's count on every player's turn after.
+2. L1e's eleven cards, each read by its text: L1e keeps Alora, Cheerful Mastermind (a target
+   attacking creature returned), Dalek Intensive Care, Dreadfeast Demon, Fishing Pole, Hofri
+   Ghostforge and Promise of Aclazotz (a give-up the board does not price, G54); L1v takes
+   Liliana, Heretical Healer, Riders of the Mark and Soundwave, Sonic Spy (the card itself:
+   "always payable", but the record names nothing given up, blocked); L1w Gisa's Favorite
+   Shovel (the defending player's own sacrifice, CR 701.21a: no cost of the controller's
+   and no choice, a state of the game); L1x Uchuulon (its "up to" dropped by the parse,
+   blocked).
+3. L1f's "if you don't" links (Fishing Gear, Rulik Mons, Warren Chief, Springheart Nantuko)
+   are L1y: the token comes whenever the controller declines, a free decline the record's
+   view misses, blocked.
+4. L1z takes L1c's 11 links on 10 cards whose condition the record marks as another
+   family's link fact's words (`x_needed`: Finale of Glory, Subterranean Tremors, Blue Sun's
+   Twilight; `narrowed`: Gleeful Demolition, Misfortune Teller, General's Enforcer,
+   Desculpting Blast, Ethereal Absolution, Invasion of Innistrad, Return Upon the Tide),
+   blocked on a question for the coordinator. Reckoner Bankbuster is not among them: the
+   record marks no `read_as` on its "if there are no charge counters".
+
+The table grows from 21 rows to 26 (six blocked). Every new fact still reads no term, so
+nothing moves.

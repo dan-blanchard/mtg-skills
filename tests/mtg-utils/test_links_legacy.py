@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import typing
 
 import pytest
 
@@ -2039,6 +2040,35 @@ def test_every_body_row_but_one_has_a_real_card():
         if m.name == "parametrize"
     )
     assert {row[0] for row in params.args[1]} == {d.flag for d in legacy.BODY} - {"L1s"}
+
+
+def test_every_outcome_kind_but_a_vote_has_a_body_row():
+    """Each kind of exclusive outcome the record writes (``terms.OutcomeKind``)
+    is turned back to none by a row of its own, the rows L1l to L1s; no body
+    link of the bulk sits in a vote, so no row stands for one. Machinery: the
+    coin flip of "Flip a coin. If you win the flip, create a 5/5 colorless
+    Djinn artifact creature token with flying." (Bottle of Suleiman) is read
+    as each kind in turn, so dropping a row (L1s, whose one card is legal in
+    no format, among them) fails here."""
+    tree = trees_for(test_card("Bottle of Suleiman"))[0]
+    ((unit, node),) = [
+        (unit, node)
+        for unit in tree.units
+        for _c, node in deaths.instructions(unit.effects)
+        if deaths.makes_creature_tokens(tree, unit, node)
+    ]
+    found = tm.site(tree, node)
+    assert found is not None
+    (flip,) = found.record.outcome
+    for kind in set(typing.get_args(tm.OutcomeKind)) - {"vote"}:
+        record = dataclasses.replace(
+            found.record, outcome=(dataclasses.replace(flip, kind=kind),)
+        )
+        read = legacy.BodyRead(
+            dataclasses.replace(found, record=record), unit, unit.node, node
+        )
+        assert legacy.body_facts(read, share="you")["branch"] == (), kind
+        assert legacy.branches(read.site), kind
 
 
 def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
