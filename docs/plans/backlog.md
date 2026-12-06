@@ -856,7 +856,9 @@ phase-rs issue.
   Caster, whose "Otherwise, this Equipment deals 1 damage to it" phase parks after the flip,
   0.562 on Commander, and Crooked Scales, whose "If you lose the flip, destroy target creature
   you control unless you pay {3} and repeat this process" the walk skips as the card's own
-  drawback, 0.524; DEATH L5b is deleted once the record holds an outcome for each). Goblin
+  drawback, 0.524; DEATH L5b is deleted once the record holds an outcome for each; Plasma
+  Caster's closed by record fixes, part four, fix 4, the parked "Otherwise" its flip's other
+  side, 0.656; L5b keeps Crooked Scales). Goblin
   Archaeologist ("{R}, {T}: Flip a coin. If you win the flip, destroy target artifact and untap
   this creature. If you lose the flip, sacrifice this creature.") is not held: phase types the
   text's one flip as two, the first with the win alone, the second (after the untap) with the
@@ -909,7 +911,8 @@ phase-rs issue.
   reading under G57, main's (Raka 0.394 on Commander, outside its removal row; R13's rest on
   top, 0.476, would weigh a repeating ability by the rule G57 replaced). Card draw's
   repeating "instead" is weighed by R13 with its own ceiling, not G57; a static's "instead"
-  holds no outcome (DEATH L32d). LEFT BY S8'S REVIEW AND FIX ROUND 1
+  holds no outcome (DEATH L32d; closed by record fixes, part four, fix 3, `reads.static_arms`,
+  weighed by G57: 0.743). LEFT BY S8'S REVIEW AND FIX ROUND 1
   (`drafts/review-b9-s8.md`), readings of the one condition value (ONE-VALUE), not of S8:
   (i) Sulfurous Blast ("Sulfurous Blast deals 2 damage to each creature and each player. If
   you cast this spell during your main phase, Sulfurous Blast deals 3 damage to each creature
@@ -1302,6 +1305,28 @@ phase-rs issue.
   Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
+- **What record fixes, part four left** (2026-12-07, ADR-0070's amendment "record fixes,
+  part four: outcomes the record lacked, deciders it could not name, and granting
+  conditions"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-4/`). (a) DRAW L33b:
+  Advice from the Fae (one `Dig` for the look both arms share and the "if" arm's two cards)
+  and Matter Reshaper ("You may put ... if ... Otherwise", a free decline as well as a
+  condition: an outcome kind for it). (b) DEATH L5b, Crooked Scales: "unless you pay {3} and
+  repeat this process" (how many repeats the mana buys; your own creature lost read nowhere):
+  0.524 held, 0.374 at a half alone, 0.562 with one repeat, a question for the coordinator.
+  (c) MANA L7b: the mana number reading another player's decision at the one condition value
+  (the plan's B8) and a per-opponent count (Tempting Contract's Treasure, Rootweaver Druid's
+  land; Tempt with Bunnies's second draw reads one opponent too). (d) "That player controls"
+  under "for each opponent" written as yours with no "its controller" clause after it (Mega
+  Flare, Shellshock, Tolarian Contempt: the misparse fix 6's row fixes for Disorienting Choice;
+  a row of their own moves their removal numbers). (e) Rose Room Treasurer's "When you do"
+  after its parked "Otherwise" starts a new sentence the rest arm does not reach (it keeps the
+  recovery mark, as on main). (f) Bounty of the Luxa reads lopsided by the rulings as built
+  (the "if" arm counted once under G55, the "otherwise" arm every turn at the rest), where its
+  arms alternate. (g) The simplify review's skipped items: `reads._toughness_taken` beside
+  `deaths._static_amount` (they differ on a counted toughness); memoizing
+  `reads.once_with_its_removal`. (h) Disorienting Choice entered every removal row by the
+  label (an opponent's own option to exile their permanent): whether such an option is
+  removal for a row is for the coordinator.
 - **What record fixes, part three left** (2026-12-07, ADR-0070's amendment "record fixes,
   part three: one owner per text, and four one-card gaps"). (a) DEATH L32b: ruled by G91 and
   built (a static reduction's check of its creature is its narrowing,
@@ -1330,7 +1355,8 @@ phase-rs issue.
   place. Tahngarth's Rage's reading is ruled (G68: "Otherwise, it gets -2/-1" reads no
   condition, 0.516 theirs on Commander, not 0.361 nor 0.155); what blocks deleting the row is
   the record carrying a condition there (Homarid's tide counter, a condition by G60, moves a
-  link fact only). (b) DEATH L17, blocked: Disorienting Choice's "target artifact or
+  link fact only). (b) DEATH L17 (closed by record fixes, part four, fix 6, a
+  `misparsed_shapes` row), blocked: Disorienting Choice's "target artifact or
   enchantment that player controls", which phase writes as `controller: You` (a
   `misparsed_shapes` row; a link fact). (c) MANA L10 is deleted (G69), leaving two KNOWN-WRONG
   `optional` facts: Cavalier of Thorns ("Put a land card from among them onto the battlefield
@@ -1489,7 +1515,8 @@ phase-rs issue.
   Mage's spell, each before "You may play / cast": L2e); a skipped draw step read as a card
   taken (Elfhame Sanctuary, L2c) and a discard under an "unless" read (Oblivious Bookworm,
   L2d); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
-  Paladin, L2f); a cast's constraint or alternative cost read (Ryan Sinclair, The Infamous
+  Paladin, L2f; closed by record fixes, part four, fix 7: card draw reads the shared
+  `reads.once_with_its_removal`); a cast's constraint or alternative cost read (Ryan Sinclair, The Infamous
   Cruelclaw, L2g); a noncreature's own combat after an animation (Izzet Keyrune, L2i); a
   player target's comparison read as a condition (Oath of Ghouls, L2a, as MANA L7f's Oath of
   Lieges).
@@ -1590,7 +1617,8 @@ phase-rs issue.
   limited and Brawl removal rows) and kept three shapes, each blocked: DRAW L33b, the mark on
   the arm after a parked "Otherwise" (Advice from the Fae, Candles of Leng, Gandalf, Westward
   Voyager, Matter Reshaper), until the record carries a parked "Otherwise" as an exclusive
-  outcome; DEATH L16e, an "if you do" of the controller's own on a parked clause (Ib
+  outcome (record fixes, part four, fix 1 does; L33b keeps Advice from the Fae and Matter
+  Reshaper); DEATH L16e, an "if you do" of the controller's own on a parked clause (Ib
   Halfheart's mandatory sacrifice, Lurking Spinecrawler's free option (left the row with G62's
   slice), a mana payment), until
   the record prices such a cost by its supply (the rulings on costs and on a mandatory "Do X.
@@ -1614,7 +1642,8 @@ phase-rs issue.
   "modified", 6.465 to 3.233 mana if read as a condition; the rest moved by part three's P1);
   L27c, a condition on the target or the event (backup's "If that's
   another creature", the controller's own pick; "When [it] dies, if it was a creature", met
-  on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue); L27d, whose
+  on the death the number counts: Harold and Bob, Old-Growth Troll, Princess Yue; closed by
+  record fixes, part four, fix 8); L27d, whose
   turn it is (Bello, Bard of the Brambles's "During your turn").
   The L48 rows of card draw and removal are deleted alone since (39 to 35 and 51 to 49 cards).
   Left by the part's simplify pass: `ManaRead.granting` (and `mana._grant_links`' `condition`,
@@ -1855,7 +1884,7 @@ phase-rs issue.
   record fixes, part three, fix 5: no condition on a link that names a
   creature); the record's
   "instead" a condition of the one instruction phase types for both forms (Cut Propulsion,
-  L8c); and two
+  L8c; closed by record fixes, part four, fix 2, the condition the amount's); and two
   rows whose text a fact outside the record also reads, so one owner must be settled first:
   "If X is N or more" (`x_needed`: Martial Coup, L8), a check of the
   target on its own clause (`narrowed`: Hydroblast, L8b); both closed by record fixes, part
@@ -1928,7 +1957,8 @@ phase-rs issue.
   does not carry past "Then" (Canoptek Wraith; still L7, held, its reading ruled by G92) or to the tokens it buys (Vile Redeemer; closed by record fixes, part
   three, fix 7), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f
   (closed by its fix 6); no decider
-  or condition for an amount others' choices count (Tempting Contract, L7h and L7b), and no
+  or condition for an amount others' choices count (Tempting Contract, L7h and L7b; L7h
+  closed by record fixes, part four, fix 5, the record holding each opponent's decision), and no
   derived `conditional` or mana number that reads another player's decision as a condition
   (Terrapact Intimidator's Landers, "target opponent may have you create two Lander tokens",
   would be counted as certain, L7b); `delay`
