@@ -3698,10 +3698,17 @@ class _Builder:
                     if who in MAY_BE_YOU and after.relation in ("did", "when_did")
                     else "free_option"
                 )
-                if after.decider == who and after.waits_on == waits:
+                what, supply = (
+                    self._theirs_paid(after.on) if waits != "free_option" else ((), ())
+                )
+                if (
+                    after.decider == who
+                    and after.waits_on == waits
+                    and (after.what, after.supply) == (what, supply)
+                ):
                     continue
                 settled = dataclasses.replace(
-                    after, waits_on=waits, what=(), supply=(), decider=who
+                    after, waits_on=waits, what=what, supply=supply, decider=who
                 )
             else:
                 carried = self._carried_given_up(key, after)
@@ -3738,6 +3745,49 @@ class _Builder:
         if _what(node) is not None or _action_what(ctx, node) is not None:
             return "action"
         return "free_option"
+
+    def _theirs_paid(self, on: TermsKey) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The payment written for the option of a player who may be the
+        controller (:meth:`_theirs_given_up`) where it gives up a card from the
+        hand or life, a supply the board measures: the coordinator's ruling G82
+        of 2026-12-06, under the owner's delegation ("A discard or life a
+        player who may be the controller gives up is priced on the
+        controller's share as their own": Curse of Chaos's "that attacking
+        player may discard a card. If the player does, they draw a card"; Gix,
+        Yawgmoth Praetor's "its controller may pay 1 life"). Written at the
+        option's key (a ``PayCost`` at its cost's leaves), given up as the
+        ability resolves, so :func:`priced_option` prices it on the
+        controller's share (:func:`resolved` reads the decider as theirs) and
+        another player's share reads that player's choice; its ``what`` and
+        ``supply`` for the wait. Anything else (mana on a trigger) writes
+        none: ``((), ())``."""
+        found = self.instructions.get(on)
+        if found is None:
+            return (), ()
+        _ctx, node = found
+        keys: list[TermsKey] = []
+        if tag_of(node) == "PayCost":
+            leaves = list(r.iter_cost_leaves(getattr(node, "cost", None)))
+            if not leaves or any(_what(leaf) != "life" for leaf in leaves):
+                return (), ()
+            keys = [
+                key
+                for key, reason in self._cost(
+                    getattr(node, "cost", None),
+                    self._sub(on, "cost"),
+                    "resolution",
+                    "optional",
+                )
+                if not reason
+            ]
+        elif _what(node) == "discard":
+            if self._payment(on, node, "resolution", "optional"):
+                return (), ()
+            keys = [on]
+        paid = [self.payments[k] for k in keys if k in self.payments]
+        if not paid:
+            return (), ()
+        return tuple(p.what for p in paid), tuple(p.supply for p in paid)
 
     def _carried_given_up(
         self, key: TermsKey, after: After
@@ -4292,17 +4342,13 @@ def resolved(record: Terms, share: Share | None) -> Terms:
     after = record.after
     if after is not None and after.aligned and after.decider in MAY_BE_YOU:
         # only the decider: the wait's ``waits_on``, ``what`` and ``supply``
-        # stay as the builder settled them for an option that is not the
-        # controller's alone (``_Builder._settle_afters`` stores no payment,
-        # ``what`` empty, for such an option), so on the controller's share it
-        # reads as the controller's own condition, never a payment priced by
-        # supply (``_priced_after`` reads ``what``): the table step's B1-3,
-        # item 6. By the text five of the bulk's ten aligned waits give
-        # something up (Curse of Chaos's discard, Gix, Yawgmoth Praetor's 1
-        # life, Unifying Theory's {2}, The Death of Gwen Stacy's discard,
-        # Pillar Tombs of Aku's creature: CR 118.12, a cost paid as the
-        # ability resolves), still read at the condition value as main read
-        # them; pricing them by supply is the backlog's (B1-3 fix round 1)
+        # stay as the builder settled them (``_Builder._settle_afters``): a
+        # free option, or what that player's option gives up, a discard or
+        # life written as a payment (the coordinator's ruling G82 of
+        # 2026-12-06: priced on the controller's share as their own, Curse of
+        # Chaos's discard, Gix, Yawgmoth Praetor's 1 life), anything else
+        # (mana on a trigger: Unifying Theory, Horn of Plenty) named by its
+        # ``waits_on`` alone, the controller's own condition on their share
         after = dataclasses.replace(after, decider=share)
     if decides == record.decides and after is record.after:
         return record

@@ -207,9 +207,11 @@ def test_resolved_reads_an_aligned_wait_as_the_shares_player():
         "each_player",
         True,
     )
+    # on the controller's share their own discard, priced from spare cards
+    # (G82): no other player's decision and no condition
     assert (tm.decided(draw, share="you"), tm.own_condition(draw, share="you")) == (
         False,
-        True,
+        False,
     )
     assert (
         tm.decided(draw, share="another"),
@@ -877,17 +879,14 @@ def test_your_option_reads_the_share_as_resolved_does():
 def test_resolved_keeps_a_waits_payment_fields():
     """On the controller's share ``terms.resolved`` renames an aligned wait's
     decider and nothing else: its ``waits_on``, ``what`` and ``supply`` stay
-    as the record settled them for an option not the controller's alone
-    (``what`` empty: the record stores no payment for it), so the wait reads
-    as the controller's own condition and is not priced by supply. Curse of
-    Chaos: "that attacking player may discard a card. If the player does,
-    they draw a card." By the text the discard is given up (CR 118.12: "The
-    action [do something] is a cost, paid when the spell or ability
-    resolves"), so on the controller's share it is a cost the owner's ruling
-    on costs prices by its supply, spare cards: the backlog (B1-3 fix round
-    1, the review's F2). Today it reads the condition value, as main did; the
-    record says the option gives something up (``waits_on`` action, G62's
-    slice), so G62's view of a free option does not reach it."""
+    as the record settled them. Curse of Chaos: "that attacking player may
+    discard a card. If the player does, they draw a card." The discard is a
+    cost paid as the ability resolves (CR 118.12), written as a payment of
+    spare cards (the coordinator's ruling G82 of 2026-12-06: "A discard or
+    life a player who may be the controller gives up is priced on the
+    controller's share as their own"): on the controller's share no condition,
+    the draw capped by the cards they can spare; on another player's share
+    that player's choice, the condition value."""
     draw = _site("Curse of Chaos", "Draw")
     written = draw.record.after
     assert written is not None
@@ -896,7 +895,12 @@ def test_resolved_keeps_a_waits_payment_fields():
     assert (written.decider, mine.decider) == ("each_player", "you")
     fields = ("on", "relation", "waits_on", "what", "supply", "aligned")
     assert [getattr(mine, f) for f in fields] == [getattr(written, f) for f in fields]
-    assert (mine.waits_on, mine.what, mine.supply) == ("action", (), ())
-    assert not tm._priced_after(tm._at(draw, "you"))
-    assert tm.after_is_condition(draw, share="you")
-    assert tm.own_condition(draw, share="you")
+    assert (mine.waits_on, mine.what, mine.supply) == (
+        "action",
+        ("discard",),
+        ("measured",),
+    )
+    assert not tm.after_is_condition(draw, share="you")
+    assert tm.supplies_given(tm._at(draw, "you")) == (("discard", 1),)
+    assert tm.after_is_condition(draw, share="another")
+    assert tm.supplies_given(tm._at(draw, "another")) == ()

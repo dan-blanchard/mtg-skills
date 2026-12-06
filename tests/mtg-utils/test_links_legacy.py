@@ -120,16 +120,18 @@ def test_an_empty_table_reads_the_record_alone():
     (Curse of Chaos's draw: "that attacking player may discard a card. If the
     player does, they draw a card" waits on an option the record gives each
     player; the draw is that player's own (``whose`` each), counted on the
-    controller's share, where the option is the controller's: an own
-    condition, and no other player's decision; as written, another player's
-    decision and no own condition)."""
+    controller's share, where the option is the controller's: its discard a
+    cost priced from spare cards (G82), so no condition and no other
+    player's decision; as written, another player's decision and no own
+    condition)."""
     (link,) = [link for link in _links("Curse of Chaos", ()) if link.verb == "Draw"]
     tree = trees_for(test_card("Curse of Chaos"))[0]
     key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
     found = tm._site(tree, tm.terms(tree), key)
     assert link.whose == "each"
-    assert link.conditional is tm.conditional(found, share="you") is True
-    assert link.own_condition is tm.own_condition(found, share="you") is True
+    assert link.conditional is tm.conditional(found, share="you") is False
+    assert link.own_condition is tm.own_condition(found, share="you") is False
+    assert link.spends == tm.supplies_given(tm._at(found, "you")) == (("discard", 1),)
     assert link.opponent_decides is tm.decided(found, share="you") is False
     assert (tm.own_condition(found), tm.decided(found)) == (False, True)
 
@@ -1174,8 +1176,9 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # does, they draw a card.": the attacking player's option, the
         # record's each_player, and the draw is that player's own: on the
         # controller's share, the share the link is counted for, the
-        # controller's own option (the table step's B1-3)
-        ("DRAW", "L53", "Curse of Chaos", "Draw", {}, "own_condition", True),
+        # controller's own option (the table step's B1-3), its discard priced
+        # from spare cards (G82): no condition
+        ("DRAW", "L53", "Curse of Chaos", "Draw", {}, "own_condition", False),
         # "You may play cards exiled with this enchantment as long as you
         # attacked this turn.": the controller's own
         (

@@ -534,3 +534,16 @@ def test_item_3_the_free_option_reads_by_the_record_not_by_l64(name, value):
         legacy.DEATH = saved
     assert abs(with_row - value) < WITHIN
     assert with_row == without
+
+
+# ── G82: a discard or life of a player who may be you ─────────────────────────
+
+
+def test_g82_curse_of_chaos_draws_on_your_share_from_spare_cards():
+    """ "Whenever a player attacks enchanted player with one or more creatures,
+    that attacking player may discard a card. If the player does, they draw a
+    card." (Curse of Chaos): on your share your own discard, priced from your
+    spare cards (G82), no condition. Commander: main 0.144 = 0.70 x 0.2057;
+    priced, 0.144 / 0.70 = 0.2057 (the move +0.062)."""
+    got = cards_gained(test_card("Curse of Chaos"), BOARDS["commander"])
+    assert abs(got - 0.2057) < WITHIN

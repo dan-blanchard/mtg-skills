@@ -2734,7 +2734,8 @@ GOLDEN = [
     # target, terms.PLAYER_ACTIONS); the arm names nothing of yours given up,
     # the option not being yours alone. The discard is an action that gives
     # something up (``waits_on`` action: G62's slice, no free option on your
-    # share), still no payment of yours the record writes.
+    # share); its discard, a supply the board measures, is written as a
+    # payment priced on your share (G82).
     (
         "Curse of Chaos",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2745,18 +2746,28 @@ GOLDEN = [
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
                 waits_on="action",
-                what=(),
-                supply=(),
+                what=("discard",),
+                supply=("measured",),
                 decider="each_player",
                 aligned=True,
             ),
         ),
-        {},
+        {
+            K("trigger", 0, ("execute", "effect")): Payment(
+                what="discard",
+                when="resolution",
+                supply="measured",
+                count=1,
+                surface="optional",
+                leaf="Discard",
+                pool="discard",
+            )
+        },
     ),
     # "Whenever a creature deals combat damage to one of your opponents, its
     # controller may pay 1 life. If they do, they draw a card." (Gix, Yawgmoth
     # Praetor): the creature's controller's option, whoever that is; a "pay"
-    # (``waits_on`` payment, G62's slice).
+    # (``waits_on`` payment, G62's slice) of 1 life, priced on your share (G82).
     (
         "Gix, Yawgmoth Praetor",
         K("trigger", 0, ("execute", "sub_ability", "effect")),
@@ -2767,8 +2778,8 @@ GOLDEN = [
                 on=K("trigger", 0, ("execute", "effect")),
                 relation="did",
                 waits_on="payment",
-                what=(),
-                supply=(),
+                what=("life",),
+                supply=("measured",),
                 decider="each_player",
                 aligned=True,
             ),
@@ -3091,7 +3102,10 @@ def test_no_record_contradicts_its_own_option():
             else:
                 expected = next(iter(whos)) if len(whos) == 1 else "either_player"
             if after.decider != expected or (
-                after.decider not in (None, "you") and (after.what or after.supply)
+                # a player who may be you names the discard or life it gives
+                # up (G82: priced on your share); another player alone nothing
+                after.decider not in (None, "you", *tm.MAY_BE_YOU)
+                and (after.what or after.supply)
             ):
                 wrong.append(f"{tree.name} {key.path}: {after.decider} on {whos}")
     assert afters > 500
@@ -3104,19 +3118,20 @@ def test_an_arm_carries_the_decider_of_its_option():
     player", "its controller" on each player's turn), the arm carries that
     decider (each player's, you on yours) and names nothing of yours given
     up, and a reader can tell it from another player's option alone."""
-    for name, waits in (
+    for name, waits, what in (
         # what the option gives up of that player's: a discard, a "pay", none
-        # (G62's slice: a player who may be you gives something up)
-        ("Curse of Chaos", "action"),
-        ("Gix, Yawgmoth Praetor", "payment"),
-        ("Unifying Theory", "payment"),
-        ("Peace in Our Time", "free_option"),
+        # (G62's slice: a player who may be you gives something up), its
+        # discard or life named (G82: priced on your share)
+        ("Curse of Chaos", "action", ("discard",)),
+        ("Gix, Yawgmoth Praetor", "payment", ("life",)),
+        ("Unifying Theory", "payment", ()),
+        ("Peace in Our Time", "free_option", ()),
     ):
         tree = trees_for(test_card(name))[0]
         afters = [r.after for r in tm.terms(tree).values() if r.after is not None]
         assert afters, name
         assert {(a.decider, a.waits_on, a.what) for a in afters} == {
-            ("each_player", waits, ())
+            ("each_player", waits, what)
         }, name
 
 
