@@ -4290,18 +4290,13 @@ def _body_routes(
 
     def again(read: BodyLink) -> BodyLink | None:
         # read repeating at its own rate (:func:`repeat_reading`), as the
-        # other numbers' ``_at_its_rate``; a use on the card's leaving counts
+        # other numbers' ``_at_its_rate``, a stated rate where the board
+        # measures none (the token count's own repeating reading: the
+        # owner's decision of 2026-12-08); a use on the card's leaving counts
         # once either way
         if on_its_leaving(read, stays):
             return None
-        return repeat_reading(
-            read,
-            read.unpriced,
-            use_kind=read.use_kind,
-            loyalty=read.loyalty is not None,
-            # its own combat, a land of yours, a creature of yours leaving
-            event_rated=bool(read.combat or read.landfall or read.rate_event),
-        )
+        return repeat_reading(read, read.unpriced, stated=True)
 
     out: list[tuple[float, float, float | None]] = []
     for weight, read in wait_routes(body, board, body.skip_wait):
@@ -5555,6 +5550,7 @@ def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink)](
     use_kind: str = "",
     loyalty: bool = False,
     event_rated: bool = False,
+    stated: bool = False,
 ) -> L | None:
     """``link``, held back by the conservative rule's words ``held``, read
     repeating at its own rate (the owner's ruling of 2026-12-02, "counting
@@ -5562,11 +5558,16 @@ def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink)](
     (:func:`_held_at_its_rate`); ``None`` where nothing holds it back or its
     delivery has no rate on the board (:func:`repeat_rated`). The one
     reading every number's ``_at_its_rate`` takes, each with its own guards
-    on where its uses still count once."""
+    on where its uses still count once. ``stated``: every delivery has a
+    rate, the stated one where the board measures none (the token count's:
+    the owner's decision of 2026-12-08 keeps its stated event rate for a
+    repeating maker on an event the board has no rate for, and builds no
+    count-once reason beyond a condition, so its ceiling is the smaller of
+    once and the condition value times that repeating reading)."""
     if not (link.repeatable and held):
         return None
     delivery = getattr(link, "via", "") or link.delivery
-    if not repeat_rated(
+    if not stated and not repeat_rated(
         delivery, held, use_kind=use_kind, loyalty=loyalty, event_rated=event_rated
     ):
         return None

@@ -243,6 +243,29 @@ def test_an_equipment_trigger_on_its_carrier_carries_the_word():
     assert (pack.conditional, pack.unpriced) == (True, (legacy.A_CONDITION,))
 
 
+def test_a_held_trigger_on_an_unrated_event_has_its_stated_repeating_reading():
+    """The count-once ceiling as the owner's decision of 2026-12-08 states it
+    for the token count (no count-once reason beyond a condition): the
+    smaller of once and the condition value times the token count's own
+    repeating reading, at its stated event rate where the board measures
+    none (``impact.repeat_reading``'s ``stated``). "Whenever equipped
+    creature dies, if it was a Human, create a 1/1 white Spirit creature
+    token with flying." (Avacyn's Collar, an artifact of mana value 1, 2.133
+    every such death at the stated event rate): its carrier's word holds it
+    (G73), so its two readings are once in full (0.89054, the share of seen
+    copies cast) and every death at the value (0.70 x 2.1329 = 1.4930), and
+    the number is the smaller. Mutation-proof: with no repeating reading the
+    second is ``None``."""
+    card = test_card("Avacyn's Collar")
+    (link,) = bodies.card_body_links(card)
+    assert link.unpriced == (legacy.A_CONDITION,)
+    once, again = impact.body_readings(card, link, impact.COMMANDER)
+    assert 0.8885 < once < 0.8925
+    assert again is not None
+    assert 1.4910 < again < 1.4950
+    assert 0.8885 < impact.bodies(card, impact.COMMANDER) < 0.8925
+
+
 def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
     """The owner's ruling G57: "A repeating ability with a better version
     "instead": the plain part in full, the ceiling on what the upgrade adds."
