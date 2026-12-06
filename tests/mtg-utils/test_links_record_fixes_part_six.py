@@ -17,6 +17,15 @@ reads the record's condition by the owner's COST ruling, unless it is of a kind 
 owner's library. If you do, reveal cards (...) You may cast that card" (Neera, Wild
 Mage) reads the one condition value; Ardent Dustspeaker stays one use in full (G97).
 DRAW L65 and L2e narrowed to it.
+
+Fix 3: a hideaway's play read at its linked instruction in a triggered ability
+(CR 607.2a) is gated by that trigger's event (``terms.gated_by_its_trigger``), read as
+the owner's ruling G48 reads an event's qualifier: the condition value until the
+event's rate reads it. "Whenever this Vehicle deals combat damage to a player, you may
+cast the exiled card without paying its mana cost." (Smuggler's Buggy); "When this
+creature leaves the battlefield, put the exiled card into its owner's hand." (Watcher for
+Tomorrow). DRAW L19b, which set the same reading, narrowed to the hideaways whose play
+the record does not link; no number moved.
 """
 
 from __future__ import annotations
@@ -24,12 +33,14 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._card_ir.crosswalk.boosts import PICKED_CARD, named_object
 from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import linked_exile_uses
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -83,6 +94,53 @@ def test_neeras_spell_put_on_the_bottom_is_a_condition():
     ],
 )
 def test_fix_2_numbers(name, board, hand):
+    assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+# ── fix 3: a hideaway's linked play is gated by its trigger's event ────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "event"),
+    [("Smuggler's Buggy", "deals_damage"), ("Watcher for Tomorrow", "leaves")],
+)
+def test_a_linked_play_reads_its_triggers_event(name, event):
+    (tree,) = trees_for(test_card(name))
+    hideaway = next(
+        u
+        for u in tree.units
+        if any(tag_of(c.node) == "HideawayConceal" for c in u.effects)
+    )
+    ((unit, node),) = linked_exile_uses(tree, hideaway)
+    found = tm.site(tree, node)
+    assert found is not None
+    assert not tm.conditional(found)  # its own trigger delivers it
+    gated = tm.gated_by_its_trigger(found)
+    assert unit.trigger_event == event
+    assert [c.leaf for c in tm.open_conditions(gated)] == [
+        f"{tm.LINKED_TRIGGER_EVENT}:{event}"
+    ]
+    (conceal,) = [
+        link
+        for link in card_draw_links(test_card(name))
+        if link.verb == "HideawayConceal"
+    ]
+    assert (conceal.conditional, conceal.unpriced) == (True, ("a condition",))
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # unchanged: main's, the condition value read by L19b before; the
+        # number's own (one use as the hideaway goes off x 0.95 x 0.70, a play
+        # at its stated share, and the hideaway's look)
+        ("Smuggler's Buggy", "commander", 0.8320),
+        ("Watcher for Tomorrow", "commander", 0.9166),
+    ],
+)
+def test_fix_3_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )

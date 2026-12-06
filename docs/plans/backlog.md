@@ -1581,10 +1581,12 @@ phase-rs issue.
   the record cannot name "that player", and the rulings settle both sides once it can
   (another player's choice on their creature, 0.770 to 0.539 on Commander; the controller's
   own option on their own, CR 118.12a, the 0.841 the row keeps), so neither keeping nor
-  deleting the row is right on both. (b) DRAW L19b, blocked, four cards: Smuggler's Buggy's and Watcher
-  for Tomorrow's linked play is gated only by its own trigger's event (combat damage; the
-  card leaving), which the link, delivered as the hideaway goes off, does not read (0.832 to
-  1.189 and 0.917 to 1.309 cards on Commander with the row deleted); Evercoat Ursine's and
+  deleting the row is right on both. (b) DRAW L19b, blocked: Smuggler's Buggy's and Watcher
+  for Tomorrow's linked play reads its trigger's event as a condition since record fixes,
+  part six, fix 3 (`terms.gated_by_its_trigger`, G48; no number moved; the event's rate
+  reading it, a chance the event happens once while the card is out, is not built, and
+  Watcher for Tomorrow's linked put is also a link of its own, one card counted twice: 0.610
+  and 0.458 of its 0.917 on Commander); Evercoat Ursine's and
   The Dragon-Kami Reborn's plays are not linked by the record (no `ExiledBySource` play: the
   Egg's own cast is a link of its own). (c) A hideaway link reads its play's condition and
   option, not its cost ({G}, {T} on Mosswort Bridge, which reads 0.888 cards on Commander,

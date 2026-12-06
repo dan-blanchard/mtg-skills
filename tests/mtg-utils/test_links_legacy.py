@@ -150,10 +150,12 @@ def test_an_empty_table_reads_the_record_alone():
         # "Whenever a player attacks with three or more creatures, you draw a
         # card.": the attackers counted read as an intervening "if"
         ("L48", "Aurelia, the Law Above", "Draw", "conditional", True, False),
-        # "Whenever this Vehicle deals combat damage to a player, you may cast the
-        # exiled card without paying its mana cost.": the hideaway's linked
-        # play, gated only by its trigger's event, which the link does not read
-        ("L19b", "Smuggler's Buggy", "HideawayConceal", "conditional", True, False),
+        # "Whenever this creature deals combat damage to a player, if there are
+        # cards exiled with it, you may play one of them without paying its mana
+        # cost.": a hideaway whose play the record does not link (Smuggler's
+        # Buggy's linked play reads its trigger's event since record fixes,
+        # part six, fix 3)
+        ("L19b", "Evercoat Ursine", "HideawayConceal", "conditional", True, False),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):

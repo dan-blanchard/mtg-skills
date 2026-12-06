@@ -1268,12 +1268,16 @@ def _record_facts(
     static: bool = False,
     keyword: str = "",
     share: terms.Share,
+    linked: bool = False,
 ) -> dict[str, Any]:
     """An instruction's condition, option, decider and resolving-cost facts
     (a keyword's own link: its keyword's): the terms record's (``links.terms``'
     views, the design's §4.3), with the legacy departures of ``links.legacy``
     (:func:`legacy.draw_facts`), read on ``share``, the player the link is
-    counted for (:func:`counted_share`). A link with no record at its key raises: it
+    counted for (:func:`counted_share`). ``linked``: the instruction is in an
+    ability linked to the one that delivers the link (a hideaway's play), so
+    its trigger's event gates it (:func:`terms.gated_by_its_trigger`). A link
+    with no record at its key raises: it
     is a root the record's builder does not walk (the design check's change 8:
     every link has a record, no legacy path), and any default would be a fact
     read from nothing. No card of the whole pool hits it (0 of 35,454 cards,
@@ -1284,6 +1288,8 @@ def _record_facts(
     if found is None:
         msg = f"{tree.name}: a card-draw link ({verb}) with no terms record"
         raise LookupError(msg)
+    if linked:
+        found = terms.gated_by_its_trigger(found)
     read = legacy.DrawRead(found, unit, root, node, verb, own_unit, static, share)
     seen = _READS.get()
     if seen is not None:
@@ -1347,6 +1353,7 @@ def _base(
             verb,
             own_unit=not read.granted,
             share=counted_share(_gainer(whose, read.holder)),
+            linked=record_at is not None,
         ),
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,

@@ -4755,6 +4755,38 @@ def carried(s: Site, facts: Collection[str]) -> Site:
     return dataclasses.replace(s, record=dataclasses.replace(s.record, conditions=keep))
 
 
+#: The leaf of the condition :func:`gated_by_its_trigger` writes, before the
+#: trigger's event.
+LINKED_TRIGGER_EVENT = "linked trigger event"
+
+
+def gated_by_its_trigger(s: Site) -> Site:
+    """``s``, the record of an instruction of a triggered ability, read for a
+    link another ability of the card delivers (a hideaway's play, its linked
+    ability, CR 607.2a: "Whenever this Vehicle deals combat damage to a
+    player, you may cast the exiled card without paying its mana cost." —
+    Smuggler's Buggy, whose link the hideaway's enters trigger delivers): the
+    trigger's own event is a condition of it, which the instruction's record
+    does not hold (its own trigger delivers it), read as the owner's ruling
+    G48 reads an event's qualifier ("keeps the condition value until the
+    event's rate reads it"). A record of no trigger, or of a trigger at a step
+    (an event of the turn structure, which every turn the card is out holds),
+    is ``s`` itself."""
+    unit = s.unit
+    if unit is None or unit.origin != "trigger" or unit.trigger_event == "phase":
+        return s
+    gate = Condition(
+        "action_this_turn",
+        f"{LINKED_TRIGGER_EVENT}:{unit.trigger_event}",
+        "game",
+        "intervening",
+        "open",
+    )
+    return dataclasses.replace(
+        s, record=dataclasses.replace(s.record, conditions=(*s.record.conditions, gate))
+    )
+
+
 #: The recovery stage's mark for a condition the text states and no node
 #: carries (``ConceptNode.unread``): the one unread mark that is a condition
 #: (the others are limits, a use fact).

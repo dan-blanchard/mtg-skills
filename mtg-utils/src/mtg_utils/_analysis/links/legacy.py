@@ -1125,16 +1125,10 @@ def _bought_by_keyword_action(d: DrawRead) -> bool:
 def _hideaway_unread_gate(d: DrawRead) -> bool:
     """A hideaway's link (``draws._play_link``: read at its linked play, CR
     607.2a) with no linked play the record reads (the read is at the conceal
-    itself), or whose linked play sits in a triggered ability and the record
-    holds no condition for it: its trigger's event is its only gate, and the
-    link's delivery (the hideaway's own trigger) does not read it."""
-    if d.verb != "HideawayConceal":
-        return False
-    if tag_of(d.node) == "HideawayConceal":
-        return True
-    return (
-        d.unit is not None and d.unit.origin == "trigger" and not tm.conditional(d.site)
-    )
+    itself). A linked play in a triggered ability reads its trigger's event as
+    its gate since record fixes, part six, fix 3
+    (:func:`terms.gated_by_its_trigger`)."""
+    return d.verb == "HideawayConceal" and tag_of(d.node) == "HideawayConceal"
 
 
 def _trigger_may(d: DrawRead) -> bool:
@@ -1703,25 +1697,23 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L19b",
         ("conditional",),
-        "a hideaway's link with no linked play (Evercoat Ursine; The Dragon-Kami"
-        " Reborn's conceal) or whose linked play is gated only by its own"
-        " trigger's event, which the link, delivered as the hideaway goes off,"
-        " does not read (Smuggler's Buggy's combat damage, Watcher for"
-        " Tomorrow's leaving), is conditional by its verb",
-        4,
+        "a hideaway's link with no linked play the record reads (Evercoat"
+        " Ursine; The Dragon-Kami Reborn's conceal) is conditional by its verb."
+        " A linked play in a triggered ability reads its trigger's event as a"
+        " condition since record fixes, part six, fix 3"
+        " (terms.gated_by_its_trigger: Smuggler's Buggy's combat damage,"
+        " Watcher for Tomorrow's leaving)",
+        # 4 before record fixes, part six, fix 3
+        2,
         _hideaway_unread_gate,
         sets=True,
-        blocked_by="the link is delivered as the hideaway trigger goes off, and"
-        " its linked play's gate is that play's own trigger event, which no fact"
-        " of the link carries (or the card has no linked play the record"
-        " reads): with L19b deleted, Smuggler's Buggy's 'Whenever this Vehicle"
-        " deals combat damage to a player, you may cast the exiled card without"
-        " paying its mana cost.' would read as a play certain as the Vehicle"
-        " enters, 0.832 to 1.189 cards on Commander, where it needs the Vehicle"
-        " crewed and connecting (Watcher for Tomorrow 0.917 to 1.309, its card"
-        " put into your hand only as it leaves; Evercoat Ursine 1.430 to 2.042,"
-        " The Dragon-Kami Reborn 1.387 to 1.982, whose plays the record does"
-        " not link)",
+        blocked_by="the record links no play to these exiles (Evercoat Ursine's"
+        " 'you may play one of them' and Dragon-Kami's Egg's 'cast a creature"
+        " spell from among cards you own in exile with hatching counters on"
+        " them' name no ExiledBySource, reads.linked_exile_uses): with L19b"
+        " deleted they would read as plays certain as the hideaway goes off,"
+        " Evercoat Ursine 1.430 to 2.042 cards on Commander, The Dragon-Kami"
+        " Reborn 1.387 to 1.982",
     ),
     Departure(
         "L65",
