@@ -4838,7 +4838,14 @@ def _refill_event(tree: ConceptTree, unit: AbilityUnit) -> str | None:
     if facts.get("landfall"):
         return "landfall"
     combat = facts.get("combat")
-    if isinstance(combat, str) and combat:
+    if (
+        isinstance(combat, str)
+        and combat
+        and tag_of(_watched(unit)) in (None, "SelfRef")
+    ):
+        # the card's own combat; an Equipment's or Aura's creature's
+        # (``_combat_event`` reads those too) only while it is attached, which
+        # the rate does not read (G51, G73): held
         return f"combat:{combat}"
     if unit.trigger_event == "attacks" and tag_of(_watched(unit)) == "SelfRef":
         # the card's own attack, not "Whenever you attack" (Long-Range Sensor:

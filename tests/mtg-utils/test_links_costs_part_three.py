@@ -36,7 +36,7 @@ import math
 import pytest
 
 from mtg_utils._analysis.links import labels
-from mtg_utils._analysis.links.deaths import EXERTED, card_leave_links
+from mtg_utils._analysis.links.deaths import EXERTED, _refill_event, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import (
     BOARDS,
@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.links.supplies import Refill
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 COMMANDER = BOARDS["commander"]
@@ -375,3 +376,16 @@ def test_item_1_a_card_type_sacrificed_is_no_refill():
         for k in gang
         if k.delivery == "activated"
     )
+
+
+def test_item_1_an_equipments_carried_combat_is_no_refill_rate():
+    """ "Whenever equipped creature deals combat damage to a player, (...)"
+    (Sword of Fire and Ice): the creature's combat comes only while the
+    Equipment is attached, which the board's combat rate does not read (G51,
+    G73), so it is no producing event a refill reads (no card of today's bulk
+    makes its own cost's supply so; the hold is structural)."""
+    card = test_card("Sword of Fire and Ice")
+    (tree,) = trees_for(card)
+    carried = [u for u in tree.units if u.trigger_event == "deals_damage"]
+    assert carried
+    assert all(_refill_event(tree, u) is None for u in carried)
