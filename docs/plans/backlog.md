@@ -335,10 +335,8 @@ phase-rs issue.
   `DrawLink` has no `skip_wait` field (`draws.py` was being changed on another branch):
   `draw_impact._skip_wait` reads it off the link's unit; move it onto the link with the other
   use facts once `draws.py` is free.
-  *What its review left* (merge; the same report): Biting-Palm Ninja ("... that player reveals
-  their hand and you choose a nonland card from it. Exile that card.") carries a removal link
-  on your own side (a creature of yours exiled), the hand card's exile read as the Ninja's
-  own: its your-side number should be 0 (older than the slice). The route is one choice a
+  *What its review left* (merge; the same report): Biting-Palm Ninja's hand card's exile read
+  as the Ninja's own (closed by record fixes, part six, fix 1). The route is one choice a
   card but is weighed inside each link, exact only while a number adds its links (`bodies`
   takes a best, `impact` the best link in an ability): no card in today's pool differs. The
   wipe row's per-use read (`impact.card_per_use`) reads the hard-cast route only; no
@@ -1387,16 +1385,14 @@ phase-rs issue.
   cards into your hand". No number reads it: only another player's share does. (n) Zur's
   Weirding's "Otherwise, that player draws a card" is the draw it replaced, so no card is
   gained; the number reads 0.238 on Commander. (o) Sin Prodder and Protection Racket have no
-  card-draw link for "Otherwise, put that card into your hand". (p) FIRST IN THE NEXT SLICE,
-  tuner-read: Biting-Palm Ninja's link reads "Exile that card" as the Ninja exiling itself
-  (its true value on your own side is 0; 0.813 on Brawl after this slice, 0.860 before). (d) DRAW L2g, Cosmic Cube
+  card-draw link for "Otherwise, put that card into your hand". (p) Closed by record fixes,
+  part six, fix 1: an "it" after a pick out of a revealed hand names the card picked
+  (`boosts.PICKED_CARD`), so Biting-Palm Ninja has no leave link (your side 0 on every board). (d) DRAW L2g, Cosmic Cube
   and Kiora: a constraint filtering a pool of exiled cards ("from among them"), which the
   record does not read (no number either way); the five spells of that shape (Hazoret's
   Undying Fury, Villainous Wealth) read it as no condition, main's reading. (e) DEATH L17c,
   Devouring Sugarmaw's "an artifact, enchantment, or token": RULED, G99 (it keeps its link
-  and its 0.425; released by a measured supply of your creature tokens). (f) Biting-Palm Ninja's "Exile that card" (a card
-  chosen from a hand) is a leave link of the Ninja itself (whose self), an older misread;
-  fix 5 caps it by its one menace counter. (g) A "may" of a player who may be the
+  and its 0.425; released by a measured supply of your creature tokens). (f) Closed with (p). (g) A "may" of a player who may be the
   controller, on a gain that is that player's own, still reads on another player's share as
   another player's decision (Arcane Denial's "Its controller may draw up to two cards"),
   where fix 2 reads another player's own "may" as theirs; no number reads either. (h)

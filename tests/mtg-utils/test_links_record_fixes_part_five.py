@@ -438,11 +438,10 @@ def test_a_constraint_on_a_pool_of_exiled_cards_is_no_condition():
         # Biting-Palm Ninja: "This creature enters with a menace counter on it.
         # Whenever this creature deals combat damage to a player, you may remove
         # a menace counter from it. When you do, (...) you choose a nonland card
-        # from it. Exile that card.": the exile waits on the counter, capped by
-        # the one it enters with; its leave link reads the card itself (a misread
-        # older than this slice, the backlog): the number's own once reading
-        # on Brawl, main 0.8595
-        ("Biting-Palm Ninja", "brawl", None, 0.8131),
+        # from it. Exile that card.": the exile is of the card picked from that
+        # player's hand, no leave link since record fixes, part six, fix 1 (it
+        # read the card itself: 0.8131 on Brawl, 0.8595 before part five)
+        ("Biting-Palm Ninja", "brawl", None, 0.0),
     ],
 )
 def test_fix_5_other_movers(name, board, value, hand):

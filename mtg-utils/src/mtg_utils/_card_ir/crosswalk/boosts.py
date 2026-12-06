@@ -107,6 +107,13 @@ _MADE_PERMANENT_TAGS: frozenset[str] = frozenset(
 )
 #: What an "it" names after the chain made a token: the token you made.
 MADE_TOKEN: object = object()
+#: What an "it" names after the chain picked a card out of a revealed hand
+#: (phase's ``RevealHand`` with a ``card_filter``: "that player reveals their
+#: hand and you choose a nonland card from it. Exile that card." — Biting-Palm
+#: Ninja): the card picked, in that hand (CR 701.20b: "Revealing a card doesn't
+#: cause it to leave the zone it's in"), never an object on the battlefield
+#: nor an object an earlier instruction named.
+PICKED_CARD: object = object()
 
 
 class _Anaphora(NamedTuple):
@@ -157,6 +164,15 @@ def _listed(node: object, field: str) -> list:
 
 def _is_trigger(node: object) -> bool:
     return isinstance(getattr(node, "execute", None), TypedMirrorNode)
+
+
+def _picks_from_revealed_hand(node: object) -> bool:
+    """Whether an effect picks a card out of the hand it reveals (phase's
+    ``RevealHand`` with a ``card_filter``: "you choose a nonland card from
+    it"; a reveal that picks nothing writes the filter as ``None``)."""
+    return tag_of(node) == "RevealHand" and tag_of(
+        getattr(node, "card_filter", None)
+    ) not in (None, "None")
 
 
 def _anaphora(unit: AbilityUnit) -> _Anaphora:
@@ -214,6 +230,12 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
                 named.setdefault(id(node), last)
             if ttag in _NAMED_OBJECT_TAGS and not acts_on_a_group(node, unit):
                 last = target
+            if _picks_from_revealed_hand(node):
+                # "you may remove a menace counter from it. When you do, that
+                # player reveals their hand and you choose a nonland card from
+                # it. Exile that card." (Biting-Palm Ninja): the "it" after the
+                # pick is the card picked, not the card the counter left
+                last = PICKED_CARD
             if tag_of(node) == "TargetOnly" and target is not None:
                 chosen.append(target)
             if ttag == "TrackedSet" and group is not None:
@@ -391,6 +413,8 @@ def object_recipient(
     ``TriggeringSource`` through :func:`_event_object`."""
     if target is MADE_TOKEN:
         return "yours"
+    if target is PICKED_CARD:
+        return "unknown"  # a card in a hand, no creature to boost
     tag = tag_of(target)
     if tag == "SelfRef":
         # An enters-with replacement's ``SelfRef`` is the entering object: "each
