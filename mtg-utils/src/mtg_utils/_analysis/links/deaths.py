@@ -122,6 +122,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
     with_its_removal,
     works_only_from_graveyard,
+    x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
@@ -1869,6 +1870,7 @@ def _link(
             )
         )
     )
+    x_needed = _x_needed(root, node) if root is not None else 0
     amount = _card_amount(tree, node)
     counted = (
         _amount_count(node, unit, root)
@@ -1940,6 +1942,8 @@ def _link(
                 "role": role,
                 "route": route,
                 "hit": bool(hit),
+                # the X it waits for is that fact's, no condition
+                "carries": frozenset({"x_needed"} if x_needed else ()),
             },
             share=share,
         ),
@@ -1975,7 +1979,7 @@ def _link(
             tag_of(getattr(node, field, None)) == "Variable"
             for field in ("amount", "power", "toughness")
         ),
-        x_needed=_x_needed(root, node) if root is not None else 0,
+        x_needed=x_needed,
         gives_up=root is not None and _gives_up_a_creature(unit, root, node),
         counted_amount=counted == "" and not floor,
         counts=counted or (f"floor:{floor}" if floor else ""),
@@ -2433,17 +2437,11 @@ def _resource_count(field: object) -> bool:
 
 
 def _x_needed(root: object, node: object) -> int:
-    """The X a sweep "if X is N or more" needs: phase's ``QuantityCheck``
-    (greater or equal) over ``CostXPaid`` on the instruction's wrapper."""
-    condition = effect_wrapper_field(root, node, "condition")
-    if tag_of(condition) != "QuantityCheck":
-        return 0
-    if getattr(condition, "comparator", None) != "GE":
-        return 0
-    if tag_of(getattr(getattr(condition, "lhs", None), "qty", None)) != "CostXPaid":
-        return 0
-    value = getattr(getattr(condition, "rhs", None), "value", None)
-    return value if isinstance(value, int) else 0
+    """The X a sweep "if X is N or more" needs: the shared read of the
+    instruction's own wrapper's condition (``reads.x_paid_needed``), which
+    the terms record marks that condition by, so the link carries it as this
+    fact and not also as a condition (``terms.carried``)."""
+    return x_paid_needed(effect_wrapper_field(root, node, "condition"))
 
 
 def _takes_itself(

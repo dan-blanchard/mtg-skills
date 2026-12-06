@@ -11085,6 +11085,25 @@ def is_zone_fact(node: object, condition: object) -> bool:
     )
 
 
+def x_paid_needed(condition: object) -> int:
+    """The X an instruction's own "If X is N or more" needs (phase's
+    ``QuantityCheck`` greater or equal over ``CostXPaid``, a fixed N: "Create
+    X 1/1 white Soldier creature tokens. If X is 5 or more, destroy all other
+    creatures." — Martial Coup, whose ruling reads "Martial Coup checks the
+    number you chose for X"), else 0. The one read of that text: the removal
+    links carry it as the X their caster pays (``DeathLink.x_needed``, the
+    turn the X is paid for), and the terms record marks the condition as
+    that fact's (``terms.Condition.read_as``)."""
+    if tag_of(condition) != "QuantityCheck":
+        return 0
+    if getattr(condition, "comparator", None) != "GE":
+        return 0
+    if tag_of(getattr(getattr(condition, "lhs", None), "qty", None)) != "CostXPaid":
+        return 0
+    value = getattr(getattr(condition, "rhs", None), "value", None)
+    return value if isinstance(value, int) else 0
+
+
 def met_by_its_cost(node: object, condition: object) -> bool:
     """Whether an activation restriction's part is met by every use that pays
     the ability's own cost: "Activate only if enchanted land is untapped" on

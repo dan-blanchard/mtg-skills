@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, cast
 
@@ -277,15 +277,28 @@ class Payment:
     uses: int | str | None = None
 
 
+#: A link fact that reads a condition's words as what it is
+#: (:attr:`Condition.read_as`): ``x_needed``, the X the caster pays ("If X is
+#: 5 or more, destroy all other creatures." — Martial Coup:
+#: ``reads.x_paid_needed``, ``DeathLink.x_needed``).
+ReadAs = Literal["", "x_needed"]
+
+
 @dataclass(frozen=True)
 class Condition:
-    """A state the game must satisfy for the instruction to happen."""
+    """A state the game must satisfy for the instruction to happen.
+    ``read_as`` names the link fact that reads the same words as what they
+    are (:data:`ReadAs`; ``""`` for none): the text's one owner (the table
+    step's B7), so a link that carries that fact does not also read the
+    condition (:func:`carried`); a link that carries no such fact reads it as
+    a condition."""
 
     asks: Asks
     leaf: str
     whose: Whose
     placed: Placed
     settled: Settled
+    read_as: ReadAs = ""
 
 
 @dataclass(frozen=True)
@@ -1776,6 +1789,17 @@ def _guessed(cond: object) -> bool:
         and signal.key == "Guessed"
         for leaf in condition_leaves(cond)
     )
+
+
+def _read_as(part: object, placed: Placed, *, whole: bool) -> ReadAs:
+    """The link fact that reads a condition's words (:attr:`Condition.
+    read_as`), by the shared read that fact is read by: the whole condition
+    on the instruction's own clause (``placed`` ``clause``) that is an "If X
+    is N or more" (``reads.x_paid_needed``: ``x_needed``). ``""`` for every
+    other condition."""
+    if whole and placed == "clause" and r.x_paid_needed(part):
+        return "x_needed"
+    return ""
 
 
 # ── costs ──────────────────────────────────────────────────────────────────────
@@ -3568,6 +3592,7 @@ class _Builder:
                     whose,
                     placed,
                     settled,
+                    _read_as(part, placed, whole=part is cond),
                 )
             )
         return out, unplaced
@@ -4376,6 +4401,24 @@ def _at(s: Site, share: Share | None) -> Site:
     """``s`` with its record read on ``share`` (:func:`resolved`)."""
     rec = resolved(s.record, share)
     return s if rec is s.record else dataclasses.replace(s, record=rec)
+
+
+def carried(s: Site, facts: Collection[str]) -> Site:
+    """``s`` as a link that carries the link facts ``facts`` reads it: without
+    the conditions whose words one of those facts reads as what they are
+    (:attr:`Condition.read_as`), so the text has ONE owner (the table step's
+    B7): a removal link that waits for its X ("If X is 5 or more, destroy all
+    other creatures." — Martial Coup, ``DeathLink.x_needed``) reads no
+    condition there. The record keeps the condition: a link that carries no
+    such fact (another family's, built from the same instruction) still
+    reads it as one. The fact and the record's mark are read by one shared
+    read each (:func:`_read_as`)."""
+    keep = tuple(
+        c for c in s.record.conditions if not (c.read_as and c.read_as in facts)
+    )
+    if len(keep) == len(s.record.conditions):
+        return s
+    return dataclasses.replace(s, record=dataclasses.replace(s.record, conditions=keep))
 
 
 #: The recovery stage's mark for a condition the text states and no node

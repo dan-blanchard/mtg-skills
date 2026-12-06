@@ -1,0 +1,52 @@
+"""Record fixes, part three (ADR-0070's amendment "record fixes, part three: one owner
+per text, and four one-card gaps"): what each fix puts in the terms record, read on a
+real card of the row it lets go, and each mover's number through the public entry on
+the real boards, inside a two-sided range around a value worked by hand from the card's
+text and the boards' inputs.
+
+Fix 1: "If X is N or more" on the instruction's own clause has one owner, the X its
+caster pays (``DeathLink.x_needed``, read by the shared ``reads.x_paid_needed``): the
+record marks the condition as that fact's (``terms.Condition.read_as``) and a removal
+link that carries the fact reads no condition there (``terms.carried``). DEATH L8 went.
+"""
+
+from __future__ import annotations
+
+from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+
+def test_fix_1_if_x_is_n_or_more_is_the_x_paid():
+    """ "Create X 1/1 white Soldier creature tokens. If X is 5 or more, destroy all
+    other creatures." (Martial Coup; its ruling: "Martial Coup checks the number you
+    chose for X"). The record holds the check on the destruction's own clause, marked
+    as the X the caster pays; the removal link waits for an X of 5 and reads no
+    condition."""
+    assert "L8" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card("Martial Coup"))
+    rec = tm.terms(tree)[
+        tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
+    ]
+    (cond,) = rec.conditions
+    assert (cond.leaf, cond.placed, cond.read_as) == (
+        "QuantityCheck[CostXPaid]",
+        "clause",
+        "x_needed",
+    )
+    (sweep,) = [
+        k for k in card_leave_links(test_card("Martial Coup")) if k.verb == "DestroyAll"
+    ]
+    assert (sweep.x_needed, sweep.conditional, sweep.own_condition) == (5, False, False)
+
+
+def test_fix_1_a_condition_no_fact_carries_stays_a_condition():
+    """The view drops only a condition whose fact the link carries: read for a link
+    that carries no such fact, Martial Coup's check is still a condition."""
+    (tree,) = trees_for(test_card("Martial Coup"))
+    key = tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
+    found = tm._site(tree, tm.terms(tree), key)
+    assert tm.conditional(found)
+    assert not tm.conditional(tm.carried(found, {"x_needed"}))

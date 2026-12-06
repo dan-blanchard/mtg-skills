@@ -2178,6 +2178,10 @@ class DeathRead:
     #: For a use read (:data:`VIA_USE`), the mana number's read of a land
     #: given up (``supplies.lands_only``'s ``any_land_type``).
     any_land_type: bool = False
+    #: The link facts the link carries that read a condition's words as what
+    #: they are (:attr:`terms.Condition.read_as`): the record's view for the
+    #: link reads no condition there (:func:`terms.carried`).
+    carries: frozenset[str] = frozenset()
 
 
 #: Each removal fact the record derives, by the name :func:`death_facts`
@@ -2256,26 +2260,6 @@ def _outer_condition(d: DeathRead, cond: object) -> bool:
 def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
     """The record with no "if you do" / "when you do"."""
     return dataclasses.replace(rec, after=None)
-
-
-def _x_needed(d: DeathRead) -> bool:
-    """L8: "If X is N or more" on the instruction's own wrapper (phase's
-    ``QuantityCheck`` greater or equal over ``CostXPaid``): the X its caster
-    pays (``DeathLink.x_needed``)."""
-    if d.via != VIA_INSTRUCTION or d.root is None:
-        return False
-    cond = effect_wrapper_field(d.root, d.node, "condition")
-    return (
-        tag_of(cond) == "QuantityCheck"
-        and getattr(cond, "comparator", None) == "GE"
-        and tag_of(getattr(getattr(cond, "lhs", None), "qty", None)) == "CostXPaid"
-        and _nonzero_int(getattr(getattr(cond, "rhs", None), "value", None))
-    )
-
-
-def _nonzero_int(value: object) -> bool:
-    """A number other than 0 (``deaths._x_needed`` gives 0 for none)."""
-    return isinstance(value, int) and value != 0
 
 
 def _target_checked(d: DeathRead) -> bool:
@@ -2629,21 +2613,6 @@ DEATH: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L8",
-        ("conditional", "own_condition"),
-        "'If X is N or more' on the instruction's own clause (phase's"
-        " QuantityCheck over CostXPaid) is the X its caster pays"
-        " (DeathLink.x_needed), no condition",
-        4,
-        _x_needed,
-        sets={"conditional": False, "own_condition": False},
-        blocked_by="DeathLink.x_needed reads the same text outside the record"
-        " (deaths._x_needed, the turn cast_turn waits for the X): with L8"
-        " deleted, Martial Coup's 'If X is 5 or more, destroy all other"
-        " creatures.' would wait for an X of 5 and also be conditional, the"
-        " same text read twice: settle first which one owns 'If X is N or more'",
     ),
     Departure(
         "L8b",
@@ -3064,7 +3033,7 @@ def death_facts(d: DeathRead, *, share: tm.Share | None = None) -> dict[str, Any
     read)."""
     rows = [dep for dep in DEATH if dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d, share))
+        name: derive(tm.carried(_read_for(name, rows, d, share), d.carries))
         for name, derive in DEATH_DERIVED.items()
     }
     return _settle(rows, d, facts)
