@@ -659,9 +659,21 @@ L1k (a creature given up as it resolves), L1m (an "if you don't"), L1r (a
 label) and L1s (an "if you win") are deleted, no number moving with them
 gone, and L1my keeps L1m on L1y's three links, blocked with L1y (deleted
 with it).
+Record fixes, part six (ADR-0070's amendment "record fixes, part six: a
+misread exile, a ruled cost, and six more one-card gaps"): a carried give-up
+G72's words do not name reads the record's condition (G98 as revised),
+narrowing DRAW L2e and L65 to Ardent Dustspeaker; a hideaway's linked play in
+a trigger reads that trigger's event as a condition
+(:func:`terms.gated_by_its_trigger`), narrowing DRAW L19b to the plays the
+record does not link; ``misparsed_shapes`` writes a mass verb's "instead"
+typed as its one-object form as the mass verb, deleting DEATH L8f; the
+shared clause grammar reads Ion Storm's counter removal
+(``supplies.unparsed_cost_read``) and ``misparsed_shapes`` writes the
+grandeur cards' cut names whole, narrowing USES L60 to seven cards legal
+nowhere, with Soul Diviner's list fragments split off as L60b.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
-blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 9 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 23 (eight blocked).
+blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 23 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:

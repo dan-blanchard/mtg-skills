@@ -1359,6 +1359,31 @@ phase-rs issue.
   Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
+- **What record fixes, part six left** (2026-12-08, ADR-0070's amendment "record fixes,
+  part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d, measured and not
+  built: card draw reads no recovered node (`draws._takes` reads typed discards; the
+  recovery stage's `discard` token holds Oblivious Bookworm's "discard a card unless ...",
+  0.873 cards on Commander, 2.702 with the row deleted, 0.675 as a loot each end step,
+  1.283 with the discard at the condition value), the number has no discard at a chance,
+  and reading recovered discards would move about twenty more cards; Academy Loremaster's
+  parked tax takes no card and no ruling prices it (0.610 to 1.829 with the row deleted);
+  Elfhame Sanctuary's skipped draw step is a card taken no link fact carries. (b) DRAW L2i,
+  Izzet Keyrune, held: no link fact ties its animation's use rate to its combat trigger
+  (the text's reading 0.112 cards on Commander, main 0.206, the row deleted 0.284). (c) The
+  "if you do" after mana paid as a trigger or spell resolves (DEATH L64, L16e), measured:
+  Winter's Chill needs the payer named; Giant Albatross's mana has no resolution-mana rate
+  (the activation use-rate table would read about 0.036 of 0.132 on Commander); Ib
+  Halfheart's "sacrifice it. If you do" is a mandatory sacrifice of the trigger's own
+  Goblin, no mana, recommended as no condition (today's 0.181) when built; the two legal
+  nowhere stay. (d) DRAW L19b's hideaway gate is the condition value: the chance the
+  linked event happens once while the card is out is not read; Watcher for Tomorrow's
+  linked put is a link of its own beside the hideaway's (one card counted by two links).
+  (e) Golden Demise's "instead only creatures your opponents control get -2/-2" is typed
+  as a `Pump` on any one target (a misparse no row writes yet; no number moves: its sweep
+  is the ability's better link). (f) USES L60b, Soul Diviner: a grammar read of a list of
+  card types, so the removal's filter is the whole list. (g) The anaphora walk skips a
+  `ChooseFromZone` pick as it skipped a hand reveal's; no link reads one there today.
 - **What record fixes, part five left** (2026-12-08, ADR-0070's amendment "record fixes,
   part five: whose turn, whose gain, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d:
