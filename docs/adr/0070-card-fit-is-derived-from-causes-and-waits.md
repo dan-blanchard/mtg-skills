@@ -206,6 +206,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-06: [small fixes, part one: an escape-only trigger, "leaves as it enters", an Equipment's own trigger](0070/2026-12-06-small-fixes-part-one.md)
 - 2026-12-06: [a free "you may" and what waits on it](0070/2026-12-06-a-free-you-may-and-what-waits-on-it.md)
 - 2026-12-07: [record fixes, part three: one owner per text, and four one-card gaps](0070/2026-12-07-record-fixes-part-three.md)
+- 2026-12-07: [costs, part three: a cost the card supplies itself is a delay, and the kinds other rulings price](0070/2026-12-07-costs-part-three-a-delay-and-priced-kinds.md)
 
 ## Consequences
 
