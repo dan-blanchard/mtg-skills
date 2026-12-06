@@ -4822,7 +4822,9 @@ def _refill_event(tree: ConceptTree, unit: AbilityUnit) -> str | None:
     combat = facts.get("combat")
     if isinstance(combat, str) and combat:
         return f"combat:{combat}"
-    if unit.trigger_event == "attacks" and tag_of(_watched(unit)) in (None, "SelfRef"):
+    if unit.trigger_event == "attacks" and tag_of(_watched(unit)) == "SelfRef":
+        # the card's own attack, not "Whenever you attack" (Long-Range Sensor:
+        # no object watched), whose rate is a player's, not the card's
         return "combat:attacks"
     breadth = cast_trigger_breadth(unit.node)
     return f"cast:{breadth}" if breadth else None

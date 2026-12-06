@@ -137,6 +137,15 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
     )
 
 
+def test_item_1_whenever_you_attack_is_no_own_attack():
+    """ "Whenever you attack a player, put a charge counter on this artifact."
+    (Long-Range Sensor, an artifact): a player's attack, not the card's own,
+    which the board's attack rate (a creature able to attack) does not rate:
+    held at main's one use, 0.826 cards on Commander."""
+    card = test_card("Long-Range Sensor")
+    assert cards_gained(card, COMMANDER) == pytest.approx(0.826, abs=5e-4)
+
+
 @pytest.mark.parametrize(
     ("name", "boards"),
     [
