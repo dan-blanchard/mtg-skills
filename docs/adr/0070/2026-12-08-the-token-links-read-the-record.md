@@ -1,0 +1,169 @@
+## Amendment, 2026-12-08: the token links read the record
+
+The terms record (`links/terms.py`) says, by the card's text, what each instruction is
+subject to. Slices 2 to 4 made the card-draw, mana and removal links read it, every
+place a family's older reading departs from the record one named row of `links/legacy.py`.
+This slice does the same for the fourth family, the token links (`links/bodies.py`,
+`BodyLink`, the number `impact.bodies`), which read no term before it. A pure refactor:
+every link fact that existed and every per-card number on every card the bulk holds
+(35,454) is unchanged. The next slice makes the token count read the new facts. Outputs
+in `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/`; card texts are `kit/card.sh`
+lookups.
+
+### What is derived
+
+`BodyLink` gains seven facts, each derived from the record at the instruction that makes
+the token (`terms.site`, on the walk `bodies.body_links` takes: an instruction of one of
+the card's own units, a keyword's own trigger among them) through the existing
+family-neutral views, read on the controller's share (a body link counts the controller's
+tokens; on every body link of the bulk the record reads the same on either share):
+
+| Fact | View |
+|---|---|
+| `conditional` | `terms.conditional` |
+| `own_condition` | `terms.own_condition` |
+| `cast_elsewhere` | `terms.cast_elsewhere` |
+| `optional` | `terms.optional` |
+| `opponent_decides` | `terms.decided` |
+| `sacrifices` (the creatures given up as it resolves) | `terms.creatures_given` |
+| `branch` | `legacy.branches` (`terms.outcomes`) |
+
+`legacy.body_facts` applies the table `legacy.BODY` on a `legacy.BodyRead`, as
+`death_facts` applies `DEATH`. No view was added to `terms.py`; the record is unchanged
+(every record of every card hashed the same on both trees, `recordsame.txt`). A body
+link with no record raises `LookupError` (the owner's ruling G50); none on the bulk. The
+body links are a reader of the record now: `bodies` imports `terms` and `legacy`, and the
+numbers reach them only through `deaths`, `draws`, `mana` and `bodies`.
+
+### The table
+
+The token count reads no term, so every row turns its shape back to none (the census's
+L1, one letter a shape). Rows rewrite what the derivation reads, so a link with two
+shapes is turned by either row deleted alone. Cards over the whole bulk, recounted by the
+kit's table scan with `BODY` added (`tablescan5.py`); with `BODY` empty, 721 field
+differences on 482 cards' 3,063 body links (`conditional` 428, `own_condition` 152,
+`optional` 46, `opponent_decides` 9, `cast_elsewhere` 2, `sacrifices` 2, `branch` 82),
+every one turned by a row whose removal alone moves it.
+
+| Row | Shape | Cards | The next slice applies | Blocked by | Delete with |
+|---|---|---|---|---|---|
+| L1a | a token link on a trigger at a step of every player's turn, held whole (Angelic Accord) | 20 | G46: held until its count on every player's turn lands | G46 | |
+| L1b | an activation restriction on a state (Luminarch Ascension) | 17 | G52 | | |
+| L1c | a condition the record places on the instruction (Siege-Gang Lieutenant's "if you control your commander") | 272 | ONE-VALUE | | |
+| L1d | an "if you do" after a payment or action of the controller's the board does not price (Aether Chaser's {E}{E}) | 90 | COST | | L1c |
+| L1e | an "if you do" after a mandatory instruction the board does not price (Dreadfeast Demon) | 11 | G54 | | |
+| L1f | an "if you do" / "if you don't" after an option under a condition of its own (Wolf-Skull Shaman) | 8 | ONE-VALUE | | |
+| L1g | an "if you do" after an option phase could not parse (Aether Refinery) | 3 | COST | | |
+| L1h | another player's decision on the instruction (Charismatic Conqueror) | 5 | ONE-VALUE (C3) | | |
+| L1t | another player's "unless" the record carries from a spell's first clause (Abstruse Interference, Flip the Switch) | 2 | none: held | the record's carry past the sentence (WHERE-PUT) | |
+| L1u | an "unless" of either player on the trigger that makes the token (Mage's Attendant) | 1 | none: held | phase's parse puts the made token's own "unless" on the trigger | |
+| L1i | the controller's own "you may" (Herd Baloth) | 42 | ONE-VALUE ("you may" is no condition) | | |
+| L1j | a condition the counted cast never meets (Increasing Devotion) | 2 | A3 | | |
+| L1k | a plain creature given up as it resolves (Caesar, Legion's Emperor) | 2 | CREATURE-COST | | |
+| L1l | an "instead" (Conqueror's Pledge) | 24 | R13, either/or outcomes' S8 | | |
+| L1m | an "if you don't" (Baral and Kari Zev) | 5 | R13, S8 | | |
+| L1n | an "otherwise" (Brood Birthing) | 10 | R13, S5 | | |
+| L1o | a die's row (Swarming Goblins) | 6 | R13, S4 | | |
+| L1p | a coin flip (Bottle of Suleiman) | 5 | G56 | | |
+| L1q | a mode chosen at random (Cult of Skaro) | 1 | R13, S3 | | |
+| L1r | a label chosen in the ability (Zndrsplt's Judgment) | 1 | R13 | | |
+| L1s | an "if you win" (Side to Side, legal nowhere) | 1 | G56 (a chance nobody knows) | | |
+
+No body link sits in a vote. Every row but L1d gives, deleted alone, either the token
+count's reading or the record's on every link; L1d deleted alone gives `own_condition`
+True on four links where both read False (Death-Priest of Myrkul's "if a creature died
+this turn, you may pay {1}. If you do, create a 1/1 black Skeleton creature token",
+Fathom Fleet Captain, Liliana's Devotee, Tivash, Gloom Summoner: the payment is left as
+the one condition), so it is deleted with L1c. No row of another table turns a body link
+(`USES` included), and no `BODY` row another family's.
+
+L1h was first one row of eight cards; read card by card, three hold an "unless" the text
+does not put on the token: "Counter target spell unless its controller pays {1}. You
+create a 1/1 colorless Eldrazi Scion creature token." (Abstruse Interference; Flip the
+Switch's "unless its controller pays {4}. Create a 2/2") and "create a 1/1 blue Wizard
+creature token with "{1}, Sacrifice this token: Counter target noncreature spell unless
+its controller pays {1}."" (Mage's Attendant). Deleting L1h would read those certain
+tokens as another player's decision, so they are L1t and L1u, blocked.
+
+### Shapes the rulings hold that have no row
+
+Two shapes the brief named as held have no row, because the record and the token count
+already agree on them (no condition) and nothing departs: a trigger's event written as a
+condition (the other tables' L48 shape, 7 links: D-7 Battle Cruiser, Dark Depths, Haazda
+Marshal, Mongrel Pack, Thousand Moons Smithy, Type-03 Borg Vessel, Xyris, the Writhing
+Storm; the record holds no condition there, `terms.TRIGGER_EVENT_CONDITIONS`) and an
+Equipment's trigger on its carrier (`deaths.waits_for_its_carrier`, 19 links on 18 cards;
+the other numbers read the count-once whitelist's word). The rulings that hold them (G48:
+an event's qualifier keeps the condition value; G51 and G73: an Equipment's carried
+ability and its own trigger on its carrier) give a condition neither reads, so the next
+slice adds them as rows on the predicates the other tables already hold
+(`legacy._event_condition` with `_event_as_intervening`; `deaths.waits_for_its_carrier`),
+not by deleting one. `BodyRead` carries the walk's root for the first.
+
+### Outside the table
+
+Counted over the bulk (`outside.py`), each with its one owner: how many tokens a use
+makes (`BodyLink.count`, the record holds no amount: `None` on 355 links of 345 cards);
+the delivery and use facts a body link shares with a death link (`deaths.event_facts`,
+`deaths.ability_cost`, `deaths.ability_mana`; a loyalty cost on 115 links, an activated
+ability's mana on 571), the link's own, where the record holds the same payments (517
+links) and no derived fact reads them; exert kept as a cost (3 links, G88 "which rate");
+the token's own stay (a leave link that takes only the tokens it made,
+`DeathLink.tokens_only`, 117 links on 116 cards), the removal links'; the route that skips
+summoning sickness (`impact.wait_routes`, 3 links), a condition the number makes for
+itself that `terms.NUMBERS_OWN_CONDITIONS` does not list; the random-mode use fact
+(1 link, not on `BodyLink`); and the record's free choices (139 links) and payments on
+cast or resolution (64 links), read by the views but by no derived fact of their own.
+
+### What the next slice does
+
+It makes `impact.bodies` read the new facts (the condition value on a conditional link or
+one another player decides, a cast elsewhere as none, the exclusive outcomes weighed by
+the shared weighing, the count-once ceiling on a conditional repeating link) by deleting
+the rows the table names with their rulings, adds the G48 and G51/G73 rows above, and is
+reviewed card by card with a scoring run, since `bodies` orders the event pages' fodder
+(`_tuner/issues._event_page_kind`). L1a, L1t and L1u stay.
+
+### Proofs
+
+On the last code commit (6821f7db), files in `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/`:
+
+1. Nothing moved: the full kit dump (`6821f7db/`) against main's baseline
+   `kit/baselines/719b6e82…` (238a8866), `verdict-6821f7db.txt`: "VERDICT: nothing the
+   tuner reads moved (no scoring run needed)"; no number on any card on any board, lanes
+   0, need pages unchanged on both boards, the scan clean. The verdict lists the body
+   facts of 2,857 cards as differing: the kit's facts dump writes every field of a body
+   link, so the seven new fields appear; set aside, every existing body field and every
+   other family's fact is identical and every new field reads no term on all 3,063 links
+   (`bodycmp.txt`).
+2. Every body link has a record: loose 0 in the dump and in the table scan; `probe.py`
+   finds a record at every one of the 3,063 links. A loose one would raise `LookupError`.
+3. Exhaustiveness: `scan-6821f7db.txt` (the kit's scan with `BODY` added,
+   `tablescan5.py`): 721 atoms with `BODY` empty, none unexplained, every row's removal
+   alone moving exactly its stated cards. Against the plan's measure (454 conditional,
+   9 another player's, 48 optional, 2 cast elsewhere, 82 in an outcome; now 428, 9, 46,
+   2, 82, read on the controller's share, which reads the same as written on every body
+   link): main's slices since the plan made 27 links no condition (a mandatory give-up of
+   the card itself or its counters, G54; an option priced as a cost, costs part two; a
+   free option, G62; an "otherwise" arm the record weighs, S5; an attack restriction the
+   numbers price, P2) and one a condition, and exploit's and exert's give-up a cost (G44:
+   2 links no longer optional, 1 more creature given), `plan-compare.txt`.
+4. The pair scan over `BODY`: one pair, L1d with L1c (4 links); no pair atom with
+   closures removed.
+5. The record is unchanged: `recordsame.txt` (184,853 records of 35,454 cards hashed on
+   both trees, identical). No view was added.
+6. Timing (`timing.txt`, the record warm): the body links of the bulk built in 0.27 s on
+   main, 0.38 s after.
+7. ruff, ruff format, ty after each commit; the simplify pass reused the shared readings
+   (`_drop_after`, `_dropping`); CI's checks (`ci-6821f7db.txt`) and the standing checks
+   (`standing-checks-6821f7db.txt`: PASS) on 6821f7db.
+
+The kit was not changed: extending `kit/tablescan.py` changes the kit's hash, which would
+make every dump since the last baseline incomparable, while another branch's dumps were
+running against it. The scan with `BODY` is `tablescan5.py`, to fold into the kit when
+the next baseline is built (the backlog).
+
+Caches: the signals index's code key and the write-back sidecars' (the card-reads
+sidecar that holds `card_body_links`, the job-reads and provenance sidecars) cover
+`bodies.py`, `terms.py` and `legacy.py`; the tree store's covers none of them
+(`codekeys.py`).

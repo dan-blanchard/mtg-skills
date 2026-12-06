@@ -553,6 +553,28 @@ phase-rs issue.
   checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
   (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
   never checked.
+- **The token count reads the record: the next slice** (2026-12-08; ADR-0070's amendment "the
+  token links read the record", which built the facts and `legacy.BODY`, every row turning its
+  shape back to none). The next slice makes `impact.bodies` read them by deleting the rows with
+  the rulings the table names (L1b to L1s but L1t and L1u), and adds two rows no deletion can
+  give, since the record and today's token count agree on them: a trigger's event written as a
+  condition (G48, 7 links: the other tables' L48 predicate, `legacy._event_condition`) and an
+  Equipment's trigger on its carrier (G51, G73, 19 links: `deaths.waits_for_its_carrier`). It
+  moves the token count the tuner reads (about 424 cards by the plan's measure), so it is reviewed
+  card by card and scored. Found on the way, none changed by the slice: (a) BODY L1t and L1u are
+  blocked by an "unless" the text does not put on the token instruction: the record carries a
+  spell's first-clause "unless" to every instruction after it (Abstruse Interference, Flip the
+  Switch: "Counter target spell unless its controller pays …", then "create"), and phase writes
+  Mage's Attendant's made token's own "unless its controller pays {1}" on the trigger that
+  makes it; (b) the Tempt with Bunnies / Reflections / Vengeance body link for "Each opponent
+  may create" is counted as the controller's tokens (`deaths.makes_creature_tokens`), and the
+  link for "For each opponent who does, create" holds no condition or decider in the record
+  (MANA L7b's gap for Tempting Contract); `bodies` takes the best link, so no number moves on
+  it today; (c) the route that skips summoning sickness (`impact.wait_routes`: ninjutsu and
+  kin) is a condition the numbers make for themselves that `terms.NUMBERS_OWN_CONDITIONS` does
+  not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
+  `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into
+  `kit/tablescan.py` when the next baseline is built (it changes the kit's hash).
 - **Held: a trigger at each upkeep in the token count** (the owner's ruling of 2026-12-03,
   ADR-0070's amendment "the evening's rulings"; branch `overhaul/timing-leftovers`, commit
   2c40ab0b, reviewed in `~/mtg/tuner-work/cause-graph/drafts/review-timing-leftovers.md`,
@@ -2139,10 +2161,11 @@ phase-rs issue.
   apart by card-set, reversed on removal (own removal is mostly kicker); the split the data
   hints at is by what a condition asks — "after an action this resolution" 0.82 (22 card-sets)
   against an added cost 0.55 (5), a count or type 0.74 (13), the target or a revealed card 0.45
-  (6) — and none reaches 20 card-sets in a half. (c) *Token makers' conditions are not read at
-  all*: `BodyLink` carries no `conditional`, `own_condition` or `optional`, so `bodies` reads
-  none (the ruling carries 0.70 to token makers; nothing reads it there yet); building those
-  facts and a creature-token base is its own slice (E39's plan check, change 4). (d) *The
+  (6) — and none reaches 20 card-sets in a half. (c) *Token makers' conditions are not read
+  yet*: `BodyLink` carries `conditional`, `own_condition`, `optional` and the rest since ADR-0070's
+  amendment "the token links read the record", each turned back to none by `legacy.BODY`, so
+  `bodies` reads none (the ruling carries 0.70 to token makers; the next slice deletes the
+  rows); a creature-token base is its own question (E39's plan check, change 4). (d) *The
   card-sets E39 found in the wrong group* (they will matter to any split; all now read the
   one value whatever their group): Selfcraft Mechan (read optional before slice 2b; its draw,
   chained after "When you do, put a +1/+1 counter …", is gated as Buzzard-Wasp Colony's since
