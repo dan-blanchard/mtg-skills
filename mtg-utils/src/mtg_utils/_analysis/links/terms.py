@@ -285,8 +285,12 @@ class Payment:
 #: ``reads.target_check``, ``DeathLink.narrowed``); ``delay``, the turns the
 #: card's own step trigger takes to put the counters a threshold asks for
 #: ("Then if it has eight or more night counters on it" — Replicating Ring:
-#: ``reads.own_counter_delay``, ``ManaLink.delay``).
-ReadAs = Literal["", "x_needed", "narrowed", "delay"]
+#: ``reads.own_counter_delay``, ``ManaLink.delay``); ``creature``, a
+#: condition every creature the target can be meets, read for a link that
+#: names a creature ("Destroy target nonland permanent if it's a creature or
+#: if {G}{W} was spent to cast this spell." — Mythos of Nethroi:
+#: ``reads.met_by_a_creature``, ``DeathLink.creature``).
+ReadAs = Literal["", "x_needed", "narrowed", "delay", "creature"]
 
 
 @dataclass(frozen=True)
@@ -1804,7 +1808,9 @@ def _read_as(
     on the instruction's own clause (``placed`` ``clause``) that is an "If X
     is N or more" (``reads.x_paid_needed``: ``x_needed``) or a check of the
     instruction's target ("if it's red", ``reads.target_check``:
-    ``narrowed``); the whole condition of a clause at or above it in its
+    ``narrowed``) or one every creature it targets meets ("if it's a creature
+    or if ...", ``reads.met_by_a_creature``: ``creature``); the whole
+    condition of a clause at or above it in its
     sentence (``clause`` or ``carried``, as the mana family's chain walk reads
     them) that is a threshold of the card's own counters its step trigger
     ``unit`` counts up to (``reads.own_counter_delay``: ``delay``). ``""``
@@ -1815,6 +1821,8 @@ def _read_as(
         return "x_needed"
     if placed == "clause" and r.target_check(part) is not None:
         return "narrowed"
+    if placed == "clause" and r.met_by_a_creature(part):
+        return "creature"
     if placed in ("clause", "carried") and r.own_counter_delay(unit, part):
         return "delay"
     return ""

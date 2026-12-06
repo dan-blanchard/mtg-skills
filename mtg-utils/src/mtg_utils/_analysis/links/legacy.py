@@ -535,7 +535,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     counted_read,
     effect_wrapper_field,
     filter_controller,
-    filter_predicates,
     gating_wrappers,
     is_flip_coin,
     iter_cost_leaves,
@@ -543,7 +542,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     its_controllers,
     list_field,
-    plain_creatures,
     present,
     punisher_choice,
     static_affected,
@@ -2306,26 +2304,6 @@ def _instead_of_its_mass_form(d: DeathRead) -> bool:
     return any(tag_of(c.node) == mass for c in d.unit.effects)
 
 
-def _holds_for_a_creature(d: DeathRead) -> bool:
-    """L13: the condition on the instruction's own ability holds whenever its
-    target is a creature ("Destroy target nonland permanent if it's a
-    creature or if {G}{W} was spent to cast this spell" — Mythos of Nethroi:
-    phase's ``Or`` with a ``TargetMatchesFilter`` arm naming creatures), on a
-    link that names a creature."""
-    if d.via != VIA_INSTRUCTION or d.root is None or not d.hit:
-        return False
-    if getattr(d.root, "effect", None) is not d.node:
-        return False
-    cond = getattr(d.root, "condition", None)
-    arms = list_field(cond, "conditions") if tag_of(cond) == "Or" else [cond]
-    return any(
-        tag_of(arm) == "TargetMatchesFilter"
-        and plain_creatures(getattr(arm, "filter", None))
-        and "Another" not in filter_predicates(getattr(arm, "filter", None))
-        for arm in arms
-    )
-
-
 def _unread_carried(c: tm.Condition) -> bool:
     """An ability's own condition the record cannot place, held as one it does
     not read (``terms._unplaced_held``: asks ``unread``, placed where the
@@ -2625,22 +2603,6 @@ DEATH: tuple[Departure, ...] = (
         " read its -2/-2 on one creature at the condition value beside its"
         " -1/-1 sweep, theirs 0.645 to 0.460 on Commander, its -1/-1 arm alone"
         " (0.4596), as if never kicked",
-    ),
-    Departure(
-        "L13",
-        ("conditional", "own_condition"),
-        "a condition that holds whenever the target is a creature ('if it's a"
-        " creature or …') is no condition of a link that names a creature",
-        1,
-        _holds_for_a_creature,
-        sets={"conditional": False, "own_condition": False},
-        blocked_by="DeathLink holds one condition for every permanent it names"
-        " (its types and creature are read apart from it, no condition per"
-        " type): with L13 deleted, Mythos of Nethroi's 'Destroy target nonland"
-        " permanent if it's a creature or if {G}{W} was spent to cast this"
-        " spell.' would be conditional on a creature too, which always meets"
-        " 'if it's a creature': settle first how a link holds a condition that"
-        " some of the permanents it names always meet",
     ),
     Departure(
         "L28c",

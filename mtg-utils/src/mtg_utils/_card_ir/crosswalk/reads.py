@@ -11119,6 +11119,33 @@ def target_check(condition: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
+def met_by_a_creature(condition: object) -> bool:
+    """Whether every creature an instruction's target can be meets its own
+    clause's condition: the condition, or an arm of its "or", checks the
+    target is a creature (phase's ``TargetMatchesFilter`` over a filter that
+    names creatures and nothing narrower, :func:`plain_creatures`, not
+    "another"): "Destroy target nonland permanent if it's a creature or if
+    {G}{W} was spent to cast this spell." (Mythos of Nethroi; its ruling:
+    "Determine as the spell resolves whether the permanent is destroyed,
+    either because it's a creature at that time or because {G}{W} was spent
+    to cast the spell."). The one read of that text: a removal link that
+    names a creature (``DeathLink.creature``) reads no condition for it, and
+    the terms record marks the condition as that fact's
+    (``terms.Condition.read_as``); a permanent of another type it names
+    still waits on the condition's other arm."""
+    arms = (
+        list_field(condition, "conditions")
+        if tag_of(condition) == "Or"
+        else [condition]
+    )
+    return any(
+        tag_of(arm) == "TargetMatchesFilter"
+        and plain_creatures(getattr(arm, "filter", None))
+        and "Another" not in filter_predicates(getattr(arm, "filter", None))
+        for arm in arms
+    )
+
+
 def counter_threshold(condition: object) -> tuple[str, int] | None:
     """The card's own counters reaching a fixed number ("Then if it has eight
     or more night counters on it" — Replicating Ring): phase's

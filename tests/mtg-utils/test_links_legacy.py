@@ -664,10 +664,10 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Fourteen removal rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: in the link (L13: one condition for
-    every permanent it names; L17c: no narrowing for the kinds of permanent a
-    sacrifice names), in the number (L5: no number reads an "if you win" whose
+    """Thirteen removal rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: in the link (L17c: no narrowing for the
+    kinds of permanent a sacrifice names; L13 went with record fixes, part
+    three, fix 5), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L8c:
     the "instead" a condition of the one instruction phase types for both
@@ -694,7 +694,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L5b",
         "L8c",
         "L8f",
-        "L13",
         "L16b",
         "L16e",
         "L17",
@@ -708,7 +707,6 @@ def test_the_removal_rows_a_gap_blocks():
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
     assert "narrowed" in blocked["L32b"]
-    assert "Mythos of Nethroi" in blocked["L13"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "Whenever this creature becomes blocked, clash with an
     # opponent. If you win, this creature deals 4 damage to each creature
@@ -813,9 +811,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # sweep under the mass form of its verb (blocked: the record carries the
         # replaced sweep's creatures to no replacement)
         ("L8f", "Marsh Casualties", "Pump", "conditional", False, True),
-        # "Destroy target nonland permanent if it's a creature or if {G}{W} was
-        # spent to cast this spell."
-        ("L13", "Mythos of Nethroi", "Destroy", "conditional", False, True),
         # "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise,
         # it gets -2/-2.": a condition on what the enchanted creature is
         ("L32b", "Gift of Fangs", "AddToughness", "conditional", False, True),
@@ -1823,6 +1818,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # Fix 2: "Tap target permanent. If it's an artifact, destroy it.": what
         # the target has to be (``narrowed``), no condition
         ("DEATH", "L8b", "Topple the Statue", "Destroy", {}, "conditional", False),
+        # Fix 5: "Destroy target nonland permanent if it's a creature or if
+        # {G}{W} was spent to cast this spell.": every creature it names meets
+        # the condition (``creature``), no condition for a creature
+        ("DEATH", "L13", "Mythos of Nethroi", "Destroy", {}, "conditional", False),
         # Fix 4: "Then if it has eight or more night counters on it, remove all
         # of them and create eight … tokens named Replicated Ring": the turns
         # its own upkeep trigger takes to get there (``delay``), no condition

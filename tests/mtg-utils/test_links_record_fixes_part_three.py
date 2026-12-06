@@ -20,6 +20,11 @@ Fix 4: a threshold of the card's own counters that its own step trigger counts u
 ("Then if it has eight or more night counters on it") has one owner, the turns before
 the first use (``ManaLink.delay``, read by the shared ``reads.own_counter_delay``),
 marked ``delay`` in the record. MANA L7c went.
+
+Fix 5: a condition every creature the target can be meets ("if it's a creature or if
+{G}{W} was spent to cast this spell") is read per named type: a removal link that names
+a creature (``DeathLink.creature``, by the shared ``reads.met_by_a_creature``) reads no
+condition for it, the record marking it ``creature``. DEATH L13 went.
 """
 
 from __future__ import annotations
@@ -110,3 +115,24 @@ def test_fix_4_a_threshold_of_its_own_counters_is_its_delay():
         if k.verb == "Replicated Ring"
     ]
     assert (rings.delay, rings.conditional, rings.own_condition) == (8, False, False)
+
+
+def test_fix_5_a_condition_every_creature_meets_is_none_for_a_creature():
+    """ "Destroy target nonland permanent if it's a creature or if {G}{W} was spent to
+    cast this spell." (Mythos of Nethroi; its ruling: "Determine as the spell resolves
+    whether the permanent is destroyed, either because it's a creature at that time or
+    because {G}{W} was spent to cast the spell."). The record holds the "or" on the
+    destruction's clause, marked as met by every creature it targets; the removal
+    link, which names a creature, reads no condition. Read for a link that names no
+    creature, it is still a condition."""
+    assert "L13" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card("Mythos of Nethroi"))
+    key = tm.TermsKey(tree.name, "ability", 0, ("effect",))
+    (cond,) = tm.terms(tree)[key].conditions
+    assert (cond.placed, cond.read_as) == ("clause", "creature")
+    found = tm._site(tree, tm.terms(tree), key)
+    assert tm.conditional(found)
+    assert not tm.conditional(tm.carried(found, {"creature"}))
+    (destroy,) = card_leave_links(test_card("Mythos of Nethroi"))
+    assert destroy.creature
+    assert (destroy.conditional, destroy.own_condition) == (False, False)
