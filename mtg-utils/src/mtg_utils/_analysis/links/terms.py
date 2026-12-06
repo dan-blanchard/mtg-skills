@@ -184,6 +184,9 @@ Placed = Literal[
     "keyword",
     "unread",
     "granting",
+    # a target only some games hold, chosen by an instruction of the ability
+    # (CR 603.3d: an ability with no legal target is removed from the stack)
+    "target",
 ]
 Settled = Literal["always", "never", "open"]
 Relation = Literal["did", "did_not", "when_did", "otherwise_of"]
@@ -3511,6 +3514,17 @@ class _Builder:
                         settled,
                     )
                 )
+        if ctx.unit is not None and any(
+            r.target_some_games_hold(c.node) for c in ctx.unit.effects
+        ):
+            # "that player chooses target player who controls more lands than
+            # they do and is their opponent" (Oath of Lieges): a target only
+            # some games hold, a condition of the game's on every instruction
+            # of the ability (CR 603.3d: with no legal choice "the ability is
+            # simply removed from the stack")
+            out.append(
+                Condition("target_or_event", "ControlsCount", "game", "target", "open")
+            )
         return out, unplaced, choices, won
 
     @staticmethod

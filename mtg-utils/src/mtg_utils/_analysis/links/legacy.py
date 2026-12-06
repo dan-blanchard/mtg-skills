@@ -1915,8 +1915,9 @@ def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
     ``other``), on a link its unit delivers and not a gift's delivery (L19's).
-    The rows L7 and L7f each name one shape of it (L7e went with the table
-    step's A3, L7g with its C1, L7d with its C4)."""
+    The row L7 names one shape of it (L7e went with the table step's A3,
+    L7g with its C1, L7d with its C4, L7f with record fixes, part three, fix
+    6: the record holds a target only some games hold)."""
     return d.own and d.gate == "other" and d.link.verb != "GiftDelivery"
 
 
@@ -1955,20 +1956,6 @@ def _unheld_if_you_do(d: ManaRead) -> bool:
             tag_of(cond) == "EffectOutcome" and _yours_to_decide(previous)
             for _place, cond, previous in _chain_conditions(d)
         )
-    )
-
-
-def _controls_count_target(d: ManaRead) -> bool:
-    """L7f: a target on the chain chosen by a count of what a player
-    controls (a ``TargetOnly`` counting with ``ControlsCount``, of any
-    permanent; the row's one card counts lands)."""
-    return _chain_other(d) and any(
-        tag_of(getattr(w, "effect", None)) == "TargetOnly"
-        and any(
-            tag_of(n) == "ControlsCount"
-            for n in iter_typed_nodes(getattr(w, "effect", None))
-        )
-        for w in d.chain
     )
 
 
@@ -2025,23 +2012,6 @@ MANA: tuple[Departure, ...] = (
         " Redeemer's 'If you do, create … tokens … Those tokens have"
         " \"Sacrifice this token: Add {C}.\"' does not reach the tokens'"
         " ability, so their mana would be certain",
-    ),
-    Departure(
-        "L7f",
-        ("conditional",),
-        "a target chosen by a count of what a player controls (ControlsCount),"
-        " on the unit's clause chain ('target player who controls more lands"
-        " than they do' — Oath of Lieges, its one card), is a condition of"
-        " every link the unit delivers (mana._chain_gate 'other'): a target"
-        " only some games hold",
-        1,
-        _controls_count_target,
-        sets=True,
-        blocked_by="the record holds no condition for a target only some games"
-        " hold: CR 603.3d, 'If a choice is required when the triggered ability"
-        " goes on the stack but no legal choices can be made for it, … the"
-        " ability is simply removed from the stack', so with L7f deleted Oath"
-        " of Lieges's search would be certain",
     ),
     Departure(
         "L7b",

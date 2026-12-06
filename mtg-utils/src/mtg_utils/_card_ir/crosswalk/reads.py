@@ -11119,6 +11119,22 @@ def target_check(condition: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
+def target_some_games_hold(effect: object) -> bool:
+    """Whether an instruction chooses a target only some games hold: a
+    ``TargetOnly`` whose target is chosen by a count of what a player
+    controls ("that player chooses target player who controls more lands than
+    they do and is their opponent" — Oath of Lieges, whose ruling reads "A
+    player can't be targeted by this ability unless it's true"). CR 603.3d:
+    "If a choice is required when the triggered ability goes on the stack but
+    no legal choices can be made for it, (...) the ability is simply removed
+    from the stack": every instruction of the ability waits on such a target
+    being there (``terms`` holds it as a condition of the game's on each;
+    the mana family's chain walk reads it, ``mana._chain_gate``)."""
+    return tag_of(effect) == "TargetOnly" and any(
+        tag_of(n) == "ControlsCount" for n in iter_typed_nodes(effect)
+    )
+
+
 def met_by_a_creature(condition: object) -> bool:
     """Whether every creature an instruction's target can be meets its own
     clause's condition: the condition, or an arm of its "or", checks the

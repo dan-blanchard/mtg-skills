@@ -102,6 +102,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     search_count_is_counted,
     static_mode_tag,
     tag_of,
+    target_some_games_hold,
     token_creator_side,
     trigger_def_event,
     unit_land_search,
@@ -2511,9 +2512,7 @@ def _chain_gate(
         if kind.startswith("counters:"):
             thresholds.setdefault(kind, getattr(wrapper, "condition", None))
         effect = getattr(wrapper, "effect", None)
-        if tag_of(effect) == "TargetOnly" and any(
-            tag_of(n) == "ControlsCount" for n in iter_typed_nodes(effect)
-        ):
+        if target_some_games_hold(effect):
             kinds.add("other")
         if (
             tag_of(effect) in _MANA_INSTRUCTIONS

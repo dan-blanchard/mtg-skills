@@ -25,6 +25,11 @@ Fix 5: a condition every creature the target can be meets ("if it's a creature o
 {G}{W} was spent to cast this spell") is read per named type: a removal link that names
 a creature (``DeathLink.creature``, by the shared ``reads.met_by_a_creature``) reads no
 condition for it, the record marking it ``creature``. DEATH L13 went.
+
+Fix 6: a target only some games hold ("target player who controls more lands than they
+do", ``reads.target_some_games_hold``) is a condition of the game's on every instruction
+of the ability (CR 603.3d: with no legal choice "the ability is simply removed from the
+stack"): the record holds it (placed ``target``). MANA L7f went.
 """
 
 from __future__ import annotations
@@ -136,3 +141,24 @@ def test_fix_5_a_condition_every_creature_meets_is_none_for_a_creature():
     (destroy,) = card_leave_links(test_card("Mythos of Nethroi"))
     assert destroy.creature
     assert (destroy.conditional, destroy.own_condition) == (False, False)
+
+
+def test_fix_6_a_target_only_some_games_hold_is_a_condition_of_each_instruction():
+    """ "At the beginning of each player's upkeep, that player chooses target player
+    who controls more lands than they do and is their opponent. The first player may
+    search their library for a basic land card, put that card onto the battlefield,
+    then shuffle." (Oath of Lieges; its ruling: "A player can't be targeted by this
+    ability unless it's true"). Every instruction of the trigger holds the target as a
+    condition of the game's; the search reads it."""
+    assert "L7f" not in {dep.flag for dep in legacy.MANA}
+    (tree,) = trees_for(test_card("Oath of Lieges"))
+    held = [
+        rec.conditions
+        for key, rec in tm.terms(tree).items()
+        if key.origin == "trigger" and rec.role == "instruction"
+    ]
+    assert held
+    target = tm.Condition("target_or_event", "ControlsCount", "game", "target", "open")
+    assert all(target in conditions for conditions in held)
+    (search,) = card_mana_links(test_card("Oath of Lieges"))
+    assert (search.conditional, search.own_condition) == (True, False)

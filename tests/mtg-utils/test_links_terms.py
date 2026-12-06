@@ -2044,6 +2044,12 @@ GOLDEN = [
                     aligned=True,
                 ),
             ),
+            # "target player who controls more lands than they do": a target
+            # only some games hold, a condition of every instruction (CR
+            # 603.3d; record fixes, part three, fix 6)
+            conditions=(
+                Condition("target_or_event", "ControlsCount", "game", "target", "open"),
+            ),
         ),
         {},
     ),
@@ -2427,6 +2433,9 @@ GOLDEN = [
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
+            conditions=(
+                Condition("target_or_event", "ControlsCount", "game", "target", "open"),
+            ),
             unplaced=(
                 "another player chooses the target (no field until a number reads it)",
             ),

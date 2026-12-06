@@ -384,18 +384,18 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Six mana rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h), or a granting condition a ruling reads as none or the
-    number cannot weigh yet (L27b, L27c). (L7c, a fact kept outside the
-    record that read the same text, ``delay``, went with record fixes, part
-    three, fix 4: the record marks the threshold as ``delay``'s.) L7b's gap is pinned on both its
+    """Five mana rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: a gap in the record (L7, L7b, L7h), or
+    a granting condition a ruling reads as none or the number cannot weigh
+    yet (L27b, L27c). (L7c, a fact kept outside the record that read the
+    same text, ``delay``, went with record fixes, part three, fix 4: the
+    record marks the threshold as ``delay``'s; L7f with its fix 6: the record
+    holds a target only some games hold.) L7b's gap is pinned on both its
     cards. (L5, a coin flip read as a condition, went with either/or
     outcomes' S7: the mana number weighs a flip at its half; L10 went by the
     owner's ruling G69 in record fixes, part two, fix round 1.)"""
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L7",
-        "L7f",
         "L7b",
         "L7h",
         "L27b",
@@ -480,9 +480,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # control. Then search your library …": the "if you do" read past
         # "Then"
         ("L7", "Canoptek Wraith", "SearchLibrary", "conditional", True, False),
-        # "that player chooses target player who controls more lands than
-        # they do and is their opponent. The first player may search …"
-        ("L7f", "Oath of Lieges", "SearchLibrary", "conditional", True, False),
         # "target opponent may have you create two Lander tokens": another
         # player's option read as a condition
         ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
@@ -1822,6 +1819,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # {G}{W} was spent to cast this spell.": every creature it names meets
         # the condition (``creature``), no condition for a creature
         ("DEATH", "L13", "Mythos of Nethroi", "Destroy", {}, "conditional", False),
+        # Fix 6: "that player chooses target player who controls more lands
+        # than they do and is their opponent. The first player may search …": a
+        # target only some games hold (CR 603.3d), a condition of the game's
+        ("MANA", "L7f", "Oath of Lieges", "SearchLibrary", {}, "conditional", True),
         # Fix 4: "Then if it has eight or more night counters on it, remove all
         # of them and create eight … tokens named Replicated Ring": the turns
         # its own upkeep trigger takes to get there (``delay``), no condition
