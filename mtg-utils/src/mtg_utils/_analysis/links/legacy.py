@@ -687,10 +687,15 @@ condition by G53, which L1c holds on the granting static: one condition);
 a body link on an Equipment's trigger on its carrier carries the word "a
 condition" (``bodies._count_once_words`` over ``deaths.waits_for_its_carrier``,
 the owner's G51 and G73), as the shared whitelist gives it the other
-numbers: no row, a count-once word.
+numbers: no row, a count-once word; L1b is deleted (the owner's G52: "An
+activation restriction on a state is a condition in every number; one on
+timing is none"; the record's restriction parts, ``terms.restriction_parts``,
+hold no timing and no attack the cost prices, so Essence Anchor's "Activate
+only during your turn and only if a card left your graveyard this turn"
+reads its second part alone, a level or a station tier among them, G53).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 23 (eight blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 22 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2672,7 +2677,8 @@ def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
 
 
 #: Which row a condition the record places on a token instruction falls to:
-#: an activation restriction (L1b), a check of the instruction's own chosen
+#: an activation restriction (no row since the token count's slice 1 deleted
+#: L1b: the number reads it, G52), a check of the instruction's own chosen
 #: target or of the X its caster pays (L1z), a first clause's condition the
 #: record carries onto an instruction that has none of its own (L1aa), any
 #: other (L1c).
@@ -2970,7 +2976,8 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: Since the token count's slice 0 the token count reads every fact through
 #: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
 #: number are gone (L1i, L1k, L1m but L1my, L1r, L1s). The token count's
-#: slice 1 deletes L1j (a cast elsewhere, never the counted cast) and adds
+#: slice 1 deletes L1j (a cast elsewhere, never the counted cast) and L1b
+#: (an activation restriction on a state, G52), and adds
 #: L48, the one row that gives a fact the record does not (the other tables'
 #: L48: a trigger's event written as a condition, G48).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
@@ -2992,16 +2999,6 @@ BODY: tuple[Departure, ...] = (
         20,
         _each_players_step,
         sets=NO_BODY_TERMS,
-    ),
-    # G52: an activation restriction on a state is a condition in every number
-    Departure(
-        "L1b",
-        ("conditional", "own_condition"),
-        "an activation restriction on a state (terms.restriction_parts) is no"
-        " condition of the token count",
-        17,
-        _body_row(_open_condition(_RESTRICTION)),
-        reads=_without_condition(_RESTRICTION),
     ),
     # ONE-VALUE: every condition reads the one value, wherever the record
     # places it (WHERE-PUT)

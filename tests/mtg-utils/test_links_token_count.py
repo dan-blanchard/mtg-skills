@@ -160,6 +160,25 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # of seen copies cast) and every attack at the value (0.70 x 1.6862 =
         # 1.1803)
         ("Captain's Claws", 0.8773),
+        # an activation restriction on a state (the owner's G52), L1b deleted
+        # in the token count's slice 1: "{T}: Create a 2/2 black Zombie Druid
+        # creature token. Activate only during your turn and only if a card
+        # left your graveyard this turn." (Essence Anchor, an artifact of mana
+        # value 3, 2.180 before): "during your turn" is a timing (no
+        # condition), the card leaving your graveyard a state (the one
+        # value); the smaller of once (0.8691, the share of seen copies cast)
+        # and the use-rate table's every turn at the value (0.70 x 2.1798 =
+        # 1.5259): 0.8691 x 0.70
+        ("Essence Anchor", 0.6084),
+        # the same on a creature's {T} ability: "{T}: Create a 4/4 white Angel
+        # creature token with flying. Activate only if you have at least 7
+        # life more than your starting life total and only as a sorcery."
+        # (Speaker of the Heavens, a creature of mana value 1, 0.827 before):
+        # "only as a sorcery" a timing, the life a state; once on the first
+        # turn it can tap after it arrives (summoning sickness, CR 302.6:
+        # ``impact.once_after``, 0.65769) at the value, smaller than every
+        # turn at the value (0.70 x 0.8271 = 0.5790): 0.65769 x 0.70
+        ("Speaker of the Heavens", 0.4604),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):

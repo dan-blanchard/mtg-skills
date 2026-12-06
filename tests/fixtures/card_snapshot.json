@@ -1365982,6 +1365982,223 @@
     "type_line": "Land"
    }
   },
+  "Speaker of the Heavens": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        },
+        {
+         "data": {
+          "condition": {
+           "comparator": "GE",
+           "lhs": {
+            "qty": {
+             "type": "LifeAboveStarting"
+            },
+            "type": "Ref"
+           },
+           "rhs": {
+            "type": "Fixed",
+            "value": 7
+           },
+           "type": "QuantityComparison"
+          }
+         },
+         "type": "RequiresCondition"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Create a 4/4 white Angel creature token with flying. Activate only if you have at least 7 life more than your starting life total and only as a sorcery.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "White"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "keywords": [
+         "Flying"
+        ],
+        "name": "Angel",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 4
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 4
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Angel"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Cleric"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Lifelink",
+      "Vigilance"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "11d95378-83e4-59a0-95fa-0029d75ab6ff",
+       "1468602a-b4fb-5c4a-a498-d01e1c01feb4",
+       "246e378d-598c-5f2e-8129-2b3a1fc185bc"
+      ],
+      "source_printing_ids": [
+       "1f44b96a-8498-414a-a4ac-54c80dfa9f23",
+       "2c4d0c8c-5bf7-494f-859b-334ff54b16eb",
+       "4a7c3dd3-a2e3-400a-8d2e-242bb8de39c1",
+       "cd39083e-f67e-4be1-9c1d-29df27e1ff1a",
+       "e300294d-0bbd-4d28-b2bd-c5a976de212a"
+      ]
+     },
+     "name": "Speaker of the Heavens",
+     "non_ability_text": null,
+     "oracle_text": "Vigilance, lifelink (Attacking doesn't cause this creature to tap. Damage dealt by this creature also causes you to gain that much life.)\n{T}: Create a 4/4 white Angel creature token with flying. Activate only if you have at least 7 life more than your starting life total and only as a sorcery.",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "FDC",
+      "J25",
+      "M21",
+      "PLST",
+      "PM21",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2020-06-23",
+       "text": "In a Two-Headed Giant game, you can activate the ability only if your team's life total is at least 7 more than your team's starting life total."
+      }
+     ],
+     "scryfall_oracle_id": "e4bacf1b-0a45-4c73-857d-dffadb7e6fa5",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "ff0335da-631f-46b8-bfa1-b2f210c91f5f",
+      "name": "Angel",
+      "oracle_id": "40c64f08-ab2f-4933-8e0e-d1a1c729008f",
+      "type_line": "Token Creature — Angel"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Vigilance"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{W}",
+    "name": "Speaker of the Heavens",
+    "oracle_id": "e4bacf1b-0a45-4c73-857d-dffadb7e6fa5",
+    "oracle_text": "Vigilance, lifelink (Attacking doesn't cause this creature to tap. Damage dealt by this creature also causes you to gain that much life.)\n{T}: Create a 4/4 white Angel creature token with flying. Activate only if you have at least 7 life more than your starting life total and only as a sorcery.",
+    "power": "1",
+    "toughness": "1",
+    "type_line": "Creature — Human Cleric"
+   }
+  },
   "Species 8472": {
    "phase_records": [
     {

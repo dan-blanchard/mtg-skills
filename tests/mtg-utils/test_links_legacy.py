@@ -1902,9 +1902,6 @@ ADDED = {"L48": True}
         # "At the beginning of each end step, if you gained 4 or more life this
         # turn, create a 4/4 white Angel creature token with flying."
         ("L1a", "Angelic Accord", 0, "conditional", True),
-        # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
-        # only if this enchantment has four or more quest counters on it."
-        ("L1b", "Luminarch Ascension", 0, "conditional", True),
         # "At the beginning of combat on your turn, if you control your
         # commander, create two 1/1 red Goblin creature tokens."
         ("L1c", "Siege-Gang Lieutenant", 0, "conditional", True),
@@ -2036,6 +2033,11 @@ def test_every_body_row_has_a_real_card():
         # slice 1, and the number reads it as never, the cast counted being
         # from the hand)
         ("Increasing Devotion", 1, "cast_elsewhere", True),
+        # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
+        # only if this enchantment has four or more quest counters on it." (an
+        # activation restriction on a state, G52: L1b was deleted in the token
+        # count's slice 1)
+        ("Luminarch Ascension", 0, "conditional", True),
     ],
 )
 def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
