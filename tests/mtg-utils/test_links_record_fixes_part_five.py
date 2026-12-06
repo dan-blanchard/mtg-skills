@@ -313,9 +313,11 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         ("Redcap Gutter-Dweller", "limited", 1.1731 * 0.95 * 0.5),
         ("Redcap Gutter-Dweller", "brawl", 1.8819 * 0.95 * 0.5),
         ("Redcap Gutter-Dweller", "commander", 1.6947 * 0.95 * 0.5),
-        # held at main's by L2e and L65 (a give-up the board does not measure)
+        # held at main's by L2e and L65 (a give-up the board does not measure);
+        # Neera, Wild Mage reads the one condition value since record fixes,
+        # part six, fix 2 (G98 as revised): main's 0.5888 x 0.70
         ("Ardent Dustspeaker", "commander", 0.5529),
-        ("Neera, Wild Mage", "commander", 0.5888),
+        ("Neera, Wild Mage", "commander", 0.5888 * 0.70),
     ],
 )
 def test_the_plays_that_wait_on_a_measured_cost_repeat(name, board, hand):

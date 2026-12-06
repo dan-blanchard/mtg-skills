@@ -1275,24 +1275,35 @@ def _no_wait(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None)
 
 
+#: The give-ups the owner's ruling G72 names as a supply no input measures
+#: ("a card of a named kind in a graveyard to return, in a library to find,
+#: or in the card's own exile pile"), as the record writes them: a card of a
+#: named kind put from your graveyard (``graveyard_cards`` unmeasured).
+_G72_GIVE_UPS: frozenset[str] = frozenset({"graveyard_cards"})
+
+
 def _carried_unmeasured(d: DrawRead) -> bool:
     """W5: the wait the record carries to the instruction from the clause
     whose result it acts on (record fixes, part five, fix 5:
     :attr:`terms.TreeTerms.result_carried`, not the instruction's own "if you
     do": "Then you may sacrifice another creature or artifact. If you do, you
     may play the exiled card this turn" — Reno and Rude) is a give-up of the
-    controller's own whose supply the board does not measure ("you may put an
-    instant or sorcery card from your graveyard on the bottom of your library.
-    If you do, exile the top two cards of your library. You may play those
-    cards this turn." — Ardent Dustspeaker; "you may put it on the bottom of
-    its owner's library. If you do, reveal cards (...) You may cast that
-    card" — Neera, Wild Mage)."""
+    controller's own whose supply the board does not measure, of a kind the
+    owner's ruling G72 names (:data:`_G72_GIVE_UPS`: "you may put an instant
+    or sorcery card from your graveyard on the bottom of your library. If you
+    do, exile the top two cards of your library. You may play those cards
+    this turn." — Ardent Dustspeaker). Any other such give-up reads the
+    record's condition by the owner's COST ruling (record fixes, part six,
+    fix 2: "you may put it on the bottom of its owner's library. If you do,
+    reveal cards (...) You may cast that card" — Neera, Wild Mage, G98 as
+    revised)."""
     a = d.site.record.after
     return (
         a is not None
         and a.decider == "you"
         and a.waits_on in tm.GIVING_UP_WAITS
         and "unmeasured" in a.supply
+        and bool(_G72_GIVE_UPS & set(a.what))
         and d.site.key in d.site.terms.result_carried
     )
 
@@ -1406,21 +1417,18 @@ _W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
 
 
-#: What blocks deleting L2e and L65 (record fixes, part five, fix 5).
+#: What blocks deleting L2e and L65 (record fixes, part five, fix 5; Neera,
+#: Wild Mage's give-up, which G72's words do not reach, reads the record's
+#: condition since part six, fix 2, by G98 as revised).
 _UNMEASURED_CARRIED = (
-    "RULED, each card at main's reading (the coordinator's, under the owner's"
-    " delegation): G97, Ardent Dustspeaker's 'you may put an instant or"
-    " sorcery card from your graveyard on the bottom of your library. If you do"
-    " (...) You may play those cards this turn.' stays one use in full by the"
-    " owner's G72 (its option needs a card of a named kind in your graveyard,"
-    " a supply no input measures: 0.553 cards on Commander, not the condition"
-    " value's 0.387), released by a measured input of the instant and sorcery"
-    " cards in your graveyard by turn; G98, Neera, Wild Mage's 'you may put it"
-    " on the bottom of its owner's library. If you do, reveal cards (...) You"
-    " may cast that card' reads the one condition value by the owner's COST"
-    " ruling (0.412 on Commander: a give-up no input measures, which G72's"
-    " words do not reach; G98 as revised on the review), held at main's 0.589"
-    " until the next record-fixes slice builds it"
+    "RULED, at main's reading (the coordinator's G97, under the owner's"
+    " delegation): Ardent Dustspeaker's 'you may put an instant or sorcery card"
+    " from your graveyard on the bottom of your library. If you do (...) You"
+    " may play those cards this turn.' stays one use in full by the owner's G72"
+    " (its option needs a card of a named kind in your graveyard, a supply no"
+    " input measures: 0.553 cards on Commander, not the condition value's"
+    " 0.387), released by a measured input of the instant and sorcery cards in"
+    " your graveyard by turn"
 )
 
 DRAW_HOLDS: tuple[Departure, ...] = (
@@ -1488,16 +1496,18 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger whose play or cast acts on what an"
         " earlier instruction made under an 'if you do' on a give-up of the"
         " controller's whose supply the board does not measure (the wait the"
-        " record carries to it since record fixes, part five, fix 5, W5: 'you"
-        " may put an instant or sorcery card from your graveyard on the bottom"
-        " of your library. If you do, exile the top two cards of your library."
-        " You may play those cards this turn.' — Ardent Dustspeaker) is held to"
-        " one use, as before the carry",
+        " record carries to it since record fixes, part five, fix 5, W5), of a"
+        " kind the owner's G72 names ('you may put an instant or sorcery card"
+        " from your graveyard on the bottom of your library. If you do, exile"
+        " the top two cards of your library. You may play those cards this"
+        " turn.' — Ardent Dustspeaker), is held to one use, as before the carry",
         # 4 before record fixes, part five, fix 5: the record carries the wait
         # to the play (Party Thrasher's discard, Redcap Gutter-Dweller's
         # creature: supplies the board measures, so they repeat capped by
-        # them, the owner's ruling on costs)
-        2,
+        # them, the owner's ruling on costs); 2 before part six, fix 2: Neera,
+        # Wild Mage's spell put on the bottom reads the record's condition
+        # (the owner's COST ruling, G98 as revised)
+        1,
         _held_optional(_W5, _W1, _W2, _W3, _W4),
         words=_r6,
         blocked_by=_UNMEASURED_CARRIED,
@@ -1718,11 +1728,14 @@ DRAW: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "the wait the record carries to an instruction acting on what an"
         " earlier one made (record fixes, part five, fix 5), where it is a"
-        " give-up of the controller's whose supply the board does not measure"
-        " (W5, :func:`_carried_unmeasured`: Ardent Dustspeaker's graveyard card,"
-        " Neera, Wild Mage's spell put on the bottom), is read as before the"
-        " carry: no condition (L2e holds it to one use)",
-        2,
+        " give-up of the controller's whose supply the board does not measure,"
+        " of a kind the owner's G72 names (W5, :func:`_carried_unmeasured`:"
+        " Ardent Dustspeaker's graveyard card), is read as before the carry: no"
+        " condition (L2e holds it to one use)",
+        # 2 before record fixes, part six, fix 2: Neera, Wild Mage's spell put
+        # on the bottom reads the record's condition, 0.589 to 0.412 cards on
+        # Commander (the owner's COST ruling, G98 as revised)
+        1,
         _carried_unmeasured,
         reads=_no_wait,
         blocked_by=_UNMEASURED_CARRIED,

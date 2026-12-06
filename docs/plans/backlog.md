@@ -1368,9 +1368,8 @@ phase-rs issue.
   carried wait on a give-up the board does not measure: RULED, G97 (Ardent Dustspeaker one
   use in full by G72, 0.553 on Commander; released by a measured input of the instant and
   sorcery cards in your graveyard by turn) and G98 as revised on the review (Neera reads the one condition value by the owner's COST
-  ruling, 0.412 on Commander; held at main's 0.589 behind L65 until the next record-fixes
-  slice builds it; that the spell given up is also a card taken is a note for the card-draw
-  number). (k) Fix 5's carried wait is wrong on four cards (Break Out, Whiskervale
+  ruling: built by record fixes, part six, fix 2, 0.589 to 0.412 on Commander; that the spell
+  given up is also a card taken is a note for the card-draw number). (k) Fix 5's carried wait is wrong on four cards (Break Out, Whiskervale
   Forerunner, Forgotten Lore, Shrouded Lore): `reads.acts_on_earlier_result` takes the
   nearest earlier clause, but there the back reference names the dig's set or the first
   choice. No number reads it. (l) A discard given up as an ability resolves, for a play or a
