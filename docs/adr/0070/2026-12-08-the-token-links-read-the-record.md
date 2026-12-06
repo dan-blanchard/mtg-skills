@@ -76,8 +76,10 @@ The table as it stands after the fix rounds (below):
 | L1r | a label the controller chooses for each player (Zndrsplt's Judgment) | 1 | 1 | R13: the best outcome of a free choice | | |
 | L1s | an "if you win" (Side to Side, legal nowhere) | 1 | 1 | G56 (a chance nobody knows) | | |
 
-No body link sits in a vote. Every row but L1d gives, deleted alone, either the token
-count's reading or the record's on every link; L1d deleted alone gives `own_condition`
+No body link sits in a vote. Every row but L1d and L1c gives, deleted alone, either the
+token count's reading or the record's on every link; L1c deleted alone gives
+`own_condition` True on Coiling Rebirth's link (its gift left as the one condition), so it is
+deleted with L1z; L1d deleted alone gives `own_condition`
 True on four links where both read False (Death-Priest of Myrkul's "if a creature died
 this turn, you may pay {1}. If you do, create a 1/1 black Skeleton creature token",
 Fathom Fleet Captain, Liliana's Devotee, Tivash, Gloom Summoner: the payment is left as
@@ -151,7 +153,11 @@ against the review's list on the rebased head:
    (CREATURE-COST): `BodyLink` carries no use fact for them yet.
 5. Settle L1z (16 links on 15 cards) with the coordinator, with numbers, before L1c goes
    (L1c is deleted with L1z: Coiling Rebirth's gift and its check of the target sit one in
-   each).
+   each). Coiling Rebirth and Sound the Trumpets are real two-condition links: the number
+   reads the L1c condition at the one value and the target check by L1z's ruling, on a fact
+   of its own, so neither is dropped nor read twice (today `conditional` is one true/false
+   fact and cannot carry both). L1d deleted brings L1c and L1z with it, so L1a, L1c and L1d
+   all wait on L1z's ruling.
 6. Then G46.
 
 L1t, L1u, L1v, L1x, L1y and L1aa stay until their gaps are closed.
@@ -271,3 +277,16 @@ Three row changes, each by structure and on the whole bulk; nothing moves:
 
 The table grows to 27 rows (seven blocked); 723 atoms with `BODY` empty, none
 unexplained; the pair scan: L1d with L1c, L1c with L1z.
+
+### What the verification of fix round 2 left (2026-12-08)
+
+The same independent verifier (`~/mtg/tuner-work/cause-graph/drafts/verify-terms-5-tokens-fix2.md`)
+found round 2 to answer its three findings by structure, recounted all 27 rows (cards and
+links exact, 723 atoms, none unexplained; removed alone only L1d and L1c give a value neither
+reading has), confirmed nothing moved against the full dump of 6445337e (numbers, lanes and
+facts identical) and that dropping L1aa or reverting L1z's or L1d's predicate fails named
+tests. Four text corrections, made above and in `legacy.py`'s docstring. The coordinator's
+full dump of the rebased slice (`review-terms-5-tokens/26c445ff/`) and of the fixed code
+(`terms-5-tokens/6445337e/`) against main 6f9ac633's baseline both read "nothing the tuner
+reads moved (no scoring run needed)"; round 2's last code commit was proved by a `noneeds`
+dump whose numbers, lanes and facts equal 6445337e's.

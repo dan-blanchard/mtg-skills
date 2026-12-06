@@ -565,8 +565,9 @@ differences on 482 cards' 3,063 body links (``conditional`` 428,
 ``cast_elsewhere`` 2, ``sacrifices`` 2, ``branch`` 82), every one turned by
 a row whose removal alone moves it, each row's removal alone moving exactly
 its ``cards`` (the kit's table scan with :data:`BODY` added,
-``impact/terms-5-tokens/tablescan5.py``); its pair scan finds one row to
-delete with another (L1d with L1c: 4 links). No row of another table turns
+``impact/terms-5-tokens/tablescan5.py``); its pair scan finds two rows to
+delete with another (L1d with L1c: 4 links; L1c with L1z: 1 link, Coiling
+Rebirth). No row of another table turns
 a body link, :data:`USES` included, and no :data:`BODY` row turns a link of
 another family. No body link of the bulk is loose. Outside :data:`BODY`
 (counts over the whole bulk, ``impact/terms-5-tokens/outside.py``), each

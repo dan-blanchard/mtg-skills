@@ -208,6 +208,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-07: [record fixes, part three: one owner per text, and four one-card gaps](0070/2026-12-07-record-fixes-part-three.md)
 - 2026-12-07: [costs, part three: a cost the card supplies itself is a delay, and the kinds other rulings price](0070/2026-12-07-costs-part-three-a-delay-and-priced-kinds.md)
 - 2026-12-07: [record fixes, part four: outcomes the record lacked, deciders it could not name, and granting conditions](0070/2026-12-07-record-fixes-part-four.md)
+- 2026-12-08: [the token links read the record](0070/2026-12-08-the-token-links-read-the-record.md)
 
 ## Consequences
 
