@@ -683,7 +683,11 @@ mana and card-draw numbers do (Mongrel Pack's "dies during combat", Haazda
 Marshal's "and at least two other creatures attack", Xyris, the Writhing
 Storm's "except the first one", Dark Depths' state trigger; on D-7 Battle
 Cruiser and Type-03 Borg Vessel the EventTime is their station tier, a
-condition by G53, which L1c holds on the granting static: one condition).
+condition by G53, which L1c holds on the granting static: one condition);
+a body link on an Equipment's trigger on its carrier carries the word "a
+condition" (``bodies._count_once_words`` over ``deaths.waits_for_its_carrier``,
+the owner's G51 and G73), as the shared whitelist gives it the other
+numbers: no row, a count-once word.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 23 (eight blocked).
@@ -3008,7 +3012,11 @@ BODY: tuple[Departure, ...] = (
         " 'if', its clause's, its sentence's first clause's, a granting"
         " static's, a replacement's, a recovery mark) is no condition of the"
         " token count",
-        258,
+        # 258 before L48 (the token count's slice 1, part 2): on D-7 Battle
+        # Cruiser and Type-03 Borg Vessel, L48 adds the station tier phase
+        # writes as the trigger's EventTime back, so L1c alone turns no fact
+        # there
+        256,
         _body_row(_open_condition(_PLAIN)),
         reads=_without_condition(_PLAIN),
         # deleted alone, L1c leaves Coiling Rebirth's gift ("if the gift was
@@ -3214,6 +3222,10 @@ BODY: tuple[Departure, ...] = (
         7,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
+        # deleted alone, L48 leaves the station tier of D-7 Battle Cruiser and
+        # Type-03 Borg Vessel held by L1c, unconditional, where the whole
+        # table and the empty one both read the tier as a condition
+        delete_with=("L1c",),
     ),
     # held: the "unless" gates its own sentence (WHERE-PUT), not the token
     Departure(

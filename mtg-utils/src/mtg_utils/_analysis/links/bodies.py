@@ -29,6 +29,7 @@ from mtg_utils._analysis.links.deaths import (
     makes_creature_tokens,
     unit_delivery,
     untapped_by,
+    waits_for_its_carrier,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
@@ -115,7 +116,8 @@ class BodyLink:
     #: The conservative rule's words that hold a repeating use to once, its
     #: repeating reading the ceiling (the owner's ruling G55, "the count-once
     #: ceiling is one rule in the four numbers"): only "a condition", where a
-    #: condition or another player's decision gates the link
+    #: condition or another player's decision gates the link, or it is an
+    #: Equipment's trigger on its carrier (G51, G73)
     #: (:func:`_count_once_words`). The other
     #: numbers' words beyond a condition (an event the board has no rate for,
     #: the card's own limits, a delivery with no rate) are not read: the
@@ -140,18 +142,27 @@ def _record_facts(
     facts = legacy.body_facts(
         legacy.BodyRead(found, unit, unit.node, node), share="you"
     )
-    return {**facts, "unpriced": _count_once_words(facts)}
+    carried = waits_for_its_carrier(tree, unit)
+    return {**facts, "unpriced": _count_once_words(facts, carried=carried)}
 
 
-def _count_once_words(facts: Mapping[str, Any]) -> tuple[str, ...]:
+def _count_once_words(
+    facts: Mapping[str, Any], *, carried: bool = False
+) -> tuple[str, ...]:
     """The count-once words of a body link with these record facts
     (:attr:`BodyLink.unpriced`): "a condition" (``legacy.A_CONDITION``, the
     word the removal, mana and card-draw links carry for one) where a
     condition or another player's decision gates it (the owner's ruling "one
-    value for every condition": "another player's choice" is one), and no
-    other."""
+    value for every condition": "another player's choice" is one), or where
+    it is an Equipment's trigger on the creature it equips (``carried``,
+    ``deaths.waits_for_its_carrier``: the owner's G73, reaching G51, "the one
+    condition value under the count-once ceiling", the word the shared
+    whitelist ``deaths.ability_blockers`` gives the other numbers), and no
+    other. The word alone holds the link to the smaller of once and its
+    repeating reading at the value (``impact._held_at_its_rate``); a link a
+    condition also gates reads the value once, the word adding none."""
     gated = facts["conditional"] or facts["opponent_decides"]
-    return (legacy.A_CONDITION,) if gated else ()
+    return (legacy.A_CONDITION,) if gated or carried else ()
 
 
 def body_arms_read(card: dict) -> dict[GroupKey, dict[str, bool]]:

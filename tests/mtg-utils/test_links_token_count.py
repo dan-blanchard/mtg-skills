@@ -106,6 +106,13 @@ def _bodies_without(
         # creature token with flying." (Bottle of Suleiman, an artifact of
         # mana value 4): 0.83404 x 0.5
         ("Bottle of Suleiman", {"L1p"}, 0.4170),
+        # the carrier's word (G73) on a link a condition also gates, read
+        # once: "Whenever equipped creature dies, if it was a Human, create a
+        # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
+        # artifact of mana value 1, 2.133 on main, its word alone 0.8905):
+        # its event has no rate on the board, so once, at the value once,
+        # not twice (0.8905 x 0.70 x 0.70 = 0.4363): 0.89051 x 0.70
+        ("Avacyn's Collar", {"L1c"}, 0.6234),
     ],
 )
 def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch):
@@ -143,6 +150,16 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # once on the turn it arrives (0.87725), smaller than every combat at
         # the value (0.70 x 4.0147 = 2.810): 0.87725 x 0.70
         ("D-7 Battle Cruiser", 0.6141),
+        # an Equipment's trigger on its carrier (the owner's G73, reaching
+        # G51: "the one condition value under the count-once ceiling"), the
+        # word the shared whitelist gives the other numbers, added in the
+        # token count's slice 1: "Whenever equipped creature attacks, create a
+        # 1/1 white Kor Ally creature token that's tapped and attacking."
+        # (Captain's Claws, an artifact of mana value 2, 1.686 before, every
+        # attack in full): the smaller of once in full (0.87725, the share
+        # of seen copies cast) and every attack at the value (0.70 x 1.6862 =
+        # 1.1803)
+        ("Captain's Claws", 0.8773),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):
@@ -153,6 +170,20 @@ def test_the_token_count_reads_the_rows_deleted(name, hand):
     board's inputs."""
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+def test_an_equipment_trigger_on_its_carrier_carries_the_word():
+    """``bodies._count_once_words``: a body link on an Equipment's trigger
+    that watches only the creature it equips (``deaths.waits_for_its_carrier``,
+    CR 301.5a: "The creature an Equipment is attached to is called the
+    "equipped creature."") carries "a condition" with no condition of its own
+    (G73); a creature's own trigger carries it only for a condition ("When
+    this creature dies during combat" — Mongrel Pack: an event's qualifier,
+    L48, so conditional, the one word)."""
+    (claws,) = bodies.card_body_links(test_card("Captain's Claws"))
+    assert (claws.conditional, claws.unpriced) == (False, (legacy.A_CONDITION,))
+    (pack,) = bodies.card_body_links(test_card("Mongrel Pack"))
+    assert (pack.conditional, pack.unpriced) == (True, (legacy.A_CONDITION,))
 
 
 def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):

@@ -2106,12 +2106,25 @@ def test_the_body_rows_each_row_is_deleted_with():
     Skeleton creature token." (Death-Priest of Myrkul): with L1d deleted alone
     the controller's payment is the link's one condition (L1c drops the
     game's), so every condition reads as the controller's own, neither the
-    token count's reading nor the record's. Deleted together, either."""
+    token count's reading nor the record's. Deleted together, either. L48
+    is deleted with L1c: "3+ | At the beginning of combat on your turn, create
+    a 2/1 red Klingon Warrior creature token with haste." (D-7 Battle
+    Cruiser): phase writes the station tier as the trigger's EventTime, which
+    L48 reads; with L48 deleted alone, L1c holds the tier and the link reads
+    no condition, where the whole table and the empty one both read one."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
         "L1d": ("L1c",),
         "L1c": ("L1z",),
         "L1y": ("L1my",),
+        "L48": ("L1c",),
     }
+    assert _body_neither("D-7 Battle Cruiser", frozenset({"L48"})) == [
+        (0, "conditional")
+    ]
+    assert (
+        _body_neither("D-7 Battle Cruiser", legacy.deleted_with("L48", legacy.BODY))
+        == []
+    )
     # "Return target creature card from your graveyard to the battlefield.
     # Then if the gift was promised and that creature isn't legendary, create
     # a token that's a copy of that creature" (Coiling Rebirth)
