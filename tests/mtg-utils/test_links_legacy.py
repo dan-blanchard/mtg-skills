@@ -1848,7 +1848,7 @@ def test_the_body_table_is_well_formed():
     (over the whole bulk), and does one thing: rewrites what the derivation
     reads or sets a value."""
     for dep in legacy.BODY:
-        assert re.fullmatch(r"L1[a-z]", dep.flag)
+        assert re.fullmatch(r"L1[a-z]{1,2}", dep.flag)
         assert dep.facts
         assert set(dep.facts) <= set(legacy.BODY_DERIVED)
         assert dep.reason
@@ -1882,14 +1882,15 @@ def test_l1a_is_read_with_the_rows_of_its_terms():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Six rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Seven rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
     option under a condition of its own, which the record's view reads as a
     condition (a free decline by the text), L1z a condition the record marks
     as another family's link fact's words, which no ruling reads for the
-    token count yet; L1t and L1u hold an
+    token count yet, L1aa a first clause's condition the record carries onto
+    a token the text gives without it; L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1902,6 +1903,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1x",
         "L1y",
         "L1z",
+        "L1aa",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1984,6 +1986,12 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "If it's a permanent card, you may put it onto the battlefield under
         # your control. If you don't, create a 1/1 blue Fish creature token."
         ("L1y", "Fishing Gear", 0, "conditional", True),
+        # "you may pay {1}{G} if this permanent is attached to a creature you
+        # control. If you do, create a token that's a copy of that creature.
+        # If you didn't create a token this way, create a 1/1 green Insect
+        # creature token." (the Insect's one open condition is the payment's,
+        # carried from the first clause)
+        ("L1aa", "Springheart Nantuko", 0, "conditional", True),
         # "{T}: You get {E}, then you may pay one or more {E}. If you do, create
         # an X/X black Aetherborn creature token"
         ("L1g", "Aether Refinery", 0, "conditional", True),

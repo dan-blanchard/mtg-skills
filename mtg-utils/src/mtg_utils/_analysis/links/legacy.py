@@ -2877,8 +2877,11 @@ def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
 
 #: Which row a condition the record places on a token instruction falls to:
 #: an activation restriction (L1b), a check of the instruction's own chosen
-#: target or of the X its caster pays (L1z), any other (L1c).
+#: target or of the X its caster pays (L1z), a first clause's condition the
+#: record carries onto an instruction that has none of its own (L1aa), any
+#: other (L1c).
 _RESTRICTION, _OWN_TARGET, _PLAIN = "restriction", "own target", "plain"
+_FIRST_CLAUSE_ONLY = "first clause only"
 
 
 def _checks_a_target(leaf: object) -> bool:
@@ -2926,11 +2929,17 @@ def _condition_kind(d: BodyRead, c: tm.Condition) -> str:
     the record marks as an X the caster pays or a check of the target
     (:attr:`terms.Condition.read_as` ``x_needed`` / ``narrowed``) or that
     checks the unit's own target by structure (:func:`_own_target_checks`)
-    is L1z's."""
+    is L1z's; a first clause's condition carried onto an instruction whose
+    every open condition is such a carry (``placed`` ``first_clause``) is
+    L1aa's."""
     if c.placed == "restriction":
         return _RESTRICTION
     if c.read_as in ("x_needed", "narrowed") or c.leaf in _own_target_checks(d):
         return _OWN_TARGET
+    if c.placed == "first_clause" and all(
+        o.placed == "first_clause" for o in tm.open_conditions(d.site)
+    ):
+        return _FIRST_CLAUSE_ONLY
     return _PLAIN
 
 
@@ -3171,7 +3180,7 @@ BODY: tuple[Departure, ...] = (
         " 'if', its clause's, its sentence's first clause's, a granting"
         " static's, a replacement's, a recovery mark) is no condition of the"
         " token count",
-        259,
+        258,
         _body_row(_open_condition(_PLAIN)),
         reads=_without_condition(_PLAIN),
     ),
@@ -3197,6 +3206,26 @@ BODY: tuple[Departure, ...] = (
         " as not plainly aimed: a check of the equipped creature, which the"
         " controller chose by equipping it (Andúril, Flame of the West's 'If"
         " that creature is legendary')",
+    ),
+    # held: a condition gates the clause it opens (WHERE-PUT; CR 608.2c: "read
+    # the whole text and apply the rules of English to the text")
+    Departure(
+        "L1aa",
+        ("conditional", "own_condition"),
+        "a first clause's condition the record carries onto a token instruction"
+        " with no condition of its own is no condition of the token count",
+        1,
+        _body_row(_open_condition(_FIRST_CLAUSE_ONLY)),
+        reads=_without_condition(_FIRST_CLAUSE_ONLY),
+        blocked_by="the record carries the condition of a sentence's first clause"
+        " onto every instruction of the sentence, and of the sentences after"
+        " it, where the text gates only the clause it opens (Springheart"
+        " Nantuko's 'you may pay {1}{G} if this permanent is attached to a"
+        " creature you control. If you do, create a token that's a copy of that"
+        " creature. If you didn't create a token this way, create a 1/1 green"
+        " Insect creature token': the attachment gates the payment, the Insect"
+        " comes whenever no copy was made): with L1aa deleted, a token the text"
+        " gives unconditionally would read the condition value",
     ),
     # COST: a payment the board does not price on resolution reads the one
     # condition value
