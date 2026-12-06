@@ -46,6 +46,12 @@ as it is cast is a payment, priced by its supply where the board measures it
 (``terms.own_cost_paid``: a discard, from the cards you can spare). DRAW L2g went. Yennett,
 Cryptic Sovereign's dropped parity is outside the row (phase types no constraint: G77,
 known wrong).
+
+Fix 7: a sacrifice of the controller's own permanents they may decline at a penalty,
+naming no permanent a creature can be (Yawgmoth Demon's "you may sacrifice an
+artifact"), reads the record: the controller's own option, certain, and no creature of
+theirs. DEATH L17c narrows to the one that can take a creature token (Devouring
+Sugarmaw), held as a question for the coordinator. No number moves.
 """
 
 from __future__ import annotations
@@ -54,10 +60,12 @@ import dataclasses
 
 import pytest
 
+from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
@@ -356,3 +364,31 @@ def test_a_cast_reads_its_own_terms(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )
+
+
+# ── fix 7: a punisher sacrifice that names no creature ─────────────────────────
+
+
+def test_a_punisher_sacrifice_naming_no_creature_is_the_controllers_option():
+    # Yawgmoth Demon: "At the beginning of your upkeep, you may sacrifice an
+    # artifact. If you don't, tap this creature and it deals 2 damage to you."
+    (sacrifice,) = [
+        k
+        for k in card_leave_links(test_card("Yawgmoth Demon"))
+        if k.verb == "Sacrifice"
+    ]
+    assert (sacrifice.whose, sacrifice.certain, sacrifice.creature) == (
+        "yours",
+        True,
+        False,
+    )
+    held = next(d for d in legacy.DEATH if d.flag == "L17c")
+    assert held.cards == 1
+    assert "Yawgmoth Demon" not in held.blocked_by
+
+
+@pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+def test_yawgmoth_demon_takes_no_creature_of_yours(board):
+    # no creature of yours leaves by an artifact's sacrifice on its link: 0,
+    # main's, on every board
+    assert impact(test_card("Yawgmoth Demon"), BOARDS[board], "yours")[0] == 0.0

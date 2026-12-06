@@ -744,10 +744,19 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # and carries since record fixes part two's fix 4, read as no condition
         # (ruled so by the owner, G68; blocked: the record carries a condition)
         ("L28c", "Tahngarth's Rage", "AddToughness", "conditional", False, True),
-        # "At the beginning of your upkeep, you may sacrifice an artifact. If you
-        # don't, tap this creature and it deals 2 damage to you.": the
-        # controller's own option
-        ("L17c", "Yawgmoth Demon", "Sacrifice", "certain", False, True),
+        # "At the beginning of your upkeep, you may sacrifice an artifact,
+        # enchantment, or token. If you don't, tap this creature.": the
+        # controller's own option, of permanents a creature token can be among
+        # (Yawgmoth Demon's "an artifact" left the row with record fixes, part
+        # five, fix 7)
+        (
+            "L17c",
+            "Devouring Sugarmaw // Have for Dinner",
+            "Sacrifice",
+            "certain",
+            False,
+            True,
+        ),
         # "Choose X target attacking creatures. For each of those creatures, its
         # controller may pay {1} or {2}. If that player doesn't, destroy that
         # creature at end of combat." (Winter's Chill): a payer the record

@@ -2479,14 +2479,24 @@ DEATH: tuple[Departure, ...] = (
         "L17c",
         ("decided",),
         "a sacrifice of the controller's own permanent that the controller may"
-        " decline at a penalty ('you may sacrifice an artifact. If you don't,"
-        " tap this creature': reads.punisher_choice) is another player's"
+        " decline at a penalty, of permanents a creature can be among ('you may"
+        " sacrifice an artifact, enchantment, or token. If you don't, tap this"
+        " creature': reads.punisher_choice; DeathRead.hit) is another player's"
         " decision (removal's reading before slice 4, as L17b's; the record"
-        " reads the controller's own 'you may')",
-        2,
-        _your_own_punisher,
+        " reads the controller's own 'you may'). One naming no creature (Yawgmoth"
+        " Demon's 'you may sacrifice an artifact', no creature on its link) reads"
+        " the record's since record fixes, part five, fix 7: certain, no number",
+        # 2 before record fixes, part five, fix 7
+        1,
+        lambda d: _your_own_punisher(d) and d.hit,
         sets=True,
-        blocked_by="the removal number reads what the sacrifice takes off the"
+        blocked_by="a question for the coordinator (record fixes, part five, fix"
+        " 7): the record's payment names 'a token' (what='token'), no plain"
+        " creature, yet a creature token is one; the readings: no creature of"
+        " yours (0.425 to 0 on Commander, 0.320 to 0 limited, 0.434 to 0"
+        " Brawl), or a creature each upkeep when one is a token, artifact or"
+        " enchantment (no measured share of those among your creatures). And"
+        " the removal number reads what the sacrifice takes off the"
         " link, not the record: with L17c deleted, Devouring Sugarmaw's 'At the"
         " beginning of your upkeep, you may sacrifice an artifact, enchantment,"
         " or token. If you don't, tap this creature.' would count one creature"
