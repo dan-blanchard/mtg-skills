@@ -1273,14 +1273,20 @@ def _carried_unmeasured(d: DrawRead) -> bool:
     "you may put it on the bottom of its owner's library. If you do, reveal
     cards (...) You may cast that card" — Neera, Wild Mage)."""
     a = d.site.record.after
-    return (
-        a is not None
-        and a.decider == "you"
-        and a.waits_on in tm.GIVING_UP_WAITS
-        and "unmeasured" in a.supply
-        and d.node is not None
-        and acts_on_earlier_result(d.root, d.node) is not None
-    )
+    if (
+        a is None
+        or a.decider != "you"
+        or a.waits_on not in tm.GIVING_UP_WAITS
+        or "unmeasured" not in a.supply
+        or d.node is None
+    ):
+        return False
+    earlier = acts_on_earlier_result(d.root, d.node)
+    held = tm.site(d.site.tree, earlier) if earlier is not None else None
+    # carried from that clause, not the instruction's own "if you do" ("Then
+    # you may sacrifice another creature or artifact. If you do, you may play
+    # the exiled card this turn" — Reno and Rude: the play's own wait)
+    return held is not None and held.record.after == a
 
 
 #: The fields of a ``CastFromZone`` the record does not read (W7): a
