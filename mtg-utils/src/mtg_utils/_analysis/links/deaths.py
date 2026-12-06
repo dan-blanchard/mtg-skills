@@ -4658,14 +4658,16 @@ def own_refill(tree: ConceptTree, leaf: object) -> Refill | None:
     counters of the kind it removes from the card itself that the card's own
     trigger puts on it ("At the beginning of your upkeep, put a spore counter
     on this creature. Remove three spore counters from this creature: …" —
-    Thorn Thallid) and tokens it makes that the sacrifice it asks names ("When this
+    Thorn Thallid), energy its own trigger gives ("When this creature enters,
+    you get {E}{E}. {T}, Pay {E}: Add one mana of any color." — Servant of
+    the Conduit), tokens it makes that the sacrifice it asks names ("When this
     creature enters, create three 1/1 red Goblin creature tokens. {1}{R},
     Sacrifice a Goblin: …" — Siege-Gang Commander). Such a cost is certain and
-    only late (the owner's G85: "a cost a card supplies itself (...) reads as
-    a DELAY, not a chance"): :class:`supplies.Refill`. Not energy: energy
-    counters are the player's, one pool every energy card of the deck feeds
-    (the delegated G90), so an energy cost keeps its one use, as every shared
-    supply does (G85). ``None`` (the count-once word stays)
+    only late (the owner's G85: "a cost a card supplies itself (its own
+    counters, its own tokens, its own energy) reads as a DELAY, not a
+    chance"; energy and tokens too, though other cards of the deck feed the
+    same pool: the owner's "All three, as first ruled", withdrawing G90):
+    :class:`supplies.Refill`. ``None`` (the count-once word stays)
     where any instruction of the card that makes it is not a trigger the
     board rates (:func:`_refill_event`), is under a condition, or makes an
     amount the read does not fix; where another activated ability of the card
@@ -4744,9 +4746,10 @@ def _refill_spent(leaf: object) -> tuple[int, Callable[[object], int]] | None:
     ``None``) and a read of an instruction giving how much of it the
     instruction makes (``0`` none, ``-1`` an amount it does not fix):
     counters of a named kind removed from the card itself (a +1/+1 counter, a
-    spore counter; a loyalty cost is loyalty's) and permanents sacrificed
-    that its own tokens can be, named by their kind (a subtype in every arm:
-    G89; a plain creature is priced by the creatures you have)."""
+    spore counter; a loyalty cost is loyalty's), energy paid (CR 107.14),
+    permanents sacrificed that its own tokens can be, named by their kind (a
+    subtype in every arm: G89; a plain creature is priced by the creatures
+    you have)."""
     tag = tag_of(leaf)
     target = getattr(leaf, "target", None)
     if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
@@ -4756,6 +4759,9 @@ def _refill_spent(leaf: object) -> tuple[int, Callable[[object], int]] | None:
         if _loyalty_cost(leaf) is not None or not isinstance(kind, str) or not each:
             return None
         return each, lambda node: _puts_counters(node, kind)
+    if tag == "PayEnergy":
+        each = _fixed_spend(getattr(leaf, "amount", None))
+        return None if not each else (each, _gives_energy)
     if (
         tag == "Sacrifice"
         and tag_of(target) not in (None, "SelfRef")
@@ -4787,6 +4793,13 @@ def _puts_counters(node: object, kind: str) -> int:
     ):
         return 0
     return _fixed_amount(getattr(node, "count", None))
+
+
+def _gives_energy(node: object) -> int:
+    """The energy an instruction gives its controller ("you get {E}{E}{E}")."""
+    if tag_of(node) != "GainEnergy":
+        return 0
+    return _fixed_amount(getattr(node, "amount", None))
 
 
 def _makes_named(node: object, named: object) -> int:

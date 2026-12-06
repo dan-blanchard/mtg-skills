@@ -9,8 +9,7 @@ number over main's uses).
 
 Item 1: a cost the card supplies itself is a delay (the owner's G85: "a cost a card
 supplies itself (its own counters, its own tokens, its own energy) reads as a DELAY, not
-a chance"; its own counters and tokens, never energy, the player's: the delegated
-G90): the ability goes off once the card's own producing trigger, at the rate the
+a chance"): the ability goes off once the card's own producing trigger, at the rate the
 board already has for it, has paid for a use, and again as often as it refills
 (``supplies.Refill``, ``deaths.own_refill``, ``impact.refill_paid``).
 
@@ -62,9 +61,9 @@ COMMANDER = BOARDS["commander"]
         # Remove three spore counters from this creature: It deals 1 damage to any
         # target."
         ("Thorn Thallid", Refill(each=3, per=1, event="step:Upkeep")),
-        # "When this creature enters, create three 1/1 red Goblin creature tokens.
-        # {1}{R}, Sacrifice a Goblin: This creature deals 2 damage to any target."
-        ("Siege-Gang Commander", Refill(each=1, start=3)),
+        # "Whenever this creature attacks, exile the top card of your library. You may
+        # get {E}{E} ... {T}, Pay {E}{E}{E}: This creature deals 3 damage to any target."
+        ("Synth Eradicator", Refill(each=3, per=2, event="combat:attacks")),
     ],
 )
 def test_item_1_a_cost_the_card_supplies_itself_is_its_refill(name, refill):
@@ -106,6 +105,10 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         # from the third turn after it arrives, while it is out: 0.3774 uses, 0.5792 x
         # 0.3774 = 0.2186 (the per-use worth taken flat).
         ("Thorn Thallid", "theirs", 0.17, 0.25),
+        # up: main 0.713 (one use); two energy as it enters, one a use: two uses a
+        # copy, read as the counters a card enters with are, 2 x 0.9189 (the copies
+        # cast, by the share of games reaching their turn) = 1.8378 mana.
+        ("Servant of the Conduit", "mana", 1.80, 1.88),
         # down, out of Commander's removal row: an oil counter on each noncreature
         # spell (the broad cast rate: 0.2558 the arrival round, 0.812 a turn out),
         # three a use: 0.1918 uses; its kill rides on the draw's discard (main 0.520).
@@ -129,8 +132,8 @@ def test_item_1_movers_read_on_commander(name, read, low, high):
         # counters on Umezawa's Jitte": combat damage to anything has no combat rate
         # on the board (``_refill_event`` reads none); main's one use.
         ("Umezawa's Jitte", 0.508),
-        # held, energy (the delegated G90: the player's, one pool every energy
-        # card of the deck feeds): "{T}, Pay {E}{E}: ..."; main's one use.
+        # held: "{T}, Pay {E}{E}: ..." and "{T}, Pay eight {E}: ..." share the four
+        # energy it enters with; main's one use.
         ("Aethertorch Renegade", 0.363),
     ],
 )
@@ -141,34 +144,26 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
 
 
 @pytest.mark.parametrize(
-    ("name", "read", "main"),
+    ("board", "low", "high"),
     [
-        # energy is the player's, not the card's (the delegated G90): every energy
-        # cost keeps main's one use, in every number and board. "At the beginning of
-        # your upkeep, you get {E}{E}{E}. Pay eight {E}: Return all other creatures"
-        ("Aethersquall Ancient", "theirs", 3.580),
-        # haste, "Whenever this creature attacks, (...) You may get {E}{E} (...) {T},
-        # Pay {E}{E}{E}: This creature deals 3 damage to any target."
-        ("Synth Eradicator", "theirs", 0.711),
-        # "When this creature enters, you get {E}{E}. {T}, Pay {E}: Add one mana"
-        ("Servant of the Conduit", "mana", 0.713),
-        # "Landfall — (...) you get {E}. {T}, Pay six {E}: Draw three cards."
-        ("Roil Cartographer", "cards", 1.623),
+        # Haste: "Whenever this creature attacks, (...) You may get {E}{E} (...) {T},
+        # Pay {E}{E}{E}: This creature deals 3 damage to any target." It can attack
+        # the turn it arrives (CR 702.10b), so its energy comes from that turn: two an
+        # attack at the board's attack rate 0.42, three a use. Hand
+        # (``costs-3/hand2.py``): the uses that supply pays for while it is out,
+        # limited 0.2735, Brawl 0.4185, Commander 0.3394 (0.1709, 0.2774, 0.2172
+        # counting from the next turn), each at the worth of one repeating use,
+        # taken flat (0.5319, 0.4069, 0.6335): 0.1455, 0.1703, 0.2150. Main 0.523,
+        # 0.487, 0.711 (one aimed use as it arrives); out of limited's and
+        # Commander's removal rows, still in Brawl's (its line 0.16).
+        ("limited", 0.13, 0.16),
+        ("brawl", 0.163, 0.185),
+        ("commander", 0.205, 0.235),
     ],
 )
-def test_item_0_an_energy_cost_keeps_mains_reading(name, read, main):
-    card = test_card(name)
-    value = {
-        "theirs": lambda: impact(card, COMMANDER, "theirs")[0],
-        "cards": lambda: cards_gained(card, COMMANDER),
-        "mana": lambda: mana_made(card, COMMANDER),
-    }[read]()
-    assert value == pytest.approx(main, abs=5e-4)
-    assert all(
-        k.counter_uses is None
-        for k in card_leave_links(card)
-        if k.delivery == "activated"
-    )
+def test_item_1_synth_eradicator_attacks_the_turn_it_arrives(board, low, high):
+    card = test_card("Synth Eradicator")
+    assert low <= impact(card, BOARDS[board], "theirs")[0] <= high
 
 
 def test_item_1_a_block_and_haste_come_the_round_it_arrives():
@@ -198,13 +193,19 @@ def test_item_1_whenever_you_attack_is_no_own_attack():
     ("name", "boards"),
     [
         ("Thorn Thallid", ("limited", "brawl", "commander")),
+        ("Synth Eradicator", ("limited", "commander")),
         ("Serum-Core Chimera", ("limited", "brawl", "commander")),
+        ("Aethersquall Ancient", ("limited",)),
     ],
 )
 def test_item_1_row_crossings(name, boards):
     """Each leaves the removal row on these boards (main counted it there)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
+
+
+def test_item_1_synth_eradicator_stays_in_brawls_removal_row():
+    assert labels.removes_for_a_row(test_card("Synth Eradicator"), BOARDS["brawl"])
 
 
 # ── item 2: a cost on the card itself that is always payable ───────────────────
