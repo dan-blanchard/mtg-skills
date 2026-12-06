@@ -1289,19 +1289,6 @@ def _carried_unmeasured(d: DrawRead) -> bool:
     return held is not None and held.record.after == a
 
 
-#: The fields of a ``CastFromZone`` the record does not read (W7): a
-#: constraint on the cast spell, an alternative or an additional cost.
-_UNREAD_CAST_TERMS = ("constraint", "alt_ability_cost", "additional_cost")
-
-
-def _unread_cast_terms(d: DrawRead) -> bool:
-    """W7: a cast whose own constraint or alternative or additional cost the
-    record does not read."""
-    return tag_of(d.node) == "CastFromZone" and any(
-        present(getattr(d.node, field, None)) for field in _UNREAD_CAST_TERMS
-    )
-
-
 def _noncreature_own_combat(d: DrawRead) -> bool:
     """W9: a trigger on the card's own combat (the trigger watches the card
     itself, ``reads.trigger_watched``) on a card that is no creature and no
@@ -1398,7 +1385,6 @@ _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
 _W5 = _carried_unmeasured
-_W7 = _unread_cast_terms
 _W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
 
@@ -1499,21 +1485,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         blocked_by=_UNMEASURED_CARRIED,
     ),
     Departure(
-        "L2g",
-        ("unpriced",),
-        "an optional repeating trigger's cast whose own constraint or"
-        " alternative cost the record does not read ('you may cast it if it's"
-        " a spell with mana value less than or equal to Ryan's power' — Ryan"
-        " Sinclair) is held to one use",
-        6,
-        _held_optional(_W7, _W1, _W2, _W3, _W4, _W5),
-        words=_r6,
-        blocked_by="the record reading a cast's constraint as a condition"
-        " (ONE-VALUE: a state, a count) and an alternative cost's discard as a"
-        " payment (COST: spare cards; The Infamous Cruelclaw's 'by discarding a"
-        " card rather than paying its mana cost')",
-    ),
-    Departure(
         "L2i",
         ("unpriced",),
         "an optional repeating trigger on the card's own combat on a card that"
@@ -1523,7 +1494,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " — Izzet Keyrune, a creature only after its activated animation) is"
         " held to one use",
         1,
-        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W7),
+        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5),
         words=_r6,
         blocked_by="the animation's cost read as what the trigger waits on (the"
         " use-rate table measures activated abilities, Board.use_rate, but"
@@ -1540,7 +1511,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Curse attached to you to one of your opponents. If you do, draw two"
         " cards.' — Lynde, Cheerful Tormentor) is held to one use",
         1,
-        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W7, _W9),
+        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W9),
         words=_r6,
         blocked_by="RULED (the coordinator's G84, 2026-12-06, under the owner's"
         " delegation: 'An optional repeating trigger whose option needs an"

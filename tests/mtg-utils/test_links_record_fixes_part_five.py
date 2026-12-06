@@ -38,6 +38,14 @@ L2e narrowed to the plays that wait on a give-up the board does not measure (Ard
 Dustspeaker, Neera, Wild Mage), held with the new L65 at main's reading. Party Thrasher's
 discard and Redcap Gutter-Dweller's creature are supplies the board measures: their
 plays repeat, capped by them (the owner's ruling on costs).
+
+Fix 6: a cast an instruction permits is subject to its own text
+(``terms._Builder._cast_terms``): a constraint on the spell cast is a condition on what
+was revealed (ONE-VALUE: "a state of the game, a count"), and the alternative cost paid
+as it is cast is a payment, priced by its supply where the board measures it
+(``terms.own_cost_paid``: a discard, from the cards you can spare). DRAW L2g went. Yennett,
+Cryptic Sovereign's dropped parity is outside the row (phase types no constraint: G77,
+known wrong).
 """
 
 from __future__ import annotations
@@ -290,6 +298,61 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
     ],
 )
 def test_the_plays_that_wait_on_a_measured_cost_repeat(name, board, hand):
+    assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+# ── fix 6: a cast's own constraint and alternative cost ────────────────────────
+
+
+def test_a_cast_constraint_is_a_condition():
+    # Ryan Sinclair: "Whenever Ryan attacks, exile cards from the top of your
+    # library until you exile a nonland card. You may cast the exiled card
+    # without paying its mana cost if it's a spell with mana value less than
+    # or equal to Ryan's power."
+    found = _site("Ryan Sinclair", "trigger", ("execute", "sub_ability", "effect"))
+    (cond,) = found.record.conditions
+    assert (cond.asks, cond.whose, cond.settled) == (
+        "random_or_revealed",
+        "game",
+        "open",
+    )
+    (cast,) = card_draw_links(test_card("Ryan Sinclair"))
+    assert cast.conditional is True
+
+
+def test_an_alternative_cost_discard_is_priced():
+    # The Infamous Cruelclaw: "Whenever The Infamous Cruelclaw deals combat
+    # damage to a player, exile cards from the top of your library until you
+    # exile a nonland card. You may cast that card by discarding a card rather
+    # than paying its mana cost."
+    found = _site(
+        "The Infamous Cruelclaw", "trigger", ("execute", "sub_ability", "effect")
+    )
+    (paid,) = tm.own_cost_paid(found)
+    assert (paid.what, paid.supply, paid.count) == ("discard", "measured", 1)
+    assert tm.supplies_given(found) == (("discard", 1),)
+    (cast,) = card_draw_links(test_card("The Infamous Cruelclaw"))
+    assert (cast.optional, cast.spends, cast.unpriced) == (False, (("discard", 1),), ())
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Ryan Sinclair: once (the smaller reading, G55) at the condition value:
+        # 0.6258 uses (the number's own) x 0.95 x 0.70 x 0.75 (the number's own
+        # cards a use); main 0.4459 with no condition
+        ("Ryan Sinclair", "commander", 0.6258 * 0.95 * 0.70 * 0.75),
+        ("Ryan Sinclair", "limited", 0.5180 * 0.95 * 0.70 * 0.75),
+        ("Ryan Sinclair", "brawl", 0.6582 * 0.95 * 0.70 * 0.75),
+        # The Infamous Cruelclaw: repeating, capped by the cards you can spare
+        # (0.6664 uses on Brawl, the number's own) x 0.95 x 0.5 (a play this
+        # turn, stated); main 0.3126, one use
+        ("The Infamous Cruelclaw", "brawl", 0.6664 * 0.95 * 0.5),
+    ],
+)
+def test_a_cast_reads_its_own_terms(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )

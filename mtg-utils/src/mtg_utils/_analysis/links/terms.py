@@ -3265,6 +3265,8 @@ class _Builder:
             "AdditionalCostPaid" in c.leaf for c in conditions
         ):
             gives_up.extend(self.optional_cast)
+        if tag_of(node) == "CastFromZone":
+            self._cast_terms(node, key, conditions, gives_up, unplaced)
         parked = {
             (a.kind, a.arm)
             for a in r.effect_arms(root).get(id(node), ())
@@ -3908,6 +3910,46 @@ class _Builder:
             after = self._granting_wait(rec.ability)
             if after is not None:
                 self.records[key] = dataclasses.replace(rec, after=after)
+
+    def _cast_terms(
+        self,
+        node: TypedMirrorNode,
+        key: TermsKey,
+        conditions: list[Condition],
+        gives_up: list[TermsKey],
+        unplaced: list[str],
+    ) -> None:
+        """What a cast an instruction permits is subject to by its own text
+        (record fixes, part five, fix 6): a constraint on the spell cast
+        ("You may cast the exiled card without paying its mana cost if it's a
+        spell with mana value less than or equal to Ryan's power" — Ryan
+        Sinclair: phase's ``constraint``), a condition on what was revealed
+        (the owner's ruling "one value for every condition": "a state of the
+        game, a count"); and the alternative cost paid as it is cast ("You may
+        cast that card by discarding a card rather than paying its mana cost"
+        — The Infamous Cruelclaw: ``alt_ability_cost``, CR 118.9), given up
+        as the ability resolves, priced by its supply where the board
+        measures it (:func:`own_cost_paid`)."""
+        constraint = getattr(node, "constraint", MISSING)
+        if r.present(constraint):
+            conditions.append(
+                Condition(
+                    "random_or_revealed",
+                    condition_leaf(constraint),
+                    "game",
+                    "clause",
+                    "open",
+                )
+            )
+        alt = getattr(node, "alt_ability_cost", MISSING)
+        if r.present(alt):
+            self._give(
+                alt,
+                self._sub(key, "alt_ability_cost"),
+                ("resolution", "optional"),
+                gives_up,
+                unplaced,
+            )
 
     def _carry_result_waits(self) -> None:
         """Each instruction whose own clause chain waits on nothing, and that
@@ -4827,8 +4869,9 @@ def priced_option(tt: TreeTerms, a: After | None) -> bool:
 
 def _priced(s: Site) -> bool:
     """The instruction waits on an option priced as a cost
-    (:func:`priced_option`), or is one such an option gives up."""
-    if priced_option(s.terms, s.record.after):
+    (:func:`priced_option`), is one such an option gives up, or is a cast
+    whose alternative cost is priced (:func:`own_cost_paid`)."""
+    if priced_option(s.terms, s.record.after) or own_cost_paid(s):
         return True
     return any(
         priced_option(s.terms, a) for a in s.terms.asked_by.get(s.key, ())
@@ -5115,11 +5158,44 @@ def creatures_given(s: Site) -> int:
     return n
 
 
+def own_cost_paid(s: Site) -> tuple[Payment, ...]:
+    """The alternative cost of the cast the instruction is (``CastFromZone``'s
+    ``alt_ability_cost``, :meth:`_Builder._cast_terms`), where the cast is the
+    controller's own option and every payment of that cost is one the board
+    prices as it prices the same payment in an activation cost
+    (:data:`PRICED_ON_RESOLUTION`, a measured supply): "You may cast that card
+    by discarding a card rather than paying its mana cost" (The Infamous
+    Cruelclaw) gives up a card from the cards you can spare. CR 118.9: an
+    alternative cost is paid instead of the mana cost. A cost of no measured
+    supply, or of an amount the record cannot count, is none here."""
+    if not any(map(your_option, s.record.decides)):
+        return ()
+    paid = tuple(
+        p
+        for k in s.record.gives_up
+        if k[:3] == s.key[:3]
+        and k.path[: len(s.key.path) + 1] == (*s.key.path, "alt_ability_cost")
+        and (p := s.terms.payments.get(k)) is not None
+    )
+    if paid and all(
+        p.what in PRICED_ON_RESOLUTION
+        and p.supply == "measured"
+        and p.count is not None
+        for p in paid
+    ):
+        return paid
+    return ()
+
+
 def _given_on_resolution(s: Site) -> tuple[Payment, ...]:
     """What the option priced as a cost (:func:`priced_option`) or the
     mandatory cost the board prices (:func:`paid_mandatory`) that the
     instruction waits on gives up as the ability resolves
-    (:attr:`TreeTerms.given_with`); none for any other wait."""
+    (:attr:`TreeTerms.given_with`), or the priced alternative cost of the
+    cast it is (:func:`own_cost_paid`); none for any other wait."""
+    own = own_cost_paid(s)
+    if own:
+        return own
     a = s.record.after
     if (
         a is None

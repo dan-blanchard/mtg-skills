@@ -167,9 +167,6 @@ def test_a_free_option_reads_at_its_rate(name, value):
         # part five, fix 5: the wait carried to the play, a give-up the board
         # does not measure; 0.387 with L2e and L65 deleted)
         ("L2e", "Ardent Dustspeaker", "GrantCastingPermission", 0.5529),
-        # W7 "... you may cast it without paying its mana cost if it's a spell
-        # with mana value less than or equal to Ryan's power." (0.545)
-        ("L2g", "Ryan Sinclair", "CastFromZone", 0.4458),
         # W9 "Whenever this artifact deals combat damage to a player, you may
         # draw a card. If you do, discard a card." (0.284)
         ("L2i", "Izzet Keyrune", "Draw", 0.2064),
