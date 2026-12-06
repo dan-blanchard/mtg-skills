@@ -4249,16 +4249,8 @@ class _Builder:
         arm = r.static_arms(self.tree).get(id(root))
         if arm is None:
             return
-        group = next(
-            (
-                TermsKey(self.tree.name, u.origin, u.index, ())
-                for u in self.tree.units
-                if u.node is arm.group
-            ),
-            None,
-        )
         yield Outcome(
-            group=group,
+            group=self.index.get(id(arm.group)),
             kind="instead",
             arm=arm.arm,
             arms=arm.arms,

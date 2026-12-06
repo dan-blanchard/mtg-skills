@@ -521,8 +521,31 @@ Costs, part three: no row moved; an activation cost the card supplies
 itself (a delay), its own return to hand, exert, a card exiled from the hand
 and a plain creature exiled are priced by the count-once whitelist the
 record's payments read (``supplies.cost_blockers``), USES L30 and L60 kept.
-The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
-blocked), :data:`MANA` 6 (five blocked), :data:`DEATH` 14 (eleven
+Record fixes, part four (ADR-0070's amendment "record fixes, part four:
+outcomes the record lacked, deciders it could not name, and granting
+conditions"): a clause phase parks as "Otherwise" after an "if" sentence
+whose condition it drops is one "otherwise" outcome
+(``reads.parked_otherwise_weighed``), narrowing DRAW L33b to the parked
+"Otherwise"s the record holds no outcome for (a step both arms share, a
+player's option, a die or a parked clause before it); an "instead" that
+changes only an amount its one typed instruction does is the amount's
+(``reads.instead_sizes_alone``, :attr:`terms.Condition.read_as` ``amount``),
+deleting DEATH L8c; a static's "instead" is one outcome
+(``reads.static_arms``), deleting DEATH L32d; a parked "Otherwise" after a
+coin flip typed with one outcome is the flip's other side
+(``reads.parked_flip_otherwise``), narrowing DEATH L5b to Crooked Scales;
+the opponents who took an option decide the amount it counts
+(``reads.counted_takers``), deleting MANA L7h (L7b stays, blocked on the
+mana number's reading of another player's decision and a per-opponent
+count); "that player controls" under "for each opponent", written as yours
+before "its controller may", is rewritten by a ``misparsed_shapes`` row,
+deleting DEATH L17; card draw reads the shared
+``reads.once_with_its_removal``, deleting DRAW L2f; and a granting
+condition the controller's own pick or the counted event settles is
+settled in the record (``reads.met_by_own_pick``,
+``reads.met_by_its_own_event``), deleting DRAW, MANA and DEATH L27c.
+The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
+blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
 blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -538,7 +561,9 @@ hideaway's key", "record fixes, part two: eight one-card gaps in the
 record", "five rulings built: escape, the active player's decision, a
 card's own exit, a label's never-outcome, a shuffled card", "an optional
 trigger is no count-once reason", "a free "you may" and what waits on it" and
-"record fixes, part three: one owner per text, and four one-card gaps".
+"record fixes, part three: one owner per text, and four one-card gaps" and
+"record fixes, part four: outcomes the record lacked, deciders it could not
+name, and granting conditions".
 """
 
 from __future__ import annotations
@@ -553,6 +578,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import cost_word
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
+    PARKED_OTHERWISE,
     TypedMirrorNode,
     condition_owned,
     counted_read,
@@ -897,7 +923,7 @@ def _after_parked_otherwise(d: Read) -> bool:
         lambda c: (
             tag_of(c.node) == "Unimplemented"
             and not c.recovered_by
-            and getattr(c.node, "name", None) == "otherwise"
+            and getattr(c.node, "name", None) == PARKED_OTHERWISE
         ),
     )
 

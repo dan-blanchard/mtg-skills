@@ -4093,8 +4093,31 @@ def flip_outcomes_missing(root: object, flip: object) -> tuple[str, ...]:
         and parked is not None
         and parked_flip_otherwise(root, parked) is not flip
     ):
-        missing |= set(FLIP_OUTCOME_FIELDS) - typed
+        missing |= _untyped_flip_outcomes(flip)
     return tuple(field for field in FLIP_OUTCOME_FIELDS if field in missing)
+
+
+def _flip_arm(
+    root: object, flip: object, which: str, *, missing: tuple[str, ...] = ()
+) -> ExclusiveArm:
+    """One outcome of a coin flip (``which``: :data:`FLIP_OUTCOME_FIELDS`),
+    a half each flip where the tree gives how many coins (CR 705.1;
+    :func:`flip_count`), drawn that many times."""
+    flips = flip_count(root, flip)
+    return ExclusiveArm(
+        flip,
+        "flip",
+        which,
+        len(FLIP_OUTCOME_FIELDS),
+        1 / len(FLIP_OUTCOME_FIELDS) if flips else None,
+        times=flips or 1,
+        missing=missing,
+    )
+
+
+def _untyped_flip_outcomes(flip: object) -> set[str]:
+    """The outcomes of a coin flip phase types no instruction for."""
+    return set(FLIP_OUTCOME_FIELDS) - _typed_flip_outcomes(flip)
 
 
 def _typed_flip_outcomes(flip: object) -> set[str]:
@@ -4147,9 +4170,7 @@ def parked_arm(arm: object) -> bool:
     kind = getattr(arm, "kind", None)
     if kind == "otherwise":
         return is_parked_otherwise(group)
-    return kind == "flip" and getattr(arm, "arm", None) in set(
-        FLIP_OUTCOME_FIELDS
-    ) - _typed_flip_outcomes(group)
+    return kind == "flip" and getattr(arm, "arm", None) in _untyped_flip_outcomes(group)
 
 
 def is_parked_otherwise(wrapper: object) -> bool:
@@ -4182,25 +4203,44 @@ _SHARED_SETUP_TAGS: frozenset[str] = frozenset(
 )
 
 
+#: How many clauses of an ability's own chain the walks below follow.
+_CLAUSE_CAP = 40
+
+
+def _ability_clauses(root: object) -> Iterator[object]:
+    """The clauses of an ability's own chain: its head (a trigger's
+    ``execute``, else the ability itself), then each ``sub_ability``, at most
+    :data:`_CLAUSE_CAP`."""
+    head = getattr(root, "execute", None)
+    clause = head if isinstance(head, TypedMirrorNode) else root
+    for _ in range(_CLAUSE_CAP):
+        if not isinstance(clause, TypedMirrorNode):
+            return
+        yield clause
+        clause = getattr(clause, "sub_ability", None)
+
+
+def _clauses_before(root: object, parked: object) -> list[object] | None:
+    """The clauses of the ability's own chain (:func:`_ability_clauses`)
+    before ``parked``; ``None`` where the chain does not reach it."""
+    before: list[object] = []
+    for clause in _ability_clauses(root):
+        if clause is parked:
+            return before
+        before.append(clause)
+    return None
+
+
 def _sentence_before(root: object, parked: object) -> list[object] | None:
     """The clauses of the sentence a parked "Otherwise" (``parked``) follows
-    on the ability's own chain (its head, a trigger's ``execute``, then each
-    ``sub_ability``): from the last clause phase marks as a new sentence
-    (:func:`starts_sentence`), or the head, to the clause before it;
+    on the ability's own chain: from the last clause phase marks as a new
+    sentence (:func:`starts_sentence`), or the head, to the clause before it;
     ``None`` where the chain does not reach it."""
-    head = getattr(root, "execute", None)
-    wrapper = head if isinstance(head, TypedMirrorNode) else root
-    sentence: list[object] = []
-    for _ in range(40):
-        if not isinstance(wrapper, TypedMirrorNode):
-            return None
-        if wrapper is parked:
-            return sentence
-        if starts_sentence(wrapper):
-            sentence = []
-        sentence.append(wrapper)
-        wrapper = getattr(wrapper, "sub_ability", None)
-    return None
+    before = _clauses_before(root, parked)
+    if before is None:
+        return None
+    starts = [i for i, clause in enumerate(before) if starts_sentence(clause)]
+    return before[starts[-1] if starts else 0 :]
 
 
 def _clause_option(wrapper: object) -> bool:
@@ -4235,27 +4275,25 @@ def parked_otherwise_weighed(root: object, parked: object) -> bool:
     Matter Reshaper, whose ruling reads "If you don't put the card onto the
     battlefield for any reason, you put the card into your hand": a decline
     as well as a condition, which no outcome kind holds)."""
+    before = _clauses_before(root, parked)
     sentence = _sentence_before(root, parked)
-    if not sentence:
+    if not before or not sentence:
         return False
-    head = getattr(root, "execute", None)
-    wrapper = head if isinstance(head, TypedMirrorNode) else root
-    while isinstance(wrapper, TypedMirrorNode) and wrapper is not parked:
-        for node in _iter_typed_nodes(getattr(wrapper, "effect", None)):
+    for clause in before:
+        for node in _iter_typed_nodes(getattr(clause, "effect", None)):
             if (
                 tag_of(node) == "Unimplemented"
                 or tag_of(node) in _CHANCE_TAGS
                 or is_flip_coin(node)
             ):
                 return False
-        wrapper = getattr(wrapper, "sub_ability", None)
     return not any(
         _clause_option(w) or tag_of(getattr(w, "effect", None)) in _SHARED_SETUP_TAGS
         for w in sentence
     )
 
 
-def parked_otherwise_of(root: object, wrapper: object) -> object | None:
+def _parked_otherwise_of(root: object, wrapper: object) -> object | None:
     """The parked "Otherwise" whose "if" sentence ``wrapper``'s instruction
     is in (the clauses after it reach the parked clause with no new sentence
     between), where the record holds the two as one outcome
@@ -4333,18 +4371,8 @@ def exclusive_arms(
         elif tag_of(getattr(node, "tally_mode", None)) == "TopVotes":
             out.append(ExclusiveArm(node, "vote", str(index), arms, None))
     elif is_flip_coin(node) and field in FLIP_OUTCOME_FIELDS:
-        flips = flip_count(root, node)
-        share = 1 / len(FLIP_OUTCOME_FIELDS) if flips else None
         out.append(
-            ExclusiveArm(
-                node,
-                "flip",
-                field,
-                len(FLIP_OUTCOME_FIELDS),
-                share,
-                times=flips or 1,
-                missing=flip_outcomes_missing(root, node),
-            )
+            _flip_arm(root, node, field, missing=flip_outcomes_missing(root, node))
         )
     elif field == "mode_abilities" and index is not None:
         modes = random_mode_count(node)
@@ -4364,7 +4392,7 @@ def exclusive_arms(
                 1 / len(FLIP_OUTCOME_FIELDS),
             )
         )
-    if field == "effect" and (parked := parked_otherwise_of(root, node)) is not None:
+    if field == "effect" and (parked := _parked_otherwise_of(root, node)) is not None:
         # the "if" sentence before a parked "Otherwise" (:func:`parked_
         # otherwise_weighed`): the arm its dropped condition gives
         out.append(ExclusiveArm(parked, "otherwise", "taken", 2, None))
@@ -4380,18 +4408,8 @@ def exclusive_arms(
         elif (flip := parked_flip_otherwise(root, node)) is not None:
             # the coin flip's outcome phase types nothing for (CR 705.1:
             # "equal likelihood that either side lands face up")
-            flips = flip_count(root, flip)
-            (other,) = set(FLIP_OUTCOME_FIELDS) - _typed_flip_outcomes(flip)
-            out.append(
-                ExclusiveArm(
-                    flip,
-                    "flip",
-                    other,
-                    len(FLIP_OUTCOME_FIELDS),
-                    1 / len(FLIP_OUTCOME_FIELDS) if flips else None,
-                    times=flips or 1,
-                )
-            )
+            (other,) = _untyped_flip_outcomes(flip)
+            out.append(_flip_arm(root, flip, other))
 
     def arm(wrapper: object, kind: str, which: str) -> ExclusiveArm:
         cond = getattr(wrapper, "condition", None)
@@ -4532,7 +4550,7 @@ def _effect_arms(root: object) -> dict[int, tuple[ExclusiveArm, ...]]:
     return out
 
 
-def toughness_taken(sdef: object) -> int | None:
+def _toughness_taken(sdef: object) -> int | None:
     """The fixed toughness a static's modifications take away, a positive
     number; ``None`` where they take none or any part is counted."""
     values = [
@@ -4556,7 +4574,7 @@ def static_arms(tree: ConceptTree) -> dict[int, ExclusiveArm]:
     (Precipitous Drop) as two statics on the enchanted creature, the -5/-5
     under its condition: a static under a condition (not a check of the
     creature it applies to, :func:`recipient_check`, which is that creature's
-    narrowing) that takes more toughness (:func:`toughness_taken`) than a
+    narrowing) that takes more toughness (:func:`_toughness_taken`) than a
     static of the same objects beside it with no condition is the arm its
     condition gives (``taken``, the group its own definition), the plain one
     the rest (CR 614.1a: an "instead" is a replacement effect; the owner's
@@ -4582,13 +4600,13 @@ def _static_arms(tree: ConceptTree) -> dict[int, ExclusiveArm]:
     ]
     out: dict[int, ExclusiveArm] = {}
     for unit, upgrade in defs:
-        taken = toughness_taken(upgrade)
+        taken = _toughness_taken(upgrade)
         cond = getattr(upgrade, "condition", None)
         if _unconditioned(upgrade) or taken is None or recipient_check(cond):
             continue
         affected = static_affected(upgrade, unit)
         for other_unit, plain in defs:
-            plain_taken = toughness_taken(plain)
+            plain_taken = _toughness_taken(plain)
             if (
                 plain is not upgrade
                 and _unconditioned(plain)
@@ -11534,18 +11552,13 @@ def instead_sizes_alone(root: object, wrapper: object) -> bool:
     effect = getattr(wrapper, "effect", None)
     if tag_of(getattr(effect, "amount", None)) != "Multiply":
         return False
-    head = getattr(root, "execute", None)
-    clause = head if isinstance(head, TypedMirrorNode) else root
-    for _ in range(40):
-        if not isinstance(clause, TypedMirrorNode):
-            return True
+    for clause in _ability_clauses(root):
         other = getattr(clause, "effect", None)
         if other is not effect and tag_of(other) != "TargetOnly":
             return False
         if _present(getattr(clause, "else_ability", MISSING)):
             return False
-        clause = getattr(clause, "sub_ability", None)
-    return False
+    return True
 
 
 def target_check(condition: object) -> object | None:

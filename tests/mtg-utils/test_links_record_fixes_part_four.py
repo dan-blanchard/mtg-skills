@@ -310,6 +310,26 @@ def test_fix_5_an_amount_the_opponents_choices_count_is_theirs_to_decide():
     assert yours.conditional
 
 
+def test_fix_5_another_players_choice_reads_the_condition_value_in_card_draw():
+    """ "Draw a card and create a 1/1 white Rabbit creature token. Then each opponent
+    may draw a card and create a 1/1 white Rabbit creature token. For each opponent
+    who does, you draw a card and you create a 1/1 white Rabbit creature token."
+    (Tempt with Bunnies): the second draw is the opponents' decision, which card draw
+    reads at the one condition value (ONE-VALUE: "another player's choice"), for one
+    opponent (the number has no per-opponent count)."""
+    links = [
+        k
+        for k in card_draw_links(test_card("Tempt with Bunnies"))
+        if k.whose == "yours"
+    ]
+    assert sorted(k.opponent_decides for k in links) == [False, True]
+    # one cast (the number's own share, 0.8568 on Commander), one card each:
+    # 0.95 delivered for the first, 0.95 x 0.70 for the one the opponents decide
+    hand = 0.8568 * (0.95 + 0.95 * 0.70)
+    got = cards_gained(test_card("Tempt with Bunnies"), BOARDS["commander"])
+    assert hand * 0.995 < got < hand * 1.005
+
+
 # ── fix 6: each opponent's object, written as yours ────────────────────────────
 
 
