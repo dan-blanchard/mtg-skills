@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     untapped_by,
     waits_for_its_carrier,
+    x_needed_of,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
@@ -90,6 +91,15 @@ class BodyLink:
     #: ``impact.bodies`` weighs it by the card having left
     #: (``impact.on_its_leaving``).
     graveyard: bool = False
+    #: The X its caster pays that an "If X is N or more" on the instruction
+    #: waits for (``deaths.x_needed_of``: "If X is 5 or more, create a token
+    #: that's a copy of that creature" — Blue Sun's Twilight), 0 for none: the
+    #: link carries the condition's words as this fact (``terms.carried``), so
+    #: it reads no condition there, and ``impact.bodies`` reads its use at the
+    #: cast that pays the X (the coordinator's G100: "an X the caster chooses
+    #: (...) is the cast turn the X needs, as the removal number reads the
+    #: same words").
+    x_needed: int = 0
     #: Never set: ``bodies`` reads no trigger on the card's own leaving apart,
     #: and such a token maker counts at the cast (``impact.on_its_leaving``
     #: reads the field every link family carries).
@@ -132,18 +142,32 @@ def _record_facts(
     (:data:`legacy.BODY_DERIVED`): the terms record's at its key, with the
     token count's departures from it (:func:`legacy.body_facts`, the rows of
     ``legacy.BODY``), read on the controller's share (a body link counts the
-    controller's tokens, ``deaths.makes_creature_tokens``). A link with no
+    controller's tokens, ``deaths.makes_creature_tokens``), and the X its
+    caster pays that it waits for (:attr:`BodyLink.x_needed`, whose words the
+    record's conditions no longer count: ``terms.carried``). A link with no
     record at its key raises, as every family's does (the owner's ruling G50:
     "A link with no record fails loudly"): none on the whole bulk."""
     found = terms.site(tree, node)
     if found is None:
         msg = f"{tree.name}: a body link with no terms record"
         raise LookupError(msg)
+    x_needed = x_needed_of(unit.node, node)
     facts = legacy.body_facts(
-        legacy.BodyRead(found, unit, unit.node, node), share="you"
+        legacy.BodyRead(
+            found,
+            unit,
+            unit.node,
+            node,
+            carries=frozenset({"x_needed"}) if x_needed else frozenset(),
+        ),
+        share="you",
     )
     carried = waits_for_its_carrier(tree, unit)
-    return {**facts, "unpriced": _count_once_words(facts, carried=carried)}
+    return {
+        **facts,
+        "unpriced": _count_once_words(facts, carried=carried),
+        "x_needed": x_needed,
+    }
 
 
 def _count_once_words(

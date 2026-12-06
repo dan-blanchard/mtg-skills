@@ -1807,39 +1807,22 @@ def test_the_body_table_is_well_formed():
     assert set(legacy.NO_BODY_TERMS) == set(legacy.BODY_DERIVED)
 
 
-def test_l1a_is_read_with_the_rows_of_its_terms():
-    """L1a holds the token links on a trigger at every player's step whole,
-    unblocked: reading the trigger's condition is the owner's ruling G46's
-    prerequisite, so the next slice deletes L1a with L1c (and L1d, L1h), and
-    G46's count on every player's turn comes after. "At the beginning of each
-    end step, if you gained 4 or more life this turn, create a 4/4 white Angel
-    creature token with flying." (Angelic Accord): L1a alone turns it, and
-    with L1a deleted the link reads the record's condition."""
-    (dep,) = [d for d in legacy.BODY if d.flag == "L1a"]
-    assert dep.blocked_by == ""
-    rest = tuple(d for d in legacy.BODY if d.flag != "L1a")
-    (link,) = _body_links("Angelic Accord", rest)
-    assert link.conditional is True
-    for flag in ("L1c", "L1d", "L1h"):
-        others = tuple(d for d in legacy.BODY if d.flag != flag)
-        (link,) = _body_links("Angelic Accord", others)
-        assert link.conditional is False, flag
-
-
 def test_the_body_rows_a_gap_blocks():
-    """Nine rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Ten rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
     option under a condition of its own, which the record's view reads as a
-    condition (a free decline by the text), L1z a condition the record marks
-    as another family's link fact's words, which no ruling reads for the
-    token count yet, L1aa a first clause's condition the record carries onto
-    a token the text gives without it, L1my the "if you don't" outcome on
-    L1y's links, which weighed beside L1y's condition would read it twice,
-    L1eg a mandatory move of a card out of a graveyard (Hofri Ghostforge's
-    exile of the card that died), a question for the coordinator since the
-    token count's slice 1; L1t and L1u hold an
+    condition (a free decline by the text), L1z a check the controller meets
+    by picking their own object, held by the coordinator's G100 as revised
+    (no condition) since the token count's slice 2, L1aa a first clause's
+    condition the record carries onto a token the text gives without it,
+    L1my the "if you don't" outcome on L1y's links, which weighed beside
+    L1y's condition would read it twice, L1eg a mandatory move of a card out
+    of a graveyard (Hofri Ghostforge's exile of the card that died), held by
+    the coordinator's G105, L1cn two complementary "if"s read as an
+    "otherwise" and a condition (Currency Converter), held by the
+    coordinator's G103; L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1855,6 +1838,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1z",
         "L1aa",
         "L1eg",
+        "L1cn",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1868,7 +1852,8 @@ def test_an_empty_body_table_reads_the_record_alone():
     "Create six 1/1 white Kor Soldier creature tokens. If this spell was
     kicked, create twelve of those tokens instead." (Conqueror's Pledge): the
     twelve wait on the kicker, the controller's own condition, in an
-    "instead"; with the table, no term."""
+    "instead"; with the table, the condition (read since the token count's
+    slice 2) and no outcome (L1l stands)."""
     six, twelve = _body_links("Conqueror's Pledge", ())
     tree = trees_for(test_card("Conqueror's Pledge"))[0]
     found = [
@@ -1886,8 +1871,13 @@ def test_an_empty_body_table_reads_the_record_alone():
     assert (twelve.conditional, twelve.own_condition) == (True, True)
     assert six.conditional is False
     assert _body_facts(twelve)["branch"] == ("instead",)
-    for link in _body_links("Conqueror's Pledge"):
-        assert _body_facts(link) == legacy.NO_BODY_TERMS
+    six, twelve = _body_links("Conqueror's Pledge")
+    assert _body_facts(six) == legacy.NO_BODY_TERMS
+    assert _body_facts(twelve) == {
+        **legacy.NO_BODY_TERMS,
+        "conditional": True,
+        "own_condition": True,
+    }
 
 
 #: The rows that ADD a fact the record does not give (the other tables' L48:
@@ -1902,37 +1892,29 @@ ADDED = {"L48": True}
         # (the row, card, which of its body links, the fact the row turns, its
         # value with the row removed alone, written from the card's text; with
         # the whole table every fact is no term)
-        # "At the beginning of each end step, if you gained 4 or more life this
-        # turn, create a 4/4 white Angel creature token with flying."
-        ("L1a", "Angelic Accord", 0, "conditional", True),
-        # "At the beginning of combat on your turn, if you control your
-        # commander, create two 1/1 red Goblin creature tokens."
-        ("L1c", "Siege-Gang Lieutenant", 0, "conditional", True),
         # "Destroy target artifact. If you controlled that artifact, create
-        # three 1/1 red Phyrexian Goblin creature tokens." (the record marks
-        # the check of the target as narrowed's words)
+        # three 1/1 red Phyrexian Goblin creature tokens." (a check that the
+        # target was the controller's own: the check's filter's controller)
         ("L1z", "Gleeful Demolition", 0, "conditional", True),
-        # "Destroy target artifact or enchantment. If its mana value is 2 or
-        # less, create a 1/1 black and green Pest creature token" (no read_as
-        # mark: the check of the instruction's own target, by structure)
-        ("L1z", "Containment Breach", 0, "conditional", True),
-        # "Whenever this creature attacks, you may pay {E}{E}. If you do,
-        # create a 1/1 colorless Servo artifact creature token."
-        ("L1d", "Aether Chaser", 0, "conditional", True),
-        # "If a nontoken creature an opponent controls would die, exile it
-        # instead. When you do, you may pay {2}. If you do, create a 1/1 black
-        # and green Pest creature token" (the "when you do" after the
-        # mandatory replacement is no condition, G47: a payment is left)
-        ("L1d", "Valentin, Dean of the Vein", 0, "conditional", True),
+        # "Return target creature card from your graveyard to the battlefield.
+        # If it's an Elf, create two 1/1 green Elf Warrior creature tokens." (a
+        # card the controller picks in their own graveyard)
+        ("L1z", "Return Upon the Tide", 0, "conditional", True),
+        # "{T}: Put a card exiled with this artifact into its owner's
+        # graveyard. If it's a land card, create a Treasure token. If it's a
+        # nonland card, create a 2/2 black Rogue creature token." (an
+        # "otherwise" whose arm also carries the second "if" as a condition)
+        ("L1cn", "Currency Converter", 0, "conditional", True),
         # "Whenever another nontoken creature you control dies, exile it. If
         # you do, create a token that's a copy of that creature" (a mandatory
-        # move of a card out of a graveyard, held: a question for the
-        # coordinator)
+        # move of a card out of a graveyard, held by the coordinator's
+        # G105)
         ("L1eg", "Hofri Ghostforge", 0, "conditional", True),
-        # "At the beginning of your end step, if this creature attacked this
-        # turn, return it to its owner's hand. If you do, create a number of
-        # 1/1 white Human Soldier creature tokens equal to its toughness."
-        ("L1v", "Riders of the Mark", 0, "conditional", True),
+        # "Whenever another nontoken creature you control dies, exile Liliana,
+        # Heretical Healer, then return her to the battlefield transformed
+        # under her owner's control. If you do, create a 2/2 black Zombie
+        # creature token."
+        ("L1v", "Liliana, Heretical Healer", 0, "conditional", True),
         # "At the beginning of your end step, exile up to one target creature
         # card from an opponent's graveyard. If you do, create a token that's a
         # copy of this creature."
@@ -1946,9 +1928,6 @@ ADDED = {"L48": True}
         # creature token." (the Insect's one open condition is the payment's,
         # carried from the first clause)
         ("L1aa", "Springheart Nantuko", 0, "conditional", True),
-        # "they may tap that permanent. If they don't, you create a 1/1 white
-        # Vampire creature token with lifelink."
-        ("L1h", "Charismatic Conqueror", 0, "opponent_decides", True),
         # "Counter target spell unless its controller pays {1}. You create a
         # 1/1 colorless Eldrazi Scion creature token."
         ("L1t", "Abstruse Interference", 0, "opponent_decides", True),
@@ -2050,6 +2029,35 @@ def test_every_body_row_has_a_real_card():
         # an X/X black Aetherborn creature token" (L1g: an option phase could
         # not parse)
         ("Aether Refinery", 0, "conditional", True),
+        # the condition rows, deleted in the token count's slice 2 (ONE-VALUE,
+        # COST): "At the beginning of each end step, if you gained 4 or more
+        # life this turn, create a 4/4 white Angel creature token with
+        # flying." (L1a: a trigger at every player's step)
+        ("Angelic Accord", 0, "conditional", True),
+        # "At the beginning of combat on your turn, if you control your
+        # commander, create two 1/1 red Goblin creature tokens." (L1c)
+        ("Siege-Gang Lieutenant", 0, "conditional", True),
+        # "Whenever this creature attacks, you may pay {E}{E}. If you do,
+        # create a 1/1 colorless Servo artifact creature token." (L1d: a
+        # payment the board does not price)
+        ("Aether Chaser", 0, "conditional", True),
+        # "If a nontoken creature an opponent controls would die, exile it
+        # instead. When you do, you may pay {2}. If you do, create a 1/1 black
+        # and green Pest creature token" (L1d: the "when you do" after the
+        # mandatory replacement is no condition, G47: a payment is left)
+        ("Valentin, Dean of the Vein", 0, "conditional", True),
+        # "they may tap that permanent. If they don't, you create a 1/1 white
+        # Vampire creature token with lifelink." (L1h: another player's
+        # decision)
+        ("Charismatic Conqueror", 0, "opponent_decides", True),
+        # "Destroy target artifact or enchantment. If its mana value is 2 or
+        # less, create a 1/1 black and green Pest creature token" (a quality
+        # of an opposing target, the one value by the coordinator's G100)
+        ("Containment Breach", 0, "conditional", True),
+        # "If X is 5 or more, create a token that's a copy of that creature."
+        # (the X its caster pays, the link's own fact, ``BodyLink.x_needed``,
+        # never a condition: G100)
+        ("Blue Sun's Twilight", 0, "conditional", False),
     ],
 )
 def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
@@ -2115,45 +2123,32 @@ def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
 
 
 def test_the_body_rows_each_row_is_deleted_with():
-    """L1d is deleted with L1c: "At the beginning of your end step, if a
-    creature died this turn, you may pay {1}. If you do, create a 1/1 black
-    Skeleton creature token." (Death-Priest of Myrkul): with L1d deleted alone
-    the controller's payment is the link's one condition (L1c drops the
-    game's), so every condition reads as the controller's own, neither the
-    token count's reading nor the record's. Deleted together, either. L48
-    is deleted with L1c: "3+ | At the beginning of combat on your turn, create
-    a 2/1 red Klingon Warrior creature token with haste." (D-7 Battle
-    Cruiser): phase writes the station tier as the trigger's EventTime, which
-    L48 reads; with L48 deleted alone, L1c holds the tier and the link reads
-    no condition, where the whole table and the empty one both read one."""
+    """L1y is deleted with L1my (its "if you don't" outcome). The pairs the
+    condition rows made went with them in the token count's slice 2 (L1d and
+    L48 with L1c, L1c with L1z): no row alone now gives a fact neither the
+    whole table nor the empty one gives on the cards that showed them. "3+ |
+    At the beginning of combat on your turn, create a 2/1 red Klingon Warrior
+    creature token with haste." (D-7 Battle Cruiser): L48 deleted alone
+    leaves the station tier the record places on the granting static, one
+    condition as before. "Then if the gift was promised and that creature
+    isn't legendary, create a token that's a copy of that creature" (Coiling
+    Rebirth): L1z deleted alone leaves the record's two conditions. "if a
+    creature died this turn, you may pay {1}. If you do, create" (Death-Priest
+    of Myrkul): the record's own. "If it's a nonland card, create a 2/2 black
+    Rogue creature token." (Currency Converter): L1cn deleted alone leaves
+    the record's condition beside L1n's turned-off outcome."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
-        "L1d": ("L1c",),
-        "L1c": ("L1z",),
         "L1y": ("L1my",),
-        "L48": ("L1c",),
     }
-    assert _body_neither("D-7 Battle Cruiser", frozenset({"L48"})) == [
-        (0, "conditional")
-    ]
-    assert (
-        _body_neither("D-7 Battle Cruiser", legacy.deleted_with("L48", legacy.BODY))
-        == []
-    )
-    # "Return target creature card from your graveyard to the battlefield.
-    # Then if the gift was promised and that creature isn't legendary, create
-    # a token that's a copy of that creature" (Coiling Rebirth)
-    assert _body_neither("Coiling Rebirth", frozenset({"L1c"})) == [
-        (0, "own_condition")
-    ]
-    assert (
-        _body_neither("Coiling Rebirth", legacy.deleted_with("L1c", legacy.BODY)) == []
-    )
-    assert _body_neither("Death-Priest of Myrkul", frozenset({"L1d"})) == [
-        (0, "own_condition")
-    ]
-    for dep in legacy.BODY:
-        closure = legacy.deleted_with(dep.flag, legacy.BODY)
-        assert _body_neither("Death-Priest of Myrkul", closure) == [], dep.flag
+    for name in (
+        "D-7 Battle Cruiser",
+        "Coiling Rebirth",
+        "Death-Priest of Myrkul",
+        "Currency Converter",
+    ):
+        for dep in legacy.BODY:
+            closure = legacy.deleted_with(dep.flag, legacy.BODY)
+            assert _body_neither(name, closure) == [], (name, dep.flag)
 
 
 def test_the_body_table_turns_only_the_token_links():
@@ -2188,10 +2183,11 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot. With
     the whole table a body link reads no outcome but those whose rows the
     token count's slice 0 deleted (a label, an "if you win", an "if you
-    don't") and no other player's decision (L1h stands), and a condition only
-    where the record reads one with no table (the rows its slice 1 deleted:
-    an activation restriction, the small "if you do" rows) or where the one
-    row that adds a fact, L48, holds (:data:`ADDED`)."""
+    don't"), another player's decision only where the record reads one with
+    no table (L1h, deleted in its slice 2), and a condition only where the
+    record reads one with no table (the rows its slices 1 and 2 deleted: an
+    activation restriction, the small "if you do" rows, the condition rows)
+    or where the one row that adds a fact, L48, holds (:data:`ADDED`)."""
     no_added = tuple(d for d in legacy.BODY if d.flag not in ADDED)
     seen = 0
     for card in snapshot_records():
@@ -2213,10 +2209,16 @@ def test_every_body_link_of_the_snapshot_has_a_record():
             for link, bare, was in zip(full, empty, unadded, strict=True):
                 facts = _body_facts(link)
                 assert set(facts["branch"]) <= {"labels", "won", "if_not"}
-                assert facts["opponent_decides"] is False, card["name"]
-                for fact in ("conditional", "own_condition"):
-                    assert (
-                        facts[fact] in (False, getattr(bare, fact))
-                        or getattr(was, fact) != facts[fact]
-                    ), (card["name"], fact)
+                assert facts["opponent_decides"] in (
+                    False,
+                    bare.opponent_decides,
+                ), card["name"]
+                assert (
+                    facts["conditional"] in (False, bare.conditional)
+                    or was.conditional != facts["conditional"]
+                ), card["name"]
+                # a row that drops one of two conditions (L1z) can leave the
+                # controller's own alone: own_condition, a fact no number
+                # reads, only ever beside a condition
+                assert facts["conditional"] or not facts["own_condition"], card["name"]
     assert seen > 0

@@ -1,9 +1,10 @@
 """The token count reads its links' facts through the shared pieces (ADR-0070's
-amendment "the token count, slice 0: the machinery, and the rows that move
-nothing").
+amendments "the token count, slice 0: the machinery, and the rows that move
+nothing", "slice 1: the small rows" and "slice 2: the condition rows").
 
-Each test turns one fact ON for a real card by a test-local ``legacy.BODY`` (the
-rows that hold it deleted here only; the shipped table is untouched) and reads
+The first tests turn a fact the table still holds ON for a real card by a
+test-local ``legacy.BODY`` (the rows that hold it deleted here only; the shipped
+table is untouched); the others read the facts the slices turned on. Each reads
 the public entry ``impact.bodies(card, board)`` on the Commander board, inside a
 two-sided range around a hand value worked from the card's text and the board's
 inputs: the one condition value 0.70 (``Board.conditional``) and the share of
@@ -11,8 +12,7 @@ seen copies of the card cast over a game (``impact.cast_by`` at the card's mana
 value and arrival class: a sorcery of mana value 2 0.86717, of 5 0.81727; a
 creature of mana value 2 0.91892, of 5 0.85985, of 6 0.82641; another permanent
 of mana value 4 0.83404, of 5 0.8337). These are the hand values the next
-slices' reviews lean on. The last test proves the shipped table moves nothing
-on them.
+slices' reviews lean on.
 """
 
 from __future__ import annotations
@@ -52,50 +52,19 @@ def _bodies_without(
 @pytest.mark.parametrize(
     ("name", "deleted", "hand"),
     [
-        # a plain condition on a one-shot, the one value: "Then if you control
-        # three or more Deserts, create two 2/2 black Zombie creature tokens."
-        # (Hour of Promise, a sorcery of mana value 5): 2 x 0.81727 x 0.70
-        ("Hour of Promise", {"L1c"}, 1.1442),
-        # a conditional repeating maker, the count-once ceiling (the owner's
-        # ruling G55's own example, 22.261 to 5.785): "At the beginning of
-        # your end step, you lose 3 life and draw a card. Then if your life
-        # total is 0 or less, create ten 1/1 red Officer creature tokens."
-        # (Georgiou, Terran Emperor, a creature of mana value 6): counted once,
-        # on the turn it arrives, 10 x 0.82641 x 0.70 = 5.785, smaller than
-        # every end step at the value
-        ("Georgiou, Terran Emperor", {"L1c"}, 5.7849),
-        # another player's decision alone (``opponent_decides``, no condition
-        # beside it) on a repeating maker, at the value and under the
-        # ceiling: "Whenever Acererak attacks, for each opponent, you create a
-        # 2/2 black Zombie creature token unless that player sacrifices a
-        # creature of their choice." (Acererak the Archlich, a creature of
-        # mana value 3; on main 0.7645 every attack): counted once, on the
-        # first turn it can attack after it arrives (summoning sickness, CR
-        # 302.6), in the games that reach that turn and while it is still out
-        # (``impact.once_after``: 0.62582 on Commander), x 0.70 = 0.4381,
-        # smaller than every attack at the value (0.7645 x 0.70 = 0.5352)
-        ("Acererak the Archlich", {"L1h"}, 0.4381),
-        # a link both conditional and another player's reads the value once:
-        # "Whenever an artifact or creature an opponent controls enters
-        # untapped, they may tap that permanent. If they don't, you create a
-        # 1/1 white Vampire creature token with lifelink." (Charismatic
-        # Conqueror, a creature of mana value 2): its token link is the arm
-        # its condition gives (read at 1), the record marking the "if they
-        # don't" a free decline (the backlog's known misread of another
-        # player's option, which changes nothing here); its event has no rate
-        # on the board, so once: 0.91892 x 0.70, not 0.70 twice
-        ("Charismatic Conqueror", {"L1h"}, 0.6432),
         # an "instead" on a one-shot (R13, either/or outcomes' S8): "Create six
         # 1/1 white Kor Soldier creature tokens. If this spell was kicked,
         # create twelve of those tokens instead." (Conqueror's Pledge, a
         # sorcery of mana value 5): the kicked twelve at the value, the six at
-        # the rest, read once: 0.81727 x (0.70 x 12 + 0.30 x 6)
-        ("Conqueror's Pledge", {"L1c", "L1l"}, 8.3362),
+        # the rest, read once: 0.81727 x (0.70 x 12 + 0.30 x 6); with the
+        # table as it stands, the twelve at the value alone (6.8651, below)
+        ("Conqueror's Pledge", {"L1l"}, 8.3362),
         # an "otherwise" (S5): "If you control an Eldrazi Spawn, create three
         # 0/1 colorless Eldrazi Spawn creature tokens. (...) Otherwise, create
         # one of those tokens." (Brood Birthing, a sorcery of mana value 2):
-        # 0.86717 x (0.70 x 3 + 0.30 x 1)
-        ("Brood Birthing", {"L1c", "L1n"}, 2.0812),
+        # 0.86717 x (0.70 x 3 + 0.30 x 1); with the table as it stands, the
+        # three at the value alone (1.8211, below)
+        ("Brood Birthing", {"L1n"}, 2.0812),
         # a die (S4, CR 706.1a): "When this creature enters, roll a d20. 1—9 |
         # Create a 1/1 red Goblin creature token. 10—19 | Create two of those
         # tokens. 20 | Create three of those tokens." (Swarming Goblins, a
@@ -106,13 +75,6 @@ def _bodies_without(
         # creature token with flying." (Bottle of Suleiman, an artifact of
         # mana value 4): 0.83404 x 0.5
         ("Bottle of Suleiman", {"L1p"}, 0.4170),
-        # the carrier's word (G73) on a link a condition also gates, read
-        # once: "Whenever equipped creature dies, if it was a Human, create a
-        # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
-        # artifact of mana value 1, 2.133 on main, its word alone 0.8905):
-        # its event has no rate on the board, so once, at the value once,
-        # not twice (0.8905 x 0.70 x 0.70 = 0.4363): 0.89051 x 0.70
-        ("Avacyn's Collar", {"L1c"}, 0.6234),
     ],
 )
 def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch):
@@ -217,6 +179,132 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # reading, every death of a nontoken creature of yours at the measured
         # rate
         ("Hofri Ghostforge", 1.1405),
+        # the condition rows, deleted in the token count's slice 2 (ONE-VALUE,
+        # COST, G55): a plain condition on a one-shot, the one value (L1c):
+        # "Then if you control three or more Deserts, create two 2/2 black
+        # Zombie creature tokens." (Hour of Promise, a sorcery of mana value 5,
+        # 1.635 before): 2 x 0.81727 x 0.70
+        ("Hour of Promise", 1.1442),
+        # a kicker is the controller's own condition (CR 702.33d: a spell
+        # whose controller declares the intention to pay its kicker cost "has
+        # been 'kicked'"): "When Josu Vess enters, if he was kicked, create
+        # eight 2/2 black Zombie Knight creature tokens with menace." (Josu
+        # Vess, Lich Knight, a creature of mana value 4, 7.065 before): 8 x
+        # 0.88311 x 0.70
+        ("Josu Vess, Lich Knight", 4.9454),
+        # a conditional repeating maker, the count-once ceiling (the owner's
+        # ruling G55's own example, 22.261 to 5.785): "At the beginning of
+        # your end step, you lose 3 life and draw a card. Then if your life
+        # total is 0 or less, create ten 1/1 red Officer creature tokens."
+        # (Georgiou, Terran Emperor, a creature of mana value 6): counted once,
+        # on the turn it arrives, 10 x 0.82641 x 0.70 = 5.785, smaller than
+        # every end step at the value (0.70 x 22.261 = 15.583)
+        ("Georgiou, Terran Emperor", 5.7849),
+        # "At the beginning of combat on your turn, if you control your
+        # commander, create two 1/1 red Goblin creature tokens." (Siege-Gang
+        # Lieutenant, a creature of mana value 4, 5.156 before): once, on the
+        # turn it arrives, 2 x 0.88311 x 0.70, smaller than every combat at
+        # the value (0.70 x 5.156 = 3.609)
+        ("Siege-Gang Lieutenant", 1.2364),
+        # a trigger at every player's step, L1a: "At the beginning of each
+        # upkeep, if you control no Snakes, create a 1/1 black Snake creature
+        # token with deathtouch." (Ophiomancer, a creature of mana value 3,
+        # 2.722 before): once (0.90128, the share of seen copies cast) at the
+        # value, smaller than every upkeep at the value (0.70 x 2.7216 =
+        # 1.9051); the owner's G46, the count on every player's turn, is a
+        # later slice
+        ("Ophiomancer", 0.6309),
+        # a payment the board does not price, L1d (COST: energy is not a
+        # measured supply): "Whenever this creature attacks, you may pay
+        # {E}{E}. If you do, create a 1/1 colorless Servo artifact creature
+        # token." (Aether Chaser, a creature of mana value 2, 0.809 before):
+        # once, on its first attack after summoning sickness (CR 302.6:
+        # ``impact.once_after``, 0.64171), at the value, smaller than every
+        # attack at the value (0.70 x 0.8087 = 0.5661)
+        ("Aether Chaser", 0.4492),
+        # another player's decision alone (``opponent_decides``), L1h:
+        # "Whenever Acererak attacks, for each opponent, you create a 2/2
+        # black Zombie creature token unless that player sacrifices a creature
+        # of their choice." (Acererak the Archlich, a creature of mana value
+        # 3, 0.7645 before, every attack): once, on its first attack
+        # (``impact.once_after``: 0.62582), at the value, smaller than every
+        # attack at the value (0.70 x 0.7645 = 0.5352)
+        ("Acererak the Archlich", 0.4381),
+        # a link both conditional and another player's reads the value once:
+        # "Whenever an artifact or creature an opponent controls enters
+        # untapped, they may tap that permanent. If they don't, you create a
+        # 1/1 white Vampire creature token with lifelink." (Charismatic
+        # Conqueror, a creature of mana value 2, 1.422 before): its token link
+        # is the arm its condition gives (read at 1); once (0.91892) at the
+        # value, not 0.70 twice, smaller than every such entering at the
+        # stated event rate at the value (0.70 x 1.4222 = 0.9956)
+        ("Charismatic Conqueror", 0.6432),
+        # the carrier's word (G73) on a link a condition also gates, read
+        # once: "Whenever equipped creature dies, if it was a Human, create a
+        # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
+        # artifact of mana value 1, 0.8905 with the word alone): the smaller
+        # of once and every such death at the stated event rate, each at the
+        # value once, not twice (0.8905 x 0.70 x 0.70 = 0.4363): 0.70 x
+        # min(0.89054, 2.1334)
+        ("Avacyn's Collar", 0.6234),
+        # the coordinator's G100 as revised: an X the caster chooses (CR
+        # 107.3a) is the cast that pays it, as the removal number reads a
+        # timed sweep's X (the arrival at the mana value plus X): "Gain control
+        # of target creature with mana value X or less. If X is 5 or more,
+        # create a token that's a copy of that creature." (Blue Sun's
+        # Twilight, a sorcery of mana value 2, 0.867 before): the share of seen
+        # copies of a sorcery of mana value 7 cast, no condition: 0.78801
+        ("Blue Sun's Twilight", 0.7880),
+        # a quality of an opposing target, the one condition value (G100):
+        # "Destroy target creature with flying. If that creature was blue or
+        # black, create a 1/2 green Spider creature token with reach."
+        # (Gloomwidow's Feast, an instant of mana value 4, 0.842 before):
+        # 0.84163 x 0.70
+        ("Gloomwidow's Feast", 0.5891),
+        # a check of the controller's own card, no condition, held behind L1z
+        # (G100 as revised): "Return target creature card from your graveyard
+        # to the battlefield. If it's an Elf, create two 1/1 green Elf Warrior
+        # creature tokens." (Return Upon the Tide, a sorcery of mana value 5):
+        # 2 x 0.81727, as before
+        ("Return Upon the Tide", 1.6345),
+        # "Destroy target artifact. If you controlled that artifact, create
+        # three 1/1 red Phyrexian Goblin creature tokens." (Gleeful
+        # Demolition, a sorcery of mana value 1): 3 x 0.86051, as before
+        ("Gleeful Demolition", 2.5815),
+        # a check of the controller's own card beside another condition, the
+        # other at the value, once (G100): "Then if the gift was promised and
+        # that creature isn't legendary, create a token that's a copy of that
+        # creature" (Coiling Rebirth, a sorcery of mana value 5, 0.817
+        # before): the gift is the controller's own condition, the check of
+        # their own returned card none: 0.81727 x 0.70
+        ("Coiling Rebirth", 0.5721),
+        # held behind L1cn by the coordinator's G103: "{T}: Put a card exiled
+        # with this artifact into its owner's graveyard. If it's a land card,
+        # create a Treasure token. If it's a nonland card, create a 2/2 black
+        # Rogue creature token." (Currency Converter) keeps its reading, every
+        # turn by the use-rate table
+        ("Currency Converter", 2.4470),
+        # the outcome rows still stand (L1l, L1n), so a link in the arm a
+        # condition gives reads that condition once, at the value, and the
+        # other arm is not weighed yet (the next slice brings each to the
+        # value above, and not below): "If this spell was kicked, create
+        # twelve of those tokens instead." (Conqueror's Pledge): the better
+        # link, the twelve at the value, 12 x 0.81727 x 0.70 (8.3362 once the
+        # six are weighed at the rest)
+        ("Conqueror's Pledge", 6.8651),
+        # "If you control an Eldrazi Spawn, create three 0/1 colorless Eldrazi
+        # Spawn creature tokens. (...) Otherwise, create one of those tokens."
+        # (Brood Birthing): 3 x 0.86717 x 0.70 (2.0812 once the one is weighed
+        # at the rest)
+        ("Brood Birthing", 1.8211),
+        # "At the beginning of your end step, create a tapped 1/1 black
+        # Skeleton creature token. If a creature died this turn, create two of
+        # those tokens instead." (Skeletal Swarming, an enchantment of mana
+        # value 5, 6.441 before): the plain Skeleton every end step (3.2207),
+        # the better link while the "instead" is not weighed (the two at the
+        # value under the ceiling, 2 x 0.8337 x 0.70 = 1.1672; 3.8043 once the
+        # upgrade is read, G57)
+        ("Skeletal Swarming", 3.2207),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):
@@ -251,19 +339,20 @@ def test_a_held_trigger_on_an_unrated_event_has_its_stated_repeating_reading():
     none (``impact.repeat_reading``'s ``stated``). "Whenever equipped
     creature dies, if it was a Human, create a 1/1 white Spirit creature
     token with flying." (Avacyn's Collar, an artifact of mana value 1, 2.133
-    every such death at the stated event rate): its carrier's word holds it
-    (G73), so its two readings are once in full (0.89054, the share of seen
-    copies cast) and every death at the value (0.70 x 2.1329 = 1.4930), and
-    the number is the smaller. Mutation-proof: with no repeating reading the
-    second is ``None``."""
+    every such death at the stated event rate): its condition ("if it was a
+    Human", read since the token count's slice 2) and its carrier's word
+    (G73) hold it, so its two readings are once at the value (0.70 x 0.89054,
+    the share of seen copies cast) and every death at the value (0.70 x
+    2.1334 = 1.4934), and the number is the smaller. Mutation-proof: with no
+    repeating reading the second is ``None``."""
     card = test_card("Avacyn's Collar")
     (link,) = bodies.card_body_links(card)
-    assert link.unpriced == (legacy.A_CONDITION,)
+    assert (link.conditional, link.unpriced) == (True, (legacy.A_CONDITION,))
     once, again = impact.body_readings(card, link, impact.COMMANDER)
-    assert 0.8885 < once < 0.8925
+    assert 0.6214 < once < 0.6254
     assert again is not None
-    assert 1.4910 < again < 1.4950
-    assert 0.8885 < impact.bodies(card, impact.COMMANDER) < 0.8925
+    assert 1.4914 < again < 1.4954
+    assert 0.6214 < impact.bodies(card, impact.COMMANDER) < 0.6254
 
 
 def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
@@ -272,17 +361,17 @@ def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
     "At the beginning of your end step, create a tapped 1/1 black Skeleton
     creature token. If a creature died this turn, create two of those tokens
     instead." (Skeletal Swarming, an enchantment of mana value 5). With the
-    table as it stands the token count reads the better link whole, two
-    Skeletons every end step (2 x 3.2207 = 6.441). With the conditions and the
-    "instead" read: the plain Skeleton every end step in full (3.2207, the
+    table as it stands (the "instead" not weighed, L1l) the token count reads
+    the better link, the plain Skeleton every end step (3.2207). With the
+    "instead" read too: the plain Skeleton every end step in full (3.2207, the
     end step of each own turn the card is out), plus what the second Skeleton
     adds at the smaller of its two readings at the value: counted once, on
     the turn the card arrives (an end step trigger goes off that turn), 0.8337
     x 0.70 = 0.5836, against every end step at the value, 3.2207 x 0.70 =
     2.2545: 3.2207 + 0.5836 = 3.8043."""
     plain = impact.bodies(test_card("Skeletal Swarming"), impact.COMMANDER)
-    assert 6.439 < plain < 6.443
-    got = _bodies_without("Skeletal Swarming", frozenset({"L1c", "L1l"}), monkeypatch)
+    assert 3.2187 < plain < 3.2227
+    got = _bodies_without("Skeletal Swarming", frozenset({"L1l"}), monkeypatch)
     assert 3.8043 - TOLERANCE < got < 3.8043 + TOLERANCE
 
 
@@ -302,7 +391,7 @@ def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
     card = test_card("Conquest Mission")
     plain = impact.bodies(card, impact.COMMANDER)
     assert 1.8984 < plain < 1.9024
-    got = _bodies_without("Conquest Mission", frozenset({"L1c", "L1l"}), monkeypatch)
+    got = _bodies_without("Conquest Mission", frozenset({"L1l"}), monkeypatch)
     assert 1.9004 - TOLERANCE < got < 1.9004 + TOLERANCE
 
 
@@ -326,12 +415,33 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     assert impact.bodies(card, one) > 2.002
 
 
-def test_the_shipped_table_moves_nothing_on_these_cards():
-    """With the table as it stands every fact above is turned back to none, so
-    the token count reads what it read before the machinery: a gated link no
-    word, no chance, no outcome (Georgiou, Terran Emperor every end step,
-    22.261 on Commander)."""
-    (link,) = bodies.card_body_links(test_card("Georgiou, Terran Emperor"))
-    assert (link.conditional, link.unpriced, link.branch) == (False, (), ())
-    got = impact.bodies(test_card("Georgiou, Terran Emperor"), impact.COMMANDER)
-    assert 22.259 < got < 22.263
+def test_an_x_the_caster_pays_is_the_links_own_fact():
+    """``BodyLink.x_needed`` (the coordinator's G100): "If X is 5 or more,
+    create a token that's a copy of that creature." (Blue Sun's Twilight)
+    carries the X its token waits for, and the record's condition on it is
+    read as that fact (``terms.carried``), no condition; the same link with
+    its X taken away reads the spell's own cast share (0.86717), so the X
+    is what moves it."""
+    card = test_card("Blue Sun's Twilight")
+    (link,) = bodies.card_body_links(card)
+    assert (link.x_needed, link.conditional, link.unpriced) == (5, False, ())
+    plain = dataclasses.replace(link, x_needed=0)
+    assert 0.8652 < impact.body_worth(card, plain, impact.COMMANDER) < 0.8692
+
+
+def test_a_condition_reads_once_on_a_repeating_maker():
+    """With the condition rows deleted (the token count's slice 2), a
+    conditional repeating maker carries the word "a condition" and reads the
+    smaller of once and its repeating reading, both at the value (Georgiou,
+    Terran Emperor 22.261 to 5.785 on Commander, the owner's G55)."""
+    card = test_card("Georgiou, Terran Emperor")
+    (link,) = bodies.card_body_links(card)
+    assert (link.conditional, link.unpriced, link.branch) == (
+        True,
+        (legacy.A_CONDITION,),
+        (),
+    )
+    once, again = impact.body_readings(card, link, impact.COMMANDER)
+    assert again is not None
+    assert 5.7829 < once < 5.7869
+    assert 15.5809 < again < 15.5849

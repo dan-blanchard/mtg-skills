@@ -703,9 +703,27 @@ Shaman's kinship), an option phase could not parse (Aether Refinery's
 energy), each the one value; L1eg, split off L1e and held by the coordinator's
 G105 (no condition), keeps Hofri Ghostforge's mandatory exile of the card
 that died, a supply COST names as measured.
+The token count, slice 2 (ADR-0070's amendment "the token count, slice 2:
+the condition rows"): its ceiling reads a held repeating maker at its own
+stated rate where the board measures none (``impact.repeat_reading``'s
+``stated``: the owner's decision of 2026-12-08 builds no count-once reason
+beyond a condition, so the ceiling is the smaller of once and the condition
+value times that reading), no number moving with slice 1's table; L1a (a
+trigger at every player's step, held whole), L1c (a condition the record
+places), L1d (a payment the board does not price) and L1h (another player's
+decision) are deleted (ONE-VALUE, COST, G55: each at the one condition
+value, a repeating maker under the ceiling: Georgiou, Terran Emperor 22.261
+to 5.785 on Commander); L1z is read by the coordinator's G100 as revised:
+an X its caster pays is the link's own fact (``bodies.BodyLink.x_needed``,
+``terms.carried``), its use at the cast that pays it, a check of an
+opposing target the one value, and the row holds only a check the
+controller meets by picking their own object (no condition by G100); L1cn,
+split off L1c, holds Currency Converter's two complementary "if"s at the
+reading before (the coordinator's G103); L48's ``delete_with`` went with
+L1c.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 19 (nine blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 16 (ten blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -745,9 +763,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_owned,
     controller_side,
     effect_targets,
-    every_players_step,
     filter_controller,
+    filter_inzone_zones,
     filter_owners,
+    filter_predicates,
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
@@ -2632,14 +2651,18 @@ class BodyRead:
     the record it is read at (``site``: the instruction that makes the token),
     the card's unit whose walk built it, the root that walk starts from (the
     unit's node, which the shared trigger reads take: :func:`_event_condition`),
-    that instruction, and the share the facts are read on (:func:`body_facts`
-    sets it: the controller's, whose tokens a body link counts)."""
+    that instruction, the share the facts are read on (:func:`body_facts`
+    sets it: the controller's, whose tokens a body link counts), and the link
+    facts the link carries that read a condition's words as what they are
+    (:attr:`terms.Condition.read_as`: ``x_needed``, ``bodies.BodyLink
+    .x_needed``)."""
 
     site: tm.Site
     unit: AbilityUnit
     root: object
     node: object
     share: tm.Share | None = None
+    carries: frozenset[str] = frozenset()
 
 
 #: Each token fact the record derives, by the link field it fills. The token
@@ -2668,31 +2691,23 @@ NO_BODY_TERMS: Mapping[str, Any] = {
 }
 
 
-def _each_players_step(d: BodyRead) -> bool:
-    """The token link is on a trigger at a step of every player's turn
-    (``reads.every_players_step``: "At the beginning of each upkeep", the
-    link's ``turns`` ``each``)."""
-    return every_players_step(d.site.tree, d.unit)
-
-
 def _on_share(d: BodyRead) -> tm.Site:
     """The link's site with its record read on the link's share."""
     return dataclasses.replace(d.site, record=tm.resolved(d.site.record, d.share))
 
 
-def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
-    """A row's predicate: ``test`` on a token link that is not on a trigger
-    at every player's step, which L1a holds whole."""
-    return lambda d: not _each_players_step(d) and test(d)
-
-
 #: Which row a condition the record places on a token instruction falls to:
 #: an activation restriction (no row since the token count's slice 1 deleted
-#: L1b: the number reads it, G52), a check of the instruction's own chosen
-#: target or of the X its caster pays (L1z), a first clause's condition the
-#: record carries onto an instruction that has none of its own (L1aa), any
-#: other (L1c).
-_RESTRICTION, _OWN_TARGET, _PLAIN = "restriction", "own target", "plain"
+#: L1b: the number reads it, G52), the X its caster pays (no row since the
+#: token count's slice 2: the link carries it as its X, ``BodyLink.x_needed``,
+#: and reads no condition there, ``terms.carried``), a check its controller
+#: meets by picking their own object (L1z), any other check of the
+#: instruction's own chosen target (no row since the token count's slice 2:
+#: the one condition value, G100), a first clause's condition the record
+#: carries onto an instruction that has none of its own (L1aa), any other (no
+#: row since the token count's slice 2 deleted L1c: the one condition value).
+_RESTRICTION, _X_PAID, _OWN_PICK = "restriction", "x paid", "own pick"
+_OWN_TARGET, _PLAIN = "own target", "plain"
 _FIRST_CLAUSE_ONLY = "first clause only"
 
 
@@ -2736,18 +2751,76 @@ def _own_target_checks(d: BodyRead) -> frozenset[str]:
     )
 
 
+def _aimed(unit: AbilityUnit) -> list[object]:
+    """What the unit's instructions target other than the card itself and
+    an object an earlier instruction named (``reads.effect_targets``)."""
+    return [
+        target
+        for c in unit.effects
+        if effect_targets(unit.node, c.node, unit)
+        and tag_of(target := getattr(c.node, "target", None))
+        not in ("SelfRef", "ParentTarget")
+    ]
+
+
+def _yours_to_pick(unit: AbilityUnit, target: object) -> bool:
+    """Whether an object the unit aims is one its controller picks among
+    their own or among the cards in a graveyard: a card in a graveyard
+    (``reads.filter_inzone_zones``), an object they control (its filter's
+    controller), or an attacking creature on a trigger on the card's own
+    attack (CR 508.1a: "The active player chooses which creatures that they
+    control, if any, will attack")."""
+    return (
+        "Graveyard" in filter_inzone_zones(target)
+        or filter_controller(target, unit) == "You"
+        or (
+            "Attacking" in filter_predicates(target)
+            and unit.trigger_event == "attacks"
+            and tag_of(trigger_watched(unit.node)) == "SelfRef"
+        )
+    )
+
+
+def _own_pick_checks(d: BodyRead) -> frozenset[str]:
+    """The checks of a target (:func:`_checks_a_target`, as
+    :func:`terms.condition_leaf` writes them) the controller meets by picking
+    their own object, the coordinator's G100 as revised: where every object
+    the unit aims is theirs to pick (:func:`_yours_to_pick`: "Return target
+    creature card from your graveyard to the battlefield. If it's an Elf" —
+    Return Upon the Tide; "Exile target card from an opponent's graveyard.
+    If it was a creature card" — Ethereal Absolution), or the check itself
+    asks that the target was theirs ("If you controlled that artifact" —
+    Gleeful Demolition: the check's filter's controller)."""
+    unit = d.unit
+    aimed = _aimed(unit)
+    every = bool(aimed) and all(_yours_to_pick(unit, t) for t in aimed)
+    return frozenset(
+        tm.condition_leaf(node)
+        for node in iter_typed_nodes(unit.node)
+        if any(
+            _checks_a_target(leaf)
+            and (every or filter_controller(getattr(leaf, "filter", None)) == "You")
+            for leaf in tm.condition_leaves(node)
+        )
+    )
+
+
 def _condition_kind(d: BodyRead, c: tm.Condition) -> str:
     """The row a condition falls to (:data:`_RESTRICTION` and the rest): one
-    the record marks as an X the caster pays or a check of the target
-    (:attr:`terms.Condition.read_as` ``x_needed`` / ``narrowed``) or that
-    checks the unit's own target by structure (:func:`_own_target_checks`)
-    is L1z's; a first clause's condition carried onto an instruction whose
-    every open condition is such a carry (``placed`` ``first_clause``) is
-    L1aa's."""
+    the record marks as an X the caster pays (:attr:`terms.Condition.read_as`
+    ``x_needed``) is :data:`_X_PAID`; a check of the unit's own target, which
+    the record marks (``narrowed``) or the structure shows
+    (:func:`_own_target_checks`), is L1z's where the controller meets it by
+    picking their own object (:func:`_own_pick_checks`) and
+    :data:`_OWN_TARGET` otherwise; a first clause's condition carried onto an
+    instruction whose every open condition is such a carry (``placed``
+    ``first_clause``) is L1aa's."""
     if c.placed == "restriction":
         return _RESTRICTION
-    if c.read_as in ("x_needed", "narrowed") or c.leaf in _own_target_checks(d):
-        return _OWN_TARGET
+    if c.read_as == "x_needed":
+        return _X_PAID
+    if c.read_as == "narrowed" or c.leaf in _own_target_checks(d):
+        return _OWN_PICK if c.leaf in _own_pick_checks(d) else _OWN_TARGET
     if c.placed == "first_clause" and all(
         o.placed == "first_clause" for o in tm.open_conditions(d.site)
     ):
@@ -2848,13 +2921,14 @@ def _mandatory_from_a_graveyard(d: BodyRead) -> bool:
 
 
 def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
-    """L1d's second shape: an "if you do" the record reads as a condition
-    after an option under a condition of its own, where that option is the
-    controller's own "you may pay" (phase's ``PayCost``) and its only
-    condition is a "when you do" after a mandatory instruction, which G47
-    reads as none (:func:`terms.reflexive_on_mandatory`: "exile it instead.
-    When you do, you may pay {2}. If you do, create" — Valentin, Dean of the
-    Vein): what is left is a payment, L1d's shape, not L1f's."""
+    """An "if you do" the record reads as a condition after an option under a
+    condition of its own, where that option is the controller's own "you may
+    pay" (phase's ``PayCost``) and its only condition is a "when you do"
+    after a mandatory instruction, which G47 reads as none
+    (:func:`terms.reflexive_on_mandatory`: "exile it instead. When you do,
+    you may pay {2}. If you do, create" — Valentin, Dean of the Vein): what
+    is left is a payment (the shape L1d held until the token count's slice 2
+    deleted it), not L1y's."""
     if not _waits_on("conditional_option")(d):
         return False
     a = d.site.record.after
@@ -2869,14 +2943,6 @@ def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
         and any(tm.your_option(x, share=d.share) for x in on.decides)
         and tag_of(_waited_on(d)) == "PayCost"
     )
-
-
-def _payment_wait(d: BodyRead) -> bool:
-    """L1d: an "if you do" the record reads as a condition after a payment or
-    an action of the controller's (:func:`_waits_on`), or after a payment
-    whose only condition G47 reads as none
-    (:func:`_pays_after_a_mandatory_reflexive`)."""
-    return _waits_on("payment", "action")(d) or _pays_after_a_mandatory_reflexive(d)
 
 
 def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]:
@@ -2918,49 +2984,12 @@ def _either_players_trigger_unless(x: tm.Decider) -> bool:
     )
 
 
-def _misplaced_unless(x: tm.Decider) -> bool:
-    return _carried_unless(x) or _either_players_trigger_unless(x)
-
-
-def _another_decides(x: tm.Decider) -> bool:
-    """A decider other than the controller, as the text gives it on the
-    instruction (not one of :func:`_misplaced_unless`'s)."""
-    return x.who != "you" and not _misplaced_unless(x)
-
-
 def _holds_decider(
     test: Callable[[tm.Decider], bool],
 ) -> Callable[[BodyRead], bool]:
     """A row's predicate: the record, on the link's share, holds a decider
     ``test`` names."""
     return lambda d: any(map(test, _on_share(d).record.decides))
-
-
-def _another_after(d: BodyRead) -> bool:
-    """The instruction waits on an "if [a player] does" of another player's
-    (on the link's share)."""
-    a = _on_share(d).record.after
-    return a is not None and a.decider not in (None, "you")
-
-
-def _another_player_decides(d: BodyRead) -> bool:
-    """L1h: another player decides the instruction as the text gives it: a
-    decider :func:`_another_decides` names or an "if [a player] does" of
-    theirs."""
-    return _holds_decider(_another_decides)(d) or _another_after(d)
-
-
-def _no_other_decider(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
-    """The record with no decider :func:`_another_decides` names and no "if
-    [a player] does" of another player's."""
-    after = rec.after
-    if after is not None and after.decider not in (None, "you"):
-        after = None
-    return dataclasses.replace(
-        rec,
-        decides=tuple(x for x in rec.decides if not _another_decides(x)),
-        after=after,
-    )
 
 
 def _no_option_of_yours(rec: tm.Terms, d: BodyRead) -> tm.Terms:
@@ -2985,88 +3014,64 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
     )
 
 
+def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
+    """L1cn: the instruction sits in the arm of an "otherwise" its condition
+    does not give (:func:`terms.weighed_otherwise`) and the record also
+    places a condition of its own on it (:data:`_PLAIN`): two complementary
+    "if"s read as an "otherwise" and a condition ("If it's a land card,
+    create a Treasure token. If it's a nonland card, create a 2/2 black Rogue
+    creature token." — Currency Converter)."""
+    return tm.weighed_otherwise(d.site) and _open_condition(_PLAIN)(d)
+
+
 #: The token count reads no term (the census's L1: ``bodies.BodyLink`` had no
 #: field for one): every place the record's literal views give a token link a
 #: term is one row here, turning it back to :data:`NO_BODY_TERMS`, one shape
 #: a row, split by what the rulings do with the shape (the comment above each
-#: row: the ruling the next slice applies). The rows rewrite what the
-#: derivation reads, so a link with two shapes is turned by either row
-#: deleted alone; one sets values: L1a holds the token links on a trigger at
-#: every player's step whole (no other row reads them; it goes with L1c).
-#: Since the token count's slice 0 the token count reads every fact through
-#: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
-#: number are gone (L1i, L1k, L1m but L1my, L1r, L1s). The token count's
-#: slice 1 deletes L1j (a cast elsewhere, never the counted cast), L1b (an
-#: activation restriction on a state, G52) and the small "if you do" rows,
-#: L1e, L1w, L1f and L1g (G54, ONE-VALUE, COST), holding Hofri Ghostforge
-#: behind L1eg, split off L1e, and adds L48, the one row that gives a fact
-#: the record does not (the other tables' L48: a trigger's event written as
-#: a condition, G48).
+#: row: the ruling the next slice applies, or the ruling that holds it). The
+#: rows rewrite what the derivation reads, so a link with two shapes is turned
+#: by either row deleted alone. Since the token count's slice 0 the token count
+#: reads every fact through the shared pieces (``impact.bodies``), and the
+#: rows whose deletion moved no number are gone (L1i, L1k, L1m but L1my, L1r,
+#: L1s). The token count's slice 1 deletes L1j (a cast elsewhere, never the
+#: counted cast), L1b (an activation restriction on a state, G52) and the
+#: small "if you do" rows, L1e, L1w, L1f and L1g (G54, ONE-VALUE, COST),
+#: holding Hofri Ghostforge behind L1eg, split off L1e, and adds L48, the one
+#: row that gives a fact the record does not (the other tables' L48: a
+#: trigger's event written as a condition, G48). Its slice 2 deletes the
+#: condition rows, L1a (a trigger at every player's step, held whole), L1c (a
+#: condition the record places), L1d (a payment the board does not price)
+#: and L1h (another player's decision): ONE-VALUE, COST and G55, each at the
+#: one condition value, a repeating maker under the count-once ceiling; it
+#: reads an X its caster pays as the link's X (``BodyLink.x_needed``) and a
+#: check of an opposing target at the one value (the coordinator's G100 as
+#: revised), keeps L1z for a check the controller meets by picking their own
+#: object (G100: no condition), and holds Currency Converter behind L1cn
+#: (G103).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
 BODY: tuple[Departure, ...] = (
-    # ONE-VALUE (with COST on Séance's "you may exile (...) If you do" and C3
-    # on Reservoir Kraken's "any opponent may tap"): deleted in the next slice
-    # with the rows its links' terms stand for elsewhere, L1c (18 cards), L1d
-    # and L1h, since reading the trigger's condition is G46's prerequisite
-    # ("hold it until the token count reads a trigger's condition"); G46's own
-    # change, the count on every player's turn, is a later slice on top
-    Departure(
-        "L1a",
-        tuple(NO_BODY_TERMS),
-        "a token link on a trigger at a step of every player's turn ('At the"
-        " beginning of each upkeep') reads no term, its condition read with the"
-        " rows of the same terms elsewhere (L1c, L1d, L1h)",
-        20,
-        _each_players_step,
-        sets=NO_BODY_TERMS,
-    ),
-    # ONE-VALUE: every condition reads the one value, wherever the record
-    # places it (WHERE-PUT)
-    Departure(
-        "L1c",
-        ("conditional", "own_condition"),
-        "a condition the record places on the instruction (an intervening"
-        " 'if', its clause's, its sentence's first clause's, a granting"
-        " static's, a replacement's, a recovery mark) is no condition of the"
-        " token count",
-        # 258 before L48 (the token count's slice 1, part 2): on D-7 Battle
-        # Cruiser and Type-03 Borg Vessel, L48 adds the station tier phase
-        # writes as the trigger's EventTime back, so L1c alone turns no fact
-        # there
-        256,
-        _body_row(_open_condition(_PLAIN)),
-        reads=_without_condition(_PLAIN),
-        # deleted alone, L1c leaves Coiling Rebirth's gift ("if the gift was
-        # promised", the controller's own) as its one condition, L1z having
-        # dropped "and that creature isn't legendary": own_condition True,
-        # where the whole table and the empty one both read False (the pair
-        # scan's one link)
-        delete_with=("L1z",),
-    ),
-    # held: no ruling says what the token count reads for a check of what the
-    # instruction's own caster aims or pays (an X its controller chooses, CR
-    # 107.3; a target its controller picks), which the coordinator rules in
-    # the next slice
+    # held by the coordinator's G100 as revised: a check of the controller's
+    # own card or permanent they choose, or of a card in a graveyard to
+    # exile, reads no condition (the number the token count read before)
     Departure(
         "L1z",
         ("conditional", "own_condition"),
-        "a check of the instruction's own chosen target or of the X its caster"
-        " pays is no condition of the token count",
-        15,
-        _body_row(_open_condition(_OWN_TARGET)),
-        reads=_without_condition(_OWN_TARGET),
-        blocked_by="a question for the coordinator, with numbers, in the next"
-        " slice: no ruling says what the token count reads for a condition on"
-        " what the caster aims or pays (Finale of Glory's 'If X is 10 or more,"
-        " also create X 4/4 white Angel creature tokens'; Gleeful Demolition's"
-        " 'If you controlled that artifact'; Containment Breach's 'If its mana"
-        " value is 2 or less'), and the body link carries no x_needed or"
-        " narrowed fact of its own; the question also names what stays in L1c"
-        " as not plainly aimed: a check of the equipped creature, which the"
-        " controller chose by equipping it (Andúril, Flame of the West's 'If"
-        " that creature is legendary')",
+        "a check of the instruction's own chosen target that its controller"
+        " meets by picking their own object (a card in a graveyard, an object"
+        " they control, an attacker in the card's own attack, a check that the"
+        " target was theirs) is no condition of the token count",
+        8,
+        _open_condition(_OWN_PICK),
+        reads=_without_condition(_OWN_PICK),
+        blocked_by="held by G100 as revised (no condition) until the record"
+        " settles a check its controller meets by picking their own object for"
+        " every number, as it settles backup's 'If that's another creature'"
+        " (reads.met_by_own_pick): with L1z deleted, a token the controller"
+        " gets by picking their own would read the condition value (Gleeful"
+        " Demolition's 'If you controlled that artifact' 2.582 to 1.807 on"
+        " Commander, Return Upon the Tide's 'If it's an Elf' 1.635 to 1.144)",
     ),
     # held: a condition gates the clause it opens (WHERE-PUT; CR 608.2c: "read
     # the whole text and apply the rules of English to the text")
@@ -3076,7 +3081,7 @@ BODY: tuple[Departure, ...] = (
         "a first clause's condition the record carries onto a token instruction"
         " with no condition of its own is no condition of the token count",
         1,
-        _body_row(_open_condition(_FIRST_CLAUSE_ONLY)),
+        _open_condition(_FIRST_CLAUSE_ONLY),
         reads=_without_condition(_FIRST_CLAUSE_ONLY),
         blocked_by="the record carries the condition of a sentence's first clause"
         " onto every instruction of the sentence, and of the sentences after"
@@ -3087,25 +3092,6 @@ BODY: tuple[Departure, ...] = (
         " Insect creature token': the attachment gates the payment, the Insect"
         " comes whenever no copy was made): with L1aa deleted, a token the text"
         " gives unconditionally would read the condition value",
-    ),
-    # COST: a payment the board does not price on resolution reads the one
-    # condition value
-    Departure(
-        "L1d",
-        ("conditional", "own_condition"),
-        "an 'if you do' after a payment or an action of the controller's the"
-        " board does not price (a 'you may pay' after a 'when you do' on a"
-        " mandatory instruction among them) is no condition of the token count",
-        91,
-        _body_row(_payment_wait),
-        reads=_drop_after,
-        # deleted alone, L1d leaves the controller's payment as the link's only
-        # condition, L1c having dropped the game's intervening "if" beside it:
-        # own_condition True, where the whole table and the empty one both
-        # read False (Death-Priest of Myrkul's "if a creature died this turn,
-        # you may pay {1}. If you do, create", Fathom Fleet Captain, Liliana's
-        # Devotee, Tivash, Gloom Summoner: the pair scan's four links)
-        delete_with=("L1c",),
     ),
     # held, split off L1e in the token count's slice 1: a mandatory move of a
     # card out of the controller's graveyard ("Whenever another nontoken
@@ -3120,7 +3106,7 @@ BODY: tuple[Departure, ...] = (
         "an 'if you do' after a mandatory move of a card out of a graveyard is"
         " no condition of the token count",
         1,
-        _body_row(_mandatory_from_a_graveyard),
+        _mandatory_from_a_graveyard,
         reads=_drop_after,
         blocked_by="held by G105 (no condition, 1.141 on Commander) until the"
         " record prices a graveyard card given up on resolution: the owner's COST names"
@@ -3139,8 +3125,11 @@ BODY: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "an 'if you do' after a mandatory instruction on the card itself (exile,"
         " return or convert it) is no condition of the token count",
-        3,
-        _body_row(_mandatory(_ITSELF)),
+        # 3 before the token count's slice 2: Riders of the Mark's intervening
+        # "if this creature attacked this turn" is read since (L1c deleted),
+        # so L1v alone no longer moves its condition
+        2,
+        _mandatory(_ITSELF),
         reads=_drop_after,
         blocked_by="the record names nothing given up for the wait (After.what"
         " empty, not the card itself), so terms.paid_mandatory does not read"
@@ -3157,7 +3146,7 @@ BODY: tuple[Departure, ...] = (
         "an 'if you do' after a mandatory move of a card another player owns"
         " is no condition of the token count",
         1,
-        _body_row(_mandatory(_THEIR_CARD)),
+        _mandatory(_THEIR_CARD),
         reads=_drop_after,
         blocked_by="phase's parse drops the 'up to' of Uchuulon's 'exile up to"
         " one target creature card from an opponent's graveyard. If you do'"
@@ -3174,7 +3163,7 @@ BODY: tuple[Departure, ...] = (
         "an 'if you don't' after an option of the controller's under a"
         " condition of its own is no condition of the token count",
         3,
-        _body_row(_after_option_under_a_condition("did_not")),
+        _after_option_under_a_condition("did_not"),
         reads=_drop_after,
         blocked_by="terms.after_is_condition reads a free decline only after a"
         " free option or an action of the controller's, decided by the"
@@ -3188,16 +3177,29 @@ BODY: tuple[Departure, ...] = (
         # arm would be weighed beside L1y's condition
         delete_with=("L1my",),
     ),
-    # ONE-VALUE: another player's choice reads the one value (C3)
+    # held by the coordinator's G103: two complementary "if"s the record reads
+    # as an "otherwise" AND a condition keep the token count's reading before
+    # its slice 2 (Currency Converter)
+    # (the "otherwise" outcome on its link is L1n's while L1n stands: the
+    # slice that deletes L1n holds it here too, or the arm reads the rest of
+    # the condition's value each use)
     Departure(
-        "L1h",
-        ("conditional", "own_condition", "opponent_decides"),
-        "another player's decision on the instruction (their 'may' or"
-        " 'unless', an 'if a player does') is no condition and no decider of"
-        " the token count",
-        5,
-        _body_row(_another_player_decides),
-        reads=_no_other_decider,
+        "L1cn",
+        ("conditional", "own_condition"),
+        "a condition the record places on an instruction in the arm of an"
+        " 'otherwise' its condition does not give is no condition of the token"
+        " count",
+        1,
+        _condition_beside_a_weighed_otherwise,
+        reads=_without_condition(_PLAIN),
+        blocked_by="held by G103 at the token count's reading before its slice 2"
+        " (2.447 on Commander) until the record reads two complementary 'if's"
+        " as one condition each: Currency Converter's 'If it's a land card,"
+        " create a Treasure token. If it's a nonland card, create a 2/2 black"
+        " Rogue creature token' is read as an 'otherwise' whose arm also"
+        " carries the second 'if' as a condition, so with L1cn deleted it"
+        " reads 0.623 (the condition value once, under the ceiling) and 0.187"
+        " once L1n goes (the rest of the value as well)",
     ),
     # G48: "An event's qualifier keeps the condition value until the event's
     # rate reads it (...) A state condition written on a trigger stays a
@@ -3207,25 +3209,26 @@ BODY: tuple[Departure, ...] = (
     # qualifier, reaches the four numbers. It ADDS a condition the record
     # does not place (the record reads the event as no terms,
     # terms.TRIGGER_EVENT_CONDITIONS), as the other three tables' L48 does;
-    # it comes after the rows that drop a condition (L1z, L1aa, L1c), which
+    # it comes after the rows that drop a condition (L1z, L1aa, L1cn), which
     # would drop it too. A station tier phase writes as the trigger's
     # EventTime (D-7 Battle Cruiser's "3+ | At the beginning of combat on
     # your turn", Type-03 Borg Vessel; terms._station_tier) is such a state
-    # (G53: a station tier is a condition), which the record places on the
-    # granting static and L1c holds: added here, it is one condition, read
-    # once.
+    # (G53: a station tier is a condition), which the record also places on
+    # the granting static: added here beside it, it is one condition, read
+    # once (its delete_with, L1c, went with L1c in the token count's slice
+    # 2: with L1c gone the record's own tier is read, so L48 deleted alone
+    # leaves the condition the record gives).
     Departure(
         "L48",
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        7,
+        # 7 before the token count's slice 2: on D-7 Battle Cruiser and Type-03
+        # Borg Vessel the record's own station tier is read since (L1c
+        # deleted), so L48 alone no longer moves their condition
+        5,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
-        # deleted alone, L48 leaves the station tier of D-7 Battle Cruiser and
-        # Type-03 Borg Vessel held by L1c, unconditional, where the whole
-        # table and the empty one both read the tier as a condition
-        delete_with=("L1c",),
     ),
     # held: the "unless" gates its own sentence (WHERE-PUT), not the token
     Departure(
@@ -3234,7 +3237,7 @@ BODY: tuple[Departure, ...] = (
         "another player's 'unless' the record carries to the token instruction"
         " from an earlier sentence is no decider of the token count",
         2,
-        _body_row(_holds_decider(_carried_unless)),
+        _holds_decider(_carried_unless),
         reads=_dropping(_carried_unless),
         blocked_by="the record carries a spell's first-clause 'unless' to every"
         " instruction after it (Abstruse Interference's and Flip the Switch's"
@@ -3250,7 +3253,7 @@ BODY: tuple[Departure, ...] = (
         "an 'unless' of either player on the trigger that makes the token is no"
         " decider of the token count",
         1,
-        _body_row(_holds_decider(_either_players_trigger_unless)),
+        _holds_decider(_either_players_trigger_unless),
         reads=_dropping(_either_players_trigger_unless),
         blocked_by="phase writes the made token's own 'unless its controller"
         " pays {1}' on the trigger that makes it (Mage's Attendant), a misparse"
@@ -3265,7 +3268,7 @@ BODY: tuple[Departure, ...] = (
         "an 'instead' (a kicker's or another condition's) is no exclusive"
         " outcome of the token count",
         24,
-        _body_row(_in_outcome("instead")),
+        _in_outcome("instead"),
         reads=_no_outcome("instead"),
     ),
     # held with L1y: on L1y's links the "if you don't" sits after an option
@@ -3280,11 +3283,8 @@ BODY: tuple[Departure, ...] = (
         " condition of its own (L1y's links) is no exclusive outcome of the"
         " token count",
         3,
-        _body_row(
-            lambda d: (
-                _after_option_under_a_condition("did_not")(d)
-                and _in_outcome("if_not")(d)
-            )
+        lambda d: (
+            _after_option_under_a_condition("did_not")(d) and _in_outcome("if_not")(d)
         ),
         reads=_no_outcome("if_not"),
         blocked_by="L1y's gap (terms.after_is_condition reads no free decline"
@@ -3300,7 +3300,7 @@ BODY: tuple[Departure, ...] = (
         ("branch",),
         "an 'otherwise' is no exclusive outcome of the token count",
         10,
-        _body_row(_in_outcome("otherwise")),
+        _in_outcome("otherwise"),
         reads=_no_outcome("otherwise"),
     ),
     # R13 and either/or outcomes' S4: a die's row at the faces it covers
@@ -3309,7 +3309,7 @@ BODY: tuple[Departure, ...] = (
         ("branch",),
         "a die's row is no exclusive outcome of the token count",
         6,
-        _body_row(_in_outcome("die")),
+        _in_outcome("die"),
         reads=_no_outcome("die"),
     ),
     # G56: a coin flip reads one half in every number
@@ -3318,7 +3318,7 @@ BODY: tuple[Departure, ...] = (
         ("branch",),
         "a coin flip's side is no exclusive outcome of the token count",
         5,
-        _body_row(_in_outcome("flip")),
+        _in_outcome("flip"),
         reads=_no_outcome("flip"),
     ),
     # R13 and either/or outcomes' S3: a mode chosen at random at its share
@@ -3327,7 +3327,7 @@ BODY: tuple[Departure, ...] = (
         ("branch",),
         "a mode chosen at random is no exclusive outcome of the token count",
         1,
-        _body_row(_in_outcome("random")),
+        _in_outcome("random"),
         reads=_no_outcome("random"),
     ),
 )
@@ -3336,14 +3336,16 @@ BODY: tuple[Departure, ...] = (
 def body_facts(d: BodyRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     """The token facts of one body link (:data:`BODY_DERIVED`): each derived
     from the record as every row of :data:`BODY` whose predicate holds and
-    that names the fact reads it, read on ``share`` (:func:`_read_for`), then
-    the rows' values in table order. A row's predicate reads the share too
+    that names the fact reads it, read on ``share`` (:func:`_read_for`)
+    without the conditions a fact the link carries reads
+    (:attr:`BodyRead.carries`, :func:`terms.carried`), then the rows' values
+    in table order. A row's predicate reads the share too
     (:attr:`BodyRead.share`)."""
     if d.share != share:
         d = dataclasses.replace(d, share=share)
     rows = [dep for dep in BODY if dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d, share))
+        name: derive(tm.carried(_read_for(name, rows, d, share), d.carries))
         for name, derive in BODY_DERIVED.items()
     }
     return _settle(rows, d, facts)

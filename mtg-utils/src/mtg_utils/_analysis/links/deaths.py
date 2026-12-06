@@ -1883,7 +1883,7 @@ def _link(
             )
         )
     )
-    x_needed = _x_needed(root, node) if root is not None else 0
+    x_needed = x_needed_of(root, node) if root is not None else 0
     amount = _card_amount(tree, node)
     counted = (
         _amount_count(node, unit, root)
@@ -2460,11 +2460,12 @@ def _resource_count(field: object) -> bool:
     return True
 
 
-def _x_needed(root: object, node: object) -> int:
-    """The X a sweep "if X is N or more" needs: the shared read of the
-    instruction's own wrapper's condition (``reads.x_paid_needed``), which
-    the terms record marks that condition by, so the link carries it as this
-    fact and not also as a condition (``terms.carried``)."""
+def x_needed_of(root: object, node: object) -> int:
+    """The X an instruction "if X is N or more" needs (a sweep's; a token's,
+    ``bodies.BodyLink.x_needed``): the shared read of the instruction's own
+    wrapper's condition (``reads.x_paid_needed``), which the terms record
+    marks that condition by, so the link carries it as this fact and not
+    also as a condition (``terms.carried``)."""
     return x_paid_needed(effect_wrapper_field(root, node, "condition"))
 
 

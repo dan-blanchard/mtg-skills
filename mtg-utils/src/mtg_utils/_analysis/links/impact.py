@@ -4146,7 +4146,12 @@ def bodies(card: dict, board: Board) -> float:
     share of games in which the card leaves play (:func:`on_its_leaving`, as
     the other numbers read it). A trigger on the card's own combat goes off at
     the measured combat rate (:meth:`Board.combat_rate`), as in the other
-    numbers, by each of its routes at its weight (:func:`wait_routes`).
+    numbers, by each of its routes at its weight (:func:`wait_routes`). A
+    token that waits for an X its caster pays ("If X is 5 or more" —
+    ``BodyLink.x_needed``) comes with the cast of the card paid that much
+    more (the coordinator's G100: "the cast turn the X needs, as the removal
+    number reads the same words": a timed sweep's X read on the arrival at
+    the mana value plus X, ``cast_turn.sweep_cast_turn``).
 
     What the instruction that makes the tokens is subject to (the link's
     record facts, ``bodies.BodyLink``) is read through the pieces the removal,
@@ -4250,9 +4255,13 @@ def _body_routes(
         # a use the conservative rule holds back (a condition or another
         # player's decision gates it: ``BodyLink.unpriced``) counts once
         repeatable = read.repeatable and not read.unpriced
+        # an X the token waits for is paid on the cast: the use comes with
+        # the cast of the card paid that much more (the coordinator's G100),
+        # as a timed sweep's X is read (``cast_turn.sweep_cast_turn``)
+        paid = mana_value + read.x_needed
         count = times(
             read.delivery,
-            mana_value,
+            paid,
             board,
             repeatable=repeatable,
             mana=read.mana,
@@ -4277,10 +4286,10 @@ def _body_routes(
             count = paced(
                 count,
                 _Given(read.sacrifices),
-                mana_value,
+                paid,
                 board,
                 repeatable=True,
-                start=mana_value,
+                start=paid,
                 stays=stays,
             )
         return count
