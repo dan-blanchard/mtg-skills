@@ -229,3 +229,15 @@ structure, one commit each:
 
 The table grows from 21 rows to 26 (six blocked). Every new fact still reads no term, so
 nothing moves.
+
+The round's proofs, on its last code commit 6445337e (files in
+`~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/`): the table scan with `BODY`
+(`scan-6445337e.txt`; `tablescan5.py` unchanged, since it reads the rows from
+`legacy.BODY`) recounts every one of the 26 rows "ok", 723 atoms with `BODY` empty as
+before the round, none unexplained, and one pair (L1d with L1c, closure-neither 0); the full
+kit dump (`6445337e/`) against main's baseline `kit/baselines/2b9befc6…` (6f9ac633),
+`verdict-6445337e.txt`: "VERDICT: nothing the tuner reads moved (no scoring run needed)";
+the body facts byte-identical to the coordinator's dump of 26c445ff on all 3,063 links
+(`bodysame-r1.txt`), every new fact no term and every other family's fact identical to
+main's (`bodycmp-r1.txt`); ruff, the format check and ty clean; CI's checks
+(`ci-r1.txt`) and the standing checks (`standing-checks-35addebd.txt`: PASS).
