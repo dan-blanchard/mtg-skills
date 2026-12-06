@@ -125,6 +125,24 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # 8.173 before): the cast counted is from the hand, so the ten never
         # come: 5 x 0.81727
         ("Increasing Devotion", 4.0864),
+        # an event's qualifier (the owner's G48), L48 added in the token
+        # count's slice 1: "When this creature dies during combat, create
+        # four 1/1 green Dog creature tokens." (Mongrel Pack, a creature of
+        # mana value 4, 3.532 before): a one-shot, its four Dogs at the share
+        # of seen copies cast (0.88310) and the one condition value:
+        # 4 x 0.88310 x 0.70
+        ("Mongrel Pack", 2.4727),
+        # the same row on a link whose record already holds a condition, read
+        # once: "3+ | At the beginning of combat on your turn, create a 2/1
+        # red Klingon Warrior creature token with haste." (D-7 Battle Cruiser,
+        # an artifact of mana value 2, 4.015 before): phase writes the station
+        # tier as the trigger's EventTime (a state written on a trigger, G48;
+        # a station tier is a condition, G53), the record places it on the
+        # granting static (CR 721.2a), so the tier and the event are one
+        # condition: 0.70 once, under the count-once ceiling (G55), counted
+        # once on the turn it arrives (0.87725), smaller than every combat at
+        # the value (0.70 x 4.0147 = 2.810): 0.87725 x 0.70
+        ("D-7 Battle Cruiser", 0.6141),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):

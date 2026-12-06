@@ -1791,7 +1791,9 @@ def test_the_body_table_is_well_formed():
     (over the whole bulk), and does one thing: rewrites what the derivation
     reads or sets a value."""
     for dep in legacy.BODY:
-        assert re.fullmatch(r"L1[a-z]{1,2}", dep.flag)
+        # the census's L1, a letter a shape; L48, the other tables' row of
+        # the same name (a trigger's event written as a condition)
+        assert re.fullmatch(r"L1[a-z]{1,2}|L48", dep.flag)
         assert dep.facts
         assert set(dep.facts) <= set(legacy.BODY_DERIVED)
         assert dep.reason
@@ -1885,6 +1887,12 @@ def test_an_empty_body_table_reads_the_record_alone():
         assert _body_facts(link) == legacy.NO_BODY_TERMS
 
 
+#: The rows that ADD a fact the record does not give (the other tables' L48:
+#: a trigger's event written as a condition, the owner's G48), with the
+#: value they give it; every other row turns a fact back to no term.
+ADDED = {"L48": True}
+
+
 @pytest.mark.parametrize(
     ("flag", "name", "k", "fact", "without"),
     [
@@ -1968,16 +1976,23 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "Flip a coin. If you win the flip, create a 5/5 colorless Djinn
         # artifact creature token with flying."
         ("L1p", "Bottle of Suleiman", 0, "branch", ("flip",)),
+        # "When this creature dies during combat, create four 1/1 green Dog
+        # creature tokens." (L48 ADDS the condition the record does not
+        # place: with the table, the event's qualifier is one; without it,
+        # none, :data:`ADDED`)
+        ("L48", "Mongrel Pack", 0, "conditional", False),
         # "Whenever Cult of Skaro attacks, choose one at random — (…) Sec —
         # Create a 3/3 black Dalek artifact creature token with menace."
         ("L1q", "Cult of Skaro", 0, "branch", ("random",)),
     ],
 )
 def test_each_body_row_turns_a_real_card(flag, name, k, fact, without):
-    """With the whole table the fact is no term, what the token count reads;
-    with the row removed alone it is the record's."""
+    """With the whole table the fact is no term, what the token count reads
+    (or, for a row that adds a fact, the value it adds); with the row removed
+    alone it is the record's."""
     rest = tuple(d for d in legacy.BODY if d.flag != flag)
-    assert _body_facts(_body_links(name)[k])[fact] == legacy.NO_BODY_TERMS[fact]
+    full = ADDED.get(flag, legacy.NO_BODY_TERMS[fact])
+    assert _body_facts(_body_links(name)[k])[fact] == full
     assert _body_facts(_body_links(name, rest)[k])[fact] == without
 
 
@@ -2143,11 +2158,14 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     (``terms.site``): a body link with none raises ``LookupError``
     (``bodies._record_facts``, the owner's ruling G50), which nothing on the
     tuner's path catches. None on the whole bulk (3,063 body links,
-    ``impact/terms-5-tokens/probe.py``); this walks the test snapshot, and with
-    the whole table every body link reads no term but those whose rows the
-    token count's slice 0 deleted (an option, a creature given up, a label,
-    an "if you win", an "if you don't"), which no number moves on, and its
-    slice 1's (a cast elsewhere)."""
+    ``impact/terms-5-tokens/probe.py``); this walks the test snapshot. With
+    the whole table a body link reads no outcome but those whose rows the
+    token count's slice 0 deleted (a label, an "if you win", an "if you
+    don't") and no other player's decision (L1h stands), and a condition only
+    where the record reads one with no table (the rows its slice 1 deleted:
+    an activation restriction, the small "if you do" rows) or where the one
+    row that adds a fact, L48, holds (:data:`ADDED`)."""
+    no_added = tuple(d for d in legacy.BODY if d.flag not in ADDED)
     seen = 0
     for card in snapshot_records():
         for tree in trees_for(card):
@@ -2156,11 +2174,22 @@ def test_every_body_link_of_the_snapshot_has_a_record():
                     if deaths.makes_creature_tokens(tree, unit, node):
                         assert tm.site(tree, node) is not None, card["name"]
                         seen += 1
-            for link in bodies.body_links(tree):
+            full = bodies.body_links(tree)
+            saved = legacy.BODY
+            try:
+                legacy.BODY = ()
+                empty = bodies.body_links(tree)
+                legacy.BODY = no_added
+                unadded = bodies.body_links(tree)
+            finally:
+                legacy.BODY = saved
+            for link, bare, was in zip(full, empty, unadded, strict=True):
                 facts = _body_facts(link)
                 assert set(facts["branch"]) <= {"labels", "won", "if_not"}
-                shown = {"optional", "sacrifices", "branch", "cast_elsewhere"}
-                assert {k: v for k, v in facts.items() if k not in shown} == {
-                    k: v for k, v in legacy.NO_BODY_TERMS.items() if k not in shown
-                }, card["name"]
+                assert facts["opponent_decides"] is False, card["name"]
+                for fact in ("conditional", "own_condition"):
+                    assert (
+                        facts[fact] in (False, getattr(bare, fact))
+                        or getattr(was, fact) != facts[fact]
+                    ), (card["name"], fact)
     assert seen > 0

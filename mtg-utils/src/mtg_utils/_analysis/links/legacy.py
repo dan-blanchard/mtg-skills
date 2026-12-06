@@ -675,10 +675,18 @@ The token count, slice 1 (ADR-0070's amendment "the token count, slice 1:
 the small rows"): L1j is deleted (A3, with the owner's G70 for its reason:
 a cast from a graveyard is never the cast the number counts, so Increasing
 Devotion's "If this spell was cast from a graveyard, create ten of those
-tokens instead" never comes).
+tokens instead" never comes); L48 is added, the other tables' row on their
+predicate and reading (the owner's G48: an event's qualifier keeps the
+condition value, a state written on a trigger is a condition), so the
+token count reads a trigger's event written as a condition as the removal,
+mana and card-draw numbers do (Mongrel Pack's "dies during combat", Haazda
+Marshal's "and at least two other creatures attack", Xyris, the Writhing
+Storm's "except the first one", Dark Depths' state trigger; on D-7 Battle
+Cruiser and Type-03 Borg Vessel the EventTime is their station tier, a
+condition by G53, which L1c holds on the granting static: one condition).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 22 (eight blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 23 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2958,7 +2966,9 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: Since the token count's slice 0 the token count reads every fact through
 #: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
 #: number are gone (L1i, L1k, L1m but L1my, L1r, L1s). The token count's
-#: slice 1 deletes L1j (a cast elsewhere, never the counted cast).
+#: slice 1 deletes L1j (a cast elsewhere, never the counted cast) and adds
+#: L48, the one row that gives a fact the record does not (the other tables'
+#: L48: a trigger's event written as a condition, G48).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3180,6 +3190,30 @@ BODY: tuple[Departure, ...] = (
         5,
         _body_row(_another_player_decides),
         reads=_no_other_decider,
+    ),
+    # G48: "An event's qualifier keeps the condition value until the event's
+    # rate reads it (...) A state condition written on a trigger stays a
+    # condition for good": the other tables' L48, the same predicate and
+    # reading (the trigger's own condition that is its event, added as an
+    # intervening "if"), so one deletion, when the event's rate reads the
+    # qualifier, reaches the four numbers. It ADDS a condition the record
+    # does not place (the record reads the event as no terms,
+    # terms.TRIGGER_EVENT_CONDITIONS), as the other three tables' L48 does;
+    # it comes after the rows that drop a condition (L1b, L1z, L1aa, L1c),
+    # which would drop it too. A station tier phase writes as the trigger's
+    # EventTime (D-7 Battle Cruiser's "3+ | At the beginning of combat on
+    # your turn", Type-03 Borg Vessel; terms._station_tier) is such a state
+    # (G53: a station tier is a condition), which the record places on the
+    # granting static and L1c holds: added here, it is one condition, read
+    # once.
+    Departure(
+        "L48",
+        ("conditional", "own_condition"),
+        "a trigger's event written as a condition (EventTime, MinCoAttackers,"
+        " ExceptFirstDrawInDrawStep) is an intervening 'if'",
+        7,
+        lambda d: _event_condition(d) is not MISSING,
+        reads=_event_as_intervening,
     ),
     # held: the "unless" gates its own sentence (WHERE-PUT), not the token
     Departure(
