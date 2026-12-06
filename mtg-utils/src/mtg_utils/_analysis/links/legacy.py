@@ -692,10 +692,20 @@ activation restriction on a state is a condition in every number; one on
 timing is none"; the record's restriction parts, ``terms.restriction_parts``,
 hold no timing and no attack the cost prices, so Essence Anchor's "Activate
 only during your turn and only if a card left your graveyard this turn"
-reads its second part alone, a level or a station tier among them, G53).
+reads its second part alone, a level or a station tier among them, G53);
+L1e, L1w, L1f and L1g are deleted (the owner's G54, "Do X. If you do, Y"
+with X mandatory a cost priced by its supply, "what the board cannot price
+keeps the condition value", ONE-VALUE and COST): a sacrifice naming a
+quality (Dreadfeast Demon), the card's own counters it does not enter with
+(Fishing Pole), another player's sacrifice (a state of the game: Gisa's
+Favorite Shovel), an option under a condition of its own (Wolf-Skull
+Shaman's kinship), an option phase could not parse (Aether Refinery's
+energy), each the one value; L1eg, split off L1e and blocked on a question
+for the coordinator, keeps Hofri Ghostforge's mandatory exile of the card
+that died, a supply COST names as measured.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 22 (eight blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 19 (nine blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2821,11 +2831,22 @@ def _mandatory_shape(d: BodyRead) -> str:
 
 
 def _mandatory(shape: str) -> Callable[[BodyRead], bool]:
-    """L1e and its splits: an "if you do" the record reads as a condition
-    after a mandatory instruction, of the shape ``shape``
-    (:func:`_mandatory_shape`)."""
+    """An "if you do" the record reads as a condition after a mandatory
+    instruction, of the shape ``shape`` (:func:`_mandatory_shape`): the rows
+    split off L1e (L1v, L1x, L1eg; L1e and L1w were deleted in the token
+    count's slice 1)."""
     waits = _waits_on("mandatory")
     return lambda d: waits(d) and _mandatory_shape(d) == shape
+
+
+def _mandatory_from_a_graveyard(d: BodyRead) -> bool:
+    """L1eg: an "if you do" the record reads as a condition after a mandatory
+    instruction that gives up cards from a graveyard (``After.what``
+    ``graveyard_cards``)."""
+    a = _on_share(d).record.after
+    return (
+        _mandatory("")(d) and a is not None and "graveyard_cards" in a.what
+    )
 
 
 def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
@@ -2861,9 +2882,10 @@ def _payment_wait(d: BodyRead) -> bool:
 
 
 def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]:
-    """L1f and L1y: an "if you do" (``did``) or "if you don't" (``did_not``)
-    the record reads as a condition after an option under a condition of its
-    own (:attr:`terms.After.waits_on` ``conditional_option``)."""
+    """An "if you do" (``did``) or "if you don't" (``did_not``) the record
+    reads as a condition after an option under a condition of its own
+    (:attr:`terms.After.waits_on` ``conditional_option``): L1y's shape (L1f's,
+    "if you do", deleted in the token count's slice 1)."""
     waits = _waits_on("conditional_option")
 
     def test(d: BodyRead) -> bool:
@@ -2976,8 +2998,10 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: Since the token count's slice 0 the token count reads every fact through
 #: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
 #: number are gone (L1i, L1k, L1m but L1my, L1r, L1s). The token count's
-#: slice 1 deletes L1j (a cast elsewhere, never the counted cast) and L1b
-#: (an activation restriction on a state, G52), and adds
+#: slice 1 deletes L1j (a cast elsewhere, never the counted cast), L1b (an
+#: activation restriction on a state, G52) and the small "if you do" rows,
+#: L1e, L1w, L1f and L1g (G54, ONE-VALUE, COST), holding Hofri Ghostforge
+#: behind L1eg, split off L1e, and adds
 #: L48, the one row that gives a fact the record does not (the other tables'
 #: L48: a trigger's event written as a condition, G48).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
@@ -3085,18 +3109,31 @@ BODY: tuple[Departure, ...] = (
         # Devotee, Tivash, Gloom Summoner: the pair scan's four links)
         delete_with=("L1c",),
     ),
-    # G54: "Do X. If you do, Y" with X mandatory is a cost priced by its
-    # supply, the condition value where the board cannot price it (G47's view
-    # already reads a "when you do" there as none)
+    # held, split off L1e in the token count's slice 1: a mandatory move of a
+    # card out of the controller's graveyard ("Whenever another nontoken
+    # creature you control dies, exile it. If you do, create a token that's a
+    # copy of that creature" — Hofri Ghostforge), whose supply the owner's COST
+    # names as measured ("cards in the graveyard") and the record reads as a
+    # condition (terms.paid_mandatory prices the card itself and the
+    # whitelist's supplies alone)
     Departure(
-        "L1e",
+        "L1eg",
         ("conditional", "own_condition"),
-        "an 'if you do' after a mandatory instruction that gives up something"
-        " of the controller's the board does not price is no condition of the"
-        " token count",
-        6,
-        _body_row(_mandatory("")),
+        "an 'if you do' after a mandatory move of a card out of a graveyard is"
+        " no condition of the token count",
+        1,
+        _body_row(_mandatory_from_a_graveyard),
         reads=_drop_after,
+        blocked_by="a question for the coordinator: the owner's COST names"
+        " 'cards in the graveyard' a measured supply ('A cost is priced by"
+        " supply where the board measures it, and is a condition where it does"
+        " not'), and the card Hofri Ghostforge exiles is the one whose death"
+        " set the trigger off (G54's reason for the card itself: 'always"
+        " payable'), while the record reads the wait as a condition"
+        " (terms.paid_mandatory): with L1eg deleted, Hofri Ghostforge reads"
+        " the condition value under the ceiling (1.141 to 0.602 on Commander,"
+        " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl); recommended: no"
+        " condition, the reading it keeps",
     ),
     # G54: "Giving up the card itself is always payable and is no condition"
     Departure(
@@ -3114,18 +3151,6 @@ BODY: tuple[Departure, ...] = (
         " do'; Riders of the Mark's 'return it', an 'it' the shared read cannot"
         " place): with L1v deleted, these would read the condition value",
     ),
-    # ONE-VALUE: whether another player has a creature to sacrifice is a state
-    # of the game, not their choice (the sacrifice is mandatory) and not a
-    # cost of the controller's
-    Departure(
-        "L1w",
-        ("conditional", "own_condition"),
-        "an 'if they do' after another player's mandatory sacrifice is no"
-        " condition of the token count",
-        1,
-        _body_row(_mandatory(_THEIR_SACRIFICE)),
-        reads=_drop_after,
-    ),
     # held: "exile up to one target creature card from an opponent's graveyard.
     # If you do" is the controller's option, which phase's parse drops
     Departure(
@@ -3141,16 +3166,6 @@ BODY: tuple[Departure, ...] = (
         " (no up_to, no TargetOnly), so the record reads the wait as on a"
         " mandatory instruction where the text gives the controller's option"
         " (G62, G84): with L1x deleted, it would read the condition value",
-    ),
-    # ONE-VALUE: an option under a condition of its own is that condition
-    Departure(
-        "L1f",
-        ("conditional", "own_condition"),
-        "an 'if you do' after an option under a condition of its own is no"
-        " condition of the token count",
-        4,
-        _body_row(_after_option_under_a_condition("did")),
-        reads=_drop_after,
     ),
     # FREE-DECLINE: "An 'if you don't' after the controller's own free option
     # is no condition": declining is open whether or not the option's own
@@ -3174,16 +3189,6 @@ BODY: tuple[Departure, ...] = (
         # its "if you don't" outcome (L1my) goes with it: deleted first, the
         # arm would be weighed beside L1y's condition
         delete_with=("L1my",),
-    ),
-    # COST: an option the record cannot read reads the one condition value
-    Departure(
-        "L1g",
-        ("conditional", "own_condition"),
-        "an 'if you do' after an option phase could not parse (waits on"
-        " 'unknown') is no condition of the token count",
-        3,
-        _body_row(_waits_on("unknown")),
-        reads=_drop_after,
     ),
     # ONE-VALUE: another player's choice reads the one value (C3)
     Departure(

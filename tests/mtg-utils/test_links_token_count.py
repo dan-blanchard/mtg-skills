@@ -179,6 +179,44 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # ``impact.once_after``, 0.65769) at the value, smaller than every
         # turn at the value (0.70 x 0.8271 = 0.5790): 0.65769 x 0.70
         ("Speaker of the Heavens", 0.4604),
+        # the small "if you do" rows, deleted in the token count's slice 1:
+        # a sacrifice naming a quality, a cost the board cannot price (the
+        # owner's COST and G54: "what the board cannot price keeps the
+        # condition value"; L1e): "At the beginning of your end step,
+        # sacrifice a non-Demon creature. If you do, create a token that's a
+        # copy of this creature." (Dreadfeast Demon, a creature of mana value
+        # 7, 2.130 before): once, on the turn it arrives (0.8248, the share of
+        # seen copies cast), at the value, smaller than every end step at the
+        # value (0.70 x 2.1305 = 1.4913): 0.8248 x 0.70
+        ("Dreadfeast Demon", 0.5774),
+        # an option under a condition of its own (ONE-VALUE; L1f): "Kinship —
+        # At the beginning of your upkeep, you may look at the top card of
+        # your library. If it shares a creature type with this creature, you
+        # may reveal it. If you do, create a 2/2 green Wolf creature token."
+        # (Wolf-Skull Shaman, a creature of mana value 2, 1.926 before): once,
+        # on the first upkeep after it arrives (``impact.once_after``,
+        # 0.64171), at the value: 0.64171 x 0.70
+        ("Wolf-Skull Shaman", 0.4492),
+        # an option phase could not parse, energy a supply the board does not
+        # measure (COST; L1g): "{T}: You get {E}, then you may pay one or more
+        # {E}. If you do, create an X/X black Aetherborn creature token"
+        # (Aether Refinery, an artifact of mana value 6, 1.628 before): once
+        # (0.7855) at the value: 0.7855 x 0.70
+        ("Aether Refinery", 0.5498),
+        # another player's sacrifice, a state of the game (ONE-VALUE; L1w),
+        # on an Equipment's trigger on its carrier (G73): the condition and
+        # the carrier's word, the value once: "Whenever equipped creature
+        # attacks, defending player sacrifices a creature of their choice. If
+        # they do, you create a Walker token." (Gisa's Favorite Shovel, an
+        # artifact of mana value 2, 1.686 on main, 0.877 with the word alone):
+        # 0.8773 x 0.70, not 0.70 twice (0.4298)
+        ("Gisa's Favorite Shovel", 0.6141),
+        # held behind L1eg (a question for the coordinator): "Whenever another
+        # nontoken creature you control dies, exile it. If you do, create a
+        # token that's a copy of that creature" (Hofri Ghostforge) keeps its
+        # reading, every death of a nontoken creature of yours at the measured
+        # rate
+        ("Hofri Ghostforge", 1.1405),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):

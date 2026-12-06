@@ -1827,7 +1827,7 @@ def test_l1a_is_read_with_the_rows_of_its_terms():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Seven rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Nine rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
@@ -1836,8 +1836,10 @@ def test_the_body_rows_a_gap_blocks():
     as another family's link fact's words, which no ruling reads for the
     token count yet, L1aa a first clause's condition the record carries onto
     a token the text gives without it, L1my the "if you don't" outcome on
-    L1y's links, which weighed beside L1y's condition would read it twice;
-    L1t and L1u hold an
+    L1y's links, which weighed beside L1y's condition would read it twice,
+    L1eg a mandatory move of a card out of a graveyard (Hofri Ghostforge's
+    exile of the card that died), a question for the coordinator since the
+    token count's slice 1; L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1852,6 +1854,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1my",
         "L1z",
         "L1aa",
+        "L1eg",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1921,24 +1924,19 @@ ADDED = {"L48": True}
         # and green Pest creature token" (the "when you do" after the
         # mandatory replacement is no condition, G47: a payment is left)
         ("L1d", "Valentin, Dean of the Vein", 0, "conditional", True),
-        # "At the beginning of your end step, sacrifice a non-Demon creature. If
-        # you do, create a token that's a copy of this creature."
-        ("L1e", "Dreadfeast Demon", 0, "conditional", True),
+        # "Whenever another nontoken creature you control dies, exile it. If
+        # you do, create a token that's a copy of that creature" (a mandatory
+        # move of a card out of a graveyard, held: a question for the
+        # coordinator)
+        ("L1eg", "Hofri Ghostforge", 0, "conditional", True),
         # "At the beginning of your end step, if this creature attacked this
         # turn, return it to its owner's hand. If you do, create a number of
         # 1/1 white Human Soldier creature tokens equal to its toughness."
         ("L1v", "Riders of the Mark", 0, "conditional", True),
-        # "Whenever equipped creature attacks, defending player sacrifices a
-        # creature of their choice. If they do, you create a Walker token."
-        ("L1w", "Gisa's Favorite Shovel", 0, "conditional", True),
         # "At the beginning of your end step, exile up to one target creature
         # card from an opponent's graveyard. If you do, create a token that's a
         # copy of this creature."
         ("L1x", "Uchuulon", 0, "conditional", True),
-        # "you may look at the top card of your library. If it shares a creature
-        # type with this creature, you may reveal it. If you do, create a 2/2
-        # green Wolf creature token."
-        ("L1f", "Wolf-Skull Shaman", 0, "conditional", True),
         # "If it's a permanent card, you may put it onto the battlefield under
         # your control. If you don't, create a 1/1 blue Fish creature token."
         ("L1y", "Fishing Gear", 0, "conditional", True),
@@ -1948,9 +1946,6 @@ ADDED = {"L48": True}
         # creature token." (the Insect's one open condition is the payment's,
         # carried from the first clause)
         ("L1aa", "Springheart Nantuko", 0, "conditional", True),
-        # "{T}: You get {E}, then you may pay one or more {E}. If you do, create
-        # an X/X black Aetherborn creature token"
-        ("L1g", "Aether Refinery", 0, "conditional", True),
         # "they may tap that permanent. If they don't, you create a 1/1 white
         # Vampire creature token with lifelink."
         ("L1h", "Charismatic Conqueror", 0, "opponent_decides", True),
@@ -2038,6 +2033,23 @@ def test_every_body_row_has_a_real_card():
         # activation restriction on a state, G52: L1b was deleted in the token
         # count's slice 1)
         ("Luminarch Ascension", 0, "conditional", True),
+        # the small "if you do" rows, deleted in the token count's slice 1
+        # (G54, ONE-VALUE, COST): "At the beginning of your end step, sacrifice
+        # a non-Demon creature. If you do, create a token that's a copy of this
+        # creature." (L1e: a sacrifice naming a quality)
+        ("Dreadfeast Demon", 0, "conditional", True),
+        # "Whenever equipped creature attacks, defending player sacrifices a
+        # creature of their choice. If they do, you create a Walker token."
+        # (L1w: whether they have one, a state of the game)
+        ("Gisa's Favorite Shovel", 0, "conditional", True),
+        # "you may look at the top card of your library. If it shares a creature
+        # type with this creature, you may reveal it. If you do, create a 2/2
+        # green Wolf creature token." (L1f: an option under a condition)
+        ("Wolf-Skull Shaman", 0, "conditional", True),
+        # "{T}: You get {E}, then you may pay one or more {E}. If you do, create
+        # an X/X black Aetherborn creature token" (L1g: an option phase could
+        # not parse)
+        ("Aether Refinery", 0, "conditional", True),
     ],
 )
 def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
