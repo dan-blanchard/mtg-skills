@@ -1,5 +1,5 @@
-"""The legacy departures of card draw and mana (``links.legacy``, terms slices
-2 and 3).
+"""The legacy departures of card draw, mana, removal and the token links
+(``links.legacy``, terms slices 2 to 5).
 
 The card-draw and mana links read their condition, option, decider and
 resolving-cost facts off the terms record; every place a family's reading
@@ -856,8 +856,8 @@ def test_l48_of_card_draw_is_deleted_alone():
 
 
 def _family_links(name: str, **tables: tuple[legacy.Departure, ...]) -> dict:
-    """A card's leave, card-draw and mana links, each family built with the
-    tables given in place of ``legacy``'s."""
+    """A card's leave, card-draw, mana and body links, each family built with
+    the tables given in place of ``legacy``'s."""
     saved = {k: getattr(legacy, k) for k in tables}
     for k, v in tables.items():
         setattr(legacy, k, v)
@@ -867,6 +867,7 @@ def _family_links(name: str, **tables: tuple[legacy.Departure, ...]) -> dict:
             "removal": [k for t in trees for k in deaths.death_links(t, leaves=True)],
             "card draw": [k for t in trees for k in draws._tree_links(t)],
             "mana": [k for t in trees for k in mana._held_links(t)],
+            "tokens": [k for t in trees for k in bodies.body_links(t)],
         }
     finally:
         for k, v in saved.items():
@@ -983,7 +984,7 @@ def test_the_removal_rows_turn_only_removal():
     links of all three families (``impact/terms-4/usescan.py`` scans every
     card with two or more)."""
     full = _family_links("Hearthhull, the Worldseed")
-    assert all(full.values())
+    assert all(full[family] for family in ("removal", "card draw", "mana"))
     for name, own in (("DEATH", "removal"), ("DRAW", "card draw"), ("MANA", "mana")):
         empty = _family_links("Hearthhull, the Worldseed", **{name: ()})
         for family, links in full.items():
@@ -1809,3 +1810,264 @@ def test_c7_the_state_rows_other_cards_read_their_condition():
             k for k in _leave_links("Goham Djinn", rows) if k.verb == "AddToughness"
         ]
         assert djinn.conditional
+
+
+# ── slice 5: the token links (legacy.BODY) ─────────────────────────────────────
+
+
+def _body_links(
+    name: str, table: tuple[legacy.Departure, ...] | None = None
+) -> list[bodies.BodyLink]:
+    """Every body link of a card, built afresh (``bodies.body_links``, not the
+    per-card memo) with ``table`` as ``legacy.BODY`` (the table as it stands
+    by default)."""
+    saved = legacy.BODY
+    legacy.BODY = saved if table is None else table
+    try:
+        return [
+            link
+            for tree in trees_for(test_card(name))
+            for link in bodies.body_links(tree)
+        ]
+    finally:
+        legacy.BODY = saved
+
+
+def _body_facts(link: bodies.BodyLink) -> dict:
+    """A body link's record facts (``legacy.BODY_DERIVED``), an outcome by its
+    kind."""
+    facts = {name: getattr(link, name) for name in legacy.BODY_DERIVED}
+    facts["branch"] = tuple(b.kind for b in link.branch)
+    return facts
+
+
+def test_the_body_table_is_well_formed():
+    """Each row of ``legacy.BODY`` names its flag (the census's L1, a letter a
+    shape), the derived facts it turns, a reason and the cards it changes
+    (over the whole bulk), and does one thing: rewrites what the derivation
+    reads or sets a value."""
+    for dep in legacy.BODY:
+        assert re.fullmatch(r"L1[a-z]", dep.flag)
+        assert dep.facts
+        assert set(dep.facts) <= set(legacy.BODY_DERIVED)
+        assert dep.reason
+        assert dep.cards > 0
+        assert (dep.reads is not None) + (dep.sets is not legacy.UNSET) == 1
+        assert dep.words is None
+        assert dep.flag not in dep.delete_with
+    flags = [dep.flag for dep in legacy.BODY]
+    assert len(set(flags)) == len(flags)
+    assert {f for dep in legacy.BODY for f in dep.delete_with} <= set(flags)
+    assert set(legacy.NO_BODY_TERMS) == set(legacy.BODY_DERIVED)
+
+
+def test_the_body_rows_a_gap_blocks():
+    """Three rows cannot be deleted without a wrong answer: L1a holds the
+    token links on a trigger at every player's step by the owner's ruling
+    G46; L1t and L1u hold an "unless" the text does not put on the
+    instruction that makes the token ("Counter target spell unless its
+    controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
+    token." — Abstruse Interference; the made token's own "unless its
+    controller pays {1}" — Mage's Attendant)."""
+    assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {"L1a", "L1t", "L1u"}
+    for name in ("Abstruse Interference", "Mage's Attendant"):
+        (link,) = _body_links(name, ())
+        assert link.opponent_decides is True
+        (link,) = _body_links(name)
+        assert link.opponent_decides is False
+
+
+def test_an_empty_body_table_reads_the_record_alone():
+    """With no row, each fact is the record's view on the controller's share:
+    "Create six 1/1 white Kor Soldier creature tokens. If this spell was
+    kicked, create twelve of those tokens instead." (Conqueror's Pledge): the
+    twelve wait on the kicker, the controller's own condition, in an
+    "instead"; with the table, no term."""
+    six, twelve = _body_links("Conqueror's Pledge", ())
+    tree = trees_for(test_card("Conqueror's Pledge"))[0]
+    found = [
+        tm.site(tree, node)
+        for unit in tree.units
+        for _c, node in deaths.instructions(unit.effects)
+        if deaths.makes_creature_tokens(tree, unit, node)
+    ]
+    assert (six.count, twelve.count) == (6, 12)
+    for link, s in zip((six, twelve), found, strict=True):
+        assert s is not None
+        assert link.conditional is tm.conditional(s, share="you")
+        assert link.own_condition is tm.own_condition(s, share="you")
+        assert link.branch == legacy.branches(s)
+    assert (twelve.conditional, twelve.own_condition) == (True, True)
+    assert six.conditional is False
+    assert _body_facts(twelve)["branch"] == ("instead",)
+    for link in _body_links("Conqueror's Pledge"):
+        assert _body_facts(link) == legacy.NO_BODY_TERMS
+
+
+@pytest.mark.parametrize(
+    ("flag", "name", "k", "fact", "without"),
+    [
+        # (the row, card, which of its body links, the fact the row turns, its
+        # value with the row removed alone, written from the card's text; with
+        # the whole table every fact is no term)
+        # "At the beginning of each end step, if you gained 4 or more life this
+        # turn, create a 4/4 white Angel creature token with flying."
+        ("L1a", "Angelic Accord", 0, "conditional", True),
+        # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
+        # only if this enchantment has four or more quest counters on it."
+        ("L1b", "Luminarch Ascension", 0, "conditional", True),
+        # "At the beginning of combat on your turn, if you control your
+        # commander, create two 1/1 red Goblin creature tokens."
+        ("L1c", "Siege-Gang Lieutenant", 0, "conditional", True),
+        # "Whenever this creature attacks, you may pay {E}{E}. If you do,
+        # create a 1/1 colorless Servo artifact creature token."
+        ("L1d", "Aether Chaser", 0, "conditional", True),
+        # "At the beginning of your end step, sacrifice a non-Demon creature. If
+        # you do, create a token that's a copy of this creature."
+        ("L1e", "Dreadfeast Demon", 0, "conditional", True),
+        # "you may look at the top card of your library. If it shares a creature
+        # type with this creature, you may reveal it. If you do, create a 2/2
+        # green Wolf creature token."
+        ("L1f", "Wolf-Skull Shaman", 0, "conditional", True),
+        # "{T}: You get {E}, then you may pay one or more {E}. If you do, create
+        # an X/X black Aetherborn creature token"
+        ("L1g", "Aether Refinery", 0, "conditional", True),
+        # "they may tap that permanent. If they don't, you create a 1/1 white
+        # Vampire creature token with lifelink."
+        ("L1h", "Charismatic Conqueror", 0, "opponent_decides", True),
+        # "Counter target spell unless its controller pays {1}. You create a
+        # 1/1 colorless Eldrazi Scion creature token."
+        ("L1t", "Abstruse Interference", 0, "opponent_decides", True),
+        # "create a 1/1 blue Wizard creature token with "{1}, Sacrifice this
+        # token: Counter target noncreature spell unless its controller pays
+        # {1}.""
+        ("L1u", "Mage's Attendant", 0, "opponent_decides", True),
+        # "Whenever one or more +1/+1 counters are put on this creature, you may
+        # create a 4/4 green Beast creature token."
+        ("L1i", "Herd Baloth", 0, "optional", True),
+        # "If this spell was cast from a graveyard, create ten of those tokens
+        # instead."
+        ("L1j", "Increasing Devotion", 1, "cast_elsewhere", True),
+        # "Whenever you attack, you may sacrifice another creature. When you do,
+        # choose two — • Create two 1/1 red and white Soldier creature tokens"
+        ("L1k", "Caesar, Legion's Emperor", 0, "sacrifices", 1),
+        # "If this spell was kicked, create twelve of those tokens instead."
+        ("L1l", "Conqueror's Pledge", 1, "branch", ("instead",)),
+        # "If you don't, create First Mate Ragavan, a legendary 2/1 red Monkey
+        # Pirate creature token."
+        ("L1m", "Baral and Kari Zev", 0, "branch", ("if_not",)),
+        # "Otherwise, create one of those tokens."
+        ("L1n", "Brood Birthing", 1, "branch", ("otherwise",)),
+        # "roll a d20. 1—9 | Create a 1/1 red Goblin creature token."
+        ("L1o", "Swarming Goblins", 0, "branch", ("die",)),
+        # "Flip a coin. If you win the flip, create a 5/5 colorless Djinn
+        # artifact creature token with flying."
+        ("L1p", "Bottle of Suleiman", 0, "branch", ("flip",)),
+        # "Whenever Cult of Skaro attacks, choose one at random — (…) Sec —
+        # Create a 3/3 black Dalek artifact creature token with menace."
+        ("L1q", "Cult of Skaro", 0, "branch", ("random",)),
+        # "For each player, choose friend or foe. Each friend creates a token
+        # that's a copy of a creature they control."
+        ("L1r", "Zndrsplt's Judgment", 0, "branch", ("labels",)),
+    ],
+)
+def test_each_body_row_turns_a_real_card(flag, name, k, fact, without):
+    """With the whole table the fact is no term, what the token count reads;
+    with the row removed alone it is the record's."""
+    rest = tuple(d for d in legacy.BODY if d.flag != flag)
+    assert _body_facts(_body_links(name)[k])[fact] == legacy.NO_BODY_TERMS[fact]
+    assert _body_facts(_body_links(name, rest)[k])[fact] == without
+
+
+def test_every_body_row_but_one_has_a_real_card():
+    """Every row but L1s has a card above. L1s's one card is "You and target
+    opponent arm-wrestle. If you win, create a 3/3 green Ape creature token."
+    (Side to Side), legal in no format, so no test reads it."""
+    params = next(
+        m
+        for m in test_each_body_row_turns_a_real_card.pytestmark
+        if m.name == "parametrize"
+    )
+    assert {row[0] for row in params.args[1]} == {d.flag for d in legacy.BODY} - {"L1s"}
+
+
+def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
+    """The facts of a card's body links that, with the rows ``deleted``, are
+    neither the token count's reading (the whole table) nor the record's (an
+    empty table): (link, fact)."""
+    full = _body_links(name)
+    empty = _body_links(name, ())
+    gone = _body_links(name, tuple(d for d in legacy.BODY if d.flag not in deleted))
+    assert len(full) == len(empty) == len(gone)
+    return [
+        (k, fact)
+        for k, (a, b, c) in enumerate(
+            zip(
+                *(map(_body_facts, links) for links in (full, empty, gone)), strict=True
+            )
+        )
+        for fact in a
+        if c[fact] not in (a[fact], b[fact])
+    ]
+
+
+def test_the_body_rows_each_row_is_deleted_with():
+    """L1d is deleted with L1c: "At the beginning of your end step, if a
+    creature died this turn, you may pay {1}. If you do, create a 1/1 black
+    Skeleton creature token." (Death-Priest of Myrkul): with L1d deleted alone
+    the controller's payment is the link's one condition (L1c drops the
+    game's), so every condition reads as the controller's own, neither the
+    token count's reading nor the record's. Deleted together, either."""
+    assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
+        "L1d": ("L1c",)
+    }
+    assert _body_neither("Death-Priest of Myrkul", frozenset({"L1d"})) == [
+        (0, "own_condition")
+    ]
+    for dep in legacy.BODY:
+        closure = legacy.deleted_with(dep.flag, legacy.BODY)
+        assert _body_neither("Death-Priest of Myrkul", closure) == [], dep.flag
+
+
+def test_the_body_table_turns_only_the_token_links():
+    """A row of ``legacy.BODY`` turns no leave, card-draw or mana link, and a
+    row of another table no body link: "Draw a card and create a 1/1 white
+    Rabbit creature token. Then each opponent may draw a card and create a 1/1
+    white Rabbit creature token." (Tempt with Bunnies) and Caesar, Legion's
+    Emperor's "Create two 1/1 red and white Soldier creature tokens" beside
+    "You draw a card" have links of two families."""
+    for name in ("Tempt with Bunnies", "Caesar, Legion's Emperor"):
+        full = _family_links(name)
+        assert full["tokens"]
+        assert full["card draw"]
+        for table, own in (
+            ("BODY", "tokens"),
+            ("DEATH", "removal"),
+            ("DRAW", "card draw"),
+            ("MANA", "mana"),
+            ("USES", ""),
+        ):
+            empty = _family_links(name, **{table: ()})
+            for family, links in full.items():
+                if family != own and (table != "USES" or family == "tokens"):
+                    assert empty[family] == links, (name, table, family)
+
+
+def test_every_body_link_of_the_snapshot_has_a_record():
+    """Every instruction a body link is built from has a record at its key
+    (``terms.site``): a body link with none raises ``LookupError``
+    (``bodies._record_facts``, the owner's ruling G50), which nothing on the
+    tuner's path catches. None on the whole bulk (3,063 body links,
+    ``impact/terms-5-tokens/probe.py``); this walks the test snapshot, and with
+    the whole table every body link reads no term."""
+    seen = 0
+    for card in snapshot_records():
+        for tree in trees_for(card):
+            for unit in tree.units:
+                for _c, node in deaths.instructions(unit.effects):
+                    if deaths.makes_creature_tokens(tree, unit, node):
+                        assert tm.site(tree, node) is not None, card["name"]
+                        seen += 1
+            for link in bodies.body_links(tree):
+                assert _body_facts(link) == legacy.NO_BODY_TERMS, card["name"]
+    assert seen > 0
