@@ -1,7 +1,9 @@
 ## Amendment, 2026-12-08: record fixes, part five: whose turn, whose gain, and six more one-card gaps
 
 Rows of `links.legacy` blocked by a gap in the terms record, a shared read or a number's
-reading. Each fix closes one gap, one commit each (two follow-ups, each its own commit),
+reading. Each fix closes one gap, one commit each (two follow-ups, each its own commit) (the ids
+below are the commits as built, before the rebase onto 9234757f: they name the proof
+folder's dumps; the commits on main carry other ids),
 and deletes or narrows the rows that then turn nothing. Proofs with the proof kit over
 every card the bulk holds (35,454), outputs in
 `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/` (one `noneeds` dump per commit,
@@ -35,8 +37,9 @@ repository's own lookups (`kit/card.sh`, `cards/`); rules are `rules-lookup` on 
 - G96 to G99 (the coordinator's, under the owner's delegation, on this slice's questions):
   G96, "A static's condition on whose turn it is is no condition: it is a fact of the turn
   structure, counted on the turns it names."; G97, "Ardent Dustspeaker stays at one use in
-  full, by the owner's G72"; G98, "Neera, Wild Mage stays held at main's 0.589 cards, known
-  wrong" ("the spell given up is a card of yours lost for the card gained"); G99, "Devouring
+  full, by the owner's G72"; G98, as revised on the review, "Neera, Wild Mage
+  reads the one condition value by the owner's COST ruling (0.412 on Commander); held at
+  main's 0.589 until the next record-fixes slice builds it"; G99, "Devouring
   Sugarmaw keeps its link and its 0.425 on your own side".
 
 ### Fix 1: whose turn it is, measured, then built by G96 (DEATH L32c, DRAW L27d deleted)
@@ -136,7 +139,7 @@ With both, DRAW L2e's cards read:
 
 | card | text the play waits on | main | now | hand |
 |---|---|---|---|---|
-| Party Thrasher | "you may discard a card. If you do, exile the top two cards (...), then choose one of them. You may play that card this turn." | 0.563 / 0.654 / 0.610 | 0.821 / 1.005 / 0.870 | a discard, spare cards (COST): each first main phase, capped by them: 0.9154 uses (the number's own) x 0.95 x 1 (its window share, the number's own) on Commander |
+| Party Thrasher | "you may discard a card. If you do, exile the top two cards (...), then choose one of them. You may play that card this turn." | 0.563 / 0.654 / 0.610 | 0.821 / 1.005 / 0.870 | a discard, spare cards (COST): each first main phase, capped by them: 0.9154 uses (the number's own) x 0.95 x 1.0 cards a use (the number's own: both exiled cards at the stated this-turn share 0.5, where the text plays the one chosen; and the discard is not counted as a card taken: the backlog) on Commander |
 | Redcap Gutter-Dweller | "you may sacrifice another creature. If you do, (...) exile the top card of your library. You may play that card this turn." | 0.217 / 0.294 / 0.289 | 0.557 / 0.894 / 0.805 | a plain creature (CREATURE-COST): 1.6947 uses (its own sacrifice's reading) x 0.95 x 0.5 on Commander |
 | Ardent Dustspeaker | "you may put an instant or sorcery card from your graveyard on the bottom of your library. If you do, (...)" | 0.369 / 0.542 / 0.553 | held | |
 | Neera, Wild Mage | "you may put it on the bottom of its owner's library. If you do, reveal cards (...)" | 0.423 / 0.524 / 0.589 | held | |
@@ -148,9 +151,10 @@ always payable, it would repeat: 0.960). L2e is narrowed to them (W5,
 `legacy._carried_unmeasured`: a carried wait on an unmeasured give-up of the controller's)
 and the new DRAW L65 reads them as before the carry (no condition), both blocked and RULED:
 G97 keeps Ardent Dustspeaker at one use in full by G72 (0.553), released by a measured input
-of the instant and sorcery cards in your graveyard; G98 keeps Neera at main's 0.589, known
-wrong (the spell given up is a card taken, near no cards gained), released when a spell given
-up from the stack is read as a card taken. The proof found three more movers (`verdict-7ad72e7e-vs-7d42d84b.txt`, the fix with
+of the instant and sorcery cards in your graveyard; G98, as revised on the review, reads Neera at
+the one condition value by the owner's COST ruling (0.412: its give-up is one no input
+measures, and G72's words do not reach it), held at main's 0.589 behind L65 until the next
+record-fixes slice builds it (that the spell given up is also a card taken is a backlog note). The proof found three more movers (`verdict-7ad72e7e-vs-7d42d84b.txt`, the fix with
 its W5 follow-up 7ad72e7e, which keeps an instruction's own "if you do" out of W5: Reno and
 Rude's "Then you may sacrifice another creature or artifact. If you do, you may play the
 exiled card this turn" read no condition in the first proof, 871d293b, whose scan showed
@@ -201,8 +205,7 @@ The brief asked for the link's sacrifice to read the record's payment, so a non-
 give-up counts no creature of yours. For Devouring Sugarmaw ("At the beginning of your
 upkeep, you may sacrifice an artifact, enchantment, or token. If you don't, tap this
 creature.") the record's payment names "a token" (`what` token), no plain creature, yet a
-creature token is a creature, and the controller can pick an artifact or enchantment
-creature too: counting no creature of yours (0.425 to 0 on Commander, 0.320 to 0 limited,
+creature token is a creature: counting no creature of yours (0.425 to 0 on Commander, 0.320 to 0 limited,
 0.434 to 0 Brawl) is not the text's, and counting one each upkeep when one is a token,
 artifact or enchantment needs a share no input measures. L17c is narrowed (2 cards to 1)
 to a punisher sacrifice that can take a creature (`DeathRead.hit`), Devouring Sugarmaw held
@@ -262,7 +265,9 @@ Hired Giant, Old-Growth Dryads, Party Thrasher, Ral and the Implicit Maze, Redca
 Gutter-Dweller, Rootweaver Druid, Rotisserie Elemental, Ryan Sinclair, Tempting Contract,
 Terrapact Intimidator, The Infamous Cruelclaw, Yawgmoth Demon, Ziatora's Envoy); lanes 0;
 the scan 28 rows, none not ok; the need pages change in values on 26 Commander and 11
-Historic Brawl needs (10 in order), none in its top 10 or top 25 (`topn-commander.txt`,
+Historic Brawl needs (10 in order) (the 26 Commander values are Yawgmoth Demon's, fix 7's
+`certain` now True, at about place 2,233 of 6,633; the Historic Brawl values and orders are
+Biting-Palm Ninja's), none in its top 10 or top 25 (`topn-commander.txt`,
 `topn-brawl.txt`: 0 of 505 and 0 of 344). VERDICT: "TUNER-READ VALUES MOVED (scoring run needed): yours on 1 cards; need pages (Commander board): 0 in order, 26 in values, 0 needs on one side only; need pages (Historic Brawl board): 10 in order, 11 in values, 0 needs on one side only".
 
 CI's checks on fb68b123 (`tools/ci.sh`, `ci-fb68b123.txt`: ruff, format, `uvx ty check src/` clean; mtg-utils 14,626 passed, 952 skipped; every skill's suite passed) and the standing checks (`standing-checks-fb68b123.txt`, with `standing-tree-fb68b123.json`, moved into the folder: a/b PASS 40, c PASS) pass.
@@ -285,11 +290,43 @@ The tables as the code has them (since G96's commit): DRAW 13 rows (eleven block
 
 Left (the backlog's "What record fixes, part five left"): Orochi Merge-Keeper's upgrade (G57
 across two abilities); Ardent Dustspeaker (G97: released by a measured input of a named kind
-of card in your graveyard), Neera (G98, known wrong: released when a spell given up from the
-stack is read as a card taken) and Devouring Sugarmaw (G99: released by a measured token
+of card in your graveyard), Neera (G98 as revised: the condition value, 0.412, by the owner's COST
+ruling; built in the next record-fixes slice) and Devouring Sugarmaw (G99: released by a measured token
 supply), each ruled and held at main's; a pool of exiled cards' constraint (Cosmic Cube, Kiora); Biting-Palm Ninja's exile
 link of the card itself (an older misread); a decider who may be the controller on a gain
 that is that player's own (Arcane Denial); the per-opponent count (MANA L7b's cards); and
-three steps of the slice's process that slipped: the backlog entries closed in the docs
+four steps of the slice's process that slipped: the backlog entries closed in the docs
 commit, not each fix's; one `build-card-snapshot` run overlapped another agent's dump; fix 8's
-mana pin test caught only after its commit.
+mana pin test caught only after its commit; fix 5's first proof failed its table scan and
+was put right in a follow-up commit.
+
+The census of every carried wait of fix 5 (40 cards) finds four the text does not give, none
+read by a number: Break Out and Whiskervale Forerunner ("Put the rest on the bottom of your
+library" carries the "If you didn't put it onto the battlefield" of the clause before it; the
+rest are the dig's, and go to the bottom whatever happens), Forgotten Lore and Shrouded Lore
+("Then put the last chosen card into your hand" carries the {G} / {B} payment; the put happens
+whether or not it is paid). Known wrong: the backlog.
+
+### The rebase and what the review left (2026-12-08)
+
+The coordinator rebased the slice onto main 9234757f (the token links read the record), with
+conflicts in `legacy.py` only (an import list and the docstring), and dropped an import the
+combined code no longer uses (04ec8b43). Against main's baseline
+(`kit/baselines/ed5ae7d4083a7a19118c2b1814eb8e3711f45f3a`;
+`review-record-fixes-5/verdict-coordinator.txt`): the same six cards' numbers, link facts on
+17 cards, lanes 0, scan 26 rows, none not ok. CI passed and scoring run N138 changed no swap
+pair on any of the three deck sets.
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-record-fixes-5.md`) worked
+every mover by hand before reading the builder's (all equal), found each of nine mutations
+caught by a named test, and no need page changing its top 10 or top 25. It judged G96, G97
+and G99 to follow the owner's words and G98 NOT to: the owner's COST ruling reads a give-up
+no input measures at the one condition value, and G72's words (a card of a named kind in a
+graveyard, a library or the card's own exile pile) do not reach Neera's spell. G98 is
+revised accordingly (0.412; built in the next slice; Neera stays at main's behind L65 until
+then). Its other findings move nothing the tuner reads and go to the backlog: fix 5's four
+wrong carries (above); `Decider.aligned` True on some gains that are the controller's own
+(Bane, Lord of Darkness; Covenant of Minds); Biting-Palm Ninja's link reads "Exile that card"
+as the Ninja exiling itself, so its true value is 0 and the new 0.813 on Brawl is only
+different (a number the tuner reads: first in the next slice); older card-draw misreads behind
+Party Thrasher, The Infamous Cruelclaw and Zur's Weirding.

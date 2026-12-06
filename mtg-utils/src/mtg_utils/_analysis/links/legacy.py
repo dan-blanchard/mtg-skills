@@ -1406,10 +1406,10 @@ _UNMEASURED_CARRIED = (
     " value's 0.387), released by a measured input of the instant and sorcery"
     " cards in your graveyard by turn; G98, Neera, Wild Mage's 'you may put it"
     " on the bottom of its owner's library. If you do, reveal cards (...) You"
-    " may cast that card' stays at 0.589, KNOWN WRONG (the spell given up is a"
-    " card of yours lost for the card gained, near no cards gained at all;"
-    " neither 0.412 nor 0.960 is nearer), released when a spell given up from"
-    " the stack is read as a card taken"
+    " may cast that card' reads the one condition value by the owner's COST"
+    " ruling (0.412 on Commander: a give-up no input measures, which G72's"
+    " words do not reach; G98 as revised on the review), held at main's 0.589"
+    " until the next record-fixes slice builds it"
 )
 
 DRAW_HOLDS: tuple[Departure, ...] = (

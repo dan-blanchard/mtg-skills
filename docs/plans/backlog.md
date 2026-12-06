@@ -1352,9 +1352,27 @@ phase-rs issue.
   beside it as one outcome. (c) DRAW L2e and L65, Ardent Dustspeaker and Neera, Wild Mage: a
   carried wait on a give-up the board does not measure: RULED, G97 (Ardent Dustspeaker one
   use in full by G72, 0.553 on Commander; released by a measured input of the instant and
-  sorcery cards in your graveyard by turn) and G98 (Neera at main's 0.589, KNOWN WRONG: a
-  spell given up from the stack is a card taken, near no cards gained; released when that is
-  read). (d) DRAW L2g, Cosmic Cube
+  sorcery cards in your graveyard by turn) and G98 as revised on the review (Neera reads the one condition value by the owner's COST
+  ruling, 0.412 on Commander; held at main's 0.589 behind L65 until the next record-fixes
+  slice builds it; that the spell given up is also a card taken is a note for the card-draw
+  number). (k) Fix 5's carried wait is wrong on four cards (Break Out, Whiskervale
+  Forerunner, Forgotten Lore, Shrouded Lore): `reads.acts_on_earlier_result` takes the
+  nearest earlier clause, but there the back reference names the dig's set or the first
+  choice. No number reads it. (l) A discard given up as an ability resolves, for a play or a
+  cast (Party Thrasher, Ral and the Implicit Maze's chapter II, The Infamous Cruelclaw's
+  alternative cost), is priced as a cost (`spends`) but is not counted as a card taken
+  (`DrawLink.discards` 0). An activation cost's discard is counted (`draws._cost_discard`),
+  and so is a together discard (Akki Ronin, `discards` 1). Party Thrasher's play also reads
+  both exiled cards (amount 2) where the text plays the one chosen. Card draw only. (m)
+  `Decider.aligned` for another player's "may" reads the clause's actor, so it is True on
+  gains that are the controller's: Bane, Lord of Darkness's "target opponent may have you
+  draw a card" (Shakedown Heavy's same words read False), and Covenant of Minds's "put those
+  cards into your hand". No number reads it: only another player's share does. (n) Zur's
+  Weirding's "Otherwise, that player draws a card" is the draw it replaced, so no card is
+  gained; the number reads 0.238 on Commander. (o) Sin Prodder and Protection Racket have no
+  card-draw link for "Otherwise, put that card into your hand". (p) FIRST IN THE NEXT SLICE,
+  tuner-read: Biting-Palm Ninja's link reads "Exile that card" as the Ninja exiling itself
+  (its true value on your own side is 0; 0.813 on Brawl after this slice, 0.860 before). (d) DRAW L2g, Cosmic Cube
   and Kiora: a constraint filtering a pool of exiled cards ("from among them"), which the
   record does not read (no number either way); the five spells of that shape (Hazoret's
   Undying Fury, Villainous Wealth) read it as no condition, main's reading. (e) DEATH L17c,
