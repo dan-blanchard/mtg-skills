@@ -1872,6 +1872,27 @@ def _watches_itself(ctx: _Ctx, target: object) -> bool:
     )
 
 
+def _itself_in_a_graveyard(ctx: _Ctx, target: object) -> bool:
+    """Whether ``target`` is the card itself where its own trigger finds it in
+    a graveyard: one that works only from there
+    (``reads.works_only_from_graveyard``: "Whenever you scry, if you control
+    an Island, you may exile this card from your graveyard" — Council's
+    Deliberation), or one whose event puts it there ("When this creature
+    dies, you may exile it" — The Balrog of Moria; CR 700.4: "dies" means "is
+    put into a graveyard from the battlefield"). Not an "it" phase writes for
+    other cards on a trigger of the card's own entering (Specter of
+    Mortality's "exile one or more creature cards from your graveyard")."""
+    if ctx.kind not in _TRIGGER_KINDS or not _watches_itself(ctx, target):
+        return False
+    if ctx.unit is not None and r.works_only_from_graveyard(ctx.unit):
+        return True
+    root = ctx.root
+    return (
+        getattr(root, "mode", None) == "ChangesZone"
+        and getattr(root, "destination", None) == "Graveyard"
+    )
+
+
 def _object_zone(ctx: _Ctx, node: object) -> str:
     """Where the object a resolving move takes is as the move begins: the
     move's own ``origin``, a bounce's battlefield, the zone its target filter
@@ -1972,7 +1993,16 @@ def _action_what(ctx: _Ctx, node: object) -> What | None:
         ):
             return None
         if zone == "Graveyard":
-            return "graveyard_cards"
+            # the card itself, where its own ability or trigger finds it in the
+            # graveyard, is the card given up (the coordinator's ruling G81 of
+            # 2026-12-06, under the owner's delegation: "An option that exiles
+            # the card itself from a graveyard is a cost that goes off once,
+            # no condition"); any other card there is a graveyard card
+            return (
+                "the_card"
+                if _itself_in_a_graveyard(ctx, target)
+                else ("graveyard_cards")
+            )
         if zone == "Hand":
             return "discard"
         if _watches_itself(ctx, target):
@@ -3271,7 +3301,14 @@ class _Builder:
             ):
                 first = first or pkey
             return first
-        if not self._asked_about(wrapper):
+        if not self._asked_about(wrapper) or isinstance(
+            getattr(wrapper, "unless_pay", None), TypedMirrorNode
+        ):
+            # an instruction under an "unless" happens where its payer
+            # declines to pay: what it does is no cost of what waits on the
+            # payment (recover: "you may pay {2}{U}{U}. If you do, return this
+            # card from your graveyard to your hand. Otherwise, exile this
+            # card." — Controvert, phase's exile "unless you pay"; CR 118.12a)
             return None
         if tag_of(node) == "ChooseOneOf":
             return self._one_of_payment(key, node, ctx)

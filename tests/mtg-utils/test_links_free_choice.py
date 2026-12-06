@@ -21,7 +21,6 @@ import pytest
 
 from mtg_utils._analysis.links import supplies
 from mtg_utils._analysis.links import terms as tm
-from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -65,7 +64,12 @@ _DIES = tm._Ctx(
     kind="trigger",
 )
 _ENTERS = tm._Ctx(
-    root=N("Trigger", mode="ChangesZone", destination="Battlefield"),
+    root=N(
+        "Trigger",
+        mode="ChangesZone",
+        destination="Battlefield",
+        valid_card=N("SelfRef"),
+    ),
     key=_KEY,
     kind="trigger",
 )
@@ -100,10 +104,23 @@ _ENTERS = tm._Ctx(
             "graveyard_cards",
         ),
         # "When this creature dies, you may exile it": the card itself, in the
-        # graveyard its dies trigger put it in
+        # graveyard its dies trigger put it in, the card given up (G81)
         (
             _DIES,
             N("ChangeZone", destination="Exile", target=N("TriggeringSource")),
+            "the_card",
+        ),
+        # "When this creature enters, you may exile one or more creature cards
+        # from your graveyard": an "it" phase writes on the card's own entering
+        # names other cards
+        (
+            _ENTERS,
+            N(
+                "ChangeZone",
+                origin="Graveyard",
+                destination="Exile",
+                target=N("TriggeringSource"),
+            ),
             "graveyard_cards",
         ),
         # "put a card from your hand on the bottom of your library"
@@ -248,8 +265,9 @@ def _wait(name: str, tag: str) -> tuple[tm.After, tm.TreeTerms]:
         # card.": a named kind
         ("Skywarp Skaab", "Draw", "action", ("graveyard_cards",), False),
         # "When The Balrog of Moria dies, you may exile it. When you do, (...)
-        # exile up to one target creature": the card itself from a graveyard
-        ("The Balrog of Moria", "ChangeZone", "action", ("graveyard_cards",), False),
+        # exile up to one target creature": the card itself from a graveyard,
+        # a cost that goes off once (G81)
+        ("The Balrog of Moria", "ChangeZone", "action", ("the_card",), True),
         # "you may return a nonland permanent you own to your hand. If you do,
         # draw a card."
         ("Phenomenon Investigators", "Draw", "action", ("return",), False),
@@ -339,16 +357,45 @@ def test_item_1_elektras_bite_is_paid_in_life():
     assert abs(got - 0.7043) < WITHIN
 
 
-def test_item_1_the_balrog_keeps_mains_reading():
-    """The card itself exiled from a graveyard is a give-up no input measures
-    (item 1's sort): The Balrog of Moria's exile when it dies keeps the
-    condition value, main's 1.454 on Commander (theirs), not the 2.077 a free
-    option would read."""
-    got = impact(test_card("The Balrog of Moria"), BOARDS["commander"], "theirs")[0]
-    assert abs(got - 1.454) < WITHIN
-    assert any(
-        k.conditional for k in card_leave_links(test_card("The Balrog of Moria"))
+@pytest.mark.parametrize(
+    ("name", "move", "value"),
+    [
+        # "When The Balrog of Moria dies, you may exile it. When you do, for each
+        # opponent, exile up to one target creature that player controls.": the
+        # card itself in its graveyard, always there to give up as the trigger
+        # resolves (G81); main read the condition value, 1.454 = 0.70 x 2.077 on
+        # Commander (theirs), now 1.454 / 0.70 = 2.077
+        ("The Balrog of Moria", "theirs", 2.077),
+        # "When this creature dies, you may exile this card. When you do, return
+        # target creature card from your graveyard to your hand.": main 0.404 /
+        # 0.70 = 0.577 cards on Commander
+        ("Doombot Harbinger", "gained", 0.577),
+    ],
+)
+def test_g81_the_card_itself_exiled_from_a_graveyard_is_a_cost(name, move, value):
+    """G81 (the coordinator's, under the owner's delegation): "An option that
+    exiles the card itself from a graveyard is a cost that goes off once, no
+    condition." CR 700.4: "dies" means "is put into a graveyard from the
+    battlefield"."""
+    card = test_card(name)
+    board = BOARDS["commander"]
+    got = (
+        impact(card, board, "theirs")[0]
+        if move == "theirs"
+        else cards_gained(card, board)
     )
+    assert abs(got - value) < WITHIN
+
+
+def test_g81_an_unless_instructions_own_action_is_no_cost():
+    """Recover ("When a creature is put into your graveyard from the battlefield,
+    you may pay {2}{U}{U}. If you do, return this card from your graveyard to
+    your hand. Otherwise, exile this card." — Controvert): phase writes the
+    exile "unless you pay"; it happens where the payment is declined (CR
+    118.12a), so the return waits on the mana alone, not priced on a trigger:
+    main's 0.560 cards on Commander, not 0.800."""
+    got = cards_gained(test_card("Controvert"), BOARDS["commander"])
+    assert abs(got - 0.560) < WITHIN
 
 
 # ── item 2: G62's view ────────────────────────────────────────────────────────
