@@ -11412,6 +11412,28 @@ def x_paid_needed(condition: object) -> int:
     return value if isinstance(value, int) else 0
 
 
+def counted_takers(wrapper: object) -> str | None:
+    """The players a clause's instruction is repeated for, where it counts
+    those who took an option an earlier instruction of the ability offered
+    them ("At the beginning of your upkeep, each opponent may create a
+    Treasure token. For each opponent who does, you create a Treasure
+    token." — Tempting Contract: phase's ``repeat_for`` of a ``PlayerCount``
+    of the players who ``PerformedActionThisWay`` the
+    ``AcceptedOptionalEffect``): the relation phase names (``Opponent``),
+    else ``None``. Each such player decides one repetition: whether it
+    happens is theirs (``terms`` reads them as the instruction's deciders)."""
+    count = getattr(getattr(wrapper, "repeat_for", None), "qty", None)
+    if tag_of(count) != "PlayerCount":
+        return None
+    took = getattr(count, "filter", None)
+    if (
+        tag_of(took) != "PerformedActionThisWay"
+        or getattr(took, "action", None) != "AcceptedOptionalEffect"
+    ):
+        return None
+    return tag_of(getattr(took, "relation", None))
+
+
 def instead_sizes_alone(root: object, wrapper: object) -> bool:
     """Whether an "instead" on ``wrapper`` (:data:`INSTEAD_CONDITIONS`)
     changes only how much its instruction does: phase types the instruction

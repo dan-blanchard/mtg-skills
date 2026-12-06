@@ -119,6 +119,10 @@ Written = Literal[
     # the permanents another player picked earlier in the ability, which a
     # clause phase left unparsed reaches (``reads.picked_by_an_opponent``)
     "picked",
+    # an instruction repeated for each player who took an option an earlier
+    # instruction offered them ("For each opponent who does, you create a
+    # Treasure token." — Tempting Contract: ``reads.counted_takers``)
+    "counted",
 ]
 What = Literal[
     "mana",
@@ -3224,6 +3228,10 @@ class _Builder:
                         gives_up,
                         unplaced,
                     )
+            if r.counted_takers(wrapper) == "Opponent":
+                # repeated once for each opponent who took the option: each
+                # opponent decides whether their repetition happens
+                decides.append(_dec("another", "may", "taken", "counted"))
             if r.present(getattr(wrapper, "target_chooser", MISSING)):
                 unplaced.append(
                     "another player chooses the target (no field until a number"

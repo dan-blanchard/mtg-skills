@@ -2066,41 +2066,24 @@ MANA: tuple[Departure, ...] = (
         5,
         lambda d: d.own and d.gate == "opponent",
         sets={"conditional": True, "own_condition": False},
-        blocked_by="the record holds no condition on an amount other players'"
-        " choices count: with L7b deleted, Tempting Contract's 'For each"
-        " opponent who does, you create a Treasure token.' would read"
-        " unconditional; and neither the derived conditional nor the mana"
-        " number reads another player's decision as a condition (mana_impact's"
-        " made() takes the condition value only on conditional, and reads"
-        " opponent_pays only in its plain-repeat test): with L7b deleted,"
-        " Terrapact Intimidator's Landers ('target opponent may have you"
-        " create two Lander tokens', the controller's, the record holding the"
-        " opponent's decision and no condition) would read unconditional and"
-        " be counted as certain",
-    ),
-    Departure(
-        "L7h",
-        ("opponent_pays",),
-        "another player's option on the unit's clause chain makes every link"
-        " the unit delivers that player's to decline (mana._chain_gate"
-        " 'opponent'), the controller's own Treasure that counts it included"
-        " ('For each opponent who does, you create a Treasure token.' —"
-        " Tempting Contract; it holds where L7b's predicate holds, 6 cards, and"
-        " changes one: on the rest it sets the value the record already"
-        " gives)",
-        1,
-        lambda d: d.own and d.gate == "opponent",
-        sets=True,
-        blocked_by="the record holds no decider for an amount other players'"
-        " choices count: with L7h deleted, Tempting Contract's 'For each"
-        " opponent who does, you create a Treasure token.' would be no other"
-        " player's decision",
-        # L7b's condition is read with it: mana._link_words adds "a condition"
-        # to a conditional link no other player decides, so with L7h deleted
-        # alone Tempting Contract's Treasure takes a count-once word neither
-        # reading gives it (both rows: none, conditional; no row: none,
-        # unconditional)
-        delete_with=("L7b",),
+        blocked_by="the mana number reads another player's decision at no"
+        " value: mana_impact's made() takes the condition value only on"
+        " conditional and reads opponent_pays only in its plain-repeat test"
+        " (the table step's plan, B8), where the owner's ruling 'one value for"
+        " every condition' reads another player's choice at 0.70; the record"
+        " holds the decision on every one of the five (since record fixes,"
+        " part four, fix 5 also on Tempting Contract's 'For each opponent who"
+        " does, you create a Treasure token.', reads.counted_takers). With L7b"
+        " deleted the links read certain: Tempting Contract 1.801 to 2.574"
+        " mana on Commander, Terrapact Intimidator 4.965 to 7.093, Rootweaver"
+        " Druid 3.400 to 4.857 (Hired Giant's and Old-Growth Dryads' lands are"
+        " the opponents', no number). And the amount a choice of each opponent"
+        " counts is read for one opponent (the mana link's amount 1): Tempting"
+        " Contract's Treasure and Rootweaver Druid's land ('They each put one"
+        " of those cards onto the battlefield tapped under your control') come"
+        " once for each opponent who takes the option, which needs a"
+        " per-opponent count the number does not have (0.70 x 3 opponents on"
+        " Commander, where the row reads 0.70 x 1)",
     ),
 )
 

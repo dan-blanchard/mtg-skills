@@ -384,8 +384,10 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Five mana rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: a gap in the record (L7, L7b, L7h), or
+    """Four mana rows cannot be deleted without a wrong answer by the
+    card's text until a gap is fixed: a gap in the record or the number (L7,
+    L7b; L7h went with record fixes, part four, fix 5: the record holds each
+    opponent's decision on an amount their choices count), or
     a granting condition a ruling reads as none or the number cannot weigh
     yet (L27b, L27c). (L7c, a fact kept outside the record that read the
     same text, ``delay``, went with record fixes, part three, fix 4: the
@@ -397,7 +399,6 @@ def test_the_mana_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
         "L7",
         "L7b",
-        "L7h",
         "L27b",
         "L27c",
     }
@@ -406,7 +407,8 @@ def test_the_mana_rows_a_gap_blocks():
     # "target opponent may have you create two Lander tokens": the record holds
     # the opponent's decision (opponent_pays) and no condition. "For each
     # opponent who does, you create a Treasure token.": the record holds
-    # neither.
+    # the opponents' decision there too (record fixes, part four, fix 5), and
+    # the mana number reads that decision at no value.
     l7b = next(dep for dep in legacy.MANA if dep.flag == "L7b")
     rest = tuple(dep for dep in legacy.MANA if dep.flag != "L7b")
     for name, verb in (
@@ -427,6 +429,12 @@ def test_the_mana_rows_a_gap_blocks():
         if link.verb == "Lander"
     ]
     assert lander.opponent_pays
+    (treasure,) = [
+        link
+        for link in _mana_links("Tempting Contract", rest)
+        if link.verb == "Treasure" and link.whose == "yours"
+    ]
+    assert treasure.opponent_pays
 
 
 def test_an_empty_mana_table_reads_the_record_alone():
@@ -483,10 +491,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "target opponent may have you create two Lander tokens": another
         # player's option read as a condition
         ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
-        # "each opponent may create a Treasure token. For each opponent who
-        # does, you create a Treasure token.": the opponents' option read as
-        # theirs to decline on the controller's Treasure too
-        ("L7h", "Tempting Contract", "Treasure", "opponent_pays", True, False),
     ],
 )
 def test_each_mana_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -541,34 +545,16 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 
 def test_the_mana_rows_each_row_is_deleted_with():
-    """One mana row must be deleted with another: another row's fact reads
-    the one it turns (L7h; L56 went with L27 in the table step's C12, L45's
-    L10 with record fixes, part two, fix round 1, and L45 itself with the
-    table step's C13)."""
-    assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {
-        "L7h": ("L7b",),
-    }
+    """No mana row must be deleted with another (L7h, which L7b's condition
+    was read with, went with record fixes, part four, fix 5; L56 went with
+    L27 in the table step's C12, L45's L10 with record fixes, part two, fix
+    round 1, and L45 itself with the table step's C13)."""
+    assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {}
     assert "L45" not in {dep.flag for dep in legacy.MANA}
-
-
-@pytest.mark.parametrize(
-    ("flag", "name", "verb", "fact"),
-    [
-        # "For each opponent who does, you create a Treasure token.": with L7h
-        # alone deleted, L7b's condition on a link no other player decides
-        # takes the count-once word "a condition"
-        ("L7h", "Tempting Contract", "Treasure", "unpriced: a condition"),
-    ],
-)
-def test_a_mana_row_deleted_with_the_rows_it_names(flag, name, verb, fact):
-    """Deleting the row alone gives a fact that is neither the mana links'
-    reading nor the record's; deleting it with the rows it names gives none,
-    and neither does deleting any other row so on the same card."""
-    assert (verb, fact) in _mana_neither(name, frozenset({flag}))
+    # "For each opponent who does, you create a Treasure token.": no row
+    # deleted alone gives a fact neither reading holds
     for dep in legacy.MANA:
-        assert _mana_neither(name, legacy.deleted_with(dep.flag, legacy.MANA)) == [], (
-            dep.flag
-        )
+        assert _mana_neither("Tempting Contract", frozenset({dep.flag})) == [], dep.flag
 
 
 def test_the_tables_turn_only_their_own_family():

@@ -30,6 +30,12 @@ Fix 4: a parked "Otherwise" after a coin flip phase types one outcome for is the
 other outcome (``reads.parked_flip_otherwise``), each side a half (CR 705.1; the owner's
 ruling G56). DEATH L5b narrowed to Crooked Scales, whose lost flip phase types and the
 walk skips as the card's own drawback ("unless you pay {3} and repeat this process").
+
+Fix 5: an instruction repeated for each opponent who took an option an earlier one
+offered ("For each opponent who does, you create a Treasure token.") is each such
+opponent's decision (``reads.counted_takers``; ``Decider`` written ``counted``). MANA
+L7h went; L7b stays, blocked: the mana number reads another player's decision at no
+value, and a per-opponent count it does not have.
 """
 
 from __future__ import annotations
@@ -261,3 +267,26 @@ def test_fix_4_a_parked_otherwise_after_a_flip_is_its_other_side():
 def test_fix_4_each_side_of_the_flip_reads_a_half(board, hand):
     got = impact(test_card("Plasma Caster"), BOARDS[board], "theirs")[0]
     assert hand * 0.995 < got < hand * 1.005
+
+
+# ── fix 5: the opponents who took the option decide the amount they count ──────
+
+
+def test_fix_5_an_amount_the_opponents_choices_count_is_theirs_to_decide():
+    """ "At the beginning of your upkeep, each opponent may create a Treasure token.
+    For each opponent who does, you create a Treasure token." (Tempting Contract)"""
+    assert "L7h" not in {dep.flag for dep in legacy.MANA}
+    (tree,) = trees_for(test_card("Tempting Contract"))
+    rec = tm.terms(tree)[
+        tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
+    ]
+    assert [(d.who, d.how, d.written) for d in rec.decides] == [
+        ("another", "may", "counted")
+    ]
+    (yours,) = [
+        k for k in card_mana_links(test_card("Tempting Contract")) if k.whose == "yours"
+    ]
+    assert yours.opponent_pays
+    # L7b still reads it a condition (blocked): 1 Treasure an upkeep for one
+    # opponent at the condition value, unchanged
+    assert yours.conditional
