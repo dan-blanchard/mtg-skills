@@ -255,3 +255,104 @@ backlog). Two judgment calls left for the backlog: Séance's optional exile from
 graveyard reads the condition value where Hofri Ghostforge is held at none (G105); Thopter
 Assembly and Marit Lage's Slumber keep `repeatable` though each use removes the card (no
 number moves: once is the smaller).
+
+### Fix round 1: no one-use cap (the owner's ruling of 2026-12-09)
+
+The owner's ruling, by picker, 2026-12-09 ("Condition value, no one-use cap"), shown the
+scoring run N141 on the reviewed stack (decks dropping conditional token engines whose
+condition is nearly always true there: Jadar, Ghoulcaller of Nephalia; Ophiomancer; Hidden
+Stockpile; Siege-Gang Lieutenant): "FOR THE TOKEN COUNT ONLY, a conditional repeating maker
+reads 0.70 times its repeating reading at the token count's stated rate and is NOT capped
+at one use (Georgiou, Terran Emperor 15.58, not 5.785). This DEPARTS, for tokens, from 'the
+count-once ceiling is one rule in the four numbers' (G55), by his own decision; the
+removal, mana and card-draw numbers keep the ceiling. (...) It reaches every token link that
+carries 'a condition' (a plain condition, another player's decision, an unpriced 'if you
+do', an activation restriction, an event's qualifier, an Equipment's carrier): each reads
+the value on a one-shot and the value times its repeating reading on a repeating maker."
+
+Built on the rebased stack (563c143d), one commit per item:
+
+1. 9af2dbd2: `impact.body_worth` drops the smaller-of-once step. Each route of a link reads
+   its repeating reading where the link carries "a condition" (part 0's
+   `impact.repeat_reading` with `stated`: the word dropped, the condition value kept or
+   added, so an Equipment's carrier word alone gives the value as well), else the link as it
+   is; a one-shot is unchanged. `body_readings` gives `upgrade_worths` one reading, so G57's
+   add is read whole at its condition's value. Nothing shared changes but
+   `repeat_reading`'s docstring: the removal, mana and card-draw numbers keep the ceiling
+   (the proofs below). No body link of the bulk is a one-shot carrying the carrier's word
+   alone (`measure-nocap.log`), so the value reaches every word through the repeating
+   reading or the link's own condition.
+2. 08b51b82: the tests' hand values of both slices, each with the cap's figure kept in its
+   comment (Georgiou's 5.785, the figure slice 0 pinned, is what the other numbers' ceiling
+   would read); `BodyLink.unpriced` and `bodies._count_once_words` now say what the word is
+   for in the token count: it marks a link read at the condition value and caps no use.
+3. `movers.md` (outputs folder), rewritten for the whole stack against main.
+4. This section, the note in slice 1's amendment, the backlog, `legacy.py`'s docstring.
+
+Measured first (`measure_nocap.py` on a scratch copy of 563c143d, `measure-nocap.log`):
+against the reviewed stack 248 cards move (239 Commander-legal), every one up, none above
+main's value. Hand values (Commander): Georgiou, Terran Emperor 0.70 x 22.2613 = 15.583
+(5.785 capped); Thopter Assembly 0.70 x 6.9986 = 4.899; Siege-Gang Lieutenant 0.70 x 5.1556
+= 3.609; Ophiomancer 0.70 x 2.7216 = 1.905; Hidden Stockpile, Griffin Aerie, Lunar
+Convocation and D-7 Battle Cruiser 0.70 x 4.0147 = 2.810; Andúril, Flame of the West 0.70 x
+3.1926 = 2.235; Avacyn's Collar 0.70 x 2.1334 = 1.493; Jadar, Ghoulcaller of Nephalia 0.70 x
+2.8444 = 1.991. One-shots keep their values: Josu Vess, Lich Knight 4.945; Increasing
+Devotion 4.086. While the outcome rows stand: Conqueror's Pledge 6.865 and Brood Birthing
+1.821 (one-shots, unchanged; 8.336 and 2.081 when the next slice weighs the other arm);
+Skeletal Swarming 4.509 (the two every end step at the value, 0.70 x 6.4413, now the better
+link) and 5.475 once the "instead" is read (the plain Skeleton 3.2207 plus 0.70 x (6.4413 -
+3.2207); 3.804 with the cap).
+
+Two cards the review left as judgment calls now read a number their text does not allow:
+Marit Lage's Slumber ("At the beginning of your upkeep, if you control ten or more snow
+permanents, sacrifice Marit Lage's Slumber. If you do, create Marit Lage") reads every
+upkeep at the value, 2.196 on Commander (main 3.137, the cap 0.468), though its one use
+sacrifices it; Thopter Assembly ("return this creature to its owner's hand and create five
+1/1 colorless Thopter artifact creature tokens") 4.899 (main 6.999). Each link keeps
+`repeatable` though its use removes the card; with the cap that did not show. Neither is
+above main. A reading error for a slice of its own (`reads.unit_repeats` over
+`reads.removes_its_card`), not this ruling's (the backlog).
+
+Proofs (files in `~/mtg/tuner-work/cause-graph/impact/token-value-2/`): the full dump of the
+fix round's final source (`fix1-final/`: 08b51b82 with this commit's `legacy.py` docstring,
+which no value reads).
+
+1. Against main's baseline (`kit/baselines/f39a60a9b1786caee133a5868bd11f457c312807`,
+   `verdict-fix1-vs-main.txt`): "VERDICT: TUNER-READ VALUES MOVED (scoring run needed):
+   bodies on 403 cards; need pages (Commander board): 121 in order, 121 in values, 0 needs
+   on one side only; need pages (Historic Brawl board): 69 in order, 69 in values, 0 needs
+   on one side only"; no other number (the removal number on either side, mana, cards
+   gained, the removal and wipe rows) on any card: the other three numbers did not move;
+   lanes 0; the scan 42 rows, none not ok. 403 cards (387 Commander-legal), none up.
+2. Against the reviewed stack (`review-token-value-2/6aad6921/`,
+   `verdict-fix1-vs-reviewed.txt`): bodies on 248 cards, link facts 0, lanes 0; all 248 up,
+   each a repeating maker that carries "a condition"; none above main's value. They equal
+   the measurement before the build.
+3. `nocap_check.py` (`nocap-check.json`): for every one of the 403 cards against main on the
+   three boards, the value times the stated-rate repeating reading (the value on a
+   one-shot), each from the link with its gate taken off: "card-boards differing 0". By the
+   class of each card's best link on Commander: 262 repeating makers at the value (251
+   Commander-legal), 137 one-shots at the value (132), and 4 whose best link has no
+   condition: Increasing Devotion's five Humans (slice 1's cast elsewhere), Blue Sun's
+   Twilight and Subterranean Tremors (the X its caster pays), and Palani's Hatcher, whose
+   enters link ("create two 0/1 green Dinosaur Egg creature tokens", 2 x 0.85985 = 1.720)
+   is now above its conditional combat Dinosaur (0.70 x 2.4113 = 1.688).
+4. The need pages against main (`topn-fix1-*.txt`): Commander, 121 of 505 needs change their
+   top 10 or top 25 (92 in top-10 membership); top 10, Josu Vess, Lich Knight and
+   Increasing Devotion (92 pages), Thopter Assembly (87), Skeletal Swarming (1) leave;
+   Chandra, Acolyte of Flame (87), Necrotic Hex (86), Metrognome (68), Symbiotic Wurm (24),
+   Ruthless Winnower (5), Torsten, Founder of Benalia and Comet, Stellar Pup (1) enter.
+   Georgiou, Terran Emperor no longer leaves. Historic Brawl, 69 of 344; top 10, Skeletal
+   Swarming (68) and Hidden Stockpile (66) leave. Every card that leaves is a mover; none
+   that enters is.
+5. The token top 40s against main (`top40-fix1-vs-main.txt`): Commander's loses 9 (D-7
+   Battle Cruiser, Gather the Townsfolk, Griffin Aerie, Hidden Stockpile, Intermediate
+   Chirography, Lunar Convocation, Prismari Pianist, Rite of Replication, Éowyn,
+   Shieldmaiden), Brawl's 20. `movers.md`: every mover against main with its class and hand
+   value, the thirty largest with text.
+6. ruff, the format check and `uvx ty check src/` after each commit; CI's checks on the
+   fix round's source (`ci-fix1.txt`: every suite green, mtg-utils 14,734 passed); the
+   standing checks (`standing-checks-08b51b82-dirty.txt`, run with `--dirty` on 08b51b82
+   plus this commit's `legacy.py` docstring, the source dumped: "STANDING CHECKS
+   (08b51b82-dirty): PASS", a/b 40 PASS, c PASS; check d's table
+   `draw-check-08b51b82-dirty.txt`).

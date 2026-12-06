@@ -704,23 +704,26 @@ energy), each the one value; L1eg, split off L1e and held by the coordinator's
 G105 (no condition), keeps Hofri Ghostforge's mandatory exile of the card
 that died, a supply COST names as measured.
 The token count, slice 2 (ADR-0070's amendment "the token count, slice 2:
-the condition rows"): its ceiling reads a held repeating maker at its own
-stated rate where the board measures none (``impact.repeat_reading``'s
+the condition rows"): a held repeating maker has its repeating reading at
+its own stated rate where the board measures none (``impact.repeat_reading``'s
 ``stated``: the owner's decision of 2026-12-08 builds no count-once reason
-beyond a condition, so the ceiling is the smaller of once and the condition
-value times that reading), no number moving with slice 1's table; L1a (a
+beyond a condition), no number moving with slice 1's table; L1a (a
 trigger at every player's step, held whole), L1c (a condition the record
 places), L1d (a payment the board does not price) and L1h (another player's
-decision) are deleted (ONE-VALUE, COST, G55: each at the one condition
-value, a repeating maker under the ceiling: Georgiou, Terran Emperor 22.261
-to 5.785 on Commander); L1z is read by the coordinator's G100 as revised:
+decision) are deleted (ONE-VALUE, COST: each at the one condition value);
+L1z is read by the coordinator's G100 as revised:
 an X its caster pays is the link's own fact (``bodies.BodyLink.x_needed``,
 ``terms.carried``), its use at the cast that pays it, a check of an
 opposing target the one value, and the row holds only a check the
 controller meets by picking their own object (no condition by G100); L1cn,
 split off L1c, holds Currency Converter's two complementary "if"s at the
 reading before (the coordinator's G103); L48's ``delete_with`` went with
-L1c.
+L1c. Its fix round 1 (the owner's ruling of 2026-12-09, "Condition value,
+no one-use cap"): the token count, alone of the four numbers, has no
+count-once ceiling; a link that carries "a condition" reads the value on a
+one-shot and the value times its stated-rate repeating reading on a
+repeating maker (``impact.body_worth``: Georgiou, Terran Emperor 22.261 to
+15.583 on Commander, not 5.785).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 16 (ten blocked).

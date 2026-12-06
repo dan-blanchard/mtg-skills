@@ -594,7 +594,15 @@ phase-rs issue.
   8 (9 mana) reads as a 7-drop (0.788 on Commander), as the removal number's timed sweeps do;
   (c) Séance's "you may exile target creature card from your graveyard. If you do" reads the
   condition value (COST: a card of a named type) where Hofri Ghostforge's mandatory exile of
-  the card that died is held at none (G105). The per-card W numbers of the design's whole, re-derived by slice 0's code,
+  the card that died is held at none (G105). FIX ROUND 1 (the owner's ruling of 2026-12-09,
+  "Condition value, no one-use cap"; ADR-0070's amendment "the token count, slice 2", section
+  "Fix round 1"): the token count alone has no count-once ceiling; a link that carries "a
+  condition" reads the value on a one-shot and the value times its stated-rate repeating
+  reading on a repeating maker (Georgiou, Terran Emperor 15.583 on Commander). Left from it:
+  (d) a link that keeps `repeatable` though each use removes its card now reads every use at
+  the value where the cap hid it: Marit Lage's Slumber 2.196 (one use sacrifices it), Dark
+  Depths 1.493, Thopter Assembly 4.899 (returns itself to the hand); none above main; a
+  reading error for `reads.unit_repeats` over `reads.removes_its_card`, a slice of its own. The per-card W numbers of the design's whole, re-derived by slice 0's code,
   are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json` (424 cards, 407
   Commander-legal, after its fix 1). Side to Side's "if
   you win" (L1s's one card, legal nowhere) now shows; it is read whole, as on main, not at

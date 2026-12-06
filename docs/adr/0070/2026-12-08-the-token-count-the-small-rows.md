@@ -245,3 +245,22 @@ The reviewer judged G101, G102, G103 and G105 to follow the owner's words, and f
 G100's "one use on a repeating link" and G104's "every other unmeasured cost one use" are
 count-once words beyond "a condition": neither is built here, and both go to the owner
 before the slices that would build them.
+
+### After slice 2's fix round 1: no one-use cap (the owner's ruling of 2026-12-09)
+
+The owner's ruling of 2026-12-09 ("Condition value, no one-use cap"; quoted in the amendment
+"the token count, slice 2: the condition rows", its section "Fix round 1") removes, for the
+token count only, the count-once ceiling this slice's carrier, qualifier and restriction
+rows read under: each repeating link that carries "a condition" now reads the condition
+value times its stated-rate repeating reading. Their numbers on Commander (main, this
+slice as built, now): D-7 Battle Cruiser 4.015, 0.614, 2.810; Andúril, Flame of the West
+3.193, 1.738, 2.235; Avacyn's Collar and Fishing Pole 2.133, 0.623, 1.493 (each with a
+condition beside the word since slice 2); Captain's Claws 1.686, 0.877, 1.180; Gisa's
+Favorite Shovel 1.686, 0.614, 1.180; Essence Anchor 2.180, 0.608, 1.526; Dreadfeast Demon
+2.130, 0.577, 1.491; Wolf-Skull Shaman 1.926, 0.449, 1.348; Aether Refinery 1.628, 0.550,
+1.140; Type-03 Borg Vessel 1.704, 0.584, 1.193; Xyris, the Writhing Storm 1.206, 0.602,
+0.844; Haazda Marshal 0.852, 0.460, 0.597. The one-shots keep theirs (Increasing Devotion
+4.086; Mongrel Pack 2.473). Dark Depths reads 1.493 (0.70 x 2.133), every such state at the
+stated event rate, though its one use sacrifices it: a link that keeps `repeatable` where
+each use removes the card, which the cap hid (the backlog). Where the tables above say
+"once" or "the smaller", read the value times the repeating reading.
