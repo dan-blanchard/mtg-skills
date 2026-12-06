@@ -17,6 +17,8 @@ on them.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from mtg_utils._analysis.links import bodies, impact, legacy
@@ -136,6 +138,46 @@ def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
     assert 6.439 < plain < 6.443
     got = _bodies_without("Skeletal Swarming", frozenset({"L1c", "L1l"}), monkeypatch)
     assert 3.8043 - TOLERANCE < got < 3.8043 + TOLERANCE
+
+
+def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
+    """``impact.arms_held`` over ``bodies.body_arms_read``: a group whose arm
+    holds a verb the token family reads, a clause phase left unparsed among
+    them, and no counted link is read as before either/or outcomes' S8, the
+    ability's best link at its own condition. "Whenever a nontoken artifact
+    you control enters, put a quest counter on this enchantment. Create a 1/1
+    colorless Borg artifact creature token. If this enchantment has six or
+    more quest counters on it, create two of those tokens instead." (Conquest
+    Mission, an enchantment of mana value 3): phase leaves the "create two of
+    those tokens instead" unparsed, so the "instead" arm the condition gives
+    holds no body link. Held, the plain Borg reads whole, as with the table
+    as it stands (G57: never below what it does with no condition met), not
+    at the rest of the condition's value (0.30 x 1.9004 = 0.5701)."""
+    card = test_card("Conquest Mission")
+    plain = impact.bodies(card, impact.COMMANDER)
+    assert 1.8984 < plain < 1.9024
+    got = _bodies_without("Conquest Mission", frozenset({"L1c", "L1l"}), monkeypatch)
+    assert 1.9004 - TOLERANCE < got < 1.9004 + TOLERANCE
+
+
+def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
+    """``impact.paced`` on ``BodyLink.sacrifices`` (CREATURE-COST): "Whenever
+    you attack, you may sacrifice another creature. When you do, choose two —
+    • Create two 1/1 red and white Soldier creature tokens with haste that
+    are tapped and attacking." (Caesar, Legion's Emperor). No card of the
+    bulk reaches the cap on a measured board (Commander: 2.1653, uncapped), so
+    a test board with one creature of yours and none arriving
+    (``your_creatures`` 1, ``arrivals`` 0) gives one creature to give up: one
+    use, two Soldiers. Mutation-proof: without the cap the test board reads
+    more than two."""
+    card = test_card("Caesar, Legion's Emperor")
+    (link,) = bodies.card_body_links(card)
+    assert (link.sacrifices, link.repeatable, link.unpriced) == (1, True, ())
+    assert 2.1633 < impact.bodies(card, impact.COMMANDER) < 2.1673
+    one = dataclasses.replace(impact.COMMANDER, your_creatures=1.0, arrivals=0.0)
+    assert 1.998 < impact.bodies(card, one) < 2.002
+    monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
+    assert impact.bodies(card, one) > 2.002
 
 
 def test_the_shipped_table_moves_nothing_on_these_cards():
