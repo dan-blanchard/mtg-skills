@@ -4745,8 +4745,9 @@ def _refill_spent(leaf: object) -> tuple[int, Callable[[object], int]] | None:
     instruction makes (``0`` none, ``-1`` an amount it does not fix):
     counters of a named kind removed from the card itself (a +1/+1 counter, a
     spore counter; a loyalty cost is loyalty's), energy paid (CR 107.14),
-    permanents sacrificed that its own tokens can be (a filter naming no
-    plain creature: those are priced by the creatures you have)."""
+    permanents sacrificed that its own tokens can be, named by their kind (a
+    subtype in every arm: G89; a plain creature is priced by the creatures
+    you have)."""
     tag = tag_of(leaf)
     target = getattr(leaf, "target", None)
     if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):
@@ -4763,6 +4764,11 @@ def _refill_spent(leaf: object) -> tuple[int, Callable[[object], int]] | None:
         tag == "Sacrifice"
         and tag_of(target) not in (None, "SelfRef")
         and not plain_creatures(target)
+        # a kind of token, not a card type: "Sacrifice a Goblin", never
+        # "Sacrifice two artifacts" (Sai, Master Thopterist: the artifact
+        # spells that make its Thopters are artifacts too; G85 keeps an
+        # artifact at one use, the owner's delegated G89)
+        and all(filter_subtypes(arm) for arm in or_arms(target))
     ):
         each = _fixed_spend(getattr(leaf, "count", 1))
         return None if not each else (each, lambda node: _makes_named(node, target))

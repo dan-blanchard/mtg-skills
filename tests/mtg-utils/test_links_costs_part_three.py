@@ -357,3 +357,22 @@ def test_item_3_zombie_assassin_is_held():
 )
 def test_item_2_exerted_cards_stay_in_these_rows(name, board):
     assert labels.removes_for_a_row(test_card(name), BOARDS[board])
+
+
+def test_item_1_a_card_type_sacrificed_is_no_refill():
+    """The delay applies only where the cost names the kind of token the card
+    makes (the owner's delegated G89): "{1}{U}, Sacrifice two artifacts: Draw a
+    card." (Sai, Master Thopterist) names a card type, which G85 keeps at one
+    use: main's 0.668 cards on Commander; "Sacrifice an artifact" (Pia and
+    Kiran Nalaar) carries no refill; "Sacrifice a Goblin" (Siege-Gang
+    Commander) does."""
+    sai = test_card("Sai, Master Thopterist")
+    assert cards_gained(sai, COMMANDER) == pytest.approx(0.668, abs=5e-4)
+    pia = card_leave_links(test_card("Pia and Kiran Nalaar"))
+    assert all(k.counter_uses is None for k in pia if k.delivery == "activated")
+    gang = card_leave_links(test_card("Siege-Gang Commander"))
+    assert any(
+        k.counter_uses == Refill(each=1, start=3)
+        for k in gang
+        if k.delivery == "activated"
+    )
