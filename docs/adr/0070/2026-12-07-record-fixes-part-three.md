@@ -22,6 +22,14 @@ the repository's own lookups (`kit/card.sh`, `cards/`); rules are `rules-lookup`
 - COST: "A cost is priced by supply where the board measures it, and is a condition
   where it does not (...)" (mana on a trigger is not priced: a condition of the
   controller's own).
+- G91 (the coordinator's, under the owner's delegation): "A static toughness reduction's
+  check of the creature it applies to is a narrowing of what the link takes, not a
+  condition." (...) "the controller chooses what to enchant, so the reduction lands on a
+  creature that is NOT a Vampire: the link is narrowed to such creatures (the board's
+  measured presence for the kind), as a targeted "destroy target non-Vampire" is."
+- G92 (the coordinator's, under the owner's delegation): "Canoptek Wraith's search waits
+  on the payment that chose its land (...) The card stays behind MANA L7 until the record
+  carries a wait to an instruction that acts on what a waiting instruction chose."
 
 ### One owner per text: the mechanism
 
@@ -51,11 +59,11 @@ shared read is `reads.target_check`, which `deaths._target_check` calls and the 
 marks the condition by (`narrowed`). Verdict (`verdict-6c7d58ec.txt`): nothing moved,
 scan 45 rows.
 
-### Fix 3, held: a static's check of its creature (DEATH L32b stays, blocked)
+### Fix 3, held, then built by G91: a static's check of its creature is its narrowing (DEATH L32b deleted)
 
 "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise, it gets -2/-2."
-(Gift of Fangs; Clutch of Undeath, Nyx Infusion, Phyrexian Boon, Serra's Boon). No fact
-owns this text: `DeathLink.narrowed` does not read a static's own condition
+(Gift of Fangs; Clutch of Undeath, Nyx Infusion, Phyrexian Boon, Serra's Boon). As the
+slice first found it, no fact owned this text: `DeathLink.narrowed` does not read a static's own condition
 (`deaths._static_shrink` narrows by the affected filter alone; the -2/-2 link holds no
 narrowing), so the row cannot go without a number moving. Read as a narrowing
 (`Non:Vampire`, `Non:Zombie`, `Non:Enchantment`, `NotColor:Black`, `NotColor:White`;
@@ -74,8 +82,26 @@ Theirs is main's times the measured presence of an opposing creature the narrowi
 names (Gift of Fangs on limited: 0.598 x 0.9887 = 0.591); yours rests on the stated
 share of your creatures it names. With the row deleted and no owner, the -2/-2 would
 read the condition value (theirs 0.665 to 0.465 on Commander). The row's `blocked_by`
-says so; the move is a question for the coordinator (below). Commit 04a6d074 changes
-that text alone.
+said so (commit 04a6d074 changed that text alone), and the coordinator ruled the
+narrowing (G91). Commit 00000403 builds it: the shared read `reads.recipient_check` (a
+static's own `RecipientMatchesFilter`, or its `Not`) marks the condition `narrowed`, and
+`deaths._static_shrink` reads it into the link's `narrowed`
+(`deaths._recipient_narrowing`: a check turned over names its one kind turned over, as a
+"non-" filter's own token is spelled), the link carrying the fact. All five are read by
+structure (no card held). DEATH L32b is deleted. The numbers after are the "narrowed"
+columns above, measured on the commit (`probe/g91-after.jsonl`; the board's inputs in
+`probe/g91-hand.txt`). Hand values, opposing creatures: main's times the board's measured
+share for the kind (`Board.narrowing_basis`): Gift of Fangs 0.598 x 0.9887 (an opposing
+non-Vampire's presence) = 0.591 on limited; Clutch of Undeath 0.557 x 0.908 (the
+non-Zombie figure) = 0.506; Nyx Infusion 0.547 x 0.9892 = 0.541; a non-black or non-white
+creature's figure 1.0 (Phyrexian Boon, Serra's Boon unchanged); on Commander the three
+opponents' boards together about 1. Your own creatures read the stated share of them
+(`Board.names`: 0.95 for a creature or card type, 0.78 for a colour) through the
+number's own timed take, pinned at the number's values (Phyrexian Boon 0.519, Serra's
+Boon 0.353, Gift of Fangs 0.595 on Commander). No row crossing on any board. Verdict
+against the commit before's dump (`verdict-00000403-vs-3f2bc490.txt`): numbers on
+exactly the five cards (theirs on Gift of Fangs, Clutch of Undeath, Nyx Infusion; yours
+on all five), link facts on the five, lanes 0, scan 40 rows, none not ok.
 
 ### Fix 4: a threshold of the card's own counters is its delay (MANA L7c deleted)
 
@@ -132,13 +158,16 @@ leaves the battlefield, target opponent draws a card.""): the opponent's draw no
 on the exile, `conditional` and the word "a condition", read by no number (no number
 counts an opponent's gain).
 
-MANA L7 keeps Canoptek Wraith, its count 1, blocked: "you may pay {3} and sacrifice it.
+MANA L7 keeps Canoptek Wraith, its count 1, blocked, its reading ruled (G92: the row's,
+4.229): "you may pay {3} and sacrifice it.
 If you do, choose a land you control. Then search your library for up to two basic land
 cards which have the same name as the chosen land" gives two readings. By WHERE-PUT the
 "if you do" gates its own sentence and the search is certain (mana 3.703 / 5.360 / 6.042,
 limited / Brawl / Commander); the search reads the land chosen only in the gated
 sentence (phase's `SameNameAsParentTarget`), so it waits on the payment by that
-reference (2.592 / 3.752 / 4.229, the row's reading).
+reference (2.592 / 3.752 / 4.229, the row's reading). G92 rules the second; the row is
+released when the record carries a wait to an instruction that acts on what a waiting
+instruction chose (phase's `SameNameAsParentTarget`, past "Then").
 
 ### Fix 8: a parked per-object coin flip is one side of each coin (DEATH L16b deleted)
 
@@ -213,22 +242,23 @@ src/` clean; mtg-utils 14,518 passed, 952 skipped; every skill's suite passed; t
 (`standing-checks-995e9041.txt`, with `standing-tree-995e9041.json`, moved into the
 folder: a/b PASS 40, c PASS) pass.
 
+G91's commit 00000403, in full against main's baseline (`verdict-final-g91.txt`): numbers
+on seven cards (theirs on five: Clutch of Undeath, Gift of Fangs, Goblin Assassin, Nyx
+Infusion, Rakdos, the Showstopper; yours on those and Phyrexian Boon, Serra's Boon); link
+facts on nine; lanes 0; the scan 40 rows, none not ok; no removal or wipe row answer
+moved; need pages changed in values on 319 Commander and 171 Historic Brawl needs, none in
+its top 10 or top 25 (`topn-g91-commander.txt`, `topn-g91-brawl.txt`). VERDICT:
+"TUNER-READ VALUES MOVED (scoring run needed): theirs on 5 cards; yours on 7 cards; need
+pages (Commander board): 314 in order, 319 in values, 0 needs on one side only; need pages
+(Historic Brawl board): 167 in order, 171 in values, 0 needs on one side only". CI's
+checks (`ci-00000403.txt`: ruff, format, ty clean; mtg-utils 14,532 passed, 952 skipped;
+every skill's suite passed) and the standing checks (`standing-checks-00000403.txt`: a/b
+PASS 40, c PASS) pass.
+
 ### The tables, and what the slice leaves
 
 The tables as the code has them: DRAW 18 rows (sixteen blocked), MANA 6 (five blocked),
-DEATH 15 (twelve blocked), USES 2 (one blocked).
+DEATH 14 (eleven blocked), USES 2 (one blocked).
 
-Questions for the coordinator, each with both numbers and the reading I recommend:
-
-- DEATH L32b (fix 3): read a static's check of the creature it applies to as its
-  narrowing (the table above: Commander theirs unchanged, limited and Brawl theirs down
-  by the measured presence, yours down by the stated share), or keep main's reading (no
-  condition and no narrowing). Recommended: the narrowing, which the text gives ("as long
-  as it's a Vampire. Otherwise" is what the creature the caster enchants is); it needs
-  `deaths._static_shrink` to read the static's condition into `narrowed` and the record
-  to mark it `narrowed`.
-- MANA L7 (fix 7): Canoptek Wraith's search certain (6.042 on Commander) or waiting on
-  the payment (4.229). Recommended: waiting on the payment, read by the reference (the
-  search names the land the gated sentence chose), built as a structural reach of an
-  "if you do" to a later sentence whose instruction reads the parent target the gated
-  clause chose.
+Both readings this slice left open are ruled: DEATH L32b by G91 (built, the row deleted)
+and Canoptek Wraith by G92 (MANA L7 stays, blocked on the record's read named above).

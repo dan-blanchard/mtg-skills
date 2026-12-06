@@ -1260,18 +1260,12 @@ phase-rs issue.
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
 - **What record fixes, part three left** (2026-12-07, ADR-0070's amendment "record fixes,
-  part three: one owner per text, and four one-card gaps"). (a) DEATH L32b, held: no fact
-  reads a static's own check of the creature it applies to (Gift of Fangs's "as long as it's
-  a Vampire. Otherwise, it gets -2/-2"); read as a narrowing (`deaths._static_shrink`
-  reading the condition into `narrowed`, the record marking it `narrowed`), the five cards
-  move (Gift of Fangs theirs 0.598 to 0.591 on limited, unchanged on Commander, yours 0.612
-  to 0.595 on Commander; Phyrexian Boon yours 0.597 to 0.519; Serra's Boon yours 0.421 to
-  0.353): a question for the coordinator, the narrowing recommended. (b) MANA L7, held on
-  Canoptek Wraith: "If you do, choose a land you control. Then search your library for up
-  to two basic land cards which have the same name as the chosen land" read by WHERE-PUT
-  (the search certain, 6.042 mana on Commander) or by the reference to the land the gated
-  sentence chose (waiting on the payment, 4.229, the row's reading): a question for the
-  coordinator, the reference recommended. (c) The mana chain walk still reads a target only
+  part three: one owner per text, and four one-card gaps"). (a) DEATH L32b: ruled by G91 and
+  built (a static reduction's check of its creature is its narrowing,
+  `deaths._recipient_narrowing`); closed. (b) MANA L7, held on Canoptek Wraith, its reading
+  ruled by G92 (the search waits on the payment that chose its land, 4.229 mana on
+  Commander): released when the record carries a wait to an instruction that acts on what
+  a waiting instruction chose (phase's `SameNameAsParentTarget`, past "Then"). (c) The mana chain walk still reads a target only
   some games hold as "other" beside the record's condition (kept so a counter threshold
   beside it is no delay); one owner for it when the walk's verdict is retired. (d) Rakdos,
   the Showstopper's recovered sweep reads every creature, where the text gives no coin to a
@@ -1649,9 +1643,8 @@ phase-rs issue.
   theirs 0.784 to 0.649 on Commander, below the weighed 0.743; DEATH L32b, a condition on what the enchanted creature is (Gift of
   Fangs's "as long as it's a Vampire. Otherwise, it gets -2/-2"; five cards), blocked on the
   plan's B7 (one owner: `narrowed` or the condition; measured both ways in
-  `impact/table-c1/probe-c7-measure.txt`; record fixes, part three, fix 3, held it: no fact
-  reads the static's check, and read as a narrowing the five cards' numbers move, a question
-  for the coordinator), and DEATH L32c, Vibrating Sphere's "During turns
+  `impact/table-c1/probe-c7-measure.txt`; closed by record fixes, part three, under the
+  coordinator's ruling G91: the check is the link's narrowing), and DEATH L32c, Vibrating Sphere's "During turns
   other than yours, creatures you control get -0/-2", a condition on whose turn it is, for the
   owner: read as a condition it falls 2.205 to 0.654 on Commander (your side), which its text
   does not support. C8 deleted DRAW L12, MANA L12 and DEATH L12 (a mode chosen as the card
@@ -1878,8 +1871,7 @@ phase-rs issue.
   none (Cavalier of Thorns, L10); a decider who may be the controller never resolved against the
   link's player (Kynaios and Tiro of Meletis, Oath of Lieges, Natural Balance, L25); the gift
   delivery's missing condition (Bilbo's Gambit, Blooming Blast, L19); an "if you do" the record
-  does not carry past "Then" (Canoptek Wraith, two readings; still L7, held, a question for
-  the coordinator) or to the tokens it buys (Vile Redeemer; closed by record fixes, part
+  does not carry past "Then" (Canoptek Wraith; still L7, held, its reading ruled by G92) or to the tokens it buys (Vile Redeemer; closed by record fixes, part
   three, fix 7), L7; Oath of Lieges's target that only some games hold (CR 603.3d), L7f
   (closed by its fix 6); no decider
   or condition for an amount others' choices count (Tempting Contract, L7h and L7b), and no
