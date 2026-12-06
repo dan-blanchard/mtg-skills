@@ -54,6 +54,12 @@ naming no permanent a creature can be (Yawgmoth Demon's "you may sacrifice an
 artifact"), reads the record: the controller's own option, certain, and no creature of
 theirs. DEATH L17c narrows to the one that can take a creature token (Devouring
 Sugarmaw), held as a question for the coordinator. No number moves.
+
+Fix 8: the mana number reads another player's decision (``ManaLink.opponent_pays``) at
+the one condition value, as the removal and card-draw numbers do (ONE-VALUE: "another
+player's choice"). MANA L7b, which read it as a condition, went; no mana link on the bulk
+moves (every one of yours another player decides was read at that value already: by L7b
+or by its record's condition). The per-opponent count stays one opponent (the backlog).
 """
 
 from __future__ import annotations
@@ -450,3 +456,28 @@ def test_nogs_printed_rogue_is_met():
     # Ferengi Rogue (record fixes, part five, fix 4)
     (surveil,) = card_draw_links(test_card("Nog, Ambitious Cadet"))
     assert (surveil.verb, surveil.conditional) == ("Surveil", False)
+
+
+# ── fix 8: the mana number reads another player's decision at the one value ───
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Tempting Contract: "At the beginning of your upkeep, each opponent
+        # may create a Treasure token. For each opponent who does, you create a
+        # Treasure token.": the opponents' decision at 0.70, one opponent; the
+        # number's own figure on Commander, main's (2.574 read certain x 0.70)
+        ("Tempting Contract", "commander", 1.8014),
+        # Terrapact Intimidator: "target opponent may have you create two Lander
+        # tokens": main's 4.965 (7.093 certain x 0.70)
+        ("Terrapact Intimidator", "commander", 4.9653),
+        # Rootweaver Druid: one land yours for an opponent who searches, main's
+        ("Rootweaver Druid", "commander", 3.3997),
+    ],
+)
+def test_another_players_decision_reads_the_condition_value_in_mana(name, board, hand):
+    (link,) = [k for k in card_mana_links(test_card(name)) if k.whose == "yours"]
+    assert link.opponent_pays
+    assert not link.conditional
+    assert mana_made(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)

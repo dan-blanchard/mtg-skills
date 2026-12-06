@@ -354,57 +354,33 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Two mana rows cannot be deleted without a wrong answer by the
-    card's text until a gap is fixed: a gap in the record or the number (L7b;
-    L7 went with record fixes, part five, fix 5: the record carries a wait to
-    an instruction acting on what a waiting one chose; L7h went with record
-    fixes, part four, fix 5: the record holds each
-    opponent's decision on an amount their choices count), or
-    a granting condition a ruling reads as none or the number cannot weigh
-    yet (L27b; L27c went with record fixes, part four, fix 8). (L7c, a fact kept outside the record that read the
-    same text, ``delay``, went with record fixes, part three, fix 4: the
-    record marks the threshold as ``delay``'s; L7f with its fix 6: the record
-    holds a target only some games hold.) L7b's gap is pinned on both its
-    cards. (L5, a coin flip read as a condition, went with either/or
-    outcomes' S7: the mana number weighs a flip at its half; L10 went by the
-    owner's ruling G69 in record fixes, part two, fix round 1.)"""
-    assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {
-        "L7b",
-        "L27b",
-    }
-    # L7b's gap, on both cards it names: with the row deleted the controller's
-    # own tokens read no condition, so the mana number counts them as certain.
-    # "target opponent may have you create two Lander tokens": the record holds
-    # the opponent's decision (opponent_pays) and no condition. "For each
-    # opponent who does, you create a Treasure token.": the record holds
-    # the opponents' decision there too (record fixes, part four, fix 5), and
-    # the mana number reads that decision at no value.
-    l7b = next(dep for dep in legacy.MANA if dep.flag == "L7b")
-    rest = tuple(dep for dep in legacy.MANA if dep.flag != "L7b")
+    """One mana row cannot be deleted without a wrong answer by the card's
+    text until a gap is fixed: a granting condition the number cannot weigh
+    yet (L27b: an upgrade beside a plain form; L27c went with record fixes,
+    part four, fix 8). L7 went with record fixes, part five, fix 5 (the
+    record carries a wait to an instruction acting on what a waiting one
+    chose); L7b with its fix 8: the mana number reads another player's
+    decision (``opponent_pays``) at the one condition value, so the
+    opponents' option needs no condition of its own; L7h with record fixes,
+    part four, fix 5. (L7c, a fact kept outside the record that read the
+    same text, ``delay``, went with record fixes, part three, fix 4; L7f with
+    its fix 6. L5, a coin flip read as a condition, went with either/or
+    outcomes' S7; L10 by the owner's ruling G69.)"""
+    assert {dep.flag for dep in legacy.MANA if dep.blocked_by} == {"L27b"}
+    # "target opponent may have you create two Lander tokens"; "For each
+    # opponent who does, you create a Treasure token.": the record holds the
+    # opponents' decision (opponent_pays) and no condition
     for name, verb in (
         ("Terrapact Intimidator", "Lander"),
         ("Tempting Contract", "Treasure"),
     ):
-        assert name in l7b.blocked_by
         yours = [
             link
-            for link in _mana_links(name, rest)
+            for link in _mana_links(name, legacy.MANA)
             if link.verb == verb and link.whose == "yours"
         ]
         assert yours
-        assert not any(link.conditional for link in yours)
-    (lander,) = [
-        link
-        for link in _mana_links("Terrapact Intimidator", rest)
-        if link.verb == "Lander"
-    ]
-    assert lander.opponent_pays
-    (treasure,) = [
-        link
-        for link in _mana_links("Tempting Contract", rest)
-        if link.verb == "Treasure" and link.whose == "yours"
-    ]
-    assert treasure.opponent_pays
+        assert all(link.opponent_pays and not link.conditional for link in yours)
 
 
 def test_an_empty_mana_table_reads_the_record_alone():
@@ -442,9 +418,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as this creature is modified, it has "{T}: Add {G}{G}.""
         # (blocked: a condition on the granting card's own state)
         ("L27b", "Orochi Merge-Keeper", "Mana", "conditional", False, True),
-        # "target opponent may have you create two Lander tokens": another
-        # player's option read as a condition
-        ("L7b", "Terrapact Intimidator", "Lander", "conditional", True, False),
     ],
 )
 def test_each_mana_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -500,7 +473,8 @@ def _mana_neither(name: str, deleted: frozenset[str]) -> list[tuple[str, str]]:
 
 def test_the_mana_rows_each_row_is_deleted_with():
     """No mana row must be deleted with another (L7h, which L7b's condition
-    was read with, went with record fixes, part four, fix 5; L56 went with
+    was read with, went with record fixes, part four, fix 5, L7b with record
+    fixes, part five, fix 8; L56 went with
     L27 in the table step's C12, L45's L10 with record fixes, part two, fix
     round 1, and L45 itself with the table step's C13)."""
     assert {dep.flag: dep.delete_with for dep in legacy.MANA if dep.delete_with} == {}

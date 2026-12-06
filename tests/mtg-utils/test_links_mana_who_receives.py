@@ -68,7 +68,8 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
     tapped under your control." Each opponent who searches puts one land
     under your control. The link reads one land yours (phase's move from the
     library ``enters_under: You``, amount 1), the rest theirs: up to two. The
-    opponents' option reads as a condition (``legacy.MANA`` L7b, unchanged),
+    opponents' option reads at the one condition value (``opponent_pays``,
+    record fixes, part five, fix 8; ``legacy.MANA`` L7b read it so before),
     so one tapped land on the creature's arrival at the condition value
     0.70: 0.70 x the board's land turns from the turn after each copy
     arrives, 3.3873 on limited, 4.0173 on Brawl, 4.8567 on Commander:
@@ -85,7 +86,7 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
         ("land", "yours", False, 1),
     ]
     (link,) = counted_links(card)
-    assert (link.whose, link.tapped, link.conditional) == ("yours", True, True)
+    assert (link.whose, link.tapped, link.opponent_pays) == ("yours", True, True)
     hand = board.conditional * _one_land_on_arrival(3, board, "creature")
     assert hand == pytest.approx(ROOTWEAVER[board.name], rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)

@@ -1963,37 +1963,6 @@ MANA: tuple[Departure, ...] = (
         reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
     ),
-    Departure(
-        "L7b",
-        ("conditional", "own_condition"),
-        "another player's option on the unit's clause chain ('each opponent"
-        " may search their library' — Old-Growth Dryads; 'target opponent may"
-        " have you create two Lander tokens' — Terrapact Intimidator) is a"
-        " condition of every link the unit delivers, not the controller's own"
-        " (mana._chain_gate 'opponent'); the record reads that option as the"
-        " other player's decision, no condition",
-        5,
-        lambda d: d.own and d.gate == "opponent",
-        sets={"conditional": True, "own_condition": False},
-        blocked_by="the mana number reads another player's decision at no"
-        " value: mana_impact's made() takes the condition value only on"
-        " conditional and reads opponent_pays only in its plain-repeat test"
-        " (the table step's plan, B8), where the owner's ruling 'one value for"
-        " every condition' reads another player's choice at 0.70; the record"
-        " holds the decision on every one of the five (since record fixes,"
-        " part four, fix 5 also on Tempting Contract's 'For each opponent who"
-        " does, you create a Treasure token.', reads.counted_takers). With L7b"
-        " deleted the links read certain: Tempting Contract 1.801 to 2.574"
-        " mana on Commander, Terrapact Intimidator 4.965 to 7.093, Rootweaver"
-        " Druid 3.400 to 4.857 (Hired Giant's and Old-Growth Dryads' lands are"
-        " the opponents', no number). And the amount a choice of each opponent"
-        " counts is read for one opponent (the mana link's amount 1): Tempting"
-        " Contract's Treasure and Rootweaver Druid's land ('They each put one"
-        " of those cards onto the battlefield tapped under your control') come"
-        " once for each opponent who takes the option, which needs a"
-        " per-opponent count the number does not have (0.70 x 3 opponents on"
-        " Commander, where the row reads 0.70 x 1)",
-    ),
 )
 
 

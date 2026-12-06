@@ -785,7 +785,11 @@ def link_mana(
     less than what declining it leaves where its controller chooses it,
     :func:`chooses`, :func:`_declined`),
     times the one condition value ``Board.conditional`` where a stated
-    condition gates it, whoever's it is (as a removal link's ``_chance``),
+    condition gates it, whoever's it is (as a removal link's ``_chance``), or
+    another player decides it (``ManaLink.opponent_pays``: "each opponent may
+    create a Treasure token. For each opponent who does, you create a
+    Treasure token." — Tempting Contract; the owner's ruling "one value for
+    every condition", "another player's choice"),
     none where it waits on a cast from another zone than the hand
     (``ManaLink.cast_elsewhere``), less the lands the card's own text takes
     (:func:`land_losses`), each route of a use that waits out summoning
@@ -862,7 +866,10 @@ def _route_reads(
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one
         chance = board.second_copy() if read.needs_copy else 1.0
-        if read.conditional:
+        if read.conditional or read.opponent_pays:
+            # a condition, or another player's decision, at the one value
+            # (the owner's ruling "one value for every condition": "another
+            # player's choice"; record fixes, part five, fix 8)
             chance *= board.conditional
         # each exclusive outcome the number weighs: this arm its chance (the
         # removal number's reading, ``impact.outcomes_chance``)

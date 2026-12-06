@@ -305,9 +305,10 @@ def test_fix_5_an_amount_the_opponents_choices_count_is_theirs_to_decide():
         k for k in card_mana_links(test_card("Tempting Contract")) if k.whose == "yours"
     ]
     assert yours.opponent_pays
-    # L7b still reads it a condition (blocked): 1 Treasure an upkeep for one
-    # opponent at the condition value, unchanged
-    assert yours.conditional
+    # the mana number reads that decision at the condition value since record
+    # fixes, part five, fix 8 (L7b, which read it a condition, went): 1
+    # Treasure an upkeep for one opponent at the condition value, unchanged
+    assert not yours.conditional
 
 
 def test_fix_5_another_players_choice_reads_the_condition_value_in_card_draw():
