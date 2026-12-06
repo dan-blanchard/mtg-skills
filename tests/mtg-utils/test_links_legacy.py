@@ -654,7 +654,6 @@ def test_the_removal_rows_a_gap_blocks():
     chance nobody knows, a clash's), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L8f:
     the "instead" typed on one object where the event it replaces
-    L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
@@ -677,7 +676,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L5b",
         "L8f",
         "L16e",
-        "L17",
         "L17c",
         "L27c",
         "L28c",
@@ -790,11 +788,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # and carries since record fixes part two's fix 4, read as no condition
         # (ruled so by the owner, G68; blocked: the record carries a condition)
         ("L28c", "Tahngarth's Rage", "AddToughness", "conditional", False, True),
-        # "For each opponent, choose up to one target artifact or enchantment that
-        # player controls. For each permanent chosen this way, its controller
-        # may exile it.": the parse names the target the controller's own, so
-        # the record names the controller (blocked)
-        ("L17", "Disorienting Choice", "ChangeZone", "certain", False, True),
         # "At the beginning of your upkeep, you may sacrifice an artifact. If you
         # don't, tap this creature and it deals 2 damage to you.": the
         # controller's own option

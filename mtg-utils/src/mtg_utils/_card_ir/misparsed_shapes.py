@@ -520,6 +520,29 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``impact/small-fixes-1/probe/census-escape.txt``).
   ``test_parked_escape_trigger_canary`` fails once phase types the pair.
 
+* **"That player controls" under "for each opponent", written as yours,
+  before "its controller may".** "For each opponent, choose up to one target
+  artifact or enchantment that player controls. For each permanent chosen
+  this way, its controller may exile it." (Disorienting Choice): phase types
+  the choice as a ``TargetOnly`` repeated for each opponent (``repeat_for``
+  of a ``PlayerCount`` of opponents) over filters it writes ``controller:
+  You``, and the next clause as done by the chosen object's controller
+  (``ParentTargetController``), who cannot be the controller where the
+  object is theirs (then the text says "you may"). The filters are written
+  ``controller: Opponent`` (each object one opponent's), so the record
+  names that opponent the exile's decider (``terms._Builder.
+  _object_controller``). Census at v0.133.0 (``impact/record-fixes-4/
+  probe/each_opp_census.txt``, every clause of the bulk repeated for each
+  opponent): one card has the three together. Three more type "for each
+  opponent, choose up to one target creature that player (or they)
+  controls" as a ``TargetOnly`` of ``controller: You`` with no "its
+  controller" clause after it (Mega Flare, Shellshock, Tolarian Contempt:
+  the same misparse) and one is right (Nihiloor's "tap up to one untapped
+  creature you control" is a ``SetTapState``, no ``TargetOnly``): the
+  three are left to a row of their own, which moves their removal numbers
+  (the backlog). ``test_each_opponents_object_written_as_yours_canary``
+  fails once phase writes the filter.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2080,6 +2103,41 @@ _UP_TO_ONE_PER_OPPONENT = {
 }
 
 
+def _each_opponents_choice_as_yours(rec: dict) -> list[dict]:
+    """The ``TargetOnly`` filters (each ``Typed`` arm) of an ability body
+    repeated for each opponent (``repeat_for`` a ``PlayerCount`` of
+    ``Opponent``) that phase writes ``controller: You``, where the next
+    clause is done by the chosen object's controller (an ``actor`` of
+    ``ParentTargetController``): "For each opponent, choose up to one target
+    artifact or enchantment that player controls. For each permanent chosen
+    this way, its controller may exile it." (Disorienting Choice; the only
+    such body at v0.133.0)."""
+    out: list[dict] = []
+    for raw in rec.get("abilities") or ():
+        body = raw or {}
+        effect = body.get("effect") or {}
+        count = (body.get("repeat_for") or {}).get("qty") or {}
+        sub = (body.get("sub_ability") or {}).get("effect") or {}
+        actor = (sub.get("actor") or {}).get("Player") or {}
+        target = effect.get("target") or {}
+        arms = target.get("filters") if target.get("type") == "Or" else [target]
+        if (
+            effect.get("type") == "TargetOnly"
+            and count.get("type") == "PlayerCount"
+            and (count.get("filter") or {}).get("type") == "Opponent"
+            and (actor.get("player") or {}).get("type") == "ParentTargetController"
+            and arms
+            and all(
+                isinstance(arm, dict)
+                and arm.get("type") == "Typed"
+                and arm.get("controller") == "You"
+                for arm in arms
+            )
+        ):
+            out.extend(arms)
+    return out
+
+
 def _parked_per_opponent_heads(rec: dict) -> list[dict]:
     """The heading bodies phase parks as an ``unrecognized_clause_head`` "For any
     number of opponents" (:func:`~mtg_utils._card_ir.clause_grammar.
@@ -2611,6 +2669,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     draw_triggers = _parked_draw_triggers(rec)
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     per_opponent = _parked_per_opponent_heads(rec)
+    each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
     moved_reveals = _moved_reveals(rec)
@@ -2657,6 +2716,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         draw_triggers,
         untargeted,
         per_opponent,
+        each_opponents,
         starting_taps,
         double_teams,
         opponent_options,
@@ -2803,6 +2863,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"]["controller"] = "TargetPlayer"
         target["sub_ability"] = sub.get("sub_ability")
         target["multi_target"] = copy.deepcopy(_UP_TO_ONE_PER_OPPONENT)
+    for arm in each_opponents:
+        target = memo[id(arm)]
+        assert isinstance(target, dict)
+        target["controller"] = "Opponent"
     for effect in beheld:
         target = memo[id(effect)]
         assert isinstance(target, dict)

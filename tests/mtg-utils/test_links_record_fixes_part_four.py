@@ -36,6 +36,13 @@ offered ("For each opponent who does, you create a Treasure token.") is each suc
 opponent's decision (``reads.counted_takers``; ``Decider`` written ``counted``). MANA
 L7h went; L7b stays, blocked: the mana number reads another player's decision at no
 value, and a per-opponent count it does not have.
+
+Fix 6: "For each opponent, choose up to one target artifact or enchantment that player
+controls. For each permanent chosen this way, its controller may exile it." phase
+writes the filters ``controller: You``; a ``misparsed_shapes`` row writes them
+``controller: Opponent`` (keyed on the each-opponent repeat, the ``TargetOnly`` and the
+"its controller" clause after it), so the record names that opponent the exile's
+decider. DEATH L17 went.
 """
 
 from __future__ import annotations
@@ -290,3 +297,19 @@ def test_fix_5_an_amount_the_opponents_choices_count_is_theirs_to_decide():
     # L7b still reads it a condition (blocked): 1 Treasure an upkeep for one
     # opponent at the condition value, unchanged
     assert yours.conditional
+
+
+# ── fix 6: each opponent's object, written as yours ────────────────────────────
+
+
+def test_fix_6_its_controller_is_the_opponent():
+    """Disorienting Choice: the exile is the opponent's own option (another
+    player's decision on the controller's share), of an opponent's permanent."""
+    assert "L17" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card("Disorienting Choice"))
+    rec = tm.terms(tree)[
+        tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
+    ]
+    assert [(d.who, d.how) for d in rec.decides] == [("another", "may")]
+    (link,) = card_leave_links(test_card("Disorienting Choice"))
+    assert (link.whose, link.certain) == ("theirs", False)

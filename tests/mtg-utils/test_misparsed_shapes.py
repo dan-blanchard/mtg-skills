@@ -2006,6 +2006,27 @@ def test_parked_per_opponent_head_canary():
 
 
 @pytest.mark.retirement_canary
+def test_each_opponents_object_written_as_yours_canary():
+    """Disorienting Choice's "For each opponent, choose up to one target artifact
+    or enchantment that player controls. For each permanent chosen this way, its
+    controller may exile it.": phase repeats the choice for each opponent and writes
+    its filters ``controller: You`` before a clause done by the chosen object's
+    controller. The stage writes them ``controller: Opponent``."""
+    (rec,) = test_phase_records("Disorienting Choice")
+    arms = rec["abilities"][0]["effect"]["target"]["filters"]
+    assert {arm["controller"] for arm in arms} == {"You"}, (
+        "misparsed_shapes each-opponent choice: RETIRE-READY — phase writes "
+        "Disorienting Choice's filter. Delete the row and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["effect"]["target"]
+    assert {arm["controller"] for arm in fixed["filters"]} == {"Opponent"}
+    # Nihiloor's "for each opponent, tap up to one untapped creature you
+    # control" is right, and no "its controller" follows it: left alone
+    (nihiloor,) = test_phase_records("Nihiloor")
+    assert correct_misparsed_shapes(nihiloor) == nihiloor
+
+
+@pytest.mark.retirement_canary
 def test_starting_player_tapped_canary():
     """Captivating Crossroads's "During your first three turns of the game, ~
     enters tapped if you were the starting player" and Desert Cenote's "If you

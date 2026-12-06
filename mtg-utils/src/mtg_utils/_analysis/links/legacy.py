@@ -561,7 +561,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     gating_wrappers,
     iter_cost_leaves,
     iter_typed_nodes,
-    its_controllers,
     list_field,
     present,
     punisher_choice,
@@ -1929,21 +1928,6 @@ def _flip_condition(rec: tm.Terms, _d: Read) -> tm.Terms:
     )
 
 
-def may_by_its_controller(root: object, node: object) -> bool:
-    """Whether an optional instruction is done by the controller of the
-    object it names, not the ability's controller ("Its controller may exile
-    it": phase's ``actor`` of ``ParentTargetController``). Moved from
-    ``links.deaths`` in slice 4: the removal family's L17 reads it (and the
-    mana family's chain option, rows L58 and L58b, until the table step's A2
-    deleted them), no link module."""
-    if not its_controllers(node):
-        return False
-    for holder in iter_typed_nodes(root):
-        if getattr(holder, "effect", None) is node:
-            return getattr(holder, "optional", None) is True
-    return False
-
-
 def _chain_other(d: ManaRead) -> bool:
     """The mana family's chain walk read a condition on the unit's clause
     chain that gates every link the unit delivers (``mana._chain_gate``
@@ -2602,33 +2586,6 @@ DEATH: tuple[Departure, ...] = (
             and not d.site.tree.is_type("Creature")
         ),
         sets=True,
-    ),
-    Departure(
-        "L17",
-        ("decided",),
-        "an optional instruction the controller of the object it names does"
-        " ('Its controller may exile it': phase's actor ParentTargetController),"
-        " where the parse names that object the controller's own, is that"
-        " player's decision",
-        1,
-        lambda d: (
-            d.via == VIA_INSTRUCTION
-            and d.role == "effect"
-            and d.root is not None
-            and may_by_its_controller(d.root, d.node)
-            and any(x.who == "you" and x.how == "may" for x in d.site.record.decides)
-        ),
-        sets=True,
-        blocked_by="the record names the controller of the object the ability"
-        " names (terms._Builder._object_controller) by that object's filter,"
-        " which phase writes as the controller's own where the text names each"
-        " opponent's: Disorienting Choice's 'For each opponent, choose up to"
-        " one target artifact or enchantment that player controls. For each"
-        " permanent chosen this way, its controller may exile it.' (phase's"
-        " filter 'controller: You'), so with L17 deleted the exile would be"
-        " the controller's own option, no other player's decision (a link"
-        " fact, no number): settle first the filter phase misparses, a"
-        " misparsed_shapes row",
     ),
     Departure(
         "L17c",
