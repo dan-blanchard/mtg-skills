@@ -3443,10 +3443,12 @@ def use_turns(
                 # definition, mirrored on each arrival turn)
                 left = board.on_turn(board.your_mana, turn) - cost
                 left -= mana_value if turn == cast else 0.0
-                rate = factor * board.use_rate(use_kind, cost, left)
-                if exerted:
-                    rate = skipped_untap(rate)
-                used[turn] = used.get(turn, 0.0) + weight * rate
+                rate = board.use_rate(use_kind, cost, left)
+                used[turn] = used.get(turn, 0.0) + (
+                    weight * skipped_untap(factor * rate)
+                    if exerted
+                    else weight * factor * rate
+                )
         return tuple(sorted(used.items()))
     # held back a turn past its mana by the land's own tap, or as long as
     # another wait holds it, whichever is longer
