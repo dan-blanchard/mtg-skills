@@ -544,9 +544,71 @@ deleting DEATH L17; card draw reads the shared
 condition the controller's own pick or the counted event settles is
 settled in the record (``reads.met_by_own_pick``,
 ``reads.met_by_its_own_event``), deleting DRAW, MANA and DEATH L27c.
+
+Slice 5: the token links. The body links (``links.bodies``) read
+``conditional``, ``own_condition``, ``cast_elsewhere``, ``optional``
+(:func:`terms.optional`), ``opponent_decides`` (:func:`terms.decided`), the
+resolving part of ``sacrifices`` (:func:`terms.creatures_given`) and
+``branch`` (:func:`branches`) off the literal views at the key of the
+instruction that makes the token (the walk ``bodies.body_links`` takes: an
+instruction of one of the card's own units, a keyword's own trigger among
+them, each found by ``terms.site``), read on the controller's share, whose
+tokens a body link counts (on every body link of the bulk the record reads
+the same on either share). The token count (``impact.bodies``) reads none of
+them yet: :func:`body_facts` applies :data:`BODY` (19 rows, L1a to L1s: the
+census's L1, "bodies reads no terms", one letter a shape) on a
+:class:`BodyRead`, and every row turns its shape back to
+:data:`NO_BODY_TERMS`, split by the ruling the next slice applies to it
+(the comment above each row). With :data:`BODY` empty, 721 field
+differences on 482 cards' 3,063 body links (``conditional`` 428,
+``own_condition`` 152, ``optional`` 46, ``opponent_decides`` 9,
+``cast_elsewhere`` 2, ``sacrifices`` 2, ``branch`` 82), every one turned by
+a row whose removal alone moves it, each row's removal alone moving exactly
+its ``cards`` (the kit's table scan with :data:`BODY` added,
+``impact/terms-5-tokens/tablescan5.py``); its pair scan finds one row to
+delete with another (L1d with L1c: 4 links). No row of another table turns
+a body link, :data:`USES` included, and no :data:`BODY` row turns a link of
+another family. No body link of the bulk is loose. Outside :data:`BODY`
+(counts over the whole bulk, ``impact/terms-5-tokens/outside.py``), each
+with its one owner: how many tokens a use makes (``BodyLink.count``; the
+record holds no amount: ``None``, an X or a count, on 355 links of 345
+cards); the delivery and use facts a body link shares with a death link
+(``deaths.unit_delivery``, ``reads.unit_repeats``, ``deaths.event_facts``:
+a step on 229 links, landfall 28, a rate event 32, the card's own combat
+41, summoning sickness 211, an ability that works only from the graveyard
+46; ``deaths.ability_cost``: a loyalty cost on 115 links, 61 of them a
+minus, X shards 9, a boast's attack 3; ``deaths.ability_mana`` 571; a use
+rate's kind 447), the link's own facts, where the record holds an
+activated ability's payments (517 links) and the zone fact of a graveyard
+ability, which no derived fact reads, as for the removal links; exert kept
+as a cost (``deaths.ability_use_kind(exert_is_cost=True)``, 3 links: the
+coordinator's G88, "which rate", keeps the token count's reading); the
+token's own stay (a leave link of the same unit that takes only the tokens
+it made, ``DeathLink.tokens_only``: 117 links on 116 cards), the removal
+links'; the route that skips summoning sickness (``impact.wait_routes`` on
+``sick`` with ``skip_wait``, ``deaths.wait_skipped_by``: 3 links), a condition the
+number makes for itself at the one condition value that
+``terms.NUMBERS_OWN_CONDITIONS`` does not list (the backlog); a mode chosen
+at random as a use fact (``deaths.event_facts``' ``random_modes``, 1 link,
+not on ``BodyLink``: the record's ``random`` outcome is the link's
+``branch``, L1q); and the record's own facts at the instruction that no
+derived fact reads, its free choices (``Terms.choice``, 139 links) and the
+payments on cast or resolution it gives up (64 links: the views read them
+for ``optional`` and the wait). Two shapes the rulings hold have no row: a
+trigger's event written as a condition (the L48 shape, 7 links on 7 cards:
+the record reads no condition there, :data:`terms.TRIGGER_EVENT_CONDITIONS`)
+and an Equipment's trigger on its carrier (``deaths.waits_for_its_carrier``,
+19 links on 18 cards: no condition in the record, the count-once whitelist's
+word in the other numbers). The record and the token count agree on both
+(no term), so nothing departs; the rulings that hold them (G48: an event's
+qualifier keeps the condition value; G51 and G73: an Equipment's carried
+ability and its own trigger on its carrier) give a condition neither reads,
+which the next slice adds as rows on the predicates the other tables already
+hold (:func:`_event_condition` with :func:`_event_as_intervening`, the other
+tables' L48; ``deaths.waits_for_its_carrier``), not by deleting one.
 The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
 blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
-blocked), :data:`USES` 2 (one blocked).
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 19 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -560,10 +622,10 @@ two: a cost paid as an ability resolves is priced as an activation cost is"
 hideaway's key", "record fixes, part two: eight one-card gaps in the
 record", "five rulings built: escape, the active player's decision, a
 card's own exit, a label's never-outcome, a shuffled card", "an optional
-trigger is no count-once reason", "a free "you may" and what waits on it" and
-"record fixes, part three: one owner per text, and four one-card gaps" and
+trigger is no count-once reason", "a free "you may" and what waits on it",
+"record fixes, part three: one owner per text, and four one-card gaps",
 "record fixes, part four: outcomes the record lacked, deciders it could not
-name, and granting conditions".
+name, and granting conditions" and "the token links read the record".
 """
 
 from __future__ import annotations
