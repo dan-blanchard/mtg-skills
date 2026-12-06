@@ -11424,6 +11424,76 @@ def x_paid_needed(condition: object) -> int:
     return value if isinstance(value, int) else 0
 
 
+def met_by_own_pick(root: object, condition: object) -> bool:
+    """Whether a condition checks that the target its ability's controller
+    picked is another object than the card itself (phase's ``Not`` of a
+    ``TargetMatchesFilter`` of ``SelfRef``), no other player choosing a
+    target there (no ``target_chooser``): backup's "If that's another
+    creature, it also gains the non-backup abilities of this creature
+    printed below this one until end of turn" (CR 702.165a). The pick is the
+    controller's free choice, read at its best (the glossary's "Free
+    choice"; the coordinator's G62 reads a free choice so): met. ``terms``
+    settles it ``always``."""
+    if tag_of(condition) != "Not":
+        return False
+    inner = getattr(condition, "condition", None)
+    if (
+        tag_of(inner) != "TargetMatchesFilter"
+        or tag_of(getattr(inner, "filter", None)) != "SelfRef"
+    ):
+        return False
+    return not any(
+        _present(getattr(node, "target_chooser", MISSING))
+        for node in _iter_typed_nodes(root)
+    )
+
+
+def met_by_its_own_event(tree: ConceptTree, root: object, condition: object) -> bool:
+    """Whether a trigger's own condition asks only what its watched event
+    always gives on the event the per-card numbers count: a trigger on the
+    card itself leaving the battlefield (``valid_card`` ``SelfRef``,
+    ``origin`` ``Battlefield``) whose condition asks what the card was as it
+    left, by types its printed type line meets ("When Harold and Bob dies,
+    if it was a creature, return it to the battlefield." — phase's
+    ``WasType``; "When Princess Yue dies, if she was a nonland creature" —
+    ``ZoneChangeObjectMatchesFilter`` of a ``Typed`` filter: each type the
+    card prints, each ``Non`` one it does not). CR 700.4: "The term dies
+    means 'is put into a graveyard from the battlefield.'" The card counted
+    dies as the card it is printed. ``terms`` settles it ``always``."""
+    if getattr(root, "execute", None) is None:
+        return False
+    if (
+        tag_of(getattr(root, "valid_card", None)) != "SelfRef"
+        or getattr(root, "origin", None) != "Battlefield"
+    ):
+        return False
+    printed = set(tree.card_types)
+    tag = tag_of(condition)
+    if tag == "WasType":
+        return getattr(condition, "card_type", None) in printed
+    if tag != "ZoneChangeObjectMatchesFilter":
+        return False
+    flt = getattr(condition, "filter", None)
+    words = list_field(flt, "type_filters")
+    if (
+        tag_of(flt) != "Typed"
+        or getattr(flt, "controller", None) is not None
+        or list_field(flt, "properties")
+        or not words
+    ):
+        return False
+    return all(
+        (isinstance(w, str) and w in printed)
+        or (
+            isinstance(w, MirrorVariant)
+            and w.key == "Non"
+            and isinstance(w.inner, str)
+            and w.inner not in printed
+        )
+        for w in words
+    )
+
+
 def counted_takers(wrapper: object) -> str | None:
     """The players a clause's instruction is repeated for, where it counts
     those who took an option an earlier instruction of the ability offered

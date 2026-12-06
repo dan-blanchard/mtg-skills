@@ -3694,6 +3694,15 @@ class _Builder:
                 # met by the card's own free choice as it enters, or by every
                 # use that pays the ability's cost: no condition
                 settled = "always"
+            elif r.met_by_own_pick(root, part) or r.met_by_its_own_event(
+                self.tree, root, part
+            ):
+                # the controller's own pick of the target it checks, a free
+                # choice read at its best ("If that's another creature" —
+                # backup), or what the event the number counts always is
+                # ("When Harold and Bob dies, if it was a creature"): no
+                # condition, here and on what it grants
+                settled = "always"
             else:
                 held = r.cast_held(root, part, self.counted["chosen_zones"])
                 if held is not None and flipped:

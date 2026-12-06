@@ -80,7 +80,7 @@ def test_the_table_is_well_formed():
 
 
 def test_the_rows_a_gap_blocks():
-    """Sixteen rows cannot be deleted without a wrong answer by the card's text
+    """Fourteen rows cannot be deleted without a wrong answer by the card's text
     until a gap in the record, the link's key, a fact outside the record or a
     number's reading is fixed (each names it); the rest can be deleted once
     they are ruled on. The table step's C3 split L25 by whose the gain is: the
@@ -101,7 +101,6 @@ def test_the_rows_a_gap_blocks():
         "L19b",
         "L25d",
         "L27b",
-        "L27c",
         "L27d",
         "L33b",
         "L43b",
@@ -156,11 +155,6 @@ def test_an_empty_table_reads_the_record_alone():
             False,
             True,
         ),
-        # "Backup 1" (CR 702.165a: "If that's another creature, it also gains
-        # the non-backup abilities of this creature printed below this one until
-        # end of turn"): the backup copy read apart from what its target is
-        # (blocked)
-        ("L27c", "Doomskar Warrior", "Dig", "conditional", False, True),
         # "During your turn, each non-Equipment artifact and non-Aura
         # enchantment you control with mana value 4 or greater is a 4/4
         # Elemental creature (...) and has "Whenever this creature deals combat
@@ -383,12 +377,12 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Four mana rows cannot be deleted without a wrong answer by the
+    """Three mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record or the number (L7,
     L7b; L7h went with record fixes, part four, fix 5: the record holds each
     opponent's decision on an amount their choices count), or
     a granting condition a ruling reads as none or the number cannot weigh
-    yet (L27b, L27c). (L7c, a fact kept outside the record that read the
+    yet (L27b; L27c went with record fixes, part four, fix 8). (L7c, a fact kept outside the record that read the
     same text, ``delay``, went with record fixes, part three, fix 4: the
     record marks the threshold as ``delay``'s; L7f with its fix 6: the record
     holds a target only some games hold.) L7b's gap is pinned on both its
@@ -399,7 +393,6 @@ def test_the_mana_rows_a_gap_blocks():
         "L7",
         "L7b",
         "L27b",
-        "L27c",
     }
     # L7b's gap, on both cards it names: with the row deleted the controller's
     # own tokens read no condition, so the mana number counts them as certain.
@@ -471,18 +464,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # "As long as this creature is modified, it has "{T}: Add {G}{G}.""
         # (blocked: a condition on the granting card's own state)
         ("L27b", "Orochi Merge-Keeper", "Mana", "conditional", False, True),
-        # "When Harold and Bob dies, if it was a creature, return it to the
-        # battlefield. It's an Aura enchantment with (...) "Enchanted Forest has
-        # '{T}: Add three mana of any one color. (...)'"" (blocked: a condition
-        # on what the dying object was)
-        (
-            "L27c",
-            "Harold and Bob, First Numens",
-            "Mana",
-            "conditional",
-            False,
-            True,
-        ),
         # "you may pay {3} and sacrifice it. If you do, choose a land you
         # control. Then search your library …": the "if you do" read past
         # "Then"
@@ -646,7 +627,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Nine removal rows cannot be deleted without a wrong answer by the
+    """Seven removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
@@ -657,8 +638,10 @@ def test_the_removal_rows_a_gap_blocks():
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
-    creates it where no ruling or no record read settles that wait), a
-    granting condition on the target or the event (L27c). (A fact kept
+    creates it where no ruling or no record read settles that wait). (L27c,
+    a granting condition on the target or the event, went with record fixes,
+    part four, fix 8: the record settles the controller's own pick and what
+    the counted event always is.) (A fact kept
     outside the record that read the same text, so that deleting the row read
     it twice, went with record fixes, part three: L8 and L8b with fixes 1
     and 2, the record marking "If X is N or more" as ``x_needed``'s and a
@@ -676,7 +659,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L8f",
         "L16e",
         "L17c",
-        "L27c",
         "L28c",
         "L64",
     }
@@ -757,9 +739,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "Backup 2 (...) If that's another creature, it gains the following
-        # ability until end of turn.)" (blocked: what the target is)
-        ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
         # "Creatures target player controls get -1/-1 until end of turn. If this
         # spell was kicked, those creatures get -2/-2 until end of turn
         # instead.": the "instead" typed on one target beside its base form, a

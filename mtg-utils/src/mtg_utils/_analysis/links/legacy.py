@@ -763,7 +763,6 @@ def _granting_on(asks: str) -> Callable[[tm.Condition], bool]:
 #: The granting conditions C12's split rows were cut from: on the card's own
 #: state, on the target or the event, on whose turn it is.
 _GRANTING_CARD = _granting_on("the_card")
-_GRANTING_TARGET = _granting_on("target_or_event")
 _GRANTING_TURN = _granting_on("turn_or_phase")
 
 
@@ -1506,7 +1505,10 @@ _DELAYED_WAIT_GAP = (
     " slice: the record reads it as no condition, terms.free_choice)"
 )
 
-#: What blocks deleting L27b, L27c and L27d of the three tables (the table
+#: What blocks deleting L27b and L27d of the three tables (L27c went with
+#: record fixes, part four, fix 8: the record settles a granting condition on
+#: the controller's own pick of the target or on what the counted event
+#: always is, ``reads.met_by_own_pick``, ``reads.met_by_its_own_event``) (the table
 #: step's C12: the owner's ruling "one value for every condition" reads a
 #: state of the game). The part's review read each card behind them: the
 #: record holds every one as a plain condition, where the rulings read some as
@@ -1532,19 +1534,6 @@ _GRANTING_CARD_GAP = (
     " {G}{G}.\"' would read below its plain '{T}: Add {G}.' plus what the"
     " upgrade adds, which the number does not weigh yet (the owner's ruling on"
     " a better version 'instead')"
-)
-_GRANTING_TARGET_GAP = (
-    "the record holds a granting condition on the target or the event as a"
-    " plain condition, where the controller's own pick of a target is a free"
-    " choice and a condition the counted event always meets is none: with the"
-    " row deleted, backup's 'If that's another"
-    " creature, it also gains the non-backup abilities of this creature printed"
-    " below this one until end of turn' (CR 702.165a; Doomskar Warrior) would"
-    " read the controller's own pick of the target at"
-    " the condition value, and Harold and Bob, First Numens's 'When Harold and"
-    " Bob dies, if it was a creature, return it to the battlefield.' the"
-    " condition value though the creature card meets it on the death the number"
-    " counts"
 )
 _GRANTING_TURN_GAP = (
     "the record holds a static's condition on whose turn it is as a plain"
@@ -1582,17 +1571,6 @@ DRAW: tuple[Departure, ...] = (
         _holds_kept(_granting_card_kept),
         reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
-    ),
-    Departure(
-        "L27c",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on the target or the event (what"
-        " the backup creature is, what the dying object was) is read from its"
-        " own body, that condition unread",
-        3,
-        _holds(_GRANTING_TARGET),
-        reads=_unread(_GRANTING_TARGET),
-        blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
         "L27d",
@@ -1979,17 +1957,6 @@ MANA: tuple[Departure, ...] = (
         _holds_kept(_granting_card_kept),
         reads=_unread_kept(_granting_card_kept),
         blocked_by=_GRANTING_CARD_GAP,
-    ),
-    Departure(
-        "L27c",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on the target or the event (what"
-        " the backup creature is, what the dying object was) is read from its"
-        " own body, that condition unread",
-        3,
-        _holds(_GRANTING_TARGET),
-        reads=_unread(_GRANTING_TARGET),
-        blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
         "L7",
@@ -2443,17 +2410,6 @@ DEATH: tuple[Departure, ...] = (
         # quest counters is no condition now, so the trigger's "Whenever you
         # attack with two or more creatures" (EventTime) is the link's one
         # condition, which L48 alone gives it
-    ),
-    Departure(
-        "L27c",
-        ("conditional", "own_condition"),
-        "a granted ability under a condition on the target or the event (what"
-        " the backup creature is, what the dying object was) is read from its"
-        " own body, that condition unread",
-        2,
-        _holds(_GRANTING_TARGET, _reads_conditions),
-        reads=_unread(_GRANTING_TARGET),
-        blocked_by=_GRANTING_TARGET_GAP,
     ),
     Departure(
         "L8f",

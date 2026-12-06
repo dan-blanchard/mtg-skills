@@ -47,6 +47,13 @@ decider. DEATH L17 went.
 Fix 7: card draw reads the shared ``reads.once_with_its_removal`` (the instructions that
 happen only as the ability removes its own card under a condition go off once), the
 removal links' read. DRAW L2f, which held such a draw to one use by a word, went.
+
+Fix 8: a granting condition the controller's own pick of the target meets ("If that's
+another creature" — backup, CR 702.165a: a free choice read at its best) or that the
+event the number counts always meets ("When Harold and Bob dies, if it was a creature":
+the card dies as the creature it is printed, CR 700.4) is settled ``always`` in the
+record (``reads.met_by_own_pick``, ``reads.met_by_its_own_event``). DRAW, MANA and DEATH
+L27c went; no number moved.
 """
 
 from __future__ import annotations
@@ -333,3 +340,53 @@ def test_fix_7_a_draw_with_its_own_removal_goes_off_once():
     # the share of games its first upkeep comes, times 0.95 delivered)
     got = cards_gained(test_card("Lim-Dûl's Paladin"), BOARDS["commander"])
     assert 0.5770 * 0.995 < got < 0.5770 * 1.005
+
+
+# ── fix 8: granting conditions a free pick or the counted event settles ────────
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "leaf"),
+    [
+        # "Backup 1 (When this creature enters, put a +1/+1 counter on target
+        # creature. If that's another creature, it gains the following ability
+        # until end of turn.)" (CR 702.165a): the controller picks the target,
+        # a free choice read at its best: met
+        (
+            "Doomskar Warrior",
+            ("execute", "sub_ability", "effect", "static_abilities", 0),
+            "Not(TargetMatchesFilter)",
+        ),
+        # "When Harold and Bob dies, if it was a creature, return it to the
+        # battlefield. It's an Aura enchantment with (...) "Enchanted Forest
+        # has '{T}: Add three mana of any one color. (...)'"": the card dies as
+        # the creature it is printed (CR 700.4): met
+        (
+            "Harold and Bob, First Numens",
+            ("execute", "sub_ability", "effect", "grants", 1, "definition"),
+            "WasType",
+        ),
+    ],
+)
+def test_fix_8_a_granting_condition_a_free_pick_or_the_event_settles(name, path, leaf):
+    origin_unit = {"Doomskar Warrior": 1, "Harold and Bob, First Numens": 0}[name]
+    (tree,) = trees_for(test_card(name))
+    rec = tm.terms(tree)[tm.TermsKey(tree.name, "trigger", origin_unit, path)]
+    (cond,) = rec.conditions
+    assert (cond.leaf, cond.placed, cond.settled) == (leaf, "granting", "always")
+
+
+def test_fix_8_the_rows_went_and_the_links_read_no_condition():
+    for table in (legacy.DRAW, legacy.MANA, legacy.DEATH):
+        assert "L27c" not in {dep.flag for dep in table}
+    assert not any(
+        k.conditional for k in card_draw_links(test_card("Doomskar Warrior"))
+    )
+    assert not any(
+        k.conditional
+        for k in card_mana_links(test_card("Harold and Bob, First Numens"))
+    )
+    # "When Princess Yue dies, if she was a nonland creature, return this card
+    # to the battlefield tapped under your control. She's a land named Moon.
+    # She gains "{T}: Add {C}."": a nonland creature as printed
+    assert not any(k.conditional for k in card_mana_links(test_card("Princess Yue")))
