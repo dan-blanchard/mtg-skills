@@ -102,9 +102,10 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         # to your hand": main 1.692, 0.8905 uses, 1.9000 a use; delayed 0.2866 uses:
         # 1.9000 x 0.2866 = 0.5445.
         ("Soul Stair Expedition", "cards", 0.50, 0.59),
-        # down: main 0.522 (0.5792 a use over 0.9013 uses); a use every third upkeep
-        # from the third turn after it arrives, while it is out: 0.3774 uses, 0.5792 x
-        # 0.3774 = 0.2186 (the per-use worth taken flat).
+        # down: main 0.522 (one use). The refill pays every third upkeep from the
+        # third turn after it arrives, while it is out: 0.3774 uses; its own use rate
+        # binds below that, 0.2614 uses (``paced`` takes the smaller), at 0.794 a
+        # use: 0.208 (the verifier of fix round 1).
         ("Thorn Thallid", "theirs", 0.17, 0.25),
         # up: main 0.713 (one use); two energy as it enters, one a use: two uses a
         # copy, read as the counters a card enters with are, 2 x 0.9189 (the copies

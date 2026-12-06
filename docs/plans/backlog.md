@@ -1002,19 +1002,26 @@ phase-rs issue.
   THE BOUND IS TAKEN AT THE TURN THE SUPPLY IS PAID, not the turn it can be spent: two energy
   as Servant of the Conduit enters read two uses a copy (1.838 mana on Commander), though its
   {T} ability waits a turn and the creature may be gone by the second, as the counters a card
-  enters with are already read (`impact.counter_bound`); since G90 energy is held, so the
-  example now stands for a card's own tokens. (iv) ZOMBIE ASSASSIN: phase writes
+  enters with are already read (`impact.counter_bound`). (iv) ZOMBIE ASSASSIN: phase writes
   "Exile two cards from your graveyard and this creature" with the card itself as a third
   graveyard card of no kind; a correction row (`_card_ir/misparsed_shapes`, keyed on structure,
   with a retirement canary) would let the card read as the card itself, once: held at 0.452.
-  (v) CLOSED by fix round 1 (G88): an exerting tap ability reads p / (1 + p)
-  (`impact.skipped_untap`); the attack's halving is (ix).
+  (v) CLOSED by fix rounds 1 and 2 (G88): an exerting tap ability reads p / (1 + p), p the
+  plain tap's rate (`deaths.ability_use_kind` leaves the exert out; `impact.skipped_untap`); the
+  attack's halving is (ix). Open: the exact chain from the turn it arrives (untapped then) reads
+  7.5% to 11% more uses than p / (1 + p) (the verifier of fix round 1, `probe_exact.txt`: Angel of
+  Condemnation about 0.409 on Commander against 0.377; no row moves). And the token count reads
+  exert as another cost (`bodies`, `ability_use_kind(exert_is_cost=True)`: Steward of Solidarity
+  0.569 tokens on Commander); it should read the plain tap's rate through the skipped untap as the
+  other numbers do (about where it is: the verifier's 0.2896 against 0.2957 a turn).
   (vi) A COUNTER PUT ON THE CARD ITSELF AS A COST (Wall of Roots, Mazemind Tome) and ITS UNTAP
   SYMBOL (Hateflayer, Vikya) keep their count-once word: no ruling prices them.
-  (vii) ENERGY IS HELD (G90, fix round 1): energy counters are the player's, one pool every
-  energy card of the deck feeds, so every energy cost keeps one use at full value until the
-  measurement stage reads the deck's energy, per deck (Aethersquall Ancient 3.580, Roil
-  Cartographer 1.623 on Commander, as on main). (viii) THE TOKEN COUNT READS NO COST AND SO NO
+  (vii) THE DECK'S OWN ENERGY AND TOKENS, READ PER DECK, for the measurement stage: the refill
+  counts only the card's own production (G85, the owner's "All three, as first ruled",
+  withdrawing G90), though every energy card of the deck feeds one pool (CR 107.14) and any token
+  of the kind pays a sacrifice (CR 701.21a): Aethersquall Ancient 0.742 opposing creatures on
+  Commander (3.580 on main), Roil Cartographer 0.007 cards (1.623). The swaps of the two energy
+  precons (LivingEnergy_DRC, CreativeEnergy_M3C) change with this slice; the owner accepted it. (viii) THE TOKEN COUNT READS NO COST AND SO NO
   REFILL: Thallid 1.014 tokens on Commander where the refill would give 0.436, Zektar Shrine
   Expedition 0.877 against 0.251 (the review of costs part three); tuner-read when built. (ix)
   THE EXERT ATTACK READING STILL HALVES (`impact.EXERT_EVERY`) where the activation cost now
