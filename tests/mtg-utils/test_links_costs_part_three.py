@@ -179,6 +179,18 @@ def test_item_1_a_block_and_haste_come_the_round_it_arrives():
     )
     assert hasty[0][0] == 3 + math.ceil(1 / rate - 1e-9) - 1
     assert sick[0][0] == hasty[0][0] + 1
+    # a trigger on its attack or its block (Savvy Hunter's "attacks or
+    # blocks") that waits out summoning sickness still blocks the round it
+    # arrives: that round at its block's share of the event's rate
+    # (``Board.combat_rate(attacking=False)``: Commander's 0.10 a round), so
+    # twenty a block pay two uses on the arrival turn, none without the share
+    blocks = refill_paid(
+        Refill(each=1, per=20, event="combat:attacksorblocks", sick=True),
+        3,
+        COMMANDER,
+    )
+    assert blocks[0][0] == 3
+    assert blocks[0][1] == round(20 * COMMANDER.blocks)
 
 
 def test_item_1_whenever_you_attack_is_no_own_attack():
