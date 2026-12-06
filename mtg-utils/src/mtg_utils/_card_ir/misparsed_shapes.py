@@ -2444,6 +2444,18 @@ def _opponent_option_tokens(rec: dict) -> list[dict]:
     return out
 
 
+def _instead_subs(rec: dict) -> Iterator[tuple[dict, dict, dict]]:
+    """``(body, sub, its effect)`` for each ability body whose ``sub_ability``
+    is an "instead" (``reads.INSTEAD_CONDITIONS``)."""
+    for body in _ability_bodies(rec):
+        sub = body.get("sub_ability")
+        if (
+            isinstance(sub, dict)
+            and (sub.get("condition") or {}).get("type") in INSTEAD_CONDITIONS
+        ):
+            yield body, sub, sub.get("effect") or {}
+
+
 def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
     """``(bite, instead)`` for each bite (``DealDamage`` with
     ``damage_source: Target``) whose ``sub_ability`` is an "instead"
@@ -2452,16 +2464,11 @@ def _restated_bites(rec: dict) -> list[tuple[dict, dict]]:
     "instead" of every bite of the bulk
     (``impact/outcomes-s2-s3/item3/census-raw.json``, shape A)."""
     out: list[tuple[dict, dict]] = []
-    for body in _ability_bodies(rec):
+    for body, sub, replaced in _instead_subs(rec):
         effect = body["effect"]
-        sub = body.get("sub_ability")
-        if not isinstance(sub, dict):
-            continue
-        replaced = sub.get("effect") or {}
         if (
             effect.get("type") == "DealDamage"
             and effect.get("damage_source") == "Target"
-            and (sub.get("condition") or {}).get("type") in INSTEAD_CONDITIONS
             and replaced.get("type") == "DealDamage"
             and (replaced.get("target") or {}).get("type") == "ParentTarget"
             and not replaced.get("damage_source")
@@ -2476,15 +2483,10 @@ def _mass_insteads(rec: dict) -> list[tuple[dict, dict]]:
     ``XAll`` its ability body's own effect is: 4 cards at v0.133.0 (Marsh
     Casualties, Dauntless Unity, Guul Draz Overseer, Pride of Conquerors)."""
     out: list[tuple[dict, dict]] = []
-    for body in _ability_bodies(rec):
+    for body, _sub, instead in _instead_subs(rec):
         effect = body["effect"]
-        sub = body.get("sub_ability")
-        if not isinstance(sub, dict):
-            continue
-        instead = sub.get("effect") or {}
         if (
-            (sub.get("condition") or {}).get("type") in INSTEAD_CONDITIONS
-            and effect.get("type") == f"{instead.get('type')}All"
+            effect.get("type") == f"{instead.get('type')}All"
             and (instead.get("target") or {}).get("type") == "ParentTarget"
         ):
             out.append((effect, instead))
@@ -2865,6 +2867,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         for prop in target["costs"][index]["filter"]["properties"]:
             if prop.get("type") == "Named":
                 prop["name"] = f"{prop['name']}, {rest['description']}".lower()
+                break
     for replaced, instead in mass_insteads:
         target = memo[id(instead)]
         assert isinstance(target, dict)

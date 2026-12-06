@@ -1065,7 +1065,6 @@ UNPLACED_COSTS: Mapping[str, str] = {
     "Unimplemented": "a cost phase could not parse",
 }
 
-
 #: The keywords whose own rule makes a decision or a payment the links read by
 #: the keyword's name (no node carries it), with the terms the defining rule
 #: states: who decides and how, what is given up, when and on what surface

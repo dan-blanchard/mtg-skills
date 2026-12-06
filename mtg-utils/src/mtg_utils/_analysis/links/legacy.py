@@ -2463,16 +2463,31 @@ def _removal_list_fragments(d: DeathRead) -> frozenset[tm.TermsKey]:
     return frozenset(keys)
 
 
-def _unparsed_elsewhere(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
-    """L60's words: :func:`_unparsed_costs` but a removal's list fragment."""
-    cut = _removal_list_fragments(d)
-    return tuple(kw for kw in _unparsed_costs(d) if kw[0] not in cut)
+_Words = tuple[tuple[tm.TermsKey, str], ...]
 
 
-def _unparsed_fragments(d: DeathRead) -> tuple[tuple[tm.TermsKey, str], ...]:
-    """L60b's words: a removal's list fragment (:func:`_removal_list_fragments`)."""
+def _unparsed_split(d: DeathRead) -> tuple[_Words, _Words]:
+    """:func:`_unparsed_costs`, split into the leaves L60 holds and the
+    removal's list fragments L60b holds (:func:`_removal_list_fragments`,
+    walked only where a leaf is unparsed)."""
+    costs = _unparsed_costs(d)
+    if not costs:
+        return (), ()
     cut = _removal_list_fragments(d)
-    return tuple(kw for kw in _unparsed_costs(d) if kw[0] in cut)
+    return (
+        tuple(kw for kw in costs if kw[0] not in cut),
+        tuple(kw for kw in costs if kw[0] in cut),
+    )
+
+
+def _unparsed_elsewhere(d: DeathRead) -> _Words:
+    """L60's words: an unparsed leaf but a removal's list fragment."""
+    return _unparsed_split(d)[0]
+
+
+def _unparsed_fragments(d: DeathRead) -> _Words:
+    """L60b's words: a removal's list fragment."""
+    return _unparsed_split(d)[1]
 
 
 USES: tuple[Departure, ...] = (
