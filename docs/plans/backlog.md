@@ -561,12 +561,23 @@ phase-rs issue.
   `impact.bodies` reads every fact through the shared pieces (chance, the count-once ceiling
   on the word "a condition" alone, `upgrade_worths`, `arms_held`, `use_value`, `paced`), L1i,
   L1k, L1m, L1r and L1s are deleted and L1my keeps L1m on L1y's links; the slices after it
-  (S1 L1j; S2 the event row and the carrier word; S3 the condition rows with L1z by G100; S4
+  (S1 L1j; S2 the event row and the carrier word; S3 the condition rows with L1z by G100 (S3a
+  L1b and S3b L1e, L1w, L1f, L1g landed with slice 1); S4
   the outcome rows after G101 to G103, with blocked rows for Mirror March, Flock of Rabid
   Sheep and Currency Converter; Conquest Mission's group, whose "instead" arm phase leaves
   unparsed, is held by its shape since its fix 1, `deaths.arms_read` counting an unparsed
   clause in every family's arm read; S5 G46) each move the number
-  and are scored; the per-card W numbers of the design's whole, re-derived by slice 0's code,
+  and are scored. SLICE 1 LANDED (ADR-0070's amendment "the token count, slice 1: the small
+  rows"): L1j, L1b, L1e, L1w, L1f and L1g deleted, L48 added on the other tables' predicate
+  (G48) and the carrier word on `deaths.waits_for_its_carrier` (G51, G73): 54 cards down, none
+  up. Open from it: **Hofri Ghostforge** is held behind L1eg (split off L1e, blocked) on a
+  question for the coordinator, its mandatory "exile it. If you do" on the card that died:
+  COST names cards in the graveyard a measured supply and G54's reason (always payable)
+  reaches it, while the record reads a condition (1.141 to 0.602 on Commander if L1eg goes;
+  recommended: no condition); **Fishing Pole**'s bait counters, which its own granted ability
+  puts there, read the condition value until G104's cost slice prices a supply the card makes
+  itself (G85's delay); **D-7 Battle Cruiser and Type-03 Borg Vessel** read their station tier
+  through L48 (phase writes the tier as the trigger's EventTime), so L48 is deleted with L1c; the per-card W numbers of the design's whole, re-derived by slice 0's code,
   are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json` (424 cards, 407
   Commander-legal, after its fix 1). Side to Side's "if
   you win" (L1s's one card, legal nowhere) now shows; it is read whole, as on main, not at
