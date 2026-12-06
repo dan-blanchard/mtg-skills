@@ -2989,27 +2989,28 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: row: the ruling the next slice applies). The rows rewrite what the
 #: derivation reads, so a link with two shapes is turned by either row
 #: deleted alone; two set values: L1a holds the token links on a trigger at
-#: every player's step whole (no other row reads them), and L1k sets the one
-#: ``sacrifices`` fact (the creatures given up are read off the wait, the
-#: instruction's own payment and a keyword action's alike).
+#: every player's step whole (no other row reads them; it goes with L1c), and
+#: L1k sets the one ``sacrifices`` fact (the creatures given up are read off
+#: the wait, the instruction's own payment and a keyword action's alike).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
 BODY: tuple[Departure, ...] = (
-    # G46: held until the token count reads a trigger's condition and counts
-    # such a trigger on every player's turn (G46's held change)
+    # ONE-VALUE (with COST on Séance's "you may exile (...) If you do" and C3
+    # on Reservoir Kraken's "any opponent may tap"): deleted in the next slice
+    # with the rows its links' terms stand for elsewhere, L1c (18 cards), L1d
+    # and L1h, since reading the trigger's condition is G46's prerequisite
+    # ("hold it until the token count reads a trigger's condition"); G46's own
+    # change, the count on every player's turn, is a later slice on top
     Departure(
         "L1a",
         tuple(NO_BODY_TERMS),
         "a token link on a trigger at a step of every player's turn ('At the"
-        " beginning of each upkeep') reads no term",
+        " beginning of each upkeep') reads no term, its condition read with the"
+        " rows of the same terms elsewhere (L1c, L1d, L1h)",
         20,
         _each_players_step,
         sets=NO_BODY_TERMS,
-        blocked_by="the owner's ruling G46: a trigger at each upkeep in the token"
-        " count is held until the token count reads a trigger's condition and"
-        " the shared step count no longer counts the card's own upkeep on the"
-        " turn it arrives",
     ),
     # G52: an activation restriction on a state is a condition in every number
     Departure(

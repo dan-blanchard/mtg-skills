@@ -1861,15 +1861,33 @@ def test_the_body_table_is_well_formed():
     assert set(legacy.NO_BODY_TERMS) == set(legacy.BODY_DERIVED)
 
 
+def test_l1a_is_read_with_the_rows_of_its_terms():
+    """L1a holds the token links on a trigger at every player's step whole,
+    unblocked: reading the trigger's condition is the owner's ruling G46's
+    prerequisite, so the next slice deletes L1a with L1c (and L1d, L1h), and
+    G46's count on every player's turn comes after. "At the beginning of each
+    end step, if you gained 4 or more life this turn, create a 4/4 white Angel
+    creature token with flying." (Angelic Accord): L1a alone turns it, and
+    with L1a deleted the link reads the record's condition."""
+    (dep,) = [d for d in legacy.BODY if d.flag == "L1a"]
+    assert dep.blocked_by == ""
+    rest = tuple(d for d in legacy.BODY if d.flag != "L1a")
+    (link,) = _body_links("Angelic Accord", rest)
+    assert link.conditional is True
+    for flag in ("L1c", "L1d", "L1h"):
+        others = tuple(d for d in legacy.BODY if d.flag != flag)
+        (link,) = _body_links("Angelic Accord", others)
+        assert link.conditional is False, flag
+
+
 def test_the_body_rows_a_gap_blocks():
-    """Three rows cannot be deleted without a wrong answer: L1a holds the
-    token links on a trigger at every player's step by the owner's ruling
-    G46; L1t and L1u hold an "unless" the text does not put on the
+    """Two rows cannot be deleted without a wrong answer: L1t and L1u hold an
+    "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
     token." — Abstruse Interference; the made token's own "unless its
     controller pays {1}" — Mage's Attendant)."""
-    assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {"L1a", "L1t", "L1u"}
+    assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {"L1t", "L1u"}
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
         assert link.opponent_decides is True
