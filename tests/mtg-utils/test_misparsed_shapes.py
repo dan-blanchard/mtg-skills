@@ -2563,3 +2563,18 @@ def test_an_escape_only_trigger_is_never_on_the_counted_cast(board):
     assert impact(card, board, "theirs")[0] == pytest.approx(0.0, abs=0.005)
     assert not removes_for_a_row(card, board)
     assert not sweeps_for_a_row(card, board)
+
+
+def test_an_escape_only_trigger_is_no_recast_payload():
+    """G79: Pharika's Spawn's edict goes off only "When it enters this way",
+    after an escape (CR 702.138c), a cast from a graveyard; a bounce and a
+    recast from the hand never set it off, so ``recast_etb`` skips the
+    trigger (``reads.cast_held`` False). A cast condition a recast from the
+    hand can pay again keeps the lane: spectacle (CR 702.137a: "You may pay
+    [cost] rather than pay this spell's mana cost if an opponent lost life
+    this turn": Rafter Demon) and sneak (CR 702.190a: Leonardo, Leader in
+    Blue's "if his sneak cost was paid")."""
+    assert "recast_etb" not in _keys("Pharika's Spawn")
+    assert "edict_makers" in _keys("Pharika's Spawn")
+    assert "recast_etb" in _keys("Rafter Demon")
+    assert "recast_etb" in _keys("Leonardo, Leader in Blue")

@@ -47,6 +47,7 @@ from mtg_utils._card_ir.crosswalk import (
     trigger_caster_scope,
     unit_zones,
 )
+from mtg_utils._card_ir.crosswalk.reads import cast_held
 from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
@@ -973,9 +974,16 @@ def _arm_recast_etb_bleed(tree: ConceptTree) -> ConceptNode | None:
     effect's recipient, so the "each opponent" recipient tell has no
     structural substitute — a genuine bucket-B gap, no competing Tier-1
     predicate. The unit join (etb + bleed in the SAME ability) stays the
-    anti-goodstuff point (Wood Elves never fires)."""
+    anti-goodstuff point (Wood Elves never fires). An enters trigger whose
+    condition asks how the card was cast, and that the cast from the hand
+    never meets (``reads.cast_held``: "When it enters this way", after an
+    escape — Pharika's Spawn, CR 702.138c), is no bounce-and-recast payload:
+    a recast from the hand never sets it off (G79). A cast condition a recast
+    can pay again (spectacle, sneak) keeps it."""
     for unit in tree.units:
         if unit.trigger_event != "enters":
+            continue
+        if cast_held(unit.node, getattr(unit.node, "condition", None)) is False:
             continue
         parts = [getattr(unit.node, "description", None)]
         for node in iter_typed_nodes(unit.node):
