@@ -153,9 +153,12 @@ _held_delayed_wait` reads `terms.free_choice`): Hazoret's Favor and Junkyo Bell 
 0.604 of your creatures on Commander by the record (pinned with and without the row). It holds,
 blocked, 2 cards: Winter's Chill (a payer the record cannot name) and Boulder Jockey (an option
 phase could not parse); its `blocked_by` says so. DEATH L16e no longer holds a free option
-(Lurking Spinecrawler); it holds, blocked, 3 cards whose wait is a give-up no ruling prices yet
-(Giant Albatross's mana paid on a trigger, Ib Halfheart's sacrifice of the Goblin the trigger
-names, Which of You Burns Brightest?'s {X}). DEATH L17c stays: its `blocked_by` names a
+(Lurking Spinecrawler); it holds 3 cards: Ib Halfheart, Goblin Tactician, a true block (its
+"sacrifice it. If you do" is mandatory, a creature priced by supply, and the record does not
+price "it"), and Giant Albatross and Which of You Burns Brightest?, whose mana paid on a
+trigger the row keeps at main's reading (no condition) where the ruling on costs gives the
+condition value (Commander 0.132 to about 0.092 on each side; no row): a number move left
+for its own slice, not a wrong answer. DEATH L17c stays: its `blocked_by` names a
 narrowing ("an artifact, enchantment, or token") this slice does not read. No number moves.
 
 ### G81, G82, G83: three rulings on the slice's readings (the coordinator's, under the owner's delegation)
@@ -165,9 +168,10 @@ measurement on the branch (`g81/`, `g82/`), G83 confirming item 1.
 
 - G81: "An option that exiles the card itself from a graveyard is a cost that goes off once,
   no condition." `terms._action_what` reads the card itself where its own trigger finds it in
-  a graveyard (`terms._itself_in_a_graveyard`: a dies trigger, CR 700.4, "The term dies means
-  "is put into a graveyard from the battlefield."", or a trigger that works only from the
-  graveyard) as `the_card`, priced and going off once (`terms.ends_its_card`); an "it" phase
+  a graveyard (`terms._itself_in_a_graveyard`: a trigger whose event puts the card into a
+  graveyard, a dies trigger among them, CR 700.4 "The term dies means "is put into a
+  graveyard from the battlefield."", or Creeping Chill's from the library; or a trigger
+  that works only from the graveyard) as `the_card`, priced and going off once (`terms.ends_its_card`); an "it" phase
   writes for other cards on the card's own entering stays a graveyard card (Specter of
   Mortality). An instruction under its payer's "unless" is no cost of what waits on the
   payment (CR 118.12a: "[Do something] unless [a player does something else]" means "[A
@@ -250,12 +254,37 @@ pass; the standing checks pass (`standing-checks-f13049b9.txt`: a/b PASS 40, c P
 - A player who may be the controller giving up mana on a trigger (Horn of Plenty, Unifying
   Theory) names it by `waits_on` alone: the condition value until a rate for mana paid on a
   trigger is measured, as for the controller's own.
-- The card itself exiled and returned by the same ability (a blink: Obzedat, Teysa, Hikari,
-  Cosima, Estrid's Invocation, Sentinel of the Pearl Trident) is held as the card itself given
-  up, priced (no number moves).
+- The card itself exiled by its own option and returned (a blink: Obzedat, Teysa, Hikari,
+  Cosima, Estrid's Invocation; Sentinel of the Pearl Trident's blink of another historic
+  permanent of yours is held as `exile_other`, unmeasured, at the condition value) is held
+  as the card itself given up, priced (no number moves).
 - Phase types "exile two / five / eight cards from your graveyard" as one card (Aegis Sculptor,
   Kroxa and Kunoros, Emeritus of Ideation, Young Necromancer; Winter, Cynical Opportunist's
   "any number"): read as one, as G63 reads the same shape; no number moves.
 - Facts the record reads wrong, no number: Clash of Elements (its target's owner decides; the
   record reads you), Priority Boarding (the revealed card's exile read as a permanent's),
   Arteeoh and Assault Suit (control of a permanent of yours given away, unread).
+
+### What the review left
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-g62-free-choice.md`: merge
+after text fixes, no code or number to change) read a sample of the sort by the cards' text
+(40 of the free options, 25 of the unmeasured give-ups, all 18 priced ones, 15 of the
+rest): one wrong, a fact no number reads (Tetravus's "exile any number of tokens created
+with this creature" is filed free though it gives up tokens: the backlog). All 37 movers
+are accounted for and its eight hand values equal the code's (World Queller's own side
+2.411 - 0.860 = 1.551 on Commander; The Balrog of Moria 0.825 x 2.518 = 2.077). Its
+corrections are in the text above. ONE LEGAL CARD crosses a row: Wolf in _____ Clothing
+(legal in Commander; an Un-card, so pinned in no test) enters Commander's removal row, its
+opponents' side 0.358 to 0.512; Stet, Draconic Proofreader, which also crosses, is legal
+nowhere. Decided by the coordinator under the owner's delegation (the digest's G86): a
+one-shot's free option that needs a supply no input measures (Murk Strider's "you may put a
+card an opponent owns from exile into that player's graveyard. If you do, return target
+creature to its owner's hand"; Wasteland Strangler; Ulamog's Reclaimer; Nightshade
+Assassin; Cultivator Colossus; Flash) reads its one use in full, as the slice built it
+(Murk Strider 0.808 on Commander, not 0.566), by the reason that reads a repeating one once
+in full. For the backlog: World Queller's opponents' side reads a creature type where its
+text says a card type (0.137 understates it; before this slice); row DRAW L2j reads card
+draw alone, takes a creature card in hand as measured and misses a token written as a
+property (no card repeats wrongly today: the review scanned 216 free waits on 185 cards);
+Kozilek's Return's and Ugin's Binding's graveyard sweeps are still left out of the total.

@@ -1322,6 +1322,19 @@ phase-rs issue.
   and cap, not a hand count of the board's turns (the review reproduced it with its own loop).
   (f) THE BUILD G67 ASKS FOR: CLOSED (ADR-0070, "five rulings built": `impact.own_stay`,
   Pillar Tombs of Aku your side 0.2675 on Commander; DEATH L17b went).
+- **Left by the review of "a free 'you may' and what waits on it"** (2026-12-07,
+  `drafts/review-g62-free-choice.md`). (a) DEATH L16e keeps Giant Albatross's and Which of You
+  Burns Brightest?'s mana paid on a trigger at no condition, where the ruling on costs gives
+  the condition value (Commander 0.132 to about 0.092 on each side; no row): to move with
+  the slice that measures a rate for mana paid on a trigger or spell. (b) Tetravus ("you
+  may exile any number of tokens created with this creature") is filed a free option though
+  it gives up tokens; a fact only, no number reads it. (c) World Queller's opponents' side
+  reads phase's `IsChosenCreatureType` for "choose a card type", so 0.137 understates its
+  text. (d) DRAW L2j (a free option that needs an object of the controller's no input
+  measures) reads card draw alone, takes a creature card in hand as measured and misses a
+  token written as a property; no card repeats wrongly today. (e) Kozilek's Return's and
+  Ugin's Binding's graveyard sweeps (once readings 3.794 and 4.215 on Commander) are left
+  out of their cards' totals: a spell's graveyard ability is not added to its cast.
 - **Left by the review of small fixes, part one** (2026-12-06, `drafts/review-small-fixes-1.md`;
   ADR-0070's amendment "small fixes, part one"). (a) An Equipment that brings its own
   carrier (living weapon, "For Mirrodin!"): Bitterthorn, Nissa's Animus ("Living weapon ...

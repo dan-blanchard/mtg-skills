@@ -204,6 +204,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-06: [five rulings built: escape, the active player's decision, a card's own exit, a label's never-outcome, a shuffled card](0070/2026-12-06-five-rulings-built.md)
 - 2026-12-06: [an optional trigger is no count-once reason](0070/2026-12-06-an-optional-trigger-is-no-count-once-reason.md)
 - 2026-12-06: [small fixes, part one: an escape-only trigger, "leaves as it enters", an Equipment's own trigger](0070/2026-12-06-small-fixes-part-one.md)
+- 2026-12-06: [a free "you may" and what waits on it](0070/2026-12-06-a-free-you-may-and-what-waits-on-it.md)
 
 ## Consequences
 
