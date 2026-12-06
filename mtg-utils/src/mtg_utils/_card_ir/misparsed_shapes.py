@@ -2103,6 +2103,12 @@ _UP_TO_ONE_PER_OPPONENT = {
 }
 
 
+def _as_dict(value: object) -> dict:
+    """``value`` where it is a mapping of the raw records, else an empty one
+    (phase writes some fields a bare string: an ``actor`` of ``"Controller"``)."""
+    return value if isinstance(value, dict) else {}
+
+
 def _each_opponents_choice_as_yours(rec: dict) -> list[dict]:
     """The ``TargetOnly`` filters (each ``Typed`` arm) of an ability body
     repeated for each opponent (``repeat_for`` a ``PlayerCount`` of
@@ -2114,18 +2120,22 @@ def _each_opponents_choice_as_yours(rec: dict) -> list[dict]:
     such body at v0.133.0)."""
     out: list[dict] = []
     for raw in rec.get("abilities") or ():
-        body = raw or {}
-        effect = body.get("effect") or {}
-        count = (body.get("repeat_for") or {}).get("qty") or {}
-        sub = (body.get("sub_ability") or {}).get("effect") or {}
-        actor = (sub.get("actor") or {}).get("Player") or {}
-        target = effect.get("target") or {}
+        body = _as_dict(raw)
+        effect = _as_dict(body.get("effect"))
+        count = _as_dict(_as_dict(body.get("repeat_for")).get("qty"))
+        if (
+            effect.get("type") != "TargetOnly"
+            or count.get("type") != "PlayerCount"
+            or _as_dict(count.get("filter")).get("type") != "Opponent"
+        ):
+            continue
+        sub = _as_dict(_as_dict(body.get("sub_ability")).get("effect"))
+        actor = _as_dict(_as_dict(sub.get("actor")).get("Player"))
+        target = _as_dict(effect.get("target"))
         arms = target.get("filters") if target.get("type") == "Or" else [target]
         if (
-            effect.get("type") == "TargetOnly"
-            and count.get("type") == "PlayerCount"
-            and (count.get("filter") or {}).get("type") == "Opponent"
-            and (actor.get("player") or {}).get("type") == "ParentTargetController"
+            _as_dict(actor.get("player")).get("type") == "ParentTargetController"
+            and isinstance(arms, list)
             and arms
             and all(
                 isinstance(arm, dict)
