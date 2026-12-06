@@ -11,13 +11,16 @@ from dataclasses import dataclass
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import (
+    EXERTED,
     AbilityCost,
     ability_cost,
     ability_mana,
+    ability_use_kind,
     event_facts,
     instructions,
     makes_creature_tokens,
     unit_delivery,
+    untapped_by,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
@@ -119,7 +122,14 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
                         sick=bool(event.get("sick", False)),
                         skip_wait=str(event.get("skip_wait", "")),
                         combat=str(event.get("combat", "")),
-                        use_kind=str(event.get("use_kind", "")),
+                        # the token count reads no skipped untap, so an
+                        # exerting ability keeps exert as another cost
+                        # (``deaths.ability_use_kind``; the backlog)
+                        use_kind=(
+                            ability_use_kind(tree, unit, exert_is_cost=True)
+                            if untapped_by(tree, unit) == EXERTED
+                            else str(event.get("use_kind", ""))
+                        ),
                         graveyard=bool(event.get("graveyard", False)),
                     )
                 )

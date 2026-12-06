@@ -39,6 +39,7 @@ from mtg_utils._analysis.links.deaths import EXERTED, _refill_event, card_leave_
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import (
     BOARDS,
+    bodies,
     impact,
     refill_paid,
     skipped_untap,
@@ -239,10 +240,11 @@ def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
         # 0.3793 uses, at the worth of one repeating use taken flat from the first
         # build (0.2461 over its halved 0.2477 uses, 0.9934): 0.3769. Main 0.4922.
         ("Angel of Condemnation", "theirs", 0.36, 0.395),
-        # "{T}, Exert this creature: It deals 1 damage to target creature." Its
-        # no-mana tap's rate p, p / (1 + p): 0.4154 uses x 0.7164 = 0.2976; main
-        # 0.3627.
-        ("Fervent Paincaster", "theirs", 0.28, 0.315),
+        # "{T}, Exert this creature: It deals 1 damage to target creature." p is
+        # the PLAIN tap ability's rate (a creature's tap, the exert left out of the
+        # use kind: G88, which rate), p / (1 + p): 0.5271 uses x 0.7164 = 0.3776;
+        # main 0.3627 (one use).
+        ("Fervent Paincaster", "theirs", 0.36, 0.395),
     ],
 )
 def test_item_2_movers_read_on_commander(name, read, low, high):
@@ -294,13 +296,13 @@ def test_item_2_held_kinds_keep_mains_reading(name: str, read: str, main: float)
     ("name", "boards"),
     [
         ("Angel of Condemnation", ("commander",)),
-        ("Fervent Paincaster", ("limited",)),
     ],
 )
 def test_item_2_row_crossings(name, boards):
-    """Each leaves the removal row on these boards (main counted it there):
-    Angel of Condemnation stays in limited's and Brawl's, Fervent Paincaster in
-    Brawl's (the skipped untap, G88)."""
+    """It leaves the removal row on these boards (main counted it there):
+    Angel of Condemnation stays in limited's and Brawl's, and Fervent
+    Paincaster in every row it was in (the skipped untap on the plain tap's
+    rate, G88)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
 
@@ -353,6 +355,9 @@ def test_item_3_zombie_assassin_is_held():
     [
         ("Angel of Condemnation", "limited"),
         ("Angel of Condemnation", "brawl"),
+        # 0.1741 / 0.2372 by hand (limited / Brawl; ``costs-3/hand3.py``) over the
+        # line 0.16
+        ("Fervent Paincaster", "limited"),
         ("Fervent Paincaster", "brawl"),
     ],
 )
@@ -390,3 +395,14 @@ def test_item_1_an_equipments_carried_combat_is_no_refill_rate():
     carried = [u for u in tree.units if u.trigger_event == "deals_damage"]
     assert carried
     assert all(_refill_event(tree, u) is None for u in carried)
+
+
+def test_item_2_the_token_count_keeps_exert_as_a_cost():
+    """ "{T}, Exert this creature: Create a 1/1 white Warrior creature token
+    with vigilance." (Steward of Solidarity): the token count reads no skipped
+    untap, so it keeps exert as another cost in its use kind (``bodies``,
+    ``deaths.ability_use_kind(exert_is_cost=True)``): main's 0.569 tokens on
+    Commander (the backlog: what it should read)."""
+    assert bodies(test_card("Steward of Solidarity"), COMMANDER) == pytest.approx(
+        0.5694, abs=5e-4
+    )

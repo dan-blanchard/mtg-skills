@@ -1383029,6 +1383029,209 @@
     "type_line": "Enchantment"
    }
   },
+  "Steward of Solidarity": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "type": "Tap"
+         },
+         {
+          "type": "Exert"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{T}, Exert ~: Create a 1/1 white Warrior creature token with vigilance.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "White"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "keywords": [
+         "Vigilance"
+        ],
+        "name": "Warrior",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Warrior"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Warrior"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "9100049f-4585-5c92-8a35-98ae8a4effb8",
+       "b13b1062-8aaf-523e-b277-a035739dda6c"
+      ],
+      "source_printing_ids": [
+       "6898c5d9-ac25-4ec8-94a8-6fb3df2700b3",
+       "92f0245a-3784-4972-8322-7bd8a0e06f7f",
+       "eda3cd3b-d4c5-4537-8c81-5ccf269f810e"
+      ]
+     },
+     "name": "Steward of Solidarity",
+     "non_ability_text": null,
+     "oracle_text": "{T}, Exert this creature: Create a 1/1 white Warrior creature token with vigilance. (An exerted creature won't untap during your next untap step.)",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "AKR",
+      "HOU",
+      "PIO"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2017-04-18",
+       "text": "If an exerted creature is already untapped during your next untap step (most likely because it had vigilance or an effect untapped it), exert’s effect preventing it from untapping expires without having done anything."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "If you gain control of another player’s creature until end of turn and exert it, it will untap during that player’s untap step."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "You can’t exert a creature unless an effect allows you to do so. Similar effects that “tap and freeze” a creature (such as that of Decision Paralysis) don’t exert that creature."
+      },
+      {
+       "date": "2017-07-14",
+       "text": "Some cards in the Hour of Devastation set let you exert a creature as a cost to activate one of its abilities. You can exert it to pay that cost even if you’ve already exerted it earlier in the turn. Exerting it multiple times will keep it tapped only during your next untap step."
+      }
+     ],
+     "scryfall_oracle_id": "dcaf3c6f-06e2-4762-82aa-625113e375a1",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "2d1446ed-f114-421d-bb60-9aeb655e5adb",
+      "name": "Warrior",
+      "oracle_id": "4bd91cb2-be86-4950-8b84-7b330a8a61b9",
+      "type_line": "Token Creature — Warrior"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Exert"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Steward of Solidarity",
+    "oracle_id": "dcaf3c6f-06e2-4762-82aa-625113e375a1",
+    "oracle_text": "{T}, Exert this creature: Create a 1/1 white Warrior creature token with vigilance. (An exerted creature won't untap during your next untap step.)",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Creature — Human Warrior"
+   }
+  },
   "Steward of the Harvest": {
    "phase_records": [
     {

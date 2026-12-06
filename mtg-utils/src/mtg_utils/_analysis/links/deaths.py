@@ -5403,7 +5403,9 @@ def _grants_a_tap(unit: AbilityUnit) -> bool:
     )
 
 
-def ability_use_kind(tree: ConceptTree, unit: AbilityUnit) -> str:
+def ability_use_kind(
+    tree: ConceptTree, unit: AbilityUnit, *, exert_is_cost: bool = False
+) -> str:
     """Which measured use rate an activated ability takes (E28 v5.1,
     ``impact/e28_use_grid.py``; Dan's rulings of 2026-11-30), read off its
     cost: ``mana`` for one with a mana cost (the grid by cost and mana left);
@@ -5412,7 +5414,12 @@ def ability_use_kind(tree: ConceptTree, unit: AbilityUnit) -> str:
     can't attack) or a noncreature, and ``other_cost`` for any other cost
     (life, a sacrifice, a discard). ``""`` for what the measurement left out:
     no activated ability, a loyalty ability, an X in the cost, and a {T}-only
-    ability of a land (its tap is also its mana: untested)."""
+    ability of a land (its tap is also its mana: untested). Exerting the card
+    is no other cost here: the numbers read its skipped untap on the plain
+    tap's rate (``impact.skipped_untap``, :data:`EXERTED`; the delegated G88:
+    "the exert part of the cost is left out when the ability's use kind is
+    chosen"); with ``exert_is_cost`` it is one (the token count, which reads
+    no skipped untap: ``links.bodies``)."""
     if unit.origin != "ability" or unit.kind != "Activated" or _is_loyalty(unit):
         return ""
     cost = getattr(unit.node, "cost", None)
@@ -5424,7 +5431,8 @@ def ability_use_kind(tree: ConceptTree, unit: AbilityUnit) -> str:
     leaves = [
         tag_of(leaf) for cnode in unit.costs for leaf in iter_cost_leaves(cnode.node)
     ]
-    other = [t for t in leaves if t not in ("Mana", "Tap")]
+    priced = ("Mana", "Tap") if exert_is_cost else ("Mana", "Tap", "Exert")
+    other = [t for t in leaves if t not in priced]
     if _taps_itself(unit) and not other:
         if tree.is_type("Creature"):
             return (
