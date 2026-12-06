@@ -586,8 +586,8 @@ coordinator's G88, "which rate", keeps the token count's reading); the
 token's own stay (a leave link of the same unit that takes only the tokens
 it made, ``DeathLink.tokens_only``: 117 links on 116 cards), the removal
 links'; the route that skips summoning sickness (``impact.wait_routes`` on
-``sick`` with ``skip_wait``, ``deaths.wait_skipped_by``: 3 links), a condition the
-number makes for itself at the one condition value that
+``sick`` with ``skip_wait``, ``deaths.wait_skipped_by``: 3 links), a
+condition the number makes for itself at the one condition value that
 ``terms.NUMBERS_OWN_CONDITIONS`` does not list (the backlog); a mode chosen
 at random as a use fact (``deaths.event_facts``' ``random_modes``, 1 link,
 not on ``BodyLink``: the record's ``random`` outcome is the link's
@@ -1087,7 +1087,8 @@ def _another_may_yours(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 def _dropping(
     test: Callable[[tm.Decider], bool],
 ) -> Callable[[tm.Terms, Read], tm.Terms]:
-    """The record with no decider ``test`` names: card draw read none."""
+    """The record with no decider ``test`` names: none read (card draw's rows,
+    the token count's)."""
 
     def read(rec: tm.Terms, _d: Read) -> tm.Terms:
         return dataclasses.replace(
@@ -2258,7 +2259,7 @@ def _outer_condition(d: DeathRead, cond: object) -> bool:
     )
 
 
-def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
+def _drop_after(rec: tm.Terms, _d: Read) -> tm.Terms:
     """The record with no "if you do" / "when you do"."""
     return dataclasses.replace(rec, after=None)
 
@@ -2889,11 +2890,6 @@ def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
     return test
 
 
-def _no_wait(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
-    """The record with no "if you do"."""
-    return dataclasses.replace(rec, after=None)
-
-
 def _carried_unless(x: tm.Decider) -> bool:
     """Another player's "unless" the record carries to the instruction from
     an earlier one ("Counter target spell unless its controller pays {1}.
@@ -2939,6 +2935,13 @@ def _another_after(d: BodyRead) -> bool:
     return a is not None and a.decider not in (None, "you")
 
 
+def _another_player_decides(d: BodyRead) -> bool:
+    """L1h: another player decides the instruction as the text gives it: a
+    decider :func:`_another_decides` names or an "if [a player] does" of
+    theirs."""
+    return _holds_decider(_another_decides)(d) or _another_after(d)
+
+
 def _no_other_decider(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
     """The record with no decider :func:`_another_decides` names and no "if
     [a player] does" of another player's."""
@@ -2949,15 +2952,6 @@ def _no_other_decider(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
         rec,
         decides=tuple(x for x in rec.decides if not _another_decides(x)),
         after=after,
-    )
-
-
-def _dropping_decider(
-    test: Callable[[tm.Decider], bool],
-) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
-    """The record with no decider ``test`` names."""
-    return lambda rec, _d: dataclasses.replace(
-        rec, decides=tuple(x for x in rec.decides if not test(x))
     )
 
 
@@ -3049,7 +3043,7 @@ BODY: tuple[Departure, ...] = (
         " board does not price is no condition of the token count",
         90,
         _body_row(_waits_on("payment", "action")),
-        reads=_no_wait,
+        reads=_drop_after,
         # deleted alone, L1d leaves the controller's payment as the link's only
         # condition, L1c having dropped the game's intervening "if" beside it:
         # own_condition True, where the whole table and the empty one both
@@ -3068,7 +3062,7 @@ BODY: tuple[Departure, ...] = (
         " is no condition of the token count",
         11,
         _body_row(_waits_on("mandatory")),
-        reads=_no_wait,
+        reads=_drop_after,
     ),
     # ONE-VALUE: an option under a condition of its own is that condition
     Departure(
@@ -3078,7 +3072,7 @@ BODY: tuple[Departure, ...] = (
         " its own is no condition of the token count",
         8,
         _body_row(_waits_on("conditional_option")),
-        reads=_no_wait,
+        reads=_drop_after,
     ),
     # COST: an option the record cannot read reads the one condition value
     Departure(
@@ -3088,7 +3082,7 @@ BODY: tuple[Departure, ...] = (
         " 'unknown') is no condition of the token count",
         3,
         _body_row(_waits_on("unknown")),
-        reads=_no_wait,
+        reads=_drop_after,
     ),
     # ONE-VALUE: another player's choice reads the one value (C3)
     Departure(
@@ -3098,7 +3092,7 @@ BODY: tuple[Departure, ...] = (
         " 'unless', an 'if a player does') is no condition and no decider of"
         " the token count",
         5,
-        _body_row(lambda d: _holds_decider(_another_decides)(d) or _another_after(d)),
+        _body_row(_another_player_decides),
         reads=_no_other_decider,
     ),
     # held: the "unless" gates its own sentence (WHERE-PUT), not the token
@@ -3109,7 +3103,7 @@ BODY: tuple[Departure, ...] = (
         " from an earlier sentence is no decider of the token count",
         2,
         _body_row(_holds_decider(_carried_unless)),
-        reads=_dropping_decider(_carried_unless),
+        reads=_dropping(_carried_unless),
         blocked_by="the record carries a spell's first-clause 'unless' to every"
         " instruction after it (Abstruse Interference's and Flip the Switch's"
         " 'Counter target spell unless its controller pays …', then 'create'),"
@@ -3125,7 +3119,7 @@ BODY: tuple[Departure, ...] = (
         " decider of the token count",
         1,
         _body_row(_holds_decider(_either_players_trigger_unless)),
-        reads=_dropping_decider(_either_players_trigger_unless),
+        reads=_dropping(_either_players_trigger_unless),
         blocked_by="phase writes the made token's own 'unless its controller"
         " pays {1}' on the trigger that makes it (Mage's Attendant), a misparse"
         " no misparsed_shapes row reads yet: with L1u deleted, a token made"
