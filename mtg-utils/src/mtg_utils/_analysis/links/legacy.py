@@ -555,7 +555,7 @@ instruction of one of the card's own units, a keyword's own trigger among
 them, each found by ``terms.site``), read on the controller's share, whose
 tokens a body link counts (on every body link of the bulk the record reads
 the same on either share). The token count (``impact.bodies``) reads none of
-them yet: :func:`body_facts` applies :data:`BODY` (19 rows, L1a to L1s: the
+them yet: :func:`body_facts` applies :data:`BODY` (21 rows, L1a to L1u: the
 census's L1, "bodies reads no terms", one letter a shape) on a
 :class:`BodyRead`, and every row turns its shape back to
 :data:`NO_BODY_TERMS`, split by the ruling the next slice applies to it
@@ -608,7 +608,7 @@ hold (:func:`_event_condition` with :func:`_event_as_intervening`, the other
 tables' L48; ``deaths.waits_for_its_carrier``), not by deleting one.
 The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
 blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 19 (one blocked).
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 21 (three blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2894,14 +2894,70 @@ def _no_wait(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None)
 
 
+def _carried_unless(x: tm.Decider) -> bool:
+    """Another player's "unless" the record carries to the instruction from
+    an earlier one ("Counter target spell unless its controller pays {1}.
+    You create a 1/1 colorless Eldrazi Scion creature token." — Abstruse
+    Interference: phase writes a spell's "unless" on its first clause, the
+    root wrapper, and the record reads it per instruction)."""
+    return x.how == "unless" and x.carried and x.who != "you"
+
+
+def _either_players_trigger_unless(x: tm.Decider) -> bool:
+    """An "unless" on the trigger whose payer the record names as either
+    player ("When this creature enters, create a 1/1 blue Wizard creature
+    token with "{1}, Sacrifice this token: Counter target noncreature spell
+    unless its controller pays {1}."" — Mage's Attendant: phase writes the
+    made token's own "unless" on the trigger that makes it)."""
+    return (
+        x.how == "unless" and x.written == "unless_trigger" and x.who == "either_player"
+    )
+
+
+def _misplaced_unless(x: tm.Decider) -> bool:
+    return _carried_unless(x) or _either_players_trigger_unless(x)
+
+
+def _another_decides(x: tm.Decider) -> bool:
+    """A decider other than the controller, as the text gives it on the
+    instruction (not one of :func:`_misplaced_unless`'s)."""
+    return x.who != "you" and not _misplaced_unless(x)
+
+
+def _holds_decider(
+    test: Callable[[tm.Decider], bool],
+) -> Callable[[BodyRead], bool]:
+    """A row's predicate: the record, on the link's share, holds a decider
+    ``test`` names."""
+    return lambda d: any(map(test, _on_share(d).record.decides))
+
+
+def _another_after(d: BodyRead) -> bool:
+    """The instruction waits on an "if [a player] does" of another player's
+    (on the link's share)."""
+    a = _on_share(d).record.after
+    return a is not None and a.decider not in (None, "you")
+
+
 def _no_other_decider(rec: tm.Terms, _d: BodyRead) -> tm.Terms:
-    """The record with no decider but the controller and no "if [a player]
-    does" of another player's."""
+    """The record with no decider :func:`_another_decides` names and no "if
+    [a player] does" of another player's."""
     after = rec.after
     if after is not None and after.decider not in (None, "you"):
         after = None
     return dataclasses.replace(
-        rec, decides=tuple(x for x in rec.decides if x.who == "you"), after=after
+        rec,
+        decides=tuple(x for x in rec.decides if not _another_decides(x)),
+        after=after,
+    )
+
+
+def _dropping_decider(
+    test: Callable[[tm.Decider], bool],
+) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
+    """The record with no decider ``test`` names."""
+    return lambda rec, _d: dataclasses.replace(
+        rec, decides=tuple(x for x in rec.decides if not test(x))
     )
 
 
@@ -3038,11 +3094,42 @@ BODY: tuple[Departure, ...] = (
     Departure(
         "L1h",
         ("conditional", "own_condition", "opponent_decides"),
-        "another player's decision (their 'may' or 'unless', an 'if a player"
-        " does') is no condition and no decider of the token count",
-        8,
-        _body_row(lambda d: tm.decided(d.site, share=d.share)),
+        "another player's decision on the instruction (their 'may' or"
+        " 'unless', an 'if a player does') is no condition and no decider of"
+        " the token count",
+        5,
+        _body_row(lambda d: _holds_decider(_another_decides)(d) or _another_after(d)),
         reads=_no_other_decider,
+    ),
+    # held: the "unless" gates its own sentence (WHERE-PUT), not the token
+    Departure(
+        "L1t",
+        ("opponent_decides",),
+        "another player's 'unless' the record carries to the token instruction"
+        " from an earlier sentence is no decider of the token count",
+        2,
+        _body_row(_holds_decider(_carried_unless)),
+        reads=_dropping_decider(_carried_unless),
+        blocked_by="the record carries a spell's first-clause 'unless' to every"
+        " instruction after it (Abstruse Interference's and Flip the Switch's"
+        " 'Counter target spell unless its controller pays …', then 'create'),"
+        " where the text gates only its own sentence (WHERE-PUT): with L1t"
+        " deleted, a token made whatever that player does would read as their"
+        " decision",
+    ),
+    # held: the "unless" is the made token's own ability's, not the trigger's
+    Departure(
+        "L1u",
+        ("opponent_decides",),
+        "an 'unless' of either player on the trigger that makes the token is no"
+        " decider of the token count",
+        1,
+        _body_row(_holds_decider(_either_players_trigger_unless)),
+        reads=_dropping_decider(_either_players_trigger_unless),
+        blocked_by="phase writes the made token's own 'unless its controller"
+        " pays {1}' on the trigger that makes it (Mage's Attendant), a misparse"
+        " no misparsed_shapes row reads yet: with L1u deleted, a token made"
+        " every time would read as another player's decision",
     ),
     # ONE-VALUE: "a choice the controller makes ('you may') is NOT a
     # condition"; the free choice reads the outcome best for the count
