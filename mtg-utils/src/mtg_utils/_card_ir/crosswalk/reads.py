@@ -11104,6 +11104,21 @@ def x_paid_needed(condition: object) -> int:
     return value if isinstance(value, int) else 0
 
 
+def target_check(condition: object) -> object | None:
+    """The filter an instruction's own "if it's ..." checks its target
+    against before it acts (phase's ``TargetMatchesFilter`` over a ``Typed``
+    filter): "Tap target permanent. If it's an artifact, destroy it" (Topple
+    the Statue), "Destroy target permanent if it's red." (Hydroblast);
+    ``None`` for any other condition. The one read of that text: the removal
+    links carry it as what the target has to be (``DeathLink.narrowed``),
+    and the terms record marks the condition as that fact's
+    (``terms.Condition.read_as``)."""
+    if tag_of(condition) != "TargetMatchesFilter":
+        return None
+    check = getattr(condition, "filter", None)
+    return check if tag_of(check) == "Typed" else None
+
+
 def met_by_its_cost(node: object, condition: object) -> bool:
     """Whether an activation restriction's part is met by every use that pays
     the ability's own cost: "Activate only if enchanted land is untapped" on

@@ -2262,22 +2262,6 @@ def _drop_after(rec: tm.Terms, _d: DeathRead) -> tm.Terms:
     return dataclasses.replace(rec, after=None)
 
 
-def _target_checked(d: DeathRead) -> bool:
-    """L8b: the instruction's own wrapper checks its target against a filter
-    before it acts (phase's ``TargetMatchesFilter`` over a ``Typed`` filter:
-    "If it's an artifact, destroy it" — Topple the Statue), with no other
-    condition on the ability: read as a narrowing of the target
-    (``deaths._target_check``)."""
-    if d.via != VIA_INSTRUCTION or d.root is None or d.role != "effect":
-        return False
-    own = effect_wrapper_field(d.root, d.node, "condition")
-    return (
-        tag_of(own) == "TargetMatchesFilter"
-        and tag_of(getattr(own, "filter", None)) == "Typed"
-        and not _outer_condition(d, own)
-    )
-
-
 def _single_instead(d: DeathRead) -> object | None:
     """The clause of an "instead" phase types as the only instruction of its
     verb in the unit (the old reading's tag count), with no other condition
@@ -2613,24 +2597,6 @@ DEATH: tuple[Departure, ...] = (
         _holds(_GRANTING_TARGET, _reads_conditions),
         reads=_unread(_GRANTING_TARGET),
         blocked_by=_GRANTING_TARGET_GAP,
-    ),
-    Departure(
-        "L8b",
-        ("conditional", "own_condition"),
-        "a check of the instruction's target on its own clause (phase's"
-        " TargetMatchesFilter over a typed filter: 'If it's an artifact,"
-        " destroy it') is a narrowing of the target (deaths._target_check), no"
-        " condition",
-        15,
-        _target_checked,
-        reads=lambda rec, _d: _without(
-            rec, lambda c: _tag(c.leaf) == "TargetMatchesFilter"
-        ),
-        blocked_by="DeathLink.narrowed reads the same check outside the record"
-        " (deaths._target_check): with L8b deleted, Hydroblast's 'Destroy"
-        " target permanent if it's red.' would be narrowed to red and also"
-        " conditional, the same text read twice: settle first which one owns a"
-        " check of the target on its own clause",
     ),
     Departure(
         "L8c",

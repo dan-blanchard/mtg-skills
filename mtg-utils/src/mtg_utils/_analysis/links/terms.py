@@ -280,8 +280,10 @@ class Payment:
 #: A link fact that reads a condition's words as what it is
 #: (:attr:`Condition.read_as`): ``x_needed``, the X the caster pays ("If X is
 #: 5 or more, destroy all other creatures." — Martial Coup:
-#: ``reads.x_paid_needed``, ``DeathLink.x_needed``).
-ReadAs = Literal["", "x_needed"]
+#: ``reads.x_paid_needed``, ``DeathLink.x_needed``); ``narrowed``, what the
+#: target has to be ("Destroy target permanent if it's red." — Hydroblast:
+#: ``reads.target_check``, ``DeathLink.narrowed``).
+ReadAs = Literal["", "x_needed", "narrowed"]
 
 
 @dataclass(frozen=True)
@@ -1795,10 +1797,15 @@ def _read_as(part: object, placed: Placed, *, whole: bool) -> ReadAs:
     """The link fact that reads a condition's words (:attr:`Condition.
     read_as`), by the shared read that fact is read by: the whole condition
     on the instruction's own clause (``placed`` ``clause``) that is an "If X
-    is N or more" (``reads.x_paid_needed``: ``x_needed``). ``""`` for every
-    other condition."""
-    if whole and placed == "clause" and r.x_paid_needed(part):
+    is N or more" (``reads.x_paid_needed``: ``x_needed``) or a check of the
+    instruction's target ("if it's red", ``reads.target_check``:
+    ``narrowed``). ``""`` for every other condition."""
+    if not whole or placed != "clause":
+        return ""
+    if r.x_paid_needed(part):
         return "x_needed"
+    if r.target_check(part) is not None:
+        return "narrowed"
     return ""
 
 

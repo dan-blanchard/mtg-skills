@@ -667,7 +667,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Fifteen removal rows cannot be deleted without a wrong answer by the
+    """Fourteen removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L13: one condition for
     every permanent it names; L17c: no narrowing for the kinds of permanent a
     sacrifice names), in the number (L5: no number reads an "if you win" whose
@@ -685,16 +685,16 @@ def test_the_removal_rows_a_gap_blocks():
     granting condition on the target or the event (L27c), or
     a fact kept outside the
     record that reads the same text, so that deleting the row reads it twice
-    (L8b and L32b: ``DeathLink.narrowed``; L8 went with record fixes, part
-    three, fix 1: the record marks "If X is N or more" as ``x_needed``'s,
-    ``terms.carried``). The use
+    (L32b: ``DeathLink.narrowed``; L8 and L8b went with record fixes, part
+    three, fixes 1 and 2: the record marks "If X is N or more" as
+    ``x_needed``'s and a check of the target on its own clause as
+    ``narrowed``'s, ``terms.carried``). The use
     row L60
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
     assert {dep.flag for dep in legacy.DEATH if dep.blocked_by} == {
         "L5",
         "L5b",
-        "L8b",
         "L8c",
         "L8f",
         "L13",
@@ -710,7 +710,6 @@ def test_the_removal_rows_a_gap_blocks():
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
-    assert "narrowed" in blocked["L8b"]
     assert "narrowed" in blocked["L32b"]
     assert "Mythos of Nethroi" in blocked["L13"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
@@ -807,8 +806,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "Backup 2 (...) If that's another creature, it gains the following
         # ability until end of turn.)" (blocked: what the target is)
         ("L27c", "Voldaren Thrillseeker", "DealDamage", "conditional", False, True),
-        # "Tap target permanent. If it's an artifact, destroy it."
-        ("L8b", "Topple the Statue", "Destroy", "conditional", False, True),
         # "Target creature deals damage to itself equal to its power. If that
         # creature has flying, it deals twice that much damage to itself
         # instead."
@@ -1826,6 +1823,9 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # tokens. If X is 5 or more, destroy all other creatures.": the X its
         # caster pays (``x_needed``), no condition
         ("DEATH", "L8", "Martial Coup", "DestroyAll", {}, "conditional", False),
+        # Fix 2: "Tap target permanent. If it's an artifact, destroy it.": what
+        # the target has to be (``narrowed``), no condition
+        ("DEATH", "L8b", "Topple the Statue", "Destroy", {}, "conditional", False),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(

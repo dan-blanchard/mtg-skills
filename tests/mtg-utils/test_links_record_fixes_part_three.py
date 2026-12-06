@@ -8,6 +8,10 @@ Fix 1: "If X is N or more" on the instruction's own clause has one owner, the X 
 caster pays (``DeathLink.x_needed``, read by the shared ``reads.x_paid_needed``): the
 record marks the condition as that fact's (``terms.Condition.read_as``) and a removal
 link that carries the fact reads no condition there (``terms.carried``). DEATH L8 went.
+
+Fix 2: a check of the instruction's target on its own clause ("Destroy target permanent
+if it's red.") has one owner, what the target has to be (``DeathLink.narrowed``, read by
+the shared ``reads.target_check``), marked ``narrowed`` in the record. DEATH L8b went.
 """
 
 from __future__ import annotations
@@ -50,3 +54,24 @@ def test_fix_1_a_condition_no_fact_carries_stays_a_condition():
     found = tm._site(tree, tm.terms(tree), key)
     assert tm.conditional(found)
     assert not tm.conditional(tm.carried(found, {"x_needed"}))
+
+
+def test_fix_2_a_check_of_the_target_is_its_narrowing():
+    """ "Choose one — • Counter target spell if it's blue. • Destroy target permanent
+    if it's blue." (Pyroblast). The record holds the check on the destruction's own
+    clause, marked as what the target has to be; the removal link is narrowed to blue
+    and reads no condition."""
+    assert "L8b" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card("Pyroblast"))
+    rec = tm.terms(tree)[tm.TermsKey(tree.name, "ability", 1, ("effect",))]
+    (cond,) = rec.conditions
+    assert (cond.leaf, cond.placed, cond.read_as) == (
+        "TargetMatchesFilter",
+        "clause",
+        "narrowed",
+    )
+    (destroy,) = [
+        k for k in card_leave_links(test_card("Pyroblast")) if k.verb == "Destroy"
+    ]
+    assert destroy.narrowed == ("HasColor:Blue",)
+    assert (destroy.conditional, destroy.own_condition) == (False, False)

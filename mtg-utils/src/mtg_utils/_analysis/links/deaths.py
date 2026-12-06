@@ -116,6 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_mode_tag,
     step_player,
     tag_of,
+    target_check,
     targeted_players,
     trigger_watched,
     trigger_zone_changes,
@@ -1942,8 +1943,16 @@ def _link(
                 "role": role,
                 "route": route,
                 "hit": bool(hit),
-                # the X it waits for is that fact's, no condition
-                "carries": frozenset({"x_needed"} if x_needed else ()),
+                # the X it waits for and what its target has to be are those
+                # facts', no condition
+                "carries": frozenset(
+                    fact
+                    for fact, held in (
+                        ("x_needed", bool(x_needed)),
+                        ("narrowed", check is not None),
+                    )
+                    if held
+                ),
             },
             share=share,
         ),
@@ -2263,15 +2272,14 @@ def _target_check(root: object, node: object) -> object | None:
     """The filter an instruction's target is checked against before it acts
     (phase's ``TargetMatchesFilter`` on the instruction's own wrapper): "If
     it's an artifact, destroy it" (Topple the Statue), "Destroy target
-    creature if it has mana value 2 or less" (Fatal Push); ``None`` for any
-    other instruction."""
+    creature if it has mana value 2 or less" (Fatal Push), the shared read of
+    its own wrapper's condition (``reads.target_check``), which the terms
+    record marks that condition by, so the link carries it as its narrowing
+    and not also as a condition (``terms.carried``); ``None`` for any other
+    instruction."""
     if root is None:
         return None
-    condition = effect_wrapper_field(root, node, "condition")
-    if tag_of(condition) != "TargetMatchesFilter":
-        return None
-    check = getattr(condition, "filter", None)
-    return check if tag_of(check) == "Typed" else None
+    return target_check(effect_wrapper_field(root, node, "condition"))
 
 
 #: The counts an amount can be that the board reads: the X its player picks.
