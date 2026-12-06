@@ -1611,8 +1611,8 @@ phase-rs issue.
   for Tomorrow's linked play reads its trigger's event as a condition since record fixes,
   part six, fix 3 (`terms.gated_by_its_trigger`, G48; no number moved; the event's rate
   reading it, a chance the event happens once while the card is out, is not built, and
-  Watcher for Tomorrow's linked put is also a link of its own, one card counted twice: 0.610
-  and 0.458 of its 0.917 on Commander); Evercoat Ursine's and
+  Watcher for Tomorrow's linked put is also a link of its own: one card counted by two
+  links, "What record fixes, part six left" (d)); Evercoat Ursine's and
   The Dragon-Kami Reborn's plays are not linked by the record (no `ExiledBySource` play: the
   Egg's own cast is a link of its own). (c) A hideaway link reads its play's condition and
   option, not its cost ({G}, {T} on Mosswort Bridge, which reads 0.888 cards on Commander,
