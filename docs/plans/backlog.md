@@ -802,8 +802,10 @@ phase-rs issue.
   the condition value, as main did, so no number moved; by the owner's ruling on costs
   (COST: priced by supply where the board measures it: spare cards, life, mana, plain
   creatures) each is to be priced by its supply. Since G62's slice (item 1) the record says
-  their option gives something up (`waits_on` `payment` / `action`, still no payment written),
-  so G62's view does not read them as free options; the pricing is still to do.
+  their option gives something up (`waits_on` `payment` / `action`), and G82 (built in the
+  same slice) prices a discard or life on the controller's share (Curse of Chaos 0.144 to
+  0.206 cards on Commander; Gix facts only); Unifying Theory's mana (no rate for mana paid on
+  a trigger) and the "if you don't" waits (The Death of Gwen Stacy, Pillar Tombs) are left.
   (e7) LEFT BY THE REVIEW OF EITHER/OR OUTCOMES S0 AND S1 (`drafts/review-b9-s0-s1.md`), FOR THE
   SLICES THAT WEIGH BY `branch`: the fact covers only the outcomes the record types. No
   outcome in the record, so no branch on the link: Six-Sided Die (its die rows typed as
@@ -1242,11 +1244,8 @@ phase-rs issue.
   receives left", (a), where the card is added), in the card-draw number.
 - **What G62's slice left** (2026-12-06, ADR-0070's amendment "a free "you may" and what
   waits on it"; proofs `~/mtg/tuner-work/cause-graph/impact/g62-free-choice/`). (a) The card
-  itself exiled from a graveyard ("When this creature dies, you may exile it. If you do",
-  20 cards) is held as a give-up no input measures, by the slice's sort, while the same exile
-  in an activation cost is priced (the card's own exile, once): to be ruled; with it priced,
-  The Balrog of Moria 1.454 to 2.077 theirs on Commander, Sinister Concierge 0.612 to 0.874,
-  Doombot Harbinger 0.404 to 0.577 cards. (b) A blink of the card itself by the same ability
+  itself exiled from a graveyard: CLOSED, ruled G81 and built in the slice (The Balrog of
+  Moria 1.454 to 2.077 theirs on Commander). (b) A blink of the card itself by the same ability
   (Obzedat, Teysa, Hikari, Cosima, Estrid's Invocation, Sentinel of the Pearl Trident) is held
   as the card itself given up (`the_card`, priced): no number moves, but it is no give-up for
   good. (c) Phase types "exile two / five / eight cards from your graveyard" as one card

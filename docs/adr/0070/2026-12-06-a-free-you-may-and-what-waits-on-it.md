@@ -158,34 +158,73 @@ phase could not parse); its `blocked_by` says so. DEATH L16e no longer holds a f
 names, Which of You Burns Brightest?'s {X}). DEATH L17c stays: its `blocked_by` names a
 narrowing ("an artifact, enchantment, or token") this slice does not read. No number moves.
 
+### G81, G82, G83: three rulings on the slice's readings (the coordinator's, under the owner's delegation)
+
+Each quoted from the rulings digest; G81 and G82 built as their own commits after a
+measurement on the branch (`g81/`, `g82/`), G83 confirming item 1.
+
+- G81: "An option that exiles the card itself from a graveyard is a cost that goes off once,
+  no condition." `terms._action_what` reads the card itself where its own trigger finds it in
+  a graveyard (`terms._itself_in_a_graveyard`: a dies trigger, CR 700.4, "The term dies means
+  "is put into a graveyard from the battlefield."", or a trigger that works only from the
+  graveyard) as `the_card`, priced and going off once (`terms.ends_its_card`); an "it" phase
+  writes for other cards on the card's own entering stays a graveyard card (Specter of
+  Mortality). An instruction under its payer's "unless" is no cost of what waits on the
+  payment (CR 118.12a: "[Do something] unless [a player does something else]" means "[A
+  player may do something else]. If [that player doesn't], [do something]"): recover's exile
+  ("you may pay {2}{U}{U}. If you do, return this card from your graveyard to your hand.
+  Otherwise, exile this card." — Controvert) keeps its return at the condition value, 0.560
+  cards on Commander. Of the twenty cards (`g81/table.txt`), 9 move, limited / Brawl /
+  Commander: The Balrog of Moria ("When The Balrog of Moria dies, you may exile it. When you
+  do, for each opponent, exile up to one target creature that player controls.") theirs
+  0.384 / 0.314 / 1.454 to 0.548 / 0.449 / 2.077; Sinister Concierge ("When this creature
+  dies, you may exile it and put three time counters on it. If you do, exile up to one
+  target creature") theirs 0.517 / 0.387 / 0.612 to 0.739 / 0.553 / 0.874, yours 0.610 /
+  0.632 / 0.643 to 0.871 / 0.903 / 0.919; card draw: Doombot Harbinger 0.293 / 0.288 / 0.404
+  to 0.418 / 0.412 / 0.577, Undead Butler 0.308 / 0.318 / 0.427 to 0.440 / 0.455 / 0.610,
+  Iname, Life Aspect 0.175 / 0.193 / 0.311 to 0.251 / 0.276 / 0.444, Greenwarden of Murasa
+  1.096 to 1.229 on Commander, Paramecia Coloniex, Flitting Guerrilla, Cavalier of Thorns
+  (each "When this creature dies, you may exile it. If / When you do, return / put target
+  card from your graveyard ..."). The other eleven read no number this changes. No row
+  crossing. DRAW L45 recounts 155 (the seven card-draw movers' option is now a cost, no
+  option of `terms.optional`'s, as costs part two's were).
+- G82: "A discard or life a player who may be the controller gives up is priced on the
+  controller's share as their own." `terms._Builder._theirs_paid` writes such an option's
+  discard or life as a payment given up as the ability resolves: priced on the controller's
+  share (spare cards, life above the quartile), that player's choice (the condition value)
+  on another's; mana on a trigger writes none. The shape on the bulk: Curse of Chaos ("that
+  attacking player may discard a card. If the player does, they draw a card.") 0.134 /
+  0.139 / 0.144 to 0.191 / 0.198 / 0.206 cards; Gix, Yawgmoth Praetor ("its controller may
+  pay 1 life. If they do, they draw a card.") facts only, its draw held to once by its event
+  (no measured rate). No row crossing.
+- G83: "A card exiled from the hand as a cost is priced as a discard, by G63's reason": item
+  1's reading (The Wrath of Khan 0.532 to 0.760 on Commander, Forsaken City) confirmed.
+
 ### Proof on the last code commit
 
-The full dump of 09ab69cf against main's baseline (`09ab69cf/verdict-vs-main.txt`): "VERDICT:
-TUNER-READ VALUES MOVED (scoring run needed): removal_row on 2 cards; theirs on 10 cards; yours
-on 11 cards; need pages (Commander board): 314 in order, 319 in values, 0 needs on one side
-only; need pages (Historic Brawl board): 167 in order, 171 in values, 0 needs on one side
-only". The movers are exactly items 1 and 2's (27 cards: card draw 13, mana 3, removal theirs
-10 and yours 11); lanes 0 cards; link facts on 41 cards, none loose; the table scan clean (43
-rows, every recount equal to its stated count). Need pages (`table-b1-3/topn.py`): none of the
-505 Commander needs and none of the 344 Historic Brawl needs changes in its top 10 or top 25;
-on the three most changed pages (the death and leave needs of Super Shredder, Zenos yae Galvus
-and Suki, Courageous Rescuer) ranks 1 to 12 are the same cards at the same values, the first
-rank that differs being 1015, 1015 and 1045 (`09ab69cf/pages-most-changed.txt`). Item 3's
-verdict against item 2: no number moved. The tables as the code has them: DRAW 13 rows (seven
-blocked), MANA 9 (seven blocked), DEATH 19 (sixteen blocked), USES 2 (one blocked). CI's checks
-(`ci-09ab69cf.txt`: ruff, the format check, ty, every suite under an empty HOME and cache) pass;
-the standing checks pass (`standing-checks-09ab69cf.txt`: a/b PASS 40, c PASS).
+The full dump of f16413e8 (G82) against main's baseline (`f16413e8/verdict-vs-main.txt`):
+"VERDICT: TUNER-READ VALUES MOVED (scoring run needed): removal_row on 2 cards; theirs on 12
+cards; yours on 12 cards; need pages (Commander board): 314 in order, 319 in values, 0 needs on
+one side only; need pages (Historic Brawl board): 167 in order, 171 in values, 0 needs on one
+side only". The movers are exactly items 1 and 2's, G81's and G82's (37 cards: card draw 21,
+mana 3, removal theirs 12 and yours 12; the rows: Stet, Draconic Proofreader and Wolf in _____
+Clothing); lanes 0 cards; link facts on 55 cards, none loose; the table scan clean (43 rows,
+every recount equal to its stated count). Each commit's verdict against the one before names
+its own movers alone (`c7de8455/`, `c4070887/`, `09ab69cf/verdict-vs-c4070887.txt`: none,
+`d49d7a56/verdict.txt`: G81's 9, `f16413e8/verdict-vs-d49d7a56.txt`: Curse of Chaos). Need pages
+(`table-b1-3/topn.py`): none of the 505 Commander needs and none of the 344 Historic Brawl needs
+changes in its top 10 or top 25 (at 09ab69cf the three most changed pages first differ at rank
+1015, 1015 and 1045: `09ab69cf/pages-most-changed.txt`). The tables as the code has them: DRAW
+13 rows (seven blocked), MANA 9 (seven blocked), DEATH 19 (sixteen blocked), USES 2 (one
+blocked); no row was deleted, DEATH L64 and L16e narrowed, DRAW L45 recounted (155). CI's checks
+(`ci-f16413e8.txt`: ruff, the format check, ty, every suite under an empty HOME and cache) pass;
+the standing checks pass (`standing-checks-f16413e8.txt`: a/b PASS 40, c PASS).
 
 ### What it left (the backlog)
 
-- Curse of Chaos and Gix, Yawgmoth Praetor give up a measured supply (a discard, 1 life) by a
-  player who may be the controller: the record says so (`payment` / `action`) but writes no
-  payment for that payer, so on the controller's share they keep the condition value
-  (B1-3 fix round 1's (e)).
-- The card itself exiled from a graveyard (20 cards; The Balrog of Moria 1.454 to 2.077 theirs
-  on Commander, Sinister Concierge 0.612 to 0.874, Doombot Harbinger's card draw 0.404 to 0.577)
-  is held as a give-up no input measures, by item 0's sort; the same exile in an activation
-  cost is priced (the card's own exile, once).
+- A player who may be the controller giving up mana on a trigger (Horn of Plenty, Unifying
+  Theory) names it by `waits_on` alone: the condition value until a rate for mana paid on a
+  trigger is measured, as for the controller's own.
 - The card itself exiled and returned by the same ability (a blink: Obzedat, Teysa, Hikari,
   Cosima, Estrid's Invocation, Sentinel of the Pearl Trident) is held as the card itself given
   up, priced (no number moves).
