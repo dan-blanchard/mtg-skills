@@ -709,12 +709,13 @@ def test_coin_flips_in_the_removal_number(name, side, want, tol):
         ("Fire Juggler", 0.862),
         # "each player flips a coin. Each player whose coin comes up tails
         # sacrifices a creature of their choice": phase types the flip with no
-        # outcome, the clause after it parked; row DEATH L16b keeps it a
-        # condition, as before: 1.063
-        ("Goblin Assassin", 1.063),
+        # outcome, the clause after it parked; since record fixes, part three,
+        # fix 8 (DEATH L16b deleted) one side of each player's coin, a half in
+        # place of the one condition value: 1.063 x 0.5 / 0.70 = 0.759
+        ("Goblin Assassin", 0.759),
     ],
 )
-def test_a_clash_and_an_untyped_flip_keep_the_condition_value(name, want):
+def test_a_clash_and_a_parked_flip_in_the_removal_number(name, want):
     _within(impact(test_card(name), COMMANDER, "theirs")[0], want, 0.005)
 
 
