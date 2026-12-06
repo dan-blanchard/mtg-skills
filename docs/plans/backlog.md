@@ -410,7 +410,10 @@ phase-rs issue.
   "if they don't" is pinned to its own "you may cast" inside the other arm, and Preferred
   Selection's option includes paying {2}{G}{G}; all five read as a free decline and move no
   number today (their arms are a free cast, a token, player damage, counters, a selection),
-  but will as soon as a number reads those arms; and Slicer, Hired Muscle's own "you may have
+  but will as soon as a number reads those arms (not Charismatic Conqueror in the token count:
+  its token link is the arm the condition gives, read at 1, and another player's decision on
+  it reads the one value, 0.643 on Commander either way, now and with every token row
+  deleted; the token count's slice 0); and Slicer, Hired Muscle's own "you may have
   that player gain control … If you don't" is kept a condition by the "that player" guard.
   The fix is keyed on the option's ACTOR, not on the "if you don't". An "Otherwise" after an
   "if you do" of the controller's own free
@@ -562,12 +565,14 @@ phase-rs issue.
   L1k, L1m, L1r and L1s are deleted and L1my keeps L1m on L1y's links; the slices after it
   (S1 L1j; S2 the event row and the carrier word; S3 the condition rows with L1z by G100; S4
   the outcome rows after G101 to G103, with blocked rows for Mirror March, Flock of Rabid
-  Sheep, Currency Converter and Conquest Mission, whose `Unimplemented` "instead" arm the
-  token family's arm read, `deaths.TOKEN_MAKERS`, does not hold; S5 G46) each move the number
+  Sheep and Currency Converter; Conquest Mission's group, whose "instead" arm phase leaves
+  unparsed, is held by its shape since its fix 1, `deaths.arms_read` counting an unparsed
+  clause in every family's arm read; S5 G46) each move the number
   and are scored; the per-card W numbers of the design's whole, re-derived by slice 0's code,
-  are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json`. Side to Side's "if
-  you win" (L1s's one card, legal nowhere) now shows and is read whole, not at G56's condition
-  value. The rest of this entry is the plan as written before slice 0. The next slice makes
+  are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json` (424 cards, 407
+  Commander-legal, after its fix 1). Side to Side's "if
+  you win" (L1s's one card, legal nowhere) now shows; it is read whole, as on main, not at
+  G56's condition value. The rest of this entry is the plan as written before slice 0. The next slice makes
   `impact.bodies` read them by deleting the rows with the rulings the table names, in this
   order (the amendment's "what the next slice must do"): delete L1c with the outcome rows L1l,
   L1m, L1n, or read an arm's condition once (30 links sit in both); delete L1a with L1c, L1d,

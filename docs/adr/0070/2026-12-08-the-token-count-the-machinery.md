@@ -39,15 +39,20 @@ lookups (`texts.txt`), rules `rules-lookup` on the 2026-06-19 rules file (`rules
   "measure tokens first, then decide".
 - **An "instead" on a repeating ability** by G57 (`impact.upgrade_worths`, given the token
   count's own two readings): the plain part in full, the ceiling on what the upgrade adds.
-- **A group held** where an arm holds a verb the token family reads (`deaths.TOKEN_MAKERS`:
-  `Token`, `CopyTokenOf`, made public for it) and no counted link (`impact.arms_held` over
-  `bodies.body_arms_read`, the token count's read of `impact.unread_arms`, as
-  `deaths.leave_arms_read` and `mana.mana_arms_read` are the others').
+- **A group held** where an arm holds a verb the token family reads and no counted link
+  (`impact.arms_held` over `bodies.body_arms_read`, the token count's read of
+  `impact.unread_arms`). Since fix 1 every family's arm read is one function,
+  `deaths.arms_read`: an arm reads where it holds one of the family's verbs (the token
+  family's `deaths.TOKEN_MAKERS`, `Token` and `CopyTokenOf`, made public for it; the leave
+  family's `LEAVE_READ_VERBS`; the mana family's `MANA_READ_VERBS`) or a clause phase left
+  unparsed (`deaths.UNPARSED`, `Unimplemented`), which may hold any family's verb, as the
+  leave and mana verb sets already counted it.
 - **The weighed outcomes** by `impact.use_value` over the card's links: the arms of a group
   added, each at its chance, and every other link the best.
 - **The plain creatures given up as it resolves** (`BodyLink.sacrifices`, CREATURE-COST) on a
   repeating link, capped by the creatures you have through `impact.paced` (a small record of
-  that one supply, `impact._Given`).
+  that one supply, `impact._Given`). No card of the bulk reaches the cap on a measured board
+  (the reviewer checked), so its test reads a real card on a test board (below).
 
 What stays the token count's own: the best of the card's links (never a sum over its
 abilities: `use_value` takes the best where no weighed outcome joins them); a count that is X
@@ -69,7 +74,7 @@ body link on any board (`emul.py`, scenarios `-L1i` to `-L1s` and `P1`), the des
 |---|---|---|---|
 | L1i | the controller's own "you may" | no number reads `optional` (ONE-VALUE) | `optional` on 46 links of 42 cards (Herd Baloth, Awakening Zone, Minsc & Boo, Timeless Heroes …) |
 | L1k | a plain creature given up as it resolves | `paced` reads it; the cap never binds (Caesar, Legion's Emperor's attack trigger) or the link is a one-shot (Rakshasa Gravecaller's exploit trigger) | `sacrifices` 1 on Caesar, Legion's Emperor and Rakshasa Gravecaller |
-| L1m | an "if you don't" | after another player's option whose link reads that decision itself, or after the controller's own free option: the better arm (`outcomes.free_decline`) | `if_not` on Baral and Kari Zev and Charismatic Conqueror |
+| L1m | an "if you don't" | Baral and Kari Zev's follows the controller's own free option: the better arm (`outcomes.free_decline`). Charismatic Conqueror's token link is in the arm the condition gives, read at 1; the record marks its "if they don't" a free decline, the backlog's known misread of another player's option, which changes nothing in the token count now or in W (0.643 on Commander either way) | `if_not` on Baral and Kari Zev and Charismatic Conqueror |
 | L1r | a label the controller chooses | not a weighed kind (`impact.WEIGHED`): the best link, the controller's own choice of label (R13) | `labels` on Zndrsplt's Judgment |
 | L1s | an "if you win" | not a weighed kind: the link reads whole, as before | `won` on Side to Side (legal nowhere) |
 
@@ -96,13 +101,16 @@ mana value 4 0.83404, of 5 0.8337):
 |---|---|---|---|---|
 | a plain condition, one-shot | Hour of Promise ("Then if you control three or more Deserts, create two 2/2 black Zombie creature tokens.") | 1.635 | 1.1442 | 2 x 0.81727 x 0.70 |
 | the ceiling (G55's example) | Georgiou, Terran Emperor ("At the beginning of your end step (...) Then if your life total is 0 or less, create ten 1/1 red Officer creature tokens.") | 22.261 | 5.7849 | 10 x 0.82641 x 0.70 (once on the turn it arrives, smaller than every end step at the value) |
-| another player's decision | Charismatic Conqueror ("they may tap that permanent. If they don't, you create a 1/1 white Vampire") | 1.422 | 0.6432 | 0.91892 x 0.70 (an event with no rate: once) |
+| another player's decision alone | Acererak the Archlich ("Whenever Acererak attacks, for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice.") | 0.7645 | 0.4381 | 0.62582 x 0.70: once on the first turn it can attack after it arrives (CR 302.6), in the games that reach it and while it is out (`impact.once_after`), smaller than every attack at the value (0.5352) |
+| a condition and another player's decision, read once | Charismatic Conqueror ("they may tap that permanent. If they don't, you create a 1/1 white Vampire") | 1.422 | 0.6432 | 0.91892 x 0.70 (an event with no rate: once; the value once, not twice) |
 | a one-shot "instead" | Conqueror's Pledge ("If this spell was kicked, create twelve of those tokens instead.") | 9.807 | 8.3362 | 0.81727 x (0.70 x 12 + 0.30 x 6) |
 | an "instead" upgrade (G57) | Skeletal Swarming ("create a tapped 1/1 black Skeleton creature token. If a creature died this turn, create two of those tokens instead.") | 6.441 | 3.8043 | 3.2207 (the plain Skeleton every end step) + 0.8337 x 0.70 |
 | an "otherwise" | Brood Birthing ("If you control an Eldrazi Spawn, create three (...) Otherwise, create one of those tokens.") | 2.602 | 2.0812 | 0.86717 x (0.70 x 3 + 0.30 x 1) |
 | a die (CR 706.1a, 706.3a) | Swarming Goblins (a d20: 1—9 one Goblin, 10—19 two, 20 three) | 2.580 | 1.3758 | 0.85985 x (9/20 x 1 + 10/20 x 2 + 1/20 x 3) |
 | a coin flip (G56, CR 705.1) | Bottle of Suleiman ("Flip a coin. If you win the flip, create a 5/5 colorless Djinn") | 0.834 | 0.4170 | 0.83404 x 0.5 |
 | a cast elsewhere (A3) | Increasing Devotion ("If this spell was cast from a graveyard, create ten of those tokens instead.") | 8.173 | 4.0864 | 5 x 0.81727 |
+| a group held (`arms_held`) | Conquest Mission ("Create a 1/1 colorless Borg artifact creature token. If this enchantment has six or more quest counters on it, create two of those tokens instead.", the "instead" left unparsed) | 1.900 | 1.9004 | the plain Borg whole, as shipped (G57), not 0.30 x 1.9004 = 0.5701 |
+| supply caps a resolving sacrifice (`paced`) | Caesar, Legion's Emperor ("Whenever you attack, you may sacrifice another creature. When you do, choose two — • Create two 1/1 red and white Soldier creature tokens") | 2.165 | 2.0 on a test board | the Commander board with one creature of yours and none arriving: one creature to give up, one use, two Soldiers (more than two with the cap removed) |
 
 The "shipped" column is the token count with the table as it stands.
 
@@ -112,13 +120,15 @@ With the table as the design's W scenario leaves it (every unblocked row deleted
 one value; L1m kept on L1y's links; the design's event row, G48 on the other tables' L48
 predicate, and its carrier word, G51 and G73, added in the script only), this slice's `bodies`
 reproduces the design's W on every one of the 2,857 cards on all three boards, the fifteen
-largest Commander movers and twenty drawn ones among them (`emulcmp.txt`), save one: Conquest
-Mission ("Create a 1/1 colorless Borg artifact creature token. If this enchantment has six or
-more quest counters on it, create two of those tokens instead.", the second instruction
-`Unimplemented` in phase's parse) reads 0.570 here, 1.900 in the design, which counted an
-`Unimplemented` verb as a token arm; the coordinator's G103 holds the card at main's behind a
-blocked row of its own, which the slice that deletes L1l adds. The W numbers of the movers
-(425 cards, 408 Commander-legal, one up: Goblin Traprunner) are in `W-movers.json` for the
+largest Commander movers and twenty drawn ones among them (`emulcmp-1a852af5.txt`). Before fix
+1 one card differed (`emulcmp.txt`): Conquest Mission, whose "create two of those tokens
+instead" phase leaves `Unimplemented`, read 0.570 against the design's 1.900; with the shared
+arm read its group is held by its shape and reads 1.900, as main, which is what G103 asked
+for, with no row of its own. Under W `arms_held` holds three cards' groups: Conquest Mission
+(the unparsed arm), Charismatic Conqueror (a repeating link held back by its condition with
+no link in the other arm, whose arm is a tap) and My Followers Ascend (legal nowhere), the
+last two reading the same held or not; with the table as shipped it holds none. The W numbers of the movers
+(424 cards, 407 Commander-legal, one up: Goblin Traprunner) are in `W-movers.json` for the
 next slices.
 
 ### What each later slice deletes
@@ -131,10 +141,20 @@ next slices.
   quality the value).
 - **S4**: L1l, L1n, L1o, L1p, L1q, after G101 (the arm an "otherwise" does not give, no
   ceiling), G102 (a flip with no share kept at main's behind a split row: Mirror March,
-  Flock of Rabid Sheep) and G103 (Currency Converter, Conquest Mission held).
+  Flock of Rabid Sheep) and G103 (Currency Converter held behind a blocked row; Conquest
+  Mission is held by its shape since fix 1).
 - **S5**: G46's count on every player's turn; later the costs of G85 (G104) and, if the
   owner rules for them, the count-once words beyond conditions.
 - The blocked rows (L1t, L1u, L1v, L1x, L1y with L1my, L1z, L1aa) go when their gaps close.
+
+### What the later slices' briefs must say
+
+- The slice deleting the outcome rows: Side to Side's "if you win" needs G56's reading (the
+  condition value, as DEATH L5 holds it) or a written exclusion; today it reads whole.
+- The slice deleting the condition rows re-checks that a gated trigger on an event the board
+  has no rate for reads the same under the shared ceiling (`repeat_rated` gives it no
+  repeating reading, so once) as at the token count's stated event rate; the reviewer found
+  them equal on every card today.
 
 ### Proofs
 
@@ -161,3 +181,17 @@ Files in `~/mtg/tuner-work/cause-graph/impact/token-value-0/`, main's baseline
    table `draw-check-30be27f8.txt`) on 30be27f8. The simplify pass found nothing to change
    that would not touch a proven commit's source (a comment reflow in `bodies.py`, and a
    shared sum of route readings with `mana_impact.link_once_and_again`, left).
+
+Fix round 1 (the independent review, `drafts/review-token-value-0.md`: nothing moved, its
+hand values equal on all nine cards; three small fixes, one commit each): fix 1 (1a852af5)
+the shared arm read above; fix 2 (a89517fb) Acererak the Archlich tests another player's
+decision alone, and Charismatic Conqueror's comment says what it tests; fix 3 (fb0726c0)
+Conquest Mission tests `arms_held` and Caesar, Legion's Emperor `paced` (each case's
+mutation fails its test). The W emulation on 1a852af5 (`emul-1a852af5.log`,
+`emulcmp-1a852af5.txt`) changes Conquest Mission alone against the one before, on every
+board. On the last code commit (fb0726c0), a `noneeds` dump against the baseline
+(`verdict-fb0726c0.txt`): no number on any card on any board, lanes 0, the table scan
+clean (BODY 23, every recount ok), the need pages not dumped (`noneeds`, as asked); its
+`pool.json`, `lanes.json` and decompressed `facts.jsonl.gz` are byte-identical to the full
+dump of 30be27f8, whose need pages equal the baseline's. ruff, the format check and ty
+clean; CI's checks green on fb0726c0 (`ci-fb0726c0.txt`).
