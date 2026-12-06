@@ -60,7 +60,7 @@ from functools import cache
 from typing import Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links.deaths import wait_skipped_by
+from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -564,6 +564,7 @@ def uses(
         use_kind=link.use_kind,
         arrival_rate=arrival,
         refill=refill_of(link),
+        exerted=link.untapped_by == EXERTED,
     )
     if phase_step:
         profile = tuple((turn, count * each) for turn, count in profile)

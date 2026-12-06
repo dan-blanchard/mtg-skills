@@ -55,6 +55,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.deaths import EXERTED
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -338,6 +339,7 @@ def uses(
         cap=math.inf if fed is None or fed_rate else fed,
         own_tap=_taps_its_land(link),
         refill=refill_of(link),
+        exerted=link.untapped_by == EXERTED,
     )
     if fed is not None:
         if fed_rate:

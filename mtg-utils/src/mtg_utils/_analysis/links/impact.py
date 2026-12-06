@@ -3130,11 +3130,20 @@ PASSED_STEPS: frozenset[str] = frozenset({"Upkeep", "Draw", "PreCombatMain"})
 
 #: An exerted permanent doesn't untap during its controller's next untap step
 #: (CR 701.43a: "To exert a permanent, you choose to have it not untap during
-#: your next untap step"), so a use that exerts it comes at most every other
-#: turn: its attack's (:meth:`Board.combat_rate`, ``exerted``) and an
-#: activated ability's whose cost exerts it (``deaths.EXERTED``), the uses of
-#: a tap ability's turns divided by it.
+#: your next untap step"), so an attack that exerts it comes at most every
+#: other turn (:meth:`Board.combat_rate`, ``exerted``: halved, G74's reading;
+#: the backlog's). An activated ability whose cost exerts it reads the skipped
+#: untap itself (:func:`skipped_untap`, the owner's G88).
 EXERT_EVERY = 2
+
+
+def skipped_untap(rate: float) -> float:
+    """A tap ability used on a share ``rate`` of the turns it could be, whose
+    cost exerts its card (``deaths.EXERTED``): each use costs the next turn's
+    untap (CR 701.43a), so it is used on ``rate / (1 + rate)`` of its turns:
+    every other turn where ``rate`` is 1, nearly ``rate`` where it is seldom
+    used (the owner's G88)."""
+    return rate / (1 + rate)
 
 
 class _Stepped(Protocol):
@@ -3279,6 +3288,7 @@ def use_turns(
     cap: float = math.inf,
     own_tap: bool = False,
     refill: Refill | None = None,
+    exerted: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3347,7 +3357,9 @@ def use_turns(
     own text makes (:class:`supplies.Refill`): the ability waits for the turn
     that first pays a use (:func:`refill_wait`, a wait it shares with the
     others), and never goes off where none ever comes; how often the refill
-    pays again bounds the uses (``paced``, :func:`counter_bound`)."""
+    pays again bounds the uses (``paced``, :func:`counter_bound`). With
+    ``exerted``, a repeatable use whose cost exerts its card reads each
+    turn's rate through :func:`skipped_untap`."""
 
     cls = arrival_class(stays)
 
@@ -3431,9 +3443,10 @@ def use_turns(
                 # definition, mirrored on each arrival turn)
                 left = board.on_turn(board.your_mana, turn) - cost
                 left -= mana_value if turn == cast else 0.0
-                used[turn] = used.get(turn, 0.0) + weight * factor * board.use_rate(
-                    use_kind, cost, left
-                )
+                rate = factor * board.use_rate(use_kind, cost, left)
+                if exerted:
+                    rate = skipped_untap(rate)
+                used[turn] = used.get(turn, 0.0) + weight * rate
         return tuple(sorted(used.items()))
     # held back a turn past its mana by the land's own tap, or as long as
     # another wait holds it, whichever is longer
@@ -3477,6 +3490,8 @@ def use_turns(
         # mana grows a land a turn; the ability gets its share of it
         middle = max(1.0, start) + left / 2
         factor *= min(1.0, middle * board.spare_mana / asked)
+    if exerted:
+        factor = skipped_untap(factor)
     return tuple((turn, weight * min(factor, cap)) for turn, weight in weights)
 
 
@@ -3890,6 +3905,7 @@ def uses_by_turn(
         arrival_share=arrival_share,
         use_kind="" if link.via else link.use_kind,
         refill=None if link.via else refill_of(link),
+        exerted=link.untapped_by == EXERTED,
     )
     if link.back_face and link.chapter and profile:
         # a Saga chapter on the back face of a card that transforms (CR 712.2:
@@ -4079,10 +4095,7 @@ def _share(
     share = board.names(link.watched)
     if link.hosted is not None:
         share *= over(board.carried)
-    if link.untapped_by == EXERTED:
-        # exerted as it is used: it skips its next untap (CR 701.43a)
-        share /= EXERT_EVERY
-    elif link.untapped_by:
+    if link.untapped_by and link.untapped_by != EXERTED:
         share *= (
             board.attack_rate if link.untapped_by == "attacks" else board.event_rate
         )

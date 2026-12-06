@@ -16,9 +16,8 @@ board already has for it, has paid for a use, and again as often as it refills
 Item 2: a cost on the card itself that is always payable. Its return to its owner's
 hand is priced as its sacrifice is and goes off once (the owner's G54 and G81's reason;
 ``reads._SELF_REMOVALS``); exerting it is the untap it skips (CR 701.43a; the owner's
-G74: exert's give-up is "already priced by the number's exert reading"), so a tap
-ability that exerts it reads its turns halved (``deaths.EXERTED``,
-``impact.EXERT_EVERY``); a counter put on it and its untap symbol stay held, no ruling
+G88): a tap ability that exerts it reads its rate p a turn as p / (1 + p)
+(``deaths.EXERTED``, ``impact.skipped_untap``); a counter put on it and its untap symbol stay held, no ruling
 pricing them.
 
 Item 3: costs other rulings already price by a measured supply. A card exiled from the
@@ -40,9 +39,9 @@ from mtg_utils._analysis.links.deaths import EXERTED, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import (
     BOARDS,
-    EXERT_EVERY,
     impact,
     refill_paid,
+    skipped_untap,
 )
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
@@ -233,32 +232,36 @@ def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
         # 0.5726, up.
         ("Ovinomancer", "theirs", 0.560, 0.585),
         # "{2}{W}, {T}, Exert this creature: Exile another target creature until
-        # this creature leaves the battlefield." Main 0.4922 (its repeating
-        # reading, 0.4955 uses, 0.9934 a use, under the ceiling's one use of
-        # 0.5558); exerted, it skips its next untap (CR 701.43a): the tap
-        # ability's turns halved, 0.4955 / 2 = 0.2477 uses, 0.9934 x 0.2477 =
-        # 0.2461, down.
-        ("Angel of Condemnation", "theirs", 0.22, 0.27),
-        # "{T}, Exert this creature: It deals 1 damage to target creature."
-        # Main 0.3627 (one use, under its repeating reading 0.3857 of 0.5383
-        # uses, 0.7165 a use); halved: 0.2691 uses, 0.7165 x 0.2691 = 0.1928.
-        ("Fervent Paincaster", "theirs", 0.17, 0.22),
+        # this creature leaves the battlefield." Exerted, it skips its next untap
+        # (CR 701.43a): each turn's use rate p of its {2}{W} tap (the board's table,
+        # from the turn after it arrives) read as p / (1 + p) (the owner's G88):
+        # 0.3793 uses, at the worth of one repeating use taken flat from the first
+        # build (0.2461 over its halved 0.2477 uses, 0.9934): 0.3769. Main 0.4922.
+        ("Angel of Condemnation", "theirs", 0.36, 0.395),
+        # "{T}, Exert this creature: It deals 1 damage to target creature." Its
+        # no-mana tap's rate p, p / (1 + p): 0.4154 uses x 0.7164 = 0.2976; main
+        # 0.3627.
+        ("Fervent Paincaster", "theirs", 0.28, 0.315),
     ],
 )
 def test_item_2_movers_read_on_commander(name, read, low, high):
     assert low <= impact(test_card(name), COMMANDER, read)[0] <= high
 
 
-def test_item_2_exert_halves_a_tap_abilitys_uses():
+def test_item_2_exert_is_a_skipped_untap():
     """The exerting ability's link says so (``untapped_by`` ``exerted``), and
-    the number divides its tap ability's turns by ``EXERT_EVERY``."""
+    the number reads its tap ability's rate p a turn as p / (1 + p)
+    (``impact.skipped_untap``)."""
     links = [
         k
         for k in card_leave_links(test_card("Fervent Paincaster"))
         if k.delivery == "activated" and k.narrowed == ()
     ]
     assert any(k.untapped_by == EXERTED for k in links)
-    assert EXERT_EVERY == 2
+    # one turn lost after each use: every other turn where it is used each
+    # turn it could be, nearly its rate where seldom used (the owner's G88)
+    assert skipped_untap(1.0) == pytest.approx(1 / 2)
+    assert skipped_untap(0.1) == pytest.approx(0.1 / 1.1)
 
 
 @pytest.mark.parametrize(
@@ -289,13 +292,14 @@ def test_item_2_held_kinds_keep_mains_reading(name: str, read: str, main: float)
 @pytest.mark.parametrize(
     ("name", "boards"),
     [
-        ("Angel of Condemnation", ("limited", "commander")),
-        ("Fervent Paincaster", ("limited", "brawl")),
+        ("Angel of Condemnation", ("commander",)),
+        ("Fervent Paincaster", ("limited",)),
     ],
 )
 def test_item_2_row_crossings(name, boards):
-    """Exerted every other turn at most, each leaves the removal row on these
-    boards (main counted it there)."""
+    """Each leaves the removal row on these boards (main counted it there):
+    Angel of Condemnation stays in limited's and Brawl's, Fervent Paincaster in
+    Brawl's (the skipped untap, G88)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
 
@@ -341,3 +345,15 @@ def test_item_3_zombie_assassin_is_held():
     Commander until a correction reads it as the card itself."""
     card = test_card("Zombie Assassin")
     assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.452, abs=5e-4)
+
+
+@pytest.mark.parametrize(
+    ("name", "board"),
+    [
+        ("Angel of Condemnation", "limited"),
+        ("Angel of Condemnation", "brawl"),
+        ("Fervent Paincaster", "brawl"),
+    ],
+)
+def test_item_2_exerted_cards_stay_in_these_rows(name, board):
+    assert labels.removes_for_a_row(test_card(name), BOARDS[board])
