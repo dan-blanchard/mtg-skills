@@ -44,21 +44,22 @@ recounted by the kit's table scan with `BODY` added (`tablescan5.py`); with `BOD
 723 field differences on 482 cards' 3,063 body links (`conditional` 428,
 `own_condition` 152, `optional` 46, `opponent_decides` 11, `cast_elsewhere` 2,
 `sacrifices` 2, `branch` 82), every one turned by a row whose removal alone moves it.
-The table as it stands after the fix round (below):
+The table as it stands after the fix rounds (below):
 
 | Row | Shape | Cards | Links | The next slice applies | Blocked by | Delete with |
 |---|---|---|---|---|---|---|
 | L1a | a token link on a trigger at a step of every player's turn, held whole (Angelic Accord) | 20 | 20 | ONE-VALUE (COST on Séance, C3 on Reservoir Kraken): deleted with L1c, L1d, L1h; G46's count on every player's turn after | | |
 | L1b | an activation restriction on a state (Luminarch Ascension) | 17 | 18 | G52 | | |
-| L1c | a condition the record places on the instruction (Siege-Gang Lieutenant's "if you control your commander") | 262 | 267 | ONE-VALUE | | |
-| L1z | a condition the record marks as another family's link fact's words, `read_as` (Gleeful Demolition, Finale of Glory) | 10 | 11 | none yet: a question for the coordinator | no ruling for the token count | |
-| L1d | an "if you do" after a payment or action of the controller's the board does not price (Aether Chaser's {E}{E}) | 90 | 91 | COST | | L1c |
+| L1c | a condition the record places on the instruction (Siege-Gang Lieutenant's "if you control your commander") | 258 | 263 | ONE-VALUE | | L1z |
+| L1z | a check of the instruction's own chosen target or of the X its caster pays (Gleeful Demolition, Containment Breach, Finale of Glory) | 15 | 16 | none yet: a question for the coordinator | no ruling for the token count | |
+| L1aa | a first clause's condition the record carries onto a token instruction with none of its own (Springheart Nantuko's Insect) | 1 | 1 | none: held | the record's carry past the clause it opens (CR 608.2c) | |
+| L1d | an "if you do" after a payment or action of the controller's the board does not price (Aether Chaser's {E}{E}; Valentin, Dean of the Vein's "you may pay {2}" after a "when you do" on a mandatory replacement) | 91 | 92 | COST | | L1c |
 | L1e | an "if you do" after a mandatory give-up of the controller's the board does not price (Dreadfeast Demon) | 6 | 7 | G54 | | |
 | L1v | an "if you do" after a mandatory instruction on the card itself (Riders of the Mark) | 3 | 4 | G54: the card itself, no condition | the record names nothing given up | |
 | L1w | an "if they do" after another player's mandatory sacrifice (Gisa's Favorite Shovel) | 1 | 1 | ONE-VALUE: a state of the game | | |
 | L1x | an "if you do" after a mandatory move of another player's card (Uchuulon) | 1 | 1 | G62, G84: the controller's option | the parse drops "up to" | |
-| L1f | an "if you do" after an option under a condition of its own (Wolf-Skull Shaman) | 5 | 8 | ONE-VALUE | | |
-| L1y | an "if you don't" after such an option (Fishing Gear) | 3 | 3 | FREE-DECLINE: no condition | `after_is_condition`'s free-decline test | |
+| L1f | an "if you do" after an option under a condition of its own (Wolf-Skull Shaman) | 4 | 7 | ONE-VALUE | | |
+| L1y | an "if you don't" after such an option (Fishing Gear) | 3 | 3 | FREE-DECLINE: no condition | `after_is_condition`'s free-decline test (the wait's `waits_on` and its `decider` None) | |
 | L1g | an "if you do" after an option phase could not parse (Aether Refinery) | 3 | 3 | COST | | |
 | L1h | another player's decision on the instruction (Charismatic Conqueror) | 5 | 7 | ONE-VALUE (C3) | | |
 | L1t | another player's "unless" the record carries from a spell's first clause (Abstruse Interference) | 2 | 2 | none: held | the record's carry past the sentence (WHERE-PUT) | |
@@ -135,8 +136,9 @@ names, never by a predicate of its own, and is reviewed card by card with a scor
 since `bodies` orders the event pages' fodder (`_tuner/issues._event_page_kind`). Checked
 against the review's list on the rebased head:
 
-1. Delete L1c together with the outcome rows L1l, L1m and L1n, or read an arm's condition
-   once: 30 links on 30 cards sit in both (Conqueror's Pledge's kicked twelve, Brood
+1. Delete L1c together with the outcome rows L1l, L1m and L1n, and L1y with L1m, or read
+   an arm's condition once: 30 links on 30 cards sit in L1c and an outcome row, 3 in L1y
+   and L1m (Conqueror's Pledge's kicked twelve, Brood
    Birthing's "Otherwise", Charismatic Conqueror's "If they don't" among them), and a
    number that took the condition value and weighed the arm by the same condition would
    read it twice, which the fact-level pair scan cannot see.
@@ -147,10 +149,12 @@ against the review's list on the rebased head:
    holds a condition.
 4. Price the 18 links on 17 cards whose activated ability's cost gives up creatures
    (CREATURE-COST): `BodyLink` carries no use fact for them yet.
-5. Settle L1z (11 links on 10 cards) with the coordinator, with numbers.
+5. Settle L1z (16 links on 15 cards) with the coordinator, with numbers, before L1c goes
+   (L1c is deleted with L1z: Coiling Rebirth's gift and its check of the target sit one in
+   each).
 6. Then G46.
 
-L1t, L1u, L1v, L1x and L1y stay until their gaps are closed.
+L1t, L1u, L1v, L1x, L1y and L1aa stay until their gaps are closed.
 
 ### Proofs
 
@@ -217,7 +221,7 @@ structure, one commit each:
    Shovel (the defending player's own sacrifice, CR 701.21a: no cost of the controller's
    and no choice, a state of the game); L1x Uchuulon (its "up to" dropped by the parse,
    blocked).
-3. L1f's "if you don't" links (Fishing Gear, Rulik Mons, Warren Chief, Springheart Nantuko)
+3. L1f's "if you don't" links (Fishing Gear; Rulik Mons, Warren Chief; Springheart Nantuko: three cards)
    are L1y: the token comes whenever the controller declines, a free decline the record's
    view misses, blocked.
 4. L1z takes L1c's 11 links on 10 cards whose condition the record marks as another
@@ -241,3 +245,29 @@ the body facts byte-identical to the coordinator's dump of 26c445ff on all 3,063
 (`bodysame-r1.txt`), every new fact no term and every other family's fact identical to
 main's (`bodycmp-r1.txt`); ruff, the format check and ty clean; CI's checks
 (`ci-r1.txt`) and the standing checks (`standing-checks-35addebd.txt`: PASS).
+
+### Fix round 2 (the independent verification, `drafts/verify-terms-5-tokens-fix1.md`)
+
+Three row changes, each by structure and on the whole bulk; nothing moves:
+
+1. L1z is held for a shape, not the record's mark: a condition that checks what an
+   instruction of the same unit targets (other than the card itself), phase's
+   `TargetMatchesFilter` through `Not` and "instead" or a mana value of the ability's
+   `Recipient`, beside the marks `x_needed` and `narrowed`. Five links move from L1c:
+   Containment Breach, Gloomwidow's Feast, Runo Stromkirk // Krothuss's "instead", and
+   Sound the Trumpets and Coiling Rebirth (each keeping a condition of its own in L1c).
+   The other target-or-event conditions left in L1c check an event's object (Avacyn's
+   Collar, Zaffai, Thunder Conductor, Obscura Ascendancy's cast spell) or the equipped
+   creature (Andúril, Flame of the West, named in L1z's question). L1c is now deleted with
+   L1z: deleted alone it leaves Coiling Rebirth's gift as that link's one condition.
+2. L1aa (blocked) holds a first clause's condition the record carries onto a token
+   instruction with none of its own: Springheart Nantuko's Insect, the only such link
+   (CR 608.2c: "read the whole text and apply the rules of English to the text"; the
+   attachment gates the payment). The other first-clause carries (Beza, the Bounding
+   Spring; Glimmer Seeker; Saint Traft and Rem Karolus; Vito, Fanatic of Aclazotz) sit
+   beside a condition of the token's own clause, which the text does gate them by.
+3. Valentin, Dean of the Vein moves from L1f to L1d: its "when you do" after the mandatory
+   replacement is no condition (G47), leaving the controller's "you may pay {2}" (COST).
+
+The table grows to 27 rows (seven blocked); 723 atoms with `BODY` empty, none
+unexplained; the pair scan: L1d with L1c, L1c with L1z.

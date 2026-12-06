@@ -555,7 +555,7 @@ instruction of one of the card's own units, a keyword's own trigger among
 them, each found by ``terms.site``), read on the controller's share, whose
 tokens a body link counts (on every body link of the bulk the record reads
 the same on either share). The token count (``impact.bodies``) reads none of
-them yet: :func:`body_facts` applies :data:`BODY` (26 rows, L1a to L1z: the
+them yet: :func:`body_facts` applies :data:`BODY` (27 rows, L1a to L1aa: the
 census's L1, "bodies reads no terms", one letter a shape) on a
 :class:`BodyRead`, and every row turns its shape back to
 :data:`NO_BODY_TERMS`, split by the ruling the next slice applies to it
@@ -616,7 +616,7 @@ already hold (:func:`_event_condition` with :func:`_event_as_intervening`, the o
 tables' L48; ``deaths.waits_for_its_carrier``), not by deleting one.
 The tables as the code has them now: :data:`DRAW` 16 rows (fourteen
 blocked), :data:`MANA` 4 (three blocked), :data:`DEATH` 10 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 26 (six blocked).
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 27 (seven blocked).
 Its fix round 1 (on main 6f9ac633, where record fixes, part four gave the
 Tempt with Reflections and Tempt with Vengeance "For each opponent who
 does" links a decider, so L1h turns 7 links): L1a is unblocked (reading the
@@ -624,7 +624,11 @@ trigger's condition is G46's prerequisite) and goes with L1c; L1e split into
 L1e, L1v (the card itself, blocked), L1w (another player's sacrifice) and L1x
 (a dropped "up to", blocked); L1f into L1f and L1y (an "if you don't", a
 free decline the view misses, blocked); L1z (a condition another family's
-link fact owns, blocked) split off L1c.
+link fact owns, blocked) split off L1c. Its fix round 2: L1z is a check of
+what the caster aims or pays by structure (five links from L1c; L1c is now
+deleted with L1z), L1aa (a first clause's condition carried onto a token
+with none of its own: Springheart Nantuko, blocked) split off L1c, and
+Valentin, Dean of the Vein's wait moved from L1f to L1d.
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3368,12 +3372,13 @@ BODY: tuple[Departure, ...] = (
         _body_row(_after_option_under_a_condition("did_not")),
         reads=_drop_after,
         blocked_by="terms.after_is_condition reads a free decline only after a"
-        " free option or an action of the controller's, not after an option"
-        " under a condition of its own (waits on 'conditional_option': Fishing"
-        " Gear's 'If it's a permanent card, you may put it onto the"
-        " battlefield (...) If you don't, create'): with L1y deleted, a token"
-        " the controller always gets by declining would read the condition"
-        " value",
+        " free option or an action of the controller's, decided by the"
+        " controller, not after an option under a condition of its own (the"
+        " wait's waits_on 'conditional_option' and its decider None on every"
+        " such link: Fishing Gear's 'If it's a permanent card, you may put it"
+        " onto the battlefield (...) If you don't, create'): with L1y deleted,"
+        " a token the controller always gets by declining would read the"
+        " condition value",
     ),
     # COST: an option the record cannot read reads the one condition value
     Departure(

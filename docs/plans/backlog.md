@@ -564,8 +564,18 @@ phase-rs issue.
   predicate, `legacy._event_condition`) and an Equipment's trigger on its carrier (G51, G73, 19
   links: `deaths.waits_for_its_carrier`); price the 18 links whose activated ability's cost
   gives up creatures (CREATURE-COST); settle L1z (11 links, a condition another family's link
-  fact owns) with the coordinator; then G46's count on every player's turn. L1t, L1u, L1v,
-  L1x and L1y stay blocked. It moves the token count the tuner reads (about 424 cards by the
+  fact owns, by structure since fix round 2: 16 links, and L1c is deleted with it) with the
+  coordinator; delete L1y with L1m (3 links in both); then G46's count on every player's turn.
+  L1t, L1u, L1v, L1x, L1y and L1aa stay blocked. Notes for the coordinator from the
+  verification of fix round 1, no row change: Hofri Ghostforge's "exile it. If you do" (L1e)
+  exiles the card whose death set it off, nearly always payable (G54's reason for the card
+  itself); Fishing Pole's "remove a bait counter from this Equipment. If you do" (L1e) gives up
+  counters its own granted ability puts there (G54's "the card's own counters are read by that
+  supply", or G85's delay for a supply a card makes itself); Saint Traft and Rem Karolus's "if
+  this is the first time this ability has resolved this turn" (L1c) is met on each turn's first
+  use. The record also carries a sentence's first-clause condition onto the later sentences of
+  Beza, the Bounding Spring, Glimmer Seeker, Saint Traft and Vito, Fanatic of Aclazotz, which
+  the text does not give them; each keeps its own clause's condition, so no fact shows it. It moves the token count the tuner reads (about 424 cards by the
   plan's measure), so it is reviewed card by card and scored. Found on the way, none changed by the slice: (a) BODY L1t and L1u are
   blocked by an "unless" the text does not put on the token instruction: the record carries a
   spell's first-clause "unless" to every instruction after it (Abstruse Interference, Flip the
