@@ -114,6 +114,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     names_no_watched_object,
     negative_pt_field,
+    once_with_its_removal,
     opponent_chose_before,
     or_arms,
     picked_by_an_opponent,
@@ -133,7 +134,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_watched,
     trigger_zone_changes,
     unit_repeats,
-    with_its_removal,
     works_only_from_graveyard,
     x_paid_needed,
 )
@@ -5897,7 +5897,7 @@ def death_links(
             # comes again (unless that is in a branch the removal isn't:
             # Coercive Portal's "destroy all nonland permanents" is in its
             # carnage sacrifice's, ``reads.with_its_removal``)
-            together = with_its_removal(unit) if gone else frozenset()
+            together = once_with_its_removal(unit)
             unit_links = [
                 replace(link, repeatable=False)
                 if link.repeatable

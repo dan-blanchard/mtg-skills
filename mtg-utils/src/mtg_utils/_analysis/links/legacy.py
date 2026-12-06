@@ -566,7 +566,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     punisher_choice,
     tag_of,
     trigger_watched,
-    with_its_removal,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
@@ -1211,12 +1210,6 @@ def _wait_not_carried(d: DrawRead) -> bool:
     )
 
 
-def _with_its_own_removal(d: DrawRead) -> bool:
-    """W6: the instruction happens only as the ability removes its own card
-    (``reads.with_its_removal``)."""
-    return d.unit is not None and id(d.node) in with_its_removal(d.unit)
-
-
 #: The fields of a ``CastFromZone`` the record does not read (W7): a
 #: constraint on the cast spell, an alternative or an additional cost.
 _UNREAD_CAST_TERMS = ("constraint", "alt_ability_cost", "additional_cost")
@@ -1318,13 +1311,14 @@ _SUPPLY_NOT_MEASURED = (
 
 #: The families of C13, in the table's order (W1 to W9 of the design; W8,
 #: an Equipment's trigger on its equipped creature, went with L2h: its word
-#: is the shared whitelist's, ``deaths.waits_for_its_carrier``).
+#: is the shared whitelist's, ``deaths.waits_for_its_carrier``; W6, an
+#: instruction that happens only with the card's own removal, with L2f: card
+#: draw reads the shared ``reads.once_with_its_removal``).
 _W1 = _returns_from("Graveyard")
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
 _W5 = _wait_not_carried
-_W6 = _with_its_own_removal
 _W7 = _unread_cast_terms
 _W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
@@ -1408,21 +1402,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " on Commander",
     ),
     Departure(
-        "L2f",
-        ("unpriced",),
-        "an optional repeating trigger's draw that happens only as the ability"
-        " sacrifices its own card ('you may discard a card. If you don't,"
-        " sacrifice this creature and draw a card.' — Lim-Dûl's Paladin) is"
-        " held to one use",
-        1,
-        _held_optional(_W6, _W1, _W2, _W3, _W4, _W5),
-        words=_r6,
-        blocked_by="card draw reading the shared reads.with_its_removal as the"
-        " removal number does (the instructions that happen only with the"
-        " card's removal go off once); with L2f deleted, Lim-Dûl's Paladin"
-        " would draw at every upkeep, 0.577 to 1.610 cards on Commander",
-    ),
-    Departure(
         "L2g",
         ("unpriced",),
         "an optional repeating trigger's cast whose own constraint or"
@@ -1430,7 +1409,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " a spell with mana value less than or equal to Ryan's power' — Ryan"
         " Sinclair) is held to one use",
         6,
-        _held_optional(_W7, _W1, _W2, _W3, _W4, _W5, _W6),
+        _held_optional(_W7, _W1, _W2, _W3, _W4, _W5),
         words=_r6,
         blocked_by="the record reading a cast's constraint as a condition"
         " (ONE-VALUE: a state, a count) and an alternative cost's discard as a"
@@ -1447,7 +1426,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " — Izzet Keyrune, a creature only after its activated animation) is"
         " held to one use",
         1,
-        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W6, _W7),
+        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W7),
         words=_r6,
         blocked_by="the animation's cost read as what the trigger waits on (the"
         " use-rate table measures activated abilities, Board.use_rate, but"
@@ -1464,7 +1443,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Curse attached to you to one of your opponents. If you do, draw two"
         " cards.' — Lynde, Cheerful Tormentor) is held to one use",
         1,
-        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W6, _W7, _W9),
+        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W7, _W9),
         words=_r6,
         blocked_by="RULED (the coordinator's G84, 2026-12-06, under the owner's"
         " delegation: 'An optional repeating trigger whose option needs an"

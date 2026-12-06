@@ -95,7 +95,6 @@ def test_the_rows_a_gap_blocks():
         "L2c",
         "L2d",
         "L2e",
-        "L2f",
         "L2g",
         "L2i",
         "L2j",

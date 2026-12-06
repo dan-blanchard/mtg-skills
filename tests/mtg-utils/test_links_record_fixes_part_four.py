@@ -43,6 +43,10 @@ writes the filters ``controller: You``; a ``misparsed_shapes`` row writes them
 ``controller: Opponent`` (keyed on the each-opponent repeat, the ``TargetOnly`` and the
 "its controller" clause after it), so the record names that opponent the exile's
 decider. DEATH L17 went.
+
+Fix 7: card draw reads the shared ``reads.once_with_its_removal`` (the instructions that
+happen only as the ability removes its own card under a condition go off once), the
+removal links' read. DRAW L2f, which held such a draw to one use by a word, went.
 """
 
 from __future__ import annotations
@@ -313,3 +317,19 @@ def test_fix_6_its_controller_is_the_opponent():
     assert [(d.who, d.how) for d in rec.decides] == [("another", "may")]
     (link,) = card_leave_links(test_card("Disorienting Choice"))
     assert (link.whose, link.certain) == ("theirs", False)
+
+
+# ── fix 7: a draw with the card's own removal goes off once ────────────────────
+
+
+def test_fix_7_a_draw_with_its_own_removal_goes_off_once():
+    """ "At the beginning of your upkeep, you may discard a card. If you don't,
+    sacrifice this creature and draw a card." (Lim-Dûl's Paladin): the draw comes only
+    with the sacrifice, so once; no count-once word is needed."""
+    assert "L2f" not in {dep.flag for dep in legacy.DRAW}
+    (link,) = card_draw_links(test_card("Lim-Dûl's Paladin"))
+    assert (link.repeatable, link.unpriced) == (False, ())
+    # main's reading kept: one card, once, 0.577 on Commander (the number's own:
+    # the share of games its first upkeep comes, times 0.95 delivered)
+    got = cards_gained(test_card("Lim-Dûl's Paladin"), BOARDS["commander"])
+    assert 0.5770 * 0.995 < got < 0.5770 * 1.005

@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     linked_exile_uses,
     list_field,
     memo_on,
+    once_with_its_removal,
     replacement_event_tag,
     static_mode_tag,
     tag_of,
@@ -1328,10 +1329,16 @@ def _base(
         "delivery": "delayed" if step.delayed else way.delivery,
         # once where it happens only as its controller gives up the card
         # itself for it as the ability resolves (``terms.ends_its_card``),
-        # as a use whose cost sacrifices the card
+        # as a use whose cost sacrifices the card, and where it happens only
+        # as the ability removes its own card (``reads.once_with_its_
+        # removal``, the removal links' read: "If you don't, sacrifice this
+        # creature and draw a card." — Lim-Dûl's Paladin)
         "repeatable": way.repeatable
         and not step.delayed
-        and not terms.ends_its_card_at(read.tree, step.node),
+        and not terms.ends_its_card_at(read.tree, step.node)
+        and not (
+            read.unit is not None and id(step.node) in once_with_its_removal(read.unit)
+        ),
         **_record_facts(
             read.tree,
             unit,

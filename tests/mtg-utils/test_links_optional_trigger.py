@@ -165,9 +165,6 @@ def test_a_free_option_reads_at_its_rate(name, value):
         # your library, then choose one of them. You may play that card this
         # turn." (1.829)
         ("L2e", "Party Thrasher", "GrantCastingPermission", 0.6096),
-        # W6 "At the beginning of your upkeep, you may discard a card. If you
-        # don't, sacrifice this creature and draw a card." (1.610)
-        ("L2f", "Lim-Dûl's Paladin", "Draw", 0.5770),
         # W7 "... you may cast it without paying its mana cost if it's a spell
         # with mana value less than or equal to Ryan's power." (0.545)
         ("L2g", "Ryan Sinclair", "CastFromZone", 0.4458),

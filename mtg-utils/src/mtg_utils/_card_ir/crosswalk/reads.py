@@ -9674,6 +9674,18 @@ def with_its_removal(unit: AbilityUnit) -> frozenset[int]:
     )
 
 
+def once_with_its_removal(unit: AbilityUnit) -> frozenset[int]:
+    """The ``id`` of each instruction of an ability that goes off once,
+    because it happens only as the ability removes its own card under a
+    condition (:func:`removes_its_card` ``True``, :func:`with_its_removal`):
+    "At the beginning of your upkeep, you may discard a card. If you don't,
+    sacrifice this creature and draw a card." (Lim-Dûl's Paladin: the draw).
+    The one read the removal links and the card-draw links make of it; an
+    ability that always removes its card does not repeat at all
+    (:func:`unit_repeats`)."""
+    return with_its_removal(unit) if removes_its_card(unit) else frozenset()
+
+
 def _ability_heads(root: object) -> tuple[object, ...]:
     """An ability's own wrapper and, for a trigger, its ``execute``: where a
     condition or an "unless" holds back every instruction of it."""
