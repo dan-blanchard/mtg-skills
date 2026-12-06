@@ -1,0 +1,135 @@
+"""The token count reads its links' facts through the shared pieces (ADR-0070's
+amendment "the token count, slice 0: the machinery, and the rows that move
+nothing").
+
+Each test turns one fact ON for a real card by a test-local ``legacy.BODY`` (the
+rows that hold it deleted here only; the shipped table is untouched) and reads
+the public entry ``impact.bodies(card, board)`` on the Commander board, inside a
+two-sided range around a hand value worked from the card's text and the board's
+inputs: the one condition value 0.70 (``Board.conditional``) and the share of
+seen copies of the card cast over a game (``impact.cast_by`` at the card's mana
+value and arrival class: a sorcery of mana value 2 0.86717, of 5 0.81727; a
+creature of mana value 2 0.91892, of 5 0.85985, of 6 0.82641; another permanent
+of mana value 4 0.83404, of 5 0.8337). These are the hand values the next
+slices' reviews lean on. The last test proves the shipped table moves nothing
+on them.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import bodies, impact, legacy
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+TOLERANCE = 0.002
+
+
+def _bodies_without(
+    name: str, deleted: frozenset[str], monkeypatch: pytest.MonkeyPatch
+) -> float:
+    """``impact.bodies`` of a card on the Commander board, its body links built
+    afresh with the rows ``deleted`` (and the rows each is deleted with,
+    ``legacy.deleted_with``) gone from ``legacy.BODY``."""
+    drop = set().union(*(legacy.deleted_with(f, legacy.BODY) for f in deleted))
+    table = tuple(d for d in legacy.BODY if d.flag not in drop)
+    card = test_card(name)
+    saved = legacy.BODY
+    legacy.BODY = table
+    try:
+        links = tuple(
+            link for tree in trees_for(card) for link in bodies.body_links(tree)
+        )
+    finally:
+        legacy.BODY = saved
+    monkeypatch.setattr(impact, "card_body_links", lambda _card: links)
+    return impact.bodies(card, impact.COMMANDER)
+
+
+@pytest.mark.parametrize(
+    ("name", "deleted", "hand"),
+    [
+        # a plain condition on a one-shot, the one value: "Then if you control
+        # three or more Deserts, create two 2/2 black Zombie creature tokens."
+        # (Hour of Promise, a sorcery of mana value 5): 2 x 0.81727 x 0.70
+        ("Hour of Promise", {"L1c"}, 1.1442),
+        # a conditional repeating maker, the count-once ceiling (the owner's
+        # ruling G55's own example, 22.261 to 5.785): "At the beginning of
+        # your end step, you lose 3 life and draw a card. Then if your life
+        # total is 0 or less, create ten 1/1 red Officer creature tokens."
+        # (Georgiou, Terran Emperor, a creature of mana value 6): counted once,
+        # on the turn it arrives, 10 x 0.82641 x 0.70 = 5.785, smaller than
+        # every end step at the value
+        ("Georgiou, Terran Emperor", {"L1c"}, 5.7849),
+        # another player's decision on a repeating maker, at the value and
+        # under the ceiling: "Whenever an artifact or creature an opponent
+        # controls enters untapped, they may tap that permanent. If they
+        # don't, you create a 1/1 white Vampire creature token with lifelink."
+        # (Charismatic Conqueror, a creature of mana value 2): its event has
+        # no rate on the board, so once: 0.91892 x 0.70
+        ("Charismatic Conqueror", {"L1h"}, 0.6432),
+        # an "instead" on a one-shot (R13, either/or outcomes' S8): "Create six
+        # 1/1 white Kor Soldier creature tokens. If this spell was kicked,
+        # create twelve of those tokens instead." (Conqueror's Pledge, a
+        # sorcery of mana value 5): the kicked twelve at the value, the six at
+        # the rest, read once: 0.81727 x (0.70 x 12 + 0.30 x 6)
+        ("Conqueror's Pledge", {"L1c", "L1l"}, 8.3362),
+        # an "otherwise" (S5): "If you control an Eldrazi Spawn, create three
+        # 0/1 colorless Eldrazi Spawn creature tokens. (...) Otherwise, create
+        # one of those tokens." (Brood Birthing, a sorcery of mana value 2):
+        # 0.86717 x (0.70 x 3 + 0.30 x 1)
+        ("Brood Birthing", {"L1c", "L1n"}, 2.0812),
+        # a die (S4, CR 706.1a): "When this creature enters, roll a d20. 1—9 |
+        # Create a 1/1 red Goblin creature token. 10—19 | Create two of those
+        # tokens. 20 | Create three of those tokens." (Swarming Goblins, a
+        # creature of mana value 5): 0.85985 x (9/20 x 1 + 10/20 x 2 + 1/20 x 3)
+        ("Swarming Goblins", {"L1o"}, 1.3758),
+        # a coin flip (G56, CR 705.1): "{1}, Sacrifice this artifact: Flip a
+        # coin. If you win the flip, create a 5/5 colorless Djinn artifact
+        # creature token with flying." (Bottle of Suleiman, an artifact of
+        # mana value 4): 0.83404 x 0.5
+        ("Bottle of Suleiman", {"L1p"}, 0.4170),
+        # a cast elsewhere (A3): "Create five 1/1 white Human creature tokens.
+        # If this spell was cast from a graveyard, create ten of those tokens
+        # instead." (Increasing Devotion, a sorcery of mana value 5): the cast
+        # counted is from the hand, so the ten never come: 5 x 0.81727
+        ("Increasing Devotion", {"L1j"}, 4.0864),
+    ],
+)
+def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch):
+    """With the rows that hold a fact deleted in a test-local table, the token
+    count reads it through the shared piece, at the hand value."""
+    got = _bodies_without(name, frozenset(deleted), monkeypatch)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
+    """The owner's ruling G57: "A repeating ability with a better version
+    "instead": the plain part in full, the ceiling on what the upgrade adds."
+    "At the beginning of your end step, create a tapped 1/1 black Skeleton
+    creature token. If a creature died this turn, create two of those tokens
+    instead." (Skeletal Swarming, an enchantment of mana value 5). With the
+    table as it stands the token count reads the better link whole, two
+    Skeletons every end step (2 x 3.2207 = 6.441). With the conditions and the
+    "instead" read: the plain Skeleton every end step in full (3.2207, the
+    end step of each own turn the card is out), plus what the second Skeleton
+    adds at the smaller of its two readings at the value: counted once, on
+    the turn the card arrives (an end step trigger goes off that turn), 0.8337
+    x 0.70 = 0.5836, against every end step at the value, 3.2207 x 0.70 =
+    2.2545: 3.2207 + 0.5836 = 3.8043."""
+    plain = impact.bodies(test_card("Skeletal Swarming"), impact.COMMANDER)
+    assert 6.439 < plain < 6.443
+    got = _bodies_without("Skeletal Swarming", frozenset({"L1c", "L1l"}), monkeypatch)
+    assert 3.8043 - TOLERANCE < got < 3.8043 + TOLERANCE
+
+
+def test_the_shipped_table_moves_nothing_on_these_cards():
+    """With the table as it stands every fact above is turned back to none, so
+    the token count reads what it read before the machinery: a gated link no
+    word, no chance, no outcome (Georgiou, Terran Emperor every end step,
+    22.261 on Commander)."""
+    (link,) = bodies.card_body_links(test_card("Georgiou, Terran Emperor"))
+    assert (link.conditional, link.unpriced, link.branch) == (False, (), ())
+    got = impact.bodies(test_card("Georgiou, Terran Emperor"), impact.COMMANDER)
+    assert 22.259 < got < 22.263
