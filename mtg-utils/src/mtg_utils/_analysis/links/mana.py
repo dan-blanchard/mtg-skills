@@ -2868,7 +2868,6 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                 built,
                 own=mine,
                 gate=gate,
-                chain=chain,
                 share=counted_share(link),
             )
             if mine:
@@ -2953,7 +2952,6 @@ def _record_facts(
     *,
     own: bool,
     gate: str,
-    chain: tuple[TypedMirrorNode, ...],
     share: terms.Share,
 ) -> dict[str, Any]:
     """A link's condition, option, decider, resolving-cost and outcome facts
@@ -2984,8 +2982,6 @@ def _record_facts(
             own=own,
             ability=built.ability,
             granting=built.granting,
-            gate=gate,
-            chain=chain,
             # the turns until its own counters reach the threshold are its
             # delay, no condition (``terms.carried``)
             carries=frozenset({"delay"} if own and gate.startswith("delay:") else ()),
@@ -3000,7 +2996,6 @@ def _record_facts(
         built._replace(node=built.decided_by, decided_by=None),
         own=own,
         gate=gate,
-        chain=chain,
         share=share,
     )
     return {**facts, **_decided_facts(tree, built.decided_by, at_put)}

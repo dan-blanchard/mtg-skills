@@ -103,12 +103,13 @@ shared read of an instruction's player (ADR-0070's amendment "who receives
 the land, the token or the mana"). The
 chain walk (``mana._chain_gate``) stays in ``mana``: ``delay`` reads it. The
 derived facts read it only through rows:
-its verdict (``ManaRead.gate``) in L7 to L7h but L7d, L7e and L7g
+its verdict in L7 to L7h but L7d, L7e and L7g
 (deleted by the table step's C4, A3 and C1; as built also in L4, which its
-C5 deleted), the wrappers it reads
-(``ManaRead.chain``) in L7 (as built also in L7f, which record fixes,
-part three deleted, in L7d and L7g, which the table step's C4 and C1
-deleted, and in L55, L58 and L58b, which its A2 deleted).
+C5 deleted), the wrappers it reads in L7 (as built also in L7f, which
+record fixes, part three deleted, in L7d and L7g, which the table step's C4
+and C1 deleted, and in L55, L58 and L58b, which its A2 deleted); L7 and L7b,
+the last rows reading them, went with record fixes, part five, fixes 5 and
+8, and ``ManaRead`` carries neither since.
 
 Slice 4: removal. The leave and death links (``links.deaths``, every
 builder: an instruction or cost leaf, a made object, a planeswalker or battle
@@ -664,7 +665,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     PARKED_OTHERWISE,
     TypedMirrorNode,
-    acts_on_earlier_result,
     condition_owned,
     controller_side,
     counted_read,
@@ -1263,42 +1263,33 @@ def _no_wait(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 
 
 def _carried_unmeasured(d: DrawRead) -> bool:
-    """W5: the instruction acts on what the nearest earlier clause of its
-    chain made (``reads.acts_on_earlier_result``), and the wait the record
-    carries to it from that clause (record fixes, part five, fix 5) is a
-    give-up of the controller's own whose supply the board does not measure
-    ("you may put an instant or sorcery card from your graveyard on the
-    bottom of your library. If you do, exile the top two cards of your
-    library. You may play those cards this turn." — Ardent Dustspeaker;
-    "you may put it on the bottom of its owner's library. If you do, reveal
-    cards (...) You may cast that card" — Neera, Wild Mage)."""
+    """W5: the wait the record carries to the instruction from the clause
+    whose result it acts on (record fixes, part five, fix 5:
+    :attr:`terms.TreeTerms.result_carried`, not the instruction's own "if you
+    do": "Then you may sacrifice another creature or artifact. If you do, you
+    may play the exiled card this turn" — Reno and Rude) is a give-up of the
+    controller's own whose supply the board does not measure ("you may put an
+    instant or sorcery card from your graveyard on the bottom of your library.
+    If you do, exile the top two cards of your library. You may play those
+    cards this turn." — Ardent Dustspeaker; "you may put it on the bottom of
+    its owner's library. If you do, reveal cards (...) You may cast that
+    card" — Neera, Wild Mage)."""
     a = d.site.record.after
-    if (
-        a is None
-        or a.decider != "you"
-        or a.waits_on not in tm.GIVING_UP_WAITS
-        or "unmeasured" not in a.supply
-        or d.node is None
-    ):
-        return False
-    earlier = acts_on_earlier_result(d.root, d.node)
-    held = tm.site(d.site.tree, earlier) if earlier is not None else None
-    # carried from that clause, not the instruction's own "if you do" ("Then
-    # you may sacrifice another creature or artifact. If you do, you may play
-    # the exiled card this turn" — Reno and Rude: the play's own wait)
-    return held is not None and held.record.after == a
+    return (
+        a is not None
+        and a.decider == "you"
+        and a.waits_on in tm.GIVING_UP_WAITS
+        and "unmeasured" in a.supply
+        and d.site.key in d.site.terms.result_carried
+    )
 
 
 def _pool_constraint(d: DrawRead) -> bool:
     """W7: a cast that picks among the cards an earlier clause exiled
-    (:data:`terms.POOL_CASTS`) under a constraint on which of them may be
-    cast, which the record does not read (a filter on a pool, no chance on one
-    card: ``terms._Builder._cast_terms``)."""
-    return (
-        tag_of(d.node) == "CastFromZone"
-        and present(getattr(d.node, "constraint", None))
-        and tag_of(getattr(d.node, "target", None)) in tm.POOL_CASTS
-    )
+    (:func:`terms.casts_from_a_pool`) under a constraint on which of them may
+    be cast, which the record does not read (a filter on a pool, no chance on
+    one card: ``terms._Builder._cast_terms``)."""
+    return tm.casts_from_a_pool(d.node) and present(getattr(d.node, "constraint", None))
 
 
 def _noncreature_own_combat(d: DrawRead) -> bool:
@@ -1882,10 +1873,9 @@ class ManaRead:
     delivers it (``own``: before slice 3 the unit's facts reached only such a
     link), the activated ability whose restrictions that reading read on a
     ``Mana`` effect (else ``None``), whether a static or an Aura's grant
-    with a condition of its own hands it out, and the mana family's walk of
-    the unit's clause chain (``gate``: ``mana._chain_gate``, which ``mana``
-    keeps for ``ManaLink.delay``; ``chain``: the wrappers it reads,
-    ``mana._chain_to_mana``)."""
+    with a condition of its own hands it out (the chain walk's verdict and
+    wrappers, ``mana._chain_gate``, which rows L7 to L7h read, went with the
+    last of them, record fixes, part five, fixes 5 and 8)."""
 
     site: tm.Site
     unit: AbilityUnit | None
@@ -1895,8 +1885,6 @@ class ManaRead:
     own: bool
     ability: object = None
     granting: bool = False
-    gate: str = ""
-    chain: tuple[object, ...] = ()
     #: The link facts the link carries that read a condition's words as what
     #: they are (:attr:`terms.Condition.read_as`; :attr:`DeathRead.carries`).
     carries: frozenset[str] = frozenset()

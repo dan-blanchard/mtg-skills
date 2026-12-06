@@ -1509,9 +1509,13 @@ class TreeTerms(Mapping[TermsKey, Terms]):
         payments: dict[TermsKey, Payment],
         index: dict[int, TermsKey],
         nodes: list[object],
+        result_carried: frozenset[TermsKey] = frozenset(),
     ) -> None:
         self._records = records
         self.payments: Mapping[TermsKey, Payment] = payments
+        #: The instructions whose wait the builder carried from the clause
+        #: whose result they act on (:meth:`_Builder._carry_result_waits`).
+        self.result_carried = result_carried
         self._index = index
         # holds the nodes the index names alive for the life of the record
         self._nodes = nodes
@@ -2364,6 +2368,14 @@ _TARGETED_SACRIFICERS: frozenset[str] = frozenset({"TargetOpponent", "TargetPlay
 POOL_CASTS: frozenset[str] = frozenset({"ExiledBySource"})
 
 
+def casts_from_a_pool(node: object) -> bool:
+    """Whether ``node`` is a cast that picks among the cards an earlier clause
+    exiled (a ``CastFromZone`` whose target is one of :data:`POOL_CASTS`)."""
+    return tag_of(node) == "CastFromZone" and (
+        tag_of(getattr(node, "target", None)) in POOL_CASTS
+    )
+
+
 class _Builder:
     def __init__(self, tree: ConceptTree) -> None:
         self.tree = tree
@@ -2371,6 +2383,7 @@ class _Builder:
         self.payments: dict[TermsKey, Payment] = {}
         self.index: dict[int, TermsKey] = {}
         self.nodes: list[object] = []
+        self.result_carried: set[TermsKey] = set()
         self.jobs: list[tuple] = []
         self.counted = r.counted_read(tree)
         self.unread: dict[int, tuple[str, ...]] = {
@@ -2592,7 +2605,13 @@ class _Builder:
         self._align()
         self._card()
         self._keywords()
-        return TreeTerms(self.records, self.payments, self.index, self.nodes)
+        return TreeTerms(
+            self.records,
+            self.payments,
+            self.index,
+            self.nodes,
+            frozenset(self.result_carried),
+        )
 
     def _alias_views(self, unit: AbilityUnit) -> None:
         """A concept node a correction stage built in place of the parsed one
@@ -3942,9 +3961,7 @@ class _Builder:
         as the ability resolves, priced by its supply where the board
         measures it (:func:`own_cost_paid`)."""
         constraint = getattr(node, "constraint", MISSING)
-        if r.present(constraint) and tag_of(getattr(node, "target", None)) not in (
-            POOL_CASTS
-        ):
+        if r.present(constraint) and not casts_from_a_pool(node):
             conditions.append(
                 Condition(
                     "random_or_revealed",
@@ -3979,16 +3996,17 @@ class _Builder:
         then choose one of them. You may play that card this turn." (Party
         Thrasher). Carried in chain order, so a later instruction on the
         same objects reads the wait too."""
-        keys = {id(node): key for key, (_ctx, node) in self.instructions.items()}
         chain = sorted(self.instructions.items(), key=lambda kv: len(kv[0].path))
         for key, (ctx, node) in chain:
             rec = self.records[key]
             if rec.role != "instruction" or rec.after is not None:
                 continue
             earlier = r.acts_on_earlier_result(ctx.root, node)
-            held = self.records.get(keys.get(id(earlier))) if earlier else None
+            k = self.index.get(id(earlier)) if earlier is not None else None
+            held = self.records.get(k) if k in self.instructions else None
             if held is not None and held.after is not None:
                 self.records[key] = dataclasses.replace(rec, after=held.after)
+                self.result_carried.add(key)
 
     def _granting_wait(self, ability: TermsKey | None) -> After | None:
         """The wait of the nearest instruction that hands out the nested

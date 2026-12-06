@@ -11466,6 +11466,20 @@ def met_by_own_pick(root: object, condition: object) -> bool:
     )
 
 
+def _bare_type_words(flt: object) -> list | None:
+    """A ``Typed`` filter's type words where it names nothing else (no
+    controller, no property, at least one word), else ``None``."""
+    words = list_field(flt, "type_filters")
+    if (
+        tag_of(flt) != "Typed"
+        or getattr(flt, "controller", None) is not None
+        or list_field(flt, "properties")
+        or not words
+    ):
+        return None
+    return words
+
+
 def met_by_its_own_event(tree: ConceptTree, root: object, condition: object) -> bool:
     """Whether a trigger's own condition asks only what its watched event
     always gives on the event the per-card numbers count: a trigger on the
@@ -11491,14 +11505,8 @@ def met_by_its_own_event(tree: ConceptTree, root: object, condition: object) -> 
         return getattr(condition, "card_type", None) in printed
     if tag != "ZoneChangeObjectMatchesFilter":
         return False
-    flt = getattr(condition, "filter", None)
-    words = list_field(flt, "type_filters")
-    if (
-        tag_of(flt) != "Typed"
-        or getattr(flt, "controller", None) is not None
-        or list_field(flt, "properties")
-        or not words
-    ):
+    words = _bare_type_words(getattr(condition, "filter", None))
+    if words is None:
         return False
     return all(
         (isinstance(w, str) and w in printed)
@@ -11530,14 +11538,8 @@ def met_by_its_printed_type(tree: ConceptTree, condition: object) -> bool:
     it ``always``."""
     if tag_of(condition) != "SourceMatchesFilter":
         return False
-    flt = getattr(condition, "filter", None)
-    words = list_field(flt, "type_filters")
-    if (
-        tag_of(flt) != "Typed"
-        or getattr(flt, "controller", None) is not None
-        or list_field(flt, "properties")
-        or not words
-    ):
+    words = _bare_type_words(getattr(condition, "filter", None))
+    if words is None:
         return False
     return all(
         (isinstance(w, str) and w in tree.card_types)
@@ -16097,10 +16099,10 @@ def acts_on_earlier_result(root: object, effect_node: object) -> object | None:
     ``None`` where it acts on no such reference or has no earlier clause."""
     if not _acts_on_a_result(effect_node):
         return None
-    index = owner_index(root)
-    found = index.owners.get(id(effect_node))
-    wrapper = found[0] if found is not None else None
-    parent = index.sub_parents.get(id(wrapper)) if wrapper is not None else None
+    wrapper = find_owner_wrapper(root, effect_node)
+    parent = (
+        owner_index(root).sub_parents.get(id(wrapper)) if wrapper is not None else None
+    )
     return getattr(parent, "effect", None) if parent is not None else None
 
 
