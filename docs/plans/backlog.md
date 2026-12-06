@@ -579,7 +579,22 @@ phase-rs issue.
   recommended: no condition); **Fishing Pole**'s bait counters, which its own granted ability
   puts there, read the condition value until G104's cost slice prices a supply the card makes
   itself (G85's delay); **D-7 Battle Cruiser and Type-03 Borg Vessel** read their station tier
-  through L48 (phase writes the tier as the trigger's EventTime), so L48 is deleted with L1c; the per-card W numbers of the design's whole, re-derived by slice 0's code,
+  through L48 (phase writes the tier as the trigger's EventTime), so L48 is deleted with L1c.
+  SLICE 2 BUILT, stacked on slice 1 and held with it (ADR-0070's amendment "the token count,
+  slice 2: the condition rows"; branch `overhaul/token-value-2`): the ceiling reads a held
+  repeating maker at its stated rate where the board measures none (`impact.repeat_reading`'s
+  `stated`, no number moving with slice 1's table), so the gap slice 1's review named (no
+  repeating reading for a gated trigger on an unrated event) is closed; L1a, L1c, L1d and L1h
+  deleted, L1z read by G100 as revised (an X as `BodyLink.x_needed`, an opposing target's
+  check at the value, the controller's own pick held by L1z), Currency Converter held behind
+  L1cn (G103): 353 cards down (343 Commander-legal), none up. Left from it: (a) L1cn turns
+  the condition alone, the "otherwise" on its link being L1n's: the outcome slice holds that
+  outcome on L1cn too, or Currency Converter reads the rest of the value each use; (b) an X
+  that needs 7 or more mana reads the arrival table's top row, so Subterranean Tremors' X of
+  8 (9 mana) reads as a 7-drop (0.788 on Commander), as the removal number's timed sweeps do;
+  (c) Séance's "you may exile target creature card from your graveyard. If you do" reads the
+  condition value (COST: a card of a named type) where Hofri Ghostforge's mandatory exile of
+  the card that died is held at none (G105). The per-card W numbers of the design's whole, re-derived by slice 0's code,
   are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json` (424 cards, 407
   Commander-legal, after its fix 1). Side to Side's "if
   you win" (L1s's one card, legal nowhere) now shows; it is read whole, as on main, not at
@@ -630,7 +645,8 @@ phase-rs issue.
   when cast in a main phase: LANDED for the removal and card-draw numbers (branch
   `overhaul/arrival-upkeep`, ADR-0070's amendment "a card has already missed its own upkeep
   on the turn it arrives": the shared read `impact.passed_step_share`, for the rebuilt count
-  in `bodies` to read). Prerequisite (1) remains. Then the commit is rebuilt on top. Also
+  in `bodies` to read). Prerequisite (1) is met by the token count's slice 2 (built, held
+  with slice 1: L1a deleted, the trigger's condition read). Then the commit is rebuilt on top. Also
   from that slice: `mana_made` has the same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae Offering; Relic
   Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep Quarry is the
   one land whose `bodies` is timed one land early (the removal, card-draw and `bodies`
