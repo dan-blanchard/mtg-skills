@@ -553,9 +553,21 @@ phase-rs issue.
   checks reads the opponents' side only* (`sum_check.py`), so a sum on your own side
   (Tymaret, the Murder King's two sacrifices of your creatures, 0.632 + 0.463 on limited) is
   never checked.
-- **The token count reads the record: the next slice** (2026-12-08; ADR-0070's amendment "the
+- **The token count reads the record: the next slices** (2026-12-08; ADR-0070's amendment "the
   token links read the record", which built the facts and `legacy.BODY`, every row turning its
-  shape back to none; its fix round 1 split it to 26 rows). The next slice makes
+  shape back to none; its fix round 1 split it to 26 rows). SLICE 0 LANDED (ADR-0070's
+  amendment "the token count, slice 0: the machinery, and the rows that move nothing"):
+  `impact.bodies` reads every fact through the shared pieces (chance, the count-once ceiling
+  on the word "a condition" alone, `upgrade_worths`, `arms_held`, `use_value`, `paced`), L1i,
+  L1k, L1m, L1r and L1s are deleted and L1my keeps L1m on L1y's links; the slices after it
+  (S1 L1j; S2 the event row and the carrier word; S3 the condition rows with L1z by G100; S4
+  the outcome rows after G101 to G103, with blocked rows for Mirror March, Flock of Rabid
+  Sheep, Currency Converter and Conquest Mission, whose `Unimplemented` "instead" arm the
+  token family's arm read, `deaths.TOKEN_MAKERS`, does not hold; S5 G46) each move the number
+  and are scored; the per-card W numbers of the design's whole, re-derived by slice 0's code,
+  are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json`. Side to Side's "if
+  you win" (L1s's one card, legal nowhere) now shows and is read whole, not at G56's condition
+  value. The rest of this entry is the plan as written before slice 0. The next slice makes
   `impact.bodies` read them by deleting the rows with the rulings the table names, in this
   order (the amendment's "what the next slice must do"): delete L1c with the outcome rows L1l,
   L1m, L1n, or read an arm's condition once (30 links sit in both); delete L1a with L1c, L1d,
