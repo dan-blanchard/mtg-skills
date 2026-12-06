@@ -283,17 +283,10 @@ def exiles_from_your_hand(leaf: object) -> bool:
     a card of yours in your hand). Priced as a discard, by the spare cards the
     player holds (the owner's G83: "A card exiled from the hand as a cost is
     priced as a discard")."""
-    filt = getattr(leaf, "filter", None)
     return (
         tag_of(leaf) == "Exile"
         and getattr(leaf, "zone", None) == "Hand"
-        and tag_of(filt) == "Typed"
-        and filter_controller(filt) in ("You", None)
-        and set(list_field(filt, "type_filters")) <= {"Card"}
-        and all(
-            tag_of(prop) == "InZone" and getattr(prop, "zone", None) == "Hand"
-            for prop in list_field(filt, "properties")
-        )
+        and _any_card_in_your_hand(getattr(leaf, "filter", None))
     )
 
 
@@ -330,14 +323,20 @@ def from_hand_to_library(leaf: object) -> bool:
         or getattr(leaf, "destination", None) != "Library"
     ):
         return False
-    target = getattr(leaf, "target", None)
+    return _any_card_in_your_hand(getattr(leaf, "target", None))
+
+
+def _any_card_in_your_hand(filt: object) -> bool:
+    """Whether a filter names any card of yours in your hand, no type
+    narrower than a card (:func:`from_hand_to_library`,
+    :func:`exiles_from_your_hand`)."""
     return (
-        tag_of(target) == "Typed"
-        and filter_controller(target) in ("You", None)
-        and set(list_field(target, "type_filters")) <= {"Card"}
+        tag_of(filt) == "Typed"
+        and filter_controller(filt) in ("You", None)
+        and set(list_field(filt, "type_filters")) <= {"Card"}
         and all(
             tag_of(prop) == "InZone" and getattr(prop, "zone", None) == "Hand"
-            for prop in list_field(target, "properties")
+            for prop in list_field(filt, "properties")
         )
     )
 
@@ -530,6 +529,7 @@ def cost_blockers(
     hand (:func:`activation_spend`) and a supply the card's own text makes on
     a rate the board has (``deaths.own_refill``: a delay)."""
     out: list[str] = []
+    spend = activation_spend if activation else cost_spend
     for leaf in iter_cost_leaves(cost):
         tag = tag_of(leaf) or ""
         target = getattr(leaf, "target", None)
@@ -559,7 +559,6 @@ def cost_blockers(
             leaf
         ):
             continue
-        spend = activation_spend if activation else cost_spend
         if spend(leaf, any_land_type=any_land_type) is not None:
             continue
         if tag == "RemoveCounter" and tag_of(target) in (None, "SelfRef"):

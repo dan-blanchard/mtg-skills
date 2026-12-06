@@ -3617,6 +3617,7 @@ def counter_bound(
     )
 
 
+@functools.cache
 def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int], ...]:
     """The uses the card's own refill (:class:`supplies.Refill`) pays for on
     each of your turns from own turn ``cast``, the turn its copy arrives:
@@ -3632,6 +3633,10 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
     what it has reaches another ``each`` (the expected supply, whole uses
     only: a cost is paid in full or not, CR 118.3)."""
     kind, _, detail = refill.event.partition(":")
+    group = _figure("cast_trigger", detail) if kind == "cast" else None
+    fought = 0.0
+    if kind == "combat":
+        fought = board.attack_rate if detail == "attacks" else board.combat_rate(detail)
     have = float(refill.start)
     paid = 0
     out: list[tuple[int, int]] = []
@@ -3642,12 +3647,8 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
         elif kind == "landfall" and later:
             have += refill.per * board.land_drop_on(turn)
         elif kind == "combat" and later:
-            rate = (
-                board.attack_rate if detail == "attacks" else board.combat_rate(detail)
-            )
-            have += refill.per * rate
-        elif kind == "cast":
-            group = _figure("cast_trigger", detail)
+            have += refill.per * fought
+        elif group is not None:
             rate = group["per_turn_out" if later else "arrival_round"]["value"]
             have += refill.per * float(rate)
         now = math.floor(have / refill.each + 1e-9)

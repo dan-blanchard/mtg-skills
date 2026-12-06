@@ -4659,8 +4659,8 @@ def own_refill(tree: ConceptTree, leaf: object) -> Refill | None:
     trigger puts on it ("At the beginning of your upkeep, put a spore counter
     on this creature. Remove three spore counters from this creature: …" —
     Thorn Thallid), energy its own trigger gives ("When this creature enters,
-    you get {E}{E}{E}{E}. {T}, Pay {E}{E}: …" — Aethertorch Renegade's first
-    ability), tokens it makes that the sacrifice it asks names ("When this
+    you get {E}{E}. {T}, Pay {E}: Add one mana of any color." — Servant of
+    the Conduit), tokens it makes that the sacrifice it asks names ("When this
     creature enters, create three 1/1 red Goblin creature tokens. {1}{R},
     Sacrifice a Goblin: …" — Siege-Gang Commander). Such a cost is certain and
     only late (the owner's G85: "a cost a card supplies itself (its own
@@ -4670,7 +4670,26 @@ def own_refill(tree: ConceptTree, leaf: object) -> Refill | None:
     board rates (:func:`_refill_event`), is under a condition, or makes an
     amount the read does not fix; where another activated ability of the card
     spends the same supply; or where the leaf's own amount is not fixed (an
-    X, "all")."""
+    X, "all"). Read once a tree for every activation cost leaf
+    (``reads.memo_on``), the leaf found by position."""
+    table = memo_on(tree, "_xw_own_refills", _own_refills)
+    return next((found for other, found in table if other is leaf), None)
+
+
+def _own_refills(tree: ConceptTree) -> tuple[tuple[object, Refill | None], ...]:
+    """Every activation cost leaf of the card with :func:`own_refill`'s
+    answer, in the tree's order."""
+    return tuple(
+        (leaf, _read_refill(tree, leaf))
+        for unit in tree.units
+        if unit.origin == "ability" and unit.kind == "Activated"
+        for cnode in unit.costs
+        for leaf in iter_cost_leaves(cnode.node)
+    )
+
+
+def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
+    """:func:`own_refill`, read for one leaf."""
     spent = _refill_spent(leaf)
     if spent is None:
         return None
@@ -4679,14 +4698,13 @@ def own_refill(tree: ConceptTree, leaf: object) -> Refill | None:
     events: set[str] = set()
     sources: list[object] = []
     for unit in tree.units:
-        made = [c.node for c in unit.effects if makes(c.node) != 0]
+        made = [(c.node, n) for c in unit.effects if (n := makes(c.node))]
         if not made:
             continue
         event = _refill_event(tree, unit)
         if event is None or getattr(unit.node, "condition", None) is not None:
             return None
-        for node in made:
-            amount = makes(node)
+        for node, amount in made:
             if amount < 0 or effect_conditional(unit.node, node):
                 return None
             sources.append(node)
