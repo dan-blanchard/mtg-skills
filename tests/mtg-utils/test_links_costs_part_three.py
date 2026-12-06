@@ -31,6 +31,8 @@ graveyard card of no kind, stays held.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from mtg_utils._analysis.links import labels
@@ -107,9 +109,6 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         # copy, read as the counters a card enters with are, 2 x 0.9189 (the copies
         # cast, by the share of games reaching their turn) = 1.8378 mana.
         ("Servant of the Conduit", "mana", 1.80, 1.88),
-        # down, out of Commander's removal row: two energy an attack (0.42 of your
-        # turns from the next), three a use: 0.1918 uses, main's 0.8051 a use: 0.1544.
-        ("Synth Eradicator", "theirs", 0.10, 0.19),
         # down, out of Commander's removal row: an oil counter on each noncreature
         # spell (the broad cast rate: 0.2558 the arrival round, 0.812 a turn out),
         # three a use: 0.1918 uses; its kill rides on the draw's discard (main 0.520).
@@ -144,6 +143,43 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
     )
 
 
+@pytest.mark.parametrize(
+    ("board", "low", "high"),
+    [
+        # Haste: "Whenever this creature attacks, (...) You may get {E}{E} (...) {T},
+        # Pay {E}{E}{E}: This creature deals 3 damage to any target." It can attack
+        # the turn it arrives (CR 702.10b), so its energy comes from that turn: two an
+        # attack at the board's attack rate 0.42, three a use. Hand
+        # (``costs-3/hand2.py``): the uses that supply pays for while it is out,
+        # limited 0.2735, Brawl 0.4185, Commander 0.3394 (0.1709, 0.2774, 0.2172
+        # counting from the next turn), each at the worth of one repeating use,
+        # taken flat (0.5319, 0.4069, 0.6335): 0.1455, 0.1703, 0.2150. Main 0.523,
+        # 0.487, 0.711 (one aimed use as it arrives); out of limited's and
+        # Commander's removal rows, still in Brawl's (its line 0.16).
+        ("limited", 0.13, 0.16),
+        ("brawl", 0.163, 0.185),
+        ("commander", 0.205, 0.235),
+    ],
+)
+def test_item_1_synth_eradicator_attacks_the_turn_it_arrives(board, low, high):
+    card = test_card("Synth Eradicator")
+    assert low <= impact(card, BOARDS[board], "theirs")[0] <= high
+
+
+def test_item_1_a_block_and_haste_come_the_round_it_arrives():
+    """The refill's combat on the turn its card arrives is read as a link of
+    that combat is (``impact.sick_wait``): in full where its trigger does not
+    wait (haste, or a block alone: CR 302.6 holds back only an attack and a
+    {T} or {Q} ability), none where only its attack does."""
+    rate = COMMANDER.attack_rate
+    hasty = refill_paid(Refill(each=1, per=1, event="combat:attacks"), 3, COMMANDER)
+    sick = refill_paid(
+        Refill(each=1, per=1, event="combat:attacks", sick=True), 3, COMMANDER
+    )
+    assert hasty[0][0] == 3 + math.ceil(1 / rate - 1e-9) - 1
+    assert sick[0][0] == hasty[0][0] + 1
+
+
 def test_item_1_whenever_you_attack_is_no_own_attack():
     """ "Whenever you attack a player, put a charge counter on this artifact."
     (Long-Range Sensor, an artifact): a player's attack, not the card's own,
@@ -157,7 +193,7 @@ def test_item_1_whenever_you_attack_is_no_own_attack():
     ("name", "boards"),
     [
         ("Thorn Thallid", ("limited", "brawl", "commander")),
-        ("Synth Eradicator", ("limited", "brawl", "commander")),
+        ("Synth Eradicator", ("limited", "commander")),
         ("Serum-Core Chimera", ("limited", "brawl", "commander")),
         ("Aethersquall Ancient", ("limited",)),
     ],
@@ -166,6 +202,10 @@ def test_item_1_row_crossings(name, boards):
     """Each leaves the removal row on these boards (main counted it there)."""
     card = test_card(name)
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
+
+
+def test_item_1_synth_eradicator_stays_in_brawls_removal_row():
+    assert labels.removes_for_a_row(test_card("Synth Eradicator"), BOARDS["brawl"])
 
 
 # ── item 2: a cost on the card itself that is always payable ───────────────────

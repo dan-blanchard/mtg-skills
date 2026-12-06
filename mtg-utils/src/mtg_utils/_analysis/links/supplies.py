@@ -440,6 +440,10 @@ class Refill(NamedTuple):
     start: int = 0
     per: int = 0
     event: str = ""
+    #: Whether its producing trigger waits out summoning sickness
+    #: (``deaths.summoning_sick`` on the producer: an attack without haste;
+    #: a block never waits, CR 302.6), as a link's ``sick`` is.
+    sick: bool = False
 
 
 #: What a cost's uses are bounded by (``DeathLink.counter_uses``): a number of

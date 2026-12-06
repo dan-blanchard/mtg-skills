@@ -4696,6 +4696,7 @@ def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
     each, makes = spent
     start = per = 0
     events: set[str] = set()
+    sick = False
     sources: list[object] = []
     for unit in tree.units:
         made = [(c.node, n) for c in unit.effects if (n := makes(c.node))]
@@ -4713,6 +4714,7 @@ def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
             else:
                 per += amount
                 events.add(event)
+                sick = sick or summoning_sick(tree, unit)
     if len(events) > 1 or (not events and start < each):
         return None
     for unit in tree.units:
@@ -4724,7 +4726,9 @@ def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
                 if found is not None and any(found[1](n) != 0 for n in sources):
                     # another ability spends the same supply: they share it
                     return None
-    return Refill(each=each, start=start, per=per, event=next(iter(events), ""))
+    return Refill(
+        each=each, start=start, per=per, event=next(iter(events), ""), sick=sick
+    )
 
 
 def _fixed_spend(value: object) -> int | None:

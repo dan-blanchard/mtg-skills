@@ -3206,6 +3206,15 @@ class _Sick(Protocol):
     def combat(self) -> str: ...
 
 
+@dataclass(frozen=True)
+class _Combatant:
+    """A refill's producing combat trigger read as a link's sickness facts
+    (:func:`refill_paid` through :func:`sick_wait`)."""
+
+    sick: bool
+    combat: str
+
+
 def sick_wait(link: _Sick, board: Board) -> tuple[int, float | None]:
     """How a use waits out summoning sickness (``deaths.summoning_sick``, the
     one read): ``(wait, arrival_share)`` for :func:`use_turns`. A use that
@@ -3627,16 +3636,25 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
     next, :data:`PASSED_STEPS`; a land of yours entering at
     :meth:`Board.land_drop_on` from the next, as :func:`use_turns` reads
     landfall; its own combat at :attr:`Board.attack_rate` or
-    :meth:`Board.combat_rate` from the next, summoning sickness, CR 302.6;
+    :meth:`Board.combat_rate`, on the turn it arrives as a link of that combat
+    reads it, :func:`sick_wait`: in full with haste, CR 702.10b, at its block's
+    share where a block sets it off too, none for an attack alone, CR 302.6;
     your own cast at the card-draw number's measured group rate, the
     arrival round's on the turn it arrives), and a use is paid each time
     what it has reaches another ``each`` (the expected supply, whole uses
     only: a cost is paid in full or not, CR 118.3)."""
     kind, _, detail = refill.event.partition(":")
     group = _figure("cast_trigger", detail) if kind == "cast" else None
-    fought = 0.0
+    fought = arrived = 0.0
     if kind == "combat":
         fought = board.attack_rate if detail == "attacks" else board.combat_rate(detail)
+        # the round it arrives as a link of its combat reads it
+        # (:func:`sick_wait`): in full with haste (CR 702.10b), at its block's
+        # share where a block sets it off too, none where only its attack does
+        wait, share = sick_wait(
+            _Combatant(refill.sick, "" if detail == "attacks" else detail), board
+        )
+        arrived = 0.0 if wait else fought * (1.0 if share is None else share)
     have = float(refill.start)
     paid = 0
     out: list[tuple[int, int]] = []
@@ -3646,8 +3664,8 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
             have += refill.per if later or detail not in PASSED_STEPS else 0
         elif kind == "landfall" and later:
             have += refill.per * board.land_drop_on(turn)
-        elif kind == "combat" and later:
-            have += refill.per * fought
+        elif kind == "combat":
+            have += refill.per * (fought if later else arrived)
         elif group is not None:
             rate = group["per_turn_out" if later else "arrival_round"]["value"]
             have += refill.per * float(rate)
