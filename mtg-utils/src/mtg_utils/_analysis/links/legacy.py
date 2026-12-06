@@ -556,7 +556,7 @@ instruction of one of the card's own units, a keyword's own trigger among
 them, each found by ``terms.site``), read on the controller's share, whose
 tokens a body link counts (on every body link of the bulk the record reads
 the same on either share). The token count (``impact.bodies``) reads none of
-them yet: :func:`body_facts` applies :data:`BODY` (27 rows, L1a to L1aa: the
+them yet: :func:`body_facts` applies :data:`BODY` (27 rows then, L1a to L1aa: the
 census's L1, "bodies reads no terms", one letter a shape) on a
 :class:`BodyRead`, and every row turns its shape back to
 :data:`NO_BODY_TERMS`, split by the ruling the next slice applies to it
@@ -648,9 +648,20 @@ L17c; the mana number reads ``opponent_pays`` at the one condition value,
 deleting MANA L7b. DRAW L2e and L65 hold Ardent Dustspeaker and Neera,
 Wild Mage by the coordinator's G97 and G98, DEATH L17c Devouring Sugarmaw by
 G99.
+The token count, slice 0 (ADR-0070's amendment "the token count, slice 0:
+the machinery, and the rows that move nothing"): ``impact.bodies`` reads a
+body link's facts through the pieces the other numbers share (a chance at
+the one condition value, the count-once ceiling on the word "a condition"
+alone, ``BodyLink.unpriced``, the weighed outcomes, an "instead" upgrade,
+an arm held, the creatures given up priced by supply), every fact still
+turned back by :data:`BODY` where a number would move; L1i (an option),
+L1k (a creature given up as it resolves), L1m (an "if you don't"), L1r (a
+label) and L1s (an "if you win") are deleted, no number moving with them
+gone, and L1my keeps L1m on L1y's three links, blocked with L1y (deleted
+with it).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 9 (seven
-blocked), :data:`USES` 2 (one blocked), :data:`BODY` 27 (seven blocked).
+blocked), :data:`USES` 2 (one blocked), :data:`BODY` 23 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2958,10 +2969,11 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: a row, split by what the rulings do with the shape (the comment above each
 #: row: the ruling the next slice applies). The rows rewrite what the
 #: derivation reads, so a link with two shapes is turned by either row
-#: deleted alone; two set values: L1a holds the token links on a trigger at
-#: every player's step whole (no other row reads them; it goes with L1c), and
-#: L1k sets the one ``sacrifices`` fact (the creatures given up are read off
-#: the wait, the instruction's own payment and a keyword action's alike).
+#: deleted alone; one sets values: L1a holds the token links on a trigger at
+#: every player's step whole (no other row reads them; it goes with L1c).
+#: Since the token count's slice 0 the token count reads every fact through
+#: the shared pieces (``impact.bodies``), and the rows whose deletion moved no
+#: number are gone (L1i, L1k, L1m but L1my, L1r, L1s).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3159,6 +3171,9 @@ BODY: tuple[Departure, ...] = (
         " onto the battlefield (...) If you don't, create'): with L1y deleted,"
         " a token the controller always gets by declining would read the"
         " condition value",
+        # its "if you don't" outcome (L1my) goes with it: deleted first, the
+        # arm would be weighed beside L1y's condition
+        delete_with=("L1my",),
     ),
     # COST: an option the record cannot read reads the one condition value
     Departure(
@@ -3211,16 +3226,6 @@ BODY: tuple[Departure, ...] = (
         " no misparsed_shapes row reads yet: with L1u deleted, a token made"
         " every time would read as another player's decision",
     ),
-    # ONE-VALUE: "a choice the controller makes ('you may') is NOT a
-    # condition"; the free choice reads the outcome best for the count
-    Departure(
-        "L1i",
-        ("optional",),
-        "a 'you may' of the controller's is no option of the token count",
-        42,
-        _body_row(lambda d: tm.optional(d.site, share=d.share)),
-        reads=_no_option_of_yours,
-    ),
     # A3: a condition the counted cast never meets (the counted cast read as
     # from the hand)
     Departure(
@@ -3231,17 +3236,6 @@ BODY: tuple[Departure, ...] = (
         2,
         _body_row(lambda d: tm.cast_elsewhere(d.site)),
         reads=_never_met,
-    ),
-    # CREATURE-COST: a plain creature given up as it resolves is a cost
-    # priced by the creatures you have
-    Departure(
-        "L1k",
-        ("sacrifices",),
-        "a plain creature of the controller's given up as it resolves is no"
-        " cost of the token count",
-        2,
-        _body_row(lambda d: tm.creatures_given(d.site) > 0),
-        sets={"sacrifices": 0},
     ),
     # R13 and either/or outcomes' S8: an "instead" weighed, the arm its
     # condition gives at that condition's value and the other at the rest
@@ -3254,14 +3248,30 @@ BODY: tuple[Departure, ...] = (
         _body_row(_in_outcome("instead")),
         reads=_no_outcome("instead"),
     ),
-    # R13 and either/or outcomes' S8: an "if you don't" weighed as an "instead"
+    # held with L1y: on L1y's links the "if you don't" sits after an option
+    # under a condition of its own, which the record's view reads as a
+    # condition (L1y); weighing the arm too would read that condition twice,
+    # so the outcome stays off those links until L1y goes (R13, either/or
+    # outcomes' S8 and FREE-DECLINE then read it: the better arm)
     Departure(
-        "L1m",
+        "L1my",
         ("branch",),
-        "an 'if you don't' / 'if not' is no exclusive outcome of the token count",
-        5,
-        _body_row(_in_outcome("if_not")),
+        "an 'if you don't' after an option of the controller's under a"
+        " condition of its own (L1y's links) is no exclusive outcome of the"
+        " token count",
+        3,
+        _body_row(
+            lambda d: (
+                _after_option_under_a_condition("did_not")(d)
+                and _in_outcome("if_not")(d)
+            )
+        ),
         reads=_no_outcome("if_not"),
+        blocked_by="L1y's gap (terms.after_is_condition reads no free decline"
+        " after an option under a condition of its own): with L1my deleted"
+        " before it, the 'if you don't' arm of Fishing Gear, Rulik Mons,"
+        " Warren Chief and Springheart Nantuko would be weighed at the rest of"
+        " a condition the text does not give, beside L1y's",
     ),
     # R13 and either/or outcomes' S5: an "otherwise" arm at the rest of its
     # condition's value
@@ -3299,26 +3309,6 @@ BODY: tuple[Departure, ...] = (
         1,
         _body_row(_in_outcome("random")),
         reads=_no_outcome("random"),
-    ),
-    # R13: the controller chooses each player's label ("You make this choice
-    # for yourself as well as each other player", Zndrsplt's Judgment's
-    # ruling of 2018-06-08), a free choice read at its best outcome
-    Departure(
-        "L1r",
-        ("branch",),
-        "a label chosen in the ability is no exclusive outcome of the token count",
-        1,
-        _body_row(_in_outcome("labels")),
-        reads=_no_outcome("labels"),
-    ),
-    # G56: an "if you win" whose chance nobody knows keeps the condition value
-    Departure(
-        "L1s",
-        ("branch",),
-        "an 'if you win' is no exclusive outcome of the token count",
-        1,
-        _body_row(_in_outcome("won")),
-        reads=_no_outcome("won"),
     ),
 )
 

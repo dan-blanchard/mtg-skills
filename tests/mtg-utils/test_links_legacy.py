@@ -1838,7 +1838,9 @@ def test_the_body_rows_a_gap_blocks():
     condition (a free decline by the text), L1z a condition the record marks
     as another family's link fact's words, which no ruling reads for the
     token count yet, L1aa a first clause's condition the record carries onto
-    a token the text gives without it; L1t and L1u hold an
+    a token the text gives without it, L1my the "if you don't" outcome on
+    L1y's links, which weighed beside L1y's condition would read it twice;
+    L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1850,6 +1852,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1v",
         "L1x",
         "L1y",
+        "L1my",
         "L1z",
         "L1aa",
     }
@@ -1958,20 +1961,14 @@ def test_an_empty_body_table_reads_the_record_alone():
         # token: Counter target noncreature spell unless its controller pays
         # {1}.""
         ("L1u", "Mage's Attendant", 0, "opponent_decides", True),
-        # "Whenever one or more +1/+1 counters are put on this creature, you may
-        # create a 4/4 green Beast creature token."
-        ("L1i", "Herd Baloth", 0, "optional", True),
         # "If this spell was cast from a graveyard, create ten of those tokens
         # instead."
         ("L1j", "Increasing Devotion", 1, "cast_elsewhere", True),
-        # "Whenever you attack, you may sacrifice another creature. When you do,
-        # choose two — • Create two 1/1 red and white Soldier creature tokens"
-        ("L1k", "Caesar, Legion's Emperor", 0, "sacrifices", 1),
         # "If this spell was kicked, create twelve of those tokens instead."
         ("L1l", "Conqueror's Pledge", 1, "branch", ("instead",)),
-        # "If you don't, create First Mate Ragavan, a legendary 2/1 red Monkey
-        # Pirate creature token."
-        ("L1m", "Baral and Kari Zev", 0, "branch", ("if_not",)),
+        # "If it's a permanent card, you may put it onto the battlefield under
+        # your control. If you don't, create a 1/1 blue Fish creature token."
+        ("L1my", "Fishing Gear", 0, "branch", ("if_not",)),
         # "Otherwise, create one of those tokens."
         ("L1n", "Brood Birthing", 1, "branch", ("otherwise",)),
         # "roll a d20. 1—9 | Create a 1/1 red Goblin creature token."
@@ -1982,9 +1979,6 @@ def test_an_empty_body_table_reads_the_record_alone():
         # "Whenever Cult of Skaro attacks, choose one at random — (…) Sec —
         # Create a 3/3 black Dalek artifact creature token with menace."
         ("L1q", "Cult of Skaro", 0, "branch", ("random",)),
-        # "For each player, choose friend or foe. Each friend creates a token
-        # that's a copy of a creature they control."
-        ("L1r", "Zndrsplt's Judgment", 0, "branch", ("labels",)),
     ],
 )
 def test_each_body_row_turns_a_real_card(flag, name, k, fact, without):
@@ -1995,26 +1989,61 @@ def test_each_body_row_turns_a_real_card(flag, name, k, fact, without):
     assert _body_facts(_body_links(name, rest)[k])[fact] == without
 
 
-def test_every_body_row_but_one_has_a_real_card():
-    """Every row but L1s has a card above. L1s's one card is "You and target
-    opponent arm-wrestle. If you win, create a 3/3 green Ape creature token."
-    (Side to Side), legal in no format, so no test reads it."""
+def test_every_body_row_has_a_real_card():
+    """Every row has a card above."""
     params = next(
         m
         for m in test_each_body_row_turns_a_real_card.pytestmark
         if m.name == "parametrize"
     )
-    assert {row[0] for row in params.args[1]} == {d.flag for d in legacy.BODY} - {"L1s"}
+    assert {row[0] for row in params.args[1]} == {d.flag for d in legacy.BODY}
 
 
-def test_every_outcome_kind_but_a_vote_has_a_body_row():
+@pytest.mark.parametrize(
+    ("name", "k", "fact", "shown"),
+    [
+        # (card, which of its body links, the fact, its value with the table
+        # as it stands: the rows that turned it back to none, L1i, L1k, L1m
+        # and L1r, were deleted in the token count's slice 0, since the token
+        # count reads none of them for a value, written from the card's text)
+        # "Whenever one or more +1/+1 counters are put on this creature, you may
+        # create a 4/4 green Beast creature token." (a "you may" of the
+        # controller's: a fact no number reads for a value)
+        ("Herd Baloth", 0, "optional", True),
+        # "Whenever you attack, you may sacrifice another creature. When you do,
+        # choose two — • Create two 1/1 red and white Soldier creature tokens"
+        # (the creature given up as it resolves: priced by supply)
+        ("Caesar, Legion's Emperor", 0, "sacrifices", 1),
+        # "you may cast a spell with lesser mana value that shares a card type
+        # with it from your hand without paying its mana cost. If you don't,
+        # create First Mate Ragavan" (after the controller's own free option:
+        # the better arm)
+        ("Baral and Kari Zev", 0, "branch", ("if_not",)),
+        # "For each player, choose friend or foe. Each friend creates a token
+        # that's a copy of a creature they control." (the controller's own
+        # choice of label: the best)
+        ("Zndrsplt's Judgment", 0, "branch", ("labels",)),
+    ],
+)
+def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
+    """The facts the deleted rows turned back to none show on the link with
+    the table as it stands, the record's as with no table."""
+    assert _body_facts(_body_links(name)[k])[fact] == shown
+    assert _body_facts(_body_links(name, ())[k])[fact] == shown
+
+
+def test_the_outcome_kinds_the_body_rows_turn_back():
     """Each kind of exclusive outcome the record writes (``terms.OutcomeKind``)
-    is turned back to none by a row of its own, the rows L1l to L1s; no body
-    link of the bulk sits in a vote, so no row stands for one. Machinery: the
-    coin flip of "Flip a coin. If you win the flip, create a 5/5 colorless
-    Djinn artifact creature token with flying." (Bottle of Suleiman) is read
-    as each kind in turn, so dropping a row (L1s, whose one card is legal in
-    no format, among them) fails here."""
+    whose reading moves a number is turned back to none by a row of its own
+    (L1l, L1n to L1q); a label the controller chooses, an "if you win" and an
+    "if you don't" show (their rows L1r, L1s and L1m were deleted in the
+    token count's slice 0: the best label, a chance nobody knows on one card
+    legal in no format, a free decline; L1my keeps an "if you don't" off L1y's
+    links only); no body link of the bulk sits in a vote, so no row stands
+    for one. Machinery: the coin flip of "Flip a coin. If you win the flip,
+    create a 5/5 colorless Djinn artifact creature token with flying."
+    (Bottle of Suleiman) is read as each kind in turn, so dropping a row
+    fails here."""
     tree = trees_for(test_card("Bottle of Suleiman"))[0]
     ((unit, node),) = [
         (unit, node)
@@ -2025,6 +2054,7 @@ def test_every_outcome_kind_but_a_vote_has_a_body_row():
     found = tm.site(tree, node)
     assert found is not None
     (flip,) = found.record.outcome
+    shown = {"labels", "won", "if_not"}
     for kind in set(typing.get_args(tm.OutcomeKind)) - {"vote"}:
         record = dataclasses.replace(
             found.record, outcome=(dataclasses.replace(flip, kind=kind),)
@@ -2032,8 +2062,9 @@ def test_every_outcome_kind_but_a_vote_has_a_body_row():
         read = legacy.BodyRead(
             dataclasses.replace(found, record=record), unit, unit.node, node
         )
-        assert legacy.body_facts(read, share="you")["branch"] == (), kind
         assert legacy.branches(read.site), kind
+        got = legacy.body_facts(read, share="you")["branch"]
+        assert got == (legacy.branches(read.site) if kind in shown else ()), kind
 
 
 def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
@@ -2066,6 +2097,7 @@ def test_the_body_rows_each_row_is_deleted_with():
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
         "L1d": ("L1c",),
         "L1c": ("L1z",),
+        "L1y": ("L1my",),
     }
     # "Return target creature card from your graveyard to the battlefield.
     # Then if the gift was promised and that creature isn't legendary, create
@@ -2114,7 +2146,9 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     (``bodies._record_facts``, the owner's ruling G50), which nothing on the
     tuner's path catches. None on the whole bulk (3,063 body links,
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot, and with
-    the whole table every body link reads no term."""
+    the whole table every body link reads no term but those whose rows the
+    token count's slice 0 deleted (an option, a creature given up, a label,
+    an "if you win", an "if you don't"), which no number moves on."""
     seen = 0
     for card in snapshot_records():
         for tree in trees_for(card):
@@ -2124,5 +2158,10 @@ def test_every_body_link_of_the_snapshot_has_a_record():
                         assert tm.site(tree, node) is not None, card["name"]
                         seen += 1
             for link in bodies.body_links(tree):
-                assert _body_facts(link) == legacy.NO_BODY_TERMS, card["name"]
+                facts = _body_facts(link)
+                assert set(facts["branch"]) <= {"labels", "won", "if_not"}
+                shown = {"optional", "sacrifices", "branch"}
+                assert {k: v for k, v in facts.items() if k not in shown} == {
+                    k: v for k, v in legacy.NO_BODY_TERMS.items() if k not in shown
+                }, card["name"]
     assert seen > 0
