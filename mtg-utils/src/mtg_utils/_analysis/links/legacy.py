@@ -2844,9 +2844,7 @@ def _mandatory_from_a_graveyard(d: BodyRead) -> bool:
     instruction that gives up cards from a graveyard (``After.what``
     ``graveyard_cards``)."""
     a = _on_share(d).record.after
-    return (
-        _mandatory("")(d) and a is not None and "graveyard_cards" in a.what
-    )
+    return _mandatory("")(d) and a is not None and "graveyard_cards" in a.what
 
 
 def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
@@ -3001,9 +2999,9 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
 #: slice 1 deletes L1j (a cast elsewhere, never the counted cast), L1b (an
 #: activation restriction on a state, G52) and the small "if you do" rows,
 #: L1e, L1w, L1f and L1g (G54, ONE-VALUE, COST), holding Hofri Ghostforge
-#: behind L1eg, split off L1e, and adds
-#: L48, the one row that gives a fact the record does not (the other tables'
-#: L48: a trigger's event written as a condition, G48).
+#: behind L1eg, split off L1e, and adds L48, the one row that gives a fact
+#: the record does not (the other tables' L48: a trigger's event written as
+#: a condition, G48).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3209,8 +3207,8 @@ BODY: tuple[Departure, ...] = (
     # qualifier, reaches the four numbers. It ADDS a condition the record
     # does not place (the record reads the event as no terms,
     # terms.TRIGGER_EVENT_CONDITIONS), as the other three tables' L48 does;
-    # it comes after the rows that drop a condition (L1b, L1z, L1aa, L1c),
-    # which would drop it too. A station tier phase writes as the trigger's
+    # it comes after the rows that drop a condition (L1z, L1aa, L1c), which
+    # would drop it too. A station tier phase writes as the trigger's
     # EventTime (D-7 Battle Cruiser's "3+ | At the beginning of combat on
     # your turn", Type-03 Borg Vessel; terms._station_tier) is such a state
     # (G53: a station tier is a condition), which the record places on the
