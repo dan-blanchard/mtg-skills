@@ -513,10 +513,12 @@ an ability an instruction hands out waits on what that instruction waits on
 (``terms._Builder._carry_granting_waits``), leaving MANA L7 one card, held
 (Canoptek Wraith's "Then search"); a clause phase parks as what each object's
 coin does is one side of that coin, a half (``reads.parked_flip_outcome``),
-deleting DEATH L16b. DEATH L32b stays, held: no fact reads a static's check of
-its creature.
+deleting DEATH L16b. By the coordinator's ruling G91 a static reduction's
+check of the creature it applies to is what the creature it takes has to be
+(``deaths._recipient_narrowing`` over ``reads.recipient_check``, marked
+``narrowed``), deleting DEATH L32b; MANA L7 keeps Canoptek Wraith by G92.
 The tables as the code has them now: :data:`DRAW` 18 rows (sixteen
-blocked), :data:`MANA` 6 (five blocked), :data:`DEATH` 15 (twelve
+blocked), :data:`MANA` 6 (five blocked), :data:`DEATH` 14 (eleven
 blocked), :data:`USES` 2 (one blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
@@ -2027,15 +2029,14 @@ MANA: tuple[Departure, ...] = (
         1,
         _unheld_if_you_do,
         sets=True,
-        blocked_by="the text gives two readings of Canoptek Wraith's 'If you do,"
-        " choose a land you control. Then search your library for up to two"
-        " basic land cards which have the same name as the chosen land': the"
-        " 'if you do' gates its own sentence alone (a condition gates the"
-        " clause it opens and what that clause goes on to do in the same"
-        " sentence), so the search is certain (mana 6.042 on Commander); or"
-        " the search, which reads the land chosen only in the gated sentence"
-        " (phase's SameNameAsParentTarget), waits on the payment by that"
-        " reference (4.229, the row's reading): a question for the coordinator"
+        blocked_by="the reading is ruled (the coordinator's ruling G92):"
+        " Canoptek Wraith's 'If you do, choose a land you control. Then search"
+        " your library for up to two basic land cards which have the same name"
+        " as the chosen land' waits on the payment that chose its land (4.229"
+        " mana on Commander, the row's reading), not certain because a new"
+        " sentence begins (6.042); the record does not carry a wait to an"
+        " instruction that acts on what a waiting instruction chose (phase's"
+        " SameNameAsParentTarget, past 'Then'), and that read releases the row"
         " (record fixes, part three, fix 7)",
     ),
     Departure(
@@ -2609,30 +2610,6 @@ DEATH: tuple[Departure, ...] = (
         " as long as there is exactly one tide counter on this creature' (its"
         " own counters, a condition by the owner's ruling G60) moves a link"
         " fact and no number",
-    ),
-    Departure(
-        "L32b",
-        ("conditional", "own_condition", "cast_elsewhere", "decided"),
-        "a static toughness reduction, its own or one an effect hands out,"
-        " under a condition on what the creature it applies to is (the"
-        " record's target_or_event: 'Enchanted creature gets +2/+2 as long as"
-        " it's a Vampire. Otherwise, it gets -2/-2.' — Gift of Fangs), reads"
-        " no condition",
-        5,
-        lambda d: _static_under(d, "target_or_event"),
-        sets=_NO_TERMS,
-        blocked_by="no fact owns the static's own check of the creature it"
-        " applies to: DeathLink.narrowed does not read it (deaths._static_shrink"
-        " narrows by the affected filter alone; Gift of Fangs's -2/-2 link holds"
-        " no narrowing). With L32b deleted, Gift of Fangs's -2/-2 would read the"
-        " condition value (theirs 0.665 to 0.465 on Commander); with narrowed"
-        " reading the check (a non-Vampire, 'Non:Vampire'), the record marking"
-        " it narrowed's (terms.Condition.read_as) and the row deleted, the five"
-        " cards' numbers move by the narrowing's own reading (Gift of Fangs"
-        " theirs 0.598 to 0.591 on limited and 0.665 on Commander unchanged,"
-        " yours 0.612 to 0.595 on Commander; Phyrexian Boon yours 0.597 to"
-        " 0.519, Serra's Boon yours 0.421 to 0.353 on Commander): a move left"
-        " to the coordinator (record fixes, part three, fix 3)",
     ),
     Departure(
         "L32c",

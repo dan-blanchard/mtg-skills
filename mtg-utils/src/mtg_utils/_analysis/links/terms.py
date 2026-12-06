@@ -1816,7 +1816,9 @@ def _read_as(
     condition of a clause at or above it in its
     sentence (``clause`` or ``carried``, as the mana family's chain walk reads
     them) that is a threshold of the card's own counters its step trigger
-    ``unit`` counts up to (``reads.own_counter_delay``: ``delay``). ``""``
+    ``unit`` counts up to (``reads.own_counter_delay``: ``delay``); a static
+    ability's whole condition that checks the creature it applies to ("as
+    long as it's a Vampire", ``reads.recipient_check``: ``narrowed``). ``""``
     for every other condition."""
     if not whole:
         return ""
@@ -1829,6 +1831,8 @@ def _read_as(
             return "creature"
     if placed in ("clause", "carried") and r.own_counter_delay(unit, part) is not None:
         return "delay"
+    if placed == "static" and r.recipient_check(part) is not None:
+        return "narrowed"
     return ""
 
 

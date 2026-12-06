@@ -13,8 +13,11 @@ Fix 2: a check of the instruction's target on its own clause ("Destroy target pe
 if it's red.") has one owner, what the target has to be (``DeathLink.narrowed``, read by
 the shared ``reads.target_check``), marked ``narrowed`` in the record. DEATH L8b went.
 
-Fix 3 is held: DEATH L32b stays (no fact reads a static's own check of the creature it
-applies to; reading it as a narrowing moves numbers, left to the coordinator).
+Fix 3, held, then built by the coordinator's ruling G91: a static toughness reduction's
+check of the creature it applies to ("as long as it's a Vampire. Otherwise, it gets
+-2/-2") is a narrowing of what the link takes (``deaths._recipient_narrowing``, by the
+shared ``reads.recipient_check``), marked ``narrowed`` in the record. DEATH L32b went;
+the five cards move by the narrowing's own reading.
 
 Fix 4: a threshold of the card's own counters that its own step trigger counts up to
 ("Then if it has eight or more night counters on it") has one owner, the turns before
@@ -268,3 +271,70 @@ def test_fix_8_the_flip_reads_a_half_in_place_of_the_condition_value(name, board
         hand = before * 0.5 / 0.70
         got = impact(card, BOARDS[board], side)[0]
         assert hand - 0.002 < got < hand + 0.002, (side, got, hand)
+
+
+@pytest.mark.parametrize(
+    ("name", "token"),
+    [
+        ("Gift of Fangs", "Non:Vampire"),
+        ("Clutch of Undeath", "Non:Zombie"),
+        ("Nyx Infusion", "Non:Enchantment"),
+        ("Phyrexian Boon", "NotColor:Black"),
+        ("Serra's Boon", "NotColor:White"),
+    ],
+)
+def test_g91_a_statics_check_of_its_creature_is_its_narrowing(name, token):
+    """ "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise, it gets
+    -2/-2." (Gift of Fangs; Clutch of Undeath's Zombie, Nyx Infusion's enchantment,
+    Phyrexian Boon's black, Serra's Boon's white). The -2/-2's condition is marked as
+    what the creature it takes has to be, and the link is narrowed to a creature that
+    is not that kind, with no condition (G91: the controller picks what the Aura goes
+    on)."""
+    assert "L32b" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card(name))
+    marked = [
+        c
+        for rec in tm.terms(tree).values()
+        for c in rec.conditions
+        if c.leaf == "Not(RecipientMatchesFilter)"
+    ]
+    assert [c.read_as for c in marked] == ["narrowed"]
+    (shrink,) = card_leave_links(test_card(name))
+    assert shrink.narrowed == (token,)
+    assert (shrink.conditional, shrink.own_condition) == (False, False)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # Opposing creatures, by hand: main's reading (no narrowing, no condition;
+        # the proof kit's baseline of main 12e6b0d5) times the board's measured share
+        # for the kind the narrowing names, a timed kill's basis
+        # (``Board.narrowing_basis``): an opposing non-Vampire's presence, 0.9887 on
+        # limited; a non-Zombie's measured figure, 0.908; a non-enchantment
+        # creature's presence, 0.9892; on Commander the three opponents' boards
+        # together, about 1; a non-black creature's figure, 1.0
+        ("Gift of Fangs", "limited", 0.5980 * 0.9887),
+        ("Gift of Fangs", "commander", 0.6645),
+        ("Clutch of Undeath", "limited", 0.5568 * 0.908),
+        ("Clutch of Undeath", "brawl", 0.6286 * 0.908),
+        ("Nyx Infusion", "limited", 0.5471 * 0.9892),
+        ("Phyrexian Boon", "commander", 0.6485),
+    ],
+)
+def test_g91_theirs_is_main_times_the_measured_share(name, board, hand):
+    got = impact(test_card(name), BOARDS[board], "theirs")[0]
+    assert hand - 0.002 < got < hand + 0.002
+
+
+@pytest.mark.parametrize(
+    ("name", "want"),
+    [("Gift of Fangs", 0.5952), ("Phyrexian Boon", 0.5193), ("Serra's Boon", 0.3530)],
+)
+def test_g91_your_side_reads_the_stated_share(name, want):
+    """Your own creatures: the narrowing's stated share of them (``Board.names``:
+    0.95 for a creature type, 0.78 for a colour) read through the number's own timed
+    take on your side; the values are the number's own (Commander), each below main's
+    (Gift of Fangs 0.6118, Phyrexian Boon 0.5971, Serra's Boon 0.4209)."""
+    got = impact(test_card(name), BOARDS["commander"], "yours")[0]
+    assert want - 0.002 < got < want + 0.002

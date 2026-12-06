@@ -661,7 +661,7 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Twelve removal rows cannot be deleted without a wrong answer by the
+    """Eleven removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
     three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
@@ -676,13 +676,13 @@ def test_the_removal_rows_a_gap_blocks():
     controller's own read as a condition where the rulings price a cost by its
     supply; L64: a delayed trigger's body read with no wait of the clause that
     creates it where no ruling or no record read settles that wait), a
-    granting condition on the target or the event (L27c), or
-    a fact kept outside the
-    record that reads the same text, so that deleting the row reads it twice
-    (L32b: ``DeathLink.narrowed``; L8 and L8b went with record fixes, part
-    three, fixes 1 and 2: the record marks "If X is N or more" as
-    ``x_needed``'s and a check of the target on its own clause as
-    ``narrowed``'s, ``terms.carried``). The use
+    granting condition on the target or the event (L27c). (A fact kept
+    outside the record that read the same text, so that deleting the row read
+    it twice, went with record fixes, part three: L8 and L8b with fixes 1
+    and 2, the record marking "If X is N or more" as ``x_needed``'s and a
+    check of the target on its own clause as ``narrowed``'s; L32b with G91,
+    a static's check of its creature as ``narrowed``'s; ``terms.carried``.)
+    The use
     row L60
     likewise (the record holds no payment for a cost leaf phase could not
     parse)."""
@@ -696,13 +696,11 @@ def test_the_removal_rows_a_gap_blocks():
         "L17c",
         "L27c",
         "L28c",
-        "L32b",
         "L32d",
         "L64",
     }
     blocked = {dep.flag: dep.blocked_by for dep in legacy.DEATH}
     # each names the fact outside the record that reads the same text
-    assert "narrowed" in blocked["L32b"]
     assert {dep.flag for dep in legacy.USES if dep.blocked_by} == {"L60"}
     # L5's gap: "Whenever this creature becomes blocked, clash with an
     # opponent. If you win, this creature deals 4 damage to each creature
@@ -807,9 +805,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # sweep under the mass form of its verb (blocked: the record carries the
         # replaced sweep's creatures to no replacement)
         ("L8f", "Marsh Casualties", "Pump", "conditional", False, True),
-        # "Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise,
-        # it gets -2/-2.": a condition on what the enchanted creature is
-        ("L32b", "Gift of Fangs", "AddToughness", "conditional", False, True),
         # "During turns other than yours, creatures you control get -0/-2.": a
         # condition on whose turn it is
         ("L32c", "Vibrating Sphere", "AddToughness", "conditional", False, True),
@@ -1811,6 +1806,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # Fix 2: "Tap target permanent. If it's an artifact, destroy it.": what
         # the target has to be (``narrowed``), no condition
         ("DEATH", "L8b", "Topple the Statue", "Destroy", {}, "conditional", False),
+        # G91: "Enchanted creature gets +2/+2 as long as it's a Vampire.
+        # Otherwise, it gets -2/-2.": what the creature it takes has to be
+        # (``narrowed``, a non-Vampire), no condition
+        ("DEATH", "L32b", "Gift of Fangs", "AddToughness", {}, "conditional", False),
         # Fix 5: "Destroy target nonland permanent if it's a creature or if
         # {G}{W} was spent to cast this spell.": every creature it names meets
         # the condition (``creature``), no condition for a creature

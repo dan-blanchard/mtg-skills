@@ -110,6 +110,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     plain_creatures,
     pt_mod_signs,
     random_mode_count,
+    recipient_check,
     removes_its_card,
     sacrifices_every_match,
     static_affected,
@@ -3529,6 +3530,12 @@ def _static_shrink(
     every creature its filter names."""
     is_self = tag_of(affected) == "SelfRef"
     one = is_self or bool(ATTACHED_OBJECT_PREDICATES & set(filter_predicates(affected)))
+    # what the static's own condition asks of the creature it applies to is
+    # what the creature it takes has to be (G91), no condition
+    checked = _recipient_narrowing(sdef)
+    narrowed = _narrowing(affected)
+    if checked is not None:
+        narrowed = tuple(sorted({*narrowed, *checked}))
     if is_self:
         whose = "self"
     else:
@@ -3545,14 +3552,64 @@ def _static_shrink(
         repeatable=True,
         verb="AddToughness",
         amount=_static_amount(sdef),
-        narrowed=_narrowing(affected),
+        narrowed=narrowed,
         on_host=one and not is_self,
         **_record_facts(
             terms.site(tree, sdef),
-            {"via": legacy.VIA_STATIC, "unit": unit, "node": sdef, "role": "static"},
+            {
+                "via": legacy.VIA_STATIC,
+                "unit": unit,
+                "node": sdef,
+                "role": "static",
+                "carries": frozenset({"narrowed"} if checked is not None else ()),
+            },
             share=share,
         ),
     )
+
+
+def _recipient_narrowing(sdef: object) -> tuple[str, ...] | None:
+    """What a static ability's own condition asks of the creature it applies
+    to, as narrowing tokens (``reads.recipient_check``, which the terms record
+    marks the condition by): the filter's own tokens (:func:`_narrowing`), or,
+    where the check is turned over ("Otherwise, it gets -2/-2" under the
+    Vampire check — Gift of Fangs), the one kind it names turned over
+    (:func:`_turned_over`). ``None`` where there is no such check or its
+    filter gives no token: the link carries no narrowing and the condition
+    stays one."""
+    found = recipient_check(getattr(sdef, "condition", None))
+    if found is None:
+        return None
+    filt, negated = found
+    tokens = _turned_over(filt) if negated else _narrowing(filt)
+    return tokens or None
+
+
+def _turned_over(filt: object) -> tuple[str, ...]:
+    """A filter that names one kind, turned over as the token of what is not
+    that kind, spelled as a "non-" filter's own token is: a creature type
+    (``Non:Vampire``, :func:`_type_word_token`), a card type other than
+    creature (``Non:Enchantment``), a colour (``NotColor:Black``); ``()`` for
+    any other filter."""
+    words = list_field(filt, "type_filters")
+    props = list_field(filt, "properties")
+    if len(words) + len(props) != 1:
+        return ()
+    if words:
+        word = words[0]
+        if (
+            isinstance(word, MirrorVariant)
+            and word.key == "Subtype"
+            and isinstance(word.inner, str)
+        ):
+            return (f"Non:{word.inner}",)
+        if isinstance(word, str) and word != "Creature":
+            return (f"Non:{word}",)
+        return ()
+    color = getattr(props[0], "color", None)
+    if tag_of(props[0]) == "HasColor" and isinstance(color, str):
+        return (f"NotColor:{color}",)
+    return ()
 
 
 def _grants(mods: list) -> Iterator[tuple[TypedMirrorNode, str, object]]:

@@ -11171,6 +11171,25 @@ def target_check(condition: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
+def recipient_check(condition: object) -> tuple[object, bool] | None:
+    """The check a static ability's own condition makes of the creature it
+    applies to, as (the filter, whether the check is turned over): phase's
+    ``RecipientMatchesFilter`` over a ``Typed`` filter, or its ``Not``
+    ("Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise, it
+    gets -2/-2." — Gift of Fangs: the -2/-2 under ``Not`` of the Vampire
+    check); ``None`` for any other condition. The one read of that text: the
+    removal links carry it as what the creature a static reduction takes has
+    to be (``DeathLink.narrowed``: the controller picks what the Aura goes
+    on, the owner's delegate's ruling G91), and the terms record marks the
+    condition as that fact's (``terms.Condition.read_as``)."""
+    negated = tag_of(condition) == "Not"
+    inner = getattr(condition, "condition", None) if negated else condition
+    if tag_of(inner) != "RecipientMatchesFilter":
+        return None
+    filt = getattr(inner, "filter", None)
+    return (filt, negated) if tag_of(filt) == "Typed" else None
+
+
 def target_some_games_hold(effect: object) -> bool:
     """Whether an instruction chooses a target only some games hold: a
     ``TargetOnly`` whose target is chosen by a count of what a player
