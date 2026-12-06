@@ -205,6 +205,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-06: [an optional trigger is no count-once reason](0070/2026-12-06-an-optional-trigger-is-no-count-once-reason.md)
 - 2026-12-06: [small fixes, part one: an escape-only trigger, "leaves as it enters", an Equipment's own trigger](0070/2026-12-06-small-fixes-part-one.md)
 - 2026-12-06: [a free "you may" and what waits on it](0070/2026-12-06-a-free-you-may-and-what-waits-on-it.md)
+- 2026-12-07: [record fixes, part three: one owner per text, and four one-card gaps](0070/2026-12-07-record-fixes-part-three.md)
 
 ## Consequences
 
