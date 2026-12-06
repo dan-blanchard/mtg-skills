@@ -12,6 +12,14 @@ link that carries the fact reads no condition there (``terms.carried``). DEATH L
 Fix 2: a check of the instruction's target on its own clause ("Destroy target permanent
 if it's red.") has one owner, what the target has to be (``DeathLink.narrowed``, read by
 the shared ``reads.target_check``), marked ``narrowed`` in the record. DEATH L8b went.
+
+Fix 3 is held: DEATH L32b stays (no fact reads a static's own check of the creature it
+applies to; reading it as a narrowing moves numbers, left to the coordinator).
+
+Fix 4: a threshold of the card's own counters that its own step trigger counts up to
+("Then if it has eight or more night counters on it") has one owner, the turns before
+the first use (``ManaLink.delay``, read by the shared ``reads.own_counter_delay``),
+marked ``delay`` in the record. MANA L7c went.
 """
 
 from __future__ import annotations
@@ -19,6 +27,7 @@ from __future__ import annotations
 from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -75,3 +84,29 @@ def test_fix_2_a_check_of_the_target_is_its_narrowing():
     ]
     assert destroy.narrowed == ("HasColor:Blue",)
     assert (destroy.conditional, destroy.own_condition) == (False, False)
+
+
+def test_fix_4_a_threshold_of_its_own_counters_is_its_delay():
+    """ "At the beginning of your upkeep, put a night counter on this artifact. Then
+    if it has eight or more night counters on it, remove all of them and create eight
+    colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of
+    any color."" (Replicating Ring). The record holds the threshold on the tokens'
+    clause, marked as the turns the upkeep trigger takes to reach it; the tokens'
+    mana waits 8 upkeeps and reads no condition."""
+    assert "L7c" not in {dep.flag for dep in legacy.MANA}
+    (tree,) = trees_for(test_card("Replicating Ring"))
+    key = tm.TermsKey(
+        tree.name, "trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")
+    )
+    (cond,) = tm.terms(tree)[key].conditions
+    assert (cond.leaf, cond.placed, cond.read_as) == (
+        "QuantityCheck[CountersOn]",
+        "carried",
+        "delay",
+    )
+    (rings,) = [
+        k
+        for k in card_mana_links(test_card("Replicating Ring"))
+        if k.verb == "Replicated Ring"
+    ]
+    assert (rings.delay, rings.conditional, rings.own_condition) == (8, False, False)

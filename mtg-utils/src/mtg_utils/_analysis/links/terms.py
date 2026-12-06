@@ -282,8 +282,11 @@ class Payment:
 #: 5 or more, destroy all other creatures." — Martial Coup:
 #: ``reads.x_paid_needed``, ``DeathLink.x_needed``); ``narrowed``, what the
 #: target has to be ("Destroy target permanent if it's red." — Hydroblast:
-#: ``reads.target_check``, ``DeathLink.narrowed``).
-ReadAs = Literal["", "x_needed", "narrowed"]
+#: ``reads.target_check``, ``DeathLink.narrowed``); ``delay``, the turns the
+#: card's own step trigger takes to put the counters a threshold asks for
+#: ("Then if it has eight or more night counters on it" — Replicating Ring:
+#: ``reads.own_counter_delay``, ``ManaLink.delay``).
+ReadAs = Literal["", "x_needed", "narrowed", "delay"]
 
 
 @dataclass(frozen=True)
@@ -1793,19 +1796,27 @@ def _guessed(cond: object) -> bool:
     )
 
 
-def _read_as(part: object, placed: Placed, *, whole: bool) -> ReadAs:
+def _read_as(
+    part: object, placed: Placed, *, whole: bool, unit: AbilityUnit | None
+) -> ReadAs:
     """The link fact that reads a condition's words (:attr:`Condition.
     read_as`), by the shared read that fact is read by: the whole condition
     on the instruction's own clause (``placed`` ``clause``) that is an "If X
     is N or more" (``reads.x_paid_needed``: ``x_needed``) or a check of the
     instruction's target ("if it's red", ``reads.target_check``:
-    ``narrowed``). ``""`` for every other condition."""
-    if not whole or placed != "clause":
+    ``narrowed``); the whole condition of a clause at or above it in its
+    sentence (``clause`` or ``carried``, as the mana family's chain walk reads
+    them) that is a threshold of the card's own counters its step trigger
+    ``unit`` counts up to (``reads.own_counter_delay``: ``delay``). ``""``
+    for every other condition."""
+    if not whole:
         return ""
-    if r.x_paid_needed(part):
+    if placed == "clause" and r.x_paid_needed(part):
         return "x_needed"
-    if r.target_check(part) is not None:
+    if placed == "clause" and r.target_check(part) is not None:
         return "narrowed"
+    if placed in ("clause", "carried") and r.own_counter_delay(unit, part):
+        return "delay"
     return ""
 
 
@@ -3468,6 +3479,7 @@ class _Builder:
                     placed,
                     subject=node,
                     flipped=placed == "otherwise_of",
+                    unit=ctx.unit,
                 )
                 out.extend(got)
                 unplaced.extend(more)
@@ -3541,6 +3553,7 @@ class _Builder:
         *,
         subject: object = None,
         flipped: bool = False,
+        unit: AbilityUnit | None = None,
     ) -> tuple[list[Condition], list[str]]:
         """One condition as :class:`Condition` rows, with what the record
         cannot place. An "if you do" is the instruction's :class:`After`, a
@@ -3599,7 +3612,7 @@ class _Builder:
                     whose,
                     placed,
                     settled,
-                    _read_as(part, placed, whole=part is cond),
+                    _read_as(part, placed, whole=part is cond, unit=unit),
                 )
             )
         return out, unplaced

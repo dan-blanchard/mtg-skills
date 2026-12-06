@@ -1858,6 +1858,9 @@ class ManaRead:
     granting: bool = False
     gate: str = ""
     chain: tuple[object, ...] = ()
+    #: The link facts the link carries that read a condition's words as what
+    #: they are (:attr:`terms.Condition.read_as`; :attr:`DeathRead.carries`).
+    carries: frozenset[str] = frozenset()
 
 
 def _spends_but_lands(s: tm.Site) -> tuple[tuple[str, int], ...]:
@@ -2090,19 +2093,6 @@ MANA: tuple[Departure, ...] = (
         # unconditional)
         delete_with=("L7b",),
     ),
-    Departure(
-        "L7c",
-        ("conditional", "own_condition"),
-        "a counter threshold the card's own step trigger counts up to is a"
-        " delay (ManaLink.delay), no condition",
-        1,
-        lambda d: d.own and d.gate.startswith("delay:"),
-        sets=False,
-        blocked_by="ManaLink.delay, outside the record, reads the same"
-        " condition as the turns before the first use: Replicating Ring's"
-        " 'Then if it has eight or more night counters on it' would be both a"
-        " delay and a condition",
-    ),
 )
 
 
@@ -2114,7 +2104,7 @@ def mana_facts(d: ManaRead, *, share: tm.Share | None = None) -> dict[str, Any]:
     value per fact, or one a row computes from the read)."""
     rows = [dep for dep in MANA if dep.applies(d)]
     facts: dict[str, Any] = {
-        name: derive(_read_for(name, rows, d, share))
+        name: derive(tm.carried(_read_for(name, rows, d, share), d.carries))
         for name, derive in MANA_DERIVED.items()
     }
     return _settle(rows, d, facts)

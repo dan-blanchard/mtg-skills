@@ -11119,6 +11119,58 @@ def target_check(condition: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
+def counter_threshold(condition: object) -> tuple[str, int] | None:
+    """The card's own counters reaching a fixed number ("Then if it has eight
+    or more night counters on it" — Replicating Ring): phase's
+    ``QuantityCheck`` greater or equal over ``CountersOn`` the ``Source``, as
+    (the counter's kind, the number); ``None`` for any other condition."""
+    if tag_of(condition) != "QuantityCheck":
+        return None
+    if getattr(condition, "comparator", None) != "GE":
+        return None
+    qty = getattr(getattr(condition, "lhs", None), "qty", None)
+    need = getattr(getattr(condition, "rhs", None), "value", None)
+    if (
+        tag_of(qty) != "CountersOn"
+        or tag_of(getattr(qty, "scope", None)) != "Source"
+        or not isinstance(need, int)
+    ):
+        return None
+    return str(getattr(qty, "counter_type", "")), need
+
+
+def own_counter_delay(unit: AbilityUnit | None, condition: object) -> int | None:
+    """The steps until the card's own step trigger has put on it the counters
+    a threshold of its own counters asks for (:func:`counter_threshold`): the
+    unit is a trigger at a step that puts a fixed number of counters of that
+    kind on the card itself each time ("At the beginning of your upkeep, put
+    a night counter on this artifact. Then if it has eight or more night
+    counters on it, remove all of them and create eight colorless snow
+    artifact tokens named Replicated Ring with "{T}: Add one mana of any
+    color."" — Replicating Ring: 8), rounded up; ``None`` for any other unit
+    or condition. The one read of that text: the mana links carry it as the
+    turns before the first use (``ManaLink.delay``, ``mana._chain_gate``),
+    and the terms record marks the condition as that fact's
+    (``terms.Condition.read_as``)."""
+    found = counter_threshold(condition)
+    if found is None or unit is None or unit.trigger_event != "phase":
+        return None
+    kind, need = found
+    each = next(
+        (
+            getattr(getattr(c.node, "count", None), "value", None)
+            for c in unit.effects
+            if tag_of(c.node) == "PutCounter"
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            and str(getattr(c.node, "counter_type", "")) == kind
+        ),
+        None,
+    )
+    if not isinstance(each, int) or each <= 0:
+        return None
+    return -(-need // each)
+
+
 def met_by_its_cost(node: object, condition: object) -> bool:
     """Whether an activation restriction's part is met by every use that pays
     the ability's own cost: "Activate only if enchanted land is untapped" on

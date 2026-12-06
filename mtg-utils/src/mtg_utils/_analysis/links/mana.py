@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     activation_restriction_conditions,
     counted_read,
+    counter_threshold,
     drawing_players,
     effect_owner_player_scope,
     enters_tapped_itself,
@@ -90,6 +91,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_replacement_multiplier,
     mana_restriction_kinds,
     memo_on,
+    own_counter_delay,
     produced_amount,
     produced_colors,
     puts_searched_card,
@@ -2464,12 +2466,9 @@ def _condition_kind(wrapper: object, previous: object) -> str:
         return "opponent" if payer not in (None, "Controller") else "other"
     if tag == "Not" and tag_of(getattr(cond, "condition", None)) == "EffectOutcome":
         return "opponent" if payer not in (None, "Controller") else "other"
-    if tag == "QuantityCheck" and getattr(cond, "comparator", None) == "GE":
-        qty = getattr(getattr(cond, "lhs", None), "qty", None)
-        rhs = getattr(getattr(cond, "rhs", None), "value", None)
-        scope = tag_of(getattr(qty, "scope", None))
-        if tag_of(qty) == "CountersOn" and scope == "Source" and isinstance(rhs, int):
-            return f"counters:{getattr(qty, 'counter_type', '')}:{rhs}"
+    threshold = counter_threshold(cond)
+    if threshold is not None:
+        return f"counters:{threshold[0]}:{threshold[1]}"
     return "other"
 
 
@@ -2503,11 +2502,14 @@ def _chain_gate(
     "if you do" / "when you do" on a creature of yours given up as a
     repeating trigger resolves) is a cost, no condition."""
     kinds: set[str] = set()
+    thresholds: dict[str, object] = {}
     previous: object = None
     for wrapper in chain:
         kind = "" if id(wrapper) in paid else _condition_kind(wrapper, previous)
         if kind:
             kinds.add(kind)
+        if kind.startswith("counters:"):
+            thresholds.setdefault(kind, getattr(wrapper, "condition", None))
         effect = getattr(wrapper, "effect", None)
         if tag_of(effect) == "TargetOnly" and any(
             tag_of(n) == "ControlsCount" for n in iter_typed_nodes(effect)
@@ -2529,20 +2531,11 @@ def _chain_gate(
     if kinds - {"holds", *counted}:
         return "other"
     if counted:
-        _c, kind, need = counted[0].split(":")
-        each = next(
-            (
-                getattr(getattr(c.node, "count", None), "value", None)
-                for c in unit.effects
-                if tag_of(c.node) == "PutCounter"
-                and tag_of(getattr(c.node, "target", None)) == "SelfRef"
-                and str(getattr(c.node, "counter_type", "")) == kind
-            ),
-            None,
-        )
-        if unit.trigger_event == "phase" and isinstance(each, int) and each > 0:
-            return f"delay:{-(-int(need) // each)}"
-        return "other"
+        # the turns the card's own step trigger takes to reach it, the shared
+        # read the terms record marks the condition by (``reads
+        # .own_counter_delay``): the link carries it as its delay, no condition
+        delay = own_counter_delay(unit, thresholds[counted[0]])
+        return "other" if delay is None else f"delay:{delay}"
     return "holds" if "holds" in kinds else ""
 
 
@@ -2986,6 +2979,9 @@ def _record_facts(
             granting=built.granting,
             gate=gate,
             chain=chain,
+            # the turns until its own counters reach the threshold are its
+            # delay, no condition (``terms.carried``)
+            carries=frozenset({"delay"} if own and gate.startswith("delay:") else ()),
         ),
         share=share,
     )

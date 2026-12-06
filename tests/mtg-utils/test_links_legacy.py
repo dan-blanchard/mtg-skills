@@ -384,11 +384,12 @@ def test_the_mana_table_is_well_formed():
 
 
 def test_the_mana_rows_a_gap_blocks():
-    """Seven mana rows cannot be deleted without a wrong answer by the
+    """Six mana rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: a gap in the record (L7, L7b, L7f,
-    L7h), a fact kept outside the record that reads the same text
-    (L7c's ``delay``), or a granting condition a ruling reads as none or the
-    number cannot weigh yet (L27b, L27c). L7b's gap is pinned on both its
+    L7h), or a granting condition a ruling reads as none or the
+    number cannot weigh yet (L27b, L27c). (L7c, a fact kept outside the
+    record that read the same text, ``delay``, went with record fixes, part
+    three, fix 4: the record marks the threshold as ``delay``'s.) L7b's gap is pinned on both its
     cards. (L5, a coin flip read as a condition, went with either/or
     outcomes' S7: the mana number weighs a flip at its half; L10 went by the
     owner's ruling G69 in record fixes, part two, fix round 1.)"""
@@ -397,7 +398,6 @@ def test_the_mana_rows_a_gap_blocks():
         "L7f",
         "L7b",
         "L7h",
-        "L7c",
         "L27b",
         "L27c",
     }
@@ -490,9 +490,6 @@ def test_an_empty_mana_table_reads_the_record_alone():
         # does, you create a Treasure token.": the opponents' option read as
         # theirs to decline on the controller's Treasure too
         ("L7h", "Tempting Contract", "Treasure", "opponent_pays", True, False),
-        # "Then if it has eight or more night counters on it, remove all of
-        # them and create eight … tokens named Replicated Ring"
-        ("L7c", "Replicating Ring", "Replicated Ring", "conditional", False, True),
     ],
 )
 def test_each_mana_row_turns_a_real_card(flag, name, verb, field, with_row, without):
@@ -1826,6 +1823,18 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # Fix 2: "Tap target permanent. If it's an artifact, destroy it.": what
         # the target has to be (``narrowed``), no condition
         ("DEATH", "L8b", "Topple the Statue", "Destroy", {}, "conditional", False),
+        # Fix 4: "Then if it has eight or more night counters on it, remove all
+        # of them and create eight … tokens named Replicated Ring": the turns
+        # its own upkeep trigger takes to get there (``delay``), no condition
+        (
+            "MANA",
+            "L7c",
+            "Replicating Ring",
+            "Replicated Ring",
+            {},
+            "conditional",
+            False,
+        ),
     ],
 )
 def test_a_deleted_rows_card_reads_the_record(
