@@ -344553,6 +344553,294 @@
     "type_line": "Creature — Phyrexian Boar Beast"
    }
   },
+  "Containment Breach": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target artifact or enchantment. If its mana value is 2 or less, create a 1/1 black and green Pest creature token with \"When ~ dies, you gain 1 life.\"",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Artifact"
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Enchantment"
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "comparator": "LE",
+         "lhs": {
+          "qty": {
+           "scope": {
+            "type": "Recipient"
+           },
+           "type": "ObjectManaValue"
+          },
+          "type": "Ref"
+         },
+         "rhs": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "type": "QuantityCheck"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [
+          "Black",
+          "Green"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "keywords": [],
+         "name": "Pest",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "static_abilities": [
+          {
+           "active_zones": [],
+           "affected": {
+            "type": "SelfRef"
+           },
+           "affected_zone": null,
+           "characteristic_defining": false,
+           "condition": null,
+           "description": null,
+           "effect_zone": null,
+           "mode": "Continuous",
+           "modifications": [
+            {
+             "trigger": {
+              "batched": false,
+              "condition": null,
+              "constraint": null,
+              "damage_kind": "Any",
+              "description": "When ~ dies, you gain 1 life.",
+              "destination": "Graveyard",
+              "execute": {
+               "condition": null,
+               "cost": null,
+               "description": null,
+               "duration": null,
+               "effect": {
+                "amount": {
+                 "type": "Fixed",
+                 "value": 1
+                },
+                "type": "GainLife"
+               },
+               "forward_result": false,
+               "kind": "Spell",
+               "optional": false,
+               "optional_targeting": false,
+               "sub_ability": null,
+               "target_prompt": null
+              },
+              "mode": "ChangesZone",
+              "optional": false,
+              "origin": "Battlefield",
+              "phase": null,
+              "secondary": false,
+              "trigger_zones": [
+               "Graveyard"
+              ],
+              "valid_card": {
+               "type": "SelfRef"
+              },
+              "valid_source": null,
+              "valid_target": null
+             },
+             "type": "GrantTrigger"
+            }
+           ]
+          }
+         ],
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Token",
+         "types": [
+          "Creature",
+          "Pest"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [
+       "Lesson"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "ef89b1c0-dd6f-59fd-9f80-d329f2fb5a2e"
+      ],
+      "source_printing_ids": [
+       "0dcca120-b72e-4007-98e1-cb22e7b9a705"
+      ]
+     },
+     "name": "Containment Breach",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target artifact or enchantment. If its mana value is 2 or less, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+     "power": null,
+     "printings": [
+      "STX"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-04-16",
+       "text": "Although you may want to include Lessons in your sideboard if you're playing with cards that instruct you to learn, Lesson cards can be included in your main deck like other instant or sorcery cards."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "If Containment Breach resolves, and the target artifact has a mana value of 2 or less, but it wasn't destroyed (perhaps because it has indestructible), you will still create a Pest."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "If the artifact or enchantment is an illegal target as Containment Breach tries to resolve, it won't resolve and none of its effects will happen. You won't create a Pest."
+      },
+      {
+       "date": "2021-04-16",
+       "text": "Lesson is a spell subtype found on some instant and sorcery cards in the Strixhaven set. The Lesson subtype has no special rules associated with it."
+      }
+     ],
+     "scryfall_oracle_id": "043dd2e5-21e4-49b9-90b2-831e587b2238",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "2b613822-b9c2-439e-9533-a91bed12b5e9",
+      "name": "Pest",
+      "oracle_id": "37c4adc8-7455-4725-95fb-169a8b0254e5",
+      "type_line": "Token Creature — Pest"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{G}",
+    "name": "Containment Breach",
+    "oracle_id": "043dd2e5-21e4-49b9-90b2-831e587b2238",
+    "oracle_text": "Destroy target artifact or enchantment. If its mana value is 2 or less, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+    "type_line": "Sorcery — Lesson"
+   }
+  },
   "Containment Construct": {
    "phase_records": [
     {

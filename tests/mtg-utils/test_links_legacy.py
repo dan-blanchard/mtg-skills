@@ -1956,6 +1956,10 @@ def test_an_empty_body_table_reads_the_record_alone():
         # three 1/1 red Phyrexian Goblin creature tokens." (the record marks
         # the check of the target as narrowed's words)
         ("L1z", "Gleeful Demolition", 0, "conditional", True),
+        # "Destroy target artifact or enchantment. If its mana value is 2 or
+        # less, create a 1/1 black and green Pest creature token" (no read_as
+        # mark: the check of the instruction's own target, by structure)
+        ("L1z", "Containment Breach", 0, "conditional", True),
         # "Whenever this creature attacks, you may pay {E}{E}. If you do,
         # create a 1/1 colorless Servo artifact creature token."
         ("L1d", "Aether Chaser", 0, "conditional", True),

@@ -662,6 +662,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_owned,
     controller_side,
     counted_read,
+    effect_targets,
     effect_wrapper_field,
     every_players_step,
     filter_controller,
@@ -2875,27 +2876,75 @@ def _body_row(test: Callable[[BodyRead], bool]) -> Callable[[BodyRead], bool]:
 
 
 #: Which row a condition the record places on a token instruction falls to:
-#: an activation restriction (L1b), one the record marks as read by another
-#: family's link fact (:attr:`terms.Condition.read_as`, L1z), any other (L1c).
-_RESTRICTION, _READ_AS, _PLAIN = "restriction", "read as", "plain"
+#: an activation restriction (L1b), a check of the instruction's own chosen
+#: target or of the X its caster pays (L1z), any other (L1c).
+_RESTRICTION, _OWN_TARGET, _PLAIN = "restriction", "own target", "plain"
 
 
-def _condition_kind(c: tm.Condition) -> str:
-    """The row a condition falls to (:data:`_RESTRICTION` and the rest)."""
+def _checks_a_target(leaf: object) -> bool:
+    """A condition leaf that checks the object an instruction targets: phase's
+    ``TargetMatchesFilter`` (what ``reads.target_check`` reads, whatever its
+    filter's shape: "If that creature was blue or black" is an ``Or``), or a
+    mana value of the ability's ``Recipient`` ("If its mana value is 2 or
+    less")."""
+    if tag_of(leaf) == "TargetMatchesFilter":
+        return True
+    if tag_of(leaf) not in ("QuantityCheck", "QuantityComparison"):
+        return False
+    lhs = getattr(leaf, "lhs", None)
+    qty = getattr(lhs, "qty", None) if tag_of(lhs) == "Ref" else lhs
+    return (
+        tag_of(qty) == "ObjectManaValue"
+        and tag_of(getattr(qty, "scope", None)) == "Recipient"
+    )
+
+
+def _own_target_checks(d: BodyRead) -> frozenset[str]:
+    """The conditions (as :func:`terms.condition_leaf` writes them) in the
+    link's unit that check what the unit's own instructions target: none
+    where no instruction of the unit targets an object other than the card
+    itself (``reads.effect_targets``: a trigger's "that creature" is the
+    event's object, Andúril, Flame of the West; a cast trigger's "its mana
+    value" the spell's, Obscura Ascendancy, whose own counter goes on the
+    card)."""
+    unit = d.unit
+    if not any(
+        effect_targets(unit.node, c.node, unit)
+        and tag_of(getattr(c.node, "target", None)) != "SelfRef"
+        for c in unit.effects
+    ):
+        return frozenset()
+    return frozenset(
+        tm.condition_leaf(node)
+        for node in iter_typed_nodes(unit.node)
+        if any(map(_checks_a_target, tm.condition_leaves(node)))
+    )
+
+
+def _condition_kind(d: BodyRead, c: tm.Condition) -> str:
+    """The row a condition falls to (:data:`_RESTRICTION` and the rest): one
+    the record marks as an X the caster pays or a check of the target
+    (:attr:`terms.Condition.read_as` ``x_needed`` / ``narrowed``) or that
+    checks the unit's own target by structure (:func:`_own_target_checks`)
+    is L1z's."""
     if c.placed == "restriction":
         return _RESTRICTION
-    return _READ_AS if c.read_as else _PLAIN
+    if c.read_as in ("x_needed", "narrowed") or c.leaf in _own_target_checks(d):
+        return _OWN_TARGET
+    return _PLAIN
 
 
 def _open_condition(kind: str) -> Callable[[BodyRead], bool]:
     """An open condition gating the instruction (:func:`terms.open_conditions`)
     of the row ``kind`` (:func:`_condition_kind`)."""
-    return lambda d: any(_condition_kind(c) == kind for c in tm.open_conditions(d.site))
+    return lambda d: any(
+        _condition_kind(d, c) == kind for c in tm.open_conditions(d.site)
+    )
 
 
 def _without_condition(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
     """The record without its conditions of the row ``kind``."""
-    return lambda rec, _d: _without(rec, lambda c: _condition_kind(c) == kind)
+    return lambda rec, d: _without(rec, lambda c: _condition_kind(d, c) == kind)
 
 
 def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
@@ -3122,28 +3171,32 @@ BODY: tuple[Departure, ...] = (
         " 'if', its clause's, its sentence's first clause's, a granting"
         " static's, a replacement's, a recovery mark) is no condition of the"
         " token count",
-        262,
+        259,
         _body_row(_open_condition(_PLAIN)),
         reads=_without_condition(_PLAIN),
     ),
-    # held: no ruling says what the token count reads where the record marks
-    # the condition as another family's link fact's words (an X the caster
-    # chooses, CR 107.3; a target the controller aims; a delay)
+    # held: no ruling says what the token count reads for a check of what the
+    # instruction's own caster aims or pays (an X its controller chooses, CR
+    # 107.3; a target its controller picks), which the coordinator rules in
+    # the next slice
     Departure(
         "L1z",
         ("conditional", "own_condition"),
-        "a condition the record marks as read by another family's link fact"
-        " (Condition.read_as: x_needed, narrowed, delay) is no condition of the"
-        " token count",
-        10,
-        _body_row(_open_condition(_READ_AS)),
-        reads=_without_condition(_READ_AS),
+        "a check of the instruction's own chosen target or of the X its caster"
+        " pays is no condition of the token count",
+        15,
+        _body_row(_open_condition(_OWN_TARGET)),
+        reads=_without_condition(_OWN_TARGET),
         blocked_by="a question for the coordinator, with numbers, in the next"
-        " slice: the body link carries no x_needed, narrowed or delay fact of"
-        " its own, and no ruling says what the token count reads there (Finale"
-        " of Glory's 'If X is 10 or more, also create X 4/4 white Angel"
-        " creature tokens'; Gleeful Demolition's 'If you controlled that"
-        " artifact, create three 1/1 red Phyrexian Goblin creature tokens')",
+        " slice: no ruling says what the token count reads for a condition on"
+        " what the caster aims or pays (Finale of Glory's 'If X is 10 or more,"
+        " also create X 4/4 white Angel creature tokens'; Gleeful Demolition's"
+        " 'If you controlled that artifact'; Containment Breach's 'If its mana"
+        " value is 2 or less'), and the body link carries no x_needed or"
+        " narrowed fact of its own; the question also names what stays in L1c"
+        " as not plainly aimed: a check of the equipped creature, which the"
+        " controller chose by equipping it (Andúril, Flame of the West's 'If"
+        " that creature is legendary')",
     ),
     # COST: a payment the board does not price on resolution reads the one
     # condition value
