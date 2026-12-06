@@ -62,12 +62,26 @@ def _bodies_without(
         # on the turn it arrives, 10 x 0.82641 x 0.70 = 5.785, smaller than
         # every end step at the value
         ("Georgiou, Terran Emperor", {"L1c"}, 5.7849),
-        # another player's decision on a repeating maker, at the value and
-        # under the ceiling: "Whenever an artifact or creature an opponent
-        # controls enters untapped, they may tap that permanent. If they
-        # don't, you create a 1/1 white Vampire creature token with lifelink."
-        # (Charismatic Conqueror, a creature of mana value 2): its event has
-        # no rate on the board, so once: 0.91892 x 0.70
+        # another player's decision alone (``opponent_decides``, no condition
+        # beside it) on a repeating maker, at the value and under the
+        # ceiling: "Whenever Acererak attacks, for each opponent, you create a
+        # 2/2 black Zombie creature token unless that player sacrifices a
+        # creature of their choice." (Acererak the Archlich, a creature of
+        # mana value 3; on main 0.7645 every attack): counted once, on the
+        # first turn it can attack after it arrives (summoning sickness, CR
+        # 302.6), in the games that reach that turn and while it is still out
+        # (``impact.once_after``: 0.62582 on Commander), x 0.70 = 0.4381,
+        # smaller than every attack at the value (0.7645 x 0.70 = 0.5352)
+        ("Acererak the Archlich", {"L1h"}, 0.4381),
+        # a link both conditional and another player's reads the value once:
+        # "Whenever an artifact or creature an opponent controls enters
+        # untapped, they may tap that permanent. If they don't, you create a
+        # 1/1 white Vampire creature token with lifelink." (Charismatic
+        # Conqueror, a creature of mana value 2): its token link is the arm
+        # its condition gives (read at 1), the record marking the "if they
+        # don't" a free decline (the backlog's known misread of another
+        # player's option, which changes nothing here); its event has no rate
+        # on the board, so once: 0.91892 x 0.70, not 0.70 twice
         ("Charismatic Conqueror", {"L1h"}, 0.6432),
         # an "instead" on a one-shot (R13, either/or outcomes' S8): "Create six
         # 1/1 white Kor Soldier creature tokens. If this spell was kicked,
