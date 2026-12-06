@@ -661,16 +661,16 @@ def test_the_removal_table_is_well_formed():
 
 
 def test_the_removal_rows_a_gap_blocks():
-    """Thirteen removal rows cannot be deleted without a wrong answer by the
+    """Twelve removal rows cannot be deleted without a wrong answer by the
     card's text until a gap is fixed: in the link (L17c: no narrowing for the
     kinds of permanent a sacrifice names; L13 went with record fixes, part
-    three, fix 5), in the number (L5: no number reads an "if you win" whose
+    three, fix 5, L16b with its fix 8), in the number (L5: no number reads an "if you win" whose
     chance nobody knows, a clash's), in the
     record (L5b: no outcome for a coin flip's outcome the text gives; L8c:
     the "instead" a condition of the one instruction phase types for both
     forms; L8f: the "instead" typed on one object where the event it replaces
     is a sweep; L32d: no outcome for a static's "instead";
-    L16b; L17: an object's controller the parse names as the controller;
+    L17: an object's controller the parse names as the controller;
     L28c: a static reduction's condition the record
     cannot place, so cannot tell from L32b's or L32c's; L16e: an "if you do" of the
     controller's own read as a condition where the rulings price a cost by its
@@ -691,7 +691,6 @@ def test_the_removal_rows_a_gap_blocks():
         "L5b",
         "L8c",
         "L8f",
-        "L16b",
         "L16e",
         "L17",
         "L17c",
@@ -830,9 +829,6 @@ def test_an_empty_removal_table_reads_the_record_alone():
             False,
             True,
         ),
-        # "each player flips a coin. Each player whose coin comes up tails
-        # sacrifices a creature of their choice."
-        ("L16b", "Goblin Assassin", "Unimplemented", "conditional", True, False),
         # "Equipped creature has '{1}, {T}, Sacrifice Ninja's Kunai: …'"
         ("L16c", "Ninja's Kunai", "Unimplemented", "conditional", True, False),
         # "Enchanted creature gets +3/+0 as long as it's attacking. Otherwise, it
@@ -1823,6 +1819,10 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # than they do and is their opponent. The first player may search …": a
         # target only some games hold (CR 603.3d), a condition of the game's
         ("MANA", "L7f", "Oath of Lieges", "SearchLibrary", {}, "conditional", True),
+        # Fix 8: "each player flips a coin. Each player whose coin comes up tails
+        # sacrifices a creature of their choice.": one side of each player's
+        # coin, weighed at a half, no condition
+        ("DEATH", "L16b", "Goblin Assassin", "Unimplemented", {}, "conditional", False),
         # Fix 4: "Then if it has eight or more night counters on it, remove all
         # of them and create eight … tokens named Replicated Ring": the turns
         # its own upkeep trigger takes to get there (``delay``), no condition

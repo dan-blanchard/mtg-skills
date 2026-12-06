@@ -1309,9 +1309,12 @@ def test_a_counter_narrowing_says_without():
 def test_a_coin_flip_edict_is_each_players():
     """ "Each player flips a coin. Each player whose coin comes up tails
     sacrifices a creature" (Goblin Assassin): an edict of each player, one
-    creature each, on the flip's result."""
+    creature each, on the flip's result: one side of each player's coin, a
+    half (record fixes, part three, fix 8), no condition."""
     (link,) = _links("Goblin Assassin")
-    assert (link.reach, link.each_player, link.conditional) == ("one", True, True)
+    assert (link.reach, link.each_player, link.conditional) == ("one", True, False)
+    (flip,) = link.branch
+    assert (flip.kind, flip.share) == ("flip", 0.5)
 
 
 def test_an_exploit_payoff_fires_once():
@@ -1628,15 +1631,16 @@ def test_a_comparison_with_a_counted_number_keeps_its_comparator():
 def test_open_coin_flip_canary():
     """Goblin Assassin: phase types "each player flips a coin" with no outcome
     and parks "Each player whose coin comes up tails sacrifices a creature" as
-    a clause; ``legacy.DEATH``'s L16b (``legacy._after_open_flip``) reads the
-    parked clause as the flip's outcome."""
+    a clause, which the shared walk reads as one side of each object's coin
+    (``reads.parked_flip_outcome``, by phase's parked name; record fixes,
+    part three, fix 8, which deleted ``legacy.DEATH``'s L16b)."""
     (rec,) = test_phase_records("Goblin Assassin")
     flip = rec["triggers"][0]["execute"]["effect"]
     assert flip["type"] == "FlipCoins"
     assert not flip.get("win_effect"), "phase types the flip's outcome"
     assert not flip.get("lose_effect"), (
-        "legacy L16b: RETIRE-READY — phase types Goblin Assassin's flip "
-        "outcome. Delete L16b (_after_open_flip) and this canary."
+        "reads.parked_flip_outcome: RETIRE-READY — phase types Goblin "
+        "Assassin's flip outcome. Delete the parked read and this canary."
     )
 
 

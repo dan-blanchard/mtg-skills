@@ -536,7 +536,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     filter_controller,
     gating_wrappers,
-    is_flip_coin,
     iter_cost_leaves,
     iter_static_defs,
     iter_typed_nodes,
@@ -2379,23 +2378,6 @@ def _recovered_after_yours(d: DeathRead) -> bool:
     )
 
 
-def _after_open_flip(d: DeathRead) -> bool:
-    """L16: a clause phase left unparsed after a coin flip phase typed with no
-    outcome, read as that flip's outcome (``deaths._recovered_link``; Goblin
-    Assassin's "Each player whose coin comes up tails sacrifices a
-    creature")."""
-    return d.via == VIA_RECOVERED and _earlier_in_unit(
-        d,
-        lambda c: (
-            is_flip_coin(c.node)
-            and not any(
-                getattr(c.node, f, None) is not None
-                for f in ("win_effect", "lose_effect")
-            )
-        ),
-    )
-
-
 def _punisher(d: DeathRead) -> bool:
     """L17c: a sacrifice its player may decline at a penalty
     (``reads.punisher_choice``)."""
@@ -2704,19 +2686,6 @@ DEATH: tuple[Departure, ...] = (
         " free option's part left the row with G62's slice: Lurking"
         " Spinecrawler's 'you may choose a nonland card in your hand. If you do'"
         " is no condition by the record, terms.free_choice)",
-    ),
-    Departure(
-        "L16b",
-        ("conditional",),
-        "a clause phase left unparsed after a coin flip phase typed with no"
-        " outcome is that flip's outcome: a condition",
-        2,
-        _after_open_flip,
-        sets=True,
-        blocked_by="the record holds no outcome for a coin flip phase typed"
-        " with none: with L16b deleted, Goblin Assassin's 'each player flips a"
-        " coin. Each player whose coin comes up tails sacrifices a creature of"
-        " their choice.' would read as certain",
     ),
     Departure(
         "L16c",

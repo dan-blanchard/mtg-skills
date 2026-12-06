@@ -4035,6 +4035,41 @@ def flip_count(root: object, flip: object) -> int | None:
 #: after it (``recovery._mark_untyped_shapes``: "a condition").
 PARKED_OTHERWISE = "otherwise"
 
+#: phase's name for a clause it parks as what each object's own coin does
+#: after a coin flip it types with no outcome (an ``Unimplemented`` node's
+#: ``name``): "each player flips a coin. Each player whose coin comes up
+#: tails sacrifices a creature of their choice." (Goblin Assassin); "flip a
+#: coin for each creature that isn't a Demon, Devil, or Imp. Destroy each
+#: creature whose coin comes up tails." (Rakdos, the Showstopper). The
+#: clause is one outcome of each object's coin (:func:`exclusive_arms`).
+PARKED_FLIP_OUTCOME = "per_object_coin_flip_outcome"
+#: The outcome of each object's coin such a parked clause gives
+#: (:data:`PARKED_FLIP_OUTCOME`), beside the flip's other side, which the
+#: text gives nothing for.
+PER_OBJECT_FLIP_ARM = "per_object"
+
+
+def parked_flip_outcome(wrapper: object) -> object | None:
+    """The coin flip a clause's chain types with no outcome and whose next
+    clause is parked as what each object's coin does
+    (:data:`PARKED_FLIP_OUTCOME`): ``wrapper``'s own instruction, a coin flip
+    with no win or loss typed, whose ``sub_ability`` holds that parked
+    clause; ``None`` for any other clause."""
+    flip = getattr(wrapper, "effect", None)
+    sub = getattr(wrapper, "sub_ability", None)
+    parked = getattr(sub, "effect", None)
+    if (
+        not is_flip_coin(flip)
+        or any(
+            isinstance(getattr(flip, f, None), TypedMirrorNode)
+            for f in FLIP_OUTCOME_FIELDS
+        )
+        or tag_of(parked) != "Unimplemented"
+        or getattr(parked, "name", None) != PARKED_FLIP_OUTCOME
+    ):
+        return None
+    return flip
+
 
 def flip_outcomes_missing(root: object, flip: object) -> tuple[str, ...]:
     """The outcomes of the coin flip ``flip`` under ``root``
@@ -4160,6 +4195,20 @@ def exclusive_arms(
         modes = random_mode_count(node)
         if modes:
             out.append(ExclusiveArm(node, "random", str(index), modes, 1 / modes))
+    elif field == "sub_ability" and (flip := parked_flip_outcome(node)) is not None:
+        # each object's own coin (CR 705.1: "equal likelihood that either
+        # side lands face up"; Goblin Assassin's ruling: "This coin flip has
+        # no winner or loser"): the parked clause is what one side does to
+        # that object, a half each object, the other side nothing
+        out.append(
+            ExclusiveArm(
+                flip,
+                "flip",
+                PER_OBJECT_FLIP_ARM,
+                len(FLIP_OUTCOME_FIELDS),
+                1 / len(FLIP_OUTCOME_FIELDS),
+            )
+        )
 
     def arm(wrapper: object, kind: str, which: str) -> ExclusiveArm:
         cond = getattr(wrapper, "condition", None)

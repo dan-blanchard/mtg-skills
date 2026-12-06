@@ -36,13 +36,22 @@ instruction happened, so its instructions wait on what that instruction waits on
 (``terms._Builder._carry_granting_waits``), as its conditions are carried. MANA L7 keeps
 one card: Canoptek Wraith's "Then search", which the text gives two readings of (held,
 a question for the coordinator).
+
+Fix 8: a clause phase parks as what each object's own coin does after a coin flip it
+types with no outcome (phase's ``per_object_coin_flip_outcome``) is one side of that
+coin, a half (``reads.parked_flip_outcome``; CR 705.1; the owner's ruling G56: "A coin
+flip reads one half in every number"): the record holds the outcome and the removal
+number weighs it, in place of the one condition value DEATH L16b read. DEATH L16b went.
 """
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -209,3 +218,53 @@ def test_fix_7_a_made_tokens_ability_waits_on_what_made_it():
     held = next(dep for dep in legacy.MANA if dep.flag == "L7")
     assert held.cards == 1
     assert "Canoptek Wraith" in held.blocked_by
+
+
+@pytest.mark.parametrize("name", ["Goblin Assassin", "Rakdos, the Showstopper"])
+def test_fix_8_a_parked_per_object_flip_is_one_side_of_each_coin(name):
+    """ "Whenever this creature or another Goblin enters, each player flips a coin.
+    Each player whose coin comes up tails sacrifices a creature of their choice."
+    (Goblin Assassin; its ruling: "This coin flip has no winner or loser."); "When
+    Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp.
+    Destroy each creature whose coin comes up tails." (Rakdos, the Showstopper). The
+    parked clause is one side of each object's coin: the record holds that outcome,
+    a half, the other side giving nothing (no outcome missing)."""
+    assert "L16b" not in {dep.flag for dep in legacy.DEATH}
+    (tree,) = trees_for(test_card(name))
+    key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
+    (outcome,) = tm.terms(tree)[key].outcome
+    assert (outcome.kind, outcome.share, outcome.arms, outcome.missing) == (
+        "flip",
+        0.5,
+        2,
+        (),
+    )
+    (link,) = card_leave_links(test_card(name))
+    assert not link.conditional
+
+
+#: Main's reading (the one condition value, 0.70, on the parked clause) on each board,
+#: theirs and yours, from the proof kit's baseline of main 12e6b0d5 (``pool.json``):
+#: the number's own values. The hand value is that reading with the flip's half in
+#: place of the condition value: x 0.5 / 0.70 (G56), every other piece unchanged.
+_MAIN_L16B = {
+    ("Goblin Assassin", "limited"): (0.358128, 0.510881),
+    ("Goblin Assassin", "brawl"): (0.280112, 0.559888),
+    ("Goblin Assassin", "commander"): (1.063187, 0.601895),
+    ("Rakdos, the Showstopper", "limited"): (1.170501, 0.872695),
+    ("Rakdos, the Showstopper", "brawl"): (1.138967, 0.988902),
+    ("Rakdos, the Showstopper", "commander"): (4.788624, 1.579270),
+}
+
+
+@pytest.mark.parametrize(("name", "board"), sorted(_MAIN_L16B))
+def test_fix_8_the_flip_reads_a_half_in_place_of_the_condition_value(name, board):
+    """Each side's number is main's x 0.5 / 0.70: Rakdos's sweep on Commander, theirs
+    4.7886 x 0.5 / 0.70 = 3.4204; Goblin Assassin's edict, theirs 1.0632 x 0.5 / 0.70
+    = 0.7594."""
+    theirs, yours = _MAIN_L16B[(name, board)]
+    card = test_card(name)
+    for side, before in (("theirs", theirs), ("yours", yours)):
+        hand = before * 0.5 / 0.70
+        got = impact(card, BOARDS[board], side)[0]
+        assert hand - 0.002 < got < hand + 0.002, (side, got, hand)
