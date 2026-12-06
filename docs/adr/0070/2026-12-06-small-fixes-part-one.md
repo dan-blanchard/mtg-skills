@@ -48,9 +48,13 @@ Verdict against main (`verdict-0040f95e-vs-main.txt`): numbers on Pharika's Spaw
 ok. The signals index's key covers `misparsed_shapes` and `clause_grammar` (the import closure,
 `signal_source_files`, checked). Lanes change on that card only: `edict_makers` keeps its key
 (its reason now the trigger's clause) and the card gains `plus_one_makers` (as the eleven typed
-escape faces carry), `self_etb_payload` and `recast_etb` (as every typed enters trigger does;
-lanes do not read a cast-variant condition on an enters trigger: Earwig Squad's prowl and the
-evoke cards carry them too). No other card is reached. No need page changes its top 10 or top
+escape faces carry) and `self_etb_payload`, as the cast-gated enters triggers already do
+(Earwig Squad's prowl, the WasCast cards: ninety cards whose own enters trigger is gated on
+how they were cast carry it; that lane does not read a cast condition on an enters
+trigger). As first built it also gained `recast_etb` ("creatures whose enter-trigger bleeds
+opponents, to bounce and recast"), which is wrong for an escape-only trigger and which
+Earwig Squad and the evoke cards do NOT carry (evoke gates only its sacrifice): the review's
+finding, fixed below. No other card is reached. No need page changes its top 10 or top
 25 on either board (the final dump).
 
 ### 2. `reads.leaves_as_it_enters` reads only an enters trigger the cast sets off (681e2d67)
@@ -168,14 +172,46 @@ cards (the 33 above and Pharika's Spawn), the removal row on 2 (Pharika's Spawn,
 and Ice and War and Peace), the wipe row on 1 (Pharika's Spawn), lanes on 1 (Pharika's
 Spawn), link facts 60 cards, table scan 46 rows, all ok. Need pages (`topn-commander.txt`,
 `topn-brawl.txt`): on Commander 314 of 505 pages change their order somewhere and none its top
-10 or top 25; on Historic Brawl 187 of 344, none in its top 10 or top 25 (so ranks 1 to 12 of
-every page are as on main). CI's every step passes (`ci-31b06b5f.txt`: ruff, the format check and `uvx ty check src/` clean; mtg-utils 14,443 passed, every other suite passed) under an empty HOME and cache; the standing checks PASS (`standing-checks-31b06b5f.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output files moved into the proof folder. The slice's quality review (`/simplify`, one agent) found repetition and no behaviour to change; its points are on the backlog.
+10 or top 25; on Historic Brawl 187 of 344, none in its top 10 or top 25 (so ranks 1 to 25 of
+every page are as on main: the first rank that differs is 26 on Commander, 71 on Historic
+Brawl). CI's every step passes (`ci-31b06b5f.txt`: ruff, the format check and `uvx ty check src/` clean; mtg-utils 14,443 passed, every other suite passed) under an empty HOME and cache; the standing checks PASS (`standing-checks-31b06b5f.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS), their output files moved into the proof folder. The slice's quality review (`/simplify`, one agent) found repetition and no behaviour to change; its points are on the backlog.
 
 ### Left
 
-On the backlog: Stangg (known wrong, above); lanes do not read a cast-variant condition on an
+On the backlog: Stangg (known wrong, above; Skull Saucer, legal nowhere, has the same
+delayed-sacrifice over-read); lanes other than `recast_etb` do not read a cast-variant condition on an
 enters trigger; `reads.set_off_by_its_cast` is read only by `leaves_as_it_enters`, while the
 other readers of `reads.is_self_enters_trigger` still take an enters trigger from a graveyard
 or a hand as set off by the cast (to measure); the slice's quality review (repeated body dicts
 in `misparsed_shapes`, the "AttachedTo on an Equipment" test written four times in `deaths`),
 no behaviour.
+
+### What the review left, and the fix that followed (718c0b09)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-small-fixes-1.md`) found
+every number right by the rulings (its hand values for Sword of Fire and Ice, Sword of the
+Animist, Argentum Armor, Heart-Piercer Bow, Saw and Bitterthorn, Nissa's Animus match the
+code) and one lane wrong: Pharika's Spawn had gained `recast_etb`, though its edict goes off
+only after an escape, a cast from the graveyard (CR 702.138c), and a return to the hand and
+a recast never sets it off. The coordinator's ruling G79 (under the owner's delegation): the
+lane skips an enters trigger whose cast condition the cast from the hand never meets.
+`_arm_recast_etb_bleed` (`_analysis/tree_synthesis/spells_casting.py`) now asks the shared
+`reads.cast_held` (over `cast_zone_holds`). Measured on the 127 cards that held the key:
+Pharika's Spawn alone loses it; Rafter Demon (spectacle) and Leonardo, Leader in Blue
+(sneak), hand casts a recast can pay again, keep it, as do the holders whose enters
+condition is no cast-zone condition (an additional cost paid, a quantity, a controlled
+type). The card's lanes are now main's plus `plus_one_makers` and `self_etb_payload`; it is
+still found by `edict_makers`, `self_recurring` and the graveyard lanes (its best rank on
+the "opponents' creatures being sacrificed" page goes from 153 to 316 of 317 on Commander,
+its number there now 0).
+
+Also decided there (G80): G73 is applied as worded to an Equipment that brings its own
+carrier (Bitterthorn, Nissa's Animus, living weapon: 5.472 to 3.830 mana on Commander),
+never above main's; the backlog carries it, and the Equipment whose trigger needs a carrier
+but watches something else (Helm of the Host, Unscythe, Killer of Kings, Thirsting Axe:
+outside this slice's population).
+
+The fix's proof is the coordinator's (the builder ran out of room after the code commit):
+the full dump of 718c0b09, its verdicts against 31b06b5f and against main's baseline, CI and
+the standing checks are in `impact/review-small-fixes-1/`, and an independent verification
+of the fix in `drafts/verify-small-fixes-1-fix1.md`.

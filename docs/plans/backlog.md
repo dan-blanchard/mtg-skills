@@ -1302,6 +1302,23 @@ phase-rs issue.
   and cap, not a hand count of the board's turns (the review reproduced it with its own loop).
   (f) THE BUILD G67 ASKS FOR: CLOSED (ADR-0070, "five rulings built": `impact.own_stay`,
   Pillar Tombs of Aku your side 0.2675 on Commander; DEATH L17b went).
+- **Left by the review of small fixes, part one** (2026-12-06, `drafts/review-small-fixes-1.md`;
+  ADR-0070's amendment "small fixes, part one"). (a) An Equipment that brings its own
+  carrier (living weapon, "For Mirrodin!"): Bitterthorn, Nissa's Animus ("Living weapon ...
+  Whenever equipped creature attacks, you may search your library for a basic land card, put
+  it onto the battlefield tapped, then shuffle.") reads the condition value under the
+  count-once ceiling as every Equipment's own trigger does (5.472 to 3.830 mana on
+  Commander), though its Germ gives it a wearer as it arrives; kept as the ruling is worded
+  (the coordinator's G80), to revisit when an Equipment's carrier is measured. (b) An
+  Equipment whose trigger needs a carrier but watches something else is outside that
+  slice's population and reads no carrier: Helm of the Host ("At the beginning of combat on
+  your turn, create a token that's a copy of equipped creature ..."), Unscythe, Killer of
+  Kings ("Whenever a creature dealt damage by equipped creature this turn dies, you may
+  exile that card. If you do, create a 2/2 black Zombie creature token."), Thirsting Axe
+  ("At the beginning of your end step, if equipped creature didn't deal combat damage to a
+  creature this turn, sacrifice it."): to measure with the rest of the Equipment reads.
+  (c) Lanes other than `recast_etb` do not read a cast condition on an enters trigger
+  (`self_etb_payload` on ninety cast-gated cards, Pharika's Spawn now among them).
 - **The card-draw standing check was silently broken from either/or outcomes S4 to S7 on** (one
   merged slice and two in flight; found 2026-12-06 by
   the verification of record fixes, part two's fix round). `draw_check.py` (in
