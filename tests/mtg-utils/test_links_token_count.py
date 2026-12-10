@@ -53,12 +53,6 @@ def _bodies_without(
 @pytest.mark.parametrize(
     ("name", "deleted", "hand"),
     [
-        # an "otherwise" (S5): "If you control an Eldrazi Spawn, create three
-        # 0/1 colorless Eldrazi Spawn creature tokens. (...) Otherwise, create
-        # one of those tokens." (Brood Birthing, a sorcery of mana value 2):
-        # 0.86717 x (0.70 x 3 + 0.30 x 1); with the table as it stands, the
-        # three at the value alone (1.8211, below)
-        ("Brood Birthing", {"L1n"}, 2.0812),
         # a die (S4, CR 706.1a): "When this creature enters, roll a d20. 1—9 |
         # Create a 1/1 red Goblin creature token. 10—19 | Create two of those
         # tokens. 20 | Create three of those tokens." (Swarming Goblins, a
@@ -267,7 +261,8 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # with this artifact into its owner's graveyard. If it's a land card,
         # create a Treasure token. If it's a nonland card, create a 2/2 black
         # Rogue creature token." (Currency Converter) keeps its reading, every
-        # turn by the use-rate table
+        # turn by the use-rate table, its condition and its "otherwise"
+        # outcome both held (below)
         ("Currency Converter", 2.4470),
         # an "instead" on a one-shot (R13, either/or outcomes' S8), L1l
         # deleted in the token count's slice 3: "Create six 1/1 white Kor
@@ -277,11 +272,27 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # at the value, the six at the rest, the kicker read once: 0.81727 x
         # (0.70 x 12 + 0.30 x 6)
         ("Conqueror's Pledge", 8.3362),
-        # "If you control an Eldrazi Spawn, create three 0/1 colorless Eldrazi
-        # Spawn creature tokens. (...) Otherwise, create one of those tokens."
-        # (Brood Birthing): 3 x 0.86717 x 0.70 (2.0812 once the one is weighed
-        # at the rest)
-        ("Brood Birthing", 1.8211),
+        # an "otherwise" (either/or outcomes' S5), L1n deleted in the token
+        # count's slice 3: "If you control an Eldrazi Spawn, create three 0/1
+        # colorless Eldrazi Spawn creature tokens. (...) Otherwise, create one
+        # of those tokens." (Brood Birthing, a sorcery of mana value 2, 1.8211
+        # before, the three at the value alone): 0.86717 x (0.70 x 3 + 0.30 x
+        # 1)
+        ("Brood Birthing", 2.0812),
+        # the arm an "otherwise" does not put under its condition, on a
+        # repeating maker, at the rest of the condition's value each use (the
+        # coordinator's G101): "At the beginning of that player's next end
+        # step, you draw a card if they didn't attack you that turn.
+        # Otherwise, create three 1/1 white Human Soldier creature tokens."
+        # (Faramir, Prince of Ithilien, 7.7334 before, the three every end
+        # step whole): 0.30 x 7.7334, the draw arm making no token
+        ("Faramir, Prince of Ithilien", 2.3200),
+        # "create a tapped token that's a copy of this creature if seven or
+        # more land cards are in your graveyard. Otherwise, create a tapped
+        # 1/1 black Insect creature token with flying." (Scouring Swarm): one
+        # token every land sacrificed either way, 0.70 x 1.3608 + 0.30 x
+        # 1.3608, as before
+        ("Scouring Swarm", 1.3608),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):
@@ -293,6 +304,21 @@ def test_the_token_count_reads_the_rows_deleted(name, hand):
     the board's inputs."""
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+def test_currency_converter_is_held_whole(monkeypatch):
+    """L1cn (the coordinator's G103) holds both the condition and the
+    "otherwise" outcome the record reads on Currency Converter's Rogue ("If
+    it's a land card, create a Treasure token. If it's a nonland card, create
+    a 2/2 black Rogue creature token."): 2.4470 on Commander, as before.
+    Mutation-proof: with L1cn deleted the Rogue would read the condition value
+    and the rest of the "otherwise"'s value every use, 0.70 x 0.30 x 2.4470
+    = 0.5139."""
+    card = test_card("Currency Converter")
+    (link,) = bodies.card_body_links(card)
+    assert (link.conditional, link.branch) == (False, ())
+    loose = _bodies_without("Currency Converter", frozenset({"L1cn"}), monkeypatch)
+    assert 0.5139 - TOLERANCE < loose < 0.5139 + TOLERANCE
 
 
 def test_an_equipment_trigger_on_its_carrier_carries_the_word():

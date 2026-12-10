@@ -731,10 +731,15 @@ replaces at the rest; on a repeating maker the owner's G57 through
 ``impact.upgrade_worths``, the plain part in full and the add at the value,
 whole: Conqueror's Pledge 6.865 to 8.336 and Skeletal Swarming 4.509 to
 5.475 on Commander); L1lz, split off it and held with L1z, keeps Krothuss,
-Lord of the Deep's "instead" off, whose condition L1z reads as none.
+Lord of the Deep's "instead" off, whose condition L1z reads as none. L1n is
+deleted (S5: an "otherwise", the arm its condition gives at the value and
+the other at the rest; on a repeating maker the arm the condition does not
+give at the rest of the value each use, the coordinator's G101: Faramir,
+Prince of Ithilien 7.733 to 2.320); L1cn holds Currency Converter's
+"otherwise" outcome beside its condition (G103).
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 16 (eleven blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 15 (eleven blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3035,6 +3040,13 @@ def _own_pick_instead(d: BodyRead) -> bool:
     return _in_outcome("instead")(d) and _open_condition(_OWN_PICK)(d)
 
 
+def _without_condition_and_otherwise(rec: tm.Terms, d: BodyRead) -> tm.Terms:
+    """L1cn's reading: the record without its :data:`_PLAIN` conditions and
+    without its "otherwise" outcome (the token count's reading before its
+    slice 2, the coordinator's G103)."""
+    return _no_outcome("otherwise")(_without_condition(_PLAIN)(rec, d), d)
+
+
 def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
     """L1cn: the instruction sits in the arm of an "otherwise" its condition
     does not give (:func:`terms.weighed_otherwise`) and the record also
@@ -3071,7 +3083,9 @@ def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
 #: (G103). Its slice 3 deletes the outcome rows: L1l (an "instead", R13 and
 #: either/or outcomes' S8; on a repeating maker G57, its add read whole at
 #: the value, no one-use cap), keeping it on L1z's links as L1lz, held with
-#: L1z.
+#: L1z; L1n (an "otherwise", S5; the arm its condition does not give at the
+#: rest of the value each use, the coordinator's G101), L1cn holding
+#: Currency Converter's outcome too (G103).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3207,27 +3221,27 @@ BODY: tuple[Departure, ...] = (
     ),
     # held by the coordinator's G103: two complementary "if"s the record reads
     # as an "otherwise" AND a condition keep the token count's reading before
-    # its slice 2 (Currency Converter)
-    # (the "otherwise" outcome on its link is L1n's while L1n stands: the
-    # slice that deletes L1n holds it here too, or the arm reads the rest of
-    # the condition's value each use)
+    # its slice 2 (Currency Converter): the condition and, since L1n was
+    # deleted in its slice 3, the "otherwise" outcome too, or the arm would
+    # read the rest of the condition's value each use besides
     Departure(
         "L1cn",
-        ("conditional", "own_condition"),
+        ("conditional", "own_condition", "branch"),
         "a condition the record places on an instruction in the arm of an"
-        " 'otherwise' its condition does not give is no condition of the token"
-        " count",
+        " 'otherwise' its condition does not give, and that outcome, are no"
+        " condition and no exclusive outcome of the token count",
         1,
         _condition_beside_a_weighed_otherwise,
-        reads=_without_condition(_PLAIN),
+        reads=_without_condition_and_otherwise,
         blocked_by="held by G103 at the token count's reading before its slice 2"
         " (2.447 on Commander) until the record reads two complementary 'if's"
         " as one condition each: Currency Converter's 'If it's a land card,"
         " create a Treasure token. If it's a nonland card, create a 2/2 black"
         " Rogue creature token' is read as an 'otherwise' whose arm also"
         " carries the second 'if' as a condition, so with L1cn deleted it"
-        " reads 0.623 (the condition value once, under the ceiling) and 0.187"
-        " once L1n goes (the rest of the value as well)",
+        " would read the condition value and the rest of the 'otherwise''s"
+        " value every use, 0.70 x 0.30 x 2.447 = 0.514 (no one-use cap, the"
+        " owner's ruling of 2026-12-09)",
     ),
     # G48: "An event's qualifier keeps the condition value until the event's
     # rate reads it (...) A state condition written on a trigger stays a
@@ -3331,16 +3345,6 @@ BODY: tuple[Departure, ...] = (
         " before it, the 'if you don't' arm of Fishing Gear, Rulik Mons,"
         " Warren Chief and Springheart Nantuko would be weighed at the rest of"
         " a condition the text does not give, beside L1y's",
-    ),
-    # R13 and either/or outcomes' S5: an "otherwise" arm at the rest of its
-    # condition's value
-    Departure(
-        "L1n",
-        ("branch",),
-        "an 'otherwise' is no exclusive outcome of the token count",
-        10,
-        _in_outcome("otherwise"),
-        reads=_no_outcome("otherwise"),
     ),
     # R13 and either/or outcomes' S4: a die's row at the faces it covers
     Departure(

@@ -1909,6 +1909,9 @@ ADDED = {"L48": True}
         # nonland card, create a 2/2 black Rogue creature token." (an
         # "otherwise" whose arm also carries the second "if" as a condition)
         ("L1cn", "Currency Converter", 0, "conditional", True),
+        # (the same row holds the "otherwise" outcome too, since L1n was
+        # deleted in the token count's slice 3)
+        ("L1cn", "Currency Converter", 0, "branch", ("otherwise",)),
         # "Whenever another nontoken creature you control dies, exile it. If
         # you do, create a token that's a copy of that creature" (a mandatory
         # move of a card out of a graveyard, held by the coordinator's
@@ -1953,8 +1956,6 @@ ADDED = {"L48": True}
         # "If it's a permanent card, you may put it onto the battlefield under
         # your control. If you don't, create a 1/1 blue Fish creature token."
         ("L1my", "Fishing Gear", 0, "branch", ("if_not",)),
-        # "Otherwise, create one of those tokens."
-        ("L1n", "Brood Birthing", 1, "branch", ("otherwise",)),
         # "roll a d20. 1—9 | Create a 1/1 red Goblin creature token."
         ("L1o", "Swarming Goblins", 0, "branch", ("die",)),
         # "Flip a coin. If you win the flip, create a 5/5 colorless Djinn
@@ -2024,6 +2025,9 @@ def test_every_body_row_has_a_real_card():
         # (an "instead": L1l was deleted in the token count's slice 3, the arm
         # its condition gives at the value and the one it replaces at the rest)
         ("Conqueror's Pledge", 1, "branch", ("instead",)),
+        # "Otherwise, create one of those tokens." (an "otherwise": L1n was
+        # deleted in the token count's slice 3)
+        ("Brood Birthing", 1, "branch", ("otherwise",)),
         # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
         # only if this enchantment has four or more quest counters on it." (an
         # activation restriction on a state, G52: L1b was deleted in the token
@@ -2087,12 +2091,13 @@ def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
 def test_the_outcome_kinds_the_body_rows_turn_back():
     """Each kind of exclusive outcome the record writes (``terms.OutcomeKind``)
     whose reading moves a number is turned back to none by a row of its own
-    (L1n to L1q); a label the controller chooses, an "if you win" and an
+    (L1o to L1q); a label the controller chooses, an "if you win" and an
     "if you don't" show (their rows L1r, L1s and L1m were deleted in the
     token count's slice 0: the best label, a chance nobody knows on one card
     legal in no format, a free decline; L1my keeps an "if you don't" off L1y's
-    links only), and an "instead" (L1l, deleted in its slice 3: L1lz keeps it
-    off L1z's links only); no body link of the bulk sits in a vote, so no row stands
+    links only), and an "instead" and an "otherwise" (L1l and L1n, deleted in
+    its slice 3: L1lz keeps an "instead" off L1z's links only, L1cn an
+    "otherwise" off Currency Converter's); no body link of the bulk sits in a vote, so no row stands
     for one. Machinery: the coin flip of "Flip a coin. If you win the flip,
     create a 5/5 colorless Djinn artifact creature token with flying."
     (Bottle of Suleiman) is read as each kind in turn, so dropping a row
@@ -2107,7 +2112,7 @@ def test_the_outcome_kinds_the_body_rows_turn_back():
     found = tm.site(tree, node)
     assert found is not None
     (flip,) = found.record.outcome
-    shown = {"labels", "won", "if_not", "instead"}
+    shown = {"labels", "won", "if_not", "instead", "otherwise"}
     for kind in set(typing.get_args(tm.OutcomeKind)) - {"vote"}:
         record = dataclasses.replace(
             found.record, outcome=(dataclasses.replace(flip, kind=kind),)
@@ -2158,7 +2163,7 @@ def test_the_body_rows_each_row_is_deleted_with():
     creature died this turn, you may pay {1}. If you do, create" (Death-Priest
     of Myrkul): the record's own. "If it's a nonland card, create a 2/2 black
     Rogue creature token." (Currency Converter): L1cn deleted alone leaves
-    the record's condition beside L1n's turned-off outcome."""
+    the record's condition and outcome."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
         "L1y": ("L1my",),
         "L1z": ("L1lz",),
@@ -2207,7 +2212,8 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot. With
     the whole table a body link reads no outcome but those whose rows the
     token count's slices deleted (a label, an "if you win", an "if you
-    don't" in its slice 0; an "instead" in its slice 3), another player's decision only where the record reads one with
+    don't" in its slice 0; an "instead" and an "otherwise" in its slice 3),
+    another player's decision only where the record reads one with
     no table (L1h, deleted in its slice 2), and a condition only where the
     record reads one with no table (the rows its slices 1 and 2 deleted: an
     activation restriction, the small "if you do" rows, the condition rows)
@@ -2232,7 +2238,13 @@ def test_every_body_link_of_the_snapshot_has_a_record():
                 legacy.BODY = saved
             for link, bare, was in zip(full, empty, unadded, strict=True):
                 facts = _body_facts(link)
-                assert set(facts["branch"]) <= {"labels", "won", "if_not", "instead"}
+                assert set(facts["branch"]) <= {
+                    "labels",
+                    "won",
+                    "if_not",
+                    "instead",
+                    "otherwise",
+                }
                 assert facts["opponent_decides"] in (
                     False,
                     bare.opponent_decides,
