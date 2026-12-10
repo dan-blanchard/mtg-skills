@@ -356646,6 +356646,313 @@
     "type_line": "Enchantment"
    }
   },
+  "Court of Grace": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "White",
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "11d95378-83e4-59a0-95fa-0029d75ab6ff",
+       "246e378d-598c-5f2e-8129-2b3a1fc185bc",
+       "4e0e7748-abc8-5a7b-ab2f-483c152fa372",
+       "73b213cd-451a-5b18-a272-8f776c0763d6",
+       "80ba4741-7769-5d02-8088-a30b8b8a6474",
+       "82e4297d-b153-50b8-bd2a-7984050d9ac7",
+       "a8d15e9b-675f-5c44-a604-70c49d17b8bf",
+       "afdf1b42-a3f9-50a2-bdc1-3fdb2f1992ad",
+       "de35333c-4c0e-5ee1-81f8-478067b6e8e4",
+       "f95e17fb-e030-5011-acf2-8a7e3d860f4a"
+      ],
+      "source_printing_ids": [
+       "02f0be1b-554e-4b61-b495-6e2a7369cdb1",
+       "059aef39-1d27-472e-8bb6-b6cd8dc8c45e",
+       "4939bedb-c6e2-4eca-b6a3-e8d3c917c2fd",
+       "98292e80-3e4d-4da6-8e97-13c003c635da",
+       "dc098d5b-0cdb-422f-8bd2-7afd81a7b7c3",
+       "e4e3e867-95e7-47bc-95c4-77c686ddf82a",
+       "f0deb485-4895-4a3e-b1a7-e3c969593f97",
+       "f89995b9-5409-4d3a-9518-7a4354b9d02f"
+      ]
+     },
+     "name": "Court of Grace",
+     "non_ability_text": null,
+     "oracle_text": "When this enchantment enters, you become the monarch.\nAt the beginning of your upkeep, create a 1/1 white Spirit creature token with flying. If you're the monarch, create a 4/4 white Angel creature token with flying instead.",
+     "power": null,
+     "printings": [
+      "CMR",
+      "FDC",
+      "ONC",
+      "PLST",
+      "PRM",
+      "SLD"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2020-11-10",
+       "text": "If combat damage dealt to the monarch causes that player to lose the game, the triggered ability that causes the controller of the attacking creature to become the monarch doesn't resolve. In most cases, the controller of the attacking creature will still become the monarch as it is likely their turn."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "If the monarch leaves the game during another player's turn, that player becomes the monarch. If the monarch leaves the game during their turn, the next player in turn order becomes the monarch."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "If the triggered ability that causes the monarch to draw a card goes on the stack and a different player becomes the monarch before that ability resolves, the first player will still draw the card."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "The game starts with no monarch. Once an effect makes one player the monarch, the game will have exactly one monarch from that point forward. As a player becomes the monarch, the current monarch (if any) ceases being the monarch."
+      },
+      {
+       "date": "2020-11-10",
+       "text": "There are two inherent triggered abilities associated with being the monarch. These triggered abilities have no source and are controlled by the player who was the monarch at the time the abilities triggered. The full texts of these abilities are \"At the beginning of the monarch's end step, that player draws a card\" and \"Whenever a creature deals combat damage to the monarch, its controller becomes the monarch.\""
+      }
+     ],
+     "scryfall_oracle_id": "f63c2438-27d4-449a-828f-f0a2ea86ff16",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, you become the monarch.",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "type": "BecomeMonarch"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      },
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": {
+        "type": "OnlyDuringYourTurn"
+       },
+       "damage_kind": "Any",
+       "description": "At the beginning of your upkeep, create a 1/1 white Spirit creature token with flying. If you're the monarch, create a 4/4 white Angel creature token with flying instead.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [
+          "White"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "keywords": [
+          "Flying"
+         ],
+         "name": "Spirit",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Token",
+         "types": [
+          "Creature",
+          "Spirit"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "inner": {
+           "type": "IsMonarch"
+          },
+          "type": "ConditionInstead"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "colors": [
+           "White"
+          ],
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "enters_attacking": false,
+          "keywords": [
+           "Flying"
+          ],
+          "name": "Angel",
+          "owner": {
+           "type": "Controller"
+          },
+          "power": {
+           "type": "Fixed",
+           "value": 4
+          },
+          "tapped": false,
+          "toughness": {
+           "type": "Fixed",
+           "value": 4
+          },
+          "type": "Token",
+          "types": [
+           "Creature",
+           "Angel"
+          ]
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "ff0335da-631f-46b8-bfa1-b2f210c91f5f",
+      "name": "Angel",
+      "oracle_id": "40c64f08-ab2f-4933-8e0e-d1a1c729008f",
+      "type_line": "Token Creature — Angel"
+     },
+     {
+      "component": "token",
+      "id": "7ebb3b03-943e-4b5a-be04-f59316b81333",
+      "name": "Spirit",
+      "oracle_id": "dc4e2134-f0c2-49aa-9ea3-ebf83af1445c",
+      "type_line": "Token Creature — Spirit"
+     }
+    ],
+    "arena_available": false,
+    "cmc": 4.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{W}{W}",
+    "name": "Court of Grace",
+    "oracle_id": "f63c2438-27d4-449a-828f-f0a2ea86ff16",
+    "oracle_text": "When this enchantment enters, you become the monarch.\nAt the beginning of your upkeep, create a 1/1 white Spirit creature token with flying. If you're the monarch, create a 4/4 white Angel creature token with flying instead.",
+    "type_line": "Enchantment"
+   }
+  },
   "Court of Ire": {
    "phase_records": [
     {
@@ -1249181,6 +1249488,612 @@
     "type_line": "Artifact"
    }
   },
+  "Runo Stromkirk // Krothuss, Lord of the Deep": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Kraken",
+       "Horror"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": [
+      "Black",
+      "Blue"
+     ],
+     "defense": null,
+     "face_index": 1,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Flying"
+     ],
+     "layout": "transform",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "2a0c52f6-dc87-5d78-bccc-2682d94072e7",
+       "3ae3c4af-2b85-5943-bab1-760e1b7da047"
+      ],
+      "source_printing_ids": [
+       "12c50b51-776c-472b-bda3-f7b82eebe2f4",
+       "17171779-e5d2-4431-a92d-def5606e9825",
+       "348f80f6-a5e2-4c01-a368-1ce935af8212",
+       "f6c0fca5-b759-4543-95e2-8d712aae5281"
+      ]
+     },
+     "name": "Krothuss, Lord of the Deep",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nWhenever Krothuss attacks, create a tapped and attacking token that's a copy of another target attacking creature. If that creature is a Kraken, Leviathan, Octopus, or Serpent, create two of those tokens instead.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "DBL",
+      "PVOW",
+      "VOW"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "70d7d1a7-9d39-44ec-a4ea-a70ffa453d23",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 5
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever ~ attacks, create a tapped and attacking token that's a copy of another target attacking creature. If that creature is a Kraken, Leviathan, Octopus, or Serpent, create two of those tokens instead.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": true,
+         "owner": {
+          "type": "Controller"
+         },
+         "tapped": true,
+         "target": {
+          "controller": null,
+          "properties": [
+           {
+            "type": "Attacking"
+           },
+           {
+            "type": "Another"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         },
+         "type": "CopyTokenOf"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "inner": {
+           "filter": {
+            "filters": [
+             {
+              "controller": null,
+              "properties": [],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Kraken"
+               }
+              ]
+             },
+             {
+              "controller": null,
+              "properties": [],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Leviathan"
+               }
+              ]
+             },
+             {
+              "controller": null,
+              "properties": [],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Octopus"
+               }
+              ]
+             },
+             {
+              "controller": null,
+              "properties": [],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Serpent"
+               }
+              ]
+             }
+            ],
+            "type": "Or"
+           },
+           "type": "TargetMatchesFilter",
+           "use_lki": false
+          },
+          "type": "ConditionInstead"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 2
+          },
+          "enters_attacking": true,
+          "owner": {
+           "type": "Controller"
+          },
+          "tapped": true,
+          "target": {
+           "controller": null,
+           "properties": [
+            {
+             "type": "Attacking"
+            },
+            {
+             "type": "Another"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "type": "CopyTokenOf"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "Attacks",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    },
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Vampire",
+       "Cleric"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black",
+      "Blue"
+     ],
+     "color_override": [
+      "Black",
+      "Blue"
+     ],
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Flying"
+     ],
+     "layout": "transform",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Blue",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "2a0c52f6-dc87-5d78-bccc-2682d94072e7",
+       "3ae3c4af-2b85-5943-bab1-760e1b7da047"
+      ],
+      "source_printing_ids": [
+       "12c50b51-776c-472b-bda3-f7b82eebe2f4",
+       "17171779-e5d2-4431-a92d-def5606e9825",
+       "348f80f6-a5e2-4c01-a368-1ce935af8212",
+       "f6c0fca5-b759-4543-95e2-8d712aae5281"
+      ]
+     },
+     "name": "Runo Stromkirk",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nWhen Runo enters, put up to one target creature card from your graveyard on top of your library.\nAt the beginning of your upkeep, look at the top card of your library. You may reveal that card. If a creature card with mana value 6 or greater is revealed this way, transform Runo.",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "DBL",
+      "PVOW",
+      "VOW"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-11-19",
+       "text": "Although the token is attacking, it was never declared as an attacking creature (for purposes of abilities that trigger whenever a creature attacks, for example, like training)."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "Any enters-the-battlefield abilities of the copied creature will trigger when the token enters the battlefield. Any “As [this creature] enters the battlefield” or “[This creature] enters the battlefield with” abilities of the copied creature will also work."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "If the copied creature had {X} in its mana cost, X is 0."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "If the copied creature is a token, the token created by Krothuss copies the original characteristics of that token as stated by the effect that put it onto the battlefield."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "If the copied creature was copying something else, the token enters the battlefield as whatever that creature was copying."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "The token copies exactly what was printed on the original creature and nothing else (unless that permanent is copying something else or is a token; see below). It doesn't copy whether that creature has any counters on it or Auras and/or Equipment attached to it, or any non-copy effects that changed its power, toughness, types, color, and so on. Notably, it doesn't copy any effects that may have turned a noncreature permanent into a creature. If the token isn't a creature as it enters the battlefield, it won't be attacking."
+      },
+      {
+       "date": "2021-11-19",
+       "text": "You choose which opponent or opposing planeswalker the token is attacking as you put it onto the battlefield. It doesn't have to be the same player or planeswalker Krothuss, Lord of the Deep is attacking."
+      }
+     ],
+     "scryfall_oracle_id": "70d7d1a7-9d39-44ec-a4ea-a70ffa453d23",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 4
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, put up to one target creature card from your graveyard on top of your library.",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "position": {
+          "type": "Top"
+         },
+         "target": {
+          "controller": "You",
+          "properties": [
+           {
+            "type": "InZone",
+            "zone": "Graveyard"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         },
+         "type": "PutAtLibraryPosition"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "multi_target": {
+         "max": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "min": 0
+        },
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      },
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": {
+        "type": "OnlyDuringYourTurn"
+       },
+       "damage_kind": "Any",
+       "description": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If a creature card with mana value 6 or greater is revealed this way, transform ~.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "destination": null,
+         "enter_tapped": false,
+         "enters_attacking": false,
+         "filter": {
+          "type": "Any"
+         },
+         "keep_count": 0,
+         "player": {
+          "type": "Controller"
+         },
+         "rest_destination": null,
+         "reveal": false,
+         "type": "Dig",
+         "up_to": false
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "ParentTarget"
+          },
+          "type": "Reveal"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": true,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": {
+           "additional_filter": {
+            "comparator": "GE",
+            "type": "Cmc",
+            "value": {
+             "type": "Fixed",
+             "value": 6
+            }
+           },
+           "card_types": [
+            "Creature"
+           ],
+           "type": "RevealedHasCardType"
+          },
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "scope": {
+            "type": "Single"
+           },
+           "target": {
+            "type": "SelfRef"
+           },
+           "type": "Transform"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "6870a2af-80e1-4813-a332-2b1bd789f1c1",
+      "name": "Copy",
+      "oracle_id": "88c78601-87f0-45e7-b2e0-e7ffcfb1cb70",
+      "type_line": "Token"
+     }
+    ],
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [
+       "B",
+       "U"
+      ],
+      "keywords": [
+       "Flying",
+       "Transform"
+      ],
+      "mana_cost": "{1}{U}{B}",
+      "name": "Runo Stromkirk",
+      "oracle_text": "Flying\nWhen Runo enters, put up to one target creature card from your graveyard on top of your library.\nAt the beginning of your upkeep, look at the top card of your library. You may reveal that card. If a creature card with mana value 6 or greater is revealed this way, transform Runo.",
+      "power": "1",
+      "toughness": "4",
+      "type_line": "Legendary Creature — Vampire Cleric"
+     },
+     {
+      "colors": [
+       "B",
+       "U"
+      ],
+      "keywords": [
+       "Flying",
+       "Transform"
+      ],
+      "mana_cost": "",
+      "name": "Krothuss, Lord of the Deep",
+      "oracle_text": "Flying\nWhenever Krothuss attacks, create a tapped and attacking token that's a copy of another target attacking creature. If that creature is a Kraken, Leviathan, Octopus, or Serpent, create two of those tokens instead.",
+      "power": "3",
+      "toughness": "5",
+      "type_line": "Legendary Creature — Kraken Horror"
+     }
+    ],
+    "cmc": 3.0,
+    "color_identity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Transform"
+    ],
+    "layout": "transform",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "name": "Runo Stromkirk // Krothuss, Lord of the Deep",
+    "oracle_id": "70d7d1a7-9d39-44ec-a4ea-a70ffa453d23",
+    "type_line": "Legendary Creature — Vampire Cleric // Legendary Creature — Kraken Horror"
+   }
+  },
   "Rupture": {
    "phase_records": [
     {
@@ -1515268,6 +1516181,282 @@
     "power": "2",
     "toughness": "2",
     "type_line": "Creature — Human Soldier"
+   }
+  },
+  "Throne of Empires": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of those tokens instead if you control artifacts named Crown of Empires and Scepter of Empires.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "White"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "keywords": [],
+        "name": "Soldier",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Soldier"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "inner": {
+          "conditions": [
+           {
+            "comparator": "GE",
+            "lhs": {
+             "qty": {
+              "filter": {
+               "controller": "You",
+               "properties": [
+                {
+                 "name": "crown of empires",
+                 "type": "Named"
+                },
+                {
+                 "type": "InZone",
+                 "zone": "Battlefield"
+                }
+               ],
+               "type": "Typed",
+               "type_filters": [
+                "Artifact"
+               ]
+              },
+              "type": "ObjectCount"
+             },
+             "type": "Ref"
+            },
+            "rhs": {
+             "type": "Fixed",
+             "value": 1
+            },
+            "type": "QuantityCheck"
+           },
+           {
+            "comparator": "GE",
+            "lhs": {
+             "qty": {
+              "filter": {
+               "controller": "You",
+               "properties": [
+                {
+                 "name": "scepter of empires",
+                 "type": "Named"
+                },
+                {
+                 "type": "InZone",
+                 "zone": "Battlefield"
+                }
+               ],
+               "type": "Typed",
+               "type_filters": [
+                "Artifact"
+               ]
+              },
+              "type": "ObjectCount"
+             },
+             "type": "Ref"
+            },
+            "rhs": {
+             "type": "Fixed",
+             "value": 1
+            },
+            "type": "QuantityCheck"
+           }
+          ],
+          "type": "And"
+         },
+         "type": "ConditionInstead"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [
+          "White"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 5
+         },
+         "enters_attacking": false,
+         "keywords": [],
+         "name": "Soldier",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Token",
+         "types": [
+          "Creature",
+          "Soldier"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Activated",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "db8f7904-eafa-5c1f-a08e-91a909836667"
+      ],
+      "source_printing_ids": [
+       "87352716-4cf6-4b2f-bb0a-b7aafae64478"
+      ]
+     },
+     "name": "Throne of Empires",
+     "non_ability_text": null,
+     "oracle_text": "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of those tokens instead if you control artifacts named Crown of Empires and Scepter of Empires.",
+     "power": null,
+     "printings": [
+      "M12"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2011-09-22",
+       "text": "If any of the named cards stops being an artifact, it won’t be considered by these abilities."
+      },
+      {
+       "date": "2011-09-22",
+       "text": "Whether or not you control the correct artifacts is determined when the ability resolves."
+      }
+     ],
+     "scryfall_oracle_id": "12afe8e6-eaf0-45c9-8086-4c658db7cb7e",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "c8ae31d1-9a6e-43f3-9b04-bd15699f73d6",
+      "name": "Soldier",
+      "oracle_id": "eac25f12-6459-438c-a09e-93e23d2cf80d",
+      "type_line": "Token Creature — Soldier"
+     }
+    ],
+    "arena_available": false,
+    "cmc": 4.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}",
+    "name": "Throne of Empires",
+    "oracle_id": "12afe8e6-eaf0-45c9-8086-4c658db7cb7e",
+    "oracle_text": "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of those tokens instead if you control artifacts named Crown of Empires and Scepter of Empires.",
+    "type_line": "Artifact"
    }
   },
   "Throne of Geth": {

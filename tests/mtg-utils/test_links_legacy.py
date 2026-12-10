@@ -1822,7 +1822,9 @@ def test_the_body_rows_a_gap_blocks():
     of a graveyard (Hofri Ghostforge's exile of the card that died), held by
     the coordinator's G105, L1cn two complementary "if"s read as an
     "otherwise" and a condition (Currency Converter), held by the
-    coordinator's G103; L1t and L1u hold an
+    coordinator's G103, L1lz the "instead" on L1z's links, whose condition
+    L1z reads as none, so weighing the arm it replaces too would read more
+    than the text can make (Krothuss, Lord of the Deep); L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1839,6 +1841,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1aa",
         "L1eg",
         "L1cn",
+        "L1lz",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1853,7 +1856,7 @@ def test_an_empty_body_table_reads_the_record_alone():
     kicked, create twelve of those tokens instead." (Conqueror's Pledge): the
     twelve wait on the kicker, the controller's own condition, in an
     "instead"; with the table, the condition (read since the token count's
-    slice 2) and no outcome (L1l stands)."""
+    slice 2) and the outcome (read since its slice 3, L1l deleted)."""
     six, twelve = _body_links("Conqueror's Pledge", ())
     tree = trees_for(test_card("Conqueror's Pledge"))[0]
     found = [
@@ -1872,11 +1875,12 @@ def test_an_empty_body_table_reads_the_record_alone():
     assert six.conditional is False
     assert _body_facts(twelve)["branch"] == ("instead",)
     six, twelve = _body_links("Conqueror's Pledge")
-    assert _body_facts(six) == legacy.NO_BODY_TERMS
+    assert _body_facts(six) == {**legacy.NO_BODY_TERMS, "branch": ("instead",)}
     assert _body_facts(twelve) == {
         **legacy.NO_BODY_TERMS,
         "conditional": True,
         "own_condition": True,
+        "branch": ("instead",),
     }
 
 
@@ -1935,8 +1939,17 @@ ADDED = {"L48": True}
         # token: Counter target noncreature spell unless its controller pays
         # {1}.""
         ("L1u", "Mage's Attendant", 0, "opponent_decides", True),
-        # "If this spell was kicked, create twelve of those tokens instead."
-        ("L1l", "Conqueror's Pledge", 1, "branch", ("instead",)),
+        # "create a tapped and attacking token that's a copy of another target
+        # attacking creature. If that creature is a Kraken, Leviathan,
+        # Octopus, or Serpent, create two of those tokens instead." (an
+        # "instead" whose condition L1z reads as none)
+        (
+            "L1lz",
+            "Runo Stromkirk // Krothuss, Lord of the Deep",
+            1,
+            "branch",
+            ("instead",),
+        ),
         # "If it's a permanent card, you may put it onto the battlefield under
         # your control. If you don't, create a 1/1 blue Fish creature token."
         ("L1my", "Fishing Gear", 0, "branch", ("if_not",)),
@@ -2007,6 +2020,10 @@ def test_every_body_row_has_a_real_card():
         # slice 1, and the number reads it as never, the cast counted being
         # from the hand)
         ("Increasing Devotion", 1, "cast_elsewhere", True),
+        # "If this spell was kicked, create twelve of those tokens instead."
+        # (an "instead": L1l was deleted in the token count's slice 3, the arm
+        # its condition gives at the value and the one it replaces at the rest)
+        ("Conqueror's Pledge", 1, "branch", ("instead",)),
         # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
         # only if this enchantment has four or more quest counters on it." (an
         # activation restriction on a state, G52: L1b was deleted in the token
@@ -2070,11 +2087,12 @@ def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
 def test_the_outcome_kinds_the_body_rows_turn_back():
     """Each kind of exclusive outcome the record writes (``terms.OutcomeKind``)
     whose reading moves a number is turned back to none by a row of its own
-    (L1l, L1n to L1q); a label the controller chooses, an "if you win" and an
+    (L1n to L1q); a label the controller chooses, an "if you win" and an
     "if you don't" show (their rows L1r, L1s and L1m were deleted in the
     token count's slice 0: the best label, a chance nobody knows on one card
     legal in no format, a free decline; L1my keeps an "if you don't" off L1y's
-    links only); no body link of the bulk sits in a vote, so no row stands
+    links only), and an "instead" (L1l, deleted in its slice 3: L1lz keeps it
+    off L1z's links only); no body link of the bulk sits in a vote, so no row stands
     for one. Machinery: the coin flip of "Flip a coin. If you win the flip,
     create a 5/5 colorless Djinn artifact creature token with flying."
     (Bottle of Suleiman) is read as each kind in turn, so dropping a row
@@ -2089,7 +2107,7 @@ def test_the_outcome_kinds_the_body_rows_turn_back():
     found = tm.site(tree, node)
     assert found is not None
     (flip,) = found.record.outcome
-    shown = {"labels", "won", "if_not"}
+    shown = {"labels", "won", "if_not", "instead"}
     for kind in set(typing.get_args(tm.OutcomeKind)) - {"vote"}:
         record = dataclasses.replace(
             found.record, outcome=(dataclasses.replace(flip, kind=kind),)
@@ -2123,7 +2141,11 @@ def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
 
 
 def test_the_body_rows_each_row_is_deleted_with():
-    """L1y is deleted with L1my (its "if you don't" outcome). The pairs the
+    """L1y is deleted with L1my (its "if you don't" outcome), L1z with L1lz
+    (the "instead" its check gives: "If that creature is a Kraken, Leviathan,
+    Octopus, or Serpent, create two of those tokens instead." — Krothuss,
+    Lord of the Deep: L1lz deleted alone leaves the record's outcome beside
+    L1z's condition read as none). The pairs the
     condition rows made went with them in the token count's slice 2 (L1d and
     L48 with L1c, L1c with L1z): no row alone now gives a fact neither the
     whole table nor the empty one gives on the cards that showed them. "3+ |
@@ -2139,12 +2161,14 @@ def test_the_body_rows_each_row_is_deleted_with():
     the record's condition beside L1n's turned-off outcome."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
         "L1y": ("L1my",),
+        "L1z": ("L1lz",),
     }
     for name in (
         "D-7 Battle Cruiser",
         "Coiling Rebirth",
         "Death-Priest of Myrkul",
         "Currency Converter",
+        "Runo Stromkirk // Krothuss, Lord of the Deep",
     ):
         for dep in legacy.BODY:
             closure = legacy.deleted_with(dep.flag, legacy.BODY)
@@ -2182,8 +2206,8 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     tuner's path catches. None on the whole bulk (3,063 body links,
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot. With
     the whole table a body link reads no outcome but those whose rows the
-    token count's slice 0 deleted (a label, an "if you win", an "if you
-    don't"), another player's decision only where the record reads one with
+    token count's slices deleted (a label, an "if you win", an "if you
+    don't" in its slice 0; an "instead" in its slice 3), another player's decision only where the record reads one with
     no table (L1h, deleted in its slice 2), and a condition only where the
     record reads one with no table (the rows its slices 1 and 2 deleted: an
     activation restriction, the small "if you do" rows, the condition rows)
@@ -2208,7 +2232,7 @@ def test_every_body_link_of_the_snapshot_has_a_record():
                 legacy.BODY = saved
             for link, bare, was in zip(full, empty, unadded, strict=True):
                 facts = _body_facts(link)
-                assert set(facts["branch"]) <= {"labels", "won", "if_not"}
+                assert set(facts["branch"]) <= {"labels", "won", "if_not", "instead"}
                 assert facts["opponent_decides"] in (
                     False,
                     bare.opponent_decides,

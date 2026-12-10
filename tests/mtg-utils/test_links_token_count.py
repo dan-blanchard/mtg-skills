@@ -1,6 +1,7 @@
 """The token count reads its links' facts through the shared pieces (ADR-0070's
 amendments "the token count, slice 0: the machinery, and the rows that move
-nothing", "slice 1: the small rows" and "slice 2: the condition rows").
+nothing", "slice 1: the small rows", "slice 2: the condition rows" and
+"slice 3: the outcome rows").
 
 The first tests turn a fact the table still holds ON for a real card by a
 test-local ``legacy.BODY`` (the rows that hold it deleted here only; the shipped
@@ -52,13 +53,6 @@ def _bodies_without(
 @pytest.mark.parametrize(
     ("name", "deleted", "hand"),
     [
-        # an "instead" on a one-shot (R13, either/or outcomes' S8): "Create six
-        # 1/1 white Kor Soldier creature tokens. If this spell was kicked,
-        # create twelve of those tokens instead." (Conqueror's Pledge, a
-        # sorcery of mana value 5): the kicked twelve at the value, the six at
-        # the rest, read once: 0.81727 x (0.70 x 12 + 0.30 x 6); with the
-        # table as it stands, the twelve at the value alone (6.8651, below)
-        ("Conqueror's Pledge", {"L1l"}, 8.3362),
         # an "otherwise" (S5): "If you control an Eldrazi Spawn, create three
         # 0/1 colorless Eldrazi Spawn creature tokens. (...) Otherwise, create
         # one of those tokens." (Brood Birthing, a sorcery of mana value 2):
@@ -275,27 +269,19 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # Rogue creature token." (Currency Converter) keeps its reading, every
         # turn by the use-rate table
         ("Currency Converter", 2.4470),
-        # the outcome rows still stand (L1l, L1n), so a link in the arm a
-        # condition gives reads that condition once, at the value, and the
-        # other arm is not weighed yet (the next slice brings each to the
-        # value above, and not below): "If this spell was kicked, create
-        # twelve of those tokens instead." (Conqueror's Pledge): the better
-        # link, the twelve at the value, 12 x 0.81727 x 0.70 (8.3362 once the
-        # six are weighed at the rest)
-        ("Conqueror's Pledge", 6.8651),
+        # an "instead" on a one-shot (R13, either/or outcomes' S8), L1l
+        # deleted in the token count's slice 3: "Create six 1/1 white Kor
+        # Soldier creature tokens. If this spell was kicked, create twelve of
+        # those tokens instead." (Conqueror's Pledge, a sorcery of mana value
+        # 5, 6.8651 before, the twelve at the value alone): the kicked twelve
+        # at the value, the six at the rest, the kicker read once: 0.81727 x
+        # (0.70 x 12 + 0.30 x 6)
+        ("Conqueror's Pledge", 8.3362),
         # "If you control an Eldrazi Spawn, create three 0/1 colorless Eldrazi
         # Spawn creature tokens. (...) Otherwise, create one of those tokens."
         # (Brood Birthing): 3 x 0.86717 x 0.70 (2.0812 once the one is weighed
         # at the rest)
         ("Brood Birthing", 1.8211),
-        # "At the beginning of your end step, create a tapped 1/1 black
-        # Skeleton creature token. If a creature died this turn, create two of
-        # those tokens instead." (Skeletal Swarming, an enchantment of mana
-        # value 5, 6.441 before): while the "instead" is not weighed, the
-        # better link, the two every end step at the value, 0.70 x 6.4413,
-        # above the plain Skeleton every end step (3.2207); 5.4751 once the
-        # upgrade is read (G57, below)
-        ("Skeletal Swarming", 4.5089),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):
@@ -341,23 +327,62 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
     assert 1.4914 < impact.bodies(card, impact.COMMANDER) < 1.4954
 
 
-def test_an_instead_upgrade_on_a_repeating_maker(monkeypatch):
+@pytest.mark.parametrize(
+    ("name", "plain", "upgrade", "hand"),
+    [
+        # "At the beginning of your end step, create a tapped 1/1 black
+        # Skeleton creature token. If a creature died this turn, create two of
+        # those tokens instead." (Skeletal Swarming, an enchantment of mana
+        # value 5, 4.5089 before, the two every end step at the value): the
+        # plain Skeleton every end step in full (3.2207), plus what the second
+        # Skeleton adds at the value, 0.70 x (6.4413 - 3.2207) = 2.2544 (with
+        # G55's ceiling it was 3.8043)
+        ("Skeletal Swarming", 3.2207, 6.4413, 5.4751),
+        # "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of
+        # those tokens instead if you control artifacts named Crown of Empires
+        # and Scepter of Empires." (Throne of Empires, an artifact of mana
+        # value 4, 3.7269 before, the five every use at the value): the one
+        # Soldier every use by the use-rate table in full (1.0648), plus the
+        # four more at the value, 0.70 x (5.3241 - 1.0648) = 2.9815
+        ("Throne of Empires", 1.0648, 5.3241, 4.0463),
+        # "At the beginning of your upkeep, create a 1/1 white Spirit creature
+        # token with flying. If you're the monarch, create a 4/4 white Angel
+        # creature token with flying instead." (Court of Grace, an
+        # enchantment of mana value 4): one token every upkeep either way, so
+        # the upgrade adds none and the card reads the plain part, never
+        # below it (G57: "A card never reads below what it does with no
+        # condition met")
+        ("Court of Grace", 2.5735, 2.5735, 2.5735),
+    ],
+)
+def test_an_instead_upgrade_on_a_repeating_maker(name, plain, upgrade, hand):
     """The owner's ruling G57: "A repeating ability with a better version
     "instead": the plain part in full, the ceiling on what the upgrade adds",
     with the token count's no one-use cap (the owner's ruling of 2026-12-09):
-    the add is read at its condition's value whole. "At the beginning of your
-    end step, create a tapped 1/1 black Skeleton creature token. If a
-    creature died this turn, create two of those tokens instead." (Skeletal
-    Swarming, an enchantment of mana value 5). With the table as it stands
-    (the "instead" not weighed, L1l) the token count reads the better link,
-    the two every end step at the value (0.70 x 6.4413 = 4.5089). With the
-    "instead" read too: the plain Skeleton every end step in full (3.2207),
-    plus what the second Skeleton adds at the value, 0.70 x (6.4413 -
-    3.2207) = 2.2544: 5.4751 (with G55's ceiling it was 3.8043)."""
-    plain = impact.bodies(test_card("Skeletal Swarming"), impact.COMMANDER)
-    assert 4.5069 < plain < 4.5109
-    got = _bodies_without("Skeletal Swarming", frozenset({"L1l"}), monkeypatch)
-    assert 5.4751 - TOLERANCE < got < 5.4751 + TOLERANCE
+    ``impact.upgrade_worths`` over ``impact.body_readings``' one reading, so
+    the add is read at its condition's value whole: plain + 0.70 x (upgrade
+    - plain), each a link read every use with its condition taken off. L1l
+    deleted in the token count's slice 3."""
+    assert abs(hand - (plain + 0.70 * (upgrade - plain))) < TOLERANCE
+    got = impact.bodies(test_card(name), impact.COMMANDER)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+def test_an_instead_whose_check_l1z_reads_as_none_is_held(monkeypatch):
+    """L1lz, held with L1z: "Whenever Krothuss attacks, create a tapped and
+    attacking token that's a copy of another target attacking creature. If
+    that creature is a Kraken, Leviathan, Octopus, or Serpent, create two of
+    those tokens instead." (Krothuss, Lord of the Deep). The controller picks
+    the attacker, so L1z reads the check as no condition (G100 as revised)
+    and the two are read whole every attack: 2 x 0.76454 = 1.5291, as before.
+    Mutation-proof: with L1lz deleted alone the one copy it replaces would be
+    weighed at the rest of the value besides, 1.5291 + 0.30 x 0.76454 =
+    1.7585, more than the two every attack the text can make."""
+    name = "Runo Stromkirk // Krothuss, Lord of the Deep"
+    got = impact.bodies(test_card(name), impact.COMMANDER)
+    assert 1.5291 - TOLERANCE < got < 1.5291 + TOLERANCE
+    loose = _bodies_without(name, frozenset({"L1lz"}), monkeypatch)
+    assert 1.7585 - TOLERANCE < loose < 1.7585 + TOLERANCE
 
 
 def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
@@ -370,14 +395,18 @@ def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
     more quest counters on it, create two of those tokens instead." (Conquest
     Mission, an enchantment of mana value 3): phase leaves the "create two of
     those tokens instead" unparsed, so the "instead" arm the condition gives
-    holds no body link. Held, the plain Borg reads whole, as with the table
-    as it stands (G57: never below what it does with no condition met), not
-    at the rest of the condition's value (0.30 x 1.9004 = 0.5701)."""
+    holds no body link. With L1l deleted (the token count's slice 3) the
+    group is held and the plain Borg reads whole, as before (G57: never below
+    what it does with no condition met), not at the rest of the condition's
+    value (0.30 x 1.9004 = 0.5701): the coordinator's G103, held by its shape.
+    Mutation-proof: with the group not held its plain Borg reads the rest
+    alone."""
     card = test_card("Conquest Mission")
-    plain = impact.bodies(card, impact.COMMANDER)
-    assert 1.8984 < plain < 1.9024
-    got = _bodies_without("Conquest Mission", frozenset({"L1l"}), monkeypatch)
+    got = impact.bodies(card, impact.COMMANDER)
     assert 1.9004 - TOLERANCE < got < 1.9004 + TOLERANCE
+    monkeypatch.setattr(impact, "arms_held", lambda links, _arms: links)
+    loose = impact.bodies(card, impact.COMMANDER)
+    assert 0.5701 - TOLERANCE < loose < 0.5701 + TOLERANCE
 
 
 def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):

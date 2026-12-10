@@ -724,9 +724,17 @@ count-once ceiling; a link that carries "a condition" reads the value on a
 one-shot and the value times its stated-rate repeating reading on a
 repeating maker (``impact.body_worth``: Georgiou, Terran Emperor 22.261 to
 15.583 on Commander, not 5.785).
+The token count, slice 3 (ADR-0070's amendment "the token count, slice 3:
+the outcome rows"): L1l is deleted (R13 and either/or outcomes' S8: an
+"instead" weighed, the arm its condition gives at the value and the one it
+replaces at the rest; on a repeating maker the owner's G57 through
+``impact.upgrade_worths``, the plain part in full and the add at the value,
+whole: Conqueror's Pledge 6.865 to 8.336 and Skeletal Swarming 4.509 to
+5.475 on Commander); L1lz, split off it and held with L1z, keeps Krothuss,
+Lord of the Deep's "instead" off, whose condition L1z reads as none.
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 16 (ten blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 16 (eleven blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3017,6 +3025,16 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
     )
 
 
+def _own_pick_instead(d: BodyRead) -> bool:
+    """L1lz: the instruction sits in an "instead" and the record places on it
+    a check its controller meets by picking their own object (L1z's
+    :data:`_OWN_PICK`): "create a tapped and attacking token that's a copy of
+    another target attacking creature. If that creature is a Kraken,
+    Leviathan, Octopus, or Serpent, create two of those tokens instead."
+    (Krothuss, Lord of the Deep)."""
+    return _in_outcome("instead")(d) and _open_condition(_OWN_PICK)(d)
+
+
 def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
     """L1cn: the instruction sits in the arm of an "otherwise" its condition
     does not give (:func:`terms.weighed_otherwise`) and the record also
@@ -3050,7 +3068,10 @@ def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
 #: check of an opposing target at the one value (the coordinator's G100 as
 #: revised), keeps L1z for a check the controller meets by picking their own
 #: object (G100: no condition), and holds Currency Converter behind L1cn
-#: (G103).
+#: (G103). Its slice 3 deletes the outcome rows: L1l (an "instead", R13 and
+#: either/or outcomes' S8; on a repeating maker G57, its add read whole at
+#: the value, no one-use cap), keeping it on L1z's links as L1lz, held with
+#: L1z.
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3075,6 +3096,10 @@ BODY: tuple[Departure, ...] = (
         " gets by picking their own would read the condition value (Gleeful"
         " Demolition's 'If you controlled that artifact' 2.582 to 1.807 on"
         " Commander, Return Upon the Tide's 'If it's an Elf' 1.635 to 1.144)",
+        # the "instead" its check gives on its links (L1lz) goes with it:
+        # deleted first, the arm it replaces would be weighed at the rest of a
+        # condition L1z reads as none
+        delete_with=("L1lz",),
     ),
     # held: a condition gates the clause it opens (WHERE-PUT; CR 608.2c: "read
     # the whole text and apply the rules of English to the text")
@@ -3263,16 +3288,27 @@ BODY: tuple[Departure, ...] = (
         " no misparsed_shapes row reads yet: with L1u deleted, a token made"
         " every time would read as another player's decision",
     ),
-    # R13 and either/or outcomes' S8: an "instead" weighed, the arm its
-    # condition gives at that condition's value and the other at the rest
+    # held with L1z, split off L1l in the token count's slice 3: on L1z's
+    # links the condition of an "instead" is a check the controller meets by
+    # picking their own object, which L1z reads as none (G100 as revised); the
+    # arm it gives is then read whole, so weighing the arm it replaces at the
+    # rest of the value as well would read more than the text can make
     Departure(
-        "L1l",
+        "L1lz",
         ("branch",),
-        "an 'instead' (a kicker's or another condition's) is no exclusive"
-        " outcome of the token count",
-        24,
-        _in_outcome("instead"),
+        "an 'instead' whose condition is a check the controller meets by"
+        " picking their own object (L1z's links) is no exclusive outcome of the"
+        " token count",
+        1,
+        _own_pick_instead,
         reads=_no_outcome("instead"),
+        blocked_by="L1z's gap (the record does not settle a check its"
+        " controller meets by picking their own object): with L1lz deleted"
+        " before it, Krothuss, Lord of the Deep's 'If that creature is a"
+        " Kraken, Leviathan, Octopus, or Serpent, create two of those tokens"
+        " instead' would read the two whole (L1z: no condition) and the one"
+        " it replaces at the rest of the value besides, 1.529 to 1.758 on"
+        " Commander, above the two every attack the text can make",
     ),
     # held with L1y: on L1y's links the "if you don't" sits after an option
     # under a condition of its own, which the record's view reads as a
