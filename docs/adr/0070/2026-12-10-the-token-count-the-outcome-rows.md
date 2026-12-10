@@ -120,7 +120,7 @@ value and the rest of the value every use, no cap.
 
 ### Part 3: L1o, L1p and L1q deleted (a die, a coin flip, a mode at random), L1pn held
 
-Nine cards move on Commander:
+Nine cards move: eight on Commander, and Delina, Wild Mage on Brawl only, in the last binary digit:
 
 | Card (text, lookup) | Before | After | Hand value |
 |---|---|---|---|
@@ -201,3 +201,21 @@ Files in `~/mtg/tuner-work/cause-graph/impact/token-value-3/`; main's baseline
    (`ci-4222bd06.txt`: every suite green, mtg-utils 14,744 passed); the standing checks on
    4222bd06 (`standing-checks-4222bd06.txt`: "STANDING CHECKS (4222bd06): PASS", a/b 40 PASS,
    c PASS). The simplify pass over the combined diff found nothing to change.
+
+### What the review left (2026-12-10)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-3.md`) worked
+every mover by hand before reading the builder's (all equal: Conqueror's Pledge 0.81727 x
+10.2 = 8.336; Skeletal Swarming 3.2207 + 0.7 x 3.2207 = 5.475; Faramir, Prince of Ithilien
+0.30 x 7.7334 = 2.320, the opponent's choice read once; Comet, Stellar Pup a third per
+activation; Goblin Traprunner 1.5 x 0.7118), found the token count alone moved (22 cards;
+lanes byte-identical; link facts only in the body links' outcome field), that nothing is
+held to one use or to the smaller of two readings, that the four holds are right and
+structural, and that each of seven mutations fails named tests. One text correction, made
+above. Observations for the backlog, none blocking: Urza, Planeswalker, a meld result no
+deck can hold, now sits tenth on 63 Commander need pages (it was already in the top 25 of
+114 on main; its own value did not move); the one condition value applies to Throne of
+Empires' "named Crown and Scepter" and Prismari Pianist's mana-value check, which rise a
+little; Side to Side's "if you win", excluded in writing, would read the condition value
+(not a half) if ever built; The Final Days is the one arm on the bulk that makes fewer
+tokens than the arm it replaces, never met on the counted cast.
