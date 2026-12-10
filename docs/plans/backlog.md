@@ -602,7 +602,25 @@ phase-rs issue.
   (d) a link that keeps `repeatable` though each use removes its card now reads every use at
   the value where the cap hid it: Marit Lage's Slumber 2.196 (one use sacrifices it), Dark
   Depths 1.493, Thopter Assembly 4.899 (returns itself to the hand); none above main; a
-  reading error for `reads.unit_repeats` over `reads.removes_its_card`, a slice of its own. The per-card W numbers of the design's whole, re-derived by slice 0's code,
+  reading error for `reads.unit_repeats` over `reads.removes_its_card`, a slice of its own.
+  SLICE 3 BUILT (ADR-0070's amendment "the token count, slice 3: the outcome rows"; branch
+  `overhaul/token-value-3`): L1l, L1n, L1o, L1p and L1q deleted, so the token count weighs an
+  "instead" (G57 on a repeating maker, its add whole at the value), an "otherwise" (G101), a
+  die's row, a coin flip (G56) and a mode at random: 22 cards, 11 up, 9 down, 2 in the last
+  binary digit; (a) above is closed (L1cn holds Currency Converter's outcome too). Left from
+  it: (e) L1lz, split off L1l and blocked with L1z, keeps Krothuss, Lord of the Deep's
+  "instead" off (its check is the controller's own pick, no condition by G100, so the arm it
+  replaces must read as never: 1.529, 1.758 with L1lz alone deleted); it goes with L1z when
+  the record settles such a check; (f) L1pn, by the coordinator's G102, keeps Mirror March
+  (1.420) and Flock of Rabid Sheep (0.867) at the reading before until the record reads the
+  share of flips until a loss or of X flips (0 by the shared weighing's smaller outcome);
+  (g) Side to Side's arm-wrestle "if you win" (legal nowhere) is a written exclusion: the
+  token count weighs no `won`, and no rule gives an arm-wrestle a chance; (h) found, no
+  number of this slice: an X count in an "instead" arm reads as one (Adipose Offspring's "X
+  of those tokens, where X is the sacrificed creature's toughness", Starnheim Unleashed's
+  foretold X Angels), Delina, Wild Mage's "You may roll again" reads one copy, and Wedding
+  Announcement's trigger is read every end step although the card transforms after its third
+  invitation counter (0.30 x 3.801 = 1.140 now). The per-card W numbers of the design's whole, re-derived by slice 0's code,
   are `~/mtg/tuner-work/cause-graph/impact/token-value-0/W-movers.json` (424 cards, 407
   Commander-legal, after its fix 1). Side to Side's "if
   you win" (L1s's one card, legal nowhere) now shows; it is read whole, as on main, not at
