@@ -1808,7 +1808,7 @@ def test_the_body_table_is_well_formed():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Ten rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Twelve rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
@@ -1824,7 +1824,9 @@ def test_the_body_rows_a_gap_blocks():
     "otherwise" and a condition (Currency Converter), held by the
     coordinator's G103, L1lz the "instead" on L1z's links, whose condition
     L1z reads as none, so weighing the arm it replaces too would read more
-    than the text can make (Krothuss, Lord of the Deep); L1t and L1u hold an
+    than the text can make (Krothuss, Lord of the Deep), L1pn a coin flip
+    the record holds no share for, which the shared weighing would read as
+    nothing (Mirror March), held by the coordinator's G102; L1t and L1u hold an
     "unless" the text does not put on the
     instruction that makes the token ("Counter target spell unless its
     controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
@@ -1842,6 +1844,7 @@ def test_the_body_rows_a_gap_blocks():
         "L1eg",
         "L1cn",
         "L1lz",
+        "L1pn",
     }
     for name in ("Abstruse Interference", "Mage's Attendant"):
         (link,) = _body_links(name, ())
@@ -1956,19 +1959,15 @@ ADDED = {"L48": True}
         # "If it's a permanent card, you may put it onto the battlefield under
         # your control. If you don't, create a 1/1 blue Fish creature token."
         ("L1my", "Fishing Gear", 0, "branch", ("if_not",)),
-        # "roll a d20. 1—9 | Create a 1/1 red Goblin creature token."
-        ("L1o", "Swarming Goblins", 0, "branch", ("die",)),
-        # "Flip a coin. If you win the flip, create a 5/5 colorless Djinn
-        # artifact creature token with flying."
-        ("L1p", "Bottle of Suleiman", 0, "branch", ("flip",)),
+        # "flip a coin until you lose a flip. For each flip you won, create a
+        # token that's a copy of that creature." (a flip the record holds no
+        # share for, held by the coordinator's G102)
+        ("L1pn", "Mirror March", 0, "branch", ("flip",)),
         # "When this creature dies during combat, create four 1/1 green Dog
         # creature tokens." (L48 ADDS the condition the record does not
         # place: with the table, the event's qualifier is one; without it,
         # none, :data:`ADDED`)
         ("L48", "Mongrel Pack", 0, "conditional", False),
-        # "Whenever Cult of Skaro attacks, choose one at random — (…) Sec —
-        # Create a 3/3 black Dalek artifact creature token with menace."
-        ("L1q", "Cult of Skaro", 0, "branch", ("random",)),
     ],
 )
 def test_each_body_row_turns_a_real_card(flag, name, k, fact, without):
@@ -2028,6 +2027,16 @@ def test_every_body_row_has_a_real_card():
         # "Otherwise, create one of those tokens." (an "otherwise": L1n was
         # deleted in the token count's slice 3)
         ("Brood Birthing", 1, "branch", ("otherwise",)),
+        # a die's row, a coin flip and a mode chosen at random (L1o, L1p and
+        # L1q, deleted in the token count's slice 3): "roll a d20. 1—9 |
+        # Create a 1/1 red Goblin creature token."
+        ("Swarming Goblins", 0, "branch", ("die",)),
+        # "Flip a coin. If you win the flip, create a 5/5 colorless Djinn
+        # artifact creature token with flying."
+        ("Bottle of Suleiman", 0, "branch", ("flip",)),
+        # "Whenever Cult of Skaro attacks, choose one at random — (…) Sec —
+        # Create a 3/3 black Dalek artifact creature token with menace."
+        ("Cult of Skaro", 0, "branch", ("random",)),
         # "{1}{W}: Create a 4/4 white Angel creature token with flying. Activate
         # only if this enchantment has four or more quest counters on it." (an
         # activation restriction on a state, G52: L1b was deleted in the token
@@ -2089,19 +2098,18 @@ def test_the_body_facts_the_token_count_shows(name, k, fact, shown):
 
 
 def test_the_outcome_kinds_the_body_rows_turn_back():
-    """Each kind of exclusive outcome the record writes (``terms.OutcomeKind``)
-    whose reading moves a number is turned back to none by a row of its own
-    (L1o to L1q); a label the controller chooses, an "if you win" and an
-    "if you don't" show (their rows L1r, L1s and L1m were deleted in the
-    token count's slice 0: the best label, a chance nobody knows on one card
-    legal in no format, a free decline; L1my keeps an "if you don't" off L1y's
-    links only), and an "instead" and an "otherwise" (L1l and L1n, deleted in
-    its slice 3: L1lz keeps an "instead" off L1z's links only, L1cn an
-    "otherwise" off Currency Converter's); no body link of the bulk sits in a vote, so no row stands
-    for one. Machinery: the coin flip of "Flip a coin. If you win the flip,
-    create a 5/5 colorless Djinn artifact creature token with flying."
-    (Bottle of Suleiman) is read as each kind in turn, so dropping a row
-    fails here."""
+    """Since the token count's slice 3 every kind of exclusive outcome the
+    record writes (``terms.OutcomeKind``) shows on a body link: its slice 0
+    deleted L1r, L1s and L1m (a label, an "if you win", an "if you don't"),
+    its slice 3 L1l, L1n, L1o, L1p and L1q (an "instead", an "otherwise", a
+    die's row, a coin flip, a mode chosen at random), each weighed as the
+    removal and mana numbers weigh it. Three split rows keep one shape off: a
+    coin flip the record holds no share for (L1pn, the coordinator's G102),
+    an "if you don't" on L1y's links (L1my), an "instead" on L1z's (L1lz).
+    No body link of the bulk sits in a vote. Machinery: the coin flip of
+    "Flip a coin. If you win the flip, create a 5/5 colorless Djinn artifact
+    creature token with flying." (Bottle of Suleiman) is read as each kind in
+    turn, and as a flip with no share."""
     tree = trees_for(test_card("Bottle of Suleiman"))[0]
     ((unit, node),) = [
         (unit, node)
@@ -2112,17 +2120,20 @@ def test_the_outcome_kinds_the_body_rows_turn_back():
     found = tm.site(tree, node)
     assert found is not None
     (flip,) = found.record.outcome
-    shown = {"labels", "won", "if_not", "instead", "otherwise"}
-    for kind in set(typing.get_args(tm.OutcomeKind)) - {"vote"}:
+    for kind, share, shown in [
+        *((k, flip.share, True) for k in typing.get_args(tm.OutcomeKind)),
+        ("flip", None, False),
+    ]:
         record = dataclasses.replace(
-            found.record, outcome=(dataclasses.replace(flip, kind=kind),)
+            found.record,
+            outcome=(dataclasses.replace(flip, kind=kind, share=share),),
         )
         read = legacy.BodyRead(
             dataclasses.replace(found, record=record), unit, unit.node, node
         )
         assert legacy.branches(read.site), kind
         got = legacy.body_facts(read, share="you")["branch"]
-        assert got == (legacy.branches(read.site) if kind in shown else ()), kind
+        assert got == (legacy.branches(read.site) if shown else ()), kind
 
 
 def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
@@ -2212,8 +2223,9 @@ def test_every_body_link_of_the_snapshot_has_a_record():
     ``impact/terms-5-tokens/probe.py``); this walks the test snapshot. With
     the whole table a body link reads no outcome but those whose rows the
     token count's slices deleted (a label, an "if you win", an "if you
-    don't" in its slice 0; an "instead" and an "otherwise" in its slice 3),
-    another player's decision only where the record reads one with
+    don't" in its slice 0; an "instead", an "otherwise", a die's row, a
+    coin flip and a mode chosen at random in its slice 3, a coin flip the
+    record holds no share for kept off by L1pn), another player's decision only where the record reads one with
     no table (L1h, deleted in its slice 2), and a condition only where the
     record reads one with no table (the rows its slices 1 and 2 deleted: an
     activation restriction, the small "if you do" rows, the condition rows)
@@ -2238,13 +2250,9 @@ def test_every_body_link_of_the_snapshot_has_a_record():
                 legacy.BODY = saved
             for link, bare, was in zip(full, empty, unadded, strict=True):
                 facts = _body_facts(link)
-                assert set(facts["branch"]) <= {
-                    "labels",
-                    "won",
-                    "if_not",
-                    "instead",
-                    "otherwise",
-                }
+                assert all(
+                    b.share is not None for b in link.branch if b.kind == "flip"
+                ), card["name"]
                 assert facts["opponent_decides"] in (
                     False,
                     bare.opponent_decides,

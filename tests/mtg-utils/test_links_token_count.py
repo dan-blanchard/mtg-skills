@@ -3,9 +3,10 @@ amendments "the token count, slice 0: the machinery, and the rows that move
 nothing", "slice 1: the small rows", "slice 2: the condition rows" and
 "slice 3: the outcome rows").
 
-The first tests turn a fact the table still holds ON for a real card by a
-test-local ``legacy.BODY`` (the rows that hold it deleted here only; the shipped
-table is untouched); the others read the facts the slices turned on. Each reads
+The tests read the facts the slices turned on; a few also turn a fact a held
+row keeps OFF back on for a real card by a test-local ``legacy.BODY`` (the row
+deleted there only; the shipped table is untouched), to show what the row
+holds. Each reads
 the public entry ``impact.bodies(card, board)`` on the Commander board, inside a
 two-sided range around a hand value worked from the card's text and the board's
 inputs: the one condition value 0.70 (``Board.conditional``) and the share of
@@ -48,28 +49,6 @@ def _bodies_without(
         legacy.BODY = saved
     monkeypatch.setattr(impact, "card_body_links", lambda _card: links)
     return impact.bodies(card, impact.COMMANDER)
-
-
-@pytest.mark.parametrize(
-    ("name", "deleted", "hand"),
-    [
-        # a die (S4, CR 706.1a): "When this creature enters, roll a d20. 1—9 |
-        # Create a 1/1 red Goblin creature token. 10—19 | Create two of those
-        # tokens. 20 | Create three of those tokens." (Swarming Goblins, a
-        # creature of mana value 5): 0.85985 x (9/20 x 1 + 10/20 x 2 + 1/20 x 3)
-        ("Swarming Goblins", {"L1o"}, 1.3758),
-        # a coin flip (G56, CR 705.1): "{1}, Sacrifice this artifact: Flip a
-        # coin. If you win the flip, create a 5/5 colorless Djinn artifact
-        # creature token with flying." (Bottle of Suleiman, an artifact of
-        # mana value 4): 0.83404 x 0.5
-        ("Bottle of Suleiman", {"L1p"}, 0.4170),
-    ],
-)
-def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch):
-    """With the rows that hold a fact deleted in a test-local table, the token
-    count reads it through the shared piece, at the hand value."""
-    got = _bodies_without(name, frozenset(deleted), monkeypatch)
-    assert hand - TOLERANCE < got < hand + TOLERANCE
 
 
 @pytest.mark.parametrize(
@@ -293,6 +272,38 @@ def test_the_token_count_reads_a_fact_turned_on(name, deleted, hand, monkeypatch
         # token every land sacrificed either way, 0.70 x 1.3608 + 0.30 x
         # 1.3608, as before
         ("Scouring Swarm", 1.3608),
+        # a die's row at the faces it covers (either/or outcomes' S4, CR
+        # 706.1a: "the die must have N equally likely outcomes"), L1o deleted
+        # in the token count's slice 3: "When this creature enters, roll a
+        # d20. 1—9 | Create a 1/1 red Goblin creature token. 10—19 | Create
+        # two of those tokens. 20 | Create three of those tokens." (Swarming
+        # Goblins, a creature of mana value 5, 2.5796 before, the three
+        # whole): 0.85985 x (9/20 x 1 + 10/20 x 2 + 1/20 x 3)
+        ("Swarming Goblins", 1.3758),
+        # "[0]: Roll a six-sided die. 1 or 2 — [+2], then create two 1/1 green
+        # Squirrel creature tokens." (Comet, Stellar Pup, 5.5727 before, the
+        # two every [0]): 2/6 x 5.5727
+        ("Comet, Stellar Pup", 1.8576),
+        # a coin flip at a half (the owner's G56, CR 705.1: "two possible
+        # outcomes of equal likelihood"), L1p deleted in the token count's
+        # slice 3: "{1}, Sacrifice this artifact: Flip a coin. If you win the
+        # flip, create a 5/5 colorless Djinn artifact creature token with
+        # flying." (Bottle of Suleiman, an artifact of mana value 4, 0.8340
+        # before): 0.83404 x 0.5
+        ("Bottle of Suleiman", 0.4170),
+        # several flips at once, each at a half: "Whenever this creature
+        # attacks, flip three coins. For each flip you win, create a 1/1 red
+        # Goblin creature token that's tapped and attacking." (Goblin
+        # Traprunner, 0.7118 before, one Goblin every attack): three flips,
+        # 3 x 0.5 x 0.7118, UP: the count "for each flip you win" read as one
+        # before
+        ("Goblin Traprunner", 1.0676),
+        # a mode chosen at random at its share (either/or outcomes' S3), L1q
+        # deleted in the token count's slice 3: "Whenever Cult of Skaro
+        # attacks, choose one at random — (…) Sec — Create a 3/3 black Dalek
+        # artifact creature token with menace." (Cult of Skaro, 0.7118 before,
+        # the Dalek every attack): one of four modes, 0.7118 / 4
+        ("Cult of Skaro", 0.1779),
     ],
 )
 def test_the_token_count_reads_the_rows_deleted(name, hand):
@@ -304,6 +315,21 @@ def test_the_token_count_reads_the_rows_deleted(name, hand):
     the board's inputs."""
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
+
+
+def test_a_flip_with_no_share_is_held(monkeypatch):
+    """L1pn, held by the coordinator's G102: "Whenever a nontoken creature you
+    control enters, flip a coin until you lose a flip. For each flip you won,
+    create a token that's a copy of that creature." (Mirror March, an
+    enchantment of mana value 6) keeps its reading before, one copy every
+    nontoken creature of yours entering at the measured rate (1.4195 on
+    Commander). Mutation-proof: with L1pn deleted the record holds no share
+    for the flips until a loss, the shared weighing takes the smaller
+    outcome, and the lost flip makes nothing: 0."""
+    got = impact.bodies(test_card("Mirror March"), impact.COMMANDER)
+    assert 1.4195 - TOLERANCE < got < 1.4195 + TOLERANCE
+    loose = _bodies_without("Mirror March", frozenset({"L1pn"}), monkeypatch)
+    assert loose == 0.0
 
 
 def test_currency_converter_is_held_whole(monkeypatch):

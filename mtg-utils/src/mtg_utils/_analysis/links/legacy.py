@@ -736,10 +736,18 @@ deleted (S5: an "otherwise", the arm its condition gives at the value and
 the other at the rest; on a repeating maker the arm the condition does not
 give at the rest of the value each use, the coordinator's G101: Faramir,
 Prince of Ithilien 7.733 to 2.320); L1cn holds Currency Converter's
-"otherwise" outcome beside its condition (G103).
+"otherwise" outcome beside its condition (G103). L1o, L1p and L1q are
+deleted (S4: a die's row at the faces it covers, CR 706.1a: Swarming Goblins
+2.580 to 1.376; G56: a coin flip at a half each flip, CR 705.1: Bottle of
+Suleiman 0.834 to 0.417, Goblin Traprunner's three flips 0.712 to 1.068; S3:
+a mode chosen at random at its share, Cult of Skaro 0.712 to 0.178); L1pn,
+split off L1p and held by the coordinator's G102, keeps a flip the record
+holds no share for at the reading before (Mirror March, Flock of Rabid
+Sheep). An "if you win" no flip gives (Side to Side's arm-wrestle, legal
+nowhere) still reads whole: the token count weighs no "won".
 The tables as the code has them now: :data:`DRAW` 13 rows (eleven
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 15 (eleven blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3030,6 +3038,16 @@ def _no_outcome(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
     )
 
 
+def _flip_with_no_share(d: BodyRead) -> bool:
+    """L1pn: the instruction sits in a coin flip whose chance the record does
+    not fix (:attr:`terms.Outcome.share` ``None``): "flip a coin until you
+    lose a flip. For each flip you won, create a token that's a copy of that
+    creature." (Mirror March); "Flip X coins. For each flip you win, create a
+    2/2 green Sheep creature token named Rabid Sheep." (Flock of Rabid
+    Sheep)."""
+    return any(o.kind == "flip" and o.share is None for o in d.site.record.outcome)
+
+
 def _own_pick_instead(d: BodyRead) -> bool:
     """L1lz: the instruction sits in an "instead" and the record places on it
     a check its controller meets by picking their own object (L1z's
@@ -3085,7 +3103,10 @@ def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
 #: the value, no one-use cap), keeping it on L1z's links as L1lz, held with
 #: L1z; L1n (an "otherwise", S5; the arm its condition does not give at the
 #: rest of the value each use, the coordinator's G101), L1cn holding
-#: Currency Converter's outcome too (G103).
+#: Currency Converter's outcome too (G103); L1o (a die's row at the faces it
+#: covers, S4), L1p (a coin flip at a half each flip, G56) and L1q (a mode
+#: chosen at random at its share, S3), keeping a flip the record holds no
+#: share for at the reading before as L1pn (G102).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3346,32 +3367,24 @@ BODY: tuple[Departure, ...] = (
         " Warren Chief and Springheart Nantuko would be weighed at the rest of"
         " a condition the text does not give, beside L1y's",
     ),
-    # R13 and either/or outcomes' S4: a die's row at the faces it covers
+    # held by the coordinator's G102, split off L1p in the token count's
+    # slice 3: a coin flip the record holds no share for (flips until a loss,
+    # X flips) keeps the token count's reading before (the link whole), as the
+    # owner left Fiery Gambit's flips until a loss (DRAW L9)
     Departure(
-        "L1o",
+        "L1pn",
         ("branch",),
-        "a die's row is no exclusive outcome of the token count",
-        6,
-        _in_outcome("die"),
-        reads=_no_outcome("die"),
-    ),
-    # G56: a coin flip reads one half in every number
-    Departure(
-        "L1p",
-        ("branch",),
-        "a coin flip's side is no exclusive outcome of the token count",
-        5,
-        _in_outcome("flip"),
+        "a coin flip the record holds no share for is no exclusive outcome of"
+        " the token count",
+        2,
+        _flip_with_no_share,
         reads=_no_outcome("flip"),
-    ),
-    # R13 and either/or outcomes' S3: a mode chosen at random at its share
-    Departure(
-        "L1q",
-        ("branch",),
-        "a mode chosen at random is no exclusive outcome of the token count",
-        1,
-        _in_outcome("random"),
-        reads=_no_outcome("random"),
+        blocked_by="held by G102 at the token count's reading before (Mirror"
+        " March 1.420, Flock of Rabid Sheep 0.867 on Commander) until the"
+        " record reads the share of flips until a loss or of X flips (CR"
+        " 705.1: 'two possible outcomes of equal likelihood'): the shared"
+        " weighing takes the smaller outcome where no share is read, and the"
+        " lost flip makes nothing, so with L1pn deleted both would read 0",
     ),
 )
 
