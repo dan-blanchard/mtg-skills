@@ -313,3 +313,15 @@ mutations failing named tests. What it adds to the text above:
   Hoofprints of the Stag; the card's own activated ability: Spawning Pit, Titan Forge,
   Conversion Chamber, Retrofitter Foundry; an amount not fixed: Drake Hatcher); none is a
   measured supply left unread. Ayula's Influence (a land card from the hand) is borderline.
+
+### The owner's decision on the unmeasured costs (2026-12-11)
+
+The measurement the owner had asked for could not be made on limited's replays (the plan
+`~/mtg/tuner-work/cause-graph/drafts/plan-token-costs.md`; its independent check
+`check-plan-token-costs.md`: do not run: 11 readable makers, 7 and 4 a half against a
+minimum of 20; the two readings differ on 4; one use is 0.944 of today's over the 11).
+Shown that and the thirty Commander-legal makers above, he decided: "Keep today's reading".
+In the token count an activation cost no measured input prices is no count-once reason;
+those makers keep repeating at the use-rate table, and they go on the measurement stage's
+list (engine games on Commander-like boards). The removal number keeps its one-use reading
+for the same costs: the two numbers differ on purpose until measured.

@@ -217,6 +217,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-08: [the token count, slice 2: the condition rows](0070/2026-12-08-the-token-count-the-condition-rows.md) (with the owner's ruling of 2026-12-09: the token count has no one-use cap)
 - 2026-12-10: [the token count, slice 3: the outcome rows](0070/2026-12-10-the-token-count-the-outcome-rows.md)
 - 2026-12-10: [the token count, slice 4: a token maker that cannot repeat does not repeat](0070/2026-12-10-the-token-count-makers-that-cannot-repeat.md)
+- 2026-12-11: [the token count, slice 5: the costs already ruled (a self-supplied cost is a delay; measured shares)](0070/2026-12-11-the-token-count-the-ruled-costs.md)
 
 ## Consequences
 
