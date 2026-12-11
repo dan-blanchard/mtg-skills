@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import plays_extra_lands
+from mtg_utils._analysis.links.deaths import _noncreature_arms
 from mtg_utils._analysis.links.impact import COMMANDER, Board
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import (
@@ -741,7 +742,12 @@ def _counter_filter_kind(node: TypedMirrorNode) -> str | None:
 
 
 def _graveyard_fill_need(
-    core: Sequence[str], subs: Sequence[str], desc: str, *, typed_only: bool = False
+    core: Sequence[str],
+    subs: Sequence[str],
+    desc: str,
+    *,
+    filt: object = None,
+    typed_only: bool = False,
 ) -> Need | None:
     """The need for cards of the filter's types reaching your graveyard: fed by
     every way a card gets there, and by the way the type usually does — a land
@@ -755,16 +761,20 @@ def _graveyard_fill_need(
     permanent goes to its owner's graveyard (CR 701.21a), so an edict only
     other players make fills theirs, and the key holds those too. An edict
     whose player may be you ("Target player sacrifices a creature") stays, and
-    one of another type the filter names feeds it too (Ayara, Furnace Queen's
-    "artifact or creature card": "Target player sacrifices an artifact"). A
-    filter naming no creature reads no edict, as before."""
+    one of a type another arm of ``filt`` admits without a creature feeds it
+    too (``deaths._noncreature_arms``: Ayara, Furnace Queen's "artifact or
+    creature card" takes "Target player sacrifices an artifact"; Desdemona,
+    Freedom's Edge's "creature card ... that's an artifact or that has mana
+    value 3 or less" asks a creature in every arm, so it reads the creature
+    test alone). A filter naming no creature reads no edict, as before."""
     keys = set(_GRAVEYARD_FILL_KEYS)
     predicate = None
     if "Land" in core or {s.lower() for s in subs} & _LAND_SUBTYPE_WORDS:
         keys.add("land_sacrifice_makers")
     if "Creature" in core:
         keys.add("sacrifice_outlets")
-        types = tuple(sorted({c for c in core if c != "Card"}))
+        others = _noncreature_arms(filt, untyped=())
+        types = tuple(sorted({"Creature", *others}))
         predicate = partial(edicts_your_cards, types=types)
     words = tuple(w for w in core if w not in ("Card", "Permanent")) + tuple(subs)
     what = " ".join(sorted(words)) or None
@@ -797,7 +807,11 @@ def _graveyard_take_needs(unit_node: object, desc: str) -> Iterator[Need]:
         if filter_owned_controller(filt) not in (None, "You"):
             continue
         need = _graveyard_fill_need(
-            filter_core_types(filt), filter_subtypes(filt), desc, typed_only=True
+            filter_core_types(filt),
+            filter_subtypes(filt),
+            desc,
+            filt=filt,
+            typed_only=True,
         )
         if need is not None and need.label not in seen:
             seen.add(need.label)
@@ -929,7 +943,7 @@ def _event_need(
         if dest == "Graveyard":
             # "put into your graveyard from anywhere" (CR 603.6c: never a
             # leaves-the-battlefield ability).
-            return _graveyard_fill_need(core, subs, desc)
+            return _graveyard_fill_need(core, subs, desc, filt=valid)
         return None
     if event == "attacks":
         # "creatures enchanted by an Aura you control attack" (Killian): the

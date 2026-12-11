@@ -2331,12 +2331,14 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     return value if isinstance(value, int) else 0
 
 
-def _noncreature_arms(filt: object) -> tuple[str, ...]:
+def _noncreature_arms(
+    filt: object, *, untyped: tuple[str, ...] = ("Permanent",)
+) -> tuple[str, ...]:
     """The types of a filter's arms that admit a permanent that is no
     creature: an arm whose types leave out ``Creature`` (``Permanent``,
-    ``Enchantment``; an arm with no type is a permanent), where one arm's
-    several types are all asked of one object (an "artifact creature" is a
-    creature)."""
+    ``Enchantment``; an arm with no permanent type reads ``untyped``: on the
+    battlefield a permanent), where one arm's several types are all asked of
+    one object (an "artifact creature" is a creature)."""
     out: list[str] = []
     for arm in or_arms(filt):
         if tag_of(arm) != "Typed":
@@ -2345,7 +2347,7 @@ def _noncreature_arms(filt: object) -> tuple[str, ...]:
         # an artifact — Momentum Breaker)
         kinds = _filter_types(arm)
         if "Creature" not in kinds:
-            out.extend(kinds or ["Permanent"])
+            out.extend(kinds or untyped)
     return tuple(dict.fromkeys(out))
 
 

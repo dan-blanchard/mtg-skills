@@ -487,6 +487,27 @@ def test_a_fill_need_for_artifact_cards_reads_the_artifact_edicts_that_can_take_
     assert not satisfies(test_card("Molder Slug"), creatures)
 
 
+def test_a_fill_need_asking_a_creature_in_every_arm_reads_no_artifact_edict():
+    """Desdemona, Freedom's Edge names "target creature card in your graveyard
+    that's an artifact or that has mana value 3 or less": both arms of the
+    filter ask a creature card (an artifact creature in the first), so the
+    edict arm reads the creature test alone (G117) and an artifact edict
+    (Molder Slug) supplies nothing, where a creature edict aimable at yourself
+    (Diabolic Edict) does. The arms are read by structure
+    (``deaths._noncreature_arms``), not the filter's types flattened."""
+    from mtg_utils._analysis.need_reads import edicts_your_cards
+
+    fill = _need(
+        "Desdemona, Freedom's Edge",
+        "Artifact Creature Creature cards reaching your graveyard",
+    )
+    assert isinstance(fill.predicate, partial)
+    assert fill.predicate.func is edicts_your_cards
+    assert fill.predicate.keywords == {"types": ("Creature",)}
+    assert satisfies(test_card("Diabolic Edict"), fill)
+    assert not satisfies(test_card("Molder Slug"), fill)
+
+
 def test_disa_reads_her_lhurgoyf_graveyard_need():
     # Phase leaves Disa's "Whenever a Lhurgoyf permanent card is put into your
     # graveyard from anywhere other than the battlefield" as an Unknown trigger
