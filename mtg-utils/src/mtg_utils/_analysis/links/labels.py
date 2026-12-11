@@ -36,7 +36,7 @@ where a count or an offer is made.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links.deaths import (
@@ -591,3 +591,188 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
         if link.giver == GIVER_TARGET:
             out.add(("opponents", "target"))
     return frozenset(out)
+
+
+# The removal labels: one view per key the label replaces (ADR-0070, "the
+# removal labels: two facts and a view per key"). Each is :func:`removes` (a
+# permanent an opponent controls can leave, by an effect, not straight back)
+# and a condition on the link's facts, stated once. Membership is the strict
+# reading of the card's own text (Dan's decision of 2026-11-28): a kill tied
+# to combat, an untargeted, delayed or granted one is in (the owner's decision
+# of 2026-12-12, "In the key, served"); ``targeted`` tells them apart for a
+# reader that asks (the crimes page, CR 700.13). Nothing reads these yet.
+#
+# One link is in at most one of :func:`removes_one` (destroy, damage, a tuck,
+# a handed-out toughness change), :func:`exiles_one`, :func:`bounces`,
+# :func:`fights` and :func:`shrinks` (their routes and destinations differ);
+# :func:`exiles_until_it_leaves` is an exile, so an O-Ring exile of one
+# permanent is also :func:`exiles_one`; and :func:`land_removal_kind` names
+# any of them that names a land, so "destroy target artifact or land" is both
+# :func:`removes_one` and land destruction. A card holds every view one of its
+# links is in.
+
+#: The routes by which the ``removal`` key takes one permanent outright:
+#: destroy (CR 701.8a), lethal damage (CR 704.5g) and damage to a battle (CR
+#: 120.3h + 704.5v). Damage to a planeswalker (``loyalty``, CR 120.3c +
+#: 704.5i) is not among them: damage that can only remove a planeswalker is
+#: out of the key (the owner's decision of 2026-12-12), and damage that can
+#: also remove a creature has a ``damage`` link of its own instruction.
+_ONE_KILL_ROUTES: frozenset[str] = frozenset({"destroy", "damage", "defense"})
+
+
+def _tucks(link: DeathLink) -> bool:
+    """A move into its owner's library (a tuck: "Put target creature on the
+    bottom of its owner's library" — Condemn)."""
+    return link.route == "move" and link.to == "library"
+
+
+def _hands_out_toughness(link: DeathLink) -> bool:
+    """A toughness change an effect hands out as a static of its own (phase's
+    ``GenericEffect``: "Target creature gets +3/-3 until end of turn" —
+    Nameless Inversion), not phase's ``Pump``, a -1/-1 counter, a switch of
+    power and toughness or a static of the card's own: the ``removal`` key's
+    share of the shrink route (CR 704.5f), the rest the ``removal`` preset's
+    ``toughness_debuff`` (:func:`shrinks`)."""
+    return link.route == "shrink" and link.verb == "GenericEffect"
+
+
+def removes_one(link: DeathLink) -> bool:
+    """The ``removal`` key's view: removal (:func:`removes`) of one permanent
+    (``reach`` one), not of lands alone (land destruction has its own key,
+    :func:`land_removal_kind`), by destroying it, damage to a creature or a
+    battle (:data:`_ONE_KILL_ROUTES`), a tuck (:func:`_tucks`) or a toughness
+    change an effect hands out (:func:`_hands_out_toughness`), and not made
+    by a planeswalker's ultimate (``ultimate``: the coordinator's G118, as
+    Commander Brackets' mass land denial reads it). Damage that can only
+    remove a planeswalker is out ("deals 1 damage to the player or
+    planeswalker it's attacking" — Hellrider; the owner's decision of
+    2026-12-12); an untargeted kill is in ("Whenever this creature deals
+    combat damage to a creature, destroy that creature at end of combat" —
+    Ohran Viper; the owner's decision of 2026-12-12).
+
+    Against :func:`removes`: no exile, return to hand, fight, sacrifice,
+    sweep, other shrink, land-only link or ultimate."""
+    return (
+        removes(link)
+        and link.reach == "one"
+        and not _lands_only(link)
+        and not link.ultimate
+        and (
+            link.route in _ONE_KILL_ROUTES or _tucks(link) or _hands_out_toughness(link)
+        )
+    )
+
+
+def exiles_one(link: DeathLink) -> bool:
+    """The ``exile_removal`` key's view: removal (:func:`removes`) by exiling
+    one permanent (``reach`` one) that is not a land alone ("Exile target
+    creature" — Swords to Plowshares), an exile that lasts until the card
+    leaves included (Oblivion Ring: :func:`exiles_until_it_leaves` too). A
+    blink is no removal (:func:`removes`)."""
+    return (
+        removes(link)
+        and link.route == "move"
+        and link.to == "exile"
+        and link.reach == "one"
+        and not _lands_only(link)
+    )
+
+
+def exiles_until_it_leaves(link: DeathLink) -> bool:
+    """The ``exile_until_leaves`` key's view: removal (:func:`removes`) by an
+    exile that lasts until the card leaves (``back`` ``until_leaves``: "exile
+    another target nonland permanent until this enchantment leaves the
+    battlefield" — Banishing Light; CR 610.3), of one permanent or of every
+    one its filter names (Consulate Crackdown). An exile of your own
+    permanents only is no removal (Glorious Protector)."""
+    return removes(link) and link.to == "exile" and link.back == "until_leaves"
+
+
+def bounces(link: DeathLink) -> bool:
+    """The ``bounce_tempo`` key's view: removal (:func:`removes`) by a return
+    to its owner's hand ("Return target creature to its owner's hand" —
+    Unsummon), of one permanent or of every one its filter names (Evacuation:
+    the key keeps its mass bounces until the board-wipe census, the
+    coordinator's G118)."""
+    return removes(link) and link.route == "move" and link.to == "hand"
+
+
+def fights(link: DeathLink) -> bool:
+    """The ``fight_makers`` key's view: removal (:func:`removes`) by a fight
+    (CR 701.14a: "Each of those creatures deals damage equal to its power to
+    the other creature" — Prey Upon)."""
+    return removes(link) and link.route == "fight"
+
+
+#: The ``land_destruction`` subject of each way a removal link takes a land:
+#: destroyed (CR 701.8a), or moved to exile, to its owner's hand or into a
+#: library (CR 400.1).
+_LAND_REMOVAL_KINDS: dict[tuple[str, str], str] = {
+    ("destroy", "graveyard"): "destroy",
+    ("move", "exile"): "exile",
+    ("move", "hand"): "bounce",
+    ("move", "library"): "tuck",
+}
+
+
+def land_removal_kind(link: DeathLink) -> str:
+    """The ``land_destruction`` subject a removal link (:func:`removes`) that
+    names a land (``Land`` among its types) emits: ``destroy`` ("Destroy
+    target land" — Stone Rain), ``exile``, ``bounce`` or ``tuck``
+    (:data:`_LAND_REMOVAL_KINDS`); ``""`` for any other link. A land
+    sacrifice is the edict walk's (``land_destruction|you|sacrifice``), not
+    this view's; a link that names "permanent" names no land here (Vindicate
+    is no land destruction)."""
+    if not removes(link) or "Land" not in link.types:
+        return ""
+    return _LAND_REMOVAL_KINDS.get((link.route, link.to), "")
+
+
+def removes_lands(link: DeathLink) -> bool:
+    """Whether a link is in the ``land_destruction`` key's view, by any of its
+    four subjects (:func:`land_removal_kind`)."""
+    return bool(land_removal_kind(link))
+
+
+def shrinks(link: DeathLink) -> bool:
+    """The ``removal`` preset's ``toughness_debuff`` view: removal
+    (:func:`removes`) by lowering toughness to 0 (CR 704.5f): a -N/-N ("Target
+    creature gets -2/-2 until end of turn" — Disfigure), -1/-1 counters, a
+    static -N toughness (an Aura's), a switch of power and toughness (CR
+    613.4d), of one creature or of each its filter names; not the toughness
+    change an effect hands out, the ``removal`` key's
+    (:func:`_hands_out_toughness`)."""
+    return removes(link) and link.route == "shrink" and not _hands_out_toughness(link)
+
+
+#: Each view by the key it stands for (the census's and the key slices'
+#: index): ``land_destruction`` by any of its four subjects.
+KEY_VIEWS: dict[str, Callable[[DeathLink], bool]] = {
+    "removal": removes_one,
+    "exile_removal": exiles_one,
+    "exile_until_leaves": exiles_until_it_leaves,
+    "bounce_tempo": bounces,
+    "fight_makers": fights,
+    "land_destruction": removes_lands,
+    "toughness_debuff": shrinks,
+}
+
+
+def key_view_links(tree: ConceptTree, key: str) -> tuple[DeathLink, ...]:
+    """One tree's links in the view of ``key`` (:data:`KEY_VIEWS`) — the read
+    the key's lane will emit on."""
+    view = KEY_VIEWS[key]
+    return tuple(link for link in leave_links(tree) if view(link))
+
+
+def card_key_view_links(card: dict, key: str) -> tuple[DeathLink, ...]:
+    """The card's links in the view of ``key`` (:data:`KEY_VIEWS`), over every
+    face."""
+    view = KEY_VIEWS[key]
+    return tuple(link for link in card_leave_links(card) if view(link))
+
+
+def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
+    """The ``land_destruction`` subjects a card's links emit
+    (:func:`land_removal_kind`)."""
+    return frozenset(kind for link in links if (kind := land_removal_kind(link)))
