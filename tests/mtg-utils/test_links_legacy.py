@@ -1810,17 +1810,16 @@ def test_the_body_table_is_well_formed():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Eight rows cannot be deleted without a wrong answer: L1y an "if you don't" after an
-    option under a condition of its own, which the record's view reads as a
-    condition (a free decline by the text), L1z a check the controller meets
-    by picking their own object, held by the coordinator's G100 as revised
-    (no condition) since the token count's slice 2, L1aa a first clause's
-    condition the record carries onto a token the text gives without it,
-    L1my the "if you don't" outcome on L1y's links, which weighed beside
-    L1y's condition would read it twice, L1eg a mandatory move of a card out
-    of a graveyard (Hofri Ghostforge's exile of the card that died), held by
-    the coordinator's G105, L1cn two complementary "if"s read as an
-    "otherwise" and a condition (Currency Converter), held by the
+    """Six rows cannot be deleted without a wrong answer: L1y an "if you
+    don't" after a payment of the controller's under a condition of its own
+    (Springheart Nantuko's Insect), which the record's view reads as a
+    condition, as it reads one after a payment under no condition (a
+    question for the coordinator), L1z a check the controller meets by
+    picking their own object, held by the coordinator's G100 as revised (no
+    condition) since the token count's slice 2, L1eg a mandatory move of a
+    card out of a graveyard (Hofri Ghostforge's exile of the card that
+    died), held by the coordinator's G105, L1cn two complementary "if"s read
+    as an "otherwise" and a condition (Currency Converter), held by the
     coordinator's G103, L1lz the "instead" on L1z's links, whose condition
     L1z reads as none, so weighing the arm it replaces too would read more
     than the text can make (Krothuss, Lord of the Deep), L1pn a coin flip
@@ -1828,9 +1827,7 @@ def test_the_body_rows_a_gap_blocks():
     nothing (Mirror March), held by the coordinator's G102."""
     assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {
         "L1y",
-        "L1my",
         "L1z",
-        "L1aa",
         "L1eg",
         "L1cn",
         "L1lz",
@@ -1905,15 +1902,12 @@ ADDED = {"L48": True}
         # move of a card out of a graveyard, held by the coordinator's
         # G105)
         ("L1eg", "Hofri Ghostforge", 0, "conditional", True),
-        # "If it's a permanent card, you may put it onto the battlefield under
-        # your control. If you don't, create a 1/1 blue Fish creature token."
-        ("L1y", "Fishing Gear", 0, "conditional", True),
         # "you may pay {1}{G} if this permanent is attached to a creature you
         # control. If you do, create a token that's a copy of that creature.
         # If you didn't create a token this way, create a 1/1 green Insect
-        # creature token." (the Insect's one open condition is the payment's,
-        # carried from the first clause)
-        ("L1aa", "Springheart Nantuko", 0, "conditional", True),
+        # creature token." (an "if you don't" after a payment under a
+        # condition of its own)
+        ("L1y", "Springheart Nantuko", 0, "conditional", True),
         # "create a tapped and attacking token that's a copy of another target
         # attacking creature. If that creature is a Kraken, Leviathan,
         # Octopus, or Serpent, create two of those tokens instead." (an
@@ -1925,9 +1919,6 @@ ADDED = {"L48": True}
             "branch",
             ("instead",),
         ),
-        # "If it's a permanent card, you may put it onto the battlefield under
-        # your control. If you don't, create a 1/1 blue Fish creature token."
-        ("L1my", "Fishing Gear", 0, "branch", ("if_not",)),
         # "flip a coin until you lose a flip. For each flip you won, create a
         # token that's a copy of that creature." (a flip the record holds no
         # share for, held by the coordinator's G102)
@@ -2072,9 +2063,10 @@ def test_the_outcome_kinds_the_body_rows_turn_back():
     deleted L1r, L1s and L1m (a label, an "if you win", an "if you don't"),
     its slice 3 L1l, L1n, L1o, L1p and L1q (an "instead", an "otherwise", a
     die's row, a coin flip, a mode chosen at random), each weighed as the
-    removal and mana numbers weigh it. Three split rows keep one shape off: a
-    coin flip the record holds no share for (L1pn, the coordinator's G102),
-    an "if you don't" on L1y's links (L1my), an "instead" on L1z's (L1lz).
+    removal and mana numbers weigh it. Two split rows keep one shape off: a
+    coin flip the record holds no share for (L1pn, the coordinator's G102)
+    and an "instead" on L1z's links (L1lz); L1my (an "if you don't" on L1y's
+    links) went in the blocked rows' slice.
     No body link of the bulk sits in a vote. Machinery: the coin flip of
     "Flip a coin. If you win the flip, create a 5/5 colorless Djinn artifact
     creature token with flying." (Bottle of Suleiman) is read as each kind in
@@ -2126,7 +2118,7 @@ def _body_neither(name: str, deleted: frozenset[str]) -> list[tuple[int, str]]:
 
 
 def test_the_body_rows_each_row_is_deleted_with():
-    """L1y is deleted with L1my (its "if you don't" outcome), L1z with L1lz
+    """L1z is deleted with L1lz
     (the "instead" its check gives: "If that creature is a Kraken, Leviathan,
     Octopus, or Serpent, create two of those tokens instead." — Krothuss,
     Lord of the Deep: L1lz deleted alone leaves the record's outcome beside
@@ -2145,7 +2137,6 @@ def test_the_body_rows_each_row_is_deleted_with():
     Rogue creature token." (Currency Converter): L1cn deleted alone leaves
     the record's condition and outcome."""
     assert {d.flag: d.delete_with for d in legacy.BODY if d.delete_with} == {
-        "L1y": ("L1my",),
         "L1z": ("L1lz",),
     }
     for name in (

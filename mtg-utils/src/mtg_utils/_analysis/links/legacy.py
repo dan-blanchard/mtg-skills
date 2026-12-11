@@ -779,10 +779,17 @@ no condition (:func:`terms.paid_mandatory`), deleting BODY L1v; an "if you
 do" after an instruction whose targets number up to N (phase's
 ``multi_target`` from 0, which the record leaves out as a term) waits on the
 controller's own free option, how many targets they choose (CR 601.2c,
-603.3d), deleting BODY L1x (the coordinator's G62 reads no condition there).
+603.3d), deleting BODY L1x (the coordinator's G62 reads no condition there); an "if
+you don't" after the controller's own free option under a condition of its
+own is a free decline (:func:`terms.free_conditional_option`, the owner's
+FREE-DECLINE), and the condition of an ability's first clause no longer
+reaches its own option's "if you don't" arm (WHERE-PUT), deleting BODY L1my
+and L1aa and narrowing L1y to Springheart Nantuko, whose option is a
+payment (a question for the coordinator: an "if you don't" after a payment
+reads a condition).
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 9 (eight blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 7 (six blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -2794,12 +2801,12 @@ def _on_share(d: BodyRead) -> tm.Site:
 #: and reads no condition there, ``terms.carried``), a check its controller
 #: meets by picking their own object (L1z), any other check of the
 #: instruction's own chosen target (no row since the token count's slice 2:
-#: the one condition value, G100), a first clause's condition the record
-#: carries onto an instruction that has none of its own (L1aa), any other (no
-#: row since the token count's slice 2 deleted L1c: the one condition value).
+#: the one condition value, G100), any other (no row since the token count's
+#: slice 2 deleted L1c: the one condition value; a first clause's condition
+#: carried onto its own option's "if you don't" arm, L1aa's, is no longer
+#: placed there since the blocked rows' slice).
 _RESTRICTION, _X_PAID, _OWN_PICK = "restriction", "x paid", "own pick"
 _OWN_TARGET, _PLAIN = "own target", "plain"
-_FIRST_CLAUSE_ONLY = "first clause only"
 
 
 def _checks_a_target(leaf: object) -> bool:
@@ -2903,19 +2910,13 @@ def _condition_kind(d: BodyRead, c: tm.Condition) -> str:
     the record marks (``narrowed``) or the structure shows
     (:func:`_own_target_checks`), is L1z's where the controller meets it by
     picking their own object (:func:`_own_pick_checks`) and
-    :data:`_OWN_TARGET` otherwise; a first clause's condition carried onto an
-    instruction whose every open condition is such a carry (``placed``
-    ``first_clause``) is L1aa's."""
+    :data:`_OWN_TARGET` otherwise."""
     if c.placed == "restriction":
         return _RESTRICTION
     if c.read_as == "x_needed":
         return _X_PAID
     if c.read_as == "narrowed" or c.leaf in _own_target_checks(d):
         return _OWN_PICK if c.leaf in _own_pick_checks(d) else _OWN_TARGET
-    if c.placed == "first_clause" and all(
-        o.placed == "first_clause" for o in tm.open_conditions(d.site)
-    ):
-        return _FIRST_CLAUSE_ONLY
     return _PLAIN
 
 
@@ -3175,26 +3176,6 @@ BODY: tuple[Departure, ...] = (
         # condition L1z reads as none
         delete_with=("L1lz",),
     ),
-    # held: a condition gates the clause it opens (WHERE-PUT; CR 608.2c: "read
-    # the whole text and apply the rules of English to the text")
-    Departure(
-        "L1aa",
-        ("conditional", "own_condition"),
-        "a first clause's condition the record carries onto a token instruction"
-        " with no condition of its own is no condition of the token count",
-        1,
-        _open_condition(_FIRST_CLAUSE_ONLY),
-        reads=_without_condition(_FIRST_CLAUSE_ONLY),
-        blocked_by="the record carries the condition of a sentence's first clause"
-        " onto every instruction of the sentence, and of the sentences after"
-        " it, where the text gates only the clause it opens (Springheart"
-        " Nantuko's 'you may pay {1}{G} if this permanent is attached to a"
-        " creature you control. If you do, create a token that's a copy of that"
-        " creature. If you didn't create a token this way, create a 1/1 green"
-        " Insect creature token': the attachment gates the payment, the Insect"
-        " comes whenever no copy was made): with L1aa deleted, a token the text"
-        " gives unconditionally would read the condition value",
-    ),
     # held, split off L1e in the token count's slice 1: a mandatory move of a
     # card out of the controller's graveyard ("Whenever another nontoken
     # creature you control dies, exile it. If you do, create a token that's a
@@ -3221,28 +3202,30 @@ BODY: tuple[Departure, ...] = (
         " the condition value under the ceiling (1.141 to 0.602 on Commander,"
         " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl)",
     ),
-    # FREE-DECLINE: "An 'if you don't' after the controller's own free option
-    # is no condition": declining is open whether or not the option's own
-    # condition holds
+    # held, narrowed in the blocked rows' slice: the record's view reads the
+    # "if you don't" after the controller's own FREE option under a condition
+    # of its own as a free decline (terms.free_conditional_option, the owner's
+    # FREE-DECLINE), but not after a payment, as it reads an "if you don't"
+    # after a payment under no condition (a condition): whether the decline
+    # of a payment is free is a question for the coordinator
     Departure(
         "L1y",
         ("conditional", "own_condition"),
-        "an 'if you don't' after an option of the controller's under a"
+        "an 'if you don't' after a payment of the controller's under a"
         " condition of its own is no condition of the token count",
-        3,
+        1,
         _after_option_under_a_condition("did_not"),
         reads=_drop_after,
-        blocked_by="terms.after_is_condition reads a free decline only after a"
-        " free option or an action of the controller's, decided by the"
-        " controller, not after an option under a condition of its own (the"
-        " wait's waits_on 'conditional_option' and its decider None on every"
-        " such link: Fishing Gear's 'If it's a permanent card, you may put it"
-        " onto the battlefield (...) If you don't, create'): with L1y deleted,"
-        " a token the controller always gets by declining would read the"
-        " condition value",
-        # its "if you don't" outcome (L1my) goes with it: deleted first, the
-        # arm would be weighed beside L1y's condition
-        delete_with=("L1my",),
+        blocked_by="a question for the coordinator: Springheart Nantuko's 'you"
+        " may pay {1}{G} if this permanent is attached to a creature you"
+        " control. If you do, create a token that's a copy of that creature."
+        " If you didn't create a token this way, create a 1/1 green Insect"
+        " creature token' waits on a payment, and the record's view reads an"
+        " 'if you don't' after a payment as a condition"
+        " (terms.after_is_condition; terms.free_conditional_option frees only"
+        " an option that gives nothing up): with L1y deleted, the Insect"
+        " reads the condition value (1.197 to 0.838 on Commander, 1.243 to"
+        " 0.870 limited, 1.458 to 1.021 Brawl)",
     ),
     # held by the coordinator's G103: two complementary "if"s the record reads
     # as an "otherwise" AND a condition keep the token count's reading before
@@ -3276,7 +3259,7 @@ BODY: tuple[Departure, ...] = (
     # qualifier, reaches the four numbers. It ADDS a condition the record
     # does not place (the record reads the event as no terms,
     # terms.TRIGGER_EVENT_CONDITIONS), as the other three tables' L48 does;
-    # it comes after the rows that drop a condition (L1z, L1aa, L1cn), which
+    # it comes after the rows that drop a condition (L1z, L1cn), which
     # would drop it too. A station tier phase writes as the trigger's
     # EventTime (D-7 Battle Cruiser's "3+ | At the beginning of combat on
     # your turn", Type-03 Borg Vessel; terms._station_tier) is such a state
@@ -3318,28 +3301,6 @@ BODY: tuple[Departure, ...] = (
         " instead' would read the two whole (L1z: no condition) and the one"
         " it replaces at the rest of the value besides, 1.529 to 1.758 on"
         " Commander, above the two every attack the text can make",
-    ),
-    # held with L1y: on L1y's links the "if you don't" sits after an option
-    # under a condition of its own, which the record's view reads as a
-    # condition (L1y); weighing the arm too would read that condition twice,
-    # so the outcome stays off those links until L1y goes (R13, either/or
-    # outcomes' S8 and FREE-DECLINE then read it: the better arm)
-    Departure(
-        "L1my",
-        ("branch",),
-        "an 'if you don't' after an option of the controller's under a"
-        " condition of its own (L1y's links) is no exclusive outcome of the"
-        " token count",
-        3,
-        lambda d: (
-            _after_option_under_a_condition("did_not")(d) and _in_outcome("if_not")(d)
-        ),
-        reads=_no_outcome("if_not"),
-        blocked_by="L1y's gap (terms.after_is_condition reads no free decline"
-        " after an option under a condition of its own): with L1my deleted"
-        " before it, the 'if you don't' arm of Fishing Gear, Rulik Mons,"
-        " Warren Chief and Springheart Nantuko would be weighed at the rest of"
-        " a condition the text does not give, beside L1y's",
     ),
     # held by the coordinator's G102, split off L1p in the token count's
     # slice 3: a coin flip the record holds no share for (flips until a loss,

@@ -3411,6 +3411,18 @@ class _Builder:
         after = self._after(ctx, done) if done is not None else None
         if after is not None and delayed:
             after = dataclasses.replace(after, delayed=True)
+        if after is not None and after.relation == "did_not":
+            # the "if you don't" arm of the first clause's own option is not
+            # gated by that clause's condition: where it fails the option is
+            # not taken and the arm happens ("you may pay {1}{G} if this
+            # permanent is attached to a creature you control. If you do,
+            # create a token that's a copy of that creature. If you didn't
+            # create a token this way, create a 1/1 green Insect creature
+            # token." — Springheart Nantuko; WHERE-PUT: a condition gates the
+            # clause it opens)
+            first = getattr(root, "execute", None) or root
+            if after.on == self.index.get(id(getattr(first, "effect", None))):
+                conditions = [c for c in conditions if c.placed != "first_clause"]
         if after is not None and after.on is None:
             unplaced.append(UNPLACED_AFTER)
         if not self._own_option(root, decides, after):
@@ -5246,11 +5258,34 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     if a.relation == "otherwise_of" and weighed_otherwise(s):
         # the "otherwise" of an "if you do", weighed as its arm
         return False
+    if a.relation == "did_not" and free_conditional_option(s, a, share=share):
+        return False
     return not (
         a.relation == "did_not"
         and a.waits_on in ("free_option", "action")
         and a.decider == "you"
     )
+
+
+def free_conditional_option(s: Site, a: After, *, share: Share | None = None) -> bool:
+    """Whether the wait is on an option under a condition of its own
+    (``conditional_option``) that is the controller's own "you may" and gives
+    nothing of theirs up as it is done (:attr:`TreeTerms.given_with` empty):
+    "If it's a permanent card, you may put it onto the battlefield under your
+    control. If you don't, create a 1/1 blue Fish creature token." (Fishing
+    Gear). Its "if you don't" is a free decline whether or not the option's
+    own condition holds, for where the condition fails the option cannot be
+    taken and the decline's arm happens (the owner's FREE-DECLINE: "An "if
+    you don't" after the controller's own free option is no condition"). An
+    option that gives something up (a payment: "you may pay {1}{G} if this
+    permanent is attached to a creature you control" — Springheart Nantuko)
+    is not free, as an "if you don't" after a payment under no condition is
+    not (:func:`after_is_condition`)."""
+    if a.waits_on != "conditional_option" or a.on is None:
+        return False
+    return option_deciders(s.terms.get(a.on), share=share) == {
+        "you"
+    } and not s.terms.given_with.get(a.on)
 
 
 def conditional(s: Site, *, share: Share | None = None) -> bool:

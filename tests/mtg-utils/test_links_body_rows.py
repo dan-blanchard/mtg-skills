@@ -185,3 +185,75 @@ def test_uchuulon_keeps_its_token_count(board, hand):
     assert bodies(test_card("Uchuulon"), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )
+
+
+# ── L1y, L1my, L1aa: an "if you don't" after an option under its own condition ─
+
+
+@pytest.mark.parametrize("name", ["Fishing Gear", "Springheart Nantuko"])
+def test_the_decline_arm_holds_no_condition_of_the_option(name):
+    # "If it's a permanent card, you may put it onto the battlefield under
+    # your control. If you don't, create a 1/1 blue Fish creature token."
+    # (Fishing Gear); "you may pay {1}{G} if this permanent is attached to a
+    # creature you control. (...) If you didn't create a token this way,
+    # create a 1/1 green Insect creature token." (Springheart Nantuko): where
+    # the option's condition fails the arm happens, so the condition is not
+    # carried onto it (WHERE-PUT)
+    records = _token_records(name)
+    arm = records[-1]
+    assert arm.conditions == ()
+    after = arm.after
+    assert after is not None
+    assert (after.relation, after.waits_on) == ("did_not", "conditional_option")
+
+
+def test_a_free_options_decline_is_no_condition():
+    # Fishing Gear's option (put the card onto the battlefield) gives nothing
+    # up: a free decline (FREE-DECLINE)
+    tree = trees_for(test_card("Fishing Gear"))[0]
+    found = [
+        tm.site(tree, node)
+        for unit in tree.units
+        for _c, node in deaths.instructions(unit.effects)
+        if deaths.makes_creature_tokens(tree, unit, node)
+    ]
+    (fish,) = found
+    assert fish is not None
+    assert tm.free_conditional_option(fish, fish.record.after)
+    assert not tm.after_is_condition(fish)
+
+
+def test_a_payments_decline_is_held():
+    # Springheart Nantuko's option is a payment of {1}{G}: the record's view
+    # reads its decline as a condition, as after a payment under no
+    # condition; L1y holds the card at its reading before (a question for
+    # the coordinator)
+    (tree,) = trees_for(test_card("Springheart Nantuko"))[:1]
+    found = [
+        tm.site(tree, node)
+        for unit in tree.units
+        for _c, node in deaths.instructions(unit.effects)
+        if deaths.makes_creature_tokens(tree, unit, node)
+    ]
+    insect = found[-1]
+    assert insect is not None
+    assert tm.after_is_condition(insect)
+    (link,) = card_body_links(test_card("Springheart Nantuko"))
+    assert link.conditional is False
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # main's readings: Fishing Gear's Fish under its carrier word (G73),
+        # Rulik Mons's Goblin and Springheart Nantuko's Insect whole
+        ("Fishing Gear", "limited", 0.5987),
+        ("Fishing Gear", "brawl", 0.5107),
+        ("Fishing Gear", "commander", 0.7358),
+        ("Springheart Nantuko", "limited", 1.2431),
+        ("Springheart Nantuko", "brawl", 1.4578),
+        ("Springheart Nantuko", "commander", 1.1974),
+    ],
+)
+def test_the_l1y_cards_keep_their_token_count(name, board, hand):
+    assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
