@@ -18,6 +18,43 @@ as posted is in `docs/plans/phase-upstream-issues/filed/`). Every other draft an
 already in phase's confirmed-misparse census, ours, or a duplicate of an open
 phase-rs issue.
 
+**The removal link gaps left** (ADR-0070's amendment "before the removal lanes become
+labels: the link gaps the census found", 2026-12-13; census
+`~/mtg/tuner-work/cause-graph/drafts/design-removal-label.md`, outputs
+`~/mtg/tuner-work/cause-graph/impact/removal-link-gaps/`)
+
+- **A recovered exile has no route.** `recovery.mark_unread` keys the exile family on
+  phase's tag, and a parked exile's concept is `change_zone`, so its stated condition is
+  not marked (Krond the Dawn-Clad's "if it's enchanted", Stalking Leonin's "if it's
+  controlled by the chosen player"); "that player" (O-Kagachi, Vengeful Kami) and "for each
+  other player" (Kaya, Spirits' Justice) are not in its reading; Time to Reflect is the one
+  clean card. Read in a trial build with every exile (not kept): Sculpted Sunburst and Selective
+  Obliteration read as full sweeps (6.496 and 4.021 on Commander) where each keeps
+  creatures. Needs: the mark keyed on the recovery's token, a side mark, a keep count.
+- **A recovered mass destroy of what a row reads** (Gauntlets of Chaos' "destroy all Auras
+  attached to them"): held; what it spares is not in the reading.
+- **Phase binds a damage instruction's target to the wrong object** (each a
+  `misparsed_shapes` row keyed on structure): Dead Reckoning (its "target creature" written
+  as the "it" of the graveyard card: yours 0.4501 on Commander, either by the text);
+  Cragganwick Cremator ("target player or planeswalker" lost, read as damage to the card
+  itself: yours 0.8831, none by the text); Vial Smasher the Fierce and Curse of the Pierced
+  Heart (the planeswalker "that player controls" written `controller: You`, facts only).
+  Mythos of Illuna: phase drops the copy's added fight.
+- **"Destroy the rest"** (Divine Reckoning, Last One Standing): phase writes the rest as the
+  set chosen; a row writing the destroy of what was not chosen, with its keeps, closes it.
+- **Flanking a static grants** (Agility, Sidewinder Sliver; CR 702.25a): no phase node; a
+  builder of the keyword's own trigger on the holder (Suq'Ata Lancer's printed one reads
+  0.0624 on Commander).
+- **Bounces left**: an "it" a choice or a parked sacrifice named (Barrin's Spite, Run Away
+  Together, Planar Overlay, Decoy Gambit, Slogurk, the Overslime, Together Forever,
+  Barbarian Guides); Raise the Palisade's chosen type; the recovered bounces (Consuming
+  Tide, Psychic Pickpocket); a trigger's own object on events outside
+  `deaths._EVENTS_ON_THE_BATTLEFIELD` (Dissipation Field's damage event); Kiora, Master of
+  the Depths' emblem (an ultimate, the removal family's Q5); Prepare // Fight's dropped face.
+- **Combustion Man's own side** (a question, not built): its parked "unless" reads the
+  condition value on both shares (0.4074 on Commander yours); read as G58's declined option
+  it would be 0.5820.
+
 **From the cause-graph exploration (2026-11-27, grilled 2026-11-28; `docs/plans/cause-graph-exploration-2026-11-27.md`, results in `~/mtg/tuner-work/cause-graph/`)**
 
 - **One queryable store for the analysis-side data** (2026-12-01; Dan's request after the
