@@ -217,3 +217,55 @@ def test_that_permanent_or_player_is_the_target_chosen():
 )
 def test_gap_2_movers(name, board, side, hand):
     assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Gap 5: "Destroy those creatures" read as one object ──────────────────────
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=_id)
+def test_a_wrath_of_what_is_attached_to_any_creature_reads_as_a_wrath(board):
+    # End Hostilities ({3}{W}{W}): "Destroy all creatures and all permanents
+    # attached to creatures." Every creature, and what is attached to any of
+    # them: a sweep, read as Fumigate ({3}{W}{W}: "Destroy all creatures.")
+    # is to the last digit. Its arm of permanents attached to creatures was
+    # read as "attached to that creature" (Eaten by Spiders), reach one.
+    end, fumigate = test_card("End Hostilities"), test_card("Fumigate")
+    for side in ("theirs", "yours"):
+        assert impact(end, board, side)[0] == pytest.approx(
+            impact(fumigate, board, side)[0], abs=1e-9
+        )
+    assert sweeps_for_a_row(end, board)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # Day of Black Sun ({X}{B}{B}, X read as the cast's: mana value 5):
+        # "Each creature with mana value X or less loses all abilities until
+        # end of turn. Destroy those creatures." Fumigate's sweep (1.8973 /
+        # 1.4479 / 6.4962 on their side) times the board's share of creatures
+        # with mana value at most the X its caster picks (0.892 / 0.955 /
+        # 0.989, the number's intermediate). Was 0: "those" read as one
+        # untyped object.
+        (LIMITED, 1.6924),
+        (BRAWL, 1.3827),
+        (COMMANDER, 6.4247),
+    ],
+    ids=_id,
+)
+def test_those_creatures_after_a_group_are_the_group(board, hand):
+    card = test_card("Day of Black Sun")
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, abs=WITHIN)
+    assert sweeps_for_a_row(card, board)
+
+
+def test_what_gap_5_holds():
+    # Divine Reckoning: "Each player chooses a creature they control. Destroy
+    # the rest." Phase writes "the rest" as the set chosen; nothing in its
+    # structure tells it from "those". It keeps its reach-one link.
+    (link,) = [
+        link
+        for link in card_leave_links(test_card("Divine Reckoning"))
+        if link.route == "destroy"
+    ]
+    assert link.reach == "one"

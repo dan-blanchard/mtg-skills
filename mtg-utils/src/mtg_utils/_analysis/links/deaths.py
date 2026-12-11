@@ -1814,6 +1814,16 @@ def _link(
         # life" (Killing Wave): the "it" is each object of the population the
         # ability repeats over, every one of them
         target = looped
+    population = (
+        _population_before(unit, node)
+        if unit is not None and tag_of(target) == "TrackedSet"
+        else None
+    )
+    if population is not None:
+        # "Each creature with mana value X or less loses all abilities until
+        # end of turn. Destroy those creatures." (Day of Black Sun): "those"
+        # are every creature the effect before it applies to
+        target = population
     an_it = unit is not None and tag_of(target) in _IT
     if an_it:
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
@@ -1889,6 +1899,7 @@ def _link(
         return None
     if reach == "one" and (
         looped is not None
+        or population is not None
         or acts_on_a_group(node, unit)
         or sacrifices_every_match(node)
     ):
@@ -1897,8 +1908,9 @@ def _link(
         group is not None
         or (looped is None and tag_of(getattr(node, "target", None)) == "ParentTarget")
         # "and all Equipment attached to that creature" (Eaten by Spiders):
-        # what is attached to the target, no sweep
-        or "AttachedToHost" in filter_predicates(target)
+        # what is attached to the target, no sweep; "all permanents attached
+        # to creatures" (End Hostilities) is attached to every creature
+        or _attached_to_an_earlier_object(target)
     ):
         # a mass verb over the targets chosen before it ("Choose any target,
         # then choose another target for each time this spell was kicked.
@@ -3158,6 +3170,43 @@ def _owned_by_you(filt: object) -> bool:
             tag_of(prop) == "Owned" and getattr(prop, "controller", None) == "You"
             for prop in list_field(filt, "properties")
         )
+    )
+
+
+def _population_before(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
+    """The group the instruction just before ``node`` applies a continuous
+    effect to (a ``GenericEffect`` whose one static's affected objects are a
+    filter, no choice), which a "those" (``TrackedSet``) after it names, or
+    ``None``."""
+    before = None
+    for cnode in unit.effects:
+        if cnode.node is node:
+            break
+        before = cnode.node
+    else:
+        return None
+    if tag_of(before) != "GenericEffect":
+        return None
+    affected = [
+        getattr(sdef, "affected", None)
+        for sdef in list_field(before, "static_abilities")
+    ]
+    if len(affected) != 1 or tag_of(affected[0]) not in _FILTERS:
+        return None
+    return affected[0]
+
+
+def _attached_to_an_earlier_object(target: object) -> bool:
+    """Whether a filter names permanents attached to an object an earlier
+    instruction named ("all Equipment attached to that creature" — Eaten by
+    Spiders: phase's ``AttachedTo{Host{ParentTarget}}``), not to any object
+    of a type ("all permanents attached to creatures" — End Hostilities)."""
+    return any(
+        tag_of(prop) == "AttachedTo"
+        and tag_of(to := getattr(prop, "to", None)) == "Host"
+        and tag_of(getattr(to, "filter", None)) in _BACK_REFERENCES
+        for arm in or_arms(target)
+        for prop in list_field(arm, "properties")
     )
 
 
