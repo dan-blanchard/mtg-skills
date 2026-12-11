@@ -1490,9 +1490,10 @@ phase-rs issue.
   as a `Pump` on any one target (a misparse no row writes yet; no number moves: its sweep
   is the ability's better link). (f) USES L60b, Soul Diviner: a grammar read of a list of
   card types, so the removal's filter is the whole list. (g) The anaphora walk skips a
-  `ChooseFromZone` pick as it skipped a hand reveal's; no link reads one there today. From the review, no number moving: `terms.gated_by_its_trigger` writes a
+  `ChooseFromZone` pick as it skipped a hand reveal's; no link reads one there today. From the review, no number moving: `terms.gated_by_its_trigger` wrote a
   hideaway play's gating event as the game's where the trigger is the controller's own
-  action (Widespread Thieving's `own_condition`, known wrong, read by no number); the gate
+  action (Widespread Thieving's `own_condition`: closed by record fixes, part seven, fix
+  4, the gate the controller's own where the trigger names them as the event's player); the gate
   also takes the hideaway's own look at 0.70 though the look happens as the card enters
   (Smuggler's Buggy 0.832, 1.010 with the look unconditioned; about 0.964 as the chance it
   connects at least once); no test pins the gate's exemption for step triggers or fix 6's
@@ -1510,19 +1511,21 @@ phase-rs issue.
   use in full by G72, 0.553 on Commander; released by a measured input of the instant and
   sorcery cards in your graveyard by turn) and G98 as revised on the review (Neera reads the one condition value by the owner's COST
   ruling: built by record fixes, part six, fix 2, 0.589 to 0.412 on Commander; that the spell
-  given up is also a card taken is a note for the card-draw number). (k) Fix 5's carried wait is wrong on four cards (Break Out, Whiskervale
-  Forerunner, Forgotten Lore, Shrouded Lore): `reads.acts_on_earlier_result` takes the
-  nearest earlier clause, but there the back reference names the dig's set or the first
-  choice. No number reads it. (l) A discard given up as an ability resolves, for a play or a
+  given up is also a card taken is a note for the card-draw number). (k) Closed by record fixes, part seven, fix 4: `reads.acts_on_earlier_result` walks
+  past earlier clauses that themselves act on a back reference or that phase parked, so
+  Break Out's, Whiskervale Forerunner's, Forgotten Lore's and Shrouded Lore's last
+  instruction carries no wait; no number moved. (l) A discard given up as an ability resolves, for a play or a
   cast (Party Thrasher, Ral and the Implicit Maze's chapter II, The Infamous Cruelclaw's
   alternative cost), is priced as a cost (`spends`) but is not counted as a card taken
   (`DrawLink.discards` 0). An activation cost's discard is counted (`draws._cost_discard`),
   and so is a together discard (Akki Ronin, `discards` 1). Party Thrasher's play also reads
   both exiled cards (amount 2) where the text plays the one chosen. Card draw only. (m)
-  `Decider.aligned` for another player's "may" reads the clause's actor, so it is True on
-  gains that are the controller's: Bane, Lord of Darkness's "target opponent may have you
-  draw a card" (Shakedown Heavy's same words read False), and Covenant of Minds's "put those
-  cards into your hand". No number reads it: only another player's share does. (n) Zur's
+  `Decider.aligned` for another player's "may" reads the side the instruction's player
+  slot names since record fixes, part seven, fix 4 (`terms._Builder._gains_for`: Bane,
+  Lord of Darkness's "target opponent may have you draw a card" False, as Shakedown
+  Heavy's). Left: Covenant of Minds's "Target opponent may choose to put those cards into
+  your hand", a clause phase parked whose player the record reads as the opponent (True,
+  known wrong). No number reads it. (n) Zur's
   Weirding's "Otherwise, that player draws a card" is the draw it replaced, so no card is
   gained; the number reads 0.238 on Commander. (o) Sin Prodder and Protection Racket have no
   card-draw link for "Otherwise, put that card into your hand". (p) Closed by record fixes,

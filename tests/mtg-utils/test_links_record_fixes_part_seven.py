@@ -195,3 +195,45 @@ def test_ib_halfheart_keeps_its_reading(board, hand):
     # removal rows)
     card = test_card("Ib Halfheart, Goblin Tactician")
     assert impact(card, BOARDS[board], "theirs")[0] == pytest.approx(hand, abs=0.002)
+
+
+# ── fix 4: facts logged known wrong ────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name", ["Break Out", "Whiskervale Forerunner", "Forgotten Lore", "Shrouded Lore"]
+)
+def test_a_back_reference_past_another_reads_no_carried_wait(name):
+    # "Put the rest on the bottom of your library" names the cards looked at,
+    # not the card an "if you didn't" put into the hand; "Then put the last
+    # chosen card into your hand" happens whether or not {G} was paid
+    (tree,) = trees_for(test_card(name))
+    assert not tm.terms(tree).result_carried
+
+
+@pytest.mark.parametrize("name", ["Party Thrasher", "Canoptek Wraith"])
+def test_a_back_reference_to_a_waiting_clause_still_carries(name):
+    (tree,) = trees_for(test_card(name))
+    assert tm.terms(tree).result_carried
+
+
+@pytest.mark.parametrize(
+    ("name", "aligned"),
+    [
+        # "target opponent may have you draw a card": the gain is yours
+        ("Bane, Lord of Darkness", False),
+        # "defending player may have you draw a card"
+        ("Shakedown Heavy", False),
+        # "defending player may draw a card": that player's own
+        ("Harbor Guardian", True),
+    ],
+)
+def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
+    (tree,) = trees_for(test_card(name))
+    (decider,) = [
+        d
+        for rec in tm.terms(tree).values()
+        for d in rec.decides
+        if d.who == "another" and d.how == "may"
+    ]
+    assert decider.aligned is aligned

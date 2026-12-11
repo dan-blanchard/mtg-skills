@@ -16149,24 +16149,36 @@ EARLIER_RESULTS: frozenset[str] = frozenset(
 
 def acts_on_earlier_result(root: object, effect_node: object) -> object | None:
     """The effect of the nearest earlier clause of ``effect_node``'s chain
-    (the clause its ``sub_ability`` continues, ``owner_index``), where
-    ``effect_node`` acts on what an earlier clause named or made: its target,
-    or a property of what it looks for, is a back reference
-    (:data:`EARLIER_RESULTS`), never a player slot's (a player an earlier
-    clause named is no object it made). "you may discard a card. If you do,
-    exile the top two cards of your library, then choose one of them. You may
-    play that card this turn." (Party Thrasher): the play acts on the card the
-    choice made; "If you do, choose a land you control. Then search your
-    library for up to two basic land cards which have the same name as the
-    chosen land" (Canoptek Wraith): the search acts on the land chosen.
+    (the clause its ``sub_ability`` continues, ``owner_index``) that can have
+    named or made what it acts on, where ``effect_node`` acts on what an
+    earlier clause named or made: its target, or a property of what it looks
+    for, is a back reference (:data:`EARLIER_RESULTS`), never a player slot's
+    (a player an earlier clause named is no object it made). "you may discard
+    a card. If you do, exile the top two cards of your library, then choose
+    one of them. You may play that card this turn." (Party Thrasher): the
+    play acts on the card the choice made; "If you do, choose a land you
+    control. Then search your library for up to two basic land cards which
+    have the same name as the chosen land" (Canoptek Wraith): the search acts
+    on the land chosen. An earlier clause that itself acts on a back
+    reference names no object of its own, nor does a clause phase parked
+    (its back references cannot name what a parked clause made): the walk
+    goes on past them ("If you didn't put the revealed card onto the
+    battlefield this way, put it into your hand. Put the rest on the bottom
+    of your library" — Break Out: the rest of the cards looked at, not the
+    card put into the hand; "You may pay {G}. If you do, repeat this process
+    (...) Then put the last chosen card into your hand." — Forgotten Lore).
     ``None`` where it acts on no such reference or has no earlier clause."""
     if not _acts_on_a_result(effect_node):
         return None
+    index = owner_index(root)
     wrapper = find_owner_wrapper(root, effect_node)
-    parent = (
-        owner_index(root).sub_parents.get(id(wrapper)) if wrapper is not None else None
-    )
-    return getattr(parent, "effect", None) if parent is not None else None
+    parent = index.sub_parents.get(id(wrapper)) if wrapper is not None else None
+    while parent is not None:
+        earlier = getattr(parent, "effect", None)
+        if not (_acts_on_a_result(earlier) or tag_of(earlier) == "Unimplemented"):
+            return earlier
+        parent = index.sub_parents.get(id(parent))
+    return None
 
 
 def _acts_on_a_result(effect_node: object) -> bool:

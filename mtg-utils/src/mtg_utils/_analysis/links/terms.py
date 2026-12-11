@@ -4196,7 +4196,7 @@ class _Builder:
             decides = tuple(
                 dataclasses.replace(d, aligned=self._aligned(ctx, node, d))
                 if d.who in MAY_BE_YOU
-                else dataclasses.replace(d, aligned=self._acts_for(ctx, node) == d.who)
+                else dataclasses.replace(d, aligned=self._gains_for(ctx, node) == d.who)
                 if d.who == "another" and d.how == "may"
                 else d
                 for d in rec.decides
@@ -4246,6 +4246,21 @@ class _Builder:
         if d.carried:
             return self._acts_for(ctx, node) == d.who
         return tag_of(node) == "Sacrifice" or not _picks_a_permanent(node)
+
+    def _gains_for(self, ctx: _Ctx, node: TypedMirrorNode) -> Who:
+        """The player an instruction acts for as the side its player slot
+        names, whoever decides it (``reads.instruction_player``'s ``side``,
+        not its ``opponent_decides``): "target opponent may have you draw a
+        card" (Bane, Lord of Darkness) acts for you, as "defending player may
+        have you draw a card" (Shakedown Heavy) does; "defending player may
+        draw a card" (Harbor Guardian) for that player. A sacrifice's is its
+        sacrificer (:meth:`_acts_for`)."""
+        if tag_of(node) == "Sacrifice" or ctx.unit is None:
+            return self._acts_for(ctx, node)
+        player = r.instruction_player(
+            ctx.unit, ctx.root, node, _player_slot(node), self.tree
+        )
+        return _SIDE_WHO[player.side]
 
     def _acts_for(self, ctx: _Ctx, node: TypedMirrorNode) -> Who:
         """The player an instruction acts for, by the shared player read
@@ -4804,7 +4819,10 @@ def gated_by_its_trigger(s: Site) -> Site:
     trigger's own event is a condition of it, which the instruction's record
     does not hold (its own trigger delivers it), read as the owner's ruling
     G48 reads an event's qualifier ("keeps the condition value until the
-    event's rate reads it"). A record of no trigger, or of a trigger at a step
+    event's rate reads it"). The gate is the controller's own where the
+    trigger names them as the event's player ("Whenever you cast a
+    multicolored spell" — Widespread Thieving: ``reads.triggering_player_side``),
+    else the game's. A record of no trigger, or of a trigger at a step
     (an event of the turn structure, which every turn the card is out holds),
     is ``s`` itself."""
     unit = s.unit
@@ -4813,7 +4831,7 @@ def gated_by_its_trigger(s: Site) -> Site:
     gate = Condition(
         "action_this_turn",
         f"{LINKED_TRIGGER_EVENT}:{unit.trigger_event}",
-        "game",
+        "yours" if r.triggering_player_side(unit) == "you" else "game",
         "intervening",
         "open",
     )
