@@ -12970,6 +12970,10 @@ def _sac_actor_scope(
     (symmetric across whoever's permanent left). The trigger gate excludes an
     activated/spell OPTIONAL "may sacrifice a land" downside (Chain of Vapor —
     ParentTargetController, an optional bounce rider, not an edict)."""
+    if rules and unit is not None and tag_of(effect_filter(node)) == "TrackedSet":
+        source = _tracked_set_source(unit, node)
+        if source is not None:
+            return _tracked_set_actor(unit, source)
     ctrl = filter_controller(effect_filter(node))
     if ctrl == "ScopedPlayer":
         # a villainous choice's "They sacrifice …" names the facing player
@@ -13041,6 +13045,47 @@ def _sac_actor_scope(
         # Veil's "Separate all permanents target player controls")
         return TARGETED_PLAYERS if rules else "opponents"
     return None
+
+
+def _tracked_set_source(
+    unit: AbilityUnit, node: TypedMirrorNode
+) -> TypedMirrorNode | None:
+    """The instruction just before a sacrifice of "those" objects (phase's
+    ``TrackedSet``) where it names them by a player of its own: a choice of
+    targets or a sacrifice (:func:`_tracked_set_actor`); ``None`` for any
+    other (a token made, a creature returned or pumped: Thatcher Revolt, Wake
+    the Dead), read by the sacrificed filter as before."""
+    prev = None
+    for cnode in unit.effects:
+        if cnode.node is node:
+            break
+        prev = cnode.node
+    if isinstance(prev, TypedMirrorNode) and tag_of(prev) in (
+        "TargetOnly",
+        "Sacrifice",
+    ):
+        return prev
+    return None
+
+
+def _tracked_set_actor(unit: AbilityUnit, source: TypedMirrorNode) -> str | None:
+    """Who sacrifices "those" objects that ``source``, the instruction just
+    before the sacrifice (:func:`_tracked_set_source`), named: their
+    controller (CR 701.21a: "A player can't sacrifice ... something that's a
+    permanent they don't control"). A choice of targets names the targets'
+    controller, any player's where its filter names none
+    (:data:`TARGETED_PLAYERS`: "Choose two target creatures controlled by the
+    same player. That player sacrifices one of them of their choice" —
+    Incriminate; CR 115.1: targets are chosen as the spell is put on the
+    stack); a sacrifice names its own sacrificer ("Target opponent sacrifices
+    a creature ... that player sacrifices two of those creatures of their
+    choice instead" — Gideon's Triumph)."""
+    if tag_of(source) == "Sacrifice":
+        return sacrifice_actor(unit, source, rules=True)
+    chosen = effect_filter(source)
+    if tag_of(chosen) in ("Typed", "Or", "And") and not filter_controller(chosen):
+        return TARGETED_PLAYERS
+    return _sac_actor_scope(source, unit, rules=True)
 
 
 def _parent_is_an_opponents_watched_object(

@@ -1605,6 +1605,42 @@ def host_side(tree: ConceptTree, affected: object) -> str | None:
     return None
 
 
+def _holder_side(
+    tree: ConceptTree, holder: object, unit: AbilityUnit | None = None
+) -> str:
+    """Whose the permanent holding an ability the card hands out is: the card
+    itself, or a token it made, yours; a filter's by :func:`host_side` (an
+    Equipment's creature, an Aura's by its enchant restriction), yours where
+    it names only permanents you own ("Commander creatures you own have …" —
+    Cultist of the Absolute; :func:`_owned_by_you`, CR 110.2), else by the
+    filter's controller, any player's where it names none ("All creatures
+    have …")."""
+    if tag_of(holder) not in _FILTERS:
+        return "yours"
+    if _owned_by_you(holder):
+        return "yours"
+    return host_side(tree, holder) or _side(filter_controller(holder, unit), "either")
+
+
+#: A side read from a holder's point of view (the keys) as the card's
+#: controller sees it, where the holder is another player's.
+_ANOTHER_PLAYERS_VIEW: dict[str, str] = {"yours": "theirs", "theirs": "either"}
+
+
+def _held_by(whose: str, holder: str) -> str:
+    """``whose`` read as the holder's controller's (CR 109.5: "you" in an
+    ability is its controller; CR 603.3a: a triggered ability's controller is
+    its source's), as the card's controller sees it: unchanged where the
+    holder is yours; any player's where it can be anyone's; where it is
+    another player's, their own permanent is another player's to you and
+    their opponents' anyone's (you among them)."""
+    if holder == "yours" or whose == "self":
+        return whose
+    if holder == "either":
+        return "either"
+    return _ANOTHER_PLAYERS_VIEW.get(whose, whose)
+
+
 def _link(
     tree: ConceptTree,
     node: TypedMirrorNode,
@@ -1792,9 +1828,7 @@ def _link(
         repeatable = False
     if held:
         # the holder's controller pays or acts, whoever that is
-        whose = host_side(tree, holder) or _side(
-            filter_controller(holder, unit), "either"
-        )
+        whose = _holder_side(tree, holder, unit)
     elif tag_of(target) == "SelfRef":
         whose = "self"
     elif route == "sacrifice":
@@ -1856,6 +1890,17 @@ def _link(
         # "Whenever equipped creature is dealt damage, destroy it" (Hot Soup):
         # the creature the Equipment or Aura is on (``host_side``)
         whose = host_side(tree, _watched(unit)) or whose
+    if holder is not _THE_CARD and not held and role == "effect":
+        # "you" in an ability the card hands out is whoever holds it (CR
+        # 109.5, 603.3a): "Enchanted creature has 'At the beginning of your
+        # upkeep, sacrifice a creature'" (Inevitable End) is that creature's
+        # controller's sacrifice, any player's where the Aura enchants any
+        # creature. A cost the holder's controller pays (CR 602.2) is held as
+        # the card's controller's: the number has no reading of a cost
+        # another player may choose to pay, and would count it as removal
+        # ("Enchanted creature has flying and 'Sacrifice a creature: …'" —
+        # Fallen Ideal; the backlog).
+        whose = _held_by(whose, _holder_side(tree, holder, unit))
     narrowed = () if whose == "self" else _narrowing(event or target)
     if attached and not on_host:
         # "Destroy target enchanted creature" (Ramses Overdark) on a card that
