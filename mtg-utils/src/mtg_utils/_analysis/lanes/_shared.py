@@ -417,9 +417,10 @@ def sacrificing_side(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
     filter gives that object to one (Michiko Konda, Truth Seeker's "a source
     an opponent controls"); "those" targets or creatures the instruction
     before it named are their controller's (Incriminate's "That player
-    sacrifices one of them", any player's). With no ``unit`` (an ability a static grants),
-    the sacrificed filter's controller alone. A "keep some, sacrifice the rest" is every
-    player's, you among them, whoever chooses (Cataclysm; Tragic Arrogance)."""
+    sacrifices one of them", any player's). With no ``unit`` (an ability a
+    static grants), the sacrificed filter's controller alone. A "keep some,
+    sacrifice the rest" is every player's, you among them, whoever chooses
+    (Cataclysm; Tragic Arrogance)."""
     if tag_of(node) == "ChooseAndSacrificeRest":
         return "either"
     actor = (

@@ -62,7 +62,11 @@ from mtg_utils._analysis.links.supplies import (
 )
 from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
-from mtg_utils._card_ir.crosswalk.core import iter_typed_nodes, walk_effect_chain
+from mtg_utils._card_ir.crosswalk.core import (
+    iter_typed_nodes,
+    trigger_def_unit,
+    walk_effect_chain,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
     BLINK_RETURNS,
@@ -1656,6 +1660,7 @@ def _link(
     mana: int | None = None,
     made: _Made | None = None,
     share: terms.Share | None = None,
+    granted: AbilityUnit | None = None,
 ) -> DeathLink | None:
     """The death link one instruction makes, if any; with ``leaves``, the link
     of any instruction that moves a permanent off the battlefield, whatever its
@@ -1665,7 +1670,11 @@ def _link(
     corrected scope (``reads.corrected_scope``) anywhere; ``root`` is the
     ability whose wrappers name who acts and who decides; ``made`` is what an
     earlier instruction of the same ability made or put onto the battlefield,
-    which a reference to it names (:data:`_MADE_REFERENCES`)."""
+    which a reference to it names (:data:`_MADE_REFERENCES`). ``granted`` is
+    the unit of a trigger the card hands out (``core.trigger_def_unit``), read
+    only for which player its instruction names: who sacrifices and the player
+    its combat damage was dealt to (its other reads keep no unit: the
+    backlog)."""
     tag = tag_of(node) or ""
     routed = EFFECT_ROUTES.get(tag) or (LEAVE_ROUTES.get(tag) if leaves else None)
     if routed is None:
@@ -1832,7 +1841,7 @@ def _link(
     elif tag_of(target) == "SelfRef":
         whose = "self"
     elif route == "sacrifice":
-        whose = "yours" if role == "cost" else sacrificing_side(unit, node)
+        whose = "yours" if role == "cost" else sacrificing_side(unit or granted, node)
         if whose == "yours" and unit is not None and an_it:
             whose = _sacrificed_it_side(
                 unit, node, target, cnode.sacrificed_it if cnode else ""
@@ -1875,7 +1884,7 @@ def _link(
         whose = "theirs"
     if whose == "either" and _your_creatures_by_what_they_did(unit, node, target):
         whose = "yours"
-    if whose == "either" and _the_damaged_players(unit, target):
+    if whose == "either" and _the_damaged_players(unit or granted, target):
         # "Whenever ~ deals combat damage to a player, choose target creature
         # that player controls. The player sacrifices that creature" (Ashling,
         # the Extinguisher): the player it damaged is the one it attacked, an
@@ -3777,6 +3786,14 @@ def _granted_links(
         words += ("an opponent's choice",)
     made: _Made | None = None
     granted_use = _granted_use(tree, definition, kind, holder)
+    # a granted trigger's own unit, for which player its instructions name
+    # (CR 603.3a: it is its holder's trigger, read as a printed one is):
+    # "this creature has 'Whenever this creature deals combat damage to a
+    # player, that player sacrifices a creature of their choice'" (Demon of
+    # Wailing Agonies) is the damaged player's sacrifice, another player's
+    trigger_unit = (
+        trigger_def_unit(trigger) if isinstance(trigger, TypedMirrorNode) else None
+    )
     for cnode in walk_effect_chain(definition):
         effect = cnode.node
         found: list[DeathLink] = []
@@ -3792,6 +3809,7 @@ def _granted_links(
             mana=mana,
             made=made,
             share=share,
+            granted=trigger_unit,
         )
         made = _next_made(tree, effect, made, holder)
         if link:

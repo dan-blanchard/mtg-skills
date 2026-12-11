@@ -844,9 +844,11 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
         # Demon of Wailing Agonies: "Lieutenant — As long as you control your
         # commander, this creature gets +2/+2 and has "Whenever this creature
         # deals combat damage to a player, that player sacrifices a creature of
-        # their choice."" Was theirs 0.8001, yours 0.8599 on Commander.
+        # their choice."" Was theirs 0.8001, yours 0.8599 on Commander. The
+        # damaged player is another player (ADR-0070's amendment "before the
+        # edict lane becomes a label", fix 2): yours 0.
         ("Demon of Wailing Agonies", COMMANDER, "theirs", 0.5600),
-        ("Demon of Wailing Agonies", COMMANDER, "yours", 0.6019),
+        ("Demon of Wailing Agonies", COMMANDER, "yours", 0.0),
         # Tyrant's Familiar: "Lieutenant — (...) has "Whenever this creature
         # attacks, it deals 7 damage to target creature defending player
         # controls."" Was theirs 0.4310 / 0.3367 / 0.7633.

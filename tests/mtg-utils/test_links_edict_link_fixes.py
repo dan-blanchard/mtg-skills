@@ -110,3 +110,40 @@ def test_fix_1_movers(name, board, side, hand):
 @pytest.mark.parametrize("name", ["Incriminate", "Inevitable End"])
 def test_fix_1_movers_enter_the_removal_row(name, board):
     assert removes_for_a_row(test_card(name), board)
+
+
+# ── Fix 2: a granted combat-damage trigger read as either side ─────────────────
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=_id)
+@pytest.mark.parametrize(
+    ("name", "theirs"),
+    [
+        # Demon of Wailing Agonies: "Lieutenant — As long as you control your
+        # commander, this creature (...) has "Whenever this creature deals
+        # combat damage to a player, that player sacrifices a creature of their
+        # choice."" The damaged player is the one it attacked, another player
+        # (CR 506.2, 508.1b), as on Demon of Loathing's printed trigger: the
+        # granted trigger's own unit names them. Its opposing number is
+        # unchanged (0.3581 / 0.2801 / 0.5600); yours was 0.5109 / 0.5599 /
+        # 0.6019.
+        ("Demon of Wailing Agonies", (0.3581, 0.2801, 0.5600)),
+        # Commando Raid: "Until end of turn, target creature you control gains
+        # "When this creature deals combat damage to a player, you may have it
+        # deal damage equal to its power to target creature that player
+        # controls."" Theirs unchanged (0.5552 / 0.3986 / 0.8030); yours was
+        # 0.6453 / 0.4768 / 0.6248.
+        ("Commando Raid", (0.5552, 0.3986, 0.8030)),
+    ],
+)
+def test_fix_2_the_damaged_player_is_another_player(name, theirs, board):
+    card = test_card(name)
+    index = [LIMITED, BRAWL, COMMANDER].index(board)
+    assert _sides(name) == ["theirs"]
+    assert impact(card, board, "yours")[0] == 0.0
+    assert impact(card, board, "theirs")[0] == pytest.approx(theirs[index], abs=WITHIN)
+
+
+def _sides(name: str) -> list[str]:
+    """Whose each of the card's leave links takes, in link order."""
+    return [link.whose for link in card_leave_links(test_card(name))]
