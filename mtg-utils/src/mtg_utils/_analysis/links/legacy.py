@@ -2150,13 +2150,16 @@ def _recovered_after_yours(d: DeathRead) -> bool:
     instruction), not a free option of theirs, which the record reads as no
     condition since G62's slice (:func:`terms.free_choice`: Lurking
     Spinecrawler's "you may choose a nonland card in your hand. If you
-    do")."""
+    do"), nor a mandatory one the board prices (:func:`terms.paid_mandatory`:
+    since record fixes, part seven, fix 3, the trigger's own object given up,
+    "sacrifice it. If you do" — Ib Halfheart, Goblin Tactician)."""
     a = d.site.record.after
     return (
         d.via == VIA_RECOVERED
         and a is not None
         and a.decider in (None, "you")
         and not tm.free_choice(a)
+        and not tm.paid_mandatory(a)
     )
 
 
@@ -2342,33 +2345,30 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a clause phase left unparsed that waits on an 'if you do' of the"
         " controller's own instruction (a payment, an action or a mandatory"
-        " instruction) reads no condition for it",
+        " instruction the board does not price) reads no condition for it",
         # 3 since G62's slice, item 2: Lurking Spinecrawler's "you may choose
         # a nonland card in your hand. If you do" is the controller's own free
         # option, no condition by the record (terms.free_choice); item 3
-        # narrowed the row's predicate to leave it
-        3,
+        # narrowed the row's predicate to leave it. 2 since record fixes, part
+        # seven, fix 3: Ib Halfheart, Goblin Tactician's "sacrifice it. If you
+        # do" gives up the trigger's own object, priced by the record
+        # (terms.paid_mandatory: the coordinator's G107, no condition by the
+        # owner's ruling on "Do X. If you do, Y" with X mandatory), today's
+        # reading, no number moving
+        2,
         _recovered_after_yours,
         reads=_drop_after,
-        blocked_by="the record reads an 'if you do' after the controller's own"
-        " instruction as a condition, where the owner's rulings price a cost by"
-        " its supply (mana, a measured supply; 'Do X. If you do, Y' with X"
-        " mandatory, a cost priced by its supply: CR 118.12) and read a 'you"
-        " may' of the controller's that gives nothing up as an option, no"
-        " condition: with L16e deleted, Ib Halfheart, Goblin"
-        " Tactician's 'Whenever another Goblin you control becomes blocked,"
-        " sacrifice it. If you do, it deals 4 damage to each creature blocking"
-        " it.' would read the condition value though the Goblin it sacrifices"
-        " is the one the trigger names, there to sacrifice (theirs 0.181 to"
-        " 0.127 on Commander, out of the limited and Brawl removal rows); the"
-        " row also keeps Giant Albatross's and Which of You Burns Brightest?'s"
-        " mana paid on a trigger at main's reading (no condition), where the"
-        " ruling on costs gives the condition value (Commander 0.132 to about"
-        " 0.092 on each side; no row): a number move left for its own slice,"
-        " not a wrong answer (a"
-        " free option's part left the row with G62's slice: Lurking"
-        " Spinecrawler's 'you may choose a nonland card in your hand. If you do'"
-        " is no condition by the record, terms.free_choice)",
+        blocked_by="a rate for mana paid as a trigger or a spell resolves: the"
+        " row keeps Giant Albatross's 'When this creature dies, you may pay"
+        " {1}{U}. If you do, for each creature that dealt damage to this"
+        " creature this turn, destroy that creature unless its controller pays"
+        " 2 life.' and Which of You Burns Brightest?'s 'you may pay {X}. If you"
+        " do, this scheme deals X damage to target opponent ...' at main's"
+        " reading (no condition), where the ruling on costs gives the"
+        " condition value until such mana is priced (Commander 0.132 to about"
+        " 0.092 on each side for Giant Albatross; no row; the use-rate table,"
+        " measured on activated abilities, would read about 0.036): a number"
+        " move left for its own slice, not a wrong answer",
     ),
     Departure(
         "L16c",

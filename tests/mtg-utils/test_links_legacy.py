@@ -683,12 +683,15 @@ def test_an_empty_removal_table_reads_the_record_alone():
         # "When you control no Swamps, sacrifice this creature.": the state the
         # trigger watches read as an intervening "if"
         ("L48", "Barbarian Outcast", "Sacrifice", "conditional", True, False),
-        # "Whenever another Goblin you control becomes blocked, sacrifice it. If
-        # you do, it deals 4 damage to each creature blocking it.": the "if you
-        # do" of the controller's own mandatory sacrifice (blocked)
+        # "When this creature dies, you may pay {1}{U}. If you do, for each
+        # creature that dealt damage to this creature this turn, destroy that
+        # creature unless its controller pays 2 life.": mana paid as the
+        # trigger resolves (blocked; Ib Halfheart, Goblin Tactician's
+        # mandatory sacrifice of its trigger's own Goblin left the row with
+        # record fixes, part seven, fix 3)
         (
             "L16e",
-            "Ib Halfheart, Goblin Tactician",
+            "Giant Albatross",
             "Unimplemented",
             "conditional",
             False,

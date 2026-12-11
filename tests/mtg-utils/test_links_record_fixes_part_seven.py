@@ -20,10 +20,12 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._card_ir.clause_grammar import parked_discard_count
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 # ── fix 1: a recovered discard is a card taken ─────────────────────────────────
@@ -167,3 +169,29 @@ def test_fix_2_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )
+
+
+# ── fix 3: the trigger's own object given up is no condition ───────────────────
+
+
+def test_the_triggers_own_object_given_up_is_priced():
+    # "Whenever another Goblin you control becomes blocked, sacrifice it. If
+    # you do, it deals 4 damage to each creature blocking it."
+    (tree,) = trees_for(test_card("Ib Halfheart, Goblin Tactician"))
+    tt = tm.terms(tree)
+    key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "sub_ability", "effect"))
+    after = tt[key].after
+    assert after is not None
+    assert (after.waits_on, after.what) == ("mandatory", ("event_object",))
+    assert tm.paid_mandatory(after)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"), [("limited", 0.1617), ("brawl", 0.1729), ("commander", 0.1810)]
+)
+def test_ib_halfheart_keeps_its_reading(board, hand):
+    # main's reading, no number moving (G107: no condition; 0.127 on
+    # Commander at the condition value, out of the limited and Brawl
+    # removal rows)
+    card = test_card("Ib Halfheart, Goblin Tactician")
+    assert impact(card, BOARDS[board], "theirs")[0] == pytest.approx(hand, abs=0.002)

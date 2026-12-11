@@ -41,6 +41,7 @@ from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import supplies
 from mtg_utils._card_ir.crosswalk import reads as r
+from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
@@ -132,6 +133,7 @@ What = Literal[
     "plain_creature",
     "land",
     "named_sacrifice",
+    "event_object",
     "other_permanents_tapped",
     "discard",
     "life",
@@ -1954,6 +1956,36 @@ def _watches_itself(ctx: _Ctx, target: object) -> bool:
     )
 
 
+def _event_object(ctx: _Ctx, node: object) -> What | None:
+    """``event_object`` where a resolving instruction sacrifices the permanent
+    its trigger's event names, other than the card, and that permanent is
+    named as the controller's own ("Whenever another Goblin you control
+    becomes blocked, sacrifice it. If you do, it deals 4 damage to each
+    creature blocking it." — Ib Halfheart, Goblin Tactician: phase's
+    "it", ``ParentTarget``, naming no earlier object, on a trigger whose
+    ``valid_card`` is a Goblin you control): what is given up is the
+    trigger's own object, there to give up as the trigger resolves, as the
+    card itself is (the owner's ruling on "Do
+    X. If you do, Y" with X mandatory: "Giving up the card itself is always
+    payable and is no condition"; the coordinator's G107; CR 701.21a: a
+    player sacrifices only a permanent they control). ``None`` for anything
+    else, the card itself among them."""
+    if tag_of(node) != "Sacrifice" or ctx.kind not in _TRIGGER_KINDS:
+        return None
+    target = getattr(node, "target", None)
+    if tag_of(target) == "ParentTarget":
+        # an "it" no earlier clause names: the trigger's own object, phase's
+        # event-context reading (``boosts.trigger_referent``)
+        if ctx.unit is None or named_object(ctx.unit, node) is not None:
+            return None
+    elif tag_of(target) != "TriggeringSource":
+        return None
+    watched = getattr(ctx.root, "valid_card", None)
+    if tag_of(watched) in (None, "SelfRef"):
+        return None
+    return "event_object" if r.filter_controller(watched) == "You" else None
+
+
 def _itself_in_a_graveyard(ctx: _Ctx, target: object) -> bool:
     """Whether ``target`` is the card itself where its own trigger finds it in
     a graveyard: one that works only from there
@@ -3467,7 +3499,7 @@ class _Builder:
             return None
         if tag_of(node) == "ChooseOneOf":
             return self._one_of_payment(key, node, ctx)
-        what = _what(node) or _action_what(ctx, node)
+        what = _event_object(ctx, node) or _what(node) or _action_what(ctx, node)
         if what is None:
             return None
         reason = self._payment(key, node, "resolution", surface, what)
@@ -4854,13 +4886,18 @@ def paid_mandatory(a: After) -> bool:
     """A mandatory "Do X. If you do, Y" whose X the board prices
     (:func:`_mandatory_cost`): the card itself, "always payable" (the owner's
     ruling: "sacrifice this Equipment. If you do, draw three cards" — Mystery
-    Key), or a payment whose supply the count-once whitelist measures (a
+    Key), the permanent its trigger's event names, there as the trigger
+    resolves (``event_object``: "Whenever another Goblin you control becomes
+    blocked, sacrifice it. If you do" — Ib Halfheart, Goblin Tactician; the
+    coordinator's G107), or a payment whose supply the count-once whitelist measures (a
     plain creature, a land of a basic land type, the card's own counters it
     entered with, mana: "Sacrifice a Mountain. If you do" — The First
     Eruption; "remove a hope counter from this enchantment. If you do" — Dawn
     of a New Age): no condition. What the board cannot price (an artifact, a
     creature of a named kind) keeps the condition value."""
-    return _mandatory_cost(a) and (a.what == ("the_card",) or a.supply == ("measured",))
+    return _mandatory_cost(a) and (
+        a.what in (("the_card",), ("event_object",)) or a.supply == ("measured",)
+    )
 
 
 def _priced_wait(a: After) -> bool:

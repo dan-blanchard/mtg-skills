@@ -1480,9 +1480,10 @@ phase-rs issue.
   "if you do" after mana paid as a trigger or spell resolves (DEATH L64, L16e), measured:
   Winter's Chill needs the payer named; Giant Albatross's mana has no resolution-mana rate
   (the activation use-rate table would read about 0.036 of 0.132 on Commander); Ib
-  Halfheart's "sacrifice it. If you do" is a mandatory sacrifice of the trigger's own
-  Goblin, no mana, recommended as no condition (today's 0.181) when built; the two legal
-  nowhere stay. (d) DRAW L19b's hideaway gate is the condition value: the chance the
+  Halfheart's "sacrifice it. If you do" is closed by record fixes, part seven, fix 3 (the
+  record names the trigger's own object as what is given up, `event_object`, priced by
+  `terms.paid_mandatory`: no condition, 0.181 on Commander as before), DEATH L16e narrowed
+  to Giant Albatross and Which of You Burns Brightest?; the two legal nowhere stay. (d) DRAW L19b's hideaway gate is the condition value: the chance the
   linked event happens once while the card is out is not read; Watcher for Tomorrow's
   linked put is a link of its own beside the hideaway's (one card counted by two links).
   (e) Golden Demise's "instead only creatures your opponents control get -2/-2" is typed
@@ -1496,8 +1497,8 @@ phase-rs issue.
   (Smuggler's Buggy 0.832, 1.010 with the look unconditioned; about 0.964 as the chance it
   connects at least once); no test pins the gate's exemption for step triggers or fix 6's
   three lane removals; Watcher for Tomorrow's number is its larger link alone (0.9166), not
-  two links counted; Ib Halfheart reads no condition by G54 (0.181 on Commander), held
-  until the record names the trigger's own Goblin as what is given up.
+  two links counted; Ib Halfheart reads no condition by G54 (0.181 on Commander), the
+  record naming the trigger's own Goblin since part seven, fix 3.
 - **What record fixes, part five left** (2026-12-08, ADR-0070's amendment "record fixes,
   part five: whose turn, whose gain, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-5/`). (a) DEATH L32c and DRAW L27d:
