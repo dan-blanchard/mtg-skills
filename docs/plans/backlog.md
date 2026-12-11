@@ -1414,6 +1414,32 @@ phase-rs issue.
   serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
+  (d) THE KEY AND THE EDICT WALK DISAGREE ON 18 LEGAL CARDS (8 on main; the review,
+  `~/mtg/tuner-work/cause-graph/impact/review-edict-label-build/mine/walk_vs_key.txt`):
+  in the key, not the walk, Argothian Wurm, Braids's Frightful Return, Braids, Arisen
+  Nightmare, Brain Gorgers, Demon of Wailing Agonies, Desolation, Fandaniel, Telophoroi
+  Ascian, Gluttonous Hellkite, Goblin Assassin, Incriminate, Inevitable End, Innocent
+  Traveler // Malicious Invader, Malik, Grim Manipulator, Pillar Tombs of Aku, Prowling
+  Pangolin, Rakdos, Patron of Chaos, Shivan Wumpus and Tariff (the walk alone, on both:
+  Global Ruin, Stick Together). The walk feeds the six `*-edict` presets
+  (`creature-edict` the interaction role on unmeasured boards and its `ROLE_SEARCH`
+  sourcing, which the tuner reads), `job_quality.removal`'s edict mode (the tuner's gate
+  and order) and `twohg_scan`; the `edict` preset follows the key. No value moves, but a
+  reader comparing the two is misled. Before the walk reads the giver: its own census
+  (every reader above, `_land_destruction` and `kills_creatures_en_masse` included) and a
+  ruling on `land_destruction` (the held patches:
+  `~/mtg/tuner-work/cause-graph/impact/edict-label-build/held-walk-718ebb8d.patch`,
+  `held-walk-promotion.patch`). (e) "TARGET OPPONENT MAY SACRIFICE" READS AS EACH
+  OPPONENT: Rakdos, Patron of Chaos and Braids's Frightful Return's chapter III (the only
+  two such texts on the bulk) are written by phase with the wrapper's `player_scope:
+  Opponent` and no `TargetOnly` (the review's `probe.txt`), so the giver is `opponents` and
+  the key has no `opponents|target` subject (the crimes serve, CR 700.13: a spell or
+  ability that "targets at least one opponent"). The key's scope is right; only the
+  subject is missing. (f) NINE CARDS CHANGED THE SIGNAL'S TEXT ONLY (the ident equal; the
+  label quotes no clause where the lane quoted a recovered one): Desolation, Gluttonous
+  Hellkite, Goblin Assassin, Lurking Spinecrawler, Papalymo Totolymo, Pharika's Spawn,
+  Ravenous Rotbelly, Tariff, The Pit. No tuner reader of `Signal.text` was found (the
+  review's grep).
 - **What the review of the token count's slice 6 left** (2026-12-11,
   `~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`; none blocked the merge).
   (a) A state condition on an every-turn token maker reads the one condition value on EVERY
