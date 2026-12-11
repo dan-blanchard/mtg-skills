@@ -1441,6 +1441,18 @@ phase-rs issue.
   sacrifices those creatures": the opponent sacrifices. The review found no label reading
   the fact today; the fill need reads the card out (no edict link: its `edict_makers` key
   comes by a ledger row).
+- **What the slice "the removal labels: two facts and a view per key" left** (2026-12-13;
+  ADR-0070's amendment of that title; `~/mtg/tuner-work/cause-graph/impact/removal-facts/`).
+  (a) Nothing reads `DeathLink.targeted`, `DeathLink.ultimate` or the views
+  (`labels.KEY_VIEWS`) yet: the key slices switch the lanes one key at a time, the crimes
+  serve moves onto `targeted` in the readers' slice. (b) `targeted` misreads where the link
+  itself is misread: 13 legal cards read targeted with no target in their text (phase types
+  the object as one: Suffocation, No Quarter, Mannichi, the Fevered Dream; mass pumps typed
+  as one creature: Golden Demise), and about a dozen read untargeted though targeted (an "it"
+  in a recovered "instead": Bring Low, Dragon's Fire; "the other" of two targets:
+  Retribution; Longstalk Brawl's fight; Master of the Wild Hunt's shared recipient).
+  (c) `removal_tutors._LAND_ANSWER_DEST` is the lane's twin of `labels._LAND_REMOVAL_KINDS`:
+  delete it when the land subjects switch.
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
   walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
