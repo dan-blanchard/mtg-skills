@@ -98,6 +98,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
     effect_target_count,
+    effect_targets_object,
     effect_trigger_def,
     effect_wrapper_field,
     exiles_until_host_leaves,
@@ -148,6 +149,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.recovery import TARGET_OBJECT
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
@@ -887,6 +889,20 @@ class DeathLink:
     #: How many targets one use chooses ("Destroy six target creatures" —
     #: Hex: 6), 1 for any other link (``reads.effect_target_count``).
     targets: int = 1
+    #: Whether the permanent that leaves is a target the link's controller
+    #: chose (CR 115.1: targets "are declared as part of the process of
+    #: putting the spell or ability on the stack"; 115.10a: an object is a
+    #: target only where the word "target" identifies it): the shared read
+    #: ``reads.effect_targets_object`` (over ``reads.effect_targets``) of the
+    #: instruction's own ``target`` field, so an "it" back to a target chosen
+    #: earlier in the ability is one ("Target creature gets +2/+0 … deals 2
+    #: damage to that creature" — Burning Cloak) and the object a trigger
+    #: watched is none; a clause phase left unparsed, by the recovery stage's
+    #: mark (``recovery.TARGET_OBJECT``). Not
+    #: :attr:`targets`, a count the number reads, 1 wherever the wrapper
+    #: states none, target or not. An Aura's static targets nothing (CR
+    #: 115.1b: "An Aura permanent doesn't target anything").
+    targeted: bool = False
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -1169,6 +1185,7 @@ def _death_link(
     spares: tuple[str, ...] = (),
     keeps: int = 0,
     targets: int = 1,
+    targeted: bool = False,
     amount_x: bool = False,
     one_player: bool = False,
     active_player: bool = False,
@@ -1218,6 +1235,7 @@ def _death_link(
         spares=spares,
         keeps=keeps,
         targets=targets,
+        targeted=targeted,
         amount_x=amount_x,
         one_player=one_player,
         active_player=active_player,
@@ -2105,6 +2123,11 @@ def _link(
         targets=effect_target_count(root, node)
         if root is not None and reach == "one"
         else 1,
+        # a target the controller chose; never the object an Aura or
+        # Equipment is on (CR 115.1b)
+        targeted=not on_host
+        and root is not None
+        and effect_targets_object(root, node, unit, target),
         keeps=_creatures_kept(node) if tag == "ChooseAndSacrificeRest" else 0,
         # "that player" under "each player …" (Living Death) is every player
         one_player=reach == "all"
@@ -3215,6 +3238,8 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
+            targeted=unit is not None
+            and effect_targets_object(unit.node, node, unit, named_object(unit, node)),
             **_record_facts(
                 terms.site(tree, node),
                 {
@@ -3515,6 +3540,8 @@ def _recovered_link(
         verb="Unimplemented",
         each_player=edict,
         giver=edict_giver(unit, cnode.node, side=whose),
+        # the recovery stage's mark: the verb's own object is a target
+        targeted=TARGET_OBJECT in reading,
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
@@ -3925,6 +3952,11 @@ def _conferred_links(
                 types=("Creature",),
                 amount=_static_amount(sdef),
                 narrowed=_narrowing(lowered),
+                targeted=not group
+                and unit is not None
+                and effect_targets_object(
+                    unit.node, node, unit, named_object(unit, node)
+                ),
                 **_record_facts(
                     terms.site(tree, sdef),
                     {"via": legacy.VIA_HANDED_OUT, "unit": unit, "node": sdef},

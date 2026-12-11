@@ -16624,6 +16624,36 @@ def _parent_names_no_target(
     return False
 
 
+#: The ``target`` tags that name an object by a description of their own, as
+#: "target [something]" does (CR 115.1a: "the 'something' is a phrase that
+#: describes an object and/or player"): a filter, or "any target" (CR 115.4).
+_TARGET_DESCRIPTIONS: frozenset[str] = OBJECT_FILTER_TAGS | {"Any"}
+
+
+def effect_targets_object(
+    root: object, effect_node: object, unit: AbilityUnit | None, named: object
+) -> bool:
+    """Whether the object ``effect_node`` acts on is a target of its ability
+    (CR 115.1; 115.10a: "Unless that object or player is identified by the
+    word 'target' … it's not a target"): its ``target`` field holds a target
+    (:func:`effect_targets`), as a description of its own or an "it" back to
+    one, and ``named`` — that object as the caller resolved the "it" — is a
+    description too. Never the card itself (``SelfRef``), the object a
+    trigger watched or its event happened to (``TriggeringSource``,
+    ``EventTarget``: "Whenever a creature enters, this enchantment deals 2
+    damage to it" — Aether Flash), the player or planeswalker a creature
+    attacks (Hellrider), or an "it" the caller cannot resolve to a
+    description. The object an Aura or Equipment is attached to is the
+    caller's to rule out (CR 115.1b: "An Aura permanent doesn't target
+    anything"), since "target enchanted creature" is a target."""
+    return (
+        tag_of(getattr(effect_node, "target", None))
+        in _TARGET_DESCRIPTIONS | {"ParentTarget", "ParentTargetSlot"}
+        and tag_of(named) in _TARGET_DESCRIPTIONS
+        and effect_targets(root, effect_node, unit)
+    )
+
+
 #: The back references by which an instruction acts on what an earlier clause
 #: of its chain named or made: the objects it named or chose ("You may play
 #: that card this turn." — Party Thrasher's ``TrackedSet``; "that creature" —
