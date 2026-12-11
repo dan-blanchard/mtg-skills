@@ -492,12 +492,15 @@ phase-rs issue.
   review's finding 5, a question put to the owner (should a one-shot activated ability take
   the chance of at least one activation from the use-rate table?), nothing built. Tatsumasa,
   the Dragon's Fang moves the other way since the fix round (repeatable again, its {6} at the
-  use rate: `bodies` 0.55 to 0.12). (b) *`bodies` and `mana_made` read no Saga chapter at all*
-  (70 Sagas with `bodies`, 45 with mana: Rite of Belzenlok's III Demon, Genesis of the Daleks'
-  II and III Daleks at 0.55 where chapter III's reach would give 0.595). (c) *Read ahead*
+  use rate: `bodies` 0.55 to 0.12). (b) *`mana_made` reads no Saga chapter at all* (45
+  Sagas with mana; `bodies` reads it since the token count's slice 6: 19 cards down, Oath of
+  the Grey Host 2.502 to 2.021 on Commander). (c) *Read ahead*
   (CR 714.3b, 702.155a) lets the controller start at a later chapter, but `impact.at_chapter`
   delays every chapter from I: five read-ahead Sagas fall by up to 30% for a delay the player
-  can skip (The Phasing of Zhalfir's III sweep 1.109 to 0.778); a question for the owner. (d)
+  can skip (The Phasing of Zhalfir's III sweep 1.109 to 0.778); a question for the owner. The
+  token count holds a read-ahead Saga's chapter at its arrival meanwhile (`BodyLink.read_ahead`:
+  Love Song of Night and Day, The Elder Dragon War, The Weatherseed Treaty, 0.869 / 0.834 /
+  0.869 on Commander against 0.800 / 0.674 / 0.800 read at their turn). (d)
   *The removal number's own-leave count*: a trigger on the card's own death or leaving keeps
   its count at the cast, re-timed to the turns it leaves (`impact.uses_by_turn`), so it
   assumes every cast copy leaves; the graveyard-only abilities read the leave share since
@@ -686,24 +689,36 @@ phase-rs issue.
   not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
   `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into
   `kit/tablescan.py` when the next baseline is built (it changes the kit's hash).
-- **Held: a trigger at each upkeep in the token count** (the owner's ruling of 2026-12-03,
-  ADR-0070's amendment "the evening's rulings"; branch `overhaul/timing-leftovers`, commit
-  2c40ab0b, reviewed in `~/mtg/tuner-work/cause-graph/drafts/review-timing-leftovers.md`,
-  scored as N102). It waits for two slices of their own: (1) `bodies` reads a trigger's
-  condition (22 of the 34 cards carry one: the list by card text is in the review; four of
-  the 12 the parser calls unconditional depend on whose turn it is: Octomancer, Thalisse,
-  Vren, Tombstone Stairwell); (2) the shared step count (`impact.step_turns` on that branch)
-  counted the card's own upkeep on the turn it arrives, which the card has already missed
-  when cast in a main phase: LANDED for the removal and card-draw numbers (branch
-  `overhaul/arrival-upkeep`, ADR-0070's amendment "a card has already missed its own upkeep
-  on the turn it arrives": the shared read `impact.passed_step_share`, for the rebuilt count
-  in `bodies` to read). Prerequisite (1) is met by the token count's slice 2 (built, held
-  with slice 1: L1a deleted, the trigger's condition read). Then the commit is rebuilt on top. Also
-  from that slice: `mana_made` has the same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae Offering; Relic
-  Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep Quarry is the
-  one land whose `bodies` is timed one land early (the removal, card-draw and `bodies`
-  numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies` too and
-  was not recounted.
+- **A step trigger of every player's turn in the token count: built, five held** (the owner's
+  G46, built by the token count's slice 6, ADR-0070's amendment "the token count, slice 6",
+  part 2: `impact.step_turns` and `impact.passed_step_share`, the removal and card-draw
+  numbers' count; 32 cards up, Koma, Cosmos Serpent 2.130 to 7.697 on Commander). HELD at once
+  a round (`BodyLink.once_a_round`), a question for the coordinator with both numbers: (a) a
+  condition on your own board its tokens change (`Condition.asks` `your_board`: Ophiomancer
+  and Pest Rescuer 1.905 against 6.990 on Commander, Keeper of the Accord 1.804 against 5.413):
+  its own token keeps the next from coming; (b) a wait on giving up something of yours as it
+  resolves: Séance's creature card from your graveyard, a supply no input measures (2.385
+  against 8.957), and Elenda and Azor's 4 life (1.960 against 7.840), whose measured bound the
+  shared count applies to ONE turn's uses before it multiplies by the turns of the round
+  (`impact.paced`, then `step_turns`: the removal number's order too, `uses_by_turn`). Also left: (c) the conditions that ask about this turn (14 of
+  the 32: Angelic Accord, Oath of Liliana, Intermediate Chirography 2.810 to 11.241) read the
+  one condition value on every player's turn, though most hold mostly on their controller's
+  own (the 2026-12-03 review's finding; ONE-VALUE rules them alike); (d) a count of this
+  turn's events read as one token a use (Thalisse, Reverent Medium; Vren, the Relentless 2.578
+  to 10.311) is the token count's stated "taken as one" on every turn; (e) Sentinel Dispatch
+  ("At the beginning of the first upkeep", a Conspiracy legal nowhere) is typed by phase as
+  each upkeep: 4.267 to 16.176, a `misparsed_shapes` row to write; (f) `mana_made` has the
+  same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae
+  Offering; Relic Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep
+  Quarry is the one land whose `bodies` is timed one land early (the removal, card-draw and
+  `bodies` numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies`
+  too and was not recounted.
+- **An opponent's token read as yours** (2026-12-11, found by the token count's slice 6;
+  card text from `kit/card.sh`): Tribute to Horobi ("I, II — Each opponent creates a 1/1 black
+  Rat Rogue creature token") has two body links, chapters I and II, counted as your tokens
+  (0.877 on Commander: `deaths.makes_creature_tokens` reads the token's `owner` slot and not the
+  wrapper's opponent scope; the shared `reads.instruction_player` names the opponents). Its
+  back face gains control of all Rat tokens, so the Rats can become yours later; no ruling.
 - **Older misreads of "each player's upkeep" cards the arrival-upkeep review met** (2026-12-03,
   `~/mtg/tuner-work/cause-graph/drafts/review-arrival-upkeep.md`; none is that slice's, none
   ruled on; card text from `scryfall-lookup`). Woebringer Demon ("that player sacrifices a
@@ -727,7 +742,7 @@ phase-rs issue.
   18.3%, Call to the Grave 23.1 / 20.1 / 17.2%), and with the next turn's stay as well by at
   most 21.6% to 44.3%; the truth is between none and the bound, by when in a round games end
   and cards leave, which the boards do not hold. `bodies` will meet it too once its count on
-  every player's turn lands.
+  every player's turn lands (it has: the token count's slice 6).
 - **What the review of the table step's B2 (who gains) left** (2026-12-04,
   `~/mtg/tuner-work/cause-graph/drafts/review-table-b2.md`: merge; card text and rulings
   from the lookups). (a) Fixed: Oath of Lieges's land is each player's on their own upkeep
@@ -1165,12 +1180,12 @@ phase-rs issue.
   for; Zektar Shrine Expedition 0.251), an activation cost's creatures and the measured shares
   of a carrier and of others to tap. Left from it: (a) the equip mana as the first carrier's
   turn, which the other three numbers read as `start` (Avacyn's Collar 1.198 to 1.188 on
-  Commander and UP on limited, 0.920 to 1.008; Gisa's Favorite Shovel 0.998 to 0.909); (b) the
-  other supplies a cost spends, read by the other numbers (Zombie Infestation 1.371 to 0.740, the one
-  Commander-legal mover; Momir Vig, Simic Visionary Avatar, legal nowhere; Ib Halfheart on
-  limited): by the owner's COST ruling a plain discard is priced, so this needs no new
-  question: the next token slice; (c) the counters
-  a card enters with (a no-op today); (d) whether the carried share discharges G73's condition
+  Commander and UP on limited, 0.920 to 1.008; Gisa's Favorite Shovel 0.998 to 0.909); (b) and
+  (c) CLOSED by the token count's slice 6 (ADR-0070's amendment "the token count, slice 6"): the
+  other supplies a cost spends, the activation cost's and those given up as it resolves, and
+  the counters a card enters with, read as the removal number reads them (Zombie Infestation
+  1.371 to 0.740, Elenda and Azor 2.226 to 1.960 on Commander; the entering counters move no
+  card); (d) whether the carried share discharges G73's condition
   value (Captain's Claws 0.998 against 1.426); (e) the unmeasured costs, held by the owner's
   "MEASURE FIRST" (72 cards carry a cost word; the one-use reading moves 31 on Commander, the
   planner's 30 Commander-legal; `impact/token-value-5/emul-table.txt`); (f) exert, kept by G88;
