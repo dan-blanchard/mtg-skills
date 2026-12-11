@@ -176,3 +176,44 @@ def test_what_gap_1_holds():
 )
 def test_gap_1_movers(name, board, side, hand):
     assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Gap 2: "that permanent or player" after "Choose any target" ───────────────
+
+
+def test_that_permanent_or_player_is_the_target_chosen():
+    # Blast of Genius: "Choose any target. Draw three cards, then discard a
+    # card. Blast of Genius deals damage equal to the discarded card's mana
+    # value to that permanent or player." The "it" is the choice of any target
+    # (CR 115.4), read as "deals 3 damage to any target" is: a creature, a
+    # planeswalker and a battle link. It had none.
+    links = card_leave_links(test_card("Blast of Genius"))
+    assert sorted((link.route, link.whose, link.reach) for link in links) == [
+        ("damage", "either", "one"),
+        ("defense", "either", "one"),
+        ("loyalty", "either", "one"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Erratic Explosion ({2}{R} sorcery), Riddle of Lightning ({3}{R}{R}
+        # instant): one cast, a removal spell's arrival at its mana value
+        # (0.7920 / 0.7968 / 0.8631 and 0.7465 / 0.7482 / 0.8368, the number's
+        # intermediate), times the kill level of a timed single-target kill
+        # on their side, 1.0 on yours. Were 0.
+        ("Erratic Explosion", LIMITED, "theirs", 0.7920 * KILL),
+        ("Erratic Explosion", BRAWL, "theirs", 0.7968 * KILL),
+        ("Erratic Explosion", COMMANDER, "theirs", 0.8631 * KILL),
+        ("Erratic Explosion", COMMANDER, "yours", 0.8631),
+        ("Riddle of Lightning", COMMANDER, "theirs", 0.8368 * KILL),
+        ("Riddle of Lightning", COMMANDER, "yours", 0.8368),
+        # Blast of Genius ({4}{U}{R} sorcery): 0.6527 / 0.6768 / 0.7958.
+        ("Blast of Genius", LIMITED, "theirs", 0.6527 * KILL),
+        ("Blast of Genius", COMMANDER, "theirs", 0.7958 * KILL),
+    ],
+    ids=_id,
+)
+def test_gap_2_movers(name, board, side, hand):
+    assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)

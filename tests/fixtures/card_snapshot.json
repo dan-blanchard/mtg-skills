@@ -522709,6 +522709,233 @@
     "type_line": "Legendary Creature — Human Angel"
    }
   },
+  "Erratic Explosion": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "declares_chosen_group": 0,
+       "description": "Choose any target. Reveal cards from the top of your library until you reveal a nonland card. ~ deals damage equal to that card's mana value to that permanent or player. Put the revealed cards on the bottom of your library in any order.",
+       "duration": null,
+       "effect": {
+        "target": {
+         "type": "Any"
+        },
+        "type": "TargetOnly"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "filter": {
+          "controller": null,
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           {
+            "Non": "Land"
+           }
+          ]
+         },
+         "kept_destination": "Library",
+         "matched_disposition": {
+          "type": "RevealOnly"
+         },
+         "player": {
+          "type": "Controller"
+         },
+         "rest_destination": "Library",
+         "rest_order": "random",
+         "type": "RevealUntil"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "declares_chosen_group": 2147483648,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "amount": {
+           "qty": {
+            "scope": {
+             "type": "Demonstrative"
+            },
+            "type": "ObjectManaValue"
+           },
+           "type": "Ref"
+          },
+          "target": {
+           "filters": [
+            {
+             "type": "ParentTarget"
+            },
+            {
+             "type": "Player"
+            }
+           ],
+           "type": "Or"
+          },
+          "type": "DealDamage"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "destination": "Library",
+           "library_position": {
+            "type": "Bottom"
+           },
+           "origin": "Library",
+           "target": {
+            "type": "LastRevealed"
+           },
+           "type": "ChangeZoneAll"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "14c5e0aa-d491-4caf-86c7-555ee1bb637b",
+       "4c6da251-bf6c-4847-88a7-ee1cba30596d",
+       "9f608a7e-5555-4554-a6e7-fe00e0bbe753"
+      ]
+     },
+     "name": "Erratic Explosion",
+     "non_ability_text": null,
+     "oracle_text": "Choose any target. Reveal cards from the top of your library until you reveal a nonland card. Erratic Explosion deals damage equal to that card's mana value to that permanent or player. Put the revealed cards on the bottom of your library in any order.",
+     "power": null,
+     "printings": [
+      "ONS",
+      "PC2",
+      "PCA",
+      "PLST"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2004-10-04",
+       "text": "If all your cards are lands, no damage is dealt."
+      }
+     ],
+     "scryfall_oracle_id": "8e560a3a-c81b-43b3-b622-5c66ef655647",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Erratic Explosion",
+    "oracle_id": "8e560a3a-c81b-43b3-b622-5c66ef655647",
+    "oracle_text": "Choose any target. Reveal cards from the top of your library until you reveal a nonland card. Erratic Explosion deals damage equal to that card's mana value to that permanent or player. Put the revealed cards on the bottom of your library in any order.",
+    "type_line": "Sorcery"
+   }
+  },
   "Erratic Portal": {
    "phase_records": [
     {
@@ -1232521,6 +1232748,225 @@
     "power": "2",
     "toughness": "4",
     "type_line": "Legendary Creature — Human Advisor"
+   }
+  },
+  "Riddle of Lightning": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "declares_chosen_group": 0,
+       "description": "Choose any target. Scry 3, then reveal the top card of your library. ~ deals damage equal to that card's mana value to that permanent or player.",
+       "duration": null,
+       "effect": {
+        "target": {
+         "type": "Any"
+        },
+        "type": "TargetOnly"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 3
+         },
+         "target": {
+          "type": "Controller"
+         },
+         "type": "Scry"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": 1,
+          "player": {
+           "type": "Controller"
+          },
+          "type": "RevealTop"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "declares_chosen_group": 2147483648,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "amount": {
+            "qty": {
+             "scope": {
+              "type": "Demonstrative"
+             },
+             "type": "ObjectManaValue"
+            },
+            "type": "Ref"
+           },
+           "target": {
+            "filters": [
+             {
+              "type": "ParentTarget"
+             },
+             {
+              "type": "Player"
+             }
+            ],
+            "type": "Or"
+           },
+           "type": "DealDamage"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Red",
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "2e14f36e-54b8-4019-bc85-0d9218c52ad2",
+       "338be9e2-c0b8-4b69-b7b6-6ba9927a3a4d",
+       "3e380151-abb6-457c-bac9-39f1a3744ed0",
+       "98f4250b-4493-4054-b0b2-465f76f0c2f0"
+      ]
+     },
+     "name": "Riddle of Lightning",
+     "non_ability_text": null,
+     "oracle_text": "Choose any target. Scry 3, then reveal the top card of your library. Riddle of Lightning deals damage equal to that card's mana value to that permanent or player.",
+     "power": null,
+     "printings": [
+      "FUT",
+      "JMP",
+      "JOU",
+      "TSR"
+     ],
+     "rarities": [
+      "common",
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-03-19",
+       "text": "If a card in a player's library has {X} in its mana cost, X is considered to be 0."
+      },
+      {
+       "date": "2021-03-19",
+       "text": "If the chosen target is an illegal target by the time Riddle of Lightning tries to resolve, the spell doesn't resolve. You don't scry 3 or reveal any card."
+      }
+     ],
+     "scryfall_oracle_id": "ea480035-9f1b-40c9-a3a5-ce7cd093dfcf",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 5.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{R}{R}",
+    "name": "Riddle of Lightning",
+    "oracle_id": "ea480035-9f1b-40c9-a3a5-ce7cd093dfcf",
+    "oracle_text": "Choose any target. Scry 3, then reveal the top card of your library. Riddle of Lightning deals damage equal to that card's mana value to that permanent or player.",
+    "type_line": "Instant"
    }
   },
   "Riddleform": {

@@ -1819,6 +1819,7 @@ def _link(
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
         # (Burning Cloak): the object the "it" names, where the chain says.
         target = named_object(unit, node) or target
+    target = _the_permanent_or_player(unit, node, target)
     held = False
     if (
         holder is not _THE_CARD
@@ -2242,6 +2243,30 @@ def instruction_link(
         cnode=cnode,
         leaves=True,
     )
+
+
+#: A target arm naming a player: no permanent, so nothing an effect on it
+#: makes leave the battlefield.
+_PLAYER_ARMS: frozenset[str] = frozenset({"Player"})
+
+
+def _the_permanent_or_player(
+    unit: AbilityUnit | None, node: TypedMirrorNode, target: object
+) -> object:
+    """``target``, or where it is "that permanent or player" (phase's ``Or`` of
+    an "it" and a player) the choice made before the instruction that "it"
+    names: "Choose any target. Draw three cards, then discard a card. Blast
+    of Genius deals damage equal to the discarded card's mana value to that
+    permanent or player." (Blast of Genius; Erratic Explosion, Riddle of
+    Lightning): any target (CR 115.4: "creatures, players, planeswalkers, or
+    battles"), as "deals 3 damage to any target" reads. The player arm adds
+    no permanent."""
+    if unit is None or tag_of(target) != "Or":
+        return target
+    arms = {tag_of(arm) for arm in or_arms(target)}
+    if not arms & _IT or not arms - _IT <= _PLAYER_ARMS:
+        return target
+    return _chosen_before(unit, node, _FILTERS | set(_DAMAGE_TARGET_TAGS)) or target
 
 
 def _bites(tag: str, node: object) -> bool:
@@ -3136,15 +3161,18 @@ def _owned_by_you(filt: object) -> bool:
     )
 
 
-def _chosen_before(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
+def _chosen_before(
+    unit: AbilityUnit, node: TypedMirrorNode, tags: frozenset[str] = _FILTERS
+) -> object | None:
     """The filter of the last choice (phase's ``TargetOnly``) before ``node`` in
-    the ability, or ``None``."""
+    the ability, or ``None``; ``tags``: what a choice's target may be (a
+    filter, or also "any target": :func:`_the_permanent_or_player`)."""
     chosen = None
     for cnode in unit.effects:
         if cnode.node is node:
             return chosen
         target = getattr(cnode.node, "target", None)
-        if tag_of(cnode.node) == "TargetOnly" and tag_of(target) in _FILTERS:
+        if tag_of(cnode.node) == "TargetOnly" and tag_of(target) in tags:
             chosen = target
     return None
 
@@ -3242,7 +3270,7 @@ def _counter_damage_links(
     tag = tag_of(node) or ""
     if EFFECT_ROUTES.get(tag, ("", ""))[0] != "damage":
         return
-    target = getattr(node, "target", None)
+    target = _the_permanent_or_player(unit, node, getattr(node, "target", None))
     by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
     reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
     # the ability is the one handed out where there is one (``root``)
