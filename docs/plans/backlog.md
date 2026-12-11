@@ -1417,40 +1417,22 @@ phase-rs issue.
   and on Commander's three death and sacrifice pages that read `edict_makers` whole
   ("creatures that dies" twice, "creatures that sacrificed"; Argothian Wurm from rank 60):
   neither card can make a creature die. Choice of Damnations lacks the `opponents|target`
-  subject as Rakdos, Patron of Chaos does (so on main too). The key and the walk differ on
-  18 key-only and 2 walk-only legal cards (8 and 2 on main).
+  subject as Rakdos, Patron of Chaos does (so on main too).
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
-  that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) THE EDICT WALK
-  IS HELD: `removal_tutors._tree_edict_answers` (the `*-edict` presets, `creature-edict` in
-  the interaction role, the removal job read, `twohg_scan`) still reads
-  `sacrifice_actor_scope`, which drops a punisher and walks only the card's own units.
-  Built on the links' giver (`held-walk-718ebb8d.patch`: `deaths.instruction_giver`) it
-  gains the punishers, offers, granted and parked sacrifices on the presets (creature-edict
-  +11 legal) and loses none, but the walk also feeds `_land_destruction` and
-  `kills_creatures_en_masse`, and `land_destruction|you|sacrifice` would gain Argothian
-  Wurm, Braids, Arisen Nightmare and Shivan Wumpus: a ruling (does a land offer or
-  punisher count as land destruction?) before it ships. Momentum Breaker, Nature's Wrath
-  and Omen of Fire differ by the walk's own type read (`_perm_answer_types`), not by who
-  gives up. (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
+  that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
+  walk reads the links' giver since ADR-0070's amendment "the edict walk reads the links"
+  (`deaths.instruction_link`; `land_destruction|you|sacrifice` takes the land a player may
+  sacrifice, G116). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
   serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
-  (d) THE KEY AND THE EDICT WALK DISAGREE ON 18 LEGAL CARDS (8 on main; the review,
-  `~/mtg/tuner-work/cause-graph/impact/review-edict-label-build/mine/walk_vs_key.txt`):
-  in the key, not the walk, Argothian Wurm, Braids's Frightful Return, Braids, Arisen
-  Nightmare, Brain Gorgers, Demon of Wailing Agonies, Desolation, Fandaniel, Telophoroi
-  Ascian, Gluttonous Hellkite, Goblin Assassin, Incriminate, Inevitable End, Innocent
-  Traveler // Malicious Invader, Malik, Grim Manipulator, Pillar Tombs of Aku, Prowling
-  Pangolin, Rakdos, Patron of Chaos, Shivan Wumpus and Tariff (the walk alone, on both:
-  Global Ruin, Stick Together). The walk feeds the six `*-edict` presets
-  (`creature-edict` the interaction role on unmeasured boards and its `ROLE_SEARCH`
-  sourcing, which the tuner reads), `job_quality.removal`'s edict mode (the tuner's gate
-  and order) and `twohg_scan`; the `edict` preset follows the key. No value moves, but a
-  reader comparing the two is misled. Before the walk reads the giver: its own census
-  (every reader above, `_land_destruction` and `kills_creatures_en_masse` included) and a
-  ruling on `land_destruction` (the held patches:
-  `~/mtg/tuner-work/cause-graph/impact/edict-label-build/held-walk-718ebb8d.patch`,
-  `held-walk-promotion.patch`). (e) "TARGET OPPONENT MAY SACRIFICE" READS AS EACH
+  (d) The key and the edict walk now differ on one legal card, Desolation (its ledger
+  row: phase parks the sacrifice, and the walk reads no parked land sacrifice), counting
+  the walk's untyped answers (the review's figure was 18). By typed answers the key also
+  holds Incriminate and Killing Wave (an "it" the walk's own type read cannot type) and
+  Choice of Damnations, Make an Example and Malik, Grim Manipulator (untyped), and the walk
+  drops a subtype its links map to a type (Momentum Breaker's Vehicle, Nature's Wrath's
+  Island, Omen of Fire's Plains). (e) "TARGET OPPONENT MAY SACRIFICE" READS AS EACH
   OPPONENT: Rakdos, Patron of Chaos and Braids's Frightful Return's chapter III (the only
   two such texts on the bulk) are written by phase with the wrapper's `player_scope:
   Opponent` and no `TargetOnly` (the review's `probe.txt`), so the giver is `opponents` and

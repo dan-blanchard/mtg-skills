@@ -298,6 +298,12 @@ def test_target_opponent_may_canary():
         ("Last Gasp", False, None),
         # The "creature or planeswalker" is YOUR optional sacrifice; theirs is a creature.
         ("Winter, Tormented Loner", False, None),
+        # "each opponent may sacrifice a permanent … that shares a card type
+        # with it": a punisher is an edict (2026-12-11), of every type Braids's
+        # own sacrifice may have, a planeswalker among them.
+        ("Braids, Arisen Nightmare", True, None),
+        # A sacrifice in a trigger the card hands out.
+        ("Inevitable End", False, None),
         # Soft removal (the shared walk's ``soft`` opt-in):
         ("Unsummon", False, None),  # bounce to hand
         ("Multiply by Zero", False, None),  # base power and toughness 0/0
@@ -310,7 +316,7 @@ def test_removal_reach(name, walkers, mv_floor):
 
 
 def test_edict_walk_drops_your_own_sacrifice():
-    """The shared edict walk is gated on ``edict_makers``' actor read (CR
+    """The shared edict walk reads the giver ``edict_makers`` reads (CR
     701.21a), so Winter's "you may sacrifice a creature or planeswalker" drops
     while its opponents' creature sacrifice stays."""
     winter = test_card("Winter, Tormented Loner")

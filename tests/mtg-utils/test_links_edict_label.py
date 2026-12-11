@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
 from mtg_utils._analysis.lanes.graveyard_lifeloss import _edict_makers
+from mtg_utils._analysis.lanes.removal_tutors import removal_edict_answers
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
     card_edict_links,
@@ -117,3 +119,26 @@ def test_the_lane_and_the_label_agree_on_every_snapshot_card():
             for s in _edict_makers(tree)
         }
         assert lane == edict_idents(card_edict_links(card)), card["name"]
+
+
+def test_the_edict_walk_and_the_key_agree_on_every_snapshot_card():
+    """The edict walk behind the ``*-edict`` presets, the removal job read and
+    ``twohg_scan`` (``removal_tutors._tree_edict_answers``) reads the giver the
+    key reads (ADR-0070, "the edict walk reads the links"): on every snapshot
+    card it gives an answer exactly where the key is served, by the label or by
+    a ledger row. The walk promotes the sacrifice a ledger row names where phase
+    typed one (Variable Solutions, Choice of Damnations, Malik, Grim
+    Manipulator); it reads none where phase parked the clause, Desolation's
+    ledger-kept key alone."""
+    ledger = [bridge.bridge_id for bridge in bridges_for("edict_makers")]
+    differ = set()
+    for card in snapshot_records():
+        kept = any(
+            bridge_fires(bridge, tree)
+            for bridge in ledger
+            for tree in trees_for(card, bulk=card)
+        )
+        key = kept or bool(card_edict_links(card))
+        if bool(removal_edict_answers(card, "edict")) != key:
+            differ.add(card["name"])
+    assert differ == {"Desolation"}

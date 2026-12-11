@@ -17,7 +17,6 @@ from mtg_utils._analysis.lanes._shared import (
     _site_raw,
     _tuck_preceded_by_selection,
     recovered_card_recursion,
-    sacrifice_actor_scope,
 )
 from mtg_utils._analysis.signal_base import Signal
 from mtg_utils._analysis.text_reads import (
@@ -132,7 +131,6 @@ from mtg_utils._card_ir.recovery import (
     ON_SELF,
     TARGET_OBJECT,
     YOUR_TARGET,
-    done_by_another,
 )
 from mtg_utils._card_ir.text_idioms import _LIB_SEARCH_PLAYER_ACTIONS
 
@@ -1450,41 +1448,56 @@ _EDICT_CACHE_ATTR = "_xw_edict_answers"
 
 def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers]:
     """TREE's sacrifice effects with their sacrificed filter's
-    :func:`_perm_answer_types`, split in two: the ones another player is forced to
-    make (:func:`sacrifice_actor_scope`, the actor read ``edict_makers`` scopes by
-    — CR 701.21a: a player only sacrifices a permanent they control), and the ones
-    naming no player at all (``sacrifice_names_no_player``), which
-    :func:`removal_edict_answers` promotes only when phase dropped the forcing
-    player. A sacrifice whose permanent "shares a card type with" the one
+    :func:`_perm_answer_types`, split in two. First the edicts: a sacrifice
+    another player, or each player, makes of a permanent they pick, read off
+    the giver of the leave link the instruction makes
+    (``links.deaths.instruction_link``, :attr:`DeathLink.giver`), the one
+    fact the ``edict_makers`` key reads (``links.labels.edicts``), so a
+    sacrifice another player may make or decline is one too (Braids, Arisen
+    Nightmare: "each opponent may sacrifice …"; Brain Gorgers: "any player may
+    sacrifice …"; the owner's decision of 2026-12-11), and so is a sacrifice
+    in a trigger the card hands out (``ConceptTree.iter_units_with_grants``:
+    Inevitable End's "Enchanted creature has 'At the beginning of your
+    upkeep, sacrifice a creature.'") and one phase left unparsed, which takes
+    the types its clause names. Then the sacrifices the links read no giver
+    for whose filter names no player (``sacrifice_names_no_player``) or no
+    permanent type, which :func:`removal_edict_answers` promotes only where
+    the ledger serves the card as an edict ("sacrifices all but that many
+    permanents of their choice", typed as one permanent of no type: Choice of
+    Damnations). A sacrifice whose permanent "shares a card type with" the one
     sacrificed before it answers that one's types (Braids, Arisen Nightmare's
-    ruling: an opponent "may choose to sacrifice any permanent they control that
-    shares any card type with it"). Cached on the tree."""
+    ruling: an opponent "may choose to sacrifice any permanent they control
+    that shares any card type with it"). Cached on the tree."""
+    from mtg_utils._analysis.links.deaths import instruction_link
+
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
     forced: list[tuple[ConceptNode, frozenset[str]]] = []
     actorless: list[tuple[ConceptNode, frozenset[str]]] = []
-    for unit in tree.units:
+    for unit, granted in tree.iter_units_with_grants():
         previous: frozenset[str] = frozenset()
         for c in unit.effects:
             if c.concept != "sacrifice":
                 continue
             filt = effect_filter(c.node)
             if c.recovered_by:  # a parked sacrifice: the types its clause names
-                if not done_by_another(c):
-                    # a symmetric parked one ("Each player who tapped a land for
-                    # mana this turn sacrifices a land" — Desolation) is a tax,
-                    # not an answer
-                    continue
                 types = frozenset(c.reading) & PERMANENT_CARD_TYPES
             else:
                 types = _perm_answer_types(filt)
             if "SharesQuality" in filter_predicates(filt) and previous:
                 types = previous
             previous = types
-            if sacrifice_actor_scope(unit, c.node):
+            link = instruction_link(tree, unit, c, granted)
+            if link is not None and link.giver:
                 forced.append((c, types))
-            elif sacrifice_names_no_player(unit.node, c.node):
+            elif (
+                granted is None
+                and not c.recovered_by
+                and (not types or sacrifice_names_no_player(unit.node, c.node))
+            ):
+                # a sacrifice the links read no giver for: it names no
+                # player, or no permanent type (Choice of Damnations)
                 actorless.append((c, types))
     out = (tuple(forced), tuple(actorless))
     object.__setattr__(tree, _EDICT_CACHE_ATTR, out)
@@ -1492,8 +1505,9 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
 
 
 def _edict_answers(tree: ConceptTree) -> Iterator[tuple[ConceptNode, frozenset[str]]]:
-    """Each ``sacrifice`` effect in TREE another player is forced to make, with its
-    answer types (:func:`_tree_edict_answers`). A sacrifice you make yourself — a
+    """Each ``sacrifice`` effect in TREE another player, or each player, makes of a
+    permanent they pick (the link's giver), with its answer types
+    (:func:`_tree_edict_answers`). A sacrifice you make yourself — a
     "you may sacrifice a creature or planeswalker" choice (Winter, Tormented
     Loner), a devour or a sac outlet (Mycoloth) — answers nothing of theirs."""
     yield from _tree_edict_answers(tree)[0]
@@ -2702,8 +2716,10 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
     removal (:func:`_removal_answers`, the bounce read included) answers a land —
     ``destroy`` (Stone Rain, Strip Mine, Wasteland, Armageddon), ``exile``
     (Crumble to Dust), ``bounce`` (Aven Fogbringer), ``tuck`` (Plow Under) —
-    or another player is forced to sacrifice one (:func:`_edict_answers` —
-    ``sacrifice``: Wildfire, Epicenter, Hurloon Shaman). A land you control is
+    or another player sacrifices one they pick (:func:`_edict_answers` —
+    ``sacrifice``: Wildfire, Epicenter, Hurloon Shaman; one a player may make or
+    decline too, the coordinator's G116 under the owner's decision of 2026-12-11:
+    Argothian Wurm's "any player may sacrifice a land"). A land you control is
     a cost or a drawback, not land destruction (Return of the Nightstalkers).
     The membership floor's subject-less ident stays the repeatable-LD
     commander's (Numot), and ``mass_land_denial`` the brackets' read (ADR-0030).

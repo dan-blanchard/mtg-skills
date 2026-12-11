@@ -2530,7 +2530,14 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "``_removal``'s docstring)."
         ),
         concept=_land_removal_concept,
-        should_match=("Sinkhole", "Strip Mine", "Wasteland", "Armageddon"),
+        should_match=(
+            "Sinkhole",
+            "Strip Mine",
+            "Wasteland",
+            "Armageddon",
+            # "any player may sacrifice a land of their choice" (G116)
+            "Argothian Wurm",
+        ),
         # Dingus Egg punishes land loss; it destroys nothing.
         should_not_match=("Lightning Bolt", "Doom Blade", "Wrath of God", "Dingus Egg"),
     ),
@@ -3845,19 +3852,25 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Priest of Forgotten Gods",  # "any number of target players each …"
             "Papalymo Totolymo",  # phase drops "each opponent" (a ledger row)
             "Davriel, Soul Broker",  # +1's "they sacrifice an attacking creature"
+            # A sacrifice another player may make or decline is one too (the
+            # owner's decision of 2026-12-11, CR 118.12a): an offer ("any player
+            # may sacrifice two creatures"), a punisher ("each opponent may
+            # sacrifice … For each opponent who doesn't, that player loses 2 life").
+            "Prowling Pangolin",
+            "Brain Gorgers",
+            "Braids, Arisen Nightmare",
+            # A sacrifice in a trigger the card hands out (CR 603.3a: the
+            # enchanted creature's controller's).
+            "Inevitable End",
+            # "each player sacrifices X creatures", a clause phase left unparsed.
+            "Gluttonous Hellkite",
         ),
-        # Devour (CR 702.82a) is a sacrifice YOU make (CR 701.21a): no edict; nor
-        # is a punisher "any player may sacrifice" — Braids, Arisen Nightmare's
-        # "each opponent may sacrifice … For each opponent who doesn't, that
-        # player loses 2 life" is the opponent's choice too (2026-11-02).
+        # Devour (CR 702.82a) is a sacrifice YOU make (CR 701.21a): no edict.
         should_not_match=(
             "Lightning Bolt",
             "Shatter",
             "Sinkhole",
             "Mycoloth",
-            "Prowling Pangolin",
-            "Brain Gorgers",
-            "Braids, Arisen Nightmare",
         ),
     ),
     Preset(
@@ -3897,8 +3910,11 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Feast of Worms",  # "its controller sacrifices another land"
             "Tectonic Hellion",  # each player who controls the most lands
             "Din of the Fireherd",  # "…, then sacrifices a land"
+            # "any player may sacrifice a land of their choice" (G116)
+            "Argothian Wurm",
         ),
-        # Chain of Vapor's "that permanent's controller MAY sacrifice a land".
+        # Chain of Vapor's "that permanent's controller may sacrifice a land":
+        # its leave link names no giver.
         should_not_match=("Lightning Bolt", "Armageddon", "Chain of Vapor"),
     ),
     Preset(

@@ -597,14 +597,16 @@ def test_a_sacrifice_the_player_may_decline_for_a_penalty_is_an_edict():
     the strict reading (the owner's decision of 2026-12-11, retiring batch
     16e's "a punisher is no edict": the same shape as "unless they pay", CR
     118.12a). How much it matters is its number's. The edict walk behind the
-    ``*-edict`` presets still reads it as no answer (held: its other readers,
-    the land-destruction lane among them, wait on a ruling), so it takes no
-    interaction role. Fleshbag Marauder's "each player sacrifices a creature"
-    is an edict either way."""
+    ``*-edict`` presets reads the same giver (ADR-0070, "the edict walk reads
+    the links"), so on a board with no measured ``Board`` it takes the
+    interaction role (``creature-edict``), and its land sacrifice is land
+    destruction (the coordinator's G116). Fleshbag Marauder's "each player
+    sacrifices a creature" is an edict either way."""
     from mtg_utils._analysis.roles import role_of
 
     assert "edict_makers|opponents|" in _idents("Braids, Arisen Nightmare")
-    assert "interaction" not in role_of(test_card("Braids, Arisen Nightmare"))
+    assert "land_destruction|you|sacrifice" in _idents("Braids, Arisen Nightmare")
+    assert "interaction" in role_of(test_card("Braids, Arisen Nightmare"))
     assert any(i.startswith("edict_makers|") for i in _idents("Fleshbag Marauder"))
 
 

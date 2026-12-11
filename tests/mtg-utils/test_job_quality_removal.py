@@ -64,6 +64,18 @@ def test_an_edict_on_each_opponent_is_removal():
     assert removal.features(_real("Grave Pact"))["edict_each"] == 1.0
 
 
+@pytest.mark.parametrize("name", ["Global Ruin", "Stick Together"])
+def test_a_keep_n_sweep_gives_no_edict_answer(name):
+    """Global Ruin ("Each player chooses from the lands they control a land of
+    each basic land type, then sacrifices the rest") and Stick Together ("Each
+    player chooses a party from among creatures they control, then sacrifices
+    the rest") sacrifice what each player did not keep: the links read no
+    player picking a permanent to give up, so the edict walk gives the read no
+    answer (a keep-N sweep is disjoint from edicts; a sweeper is the board-wipe
+    job)."""
+    assert _score(name) is None
+
+
 def test_job_score_routes_interaction_to_the_removal_read():
     card = _real("Murder")
     feats = removal.features(card)

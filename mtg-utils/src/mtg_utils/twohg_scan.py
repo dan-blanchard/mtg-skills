@@ -257,9 +257,10 @@ def _ir_rows(card: dict) -> _Rows:
 def _ir_removal_reach(card: dict) -> tuple[bool, int | None] | None:
     """(can hit a planeswalker, mana-value floor) over the card's removal effects
     (the shared removal walk: destroy / damage / exile / tuck / fight / -X/-X)
-    and the sacrifices it forces on another player (the shared edict walk, gated
-    on the ``edict_makers`` actor read — Winter, Tormented Loner's "you may
-    sacrifice a creature or planeswalker" is yours, not theirs) — or ``None``
+    and the sacrifices another player makes of a permanent they pick (the shared
+    edict walk, on the giver the ``edict_makers`` key reads — Winter, Tormented
+    Loner's "you may sacrifice a creature or planeswalker" is yours, not theirs)
+    — or ``None``
     when none of them reaches a permanent. Damage reaches the board only when
     it can reach a permanent ("any target" — Lightning Bolt; "any other target"),
     never player-only damage (Screeching Soulbreaker's "1 damage to each
