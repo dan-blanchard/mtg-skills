@@ -413,12 +413,44 @@ def test_graveyard_arrival_from_anywhere_is_a_fill_need_not_a_death():
     creatures = next(
         n for n in sefris if n.label == "Creature cards reaching your graveyard"
     )
-    assert {"sacrifice_outlets", "edict_makers", "mill_makers"} <= creatures.keys
+    assert {"sacrifice_outlets", "mill_makers"} <= creatures.keys
+    # An edict is read off its links, not the ``edict_makers`` key (below).
+    assert "edict_makers" not in creatures.keys
     # A token is not a card (CR 108.2): token makers feed no card-arrival need.
     assert "token_maker" not in creatures.keys
     # The umbrella graveyard_makers key never tests a need (it made the need
     # 12% of the pool, never specific).
     assert "graveyard_makers" not in fill.keys
+
+
+def test_a_creature_card_fill_need_reads_the_edicts_that_can_take_yours():
+    """Sefris's "Creature cards reaching your graveyard" is fed by an edict only
+    where its links can put a creature of YOURS into your graveyard: a
+    sacrificed permanent goes to its owner's graveyard (CR 701.21a), so an
+    edict only other players make fills theirs ("Target opponent sacrifices"
+    — Cruel Edict; "each other player" — Grave Pact). An edict whose player
+    may be you stays (Diabolic Edict, aimable at yourself: the owner's "keep
+    own-target uses"), as does an each-player one (Fleshbag Marauder). An
+    edict of lands alone (Feast of Worms, Argothian Wurm) or of an artifact or
+    an enchantment alone (Molder Slug, Abzan Advantage) names no creature
+    (the death family's own test, ``deaths.feeds``; G117)."""
+    from mtg_utils._analysis.need_reads import edicts_your_creature_cards
+
+    fill = _need("Sefris of the Hidden Ways", "Creature cards reaching your graveyard")
+    assert fill.predicate is edicts_your_creature_cards
+    for name in ("Diabolic Edict", "Fleshbag Marauder"):
+        card = test_card(name)
+        assert fill.predicate(card), name
+        assert satisfies(card, fill), name
+    for name in (
+        "Cruel Edict",
+        "Grave Pact",
+        "Feast of Worms",
+        "Argothian Wurm",
+        "Molder Slug",
+        "Abzan Advantage",
+    ):
+        assert not satisfies(test_card(name), fill), name
 
 
 def test_disa_reads_her_lhurgoyf_graveyard_need():

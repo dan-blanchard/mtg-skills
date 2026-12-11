@@ -77,6 +77,7 @@ from mtg_utils._analysis.need_reads import (
     _typal_payoff,
     death_impact,
     death_strength,
+    edicts_your_creature_cards,
     supplies_deaths,
     supplies_deaths_surely,
     supplies_one_death,
@@ -747,12 +748,20 @@ def _graveyard_fill_need(
     card by land sacrifice (The Gitrog Monster), a creature card by a sacrifice
     outlet or an edict (Sefris of the Hidden Ways). Not by token makers: a
     token is not a card (CR 108.2), so a token dying is no "creature card put
-    into your graveyard". ``typed_only``: no need for an untyped card."""
+    into your graveyard". ``typed_only``: no need for an untyped card.
+
+    The edict is read off the card's links, not the ``edict_makers`` key
+    (:func:`edicts_your_creature_cards`): a sacrificed permanent goes to its
+    owner's graveyard (CR 701.21a), so an edict only other players make fills
+    theirs, and the key holds those too. An edict whose player may be you
+    ("Target player sacrifices a creature") stays."""
     keys = set(_GRAVEYARD_FILL_KEYS)
+    predicate = None
     if "Land" in core or {s.lower() for s in subs} & _LAND_SUBTYPE_WORDS:
         keys.add("land_sacrifice_makers")
     if "Creature" in core:
-        keys |= {"sacrifice_outlets", "edict_makers"}
+        keys.add("sacrifice_outlets")
+        predicate = edicts_your_creature_cards
     words = tuple(w for w in core if w not in ("Card", "Permanent")) + tuple(subs)
     what = " ".join(sorted(words)) or None
     if what is None and typed_only:
@@ -762,7 +771,7 @@ def _graveyard_fill_need(
         if what
         else "cards reaching your graveyard"
     )
-    return Need("event", label, desc, keys=frozenset(keys))
+    return Need("event", label, desc, keys=frozenset(keys), predicate=predicate)
 
 
 def _graveyard_take_needs(unit_node: object, desc: str) -> Iterator[Need]:

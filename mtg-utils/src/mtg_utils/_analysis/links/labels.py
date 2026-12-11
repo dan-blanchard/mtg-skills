@@ -17,8 +17,11 @@ where a count or an offer is made.
 * :func:`given_up_links` / :func:`card_given_up_links` — the permanents another
   player, or each player, must give up, picking it themselves (a forced
   sacrifice, exile, return to hand or tuck); :func:`edict_links` /
-  :func:`card_edict_links` the sacrifices among them (an edict), and
-  :func:`edict_idents` the ``edict_makers`` scopes and subject they emit.
+  :func:`card_edict_links` the sacrifices among them (an edict),
+  :func:`edict_idents` the ``edict_makers`` scopes and subject they emit, and
+  :func:`edicts_your_creature_card` / :func:`card_own_creature_edict_links`
+  the edicts that can put a creature card of yours into your graveyard (the
+  graveyard-fill need's edict arm).
 * :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
   mana or a land available to its controller (the mana family). Nothing reads
   them yet.
@@ -40,6 +43,7 @@ from mtg_utils._analysis.links.deaths import (
     DeathWait,
     card_leave_links,
     death_waits,
+    feeds,
     leave_links,
 )
 from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
@@ -495,6 +499,40 @@ def edict_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
 def card_edict_links(card: dict) -> tuple[DeathLink, ...]:
     """The card's edict links over every face (:func:`edicts`)."""
     return tuple(link for link in card_leave_links(card) if edicts(link))
+
+
+#: A nontoken creature of yours dying (CR 700.4: "is put into a graveyard from
+#: the battlefield"): the wait an edict has to feed to put a creature card into
+#: your graveyard. Nontoken, as a token is no card (CR 108.2, 111.1).
+_YOUR_CREATURE_CARD_DIES = DeathWait(
+    "", "dies", "yours", another=False, types=("Creature",), tokens=False
+)
+
+
+def edicts_your_creature_card(link: DeathLink) -> bool:
+    """Whether an edict (:func:`edicts`) can put a creature card of yours into
+    your graveyard: the death family's own test (``deaths.feeds``) for a
+    nontoken creature of yours dying. A sacrificed permanent goes to its
+    owner's graveyard (CR 701.21a), so the permanent has to be one you can be
+    made to give up (``whose`` yours or either: each player, or a targeted or
+    chosen player who may be you, so "Target player sacrifices a creature"
+    stays, aimable at yourself), it has to be able to be a creature
+    (``creature``: an edict of lands alone, or of artifacts or enchantments
+    alone, names none), and not only a token the card made. An edict only
+    other players make (each opponent, a target opponent) fills their
+    graveyards, not yours."""
+    return edicts(link) and feeds(link, _YOUR_CREATURE_CARD_DIES)
+
+
+def card_own_creature_edict_links(card: dict) -> tuple[DeathLink, ...]:
+    """The card's links in :func:`edicts_your_creature_card`, over every face,
+    built on the controller's own share (``impact.side_share``: the creature
+    that dies is yours)."""
+    return tuple(
+        link
+        for link in card_leave_links(card, side_share("yours"))
+        if edicts_your_creature_card(link)
+    )
 
 
 #: The ``edict_makers`` scope of an edict link's giver: ``each`` where every
