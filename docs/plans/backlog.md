@@ -1159,9 +1159,21 @@ phase-rs issue.
   withdrawing G90), though every energy card of the deck feeds one pool (CR 107.14) and any token
   of the kind pays a sacrifice (CR 701.21a): Aethersquall Ancient 0.742 opposing creatures on
   Commander (3.580 on main), Roil Cartographer 0.007 cards (1.623). The swaps of the two energy
-  precons (LivingEnergy_DRC, CreativeEnergy_M3C) change with this slice; the owner accepted it. (viii) THE TOKEN COUNT READS NO COST AND SO NO
-  REFILL: Thallid 1.014 tokens on Commander where the refill would give 0.436, Zektar Shrine
-  Expedition 0.877 against 0.251 (the review of costs part three); tuner-read when built. (ix)
+  precons (LivingEnergy_DRC, CreativeEnergy_M3C) change with this slice; the owner accepted it. (viii) CLOSED by the token count's slice 5
+  (ADR-0070's amendment "the token count, slice 5: the costs already ruled"): the token count
+  reads the refill (Thallid 0.312 on Commander, its use rate under the 0.436 the counters pay
+  for; Zektar Shrine Expedition 0.251), an activation cost's creatures and the measured shares
+  of a carrier and of others to tap. Left from it: (a) the equip mana as the first carrier's
+  turn, which the other three numbers read as `start` (Avacyn's Collar 1.198 to 1.188 on
+  Commander and UP on limited, 0.920 to 1.008; Gisa's Favorite Shovel 0.998 to 0.909); (b) the
+  other supplies a cost spends, read by the other numbers (Momir Vig, Simic Visionary Avatar
+  3.104 to 1.476, Zombie Infestation 1.371 to 0.740, Ib Halfheart on limited); (c) the counters
+  a card enters with (a no-op today); (d) whether the carried share discharges G73's condition
+  value (Captain's Claws 0.998 against 1.426); (e) the unmeasured costs, held by the owner's
+  "MEASURE FIRST" (72 cards carry a cost word; the one-use reading moves 31 on Commander, the
+  planner's 30 Commander-legal; `impact/token-value-5/emul-table.txt`); (f) exert, kept by G88;
+  (g) Dark Depths' thirty mana of its own activations before its trigger, which no ruling
+  prices. (ix)
   THE EXERT ATTACK READING STILL HALVES (`impact.EXERT_EVERY`) where the activation cost now
   reads p / (1 + p) (G88): making the attack the same is to be measured (it moves attack-exert
   cards up slightly). (x) A SUPPLY TWO ABILITIES SHARE and A CARD TYPE SACRIFICED (G89: Sai,
