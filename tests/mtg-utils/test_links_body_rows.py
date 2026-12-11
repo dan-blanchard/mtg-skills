@@ -14,7 +14,7 @@ import pytest
 from mtg_utils._analysis.links import deaths
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.bodies import card_body_links
-from mtg_utils._analysis.links.impact import BOARDS, bodies
+from mtg_utils._analysis.links.impact import BOARDS, bodies, impact
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -282,3 +282,23 @@ def test_hofri_keeps_its_token_count(board, hand):
     # value under the token count's stated rate)
     card = test_card("Hofri Ghostforge")
     assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+@pytest.mark.parametrize(
+    ("board", "theirs", "yours"),
+    [
+        ("limited", 0.6102, 0.6850),
+        ("brawl", 0.4416, 0.5115),
+        ("commander", 0.7366, 0.6431),
+    ],
+)
+def test_any_number_untargeted_stays_mandatory(board, theirs, yours):
+    # "II — Tap any number of untapped artifacts you control. When you do,
+    # this Saga deals that much damage to target creature or planeswalker."
+    # (Yotia Declares War): "any number" chooses no target, so the "when you
+    # do" still waits on a mandatory instruction (G47: no condition), main's
+    # removal numbers; read as an up-to choice it would read the condition
+    # value (0.5156 / 0.4502 on Commander)
+    card = test_card("Yotia Declares War")
+    assert impact(card, BOARDS[board], "theirs")[0] == pytest.approx(theirs, abs=0.002)
+    assert impact(card, BOARDS[board], "yours")[0] == pytest.approx(yours, abs=0.002)

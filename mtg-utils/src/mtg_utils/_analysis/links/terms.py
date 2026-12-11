@@ -4042,8 +4042,10 @@ class _Builder:
         owner = r.find_owner_wrapper(ctx.root, option)
         tax = getattr(owner, "unless_pay", None)
         if not isinstance(tax, TypedMirrorNode):
-            if r.effect_targets_optional(ctx.root, option) and not r.present(
-                getattr(owner, "target_chooser", MISSING)
+            if (
+                r.effect_targets_optional(ctx.root, option)
+                and r.effect_targets(ctx.root, option, ctx.unit)
+                and not r.present(getattr(owner, "target_chooser", MISSING))
             ):
                 # "exile up to one target creature card from an opponent's
                 # graveyard. If you do" (Uchuulon: phase's ``multi_target``
@@ -4052,7 +4054,10 @@ class _Builder:
                 # a variable number of targets, the player announces how many
                 # targets they will choose"; CR 603.3d for a trigger), so the
                 # "if you do" waits on a free option of theirs (no other
-                # player choosing the target)
+                # player choosing the target). Only a target: "Tap any number
+                # of untapped creatures you control. When you do" (Teferi
+                # Akosa of Zhalfir's -3) chooses no target and stays a
+                # mandatory instruction (costs, part one, item 4)
                 return "free_option", "you", None
             return "mandatory", None, None
         who = self._payer(ctx, option, tax)
