@@ -13083,7 +13083,7 @@ def _tracked_set_actor(unit: AbilityUnit, source: TypedMirrorNode) -> str | None
     if tag_of(source) == "Sacrifice":
         return sacrifice_actor(unit, source, rules=True)
     chosen = effect_filter(source)
-    if tag_of(chosen) in ("Typed", "Or", "And") and not filter_controller(chosen):
+    if tag_of(chosen) in OBJECT_FILTER_TAGS and not filter_controller(chosen):
         return TARGETED_PLAYERS
     return _sac_actor_scope(source, unit, rules=True)
 

@@ -1620,9 +1620,7 @@ def _holder_side(
     Cultist of the Absolute; :func:`_owned_by_you`, CR 110.2), else by the
     filter's controller, any player's where it names none ("All creatures
     have …")."""
-    if tag_of(holder) not in _FILTERS:
-        return "yours"
-    if _owned_by_you(holder):
+    if tag_of(holder) not in _FILTERS or _owned_by_you(holder):
         return "yours"
     return host_side(tree, holder) or _side(filter_controller(holder, unit), "either")
 
