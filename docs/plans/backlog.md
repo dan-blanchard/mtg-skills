@@ -618,7 +618,17 @@ phase-rs issue.
   at most three Humans; Edgar Markov's Coffin 1.695; Kuja, Genome Sorcerer 2.578; the mana
   number's `mana._transforms_itself` holds its own links once); Belfry Spirit's "enters or the
   creature it haunts dies" (two once events, at most four Bats) reads 2.411 at a stated rate;
-  every number reads a Room's arrival at both doors' mana value together.
+  every number reads a Room's arrival at both doors' mana value together. Dark Depths' Marit Lage is read at
+  the land's share of copies played (0.70 x 0.8905 = 0.623 on Commander, 0.611 Brawl, 0.557
+  limited), though its text needs ten activations of {3} (or another card) before the state
+  trigger can fire: a delay of the card's own activated cost that the token count does not
+  read (G104's family). And its one use rests on BODY L48: its mandatory "sacrifice it. If
+  you do" is read by `reads.removes_its_card` as conditional, so the link goes once only
+  through L48's condition (the scan's L48 now explains a `body.repeatable` atom); deleting
+  L48 alone would make it repeat again. Metrognome (3.336 on Commander) still reads its
+  discard trigger at the share of copies cast, and its "a spell or ability an opponent
+  controls causes" is read as no condition. A commander's recasts (CR 903.8 by the
+  reviewer's lookup) are counted by no number (Prossh, Skyraider of Kher).
   SLICE 3 BUILT (ADR-0070's amendment "the token count, slice 3: the outcome rows"; branch
   `overhaul/token-value-3`): L1l, L1n, L1o, L1p and L1q deleted, so the token count weighs an
   "instead" (G57 on a repeating maker, its add whole at the value), an "otherwise" (G101), a

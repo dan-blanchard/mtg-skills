@@ -60,8 +60,8 @@ to its owner's graveyard"); a card returned to its owner's hand and cast again i
 (CR 400.7: "An object that moves from one zone to another becomes a new object with no memory
 of, or relation to, its previous existence"), counted as another cast is. The two Marit Lage
 cards now read under the one token their text can make. The condition value stays on each
-(the owner's ONE-VALUE); Dark Depths' thirty mana of counters is its condition's, not this
-slice's.
+(the owner's ONE-VALUE); Dark Depths' thirty mana of counters is a timing this slice does not read (the
+backlog).
 
 Proof: `verdict-77df010a.txt` against main's baseline: "NUMBERS: 35454 cards, 744534 cells;
 cards moved per value: bodies 3 ['Dark Depths', "Marit Lage's Slumber", 'Thopter Assembly']";
@@ -184,8 +184,10 @@ From `part3.py` (`part3.txt`) and the scans, every reading on Commander:
    mana value together (Spiked Corridor 8, Mirror Room 10) while its cast door costs one half's;
    the shared arrival's reading, not the token count's.
 5. **The lanes read the same triggers as repeating**: `card_reads.makes_tokens_repeatedly` (the
-   polymorph fodder page, the limited closer read) over `reads.unit_repeats` says Desolation
-   Twin, Thelonite Hermit, Spawn-Gang Commander and the rest of part 2's cards make tokens
+   polymorph fodder page, the limited closer read) over `reads.unit_repeats` says 33 of the 34 cards whose body links moved (part 1's three included; Mirror Room is
+the exception), eight movers among them also being a limited closer's `creature_engine`
+(Ajani's Last Stand, Decree of Justice, Grand Entryway, Metrognome, Seize the Soul, Spiked
+Corridor, Unholy Annex, Valor's Flagship) make tokens
    repeatedly. Moving `triggers_once_an_object` into `unit_repeats` would fix them and every
    family's link fact at once, and move the lanes: a slice of its own.
 
@@ -249,3 +251,22 @@ Files in `~/mtg/tuner-work/cause-graph/impact/token-value-4/`; main's baseline
    (none checked in this slice; its count-once word likely holds such a link once).
 3. Part 3's list above, no change: the transform caps, the Saga chapters' timing, Belfry
    Spirit's two once events, a Room's mana value.
+
+### What the review left (2026-12-10)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-4.md`) judged
+the slice's one line, kind by kind, from its own lookups (CR 601.2i, 702.37e, 702.168d,
+708.8, 709.5d/e/g/h, 702.29a, 701.9a, 702.55a/b, 400.7, 903.8): the haunted creature dying
+can never happen twice; the card's own cast, turning face up, a door unlocked, cycling and
+its own discard can recur only through another card's effect or as a new object (CR 400.7);
+none recurs by the card's own text or ordinary play, so all 31 movers are uses that cannot
+happen twice and none is a "probably once". It worked the movers by hand before reading
+the builder's (all equal), found the removal, card-draw and mana facts identical on the
+whole bulk (the shared `goes_once_with_its_card` is an exact refactor), and each of two
+mutations failing named tests. Two corrections to the text, made above. Left for the
+backlog, none blocking: Dark Depths' timing and its tie to BODY L48; Metrognome's discard
+trigger read at the share of copies cast with no condition; a commander's recasts (CR
+903.8) are counted by no number (Prossh, Skyraider of Kher; Abby, Merciless Soldier): a
+limit of the whole model. The same code was rebased onto the meld slice (main 30df13b3,
+whose pool holds seven cards fewer) and dumped again: the token count on the same 31 cards
+and nothing else.
