@@ -2258,6 +2258,10 @@ def instruction_link(
     )
 
 
+#: What a choice before "that permanent or player" can name: a filter, or
+#: "any target" (:data:`_DAMAGE_TARGET_TAGS`).
+_ANY_TARGET_CHOICES: frozenset[str] = _FILTERS | frozenset(_DAMAGE_TARGET_TAGS)
+
 #: A target arm naming a player: no permanent, so nothing an effect on it
 #: makes leave the battlefield.
 _PLAYER_ARMS: frozenset[str] = frozenset({"Player"})
@@ -2279,7 +2283,7 @@ def _the_permanent_or_player(
     arms = {tag_of(arm) for arm in or_arms(target)}
     if not arms & _IT or not arms - _IT <= _PLAYER_ARMS:
         return target
-    return _chosen_before(unit, node, _FILTERS | set(_DAMAGE_TARGET_TAGS)) or target
+    return _chosen_before(unit, node, _ANY_TARGET_CHOICES) or target
 
 
 def _bites(tag: str, node: object) -> bool:
@@ -3661,17 +3665,17 @@ def _recovered_link(
     route = recovered_route(cnode)
     if route is None:
         return None
-    if route == "fight" and "Creature" not in reading:
-        return _recovered_fight(
-            tree,
-            unit,
-            cnode,
-            role,
-            delivery=delivery,
-            repeatable=repeatable,
-            share=share,
-        )
     if "Creature" not in reading:
+        if route == "fight":
+            return _recovered_fight(
+                tree,
+                unit,
+                cnode,
+                role,
+                delivery=delivery,
+                repeatable=repeatable,
+                share=share,
+            )
         return _recovered_wider_link(
             tree,
             unit,
@@ -3820,6 +3824,30 @@ def recovered_route(cnode: ConceptNode) -> str | None:
     return RECOVERED_ROUTES.get(cnode.concept)
 
 
+def _recovered_facts(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    cnode: ConceptNode,
+    role: str,
+    route: str,
+    share: terms.Share | None,
+) -> dict[str, Any]:
+    """The record's facts for a link of a clause phase left unparsed, on
+    ``route`` (the read :func:`_recovered_link` takes)."""
+    return _record_facts(
+        terms.site(tree, cnode.node),
+        {
+            "via": legacy.VIA_RECOVERED,
+            "unit": unit,
+            "node": cnode.node,
+            "role": role,
+            "route": route,
+            "subject": tuple(cnode.subject),
+        },
+        share=share,
+    )
+
+
 def _recovered_side(unit: AbilityUnit, cnode: ConceptNode) -> str:
     """Whose permanent a recovered clause the wider walk reads can take: an
     opponent's where its scope, an earlier choice by an opponent or its own
@@ -3879,15 +3907,6 @@ def _recovered_wider_link(
     mass = route != "damage" and "EachObject" in words
     if mass and not set(types) <= {"Land"}:
         return None
-    found = terms.site(tree, cnode.node)
-    read = {
-        "via": legacy.VIA_RECOVERED,
-        "unit": unit,
-        "node": cnode.node,
-        "role": role,
-        "route": route,
-        "subject": tuple(cnode.subject),
-    }
     return _death_link(
         tree,
         route,
@@ -3899,7 +3918,7 @@ def _recovered_wider_link(
         verb="Unimplemented",
         types=types,
         creature=hit,
-        **_record_facts(found, read, share=share),
+        **_recovered_facts(tree, unit, cnode, role, route, share),
     )
 
 
@@ -3936,18 +3955,7 @@ def _recovered_fight(
         repeatable=repeatable,
         verb="Unimplemented",
         types=("Creature",),
-        **_record_facts(
-            terms.site(tree, cnode.node),
-            {
-                "via": legacy.VIA_RECOVERED,
-                "unit": unit,
-                "node": cnode.node,
-                "role": role,
-                "route": "fight",
-                "subject": tuple(cnode.subject),
-            },
-            share=share,
-        ),
+        **_recovered_facts(tree, unit, cnode, role, "fight", share),
     )
 
 
@@ -4001,7 +4009,6 @@ def _recovered_damage_to(
     words = set(cnode.subject)
     if recovered_route(cnode) != "damage" or "Targeted" not in words:
         return
-    found = terms.site(tree, cnode.node)
     for kind, route in DAMAGE_ROUTES.items():
         if kind not in words and "AnyTarget" not in words:
             continue
@@ -4016,18 +4023,7 @@ def _recovered_damage_to(
             verb="Unimplemented",
             types=(kind,),
             creature=False,
-            **_record_facts(
-                found,
-                {
-                    "via": legacy.VIA_RECOVERED,
-                    "unit": unit,
-                    "node": cnode.node,
-                    "role": role,
-                    "route": route,
-                    "subject": tuple(cnode.subject),
-                },
-                share=share,
-            ),
+            **_recovered_facts(tree, unit, cnode, role, route, share),
         )
 
 
@@ -6515,7 +6511,7 @@ def death_links(
                         made=made,
                         share=share,
                     )
-                if link is not None and "a replacement" in cnode.unread:
+                if "a replacement" in cnode.unread:
                     # a replacement phase typed as an instruction takes
                     # nothing itself (CR 614.1a)
                     link = None
