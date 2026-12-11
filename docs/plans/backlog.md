@@ -1381,8 +1381,23 @@ phase-rs issue.
   this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
   holds the per-player condition) and Choice of Damnations (phase types "all but that many
   permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
-  you don't" outcome). (d) The graveyard-fill need's opponents-only edicts: closed by the
-  slice "the edict lane is a label" (the need reads `edict_makers|each|`, the giver `each`).
+  you don't" outcome). (d) THE GRAVEYARD-FILL NEED READS AN OPPONENTS-ONLY EDICT:
+  `need_builders._graveyard_fill_need` keys `edict_makers` for a creature card reaching
+  YOUR graveyard, and `need_model.satisfies` matches any scope; 104 Commander commanders'
+  pages hold 19 to 169 (median 103) cards that supply it only through
+  `edict_makers|opponents|` (by key match Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
+  114 of 1,519; on the need pages themselves 124 of 1,320 and 113 of 1,118). Built in the
+  slice "the edict lane is a label" as a read of `edict_makers|each|` (the giver `each`),
+  reviewed and taken out (`~/mtg/tuner-work/cause-graph/drafts/review-edict-label-build.md`,
+  finding 1): against main it took Sefris's and Meren's "Creature cards reaching your
+  graveyard" page from 2,262 to 2,095 cards (172 out, 5 in; Historic Brawl 1,186 to
+  1,096, 90 out), but it also dropped 39 Commander-legal edicts the controller may aim at
+  themself ("Target player sacrifices ...": Diabolic Edict, Chainer's Edict, Devour Flesh),
+  against the owner's "keep own-target uses" (2026-12-01). Its own slice reads the LINKS:
+  a giver `each`, or a link whose side can be yours, with a creature among its types. The
+  need reads no type either: two land-only offers the label let in (Argothian Wurm, Shivan
+  Wumpus: "any player may sacrifice a land") sit on 13 creature-card pages, beside 20
+  land-only edicts already there on main.
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) THE EDICT WALK
   IS HELD: `removal_tutors._tree_edict_answers` (the `*-edict` presets, `creature-edict` in
