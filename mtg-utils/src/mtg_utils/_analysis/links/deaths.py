@@ -2150,22 +2150,31 @@ def instruction_link(
     granted: GrantedTrigger | None = None,
 ) -> DeathLink | None:
     """The leave link the instruction ``cnode`` of ``unit`` makes, ``None``
-    where it makes none: the one link build :func:`leave_links` makes of it
+    where it makes none, built by the builders :func:`leave_links` calls
     (:func:`_link`, or :func:`_recovered_link` for a clause phase left
     unparsed), so a reader that walks a tree's instructions (the edict walk,
     ``removal_tutors._tree_edict_answers``) reads who gives the permanent up
-    (:attr:`DeathLink.giver`) as the links do. ``granted`` is the trigger the
-    card hands out that ``unit`` is the unit of
-    (``ConceptTree.iter_units_with_grants``): read from its holder's side, as
-    ``_granted_links`` reads it ("Enchanted creature has 'At the beginning of
-    your upkeep, sacrifice a creature.'" — Inevitable End)."""
-    delivery = unit_delivery(unit, tree)
+    (:attr:`DeathLink.giver`) and its types as the links do. It reads only
+    the instruction itself, none of what :func:`death_links` adds from the
+    unit around it (a made object, a share, a delayed condition, a restated
+    "it", an ability's costs): on every card the bulk holds the walk's answers
+    agree with the ``edict_makers`` key but on one ledger card (ADR-0070, "the
+    edict walk reads the links"). ``granted`` is the trigger the card hands
+    out that ``unit`` is the unit of (``ConceptTree.iter_units_with_grants``):
+    read from its holder's side, as ``_granted_links`` reads it ("Enchanted
+    creature has 'At the beginning of your upkeep, sacrifice a creature.'" —
+    Inevitable End)."""
     if cnode.concept in RECOVERED_ROUTES and tag_of(cnode.node) == "Unimplemented":
-        link = _recovered_link(
-            tree, unit, cnode, "effect", delivery=delivery, repeatable=False
+        return _recovered_link(
+            tree,
+            unit,
+            cnode,
+            "effect",
+            delivery=unit_delivery(unit, tree),
+            repeatable=False,
         )
-    elif granted is not None:
-        link = _link(
+    if granted is not None:
+        return _link(
             tree,
             cnode.node,
             "effect",
@@ -2176,19 +2185,17 @@ def instruction_link(
             holder=granted.grantee,
             granted=unit,
         )
-    else:
-        link = _link(
-            tree,
-            cnode.node,
-            "effect",
-            delivery=delivery,
-            repeatable=False,
-            unit=unit,
-            root=unit.node,
-            cnode=cnode,
-            leaves=True,
-        )
-    return link
+    return _link(
+        tree,
+        cnode.node,
+        "effect",
+        delivery=unit_delivery(unit, tree),
+        repeatable=False,
+        unit=unit,
+        root=unit.node,
+        cnode=cnode,
+        leaves=True,
+    )
 
 
 def _bites(tag: str, node: object) -> bool:

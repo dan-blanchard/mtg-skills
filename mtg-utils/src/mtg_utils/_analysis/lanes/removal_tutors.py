@@ -1474,11 +1474,12 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
     permanent of the shared quality, does not give (Braids, Arisen Nightmare's
     ruling: an opponent "may choose to sacrifice any permanent they control
     that shares any card type with it"). Cached on the tree."""
-    from mtg_utils._analysis.links.deaths import instruction_link
-
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
+    from mtg_utils._analysis.links.deaths import instruction_link
+    from mtg_utils._analysis.links.labels import gives_up
+
     forced: list[tuple[ConceptNode, frozenset[str]]] = []
     actorless: list[tuple[ConceptNode, frozenset[str]]] = []
     for unit, granted in tree.iter_units_with_grants():
@@ -1495,10 +1496,8 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
             if shares:
                 types = previous
             link = instruction_link(tree, unit, c, granted)
-            edict = link is not None and link.giver != ""
+            edict = link is not None and gives_up(link)
             if edict and not shares:
-                # the types the link names: a subtype read as its type, an
-                # "it" as what it names
                 types = frozenset(link.types) or types
             previous = types
             if edict:

@@ -1422,7 +1422,12 @@ phase-rs issue.
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
   walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
   the links" (`deaths.instruction_link`; `land_destruction|you|sacrifice` takes the land a
-  player may sacrifice, G116). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
+  player may sacrifice, G116). `instruction_link` builds the instruction's link a second
+  time, from the instruction alone, beside the memoized `leave_links` the key reads: the
+  two agree on every card the bulk holds (the slice's census), but a fix to
+  `death_links`' per-unit walk (a made object, a restated "it", a replacement) is not seen
+  by the walk until it reads the memoized links by position (an index of each
+  instruction's link kept as `death_links` builds them). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
   serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
