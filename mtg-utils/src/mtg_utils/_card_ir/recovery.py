@@ -47,6 +47,7 @@ from mtg_utils._card_ir.clause_grammar import (
     names_one_players,
     names_the_population,
     names_your_own_target,
+    parked_discard_count,
     parked_limit,
     parked_move_zone,
     parked_perpetual_change,
@@ -1028,6 +1029,23 @@ def is_yours(c: ConceptNode) -> bool:
     """Whether a recovered clause acts on your own side: it names your objects
     (``YOURS``) or the card itself (``SELF`` / ``ON_SELF``)."""
     return bool({YOURS, SELF, ON_SELF} & set(c.reading))
+
+
+def parked_discard(unit: AbilityUnit, node: object) -> int | None:
+    """The cards a discard phase left unparsed (``node``, a residue of
+    ``unit``) takes from its own player's hand: the recovery stage's
+    ``discard`` token (:func:`recovered_on`) with a count the clause states
+    alone (``clause_grammar.parked_discard_count``: "Draw three cards, then
+    discard one of them" — Soldevi Sage, 1), where the cards are not another
+    player's (:func:`is_theirs`: "discards each nonland card revealed this way"
+    — Fall). ``None`` where it is no such discard or its count is no number
+    the clause states alone: a discard under a condition ("discard a card
+    unless …" — Oblivious Bookworm), beside an alternative, or of no number
+    ("discard the rest")."""
+    found = recovered_on(unit, node)
+    if found is None or found.recovered_by != "discard" or is_theirs(found):
+        return None
+    return parked_discard_count(found.raw)
 
 
 _TYPE_WORDS: dict[str, str] = {

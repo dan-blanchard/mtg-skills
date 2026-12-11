@@ -1461,12 +1461,15 @@ phase-rs issue.
   declining was built: no card on the bulk has one (every view mover rose).
 - **What record fixes, part six left** (2026-12-08, ADR-0070's amendment "record fixes,
   part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
-  `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d, measured and not
-  built: card draw reads no recovered node (`draws._takes` reads typed discards; the
-  recovery stage's `discard` token holds Oblivious Bookworm's "discard a card unless ...",
-  0.873 cards on Commander, 2.702 with the row deleted, 0.675 as a loot each end step,
-  1.283 with the discard at the condition value), the number has no discard at a chance,
-  and reading recovered discards would move about twenty more cards; Academy Loremaster's
+  `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d: card draw reads a
+  recovered discard of a count the clause states alone since record fixes, part seven, fix
+  1 (`recovery.parked_discard`: Soldevi Sage, Krovikan Sorcerer, Casting of Bones). Left:
+  a discard under an "unless" (Oblivious Bookworm, 0.873 cards on Commander held by L2d;
+  Katara, Seeking Revenge, Timeline Inquiry, Waterbending Lesson, Wonderscape Sage, read
+  with no discard), a question for the coordinator with the numbers in part seven's
+  amendment; a discard of no number the clause states ("discard the rest" — Breakthrough;
+  "one or more land cards" — Loamcrafter Faun) or beside an alternative ("discard a card or
+  sacrifice a permanent" — Eumidian Wastewaker), unread; Academy Loremaster's
   parked tax takes no card and no ruling prices it (0.610 to 1.829 with the row deleted);
   Elfhame Sanctuary's skipped draw step is a card taken no link fact carries. (b) DRAW L2i,
   Izzet Keyrune, held: no link fact ties its animation's use rate to its combat trigger

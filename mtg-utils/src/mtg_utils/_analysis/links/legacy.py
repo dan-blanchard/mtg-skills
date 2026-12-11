@@ -803,6 +803,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_watched,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.recovery import parked_discard
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -1346,9 +1347,14 @@ def _found_in_library(d: DrawRead) -> bool:
 
 
 def _parked_in_its_unit(d: DrawRead) -> bool:
-    """W4: the ability holds a clause phase parked (``Unimplemented``)."""
-    return d.unit is not None and any(
-        tag_of(n) == "Unimplemented" for n in iter_typed_nodes(d.unit.node)
+    """W4: the ability holds a clause phase parked (``Unimplemented``) that
+    card draw does not read: not a discard of a count the clause states alone
+    (``recovery.parked_discard``, which the link's discards carry since record
+    fixes, part seven, fix 1)."""
+    unit = d.unit
+    return unit is not None and any(
+        tag_of(n) == "Unimplemented" and parked_discard(unit, n) is None
+        for n in iter_typed_nodes(unit.node)
     )
 
 
@@ -1565,12 +1571,21 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         4,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
-        blocked_by="the parked clause read (phase, or the recovery grammar):"
-        " Elfhame Sanctuary's skipped draw step takes the step's card (CR"
-        " 614.10, 504.1) and Oblivious Bookworm's 'discard a card unless ...'"
-        " is a discard no link reads; with L2d deleted, Oblivious Bookworm"
-        " would read a free repeating loot, 0.873 to 2.702 cards on Commander"
-        " (Elfhame Sanctuary is held by L2c too)",
+        blocked_by="the parked clause read (phase, or the recovery grammar)."
+        " Card draw reads a parked discard of a count the clause states alone"
+        " (record fixes, part seven, fix 1: recovery.parked_discard), not one"
+        " under a condition: Oblivious Bookworm's 'If you do, discard a card"
+        " unless a permanent entered the battlefield face down under your"
+        " control this turn or you turned a permanent face up this turn' (CR"
+        " 118.12a) waits on the coordinator's reading of the controller's own"
+        " 'unless' (0.873 cards on Commander held; with L2d deleted a free"
+        " repeating draw, 2.702; a loot every end step, 0.675; the discard at"
+        " the condition value, 1.283). HELD besides: Academy Loremaster's 'If"
+        " they do, spells they cast this turn cost {2} more to cast', a tax no"
+        " ruling prices (0.610 to 1.829 with the row deleted); Elfhame"
+        " Sanctuary's 'you skip your draw step this turn' takes the step's"
+        " card (CR 614.10, 504.1), which no link fact carries (held by L2c"
+        " too)",
     ),
     Departure(
         "L2e",

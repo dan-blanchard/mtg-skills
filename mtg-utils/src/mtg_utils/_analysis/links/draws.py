@@ -91,6 +91,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.recovery import parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -1078,6 +1079,11 @@ def _takes(
             out.discard_random = (
                 out.discard_random or getattr(node, "random", False) is True
             )
+        elif (n := parked_discard(unit, node)) is not None:
+            if _whose(tree, unit, root, node, None) != whose:
+                continue
+            out.discards = _add(out.discards, n)
+            out.discard_when = out.discard_when or ("before" if i < at else "after")
         elif (
             tag == "PutAtLibraryPosition"
             and _zone_of(getattr(node, "target", None)) == "Hand"

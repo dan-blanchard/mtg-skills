@@ -3209,6 +3209,32 @@ def another_creature(description: str) -> bool:
     return bool(_ANOTHER_CREATURE_RX.search(description))
 
 
+# ── How many cards a parked discard takes ─────────────────────────────────────
+
+_DISCARDS_A_COUNT = comb.seq(
+    comb.keyword({"discard", "discards"}),
+    comb.keyword(_NUMBER_WORDS),
+    comb.alt(
+        comb.keyword({"card", "cards"}),
+        comb.phrase({"of"}, {"them"}),
+    ),
+)
+
+
+def parked_discard_count(clause: str) -> int | None:
+    """How many cards a parked discard clause takes, where the clause is that
+    discard and nothing more: "discard a card" 1, "discard one of them" 1
+    (Soldevi Sage's "Draw three cards, then discard one of them"), "discard two
+    cards" 2. ``None`` for any other clause: a count of no number ("discard the
+    rest", "discard your hand", "discard one or more land cards"), and a
+    discard with more after it, a condition ("discard a card unless …") or an
+    alternative ("discard a card or sacrifice a permanent")."""
+    read = _DISCARDS_A_COUNT.run(clause)
+    if read is None or read[1].strip(" ."):
+        return None
+    return _NUMBER_WORDS[read[0][1]]
+
+
 _ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
 _CHAPTER_LINE_RX = re.compile(r"^((?:[IVX]+)(?:,\s*[IVX]+)*)\s+—\s+(.*)$")
 _CHAPTER_DESCRIPTION_RX = re.compile(r"^Chapter (\d+)$")
