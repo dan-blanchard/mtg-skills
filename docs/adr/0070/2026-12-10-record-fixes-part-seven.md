@@ -69,8 +69,10 @@ else]. If [that player doesn't], [do something]." Five cards, read today with no
 | Wonderscape Sage | "unless that land had a nonbasic land type" (the land its own cost returned) | 0.541 | 0.135 | 0.257 | 0.419 |
 
 Readings beside the rulings' words: G58 reads the controller's own "unless" as declined
-(the discard in full); "a condition or an unread limit never raises a number" (the
-count-once ceiling) also gives the loot as the floor; ONE-VALUE read on the escape (CR
+(the discard in full); the count-once ceiling ("a condition or an unread limit never
+raises a number") caps a reading and gives no floor: the floor, the loot with the escape
+never met, is the owner's G57 ("A card never reads below what it does with no condition
+met"; corrected in fix round 2); ONE-VALUE read on the escape (CR
 118.12a's "[may do something else]") puts the discard in the rest arm at 0.30 (R13), as
 an "unless" of another player's is built (the instruction at the condition value, 0.70)
 puts it at 0.70; an optional additional cost is a kicker, a condition (either/or outcomes'
@@ -196,10 +198,14 @@ supply or rate the board does not have; "record" a gap a record or grammar fix c
 - DRAW L2a (17 cards, Ravos, Soultender), L2b (4, Endless Horizons), L2c (10, Ratcatcher;
   Elfhame Sanctuary): ruled (G72), released by a measured stock of the named kind in the
   graveyard, the card's own exile pile, the library. No record fix.
-- DRAW L2d (4: Oblivious Bookworm, Academy Loremaster, Intet, the Dreamer, Shanna,
-  Purifying Blade): the coordinator's reading of an "unless" of the controller's own (fix
-  1's question) for Oblivious Bookworm; a ruling for Academy Loremaster's tax; a link fact
-  for Elfhame Sanctuary's skipped draw step (a record or link fix once ruled).
+- DRAW L2d (4 as the row stands after fix round 2: Oblivious Bookworm, Academy
+  Loremaster, Intet, the Dreamer, Shanna, Purifying Blade): for Oblivious Bookworm, a
+  number's read: card draw weighing the owner's G57 on a repeating ability's escape (fix
+  round 2 holds it at main's reading); for Academy Loremaster, a ruling on its tax; for
+  Intet, the Dreamer, its parked "look at that card" (its play's wait is read, G111); for
+  Shanna, Purifying Blade, a grammar read of its parked limit on X. Elfhame Sanctuary's
+  skipped draw step (a link fact, once ruled) is L2c's. (Corrected in fix round 2: the
+  entry before named fix 1's question for Bookworm, and fix round 1 had left the row 3.)
 - DRAW L2e and L65 (1: Ardent Dustspeaker): ruled (G97), a measured stock of instant and
   sorcery cards in the graveyard.
 - DRAW L2g (2: Cosmic Cube; Kiora, Sovereign of the Deep): record: a constraint on which of
@@ -220,8 +226,12 @@ supply or rate the board does not have; "record" a gap a record or grammar fix c
   nowhere).
 - DEATH L28c (2: Tahngarth's Rage, Homarid): ruled for Tahngarth's Rage (G68); record: a
   condition the record cannot place (`terms._unplaced_held`).
-- DEATH L16e (2: Giant Albatross, Which of You Burns Brightest?): measurement: a rate for
-  mana paid as a trigger or spell resolves.
+- DEATH L16e (2: Giant Albatross, Which of You Burns Brightest?): deferred, not waiting on
+  a measurement: by the ruling G111 applies to Intet, the Dreamer (costs, part two: mana
+  paid on resolution on a trigger or a spell keeps the one condition value until a rate is
+  measured), its reading is the one condition value already (Giant Albatross 0.132 to
+  about 0.092 opposing creatures on Commander): a removal-number move the tuner reads,
+  left to a slice with a scoring run. (Corrected in fix round 2.)
 - DEATH L17c (1: Devouring Sugarmaw): ruled (G99), a measured supply of creature tokens.
 - USES L60 (7, all legal nowhere): record: costs outside the game's actions; no legal card.
 - USES L60b (1: Soul Diviner): grammar: a list of card types; no number moves.
@@ -337,6 +347,93 @@ cards, all card draw (the slice's eight and the four above); link facts against 
 differ on those four alone (`probe/f1r1-facts-vs-eeb1986a.txt`: their card-draw links, two
 for one); lanes 0; need pages unchanged on both boards; the table scan 38 rows, none not
 ok, L2d 3. VERDICT: "nothing the tuner reads moved (no scoring run needed)".
+
+The tables as the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8
+(six blocked), USES 3 (two blocked), BODY 13 (twelve blocked).
+
+### Fix round 2: what the review found (99d86c0c, e91e8a5f, 1adcdbe8; G110 as revised, G57, G58, G92)
+
+The review of fix round 1 (`drafts/review-record-fixes-7.md`) found two places where G110's
+first text did not follow the owner's words, and fix 4(b)'s walk dropping waits the text
+gives. The rulings, quoted from the digest: G110 REVISED (1): "An "unless YOU [do or pay
+something]" on the controller's own discard (Waterbending Lesson's "unless you waterbend
+{2}") is the owner's G58 shape word for word (...) So the discard is read IN FULL"; (2): "A
+repeating link is NOT put under the ceiling on both arms: the owner's G57: "the plain part
+in full, the ceiling on what the upgrade adds. A card never reads below what it does with
+no condition met"". G58: "an "unless [you do something else]" of the controller's own is
+the controller's option, declined (CR 118.12a ...)". G92: an instruction acting on what a
+paid-for instruction chose "happens only if that was paid". CR 701.67a (`rules-lookup`):
+""Waterbend [cost]" means "Pay [cost]. ...""
+
+- **Item 1 (99d86c0c).** An escape that is the controller's own payment as the ability
+  resolves (`reads.UNLESS_DECLINED`, the grammar's `paid`) is no exclusive outcome; card
+  draw reads its discard in full, as a parked discard of a stated count
+  (`recovery.escaped_discard`'s `declined`). An additional cost paid and a state of this turn
+  stay conditions (`reads.UNLESS_CONDITIONS`). The scan of every card the read gives two arms
+  (the full dump's card-draw link counts, `fix2/factdiff-noanim.txt`): Timeline Inquiry and
+  Katara, Seeking Revenge only, both an additional cost paid, unchanged; every parked
+  "unless" clause on the bulk is listed in `probe/f1r1-unless.txt` (five discards of the
+  controller's own, none other with a card-draw link).
+- **Item 2 (e91e8a5f): Oblivious Bookworm held.** The shared upgrade path
+  (`impact.upgrade_worths`) is typed for the removal, mana and token links and weighs an
+  "instead", not an "otherwise"; card draw never calls it (either/or outcomes' S8: "Not
+  built: G57 on card draw's repeating "instead""). So it does not give G57's reading here
+  without a new mechanism, and the card is held: card draw does not read a discard whose
+  escape is a condition in an ability that repeats (`legacy.drawn_escaped_discard`, read by
+  `draws._takes` and by DRAW L2d's W4 alike), L2d holds the trigger to one use, main's
+  reading, and L2d is back to four cards. The review's flaw (the rest-arm twin read at the
+  condition value and then weighed at the rest in its repeating reading) is unreachable: the
+  twins are built only on a one-shot, where the word "a condition" reaches no count-once
+  ceiling. The record keeps the discard's "otherwise" outcome (a fact no number reads).
+- **Item 3 (1adcdbe8).** `reads.earlier_clause` walks past a clause that makes nothing: an
+  instruction that only moves what a back reference of its own names (Break Out's and
+  Whiskervale Forerunner's "put it into your hand") and a parked "repeat this process"
+  (`clause_grammar.repeats_the_process`: Forgotten Lore's and Shrouded Lore's last chosen
+  card is chosen whether or not the process repeats); not past "copy it" (Jacob Frye,
+  Blue Mage's Cane) nor any other parked clause. The record
+  (`terms._Builder._carry_result_waits`) walks on past a parked clause that holds no wait of
+  its own, which carries none: Intet, the Dreamer's "look at that card" (G111's 0.220 kept),
+  Richlau, Headmaster's "it perpetually gets +2/+2", Rock Star's "Ask a person outside the
+  game to choose which of them ...". The six cards the review named read main's wait again
+  (Jacob Frye, Blue Mage's Cane, Suppression Ray, Hollow Specter pinned by test; The
+  Mysterious Sphere and The Highland Runner, legal nowhere by `kit/card.sh`, by the diff),
+  and Timmerian Fiends.
+
+Movers against main 84d536c4 (card draw only, limited / Brawl / Commander; the whole slice):
+
+| card | main | now | hand |
+|---|---|---|---|
+| Waterbending Lesson (item 1) | 2.1034 / 2.1851 / 2.3986 | 1.5776 / 1.6388 / 1.7989 | main x 2.25 / 3: three cards less a loot's discard (1 taken, 0.25 back filtered) |
+| Oblivious Bookworm (item 2) | 0.8277 / 0.8582 / 0.8730 | the same | main's: held by L2d; fix round 1 had 0.6415 / 0.6651 / 0.6766, below the loot 0.6581 / 0.7698 / 0.6756 |
+| Timeline Inquiry | 2.1034 / 2.1851 / 2.3986 | 1.9457 / 2.0212 / 2.2187 | main x 2.775 / 3 (fix round 1, unchanged) |
+| Katara, Seeking Revenge | 0.7491 / 0.8011 / 0.8390 | 0.5806 / 0.6209 / 0.6502 | main x 0.775 (fix round 1, unchanged) |
+| Soldevi Sage, Casting of Bones, Krovikan Sorcerer, Izzet Keyrune, the three Restless lands, Intet, the Dreamer | as fixes 1, 2 and 4 above | unchanged by this round | |
+
+The terms record over the whole bulk (`fix2/terms_all.py`, `terms_diff.py`, run through
+`terms-1/run.sh` on main 84d536c4 and on 1adcdbe8: `fix2/terms-diff-wt3.txt`) differs from
+main on 16 cards, each a fix of this slice: Bane, Lord of Darkness, Combustible Gearhulk,
+Palantír of Orthanc and Tell Me What You See (`aligned` True to False, fix 4(c), as Bane);
+Ib Halfheart, Goblin Tactician (fix 3's `event_object`); Break Out, Whiskervale Forerunner,
+Forgotten Lore and Shrouded Lore (no carried wait, fix 4(b)); Intet, the Dreamer, Richlau,
+Headmaster, Rock Star and Tempest Efreet (a carried wait the text gives: Tempest Efreet,
+legal nowhere, "If that player doesn't, they reveal a card at random from their hand (...)
+Put the revealed card into your hand"); Timeline Inquiry, Katara, Seeking Revenge and
+Oblivious Bookworm (the discard's "otherwise" outcome, fix round 1). The six and Timmerian
+Fiends read main's record; Waterbending Lesson's outcome is gone with item 1. (The review
+counted 19 with a scan that held no outcome: its six regressions and Timmerian Fiends, less
+Tempest Efreet, plus the three outcome cards it did not dump.)
+
+Proof: the full dump of 1adcdbe8 against main's baseline (`verdict-1adcdbe8-vs-84d536c4.txt`,
+dump `fix2-1adcdbe8/`): numbers moved on 11 cards, all card draw (the table above, Bookworm
+no longer among them); link facts, with the `animation` field set aside, on 12 cards
+(`fix2/factdiff-noanim.txt`: the ten number movers, Widespread Thieving's `own_condition`;
+two links for one on Timeline Inquiry and Katara alone); lanes 0; need pages unchanged on
+both boards; the table scan 38 rows, none not ok. VERDICT: "nothing the tuner reads moved
+(no scoring run needed)". The standing checks on 1adcdbe8 (`fix2/standing-checks-1adcdbe8.txt`):
+a/b PASS 40, c PASS. CI's checks: `fix2/ci-1adcdbe8.txt`.
+
+Text corrected in this round: fix 1's "the count-once ceiling also gives the loot as the
+floor" (it gives no floor; G57 does), item 5's L2d and L16e entries.
 
 The tables as the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8
 (six blocked), USES 3 (two blocked), BODY 13 (twelve blocked).

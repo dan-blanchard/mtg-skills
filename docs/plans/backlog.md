@@ -1462,16 +1462,20 @@ phase-rs issue.
 - **What record fixes, part seven left** (2026-12-10, ADR-0070's amendment "record fixes,
   part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts
   logged known wrong"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-7/`). (a) A
-  discard under an "unless": closed by its fix round 1 (the coordinator's G110: an escape
-  that is an additional cost paid, mana paid as it resolves or a state of this turn reads
-  the discard in the rest of the one condition value, the gain read once in each arm,
-  `draws._in_each_arm`; a check of the cost's own pick met, Wonderscape Sage). Left: an
-  escape of another kind would be held (none on the bulk with a card-draw link); a TYPED
-  discard under an "unless" the controller pays (Tragic Lesson, Read the Runes, Urza's Tome,
-  Rush of Inspiration // Crackling Falls; Compulsive Research's target player) is a decider in
-  the record, its discard read in full, and a typed take in an "otherwise" arm the gain is
-  not in is read in full too (`draws._takes`): whether G110's reason reaches them is
-  unmeasured. (b) A parked discard of no stated number or beside an alternative
+  discard under an "unless": closed by its fix rounds 1 and 2 (the coordinator's G110 as
+  revised: an escape that is an additional cost paid reads the discard in the rest of the
+  one condition value, the gain read once in each arm, `draws._in_each_arm`, on a one-shot
+  only; an "unless you [pay]" of the controller's own is declined, the discard in full, by
+  the owner's G58; a check of the cost's own pick met, Wonderscape Sage). Left: an escape
+  of another kind would be held (none on the bulk with a card-draw link); Oblivious
+  Bookworm (a state of the turn on a repeating trigger) held at main's reading behind DRAW
+  L2d until card draw weighs the owner's G57 (the loot in full, about 0.676 on Commander,
+  plus the ceiling on what the escape adds, about 1.330: `impact.upgrade_worths` is the
+  removal, mana and token numbers' and weighs an "instead", not an "otherwise"). The TYPED
+  discards under an "unless" the controller pays (Tragic Lesson, Read the Runes, Urza's
+  Tome, Rush of Inspiration // Crackling Falls; Compulsive Research's) read the discard in
+  full and are right as they read (G58, by G110 as revised); a typed take in an "otherwise"
+  arm the gain is not in is read in full too (`draws._takes`). (b) A parked discard of no stated number or beside an alternative
   (Breakthrough, Loamcrafter Faun, Eumidian Wastewaker) unread. (c) The animation's use
   rate times a creature's combat rate is stated, not measured (a land its player animates
   likely attacks more often than any creature); the mana number and `bodies` do not read
@@ -1481,7 +1485,13 @@ phase-rs issue.
   Leng (a name match a singleton deck rarely makes, a basic often) and Rose Room Treasurer
   (a per-turn cap of two read as a condition; its removal arm in every removal row): handed
   back with numbers. (f) Intet, the Dreamer's play now waits on its {2}{U} payment (0.3141
-  to 0.2199 cards on Commander), by the carry's rule: to confirm.
+  to 0.2199 cards on Commander), by the carry's rule: confirmed (the coordinator's G111).
+  (g) The result walk (`reads.earlier_clause`, fix round 2) goes past a clause that makes
+  nothing (a move of what a back reference names, a parked "repeat this process") and the
+  record past a parked clause with no wait of its own; a parked clause WITH a wait stops
+  the walk, so a parked "repeat" written another way, or a wait-less parked clause that
+  makes objects from nothing, would read wrongly: the record diff of fix round 2 found no
+  such card (a card both readings get wrong would not show in it).
 - **What record fixes, part six left** (2026-12-08, ADR-0070's amendment "record fixes,
   part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d: card draw reads a
