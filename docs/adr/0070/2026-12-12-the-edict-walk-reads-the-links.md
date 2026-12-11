@@ -21,7 +21,7 @@ and `impact/edict-walk/`; this slice's outputs are in
   Argothian Wurm and Shivan Wumpus, "any player may sacrifice a land of their choice. If a
   player does, put this creature on top of its owner's library"; Braids, Arisen
   Nightmare)". The other reading (gate the key on the link's `certain` fact) is one line to
-  restore.
+  restore. WITHDRAWN by the owner's ruling of 2026-12-12 (fix round 1, below).
 - The backlog's verdict that a keep-N sweep is disjoint from edicts: Global Ruin and Stick
   Together leave the job read's edict answer.
 
@@ -45,7 +45,7 @@ the interaction job read (`job_quality.removal._answers`, the tuner's interactio
 (`mass_removal|you|creature`). The brackets' mass land denial is a separate read and never
 calls the walk.
 
-### A-1: the giver (a46a19c1)
+### A-1: the giver (54bc6496)
 
 `deaths.instruction_link` builds the leave link one instruction makes, with the builders
 `leave_links` calls (`_link`, `_recovered_link` for a clause phase left unparsed, and a
@@ -80,7 +80,7 @@ numbers none, link facts none, lanes on exactly Argothian Wurm, Braids, Arisen N
 and Shivan Wumpus (each `land_destruction|you|sacrifice` added, nothing else), the table
 scan 38 rows ok. No card outside the census moved.
 
-### A-2: the links' types (1486764e)
+### A-2: the links' types (d3621e95)
 
 An edict answers the types its link names (`DeathLink.types`: a subtype read as its type,
 an "it" as what it names) in place of `_perm_answer_types`, which keeps no subtype but a
@@ -120,7 +120,7 @@ the job read pins Global Ruin and Stick Together at no answer; 2HG reach for Bra
 Arisen Nightmare `(True, None)` and Inevitable End `(False, None)`. `_REAL_CASES` unchanged
 (its `land_destruction` case is Numot, the Devastator). No new snapshot name.
 
-### The simplify pass (9fc42dfa) and the proof against main
+### The simplify pass (8937008b) and the proof against main
 
 A review of the combined diff for reuse and simplification: `instruction_link` returns its
 branch's link directly; the walk asks `labels.gives_up`, the one owner of "a link gives a
@@ -128,10 +128,13 @@ permanent up" (the same answer: a sacrifice instruction's link is an effect and 
 blink); the helper's docstring says it reads the instruction alone. Its larger finding,
 that `instruction_link` builds the link a second time beside the memoized `leave_links`,
 is left for the backlog (an index of each instruction's link kept as `death_links` builds
-them; the two builds agree on every card the bulk holds). `walk_census.py` and `probe.py`
+them; the two builds agree on every card the bulk holds but Perilous Predicament, whose
+memoized links hold a second edict link (the nonartifact creature, Creature alone) that the
+instruction's link folds into its Artifact + Creature one: the union of types is the same,
+so no reader moves). `walk_census.py` and `probe.py`
 on 9fc42dfa equal the A-2 build's byte for byte.
 
-The kit's full dump of 9fc42dfa against main's baseline
+The kit's full dump of the simplify pass (9fc42dfa before the rebase) against main's baseline
 (`verdict-head-9fc42dfa-vs-main.txt`): numbers none on every card and board, link facts
 none, lanes on exactly five cards (Argothian Wurm, Braids, Arisen Nightmare, Shivan Wumpus,
 Nature's Wrath, Omen of Fire: `land_destruction|you|sacrifice` added, nothing else), the
@@ -152,9 +155,124 @@ read): 4 of 55. No scoring deck holds an A-2 card.
 ### What is left
 
 - `instruction_link` builds the instruction's link a second time, from the instruction
-  alone (the backlog): the two builds agree on every card the bulk holds today.
+  alone (the backlog): the two builds agree on every card the bulk holds today but Perilous
+  Predicament, whose memoized links hold a second edict link (the nonartifact creature,
+  Creature alone) that the instruction's link folds into its Artifact + Creature one: the
+  union of types is the same, so no reader moves.
 - Two link gaps the census saw (the backlog): Make an Example's link names no type, and
   Din of the Fireherd's land arm reads `whose` `either` where its creature arm reads
   `theirs`.
 - Desolation and Choice of Damnations wait on phase (their ledger rows).
 - Part B, the graveyard-fill need on the links, is its own slice.
+- From fix round 1 (the backlog): Tariff's parked "unless" is not in its link, so the job
+  read keeps its `edict_each` weight; May Civilization Collapse's label choice reads as a
+  decline.
+
+### Fix round 1: a sacrifice a player may decline (23267550, 3e0ac71b)
+
+Outputs: `impact/edict-walk-build/fix1/` (the `fix1/` files below) and the dump
+`impact/edict-walk-build/fix1-3e0ac71b/`. The review
+(`~/mtg/tuner-work/cause-graph/drafts/review-edict-walk-build.md`) put two questions to the
+owner; he ruled both (the rulings digest, "A SACRIFICE
+THE OPPONENT MAY DECLINE: NO EDICT WEIGHT IN THE JOB READ, AND NOT SERVED AS LAND
+DESTRUCTION", 2026-12-12, by picker):
+
+- "(1) THE INTERACTION JOB READ, which gates the tuner's removal upgrades, gives a
+  sacrifice the opponent may decline NO forced-edict weight (read off the link's
+  `certain` fact) (...) The punishers stay edicts in the lane and the `*-edict` searches,
+  as he ruled on 2026-12-11". His words: "No edict weight if declinable (Recommended)".
+- "(2) A LAND SACRIFICE A PLAYER MAY DECLINE IS NOT SERVED AS LAND DESTRUCTION: the "Land
+  destruction" avenue and the `land-removal` search take only land sacrifices a player
+  must make (Nature's Wrath, Omen of Fire); Argothian Wurm, Shivan Wumpus and Braids,
+  Arisen Nightmare stay out of them, as on main before." His words: "Not served
+  (Recommended)". This WITHDRAWS the coordinator's G116.
+
+What scoring run N152 showed on the build before this round
+(`~/mtg/tuner-work/w-2026-11-27/diff-{25,ho,fresh}-N151-N152.txt`): Braids, Arisen
+Nightmare proposed as the interaction upgrade of Eliminate the Competition in
+MarduSurge_TDC, where N151 added Goblin Bombardment, and in place of Despark in
+PartyTime_CLB;
+Fandaniel, Telophoroi Ascian reshuffling eight pairs of RevenantRecon_MKC.
+
+THE FACT. The walk keeps a third part: the edicts a player must make, those whose
+instruction link (`deaths.instruction_link`) is `certain` (`DeathLink.certain`: the
+terms record's `decided` turned over, no player but the controller deciding whether it
+happens). A punisher ("each opponent may sacrifice … For each opponent who doesn't" —
+Braids, Arisen Nightmare, Fandaniel) and a "target opponent may sacrifice … If they
+don't" (Rakdos, Patron of Chaos) carry the decider `another` / `may`; an offer ("any
+player may sacrifice a land of their choice" — Argothian Wurm, Shivan Wumpus) `any_player`
+/ `may`; an "unless they pay" or "unless they discard" (CR 118.12a: "[Do something]
+unless [a player does something else]" means "[A player may do something else]. If
+[that player doesn't], [do something]") `another` / `unless`: each reads `certain`
+False. "Each player sacrifices" (Wildfire, Hurloon Shaman) and Goblin Assassin's "Each
+player whose coin comes up tails sacrifices a creature of their choice" (a coin flip, no
+decline) read `certain` True. `removal_edict_answers(card, "edict", must=True)` serves
+the third part (a ledger-promoted sacrifice counts as forced, as the ledger reads it).
+
+(1) THE JOB READ. `job_quality.removal`'s `edict_each` is set only for an edict a player
+must make; a declinable one stays an answer (its breadth, cost and timing read as
+before). Every card whose score moved, on the whole bulk (every card with an edict
+answer, 346 on the build; `fix1/jscan-*.json` and the probe):
+
+| card | main | build | fix |
+|---|---|---|---|
+| Braids, Arisen Nightmare | none | 0.72 | 0.37 |
+| Braids's Frightful Return | none | 0.72 | 0.37 |
+| Rakdos, Patron of Chaos | none | 0.59 | 0.24 |
+| Fandaniel, Telophoroi Ascian | none | 0.41 | 0.06 |
+| Rishadan Cutpurse ("unless they pay {1}") | 1.03 | 1.03 | 0.68 |
+| Rishadan Brigand, Rishadan Footpad ("unless they pay {3}" / "{2}") | 0.90 | 0.90 | 0.55 |
+| Possessed Portal ("unless they discard a card", each player) | 0.74 | 0.74 | 0.39 |
+| The Long Reach of Night ("unless they discard a card") | 0.63 | 0.63 | 0.28 |
+
+Each by its text a sacrifice the player may decline; the last five held the weight on
+main too (the walk read an "unless" as forced there) and lose it by the ruling's words.
+Against them: Murder 0.43, Doom Blade 0.35, Chainer's Edict 0.41, Diabolic Edict 0.57,
+the forced Fleshbag Marauder 0.85, unchanged. The other cards the slice gave an answer
+keep the build's score: those with no `edict_each` on the build (Argothian Wurm and Shivan
+Wumpus 0.37, Brain Gorgers, Gluttonous Hellkite, Demon of Wailing Agonies, Pillar Tombs of
+Aku 0.21, Prowling Pangolin 0.37, Innocent Traveler 0.25, Inevitable End 0.34, Incriminate
+0.41, Malik, Grim Manipulator 0.31, Killing Wave 0.21) and the forced Goblin Assassin 0.72.
+HELD: Tariff (0.76), a sacrifice each player may decline by its text ("unless they pay that
+creature's mana cost"), whose clause phase leaves unparsed (`Unimplemented` "Unsupported
+unless clause"): the record holds no decider and the recovered link reads `certain`.
+Giving the record the "unless" moves Tariff's removal number, which this round may not;
+the backlog.
+
+(2) THE LAND KEY. `_land_destruction`'s `sacrifice` subject reads only the walk's third
+part, so the key itself is gated (the smaller change: the avenue and the preset read the
+key's idents and nothing else that could tell an offer from a forced sacrifice). Its
+readers: the "Land destruction" avenue (`signal_specs`, `land_destruction|you|*`: it
+opens and serves the cards) and the `land-removal` preset (`_land_removal_concept`, the
+key's subjects but `punish`): both now take Nature's Wrath and Omen of Fire and not
+Argothian Wurm, Shivan Wumpus or Braids, Arisen Nightmare; `signal_keys`' subject role
+(`sacrifice`: the doer) is metadata. No other reader wanted the offers. One more card
+leaves, against main too: May Civilization Collapse (a Scheme, legal nowhere), whose
+target opponent "chooses self or others" (a label, `decides` `chooses`), so neither land
+link is `certain`, though whichever arm is chosen its players must sacrifice (the
+backlog). The edict lane and the `*-edict` presets are unchanged: Argothian Wurm stays
+in `land-edict`.
+
+Proof. `walk_census.py` on 3e0ac71b (`fix1/walk-fix1.json`) equals the build's
+`walk-simplify.json` on every card's forced, actorless and seam types and
+`kills_creatures_en_masse`; `land_destruction` loses `sacrifice` on exactly Argothian
+Wurm, Braids, Arisen Nightmare, May Civilization Collapse and Shivan Wumpus.
+`probe.py` (`fix1/probe-diff-fix1-vs-build.txt`): the presets equal the build's but
+`land-removal` on those four; `edict_each` 1 to 0 on the nine cards above; nothing else.
+The kit's full dump of 3e0ac71b against main's baseline (`kit/baselines/ca4a1fa3…`, main
+4c80fd2b; `fix1/verdict-fix1-vs-main.txt`): numbers none on every card and board, link facts
+none, lanes on exactly three cards (`land_destruction|you|sacrifice` added on Nature's
+Wrath and Omen of Fire, removed on May Civilization Collapse, nothing else), the need
+pages unchanged on both boards (503 Commander needs, 342 Historic Brawl), the table scan
+31 rows ok. The tests: `test_a_sacrifice_an_opponent_may_decline_takes_no_edict_weight`
+(Braids, Arisen Nightmare's `edict_each` 0, Goblin Assassin's and Fleshbag Marauder's 1)
+and `test_land_destruction_takes_only_a_land_sacrifice_a_player_must_make` (Nature's
+Wrath and Omen of Fire in the key and `land-removal`, Argothian Wurm in neither and in
+`land-edict`), with `land-removal`'s fixtures (Nature's Wrath matches; Argothian Wurm and
+Braids, Arisen Nightmare do not), each failing with its fix removed.
+CI's checks the way CI sees the machine (`fix1/ci-fix1.txt`, on 3e0ac71b with this
+section's text): ruff, format and `ty` clean; mtg-utils 14,994 passed, 961 skipped, every
+skill's suite passed. The standing checks (`fix1/standing-checks-3e0ac71b.txt`, moved into
+the folder): PASS (a/b 40 PASS, c PASS). The text fixes of the review are in this commit:
+the rebased commit ids above, Perilous Predicament's exception to "the two builds agree",
+the backlog's `labels.gives_up` line, and the stale G116 comment on `land-edict`'s fixture.

@@ -1421,14 +1421,20 @@ phase-rs issue.
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
   walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
-  the links" (`deaths.instruction_link`; `land_destruction|you|sacrifice` takes the land a
-  player may sacrifice, G116). `instruction_link` builds the instruction's link a second
-  time, from the instruction alone, beside the memoized `leave_links` the key reads: the
-  two agree on every card the bulk holds (the slice's census), but a fix to
-  `death_links`' per-unit walk (a made object, a restated "it", a replacement) is not seen
-  by the walk until it reads the memoized links by position (an index of each
-  instruction's link kept as `death_links` builds them). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
-  serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
+  the links" (`deaths.instruction_link`; since its fix round 1, `land_destruction|you|sacrifice`
+  and the job read's `edict_each` take only a sacrifice a player must make, the link
+  `certain`: the owner's ruling of 2026-12-12, which withdrew G116). `instruction_link`
+  builds the instruction's link a second time, from the instruction alone, beside the
+  memoized `leave_links` the key reads: the two builds agree on every card the bulk holds
+  but Perilous Predicament, whose memoized links hold a second edict link (the
+  nonartifact creature, Creature alone) that the instruction's link folds into its
+  Artifact + Creature one: the union of types is the same, so no reader moves (the
+  slice's review). A fix to `death_links`' per-unit walk (a made object, a restated "it",
+  a replacement) is not seen by the walk until it reads the memoized links by position
+  (an index of each instruction's link kept as `death_links` builds them).
+  (b) `labels.gives_up` is read only by the edict walk (on sacrifice instructions); the
+  forced exiles, bounces and tucks it holds are read by nothing; the crimes serve would
+  gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
   (d) The key and the edict walk now differ on one legal card, Desolation (its ledger
@@ -1451,6 +1457,19 @@ phase-rs issue.
   Hellkite, Goblin Assassin, Lurking Spinecrawler, Papalymo Totolymo, Pharika's Spawn,
   Ravenous Rotbelly, Tariff, The Pit. No tuner reader of `Signal.text` was found (the
   review's grep).
+  (g) TARIFF'S "UNLESS" IS NOT IN ITS LINK (fix round 1 of "the edict walk reads the
+  links"): "Each player sacrifices the creature they control with the greatest mana value
+  unless they pay that creature's mana cost" is a sacrifice each player may decline (CR
+  118.12a), but phase leaves the clause unparsed (`Unimplemented` "Unsupported unless
+  clause"), the terms record holds no decider for it and the recovered link reads
+  `certain`, so the interaction job read keeps its `edict_each` weight (0.76; 0.41
+  without it). Giving the record the "unless" also moves Tariff's removal number (an
+  opponent's choice), so it is a record fix of its own. (h) MAY CIVILIZATION COLLAPSE
+  (a Scheme, legal nowhere) leaves `land_destruction|you|sacrifice` and `land-removal`
+  with fix round 1: its target opponent "chooses self or others" (a label, `decides`
+  `chooses`), so neither land link is `certain`, though whichever arm is chosen its players
+  must sacrifice. A read of "a player may decline" finer than `certain` (a `may` or an
+  `unless`, not a label chosen) would keep it.
 - **What the review of the token table's blocked rows left** (2026-12-12,
   `~/mtg/tuner-work/cause-graph/drafts/review-body-rows.md`; none blocked the merge).
   (a) Facts known wrong, read by no number: Dimension X Pizzasaur's mandatory single target

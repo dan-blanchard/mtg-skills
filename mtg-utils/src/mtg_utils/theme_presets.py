@@ -3928,7 +3928,9 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Feast of Worms",  # "its controller sacrifices another land"
             "Tectonic Hellion",  # each player who controls the most lands
             "Din of the Fireherd",  # "…, then sacrifices a land"
-            # "any player may sacrifice a land of their choice" (G116)
+            # "any player may sacrifice a land of their choice": an offer is an
+            # edict (the owner's decision of 2026-12-11), though no land
+            # destruction (``land-removal``; his ruling of 2026-12-12)
             "Argothian Wurm",
             # "an Island or blue permanent": a land type (CR 205.3i)
             "Nature's Wrath",
