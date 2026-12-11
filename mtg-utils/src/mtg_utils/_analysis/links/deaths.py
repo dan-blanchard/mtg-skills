@@ -151,7 +151,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.recovery import TARGET_OBJECT, read_clause
+from mtg_utils._card_ir.recovery import TARGET_OBJECT, TARGETED, read_clause
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
@@ -3918,6 +3918,11 @@ def _recovered_wider_link(
         verb="Unimplemented",
         types=types,
         creature=hit,
+        # the recovery stage's mark, as :func:`_recovered_link` reads it: the
+        # verb's own object is a target ("Destroy target Aura attached to a
+        # creature"; "deals 3 damage to any target"), not every permanent of
+        # a type
+        targeted=TARGET_OBJECT in words and not mass,
         **_recovered_facts(tree, unit, cnode, role, route, share),
     )
 
@@ -3955,6 +3960,11 @@ def _recovered_fight(
         repeatable=repeatable,
         verb="Unimplemented",
         types=("Creature",),
+        # a fight's only objects are the two creatures (CR 701.14a), so a
+        # clause that targets ("the clause targets": the grammar's
+        # ``TARGETED`` mark) targets one of them, as a typed fight's target is
+        # the creature fought
+        targeted=TARGETED in marks,
         **_recovered_facts(tree, unit, cnode, role, "fight", share),
     )
 
@@ -3981,7 +3991,9 @@ def _recovered_target_half(
         or {"Player", "Planeswalker", "AnyTarget"} & words
     ):
         return None
-    return replace(link, reach="one", one_player=False)
+    # the creature the clause targets, where the recovery stage marks the
+    # verb's own object a target (``TARGET_OBJECT``)
+    return replace(link, reach="one", one_player=False, targeted=TARGET_OBJECT in words)
 
 
 def _recovered_damage_to(
@@ -4023,6 +4035,9 @@ def _recovered_damage_to(
             verb="Unimplemented",
             types=(kind,),
             creature=False,
+            # the recovery stage's mark: the verb's own object is a target
+            # ("deals 3 damage to any target"; "target player or planeswalker")
+            targeted=TARGET_OBJECT in words,
             **_recovered_facts(tree, unit, cnode, role, route, share),
         )
 

@@ -439,3 +439,89 @@ def test_base_toughness_0_is_a_kill(board, uses):
     assert impact(card, board, "theirs")[0] == pytest.approx(uses * KILL, abs=WITHIN)
     assert impact(card, board, "yours")[0] == pytest.approx(uses, abs=WITHIN)
     assert removes_for_a_row(card, board)
+
+
+# ── The removal labels' facts on the links this slice builds ──────────────────
+# ``DeathLink.targeted`` by the shared read where the instruction is typed
+# (``reads.effect_targets_object``) and by the recovery stage's marks where it
+# is parked: the verb's own object a target (``TARGET_OBJECT``), never a mass
+# object; a parked fight by its clause's ``TARGETED`` mark (a fight's only
+# objects are the two creatures, CR 701.14a). ``DeathLink.ultimate`` by the
+# unit, as every link carries it.
+
+
+@pytest.mark.parametrize(
+    ("name", "route", "reach", "targeted"),
+    [
+        # recovered damage to "any target" (CR 115.4, 115.10a): a target
+        ("Keranos, God of Storms", "damage", "one", True),
+        ("Keranos, God of Storms", "loyalty", "one", True),
+        ("Keranos, God of Storms", "defense", "one", True),
+        ("Zenith Flare", "damage", "one", True),
+        # a recovered destroy of "target Aura attached to a creature"
+        ("Devout Harpist", "destroy", "one", True),
+        ("Argentum Masticore", "destroy", "one", True),
+        # "destroy all Plains that weren't chosen": no target
+        ("Raiding Party", "destroy", "all", False),
+        # "You destroy four lands you control": no target
+        ("Burning of Xinye", "destroy", "one", False),
+        # "target player or planeswalker and each creature …": the
+        # planeswalker is the target, each creature is not
+        ("Bonfire of the Damned", "loyalty", "one", True),
+        ("Bonfire of the Damned", "damage", "all", False),
+        # "target creature and each other creature with the same name": the
+        # target half is the target
+        ("Homing Lightning", "damage", "one", True),
+        ("Homing Lightning", "damage", "all", False),
+        ("Izzet Staticaster", "damage", "one", True),
+        # a parked fight of "up to one target creature you don't control"
+        ("Gimli, Mournful Avenger", "fight", "one", True),
+        ("Tolsimir, Friend to Wolves", "fight", "one", True),
+        # "it fights Hans Eriksson": no target
+        ("Hans Eriksson", "fight", "one", False),
+        # "that permanent or player" after "Choose any target"
+        ("Blast of Genius", "damage", "one", True),
+        ("Blast of Genius", "loyalty", "one", True),
+        # the creature fought, the second of two targets
+        ("Joust", "fight", "one", True),
+        ("Blizzard Brawl", "fight", "one", True),
+        # the copy token's added "it fights up to one target creature"
+        ("Aggressive Biomancy", "fight", "one", True),
+        # "Destroy those creatures" after a group effect; "all permanents
+        # attached to creatures": no target
+        ("Day of Black Sun", "destroy", "all", False),
+        ("End Hostilities", "destroy", "all", False),
+        # "Target creature has base power and toughness 0/0"
+        ("Multiply by Zero", "shrink", "one", True),
+        # a trigger's own object moved: the creature that became a target, or
+        # that this creature blocks, is not this ability's target
+        ("Cowardice", "move", "one", False),
+        ("Wall of Tears", "move", "one", False),
+        ("Crystallization", "move", "one", False),
+    ],
+    ids=str,
+)
+def test_the_slices_links_carry_targeted(name, route, reach, targeted):
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == route and link.reach == reach
+    ]
+    assert links
+    assert {link.targeted for link in links} == {targeted}
+
+
+def test_a_recovered_link_of_an_ultimate_carries_it():
+    # Karn, Living Legacy's [-7] (loyalty 4): the emblem's "deals 1 damage to
+    # any target", every link of it
+    links = [
+        link
+        for link in card_leave_links(test_card("Karn, Living Legacy"))
+        if link.verb == "Unimplemented"
+    ]
+    assert {link.route for link in links} == {"damage", "loyalty", "defense"}
+    assert all(link.ultimate and link.targeted for link in links)
+    # and none of the slice's other links is one
+    assert not any(
+        link.ultimate for link in card_leave_links(test_card("Keranos, God of Storms"))
+    )
