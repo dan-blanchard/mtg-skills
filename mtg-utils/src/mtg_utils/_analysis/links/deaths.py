@@ -707,6 +707,13 @@ RECOVERED_ROUTES: dict[str, str] = {
     "fight": "fight",
 }
 
+#: The routes on which the wider walk reads a recovered clause that names a
+#: permanent other than a creature ("destroy target Aura attached to a
+#: creature", "deals 3 damage to any target"): a destroy takes a permanent of
+#: any type (CR 701.8a), damage to "any target" a creature, a planeswalker or
+#: a battle (CR 115.4, 120.1).
+_RECOVERED_WIDER: frozenset[str] = frozenset({"destroy", "damage"})
+
 #: The wait events a sacrifice alone feeds: "Whenever you sacrifice …" and
 #: exploit's "when this creature exploits a creature" (CR 702.110b: it exploits
 #: a creature "when the controller of the exploit ability sacrifices a creature
@@ -2202,7 +2209,7 @@ def instruction_link(
     read from its holder's side, as ``_granted_links`` reads it ("Enchanted
     creature has 'At the beginning of your upkeep, sacrifice a creature.'" —
     Inevitable End)."""
-    if cnode.concept in RECOVERED_ROUTES and tag_of(cnode.node) == "Unimplemented":
+    if recovered_route(cnode) is not None and tag_of(cnode.node) == "Unimplemented":
         return _recovered_link(
             tree,
             unit,
@@ -2210,6 +2217,7 @@ def instruction_link(
             "effect",
             delivery=unit_delivery(unit, tree),
             repeatable=False,
+            leaves=True,
         )
     if granted is not None:
         return _link(
@@ -3451,9 +3459,12 @@ def _recovered_link(
     delivery: str,
     repeatable: bool,
     share: terms.Share | None = None,
+    leaves: bool = False,
 ) -> DeathLink | None:
     """The link of a node phase left unparsed (``Unimplemented``), read off the
-    recovery stage's concept, subject and scope for it. A mass sacrifice is
+    recovery stage's concept, subject and scope for it; one that names no
+    creature, or moves a permanent off the battlefield to another zone than
+    a graveyard, is :func:`_recovered_wider_link`'s. A mass sacrifice is
     every player it names sacrificing ("each player sacrifices X creatures" —
     Gluttonous Hellkite; "each opponent sacrifices a non-Gorgon creature" —
     Pharika's Spawn): an edict of each of them, one link per player. A clause
@@ -3471,9 +3482,21 @@ def _recovered_link(
     it names ("Destroy target Aura attached to a creature you control" —
     Miracle Worker: an Aura)."""
     reading = cnode.subject
-    if "Creature" not in reading:
+    route = recovered_route(cnode)
+    if route is None:
         return None
-    route = RECOVERED_ROUTES[cnode.concept]
+    if "Creature" not in reading:
+        return _recovered_wider_link(
+            tree,
+            unit,
+            cnode,
+            role,
+            route,
+            delivery=delivery,
+            repeatable=repeatable,
+            leaves=leaves,
+            share=share,
+        )
     found = terms.site(tree, cnode.node)
     read = {
         "via": legacy.VIA_RECOVERED,
@@ -3537,7 +3560,19 @@ def _recovered_link(
     if "Targeted" in reading and not mass and route == "destroy":
         first = next((w for w in reading if _word_type(w)), None)
         if first is not None and _word_type(first) != "Creature":
-            return None
+            # "Destroy target Aura attached to a creature" (Devout Harpist):
+            # an Aura, which the wider walk reads
+            return _recovered_wider_link(
+                tree,
+                unit,
+                cnode,
+                role,
+                route,
+                delivery=delivery,
+                repeatable=repeatable,
+                leaves=leaves,
+                share=share,
+            )
     edict = mass and route == "sacrifice"
     chosen = opponent_chose_before(unit, cnode.node)
     if route == "sacrifice":
@@ -3587,6 +3622,179 @@ def _word_type(word: str) -> str | None:
         return word
     kind = subtype_card_type(word)
     return kind if kind in PERMANENT_TYPES else None
+
+
+def recovered_route(cnode: ConceptNode) -> str | None:
+    """The route a clause phase left unparsed takes, read off the recovery
+    stage's concept (:data:`RECOVERED_ROUTES`), or ``None``. A clause the
+    recovery read as an exile has no route yet (the backlog: its stated
+    condition is not marked, ``recovery.mark_unread`` keying the exile family
+    on phase's tag, and neither "that player" nor "for each other player" is
+    in its reading)."""
+    return RECOVERED_ROUTES.get(cnode.concept)
+
+
+def _recovered_side(unit: AbilityUnit, cnode: ConceptNode) -> str:
+    """Whose permanent a recovered clause the wider walk reads can take: an
+    opponent's where its scope, an earlier choice by an opponent or its own
+    words name one ("destroy target nonland permanent an opponent controls"
+    — Argentum Masticore: the recovery's ``Theirs`` mark), else either
+    side's."""
+    if (
+        cnode.scope == "opponents"
+        or "Theirs" in cnode.subject
+        or opponent_chose_before(unit, cnode.node)
+    ):
+        return "theirs"
+    return "either"
+
+
+def _recovered_wider_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    cnode: ConceptNode,
+    role: str,
+    route: str,
+    *,
+    delivery: str,
+    repeatable: bool,
+    leaves: bool,
+    share: terms.Share | None,
+) -> DeathLink | None:
+    """The link of a clause phase left unparsed that the recovery stage read
+    as damage to "any target" or a destroy of a permanent other than a
+    creature. Damage to any target can be dealt to a creature (CR 115.4:
+    "creatures, players, planeswalkers, or battles"): a creature link here,
+    the planeswalker and the battle links :func:`_recovered_damage_to`'s. A
+    destroyed permanent is of the types the clause names, the first only for
+    a targeted one ("Destroy target Aura attached to a creature" — Devout
+    Harpist: an Aura), and one that can be a creature is a death link too
+    ("destroy target permanent unless its controller …" — Combustion Man; CR
+    701.8a); one that cannot is the wider walk's alone. A destroy of every
+    permanent of a type a row or the number reads that is no land is held
+    (no link): what the clause spares is not in the reading ("If those
+    permanents are exchanged this way, destroy all Auras attached to them" —
+    Gauntlets of Chaos: the Auras on two permanents, read as every Aura). Only
+    the routes in :data:`_RECOVERED_WIDER`."""
+    if route not in _RECOVERED_WIDER:
+        return None
+    words = set(cnode.subject)
+    if route == "damage":
+        hit = "AnyTarget" in words
+        types: tuple[str, ...] = ("Creature",) if hit else ()
+    else:
+        named = [kind for w in cnode.subject if (kind := _word_type(w))]
+        if "Targeted" in words and "EachObject" not in words:
+            named = named[:1]
+        types = tuple(dict.fromkeys(named))
+        hit = bool({"Creature", "Permanent"} & set(types))
+    if not types or not (hit or leaves):
+        return None
+    mass = route != "damage" and "EachObject" in words
+    if mass and not set(types) <= {"Land"}:
+        return None
+    found = terms.site(tree, cnode.node)
+    read = {
+        "via": legacy.VIA_RECOVERED,
+        "unit": unit,
+        "node": cnode.node,
+        "role": role,
+        "route": route,
+        "subject": tuple(cnode.subject),
+    }
+    return _death_link(
+        tree,
+        route,
+        whose=_recovered_side(unit, cnode),
+        reach="all" if mass else "one",
+        role=role,
+        delivery=delivery,
+        repeatable=repeatable,
+        verb="Unimplemented",
+        types=types,
+        creature=hit,
+        **_record_facts(found, read, share=share),
+    )
+
+
+def _recovered_target_half(
+    link: DeathLink | None, cnode: ConceptNode
+) -> DeathLink | None:
+    """The targeted half of a recovered damage clause read as a mass one, which
+    names one target creature beside each other creature it reaches ("deal 4
+    damage to target creature and each other creature with the same name as
+    that creature" — Homing Lightning; "deal 1 damage to target creature and
+    each other creature with the same name" — Izzet Staticaster): the reach-one
+    link of that creature, beside :func:`_recovered_link`'s reach-all one.
+    Read only where the clause names no player, planeswalker or "any target",
+    so the target is the creature ("target player or planeswalker and each
+    creature that player controls" — Bonfire of the Damned: its target is
+    :func:`_recovered_damage_to`'s)."""
+    words = set(cnode.subject)
+    if (
+        link is None
+        or link.route != "damage"
+        or link.reach != "all"
+        or "Targeted" not in words
+        or {"Player", "Planeswalker", "AnyTarget"} & words
+    ):
+        return None
+    return replace(link, reach="one", one_player=False)
+
+
+def _recovered_damage_to(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    cnode: ConceptNode,
+    role: str,
+    *,
+    delivery: str,
+    repeatable: bool,
+    share: terms.Share | None,
+) -> Iterator[DeathLink]:
+    """The wider walk's links for a damage clause phase left unparsed that can
+    be dealt to a planeswalker or a battle (:data:`DAMAGE_ROUTES`), one a
+    type, as :func:`_counter_damage_links` reads a typed one: "any target"
+    (CR 115.4) names both, and a targeted clause naming the type ("target
+    player or planeswalker") that one; an untargeted one is no damage the
+    reading can place ("If a source would deal damage to you or a planeswalker
+    you control, prevent all but 1 of that damage" — Ajani Steadfast's
+    emblem, a prevention). Each reaches one
+    permanent: whether a mass clause's "each" names the planeswalkers or only
+    the creatures beside them ("target player or planeswalker and each
+    creature that player controls" — Bonfire of the Damned) is not in the
+    reading, and no number or row reads these links."""
+    words = set(cnode.subject)
+    if recovered_route(cnode) != "damage" or "Targeted" not in words:
+        return
+    found = terms.site(tree, cnode.node)
+    for kind, route in DAMAGE_ROUTES.items():
+        if kind not in words and "AnyTarget" not in words:
+            continue
+        yield _death_link(
+            tree,
+            route,
+            whose=_recovered_side(unit, cnode),
+            reach="one",
+            role=role,
+            delivery=delivery,
+            repeatable=repeatable,
+            verb="Unimplemented",
+            types=(kind,),
+            creature=False,
+            **_record_facts(
+                found,
+                {
+                    "via": legacy.VIA_RECOVERED,
+                    "unit": unit,
+                    "node": cnode.node,
+                    "role": role,
+                    "route": route,
+                    "subject": tuple(cnode.subject),
+                },
+                share=share,
+            ),
+        )
 
 
 def _static_links(
@@ -5980,7 +6188,10 @@ def death_links(
                     # stage ("Devour X, where X is …" — Thromok the Insatiable)
                     links.append(_keyword_link(tree, "Devour", share=share))
                     continue
-                recovered = cnode.concept in RECOVERED_ROUTES
+                # the further links a recovered clause makes: its targeted
+                # half, and the planeswalkers and battles its damage can reach
+                extras: list[DeathLink] = []
+                recovered = recovered_route(cnode) is not None
                 if recovered and tag_of(node) == "Unimplemented":
                     # phase could not parse it; the recovery stage's reading
                     # stands in
@@ -5992,7 +6203,28 @@ def death_links(
                         delivery=delivery,
                         repeatable=repeatable,
                         share=share,
+                        leaves=leaves,
                     )
+                    extras = [
+                        _with_unpriced(extra, ("a recovered reading",))
+                        for extra in (
+                            _recovered_target_half(link, cnode),
+                            *(
+                                _recovered_damage_to(
+                                    tree,
+                                    unit,
+                                    cnode,
+                                    role,
+                                    delivery=delivery,
+                                    repeatable=repeatable,
+                                    share=share,
+                                )
+                                if leaves
+                                else ()
+                            ),
+                        )
+                        if extra is not None
+                    ]
                     if link is not None:
                         link = _with_unpriced(link, ("a recovered reading",))
                 else:
@@ -6020,8 +6252,11 @@ def death_links(
                     # a replacement phase typed as an instruction takes
                     # nothing itself (CR 614.1a)
                     link = None
+                    extras = []
                 if link is not None and cnode.unread:
                     link = _with_unread(link, cnode.unread)
+                if cnode.unread:
+                    extras = [_with_unread(extra, cnode.unread) for extra in extras]
                 if link is not None and "also a creature" in cnode.unread:
                     # the parked second object of the sacrifice ("and a
                     # nonartifact creature of their choice" — Perilous
@@ -6035,6 +6270,7 @@ def death_links(
                     # way, unless it sits in another arm of an exclusive
                     # outcome ("deals 4 damage instead" — Galvanic Blast)
                     node_links.append(link)
+                node_links.extend(extras)
                 if leaves and not again:
                     node_links.extend(
                         _counter_damage_links(

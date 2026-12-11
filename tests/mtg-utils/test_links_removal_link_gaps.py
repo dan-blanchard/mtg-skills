@@ -1,0 +1,178 @@
+"""Before the removal lanes become labels: the link gaps the census found, fixed
+at their cause (ADR-0070's amendment "before the removal lanes become labels:
+the link gaps the census found"). Each gap's link facts on real cards, and each
+of its largest movers' numbers through the public entry (``impact``) on the
+three real boards, inside a two-sided range narrower than its move, around a
+value worked in the comment from the card's oracle text and the number's own
+pieces (``uses_by_turn`` and ``per_use``, the number's intermediates, printed by
+``~/mtg/tuner-work/cause-graph/impact/removal-link-gaps/hand.py``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links.deaths import card_death_links, card_leave_links
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
+from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
+from mtg_utils.testkit import test_card
+
+#: The half-width of the range around a hand value, well inside every move.
+WITHIN = 0.002
+
+#: The kill level of a timed single-target kill on every board (E31,
+#: ``Board.kill_level``).
+KILL = 0.915
+
+BOARDS = (LIMITED, BRAWL, COMMANDER)
+
+
+def _id(value: object) -> str:
+    """A parametrized case's id: a board by its name, anything else as is."""
+    return getattr(value, "name", None) or str(value)
+
+
+def _recovered(name: str) -> list[tuple]:
+    """The card's leave links built from a clause phase left unparsed (verb
+    ``Unimplemented``): route, whose, reach, types, whether a creature."""
+    return sorted(
+        (link.route, link.whose, link.reach, link.types, link.creature)
+        for link in card_leave_links(test_card(name))
+        if link.verb == "Unimplemented"
+    )
+
+
+# ── Gap 1: a recovered damage or destroy clause naming no creature ────────────
+
+
+def test_recovered_damage_to_any_target_is_a_creature_a_planeswalker_a_battle():
+    # Keranos, God of Storms: "Whenever you reveal a nonland card this way,
+    # Keranos deals 3 damage to any target." Phase parks the clause; the
+    # recovery reads "any target" (CR 115.4: "creatures, players,
+    # planeswalkers, or battles"), as Lightning Bolt's typed link reads it.
+    assert _recovered("Keranos, God of Storms") == [
+        ("damage", "either", "one", ("Creature",), True),
+        ("defense", "either", "one", ("Battle",), False),
+        ("loyalty", "either", "one", ("Planeswalker",), False),
+    ]
+    assert any(
+        link.route == "damage"
+        for link in card_death_links(test_card("Keranos, God of Storms"))
+    )
+
+
+def test_a_recovered_destroy_of_an_aura_is_a_leave_link_alone():
+    # Devout Harpist: "{T}: Destroy target Aura attached to a creature." An
+    # Aura (CR 701.8a): the wider walk's link, no death link, and the removal
+    # row by the label (a noncreature permanent of either side).
+    assert _recovered("Devout Harpist") == [
+        ("destroy", "either", "one", ("Enchantment",), False)
+    ]
+    assert not card_death_links(test_card("Devout Harpist"))
+    for board in BOARDS:
+        assert removes_for_a_row(test_card("Devout Harpist"), board)
+
+
+def test_a_recovered_destroy_takes_the_side_its_words_name():
+    # Argentum Masticore: "When you discard a card this way, destroy target
+    # nonland permanent an opponent controls with mana value less than or
+    # equal to the mana value of the discarded card." An opponent's permanent.
+    assert _recovered("Argentum Masticore") == [
+        ("destroy", "theirs", "one", ("Permanent",), True)
+    ]
+
+
+def test_a_recovered_mass_destroy_of_lands_is_read_and_of_auras_held():
+    # Raiding Party: "Then destroy all Plains that weren't chosen this way by
+    # any player." Every Plains not chosen, either side's: lands, which no row
+    # or number reads.
+    assert _recovered("Raiding Party") == [
+        ("destroy", "either", "all", ("Land",), False)
+    ]
+    # Gauntlets of Chaos: "If those permanents are exchanged this way, destroy
+    # all Auras attached to them." The Auras on the two permanents exchanged:
+    # the reading names every Aura, so the clause is held (no link) rather
+    # than read as a board wipe of enchantments.
+    assert _recovered("Gauntlets of Chaos") == []
+    for board in BOARDS:
+        assert not sweeps_for_a_row(test_card("Gauntlets of Chaos"), board)
+
+
+def test_the_targeted_half_of_a_recovered_mass_damage():
+    # Homing Lightning: "deals 4 damage to target creature and each other
+    # creature with the same name as that creature." The target creature is
+    # one link beside the reach-all one.
+    assert _recovered("Homing Lightning") == [
+        ("damage", "either", "all", ("Creature",), True),
+        ("damage", "either", "one", ("Creature",), True),
+    ]
+
+
+def test_what_gap_1_holds():
+    # A recovered exile has no route yet: "Whenever Krond attacks, if it's
+    # enchanted, exile target permanent." (Krond the Dawn-Clad) keeps no link.
+    assert _recovered("Krond the Dawn-Clad") == []
+    # An untargeted damage clause naming a planeswalker is no damage the
+    # reading can place: Ajani Steadfast's emblem, "If a source would deal
+    # damage to you or a planeswalker you control, prevent all but 1 of that
+    # damage."
+    assert _recovered("Ajani Steadfast") == []
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Mount Velus Manticore ({2}{R}{R}): "At the beginning of combat on your
+        # turn, you may discard a card. When you do, this creature deals X
+        # damage to any target." A recovered reading counts once, a ceiling on
+        # its trigger at the step's own rate (the owner's ruling of
+        # 2026-12-02): the smaller of the once reading, 0.7885 / 0.8433 /
+        # 0.8831 uses (the number's intermediate) each taking a creature of
+        # theirs untimed (the board's take: 0.7010 / 0.5003 / 0.9304) or 1.0
+        # of yours, and the repeating one (on limited your side: 0.7413 uses
+        # x 1.0, the smaller there). Was 0.
+        ("Mount Velus Manticore", LIMITED, "theirs", 0.7885 * 0.7010),
+        ("Mount Velus Manticore", BRAWL, "theirs", 0.8433 * 0.5003),
+        ("Mount Velus Manticore", COMMANDER, "theirs", 0.8831 * 0.9304),
+        ("Mount Velus Manticore", LIMITED, "yours", 0.7413),
+        ("Mount Velus Manticore", BRAWL, "yours", 0.8433),
+        ("Mount Velus Manticore", COMMANDER, "yours", 0.8831),
+        # Keranos, God of Storms ({3}{U}{R}) and Magma Pummeler ({X}{R}{R}, X
+        # read as the cast's): "deals 3 damage to any target", "it deals that
+        # much damage to any target", each read once (a recovered reading):
+        # the arrival row's share of seen copies of a five-mana creature
+        # (0.7298 / 0.7998 / 0.8599, the number's intermediate), times the
+        # kill level of a timed single-target kill on their side, 1.0 on
+        # yours. Were 0.
+        ("Keranos, God of Storms", LIMITED, "theirs", 0.7298 * KILL),
+        ("Keranos, God of Storms", BRAWL, "theirs", 0.7998 * KILL),
+        ("Keranos, God of Storms", COMMANDER, "theirs", 0.8599 * KILL),
+        ("Keranos, God of Storms", COMMANDER, "yours", 0.8599),
+        ("Magma Pummeler", COMMANDER, "theirs", 0.8599 * KILL),
+        ("Magma Pummeler", COMMANDER, "yours", 0.8599),
+        # Voracious Dragon ({3}{R}{R}): "Devour 1 / When this creature enters,
+        # it deals damage to any target equal to twice the number of Goblins
+        # it devoured." Its devour (your own creatures, CR 702.82a) and its
+        # damage (either side's) are separate abilities, added on your side:
+        # 2 x 0.8599 on Commander (was the devour alone, 0.8599); their side
+        # the damage, 0.8599 x the kill level (was 0).
+        ("Voracious Dragon", COMMANDER, "yours", 2 * 0.8599),
+        ("Voracious Dragon", COMMANDER, "theirs", 0.8599 * KILL),
+        # Zenith Flare ({2}{R}{W} instant): "deals X damage to any target":
+        # one cast, a four-mana removal spell's arrival (0.7478 / 0.7626 /
+        # 0.8413), times the kill level on their side. Was 0.
+        ("Zenith Flare", LIMITED, "theirs", 0.7478 * KILL),
+        ("Zenith Flare", BRAWL, "theirs", 0.7626 * KILL),
+        ("Zenith Flare", COMMANDER, "theirs", 0.8413 * KILL),
+        ("Zenith Flare", COMMANDER, "yours", 0.8413),
+        # Argentum Masticore ({5}): the reflexive destroy of an opponent's
+        # nonland permanent, read once (a recovered reading): its upkeep
+        # trigger's uses (0.3899 / 0.5704 / 0.5820) times the board's take of
+        # one of their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
+        ("Argentum Masticore", LIMITED, "theirs", 0.3899 * 0.7010),
+        ("Argentum Masticore", BRAWL, "theirs", 0.5704 * 0.5003),
+        ("Argentum Masticore", COMMANDER, "theirs", 0.5820 * 0.9304),
+    ],
+    ids=_id,
+)
+def test_gap_1_movers(name, board, side, hand):
+    assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)

@@ -1552,8 +1552,12 @@ def test_whose_a_clause_takes(name, route, whose):
     """A parked clause's scope is its actor, not whose permanent it takes:
     Oracle en-Vec destroys the target opponent's chosen creatures, Izzet
     Staticaster damages either side's; "target permanent you own" (Despotic
-    Scepter) is yours; Circling Vultures sacrifices itself."""
-    assert _link_by(name, route).whose == whose
+    Scepter) is yours; Circling Vultures sacrifices itself. Izzet
+    Staticaster's target creature is a link of its own beside the one of each
+    other creature with its name: both either side's."""
+    assert {
+        link.whose for link in card_leave_links(test_card(name)) if link.route == route
+    } == {whose}
 
 
 def test_a_targeted_aura_is_no_creature():
