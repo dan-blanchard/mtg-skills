@@ -151,7 +151,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.recovery import TARGET_OBJECT
+from mtg_utils._card_ir.recovery import TARGET_OBJECT, read_clause
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
@@ -1846,7 +1846,7 @@ def _link(
         target, held = holder, True
     to = "graveyard"
     if route == "move":
-        moved = _moves_to(tree, node, target, leaves=leaves)
+        moved = _moves_to(tree, node, target, leaves=leaves, unit=unit)
         if moved is None:
             return None
         to = moved
@@ -3394,14 +3394,25 @@ def _counter_damage_links(
 
 
 def _moves_to(
-    tree: ConceptTree, node: TypedMirrorNode, target: object, *, leaves: bool
+    tree: ConceptTree,
+    node: TypedMirrorNode,
+    target: object,
+    *,
+    leaves: bool,
+    unit: AbilityUnit | None = None,
 ) -> str | None:
     """Where a move puts a permanent it takes off the battlefield, or ``None``
     when it is no such move. A death is the move the rules define it as (CR
     700.4), stated: battlefield to graveyard. The wider read also takes a move
     with no stated origin whose target is a permanent — phase marks a card in
     another zone with its zone (``InZone``) — to exile, a hand or a library,
-    and never the return half of a blink (a back-reference)."""
+    and never the return half of a blink (a back-reference). A trigger's own
+    object is a permanent where the trigger watches one, as a destroy of it
+    is read (:func:`_event_object`, :func:`_trigger_object_is_creature`):
+    "Whenever a creature becomes the target of a spell or ability, return that
+    creature to its owner's hand" (Cowardice); "Whenever this creature blocks
+    a creature, return that creature to its owner's hand at end of combat"
+    (Wall of Tears)."""
     origin = getattr(node, "origin", None)
     destination = getattr(node, "destination", None)
     if (origin, destination) == _DIES:
@@ -3411,9 +3422,66 @@ def _moves_to(
     destination = destination or _LEAVE_DESTINATIONS.get(tag_of(node) or "")
     if origin not in (None, "Battlefield") or destination not in _OFF_BATTLEFIELD:
         return None
-    if destination == "Graveyard" or not _names_a_permanent(tree, target):
+    if destination == "Graveyard" or not (
+        _names_a_permanent(tree, target)
+        or _an_event_permanent(tree, unit, node, target)
+    ):
         return None
     return destination.lower()
+
+
+#: The trigger events whose object is a permanent on the battlefield that the
+#: event leaves there: a creature that becomes a target (Cowardice), a blocked
+#: or blocking creature (Wall of Tears, Elven Warhounds), a land tapped for
+#: mana (Storm Cauldron).
+_EVENTS_ON_THE_BATTLEFIELD: frozenset[str] = frozenset(
+    {"becomes_target", "blocks", "becomes_blocked", "tapsformana"}
+)
+
+
+def _after_another_instruction(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether an instruction of ``unit`` other than the setting up of a
+    delayed trigger comes before ``node``."""
+    for cnode in unit.effects:
+        if cnode.node is node:
+            return False
+        if tag_of(cnode.node) != "CreateDelayedTrigger":
+            return True
+    return False
+
+
+def _an_event_permanent(
+    tree: ConceptTree, unit: AbilityUnit | None, node: TypedMirrorNode, target: object
+) -> bool:
+    """Whether a trigger's reference to its event's object (``TriggeringSource``,
+    ``EventTarget``, or an "it" no earlier instruction names) names a
+    permanent: the filter of what the event happened to or the trigger
+    watches names one (:func:`_event_object`), or the trigger watches the card
+    and names the creature in combat with it
+    (:func:`_trigger_object_is_creature`). Read only for a trigger whose event
+    finds its object on the battlefield and leaves it there
+    (:data:`_EVENTS_ON_THE_BATTLEFIELD`): an "it" after a death, a reveal or a
+    cast names a card in another zone ("When ~ dies, exile it")."""
+    if (
+        unit is None
+        or unit.origin != "trigger"
+        or unit.trigger_event not in _EVENTS_ON_THE_BATTLEFIELD
+        or tag_of(target) not in _EVENT_OBJECTS
+    ):
+        return False
+    if tag_of(target) in _IT and (
+        named_object(unit, node) is not None or _after_another_instruction(unit, node)
+    ):
+        # an "it" after an instruction of the ability's own names what that
+        # instruction found ("look at the top five cards (...) put it into your
+        # hand" — Whiskervale Forerunner)
+        return False
+    event = _event_object(tree, unit, target)
+    if event is _A_CREATURE:
+        return True
+    if event is not None:
+        return _names_a_permanent(tree, event)
+    return _trigger_object_is_creature(tree, unit, node, target, None) is True
 
 
 def _names_a_permanent(tree: ConceptTree, filt: object) -> bool:
@@ -3593,6 +3661,16 @@ def _recovered_link(
     route = recovered_route(cnode)
     if route is None:
         return None
+    if route == "fight" and "Creature" not in reading:
+        return _recovered_fight(
+            tree,
+            unit,
+            cnode,
+            role,
+            delivery=delivery,
+            repeatable=repeatable,
+            share=share,
+        )
     if "Creature" not in reading:
         return _recovered_wider_link(
             tree,
@@ -3822,6 +3900,54 @@ def _recovered_wider_link(
         types=types,
         creature=hit,
         **_record_facts(found, read, share=share),
+    )
+
+
+def _recovered_fight(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    cnode: ConceptNode,
+    role: str,
+    *,
+    delivery: str,
+    repeatable: bool,
+    share: terms.Share | None,
+) -> DeathLink:
+    """The link of a fight phase left unparsed whose recovered reading names
+    no type: only creatures fight (CR 701.14a), so it names a creature
+    whatever its words. Whose, off the clause read through the shared clause
+    grammar (``recovery.read_clause``): a fight of "target creature you don't
+    control" ("~ fights up to one target creature you don't control" — Gimli,
+    Mournful Avenger) or of any other target is either side's, as a typed
+    fight's is (both creatures are dealt damage); one that targets nothing and
+    names no creature of another player fights objects of the ability's own,
+    yours ("When you put a creature card onto the battlefield this way, it
+    fights ~" — Hans Eriksson: the creature it put onto the battlefield and
+    the card)."""
+    _scope, marks, _zones = read_clause(cnode.raw, unit)
+    yours = not {"Theirs", "Targeted", "AnyTarget"} & set(marks)
+    return _death_link(
+        tree,
+        "fight",
+        whose="yours" if yours else "either",
+        reach="one",
+        role=role,
+        delivery=delivery,
+        repeatable=repeatable,
+        verb="Unimplemented",
+        types=("Creature",),
+        **_record_facts(
+            terms.site(tree, cnode.node),
+            {
+                "via": legacy.VIA_RECOVERED,
+                "unit": unit,
+                "node": cnode.node,
+                "role": role,
+                "route": "fight",
+                "subject": tuple(cnode.subject),
+            },
+            share=share,
+        ),
     )
 
 

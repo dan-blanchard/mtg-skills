@@ -331,3 +331,91 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
 )
 def test_gap_3_movers(name, board, side, hand):
     assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Gap 6: parked fights, and bounces of a trigger's own object ───────────────
+
+
+def test_a_parked_fight_names_a_creature():
+    # Gimli, Mournful Avenger: "When this ability resolves for the third time
+    # this turn, Gimli fights up to one target creature you don't control."
+    # Phase parks the clause and the recovery reads no type: only creatures
+    # fight (CR 701.14a), either side's, as a typed fight is.
+    assert _recovered("Gimli, Mournful Avenger") == [
+        ("fight", "either", "one", ("Creature",), True)
+    ]
+    # Hans Eriksson: "When you put a creature card onto the battlefield this
+    # way, it fights Hans Eriksson." No target, no creature of another player:
+    # the creature it put onto the battlefield and the card, both yours.
+    assert {link[1] for link in _recovered("Hans Eriksson")} == {"yours"}
+
+
+@pytest.mark.parametrize(
+    ("name", "whose", "to"),
+    [
+        # "Whenever a creature becomes the target of a spell or ability,
+        # return that creature to its owner's hand." (Cowardice)
+        ("Cowardice", "either", "hand"),
+        # "Whenever this creature blocks a creature, return that creature to
+        # its owner's hand at end of combat." (Wall of Tears): the creature it
+        # blocks, an attacker of another player's (CR 509.1a)
+        ("Wall of Tears", "theirs", "hand"),
+        # "Whenever this creature becomes blocked by a creature, put that
+        # creature on top of its owner's library." (Elven Warhounds)
+        ("Elven Warhounds", "theirs", "library"),
+        # "Whenever a creature you control becomes blocked, you may return it
+        # to its owner's hand." (Cunning Evasion)
+        ("Cunning Evasion", "yours", "hand"),
+    ],
+)
+def test_a_bounce_of_a_triggers_own_object(name, whose, to):
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.route == "move" and link.to == to
+    ]
+    assert [link.whose for link in links] == [whose]
+
+
+def test_an_it_after_another_instruction_is_no_trigger_object():
+    # Whiskervale Forerunner: "look at the top five cards of your library. You
+    # may reveal a creature card (...) If you don't put it onto the
+    # battlefield, put it into your hand." The "it" is the card revealed,
+    # never the creature that became the target.
+    assert not card_leave_links(test_card("Whiskervale Forerunner"))
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Norin, Swift Survivalist ({R}), Grazilaxx, Illithid Scholar
+        # ({2}{U}), Monk Gyatso ({3}{W}): your own creature exiled or returned
+        # as it becomes blocked or targeted, read once (no rate for the
+        # event): the card's arrival (0.9384, 0.9013, 0.8831 on Commander,
+        # the number's intermediate) times 1.0 of your creatures. Were 0.
+        ("Norin, Swift Survivalist", LIMITED, "yours", 0.9017),
+        ("Norin, Swift Survivalist", COMMANDER, "yours", 0.9384),
+        ("Grazilaxx, Illithid Scholar", COMMANDER, "yours", 0.9013),
+        ("Monk Gyatso", COMMANDER, "yours", 0.8831),
+        # Wall of Tears ({1}{U}): the attacker it blocks returned, read once:
+        # 0.8713 / 0.9034 / 0.9189 uses times the board's take of one of
+        # their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
+        ("Wall of Tears", LIMITED, "theirs", 0.8713 * 0.7010),
+        ("Wall of Tears", BRAWL, "theirs", 0.9034 * 0.5003),
+        ("Wall of Tears", COMMANDER, "theirs", 0.9189 * 0.9304),
+        # Crystallization ({G/U}{W} Aura): "When enchanted creature becomes
+        # the target of a spell or ability, exile that creature." Once:
+        # 0.8300 / 0.8533 / 0.8773 uses, the kill level on their side.
+        ("Crystallization", LIMITED, "theirs", 0.8300 * KILL),
+        ("Crystallization", COMMANDER, "theirs", 0.8773 * KILL),
+        ("Crystallization", COMMANDER, "yours", 0.8773),
+        # Gimli, Mournful Avenger ({1}{R}{G}): its fight read once (a
+        # recovered reading): 0.9013 uses on Commander times an untimed
+        # fight's take (0.9057 of theirs, 0.9388 of yours). Was 0.
+        ("Gimli, Mournful Avenger", COMMANDER, "theirs", 0.9013 * 0.9057),
+        ("Gimli, Mournful Avenger", COMMANDER, "yours", 0.9013 * 0.9388),
+    ],
+    ids=_id,
+)
+def test_gap_6_movers(name, board, side, hand):
+    assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
