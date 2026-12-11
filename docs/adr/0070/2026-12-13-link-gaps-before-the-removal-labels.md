@@ -195,3 +195,78 @@ added: the tables hold what main's do.
 ### What is left
 
 The backlog entry "the removal link gaps left" names each card above with what closes it.
+
+### The rebase onto the removal labels' facts (2026-12-13)
+
+Main gained "the removal labels: two facts and a view per key" while this slice was
+built: `DeathLink.targeted` and `DeathLink.ultimate` at every build site of `deaths.py`,
+and one view per key (`labels.KEY_VIEWS`). The eight commits were rebased one for one onto
+main 7c2d7936. One conflict: the import line of `recovery` in the parked-fights commit
+(main's `TARGET_OBJECT`, the slice's `read_clause`), resolved as both; the card snapshot
+merged as the union of both sides (7,373 cards), so it was not regenerated. One commit
+after them gives the slice's new links the two facts; outputs in
+`~/mtg/tuner-work/cause-graph/impact/removal-link-gaps/rebased-c1d52a25/` (the full dump),
+`verdict-rebased-c1d52a25-vs-main.txt` and `rebased-views/` (the views census).
+
+How each builder fills them. `ultimate` needs nothing: every builder runs inside
+`death_links`' loop over the units, which stamps each link with `reads.is_ultimate` of its
+unit (Karn, Living Legacy's [-7] emblem, "deals 1 damage to any target", is the one card
+the slice adds; its three links carry it). `targeted`, CR 115.10a ("Unless that object or
+player is identified by the word 'target' … it's not a target"):
+
+- Typed instructions read it through main's own sites, `_link` and
+  `_counter_damage_links` (`reads.effect_targets_object` over the object the slice
+  resolves), with no change: "that permanent or player" after "Choose any target" is the
+  target chosen (Blast of Genius, Erratic Explosion, Riddle of Lightning: the creature,
+  planeswalker and battle links targeted); the creature fought, the second of two targets
+  (Joust, Blizzard Brawl, Duel for Dominance: targeted); the copy token's "it fights up to
+  one target creature you don't control" (Aggressive Biomancy: targeted); the 0/0 set
+  (Multiply by Zero: targeted); "Destroy those creatures" and "all permanents attached to
+  creatures" (Day of Black Sun, End Hostilities: not); a trigger's own object moved
+  (Cowardice, Wall of Tears, Crystallization: not, the object the trigger watched).
+- Recovered clauses read the recovery stage's marks, as main's `_recovered_link` does:
+  `_recovered_wider_link` where the verb's own object is a target (`TARGET_OBJECT`) and not
+  every permanent of a type (Keranos, God of Storms and Zenith Flare's "any target", Devout
+  Harpist's "target Aura": targeted; Raiding Party's "all Plains", Burning of Xinye's "You
+  destroy four lands", Haphazard Bombardment's "at random": not); `_recovered_damage_to`
+  and `_recovered_target_half` on the same mark (Bonfire of the Damned's planeswalker,
+  Homing Lightning's and Izzet Staticaster's target creature: targeted, the mass link
+  beside them not); a parked fight on its clause's `TARGETED` mark, since a fight's only
+  objects are the two creatures (CR 701.14a) (Gimli, Mournful Avenger, Tolsimir, Friend to
+  Wolves, Temur War Shaman: targeted; Hans Eriksson's "it fights Hans Eriksson": not).
+
+Known misreads of `targeted` on these links, read by nothing yet: Chandra, Bold
+Pyromancer's [-7] planeswalker link reads targeted where her ruling says the ability
+"targets only the player" (the marks do not tell "target player or planeswalker and each
+creature" from "target player and each creature and planeswalker"; the eight other mass
+clauses of that shape target the planeswalker); Light Up the Night's "that target" and
+Nahiri's Wrath's "each of up to X target creatures and/or planeswalkers" carry no
+`TARGET_OBJECT` mark and read untargeted (main's class of recovered clauses with no
+target mark).
+
+The views (the census script `removal-facts/census.py`, run as a copy against main
+7c2d7936's lanes; legal anywhere): key only, main → this head: `removal` 213 → 181,
+`exile_removal` 7 → 7, `exile_until_leaves` 22 → 21, `bounce_tempo` 28 → 23,
+`fight_makers` 15 → 5, `land_destruction` 1 → 0, `toughness_debuff` 29 → 29. View only:
+`removal` 159 → 159 (Day of Black Sun and End Hostilities leave it, read as sweeps now;
+Elven Warhounds' tuck of the creature blocking it and Haphazard Bombardment's random
+destroy enter, with Season's Beatings, legal nowhere), `exile_removal` 23 → 25
+(Crystallization, Grasping Giant: an exile of the trigger's object), `land_destruction`
+11 → 13 (Burning of Xinye's destroys, Storm Cauldron's return of a land tapped for mana).
+Links: 13,850 leave links (13,666 on main), 7,308 targeted on 4,896 cards (7,147 on 4,837),
+43 ultimate on 30 cards (37 on 29).
+
+The proof against main's baseline (`kit/baselines/8b0be99d…`): the verdict is line for
+line the slice's own against its old baseline (numbers: removal row 58 cards, theirs 54,
+yours 51, wipe row 2; link facts 109 cards; lanes 0; the table scan 31 rows ok; need pages
+457 / 462 on Commander and 316 / 320 on Historic Brawl). `pool.json` equals the slice's
+final dump (`d975f233/`) in every one of its 744,387 cells; the link facts equal it on
+every card with `targeted` and `ultimate` dropped, and differ from main's on exactly the
+slice's 109 cards; the lanes are byte for byte the same. The need pages equal the old
+dump's on every need main did not rename; on the 13 Commander and 10 Historic Brawl
+graveyard-fill needs main renamed, the slice moves the same cards it moved before (Blast
+of Genius and Mount Velus Manticore; Chomping Mastasaur).
+CI's checks the way CI sees the machine (`ci-c1d52a25.txt`): ruff, format and `ty` clean;
+mtg-utils 15,150 passed, 961 skipped, and every skill's suite passed. The standing checks
+(`standing-checks-c1d52a25-dirty.txt`, moved into the slice's folder; "dirty" for these
+docs): PASS (a/b 40 PASS, c PASS).

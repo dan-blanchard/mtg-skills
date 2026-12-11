@@ -51,6 +51,12 @@ labels: the link gaps the census found", 2026-12-13; census
   Tide, Psychic Pickpocket); a trigger's own object on events outside
   `deaths._EVENTS_ON_THE_BATTLEFIELD` (Dissipation Field's damage event); Kiora, Master of
   the Depths' emblem (an ultimate, the removal family's Q5); Prepare // Fight's dropped face.
+- **`targeted` on the recovered links** (the rebase onto the removal labels' facts): Chandra,
+  Bold Pyromancer's [-7] planeswalker link reads targeted (her ruling: it "targets only the
+  player"; the recovery marks do not say which arm of a mass clause the target is); Light Up
+  the Night's "that target" and Nahiri's Wrath's "each of up to X target creatures and/or
+  planeswalkers" carry no `TARGET_OBJECT` mark and read untargeted. Needs: a mark on the
+  target arm's own types.
 - **Combustion Man's own side** (a question, not built): its parked "unless" reads the
   condition value on both shares (0.4074 on Commander yours); read as G58's declined option
   it would be 0.5820.
