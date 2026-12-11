@@ -16,12 +16,16 @@ beside an alternative or of no number is not read by fix 1.
 Fix round 1 (the coordinator's G110): a discard phase parked under an "unless" (CR
 118.12a: "[Do something] unless [a player does something else]" means "[A player may do
 something else]. If [that player doesn't], [do something]") whose escape is an
-additional cost paid, mana paid as it resolves or a state of this turn is the arm that
+additional cost paid or a state of this turn is the arm that
 escape's condition does not give: the shared walk puts it in an "otherwise"'s rest arm,
 card draw reads the gain once in each arm, the discard in the rest only, and the number
 weighs the arms (the arm the condition gives at the one condition value, the rest at the
 rest of it). Each carries the word "a condition". An escape that checks the controller's
 own pick of what the ability's cost gives up is met: no discard.
+
+Fix round 2 (G110 as revised): an escape that is the controller's own payment as the
+ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
+owner's G58): the discard is read in full, no outcome.
 """
 
 from __future__ import annotations
@@ -319,8 +323,6 @@ def test_the_grammar_reads_an_unless_discard(clause, read):
         # "Draw three cards. Then discard a card unless this spell was cast
         # using teamwork."
         ("Timeline Inquiry", True),
-        # "Draw three cards. Then discard a card unless you waterbend {2}."
-        ("Waterbending Lesson", True),
         # "draw a card, then discard a card unless her additional cost was
         # paid"
         ("Katara, Seeking Revenge", True),
@@ -358,6 +360,25 @@ def test_the_gain_is_read_in_each_arm(name, repeatable):
         assert legacy.R6 not in link.unpriced
 
 
+def test_an_escape_the_controller_declines_is_no_outcome():
+    # "Draw three cards. Then discard a card unless you waterbend {2}." (CR
+    # 701.67a: "Waterbend [cost]" means "Pay [cost]"): the controller's own
+    # "unless" is declined (the owner's G58; G110 as revised): no arm, the
+    # discard read in full, a loot's
+    (tree,) = trees_for(test_card("Waterbending Lesson"))
+    (unit,) = [u for u in tree.units if any(c.recovered_by for c in u.effects)]
+    (parked,) = [c for c in unit.effects if c.recovered_by == "discard"]
+    assert not effect_arms(unit.node)[id(parked.node)]
+    (link,) = card_draw_links(test_card("Waterbending Lesson"))
+    assert (link.discards, link.discard_when, link.filters, link.branch) == (
+        1,
+        "after",
+        1,
+        (),
+    )
+    assert legacy.A_CONDITION not in link.unpriced
+
+
 def test_a_check_of_the_costs_own_pick_is_met():
     # "{T}, Return a land you control to its owner's hand: Draw a card. Then
     # discard a card unless that land had a nonbasic land type."
@@ -377,9 +398,11 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Timeline Inquiry", "limited", 2.1034 * (2 + _ESCAPED) / 3),
         ("Timeline Inquiry", "brawl", 2.1851 * (2 + _ESCAPED) / 3),
         ("Timeline Inquiry", "commander", 2.3986 * (2 + _ESCAPED) / 3),
-        ("Waterbending Lesson", "limited", 2.1034 * (2 + _ESCAPED) / 3),
-        ("Waterbending Lesson", "brawl", 2.1851 * (2 + _ESCAPED) / 3),
-        ("Waterbending Lesson", "commander", 2.3986 * (2 + _ESCAPED) / 3),
+        # declined (fix round 2): three cards drawn less a loot's discard, 1
+        # taken less 0.25 for the card filtered, on every use: main x 2.25 / 3
+        ("Waterbending Lesson", "limited", 2.1034 * 2.25 / 3),
+        ("Waterbending Lesson", "brawl", 2.1851 * 2.25 / 3),
+        ("Waterbending Lesson", "commander", 2.3986 * 2.25 / 3),
         # one card a use (main 0.7491 / 0.8011 / 0.8390)
         ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
         ("Katara, Seeking Revenge", "brawl", 0.8011 * _ESCAPED),

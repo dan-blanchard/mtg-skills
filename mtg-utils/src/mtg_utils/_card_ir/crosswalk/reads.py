@@ -4056,12 +4056,19 @@ PER_OBJECT_FLIP_ARM = "per_object"
 PARKED_UNLESS = "Unsupported unless clause"
 
 #: The escapes of a parked discard's "unless" read as a condition at the one
-#: condition value (the coordinator's G110 under the owner's delegation, by
-#: the owner's ONE-VALUE, which names "an additional cost", and costs, part
-#: two, which keeps mana paid on resolution at it): an additional cost of the
-#: card's paid, mana paid as the ability resolves, a state of this turn
-#: (``clause_grammar.UnlessEscape``).
-UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost", "paid", "this_turn"})
+#: condition value (the coordinator's G110 as revised, under the owner's
+#: delegation, by the owner's ONE-VALUE: "An additional-cost condition reads
+#: the same value"): an additional cost of the card's paid, a state of this
+#: turn (``clause_grammar.UnlessEscape``).
+UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost", "this_turn"})
+#: The escapes of a parked discard's "unless" that are an action of the
+#: controller's own as the ability resolves ("unless you waterbend {2}" —
+#: Waterbending Lesson; CR 701.67a: "Waterbend [cost]" means "Pay [cost]"),
+#: read as declined: the discard happens (the owner's G58: "an "unless [you
+#: do something else]" of the controller's own is the controller's option,
+#: declined", the declined discard not priced at the condition value; G110
+#: as revised).
+UNLESS_DECLINED: frozenset[str] = frozenset({"paid"})
 
 
 def parked_unless_discard(node: object) -> UnlessDiscard | None:
@@ -4432,7 +4439,8 @@ def exclusive_arms(
         # means "[A player may do something else]. If [that player doesn't],
         # [do something]"): the discard is the arm the escape's condition does
         # not give, the "otherwise" of it; the arm it gives holds no
-        # instruction (G110)
+        # instruction (G110 as revised; an escape the controller declines,
+        # :data:`UNLESS_DECLINED`, is no outcome: the discard happens)
         out.append(
             ExclusiveArm(
                 node,
@@ -4440,7 +4448,7 @@ def exclusive_arms(
                 "rest",
                 2,
                 None,
-                own=escaped.escape != "this_turn",
+                own=escaped.escape == "additional_cost",
             )
         )
     if field == "effect" and (parked := _parked_otherwise_of(root, node)) is not None:

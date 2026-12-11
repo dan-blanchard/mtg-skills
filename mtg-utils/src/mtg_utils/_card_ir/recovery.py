@@ -29,6 +29,7 @@ import functools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Literal
 
 from mtg_utils._card_ir._substrate_purity import assert_substrate_pure, l1_identity
 from mtg_utils._card_ir.clause_grammar import (
@@ -89,6 +90,7 @@ from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
     UNLESS_CONDITIONS,
+    UNLESS_DECLINED,
     filter_controller,
     iter_cost_leaves,
     parked_unless_discard,
@@ -1054,13 +1056,25 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     return parked_discard_count(found.raw)
 
 
-def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, bool] | None:
+#: How card draw reads a parked discard under an "unless" (:func:`escaped_
+#: discard`): ``met`` its escape is met on every use (no discard),
+#: ``declined`` the controller declines its escape (the discard happens),
+#: ``condition`` its escape is a condition (the discard is the arm it does not
+#: give).
+EscapeRead = Literal["met", "declined", "condition"]
+
+
+def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] | None:
     """A discard phase parked under an "unless" (``reads.parked_unless_
     discard``) that card draw reads, where the recovery stage reads it as its
     own player's (its ``discard`` token, not :func:`is_theirs`): its count and
-    whether its escape is met on every use. An escape the rulings read as a
-    condition (``reads.UNLESS_CONDITIONS``: "unless you waterbend {2}" —
-    Waterbending Lesson) is not met: the discard is the arm the shared walk
+    how its escape reads (:data:`EscapeRead`). An escape that is an action of
+    the controller's own as the ability resolves (``reads.UNLESS_DECLINED``:
+    "unless you waterbend {2}" — Waterbending Lesson) is declined: the
+    discard happens, read in full (the owner's G58; the coordinator's G110 as
+    revised). An escape the rulings read as a condition
+    (``reads.UNLESS_CONDITIONS``: "unless this spell was cast using teamwork"
+    — Timeline Inquiry) is not met: the discard is the arm the shared walk
     puts it in (``reads.exclusive_arms``). A check of the object one of the
     ability's own costs gives up, of a type that cost names and of its
     controller's own choosing ("{T}, Return a land you control to its owner's
@@ -1078,8 +1092,10 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, bool] | None:
         or is_theirs(found)
     ):
         return None
+    if read.escape in UNLESS_DECLINED:
+        return read.count, "declined"
     if read.escape in UNLESS_CONDITIONS:
-        return read.count, False
+        return read.count, "condition"
     if read.escape == "that_object" and any(
         filter_controller(flt := getattr(leaf, "filter", None), unit) == "You"
         and read.named
@@ -1087,7 +1103,7 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, bool] | None:
         for c in unit.costs
         for leaf in iter_cost_leaves(c.node)
     ):
-        return read.count, True
+        return read.count, "met"
     return None
 
 

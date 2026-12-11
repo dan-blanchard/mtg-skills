@@ -759,7 +759,9 @@ coordinator's G110) reads a parked discard under an "unless" whose escape is
 a condition as the "otherwise" of that escape (``reads.exclusive_arms``, the
 gain read in each arm, ``draws._in_each_arm``), and one whose escape is a
 check of the cost's own pick as met (``recovery.escaped_discard``): L2d
-narrowed to three cards.
+narrowed to three cards. Its fix round 2 (G110 as revised) reads an escape
+that is the controller's own payment as it resolves as declined, the discard
+in full (the owner's G58: ``reads.UNLESS_DECLINED``).
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
@@ -1364,7 +1366,8 @@ def _parked_in_its_unit(d: DrawRead) -> bool:
     (``recovery.parked_discard``, which the link's discards carry since record
     fixes, part seven, fix 1), nor one under an "unless" whose escape the
     rulings read (``recovery.escaped_discard``, since its fix round 1: a
-    condition, the discard in the arm it does not give, or met)."""
+    condition, the discard in the arm it does not give; declined, the discard
+    in full; or met)."""
     unit = d.unit
     return unit is not None and any(
         tag_of(n) == "Unimplemented"
@@ -1574,10 +1577,11 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         blocked_by="the parked clause read (phase, or the recovery grammar)."
         " Card draw reads a parked discard of a count the clause states alone"
         " (record fixes, part seven, fix 1: recovery.parked_discard) and one"
-        " under an 'unless' whose escape the coordinator's G110 reads (its fix"
-        " round 1: recovery.escaped_discard, an additional cost paid, mana paid"
-        " as it resolves or a state of this turn a condition, a check of the"
-        " cost's own pick met). HELD: Academy Loremaster's 'If they do, spells"
+        " under an 'unless' whose escape the coordinator's G110 as revised"
+        " reads (its fix rounds 1 and 2: recovery.escaped_discard, an"
+        " additional cost paid or a state of this turn a condition, mana the"
+        " controller pays as it resolves declined by the owner's G58, a check"
+        " of the cost's own pick met). HELD: Academy Loremaster's 'If they do, spells"
         " they cast this turn cost {2} more to cast', a tax no ruling prices"
         " (0.610 to 1.829 with the row deleted); Intet, the Dreamer's parked"
         " 'look at that card' (its play 0.220 cards on Commander, G111);"

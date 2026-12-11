@@ -1099,14 +1099,22 @@ def _takes(
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
         elif (escaped := escaped_discard(unit, node)) is not None:
-            n, met = escaped
-            arm = _escaped_arm(step.branch, steps[at].branch)
+            n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
-            # pick of the land its cost returns); one the record holds no arm
-            # for is not read
-            if met or arm is None or _whose(tree, unit, root, node, None) != whose:
+            # pick of the land its cost returns)
+            if how == "met" or _whose(tree, unit, root, node, None) != whose:
                 continue
-            out.escaped = (*out.escaped, (arm, n, "before" if i < at else "after"))
+            when = "before" if i < at else "after"
+            if how == "declined":
+                # an escape the controller declines ("unless you waterbend
+                # {2}"): the discard happens, read in full (the owner's G58)
+                out.discards = _add(out.discards, n)
+                out.discard_when = out.discard_when or when
+                continue
+            arm = _escaped_arm(step.branch, steps[at].branch)
+            # one the record holds no arm for is not read
+            if arm is not None:
+                out.escaped = (*out.escaped, (arm, n, when))
         elif (
             tag == "PutAtLibraryPosition"
             and _zone_of(getattr(node, "target", None)) == "Hand"
