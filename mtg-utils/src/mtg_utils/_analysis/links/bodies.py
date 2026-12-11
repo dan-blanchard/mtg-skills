@@ -120,6 +120,16 @@ class BodyLink:
     #: target creature card from your graveyard. If you do" — Séance). The
     #: owner's G46 is built for every other such trigger.
     once_a_round: bool = False
+    #: A Saga chapter's number (CR 714.2b; ``deaths.event_facts``, as
+    #: ``DeathLink.chapter``), 0 for any other link: chapter N goes off N - 1
+    #: of your turns after the Saga enters (CR 714.3c), in the games that
+    #: reach that turn (``impact.at_chapter``, the removal and card-draw
+    #: numbers' read). ``read_ahead``: the Saga has read ahead, so its
+    #: controller may have it enter at a later chapter (CR 714.3b, 702.155a),
+    #: which ``impact.at_chapter`` does not read: the token count keeps such
+    #: a chapter at the Saga's arrival (held, as the backlog's question).
+    chapter: int = 0
+    read_ahead: bool = False
     #: Never set: ``bodies`` reads no trigger on the card's own leaving apart,
     #: and such a token maker counts at the cast (``impact.on_its_leaving``
     #: reads the field every link family carries).
@@ -366,6 +376,8 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                         else str(event.get("use_kind", ""))
                     ),
                     graveyard=bool(event.get("graveyard", False)),
+                    chapter=int(cast("int", event.get("chapter", 0))),
+                    read_ahead="ReadAhead" in tree.card_keywords,
                     **facts,
                 )
             )

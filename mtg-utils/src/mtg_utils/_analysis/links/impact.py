@@ -3742,7 +3742,7 @@ def at_chapter(
     profile: tuple[tuple[int, float], ...], chapter: int, board: Board
 ) -> tuple[tuple[int, float], ...]:
     """A use ``profile`` of a Saga's chapter ``chapter`` (``DeathLink.chapter``,
-    the card-draw links' too), on the turns it goes off: chapter N N - 1 of
+    the card-draw and token links' too), on the turns it goes off: chapter N N - 1 of
     your turns after the Saga enters (CR 714.3c: "As a player's precombat
     main phase begins, that player puts a lore counter on each Saga they
     control with one or more chapter abilities"), in the games that reach
@@ -4196,7 +4196,10 @@ def bodies(card: dict, board: Board) -> float:
     step trigger of every player's turn (or each opponent's) goes off on each
     of them, the arrival round less the step its cast has passed
     (:func:`step_turns`, :func:`passed_step_share`: the owner's G46), save
-    one held at once a round (``BodyLink.once_a_round``). A cost in a supply
+    one held at once a round (``BodyLink.once_a_round``); a Saga's later
+    chapter on its chapter's turn, in the games that reach it
+    (:func:`at_chapter`), a read-ahead Saga's held at its arrival. A cost in
+    a supply
     the board measures bounds a repeating maker's uses (:func:`paced`, the
     owner's COST ruling). A
     token that waits for an X its caster pays ("If X is 5 or more" —
@@ -4356,6 +4359,12 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             use_kind=read.use_kind,
             refill=refill,
         )
+        # a Saga's later chapter on its chapter's turn, in the games that
+        # reach it (:func:`at_chapter`, as the removal and card-draw numbers
+        # read it); a read-ahead Saga's chapter is held at its arrival
+        # (``BodyLink.read_ahead``)
+        if not read.read_ahead:
+            profile = at_chapter(profile, read.chapter, board)
         # the plain creatures given up as it resolves or as its cost is paid,
         # no more often than you have them (CREATURE-COST), the uses the
         # counters it enters with or its refill pay for, every supply its

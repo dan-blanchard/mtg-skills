@@ -803,3 +803,37 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
         < impact.body_worth(card, free, impact.COMMANDER)
         < (built + TOLERANCE)
     )
+
+
+def test_a_sagas_later_chapter_comes_at_its_turn():
+    """ "III — Create three tapped 1/1 white Spirit creature tokens with
+    flying." (Oath of the Grey Host, a Saga of mana value 4): chapter III two
+    of your turns after it enters (CR 714.3a, 714.3c), in the games that
+    reach that turn (``impact.at_chapter`` through ``BodyLink.chapter``, as the
+    removal and card-draw numbers read it; ADR-0070's amendment "the token
+    count, slice 6", part 3): 3 x the arrival shares x the reach two turns on,
+    2.0210 on Commander (``token-value-6/hand_p3.py``). Mutation-proof: at
+    its arrival it reads main's 2.5018."""
+    card = test_card("Oath of the Grey Host")
+    (link,) = bodies.card_body_links(card)
+    assert (link.chapter, link.read_ahead, link.count) == (3, False, 3)
+    got = impact.bodies(card, impact.COMMANDER)
+    assert 2.0190 < got < 2.0230
+    arrived = dataclasses.replace(link, chapter=0)
+    assert 2.4998 < impact.body_worth(card, arrived, impact.COMMANDER) < 2.5038
+
+
+def test_a_read_ahead_sagas_chapter_is_held_at_its_arrival():
+    """ "Read ahead (...) III — Create a 4/4 red Dragon creature token with
+    flying." (The Elder Dragon War): its controller may have it enter at a
+    later chapter (CR 714.3b, 702.155a), which ``impact.at_chapter`` does not
+    read, so the token count keeps the chapter at the Saga's arrival (held:
+    ``BodyLink.read_ahead``), 0.8340 on Commander; read at its turn it would
+    read 0.674."""
+    card = test_card("The Elder Dragon War")
+    (link,) = bodies.card_body_links(card)
+    assert (link.chapter, link.read_ahead) == (3, True)
+    got = impact.bodies(card, impact.COMMANDER)
+    assert 0.8322 < got < 0.8362
+    timed = dataclasses.replace(link, read_ahead=False)
+    assert 0.6717 < impact.body_worth(card, timed, impact.COMMANDER) < 0.6757
