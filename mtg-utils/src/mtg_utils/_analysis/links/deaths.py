@@ -3218,18 +3218,22 @@ def _counter_damage_links(
     unit: AbilityUnit | None = None,
     mana: int | None = None,
     share: terms.Share | None = None,
+    root: object = None,
 ) -> Iterator[DeathLink]:
     """The wider walk's links for damage that can be dealt to a planeswalker
     or a battle (:data:`DAMAGE_ROUTES`), one a type: "any target" (CR 115.4), a
     filter naming the type ("target player or planeswalker"), or the player or
     planeswalker a creature attacks. Whose it is comes from the arm naming the
-    type: "target opponent or planeswalker" is any planeswalker."""
+    type: "target opponent or planeswalker" is any planeswalker. ``root`` is
+    the ability an ability the card hands out is read from (its ``unit``'s
+    otherwise)."""
     tag = tag_of(node) or ""
     if EFFECT_ROUTES.get(tag, ("", ""))[0] != "damage":
         return
     target = getattr(node, "target", None)
     by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
     reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
+    ability = root if root is not None else getattr(unit, "node", None)
     for kind, route in DAMAGE_ROUTES.items():
         arms = [arm for arm in or_arms(target) if kind in filter_core_types(arm)]
         if not arms and kind not in by_tag:
@@ -3249,8 +3253,13 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
-            targeted=unit is not None
-            and effect_targets_object(unit.node, node, unit, named_object(unit, node)),
+            targeted=ability is not None
+            and effect_targets_object(
+                ability,
+                node,
+                unit,
+                named_object(unit, node) if unit is not None else target,
+            ),
             **_record_facts(
                 terms.site(tree, node),
                 {
@@ -3880,6 +3889,7 @@ def _granted_links(
                     repeatable=again,
                     mana=mana,
                     share=share,
+                    root=definition,
                 )
             )
         condition = delayed.get(id(effect))

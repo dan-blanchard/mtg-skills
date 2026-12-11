@@ -16638,19 +16638,40 @@ def effect_targets_object(
     word 'target' … it's not a target"): its ``target`` field holds a target
     (:func:`effect_targets`), as a description of its own or an "it" back to
     one, and ``named`` — that object as the caller resolved the "it" — is a
-    description too. Never the card itself (``SelfRef``), the object a
+    description too, or the objects an earlier clause targeted
+    (``TrackedSet``). Never the card itself (``SelfRef``), the object a
     trigger watched or its event happened to (``TriggeringSource``,
     ``EventTarget``: "Whenever a creature enters, this enchantment deals 2
     damage to it" — Aether Flash), the player or planeswalker a creature
     attacks (Hellrider), or an "it" the caller cannot resolve to a
     description. The object an Aura or Equipment is attached to is the
     caller's to rule out (CR 115.1b: "An Aura permanent doesn't target
-    anything"), since "target enchanted creature" is a target."""
-    return (
-        tag_of(getattr(effect_node, "target", None))
-        in _TARGET_DESCRIPTIONS | {"ParentTarget", "ParentTargetSlot"}
-        and tag_of(named) in _TARGET_DESCRIPTIONS
-        and effect_targets(root, effect_node, unit)
+    anything"), since "target enchanted creature" is a target. A mass verb
+    over the targets an earlier clause chose acts on those targets ("Choose
+    any target, then choose another target for each time this spell was
+    kicked. Comet Storm deals X damage to each of them"), and so does an
+    instruction over the objects an earlier clause targeted ("Twinstrike deals
+    2 damage to each of two target creatures. Hellbent — Destroy those
+    creatures instead"): the earlier clause's own read
+    (:func:`acts_on_earlier_result`)."""
+    target = tag_of(getattr(effect_node, "target", None))
+    if target in _TRACKED_SET_TAGS:
+        earlier = acts_on_earlier_result(root, effect_node)
+        return (
+            earlier is not None
+            and tag_of(getattr(earlier, "target", None)) in _TARGET_DESCRIPTIONS
+            and effect_targets(root, earlier, unit)
+        )
+    if tag_of(named) not in _TARGET_DESCRIPTIONS:
+        return False
+    if target in _TARGET_DESCRIPTIONS:
+        return effect_targets(root, effect_node, unit)
+    if target not in ("ParentTarget", "ParentTargetSlot"):
+        return False
+    return effect_targets(root, effect_node, unit) or (
+        acts_on_a_group(effect_node, unit)
+        and not effect_chosen_on_resolution(root, effect_node)
+        and not _parent_names_no_target(root, effect_node, unit)
     )
 
 
