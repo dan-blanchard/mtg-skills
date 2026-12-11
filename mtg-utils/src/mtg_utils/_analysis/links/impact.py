@@ -3742,8 +3742,8 @@ def at_chapter(
     profile: tuple[tuple[int, float], ...], chapter: int, board: Board
 ) -> tuple[tuple[int, float], ...]:
     """A use ``profile`` of a Saga's chapter ``chapter`` (``DeathLink.chapter``,
-    the card-draw and token links' too), on the turns it goes off: chapter N N - 1 of
-    your turns after the Saga enters (CR 714.3c: "As a player's precombat
+    the card-draw and token links' too), on the turns it goes off: chapter N
+    N - 1 of your turns after the Saga enters (CR 714.3c: "As a player's precombat
     main phase begins, that player puts a lore counter on each Saga they
     control with one or more chapter abilities"), in the games that reach
     that turn: each use scaled by the board's reach of the later turn over
@@ -4199,10 +4199,9 @@ def bodies(card: dict, board: Board) -> float:
     one held at once a round (``BodyLink.once_a_round``); a Saga's later
     chapter on its chapter's turn, in the games that reach it
     (:func:`at_chapter`), a read-ahead Saga's held at its arrival. A cost in
-    a supply
-    the board measures bounds a repeating maker's uses (:func:`paced`, the
-    owner's COST ruling). A
-    token that waits for an X its caster pays ("If X is 5 or more" —
+    a supply the board measures bounds a repeating maker's uses
+    (:func:`paced`, the owner's COST ruling). A token that waits for an X its
+    caster pays ("If X is 5 or more" —
     ``BodyLink.x_needed``) comes with the cast of the card paid that much
     more (the coordinator's G100: "the cast turn the X needs, as the removal
     number reads the same words": a timed sweep's X read on the arrival at

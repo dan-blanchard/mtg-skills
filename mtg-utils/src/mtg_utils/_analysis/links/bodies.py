@@ -376,7 +376,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                         else str(event.get("use_kind", ""))
                     ),
                     graveyard=bool(event.get("graveyard", False)),
-                    chapter=int(cast("int", event.get("chapter", 0))),
+                    chapter=cast("int", event.get("chapter", 0)),
                     read_ahead="ReadAhead" in tree.card_keywords,
                     **facts,
                 )
