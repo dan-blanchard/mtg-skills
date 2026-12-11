@@ -1376,12 +1376,29 @@ phase-rs issue.
   above the opponents' where Serpentine Basilisk reads theirs alone), Mirror Shield,
   Vraska, Swarm's Eminence (typed a planeswalker without the creature, into every removal
   row at 0), and the returns of Far Traveler, Constricting Sliver and Estrid's Invocation.
-  (c) No sacrifice link: Desolation (the parked "each player who tapped a land for mana
+  (c) No sacrifice link (their `edict_makers` keys kept by ledger rows since the slice "the
+  edict lane is a label"): Desolation (the parked "each player who tapped a land for mana
   this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
   holds the per-player condition) and Choice of Damnations (phase types "all but that many
   permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
   you don't" outcome). (d) The graveyard-fill need's opponents-only edicts: closed by the
   slice "the edict lane is a label" (the need reads `edict_makers|each|`, the giver `each`).
+- **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
+  that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) THE EDICT WALK
+  IS HELD: `removal_tutors._tree_edict_answers` (the `*-edict` presets, `creature-edict` in
+  the interaction role, the removal job read, `twohg_scan`) still reads
+  `sacrifice_actor_scope`, which drops a punisher and walks only the card's own units.
+  Built on the links' giver (`held-walk-718ebb8d.patch`: `deaths.instruction_giver`) it
+  gains the punishers, offers, granted and parked sacrifices on the presets (creature-edict
+  +11 legal) and loses none, but the walk also feeds `_land_destruction` and
+  `kills_creatures_en_masse`, and `land_destruction|you|sacrifice` would gain Argothian
+  Wurm, Braids, Arisen Nightmare and Shivan Wumpus: a ruling (does a land offer or
+  punisher count as land destruction?) before it ships. Momentum Breaker, Nature's Wrath
+  and Omen of Fire differ by the walk's own type read (`_perm_answer_types`), not by who
+  gives up. (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
+  serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
+  enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
+  where the census's probe read gave `each`.
 - **What the review of the token count's slice 6 left** (2026-12-11,
   `~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`; none blocked the merge).
   (a) A state condition on an every-turn token maker reads the one condition value on EVERY
@@ -2869,7 +2886,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   the removal and sweep labels (`links/labels.py`, read by nothing yet). Next: 5 the
   impact number, which gives the template rows' strict labels their condition; the rest
   of 4 (the dies lanes as labels: the sacrifice-outlet lane done 2026-11-29, the edict
-  lane next); 6 mana, object links and the remaining
+  lane 2026-12-11, its walk held); 6 mana, object links and the remaining
   events; 7 template rows in events. Delete this entry when the block closes.
 - **What the review of the read fixes left** (2026-11-30, `scratchpad rev29`): the "at most 3
   permanents kept" test for a Razia's Purification-style effect counts kept permanents and
@@ -2974,8 +2991,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   narrow a filter is, the board-wipe row at a line of two creatures):
   splitting the `conditional` flag into real conditions and filters (Fatal Push's
   mana-value clause is typed as a condition); the lanes as labels with
-  their hand code deleted (the sacrifice-outlet lane done 2026-11-29; then edicts, removal,
-  wipes, blink); the mana number and the ramp row (net mana, not lands, main-phase mana); the
+  their hand code deleted (the sacrifice-outlet lane done 2026-11-29, the edict lane
+  2026-12-11; then removal, wipes, blink); the mana number and the ramp row (net mana, not lands, main-phase mana); the
   other rows in events. Done since: a board and row lines for each format with one, and
   the removal row as a floor in events.
 - **What the reviews of the impact block left** (2026-11-29; the lists are
@@ -3256,8 +3273,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   sacrifice" payoffs are `sacrifice_payoffs` (`pays_off_your_sacrifice`), sharing the
   one sacrifice avenue. Two ledger rows keep Plumb the Forbidden and Start // Finish;
   Ob Nixilis of the Black Oath's emblem row retired (the label reads it). The census is
-  `~/mtg/tuner-work/cause-graph/families/outlet-differences.md`. Open: the edict lane is
-  still hand-written, and the readers kept on both keys (named in the census) wait on a
+  `~/mtg/tuner-work/cause-graph/families/outlet-differences.md`. Open: (the edict lane is a
+  label since 2026-12-11) the readers kept on both keys (named in the census) wait on a
   ruling. Left from its reviews: `sacrifice_outlets|you|self` is still a hand walk
   (`_sacrifice_self_cost`); `links.deaths` imports `lanes._shared.sacrificing_side`, so
   the two lanes import the labels lazily (move the sacrifice-actor read out of `lanes`);
