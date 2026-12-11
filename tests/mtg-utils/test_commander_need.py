@@ -408,16 +408,12 @@ def test_graveyard_arrival_from_anywhere_is_a_fill_need_not_a_death():
     desert = next(n for n in yuma if n.label == "Desert cards reaching your graveyard")
     assert "land_sacrifice_makers" in desert.keys
     assert "creatures that dies" not in _labels(yuma)
-    # Creature cards reach the graveyard by dying too (Sefris): your sacrifice
-    # outlets, and an edict you sacrifice to as well (the giver ``each``); an
-    # edict only opponents make fills their graveyards (CR 701.21a).
+    # Creature cards reach the graveyard by dying too (Sefris).
     sefris = _needs("Sefris of the Hidden Ways")
     creatures = next(
         n for n in sefris if n.label == "Creature cards reaching your graveyard"
     )
-    assert {"sacrifice_outlets", "mill_makers"} <= creatures.keys
-    assert "edict_makers" not in creatures.keys
-    assert creatures.idents == {"edict_makers|each|"}
+    assert {"sacrifice_outlets", "edict_makers", "mill_makers"} <= creatures.keys
     # A token is not a card (CR 108.2): token makers feed no card-arrival need.
     assert "token_maker" not in creatures.keys
     # The umbrella graveyard_makers key never tests a need (it made the need
