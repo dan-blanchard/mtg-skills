@@ -1420,10 +1420,27 @@ phase-rs issue.
   chosen pile"): `types` empty and `creature` False, so no read that asks for a creature
   (the death need, the fill need, the removal number's `counted_links`) counts it; the
   graveyard-fill need leaves it out rightly by side (`theirs`), whatever its types. (g) NO
-  LAND EDICT FEEDS A LAND-CARD FILL PAGE (The Gitrog Monster's "Land cards reaching your
-  graveyard" keys `land_sacrifice_makers` only): an edict of a land that may be yours
-  (Feast of Worms's "its controller sacrifices another land", Argothian Wurm's "any player
-  may sacrifice a land") could, read off the links as the creature arm is.
+  EDICT FEEDS A FILL PAGE THAT NAMES NO CREATURE CARD (The Gitrog Monster's "Land cards
+  reaching your graveyard" keys `land_sacrifice_makers` only; Anikthea, Hand of Erebos's
+  "non-Aura enchantment card from your graveyard"): the edict arm is read only where the
+  need names creature cards, as main keyed `edict_makers` only there. Since the slice's fix
+  round 1 it meets the need's own card types beside a creature (`labels.edicts_your_card`:
+  Gerrard, Weatherlight Hero's artifact and creature cards); an edict of a land or an
+  enchantment that may be yours (Feast of Worms's "its controller sacrifices another land",
+  Abzan Advantage's "Target player sacrifices an enchantment") could feed such a page by the
+  same read, and would enter pages main never had. (h) NICOL BOLAS, PLANESWALKER'S −9 READS
+  OPPONENTS ONLY: "deals 7 damage to target player or planeswalker. That player or that
+  planeswalker's controller discards seven cards, then sacrifices seven permanents of their
+  choice". The target can be any player, you included (CR 115.1), but the sacrifice link
+  reads giver `opponents`, `whose` `theirs` (lane `opponent_discard|opponents`), so it
+  feeds no creature fill page. The review of the slice "the graveyard-fill need reads the
+  links" found it the only one of the 135 opponents-only leavers whose text can reach you
+  (`impact/review-fill-need/mine/leavers-scan.txt`). (i) MALIK, GRIM MANIPULATOR'S
+  SACRIFICE LINK READS `whose` `yours`: "you and target opponent each secretly choose a
+  creature that player controls. Then those choices are revealed, and that player
+  sacrifices those creatures": the opponent sacrifices. The review found no label reading
+  the fact today; the fill need reads the card out (no edict link: its `edict_makers` key
+  comes by a ledger row).
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
   walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
