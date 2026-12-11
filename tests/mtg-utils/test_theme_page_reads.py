@@ -599,15 +599,45 @@ def test_a_sacrifice_the_player_may_decline_for_a_penalty_is_an_edict():
     118.12a). How much it matters is its number's. The edict walk behind the
     ``*-edict`` presets reads the same giver (ADR-0070, "the edict walk reads
     the links"), so on a board with no measured ``Board`` it takes the
-    interaction role (``creature-edict``), and its land sacrifice is land
-    destruction (the coordinator's G116). Fleshbag Marauder's "each player
+    interaction role (``creature-edict``); its land sacrifice, one a player
+    may decline, is no land destruction (the owner's ruling of 2026-12-12,
+    which withdrew the coordinator's G116). Fleshbag Marauder's "each player
     sacrifices a creature" is an edict either way."""
     from mtg_utils._analysis.roles import role_of
 
     assert "edict_makers|opponents|" in _idents("Braids, Arisen Nightmare")
-    assert "land_destruction|you|sacrifice" in _idents("Braids, Arisen Nightmare")
+    assert "land_destruction|you|sacrifice" not in _idents("Braids, Arisen Nightmare")
     assert "interaction" in role_of(test_card("Braids, Arisen Nightmare"))
     assert any(i.startswith("edict_makers|") for i in _idents("Fleshbag Marauder"))
+
+
+@pytest.mark.parametrize(
+    ("name", "served"),
+    [
+        # "Whenever a player puts an Island or blue permanent onto the
+        # battlefield, that player sacrifices an Island or blue permanent of
+        # their choice": a land sacrifice that player must make.
+        ("Nature's Wrath", True),
+        # "Each player sacrifices a Plains or a white permanent of their
+        # choice for each white permanent they control."
+        ("Omen of Fire", True),
+        # "any player may sacrifice a land of their choice. If a player does,
+        # put this creature on top of its owner's library": an offer.
+        ("Argothian Wurm", False),
+    ],
+)
+def test_land_destruction_takes_only_a_land_sacrifice_a_player_must_make(name, served):
+    """The ``land_destruction|you|sacrifice`` key (read by the "Land
+    destruction" avenue and the ``land-removal`` preset) takes a land
+    sacrifice a player must make, and not one a player may decline (the
+    owner's ruling of 2026-12-12), though both are edicts: Argothian Wurm
+    stays in ``land-edict``."""
+    from mtg_utils.theme_presets import PRESETS
+
+    card = test_card(name)
+    assert ("land_destruction|you|sacrifice" in _idents(name)) is served
+    assert PRESETS["land-removal"].matches(card) is served
+    assert PRESETS["land-edict"].matches(card)
 
 
 def test_a_counter_of_free_spells_only_is_no_counterspell():

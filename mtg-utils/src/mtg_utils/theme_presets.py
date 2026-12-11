@@ -2535,11 +2535,22 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Strip Mine",
             "Wasteland",
             "Armageddon",
-            # "any player may sacrifice a land of their choice" (G116)
-            "Argothian Wurm",
+            # "that player sacrifices an Island or blue permanent of their
+            # choice": a land sacrifice a player must make
+            "Nature's Wrath",
         ),
-        # Dingus Egg punishes land loss; it destroys nothing.
-        should_not_match=("Lightning Bolt", "Doom Blade", "Wrath of God", "Dingus Egg"),
+        # Dingus Egg punishes land loss; it destroys nothing. A land sacrifice a
+        # player may decline is no land destruction (the owner's ruling of
+        # 2026-12-12): Argothian Wurm's "any player may sacrifice a land of their
+        # choice", Braids, Arisen Nightmare's "each opponent may sacrifice".
+        should_not_match=(
+            "Lightning Bolt",
+            "Doom Blade",
+            "Wrath of God",
+            "Dingus Egg",
+            "Argothian Wurm",
+            "Braids, Arisen Nightmare",
+        ),
     ),
     Preset(
         name="mass-land-denial",

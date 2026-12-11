@@ -1490,8 +1490,9 @@ def _edict_walk(
     sacrifice a land of their choice" — Argothian Wurm; "sacrifices a
     permanent of their choice unless they pay {1}" — Spelltithe Enforcer, CR
     118.12a), while "each player sacrifices" is (Wildfire). The interaction
-    job read gives only these the weight of a forced edict (the owner's
-    ruling of 2026-12-12). Cached on the tree."""
+    job read gives only these the weight of a forced edict, and only these
+    are land destruction (the owner's ruling of 2026-12-12). Cached on the
+    tree."""
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
@@ -1536,13 +1537,16 @@ def _edict_walk(
     return out
 
 
-def _edict_answers(tree: ConceptTree) -> Iterator[tuple[ConceptNode, frozenset[str]]]:
+def _edict_answers(
+    tree: ConceptTree, *, must: bool = False
+) -> Iterator[tuple[ConceptNode, frozenset[str]]]:
     """Each ``sacrifice`` effect in TREE another player, or each player, makes of a
     permanent they pick (the link's giver), with its answer types
-    (:func:`_edict_walk`). A sacrifice you make yourself — a
+    (:func:`_edict_walk`); with ``must``, only those a player must make (the
+    link :attr:`DeathLink.certain`). A sacrifice you make yourself — a
     "you may sacrifice a creature or planeswalker" choice (Winter, Tormented
     Loner), a devour or a sac outlet (Mycoloth) — answers nothing of theirs."""
-    yield from _edict_walk(tree)[0]
+    yield from _edict_walk(tree)[2 if must else 0]
 
 
 def _edict_answer_types(tree: ConceptTree) -> frozenset[str]:
@@ -2751,10 +2755,14 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
     removal (:func:`_removal_answers`, the bounce read included) answers a land —
     ``destroy`` (Stone Rain, Strip Mine, Wasteland, Armageddon), ``exile``
     (Crumble to Dust), ``bounce`` (Aven Fogbringer), ``tuck`` (Plow Under) —
-    or another player sacrifices one they pick (:func:`_edict_answers` —
-    ``sacrifice``: Wildfire, Epicenter, Hurloon Shaman; one a player may make or
-    decline too, the coordinator's G116 under the owner's decision of 2026-12-11:
-    Argothian Wurm's "any player may sacrifice a land"). A land you control is
+    or another player must sacrifice one they pick (:func:`_edict_answers`
+    with ``must`` — ``sacrifice``: Wildfire, Epicenter, Hurloon Shaman, Nature's
+    Wrath's "that player sacrifices an Island or blue permanent of their
+    choice"). A land sacrifice a player may decline is no land destruction,
+    though it is an edict (the owner's ruling of 2026-12-12: Argothian Wurm's
+    "any player may sacrifice a land of their choice", Braids, Arisen
+    Nightmare's "each opponent may sacrifice a permanent of their choice that
+    shares a card type with it"). A land you control is
     a cost or a drawback, not land destruction (Return of the Nightstalkers).
     The membership floor's subject-less ident stays the repeatable-LD
     commander's (Numot), and ``mass_land_denial`` the brackets' read (ADR-0030).
@@ -2773,7 +2781,7 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
     # chosen this way" — Raiding Party)
     if any(recovered_land_sweep(c) for c in tree.iter_concepts()):
         kinds.add("destroy")
-    if any("Land" in types for _c, types in _edict_answers(tree)):
+    if any("Land" in types for _c, types in _edict_answers(tree, must=True)):
         kinds.add("sacrifice")
     for unit in tree.units:
         vc = getattr(unit.node, "valid_card", None)
