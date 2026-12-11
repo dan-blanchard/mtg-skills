@@ -21,7 +21,6 @@ from mtg_utils._analysis.lanes._shared import (
     _kept,
     _unknown_mode_combat_damage_to_player,
     _whole_card_maker,
-    sacrifice_actor_scope,
     unclaimed_clauses,
 )
 from mtg_utils._analysis.signal_base import (
@@ -52,7 +51,6 @@ from mtg_utils._card_ir.crosswalk import (
     diverts_from_graveyard,
     effect_actor_scope,
     effect_filter,
-    effect_owner_optional,
     effect_owner_player_scope,
     effect_trigger_def,
     explicit_recipient_scope,
@@ -102,9 +100,7 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.perpetual import card_boost_zones
 from mtg_utils._card_ir.crosswalk.reads import (
-    GrantedTrigger,
     chooses,
-    edict_targets_its_player,
 )
 from mtg_utils._card_ir.mirror.runtime import (
     MISSING,
@@ -2007,132 +2003,31 @@ def _lifeloss_matters(tree: ConceptTree) -> list[Signal]:
     return [Signal("lifeloss_matters", sc, "", "", tree.name, "high") for sc in scopes]
 
 
-#: A chosen target's controller that is another player: no controller (any
-#: player's — "two target creatures controlled by the same player") or an
-#: opponent's. Yours, or a trigger's "that player chooses" (``ScopedPlayer`` —
-#: Archfiend of Depravity's keep-N), is keep_n_wrath's or your own.
-_TARGETED_SET_OTHER_CONTROLLERS: frozenset[str | None] = frozenset(
-    {None, "Opponent", "TargetPlayer", "TargetOpponent"}
-)
-
-
-def _targeted_set_edict(unit: AbilityUnit, node: TypedMirrorNode) -> str | None:
-    """``"opponents"`` when a ``Sacrifice`` of the ``TrackedSet`` follows straight
-    on a ``TargetOnly`` of creatures another player controls — "Choose two target
-    creatures controlled by the same player. That player sacrifices one of them
-    of their choice" (Incriminate): the targets' controller makes the fresh
-    sacrifice choice among them (CR 701.21a), the political dodge an edict is.
-    Any other tracked set is a keep-N's kept set or your own (``None``)."""
-    prev = None
-    for c in unit.effects:
-        if c.node is node:
-            break
-        prev = c
-    if prev is None or tag_of(prev.node) != "TargetOnly":
-        return None
-    target = getattr(prev.node, "target", None)
-    if "Creature" not in filter_core_types(target):
-        return None
-    if filter_controller(target) not in _TARGETED_SET_OTHER_CONTROLLERS:
-        return None
-    return "opponents"
-
-
-def _granted_edict_scope(
-    tree: ConceptTree,
-    unit: AbilityUnit,
-    granted: GrantedTrigger,
-    node: TypedMirrorNode,
-) -> str | None:
-    """The actor of a granted trigger's forced "sacrifice a creature" that names
-    no player: the controller of the permanent holding the trigger (CR 603.3a,
-    Inevitable End's ruling: "that player chooses a creature to sacrifice").
-    ``"opponents"`` when that is an opponent — a grantee another player controls,
-    or the creature an Aura enchants when the Aura may enchant any player's
-    (``card_enchant_filter`` not limited to yours): a sacrifice every upkeep is a
-    drawback no deck enchants its own creature with, the Curse's use (Inevitable
-    End). A sacrifice of the holder itself (Necrotic Plague's "sacrifice this
-    creature"; a vanishing upkeep), a "may", and an Equipment's grant (it only
-    equips a creature you control, CR 702.6a) stay ``None``."""
-    target = getattr(node, "target", None)
-    if tag_of(target) != "Typed" or effect_owner_optional(unit.node, node):
-        return None
-    grantee = granted.grantee
-    if filter_controller_side(grantee) == "opponents":
-        return "opponents"
-    enchant = tree.card_enchant_filter
-    if (
-        names_attached_object(grantee)
-        and tag_of(enchant) == "Typed"
-        and filter_controller(enchant) is None
-    ):
-        return "opponents"
-    return None
-
-
 def _edict_makers(tree: ConceptTree) -> list[Signal]:
-    """edict_makers — a FORCED player sacrifice (CR 701.21a). The other side
-    of ``sacrifice_outlets``, which is a sacrifice you make. Two structural tells,
-    each reading the sacrifice's OWN node/wrapper (never a sibling's):
+    """``edict_makers``: the card's own text makes another player, or each
+    player, sacrifice a permanent of their own that they pick (CR 701.21a: "A
+    player can't sacrifice ... something that's a permanent they don't
+    control"; CR 101.4's example, "Each player sacrifices a creature."). A
+    view over the derived links (ADR-0070): the ``links.labels.edicts`` label,
+    which states each condition once, and its scopes
+    (``labels.edict_idents``): ``each`` where every player, you among them,
+    sacrifices (Smokestack; "You and that player each sacrifice a creature" —
+    Infernal Offering), ``opponents`` where another player does (Grave Pact,
+    Fleshbag Marauder), with the subject ``target`` where the ability targets
+    that player (Diabolic Edict). A sacrifice the player may decline for a
+    penalty or any player may make is one (Braids, Arisen Nightmare; Brain
+    Gorgers: the owner's decision of 2026-12-11); a forced exile, return to
+    hand or tuck is not (``labels.gives_up`` holds them); a sacrifice of your
+    own is ``sacrifice_outlets``, and a "choose …, then sacrifice the rest"
+    ``keep_n_wrath``."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import edict_idents, edict_links
 
-    * the wrapper ``player_scope`` names a non-controller actor
-      (:func:`_sac_is_edict`, modal arms included) — phase MISLABELS the sacrificed
-      permanent ``controller: You`` while tagging the wrapper ``player_scope:
-      Opponent`` (Grave Pact, Dictate of Erebos), so the wrapper is load-bearing;
-    * the sacrificed filter's CONTROLLER is itself a non-you player
-      (:func:`_sac_actor_scope`) — "target player sacrifices a creature" carries
-      ``controller: TargetPlayer`` (Diabolic Edict); a triggered "that player
-      sacrifices" carries ``controller: ScopedPlayer``, scoped by the trigger's turn
-      constraint so an "each opponent's upkeep" edict is /opponents (Sheoldred) but a
-      symmetric "each player's upkeep" wrath is /each (Braids, Smokestack — it hits
-      YOU too, so it is not a clean opponent edict).
-
-    A you-sac outlet (Mycoloth — ``controller: You``; Viscera Seer — a COST, never an
-    effect) is excluded.
-    """
-    out: list[Signal] = []
-    seen: set[str] = set()
-
-    def fire(scope: str | None, raw: str) -> None:
-        if scope and scope not in seen:
-            seen.add(scope)
-            out.append(Signal("edict_makers", scope, "", raw, tree.name, "high"))
-
-    # A granted trigger reads like a printed one (Demon of Wailing Agonies'
-    # "that player sacrifices a creature of their choice"); a granted "sacrifice
-    # a creature" names no controller, so it is the grantee's controller's
-    # (:func:`_granted_edict_scope`).
-    for unit, granted in tree.iter_units_with_grants():
-        for c in unit.effects:
-            if c.concept != "sacrifice":
-                continue
-            # task B-3 (keep_n_wrath disjointness): a TrackedSet target is a
-            # back-reference to permanents ALREADY chosen upstream ("choose
-            # N, sacrifice the rest" — Single Combat) — never the fresh
-            # CR 701.21a sacrifice choice an edict forces. keep_n_wrath owns
-            # the shape; firing edict_makers here poisoned both reads. The one
-            # exception is a sacrifice among the targets the spell just chose
-            # (:func:`_targeted_set_edict`).
-            if tag_of(getattr(c.node, "target", None)) == "TrackedSet":
-                fire(_targeted_set_edict(unit, c.node), c.raw)
-                continue
-            scope = sacrifice_actor_scope(unit, c.node)
-            if scope is None and granted is not None:
-                scope = _granted_edict_scope(tree, unit, granted, c.node)
-            fire(scope, c.raw)
-            # A targeted player's edict ("Target player sacrifices a creature" —
-            # Diabolic Edict, Cruel Edict) also carries the subject ``target``: it
-            # targets the player (CR 700.13, a crime when that's an opponent).
-            if (
-                scope
-                and "target" not in seen
-                and edict_targets_its_player(unit, effect_filter(c.node))
-            ):
-                seen.add("target")
-                out.append(
-                    Signal("edict_makers", scope, "target", c.raw, tree.name, "high")
-                )
-    return out
+    return [
+        Signal("edict_makers", scope, subject, "", tree.name, "high")
+        for scope, subject in sorted(edict_idents(edict_links(tree)))
+    ]
 
 
 # Actor tags that name an OPPONENT or a targeted player (never the controller). A
