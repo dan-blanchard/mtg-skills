@@ -573,7 +573,8 @@ phase-rs issue.
   and are scored. SLICE 1 LANDED (ADR-0070's amendment "the token count, slice 1: the small
   rows"): L1j, L1b, L1e, L1w, L1f and L1g deleted, L48 added on the other tables' predicate
   (G48) and the carrier word on `deaths.waits_for_its_carrier` (G51, G73): 52 cards down (46 Commander-legal), none up; Fishing Pole and Gisa's Favorite
-  Shovel move in two parts. From it: **Hofri Ghostforge** is held behind L1eg (split off L1e,
+  Shovel move in two parts. From it: **Hofri Ghostforge** (CLOSED: L1eg deleted by the blocked
+  rows' slice, `event_object`) is held behind L1eg (split off L1e,
   blocked) by the coordinator's G105 (no condition, 1.141 on Commander; with L1eg deleted it
   would read 0.602; released when the record prices a graveyard card given up on resolution,
   `terms.paid_mandatory`), its mandatory "exile it. If you do" on the card that died:
@@ -664,7 +665,8 @@ phase-rs issue.
   gives up creatures (CREATURE-COST); settle L1z (11 links, a condition another family's link
   fact owns, by structure since fix round 2: 16 links, and L1c is deleted with it) with the
   coordinator; delete L1y with L1m (3 links in both); then G46's count on every player's turn.
-  L1t, L1u, L1v, L1x, L1y and L1aa stay blocked. Notes for the coordinator from the
+  L1t, L1u, L1v, L1x, L1y and L1aa stay blocked (since released or narrowed: see "The blocked
+  rows of the token table" below). Notes for the coordinator from the
   verification of fix round 1, no row change: Hofri Ghostforge's "exile it. If you do" (L1e)
   exiles the card whose death set it off, nearly always payable (G54's reason for the card
   itself); Fishing Pole's "remove a bait counter from this Equipment. If you do" (L1e) gives up
@@ -674,7 +676,7 @@ phase-rs issue.
   use. The record also carries a sentence's first-clause condition onto the later sentences of
   Beza, the Bounding Spring, Glimmer Seeker, Saint Traft and Vito, Fanatic of Aclazotz, which
   the text does not give them; each keeps its own clause's condition, so no fact shows it. It moves the token count the tuner reads (about 424 cards by the
-  plan's measure), so it is reviewed card by card and scored. Found on the way, none changed by the slice: (a) BODY L1t and L1u are
+  plan's measure), so it is reviewed card by card and scored. Found on the way, none changed by the slice: (a) CLOSED by the blocked rows' slice (L1t, L1u deleted): BODY L1t and L1u were
   blocked by an "unless" the text does not put on the token instruction: the record carries a
   spell's first-clause "unless" to every instruction after it (Abstruse Interference, Flip the
   Switch: "Counter target spell unless its controller pays …", then "create"), and phase writes
@@ -689,6 +691,21 @@ phase-rs issue.
   not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
   `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into
   `kit/tablescan.py` when the next baseline is built (it changes the kit's hash).
+- **The blocked rows of the token table: left by their slice** (2026-12-12; ADR-0070's
+  amendment "the blocked rows of the token table: the record fixes that release them"; outputs
+  `~/mtg/tuner-work/cause-graph/impact/body-rows/`). Deleted: L1t, L1u, L1v, L1x, L1my, L1aa,
+  L1eg (no token count moved; card draw and mana movers named there). Left: (a) L1z with L1lz,
+  a question: the record-wide settle of a check the controller meets by picking their own
+  object (trial `probe/l1z-trial.diff`) moves Krothuss, Lord of the Deep's own-side removal
+  0.112 to 0.146 and Misfortune Teller's mana 0.992 to 1.417 on Commander: does G100's "no
+  condition" reach the other numbers, and with which count-once word (G84)? (b) L1y narrowed to
+  Springheart Nantuko, a question: an "if you don't" after a payment reads a condition in the
+  record's view (1.197 free, 0.838 at the value); the same view reads the decline of an
+  unconditional "you may pay" as a condition, to measure with it. (c) Uchuulon reads 2.578
+  (G62, the owner's token decisions), not G104's 0.883: the coordinator to confirm G104's
+  sentence is retired. (d) The lanes' `reads.effect_decided_by_another` still carries a
+  spell's first-clause "unless" to every instruction, where the record now stops at the
+  sentence: one text, two readings. (e) L1cn and L1pn stay held by G103 and G102; L48 by G48.
 - **A step trigger of every player's turn in the token count: built, 24 held** (the owner's
   G46, built by the token count's slice 6, ADR-0070's amendment "the token count, slice 6",
   part 2 and fix round 1: `impact.step_turns` and `impact.passed_step_share`, the removal and
