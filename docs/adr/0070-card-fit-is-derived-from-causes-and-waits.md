@@ -219,6 +219,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-10: [the token count, slice 4: a token maker that cannot repeat does not repeat](0070/2026-12-10-the-token-count-makers-that-cannot-repeat.md)
 - 2026-12-11: [the token count, slice 5: the costs already ruled (a self-supplied cost is a delay; measured shares)](0070/2026-12-11-the-token-count-the-ruled-costs.md)
 - 2026-12-11: [before the edict lane becomes a label: four link misreads fixed at their cause](0070/2026-12-11-four-link-misreads-before-the-edict-label.md)
+- 2026-12-11: [the token count, slice 6: a cost in a measured supply, every player's upkeep, and a Saga's chapter at its turn](0070/2026-12-11-the-token-count-supplies-every-upkeep-and-chapters.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
