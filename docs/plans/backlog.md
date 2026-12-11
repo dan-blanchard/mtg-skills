@@ -1462,9 +1462,16 @@ phase-rs issue.
 - **What record fixes, part seven left** (2026-12-10, ADR-0070's amendment "record fixes,
   part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts
   logged known wrong"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-7/`). (a) A
-  discard under an "unless" (Oblivious Bookworm, Katara, Seeking Revenge, Timeline Inquiry,
-  Waterbending Lesson, Wonderscape Sage): the coordinator's question, the amendment's table
-  of readings. (b) A parked discard of no stated number or beside an alternative
+  discard under an "unless": closed by its fix round 1 (the coordinator's G110: an escape
+  that is an additional cost paid, mana paid as it resolves or a state of this turn reads
+  the discard in the rest of the one condition value, the gain read once in each arm,
+  `draws._in_each_arm`; a check of the cost's own pick met, Wonderscape Sage). Left: an
+  escape of another kind would be held (none on the bulk with a card-draw link); a TYPED
+  discard under an "unless" the controller pays (Tragic Lesson, Read the Runes, Urza's Tome,
+  Rush of Inspiration // Crackling Falls; Compulsive Research's target player) is a decider in
+  the record, its discard read in full, and a typed take in an "otherwise" arm the gain is
+  not in is read in full too (`draws._takes`): whether G110's reason reaches them is
+  unmeasured. (b) A parked discard of no stated number or beside an alternative
   (Breakthrough, Loamcrafter Faun, Eumidian Wastewaker) unread. (c) The animation's use
   rate times a creature's combat rate is stated, not measured (a land its player animates
   likely attacks more often than any creature); the mana number and `bodies` do not read
@@ -1479,11 +1486,9 @@ phase-rs issue.
   part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d: card draw reads a
   recovered discard of a count the clause states alone since record fixes, part seven, fix
-  1 (`recovery.parked_discard`: Soldevi Sage, Krovikan Sorcerer, Casting of Bones). Left:
-  a discard under an "unless" (Oblivious Bookworm, 0.873 cards on Commander held by L2d;
-  Katara, Seeking Revenge, Timeline Inquiry, Waterbending Lesson, Wonderscape Sage, read
-  with no discard), a question for the coordinator with the numbers in part seven's
-  amendment; a discard of no number the clause states ("discard the rest" — Breakthrough;
+  1 (`recovery.parked_discard`: Soldevi Sage, Krovikan Sorcerer, Casting of Bones) and one
+  under an "unless" since its fix round 1 (G110: Oblivious Bookworm out of L2d). Left: a
+  discard of no number the clause states ("discard the rest" — Breakthrough;
   "one or more land cards" — Loamcrafter Faun) or beside an alternative ("discard a card or
   sacrifice a permanent" — Eumidian Wastewaker), unread; Academy Loremaster's
   parked tax takes no card and no ruling prices it (0.610 to 1.829 with the row deleted);
@@ -1783,7 +1788,7 @@ phase-rs issue.
   discard, Ardent Dustspeaker's graveyard card, Redcap Gutter-Dweller's creature, Neera, Wild
   Mage's spell, each before "You may play / cast": L2e); a skipped draw step read as a card
   taken (Elfhame Sanctuary, L2c) and a discard under an "unless" read (Oblivious Bookworm,
-  L2d); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
+  L2d; closed by record fixes, part seven, fix round 1); a draw that happens only with the card's own sacrifice counted once (Lim-Dûl's
   Paladin, L2f; closed by record fixes, part four, fix 7: card draw reads the shared
   `reads.once_with_its_removal`); a cast's constraint or alternative cost read (Ryan Sinclair, The Infamous
   Cruelclaw, L2g); a noncreature's own combat after an animation (Izzet Keyrune, L2i); a

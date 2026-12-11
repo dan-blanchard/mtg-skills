@@ -260,3 +260,83 @@ The standing checks on eeb1986a (`standing-checks-eeb1986a.txt`,
 
 As the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8 (six
 blocked), USES 3 (two blocked), BODY 13 (twelve blocked).
+
+### Fix round 1: a discard "unless ..." in card draw (1c8e10e9; the coordinator's G110)
+
+The ruling, quoted from the digest: "G110 (the coordinator's, under the owner's delegation;
+card draw only, a number nothing in the tuner reads; from record fixes, part seven). A
+discard "unless ..." in card draw is a discard the escape's condition removes at the one
+condition value." It reads ONE-VALUE's "an additional cost" (Timeline Inquiry's teamwork,
+Katara, Seeking Revenge's waterbend additional cost), costs, part two's "mana paid on
+resolution on a trigger, a spell or a static" (Waterbending Lesson's "unless you waterbend
+{2}") and a state of the turn (Oblivious Bookworm) as conditions, so "the discard happens
+in the rest of the value (0.30)"; "The link carries the word "a condition", so a REPEATING
+one (Oblivious Bookworm) is under the count-once ceiling"; Wonderscape Sage's "unless that
+land had a nonbasic land type" "checks the controller's own pick of what the cost returns:
+no discard is read".
+
+CR 118.12a (`rules.txt`): "Some spells, activated abilities, and triggered abilities read,
+"[Do something] unless [a player does something else]." This means the same thing as "[A
+player may do something else]. If [that player doesn't], [do something].""
+
+What is built, by structure:
+
+- The shared clause grammar reads a clause phase parks as `Unsupported unless clause`
+  ("discard a card unless this spell was cast using teamwork (unless: …)") as a discard of
+  a stated count with what its escape is (`clause_grammar.unless_discard`):
+  `additional_cost` ("this spell was cast using teamwork", "her additional cost was paid"),
+  `paid` ("you waterbend {2}"), `this_turn` (each "or" part ends on "this turn"),
+  `that_object` ("that land had …"), or none of these.
+- The shared walk (`reads.exclusive_arms`, through `reads.parked_unless_discard`, read on
+  the node's name) puts a discard whose escape is one of the three conditions
+  (`reads.UNLESS_CONDITIONS`) in the `rest` arm of an "otherwise" whose `taken` arm holds no
+  instruction, so the record holds the outcome (`terms.Outcome`, `legacy.branches`; `own`
+  for the two payments, not for the state of the turn).
+- Card draw has no way to carry a take with a chance on one link: a take is a fact of the
+  gaining link, and the outcome weighing reads a link's arm. So the gain is read once in
+  each arm (`draws._in_each_arm`, from the hand facts `_takes` files under `_Hand.escaped`
+  where the take sits in an arm of a group the gain is outside of, `draws._escaped_arm`):
+  in the `taken` arm as it is, in the `rest` arm with the discard. The number is unchanged:
+  `draw_impact.delivered_share` reads the `taken` arm at the one condition value and
+  `outcomes.combine` the `rest` at the rest of it. Both links carry "a condition".
+- An escape that checks an object one of the ability's own costs gives up, of a type that
+  cost names and of the controller's choosing, is met (`recovery.escaped_discard`): no
+  discard, Wonderscape Sage as before. Any other escape is not read (DRAW L2d's W4 holds it;
+  none on the bulk has a card-draw link: `probe/f1r1-unless.txt`, every parked unless clause).
+- DRAW L2d's W4 skips a discard `recovery.escaped_discard` reads: L2d narrows from 4 to 3
+  (Academy Loremaster's parked tax, Intet, the Dreamer's parked "look at that card",
+  Shanna, Purifying Blade's parked limit on X; Elfhame Sanctuary is L2c's).
+
+Movers, limited / Brawl / Commander (card draw only; a use's worth 1 - 0.30 x (1 - 0.25) =
+0.775 for one card, 2.775 for three; the uses and the delivered share the number's own):
+
+| card | main | now | hand |
+|---|---|---|---|
+| Timeline Inquiry | 2.1034 / 2.1851 / 2.3986 | 1.9457 / 2.0212 / 2.2187 | main x 2.775 / 3 |
+| Waterbending Lesson | 2.1034 / 2.1851 / 2.3986 | 1.9457 / 2.0212 / 2.2187 | main x 2.775 / 3 |
+| Katara, Seeking Revenge | 0.7491 / 0.8011 / 0.8390 | 0.5806 / 0.6209 / 0.6502 | main x 0.775 |
+| Oblivious Bookworm | 0.8277 / 0.8582 / 0.8730 | 0.6415 / 0.6651 / 0.6766 | main x 0.775 (one use) |
+
+Oblivious Bookworm's two readings under the count-once ceiling (`probe/f1r1_ceiling.py`):
+one use (main's 0.8730 uses on Commander, x 0.775) 0.677; the repeating reading at the
+condition value, the arm the escape gives 1.8915 plus 0.30 x the rest arm's 0.4729, 2.033
+(1.8915 uses). One use has fewer uses on every board (0.8277 / 0.8582 / 0.8730 against
+1.8426 / 2.1553 / 1.8915), so one use is taken: 0.677, where the builder's table read the
+bare repeating 2.094. The other figures equal the builder's probe (2.219, 0.650; Wonderscape
+Sage 0.541 unchanged).
+
+Not built (the backlog): a TYPED discard "unless" the controller pays (Tragic Lesson, Read
+the Runes, Urza's Tome, Rush of Inspiration // Crackling Falls; Compulsive Research's target
+player) is a decider in the record and its discard is read in full, and a typed take in an
+"otherwise" arm the gain is outside of is read in full too: whether G110's reason reaches
+them is unmeasured.
+
+Proof: the full dump of 1c8e10e9 against main's baseline
+(`verdict-fix1-1c8e10e9-vs-c0914da8.txt`, dump `fix1-1c8e10e9/`): numbers moved on 12
+cards, all card draw (the slice's eight and the four above); link facts against eeb1986a
+differ on those four alone (`probe/f1r1-facts-vs-eeb1986a.txt`: their card-draw links, two
+for one); lanes 0; need pages unchanged on both boards; the table scan 38 rows, none not
+ok, L2d 3. VERDICT: "nothing the tuner reads moved (no scoring run needed)".
+
+The tables as the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8
+(six blocked), USES 3 (two blocked), BODY 13 (twelve blocked).
