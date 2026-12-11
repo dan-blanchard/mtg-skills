@@ -17,7 +17,6 @@ from mtg_utils._analysis.lanes._shared import (
     _site_raw,
     _tuck_preceded_by_selection,
     recovered_card_recursion,
-    sacrifice_actor_scope,
 )
 from mtg_utils._analysis.signal_base import Signal
 from mtg_utils._analysis.text_reads import (
@@ -132,7 +131,6 @@ from mtg_utils._card_ir.recovery import (
     ON_SELF,
     TARGET_OBJECT,
     YOUR_TARGET,
-    done_by_another,
 )
 from mtg_utils._card_ir.text_idioms import _LIB_SEARCH_PLAYER_ACTIONS
 
@@ -1450,41 +1448,50 @@ _EDICT_CACHE_ATTR = "_xw_edict_answers"
 
 def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers]:
     """TREE's sacrifice effects with their sacrificed filter's
-    :func:`_perm_answer_types`, split in two: the ones another player is forced to
-    make (:func:`sacrifice_actor_scope`, the actor read ``edict_makers`` scopes by
-    — CR 701.21a: a player only sacrifices a permanent they control), and the ones
-    naming no player at all (``sacrifice_names_no_player``), which
-    :func:`removal_edict_answers` promotes only when phase dropped the forcing
-    player. A sacrifice whose permanent "shares a card type with" the one
-    sacrificed before it answers that one's types (Braids, Arisen Nightmare's
-    ruling: an opponent "may choose to sacrifice any permanent they control that
-    shares any card type with it"). Cached on the tree."""
+    :func:`_perm_answer_types`, split in two: the edicts, the sacrifices
+    another player, or each player, makes of a permanent they pick (the
+    ``links.labels.edicts`` label's read of who gives it up, the link's
+    ``giver``: ``links.deaths.instruction_giver``, so the walk and the
+    ``edict_makers`` key read one fact — a punisher or an offer included,
+    Braids, Arisen Nightmare; Brain Gorgers; the owner's decision of
+    2026-12-11), and the ones naming no player at all
+    (``sacrifice_names_no_player``), which :func:`removal_edict_answers`
+    promotes only when phase dropped the forcing player. The units a card
+    hands out are walked too (``ConceptTree.iter_units_with_grants``:
+    "Enchanted creature has 'At the beginning of your upkeep, sacrifice a
+    creature.'" — Inevitable End), and a sacrifice phase left unparsed takes
+    the types its clause names. A sacrifice whose permanent "shares a card
+    type with" the one sacrificed before it answers that one's types (Braids,
+    Arisen Nightmare's ruling: an opponent "may choose to sacrifice any
+    permanent they control that shares any card type with it"). Cached on the
+    tree."""
+    from mtg_utils._analysis.links.deaths import instruction_giver
+
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
     forced: list[tuple[ConceptNode, frozenset[str]]] = []
     actorless: list[tuple[ConceptNode, frozenset[str]]] = []
-    for unit in tree.units:
+    for unit, granted in tree.iter_units_with_grants():
         previous: frozenset[str] = frozenset()
         for c in unit.effects:
             if c.concept != "sacrifice":
                 continue
             filt = effect_filter(c.node)
             if c.recovered_by:  # a parked sacrifice: the types its clause names
-                if not done_by_another(c):
-                    # a symmetric parked one ("Each player who tapped a land for
-                    # mana this turn sacrifices a land" — Desolation) is a tax,
-                    # not an answer
-                    continue
                 types = frozenset(c.reading) & PERMANENT_CARD_TYPES
             else:
                 types = _perm_answer_types(filt)
             if "SharesQuality" in filter_predicates(filt) and previous:
                 types = previous
             previous = types
-            if sacrifice_actor_scope(unit, c.node):
+            if instruction_giver(tree, unit, c, granted):
                 forced.append((c, types))
-            elif sacrifice_names_no_player(unit.node, c.node):
+            elif (
+                granted is None
+                and not c.recovered_by
+                and sacrifice_names_no_player(unit.node, c.node)
+            ):
                 actorless.append((c, types))
     out = (tuple(forced), tuple(actorless))
     object.__setattr__(tree, _EDICT_CACHE_ATTR, out)
