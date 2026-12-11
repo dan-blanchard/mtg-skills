@@ -786,10 +786,13 @@ FREE-DECLINE), and the condition of an ability's first clause no longer
 reaches its own option's "if you don't" arm (WHERE-PUT), deleting BODY L1my
 and L1aa and narrowing L1y to Springheart Nantuko, whose option is a
 payment (a question for the coordinator: an "if you don't" after a payment
-reads a condition).
+reads a condition); a mandatory move of the card a dies trigger's event put
+into the graveyard is the payment ``event_object`` (``terms._event_card_moved``,
+the coordinator's G105), which :func:`terms.paid_mandatory` prices as no
+condition, deleting BODY L1eg.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 7 (six blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 6 (five blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -821,17 +824,14 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import cost_word
-from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     PARKED_OTHERWISE,
     TypedMirrorNode,
     condition_owned,
-    controller_side,
     effect_targets,
     filter_controller,
     filter_inzone_zones,
-    filter_owners,
     filter_predicates,
     iter_cost_leaves,
     iter_typed_nodes,
@@ -2963,55 +2963,6 @@ def _waited_on(d: BodyRead) -> object:
     return next((x for x in iter_typed_nodes(d.unit.node) if key_of(x) == a.on), None)
 
 
-#: What an "if you do" after a mandatory instruction the board does not price
-#: waits on, where the record names nothing given up (``After.what`` empty):
-#: the card itself, another player's sacrifice, a card of another player's.
-_ITSELF, _THEIR_SACRIFICE, _THEIR_CARD = "itself", "their sacrifice", "their card"
-
-
-def _mandatory_shape(d: BodyRead) -> str:
-    """Which shape a mandatory wait with nothing given up named is
-    (:data:`_ITSELF` and the rest), ``""`` for any other: the instruction
-    waited on acts on the card itself (``boosts.named_object``: the card, or
-    an "it" the shared read places nowhere, which on such a trigger is the
-    card: "return it to its owner's hand. If you do" — Riders of the Mark),
-    is a sacrifice of another player's permanent, which its controller makes
-    (CR 701.21a: "its controller moves it from the battlefield directly to its
-    owner's graveyard"), or moves a card another player owns or controls."""
-    a = _on_share(d).record.after
-    if a is None or a.waits_on != "mandatory" or a.what:
-        return ""
-    on = _waited_on(d)
-    if on is None:
-        return ""
-    target = getattr(on, "target", None)
-    named = named_object(d.unit, on)
-    if tag_of(named) == "SelfRef" or (
-        named is None and tag_of(target) == "ParentTarget"
-    ):
-        return _ITSELF
-    if any(controller_side(o) == "opponents" for o in filter_owners(target)):
-        return _THEIR_SACRIFICE if tag_of(on) == "Sacrifice" else _THEIR_CARD
-    return ""
-
-
-def _mandatory(shape: str) -> Callable[[BodyRead], bool]:
-    """An "if you do" the record reads as a condition after a mandatory
-    instruction, of the shape ``shape`` (:func:`_mandatory_shape`): the rows
-    split off L1e (L1v, L1x, L1eg; L1e and L1w were deleted in the token
-    count's slice 1)."""
-    waits = _waits_on("mandatory")
-    return lambda d: waits(d) and _mandatory_shape(d) == shape
-
-
-def _mandatory_from_a_graveyard(d: BodyRead) -> bool:
-    """L1eg: an "if you do" the record reads as a condition after a mandatory
-    instruction that gives up cards from a graveyard (``After.what``
-    ``graveyard_cards``)."""
-    a = _on_share(d).record.after
-    return _mandatory("")(d) and a is not None and "graveyard_cards" in a.what
-
-
 def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
     """An "if you do" the record reads as a condition after an option under a
     condition of its own, where that option is the controller's own "you may
@@ -3175,32 +3126,6 @@ BODY: tuple[Departure, ...] = (
         # deleted first, the arm it replaces would be weighed at the rest of a
         # condition L1z reads as none
         delete_with=("L1lz",),
-    ),
-    # held, split off L1e in the token count's slice 1: a mandatory move of a
-    # card out of the controller's graveyard ("Whenever another nontoken
-    # creature you control dies, exile it. If you do, create a token that's a
-    # copy of that creature" — Hofri Ghostforge), whose supply the owner's COST
-    # names as measured ("cards in the graveyard") and the record reads as a
-    # condition (terms.paid_mandatory prices the card itself and the
-    # whitelist's supplies alone)
-    Departure(
-        "L1eg",
-        ("conditional", "own_condition"),
-        "an 'if you do' after a mandatory move of a card out of a graveyard is"
-        " no condition of the token count",
-        1,
-        _mandatory_from_a_graveyard,
-        reads=_drop_after,
-        blocked_by="held by G105 (no condition, 1.141 on Commander) until the"
-        " record prices a graveyard card given up on resolution: the owner's COST names"
-        " 'cards in the graveyard' a measured supply ('A cost is priced by"
-        " supply where the board measures it, and is a condition where it does"
-        " not'), and the card Hofri Ghostforge exiles is the one whose death"
-        " set the trigger off (G54's reason for the card itself: 'always"
-        " payable'), while the record reads the wait as a condition"
-        " (terms.paid_mandatory): with L1eg deleted, Hofri Ghostforge reads"
-        " the condition value under the ceiling (1.141 to 0.602 on Commander,"
-        " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl)",
     ),
     # held, narrowed in the blocked rows' slice: the record's view reads the
     # "if you don't" after the controller's own FREE option under a condition

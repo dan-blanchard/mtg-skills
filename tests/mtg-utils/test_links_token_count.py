@@ -137,11 +137,12 @@ def _bodies_without(
         # 0.70 x 1.6862, not 0.70 twice (0.8262; the cap read 0.6141), 1.1803;
         # since slice 5 at the carried share as Captain's Claws: x 0.8456
         ("Gisa's Favorite Shovel", 0.9980),
-        # held behind L1eg by G105 (no condition): "Whenever another
-        # nontoken creature you control dies, exile it. If you do, create a
-        # token that's a copy of that creature" (Hofri Ghostforge) keeps its
-        # reading, every death of a nontoken creature of yours at the measured
-        # rate
+        # G105 (no condition): "Whenever another nontoken creature you
+        # control dies, exile it. If you do, create a token that's a copy of
+        # that creature" (Hofri Ghostforge) keeps its reading, every death of
+        # a nontoken creature of yours at the measured rate (held behind L1eg
+        # until the blocked rows' slice priced the card that died as the
+        # trigger's own object)
         ("Hofri Ghostforge", 1.1405),
         # the condition rows, deleted in the token count's slice 2 (ONE-VALUE,
         # COST): a plain condition on a one-shot, the one value (L1c):

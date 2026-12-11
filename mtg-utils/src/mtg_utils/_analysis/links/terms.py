@@ -2011,8 +2011,23 @@ def _event_object(ctx: _Ctx, node: object) -> What | None:
     mandatory: "Giving up the card itself is always payable and is no
     condition"; the coordinator's G107; CR 701.21a: a player sacrifices only
     a permanent they control). ``None`` for anything
-    else, the card itself among them."""
-    if tag_of(node) != "Sacrifice" or ctx.kind not in _TRIGGER_KINDS:
+    else, the card itself among them.
+
+    Also the card a dies trigger's event put into the graveyard, moved
+    from there by a mandatory instruction ("Whenever another nontoken
+    creature you control dies, exile it. If you do, create a token that's
+    a copy of that creature" — Hofri Ghostforge: ``TriggeringSource``, a
+    move to exile under no option): a card in the graveyard, a supply the
+    owner's COST ruling names as measured, there whenever the trigger
+    resolves (the coordinator's G105: "the creature card that just died, a
+    card in your graveyard (...) this one is there whenever the trigger
+    resolves"; CR 700.4: "dies" means "is put into a graveyard from the
+    battlefield")."""
+    if ctx.kind not in _TRIGGER_KINDS:
+        return None
+    if tag_of(node) in _MOVES:
+        return _event_card_moved(ctx, node)
+    if tag_of(node) != "Sacrifice":
         return None
     target = getattr(node, "target", None)
     if tag_of(target) == "ParentTarget":
@@ -2023,6 +2038,30 @@ def _event_object(ctx: _Ctx, node: object) -> What | None:
     elif tag_of(target) != "TriggeringSource":
         return None
     watched = getattr(ctx.root, "valid_card", None)
+    if tag_of(watched) in (None, "SelfRef"):
+        return None
+    return "event_object" if r.filter_controller(watched, ctx.unit) == "You" else None
+
+
+def _event_card_moved(ctx: _Ctx, node: object) -> What | None:
+    """:func:`_event_object` for a move: ``event_object`` where a mandatory
+    instruction (neither it nor its clause a "may") moves the card a dies
+    trigger watching another creature of the controller's put into the
+    graveyard (``TriggeringSource``; the trigger's ``mode`` ``ChangesZone``
+    from the battlefield to the graveyard) to a zone other than the
+    battlefield or the graveyard; ``None`` for anything else."""
+    root = ctx.root
+    if (
+        tag_of(getattr(node, "target", None)) != "TriggeringSource"
+        or getattr(root, "mode", None) != "ChangesZone"
+        or getattr(root, "origin", None) != "Battlefield"
+        or getattr(root, "destination", None) != "Graveyard"
+        or getattr(node, "destination", None) in ("Battlefield", "Graveyard")
+        or getattr(node, "optional", None) is True
+        or getattr(r.find_owner_wrapper(root, node), "optional", None) is True
+    ):
+        return None
+    watched = getattr(root, "valid_card", None)
     if tag_of(watched) in (None, "SelfRef"):
         return None
     return "event_object" if r.filter_controller(watched, ctx.unit) == "You" else None

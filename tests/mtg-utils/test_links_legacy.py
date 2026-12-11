@@ -1810,15 +1810,13 @@ def test_the_body_table_is_well_formed():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Six rows cannot be deleted without a wrong answer: L1y an "if you
+    """Five rows cannot be deleted without a wrong answer: L1y an "if you
     don't" after a payment of the controller's under a condition of its own
     (Springheart Nantuko's Insect), which the record's view reads as a
     condition, as it reads one after a payment under no condition (a
     question for the coordinator), L1z a check the controller meets by
     picking their own object, held by the coordinator's G100 as revised (no
-    condition) since the token count's slice 2, L1eg a mandatory move of a
-    card out of a graveyard (Hofri Ghostforge's exile of the card that
-    died), held by the coordinator's G105, L1cn two complementary "if"s read
+    condition) since the token count's slice 2, L1cn two complementary "if"s read
     as an "otherwise" and a condition (Currency Converter), held by the
     coordinator's G103, L1lz the "instead" on L1z's links, whose condition
     L1z reads as none, so weighing the arm it replaces too would read more
@@ -1828,7 +1826,6 @@ def test_the_body_rows_a_gap_blocks():
     assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {
         "L1y",
         "L1z",
-        "L1eg",
         "L1cn",
         "L1lz",
         "L1pn",
@@ -1897,11 +1894,6 @@ ADDED = {"L48": True}
         # (the same row holds the "otherwise" outcome too, since L1n was
         # deleted in the token count's slice 3)
         ("L1cn", "Currency Converter", 0, "branch", ("otherwise",)),
-        # "Whenever another nontoken creature you control dies, exile it. If
-        # you do, create a token that's a copy of that creature" (a mandatory
-        # move of a card out of a graveyard, held by the coordinator's
-        # G105)
-        ("L1eg", "Hofri Ghostforge", 0, "conditional", True),
         # "you may pay {1}{G} if this permanent is attached to a creature you
         # control. If you do, create a token that's a copy of that creature.
         # If you didn't create a token this way, create a 1/1 green Insect

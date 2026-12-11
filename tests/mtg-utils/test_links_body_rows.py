@@ -257,3 +257,28 @@ def test_a_payments_decline_is_held():
 )
 def test_the_l1y_cards_keep_their_token_count(name, board, hand):
     assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+# ── L1eg: the card that died, given up from the graveyard ─────────────────────
+
+
+def test_the_dying_creatures_card_is_the_events_object():
+    # "Whenever another nontoken creature you control dies, exile it. If you
+    # do, create a token that's a copy of that creature": the exile gives up
+    # the card the trigger's event put into the graveyard, there whenever the
+    # trigger resolves (G105; CR 700.4), priced as the trigger's own object
+    (record,) = _token_records("Hofri Ghostforge")
+    after = record.after
+    assert after is not None
+    assert (after.waits_on, after.what) == ("mandatory", ("event_object",))
+    assert tm.paid_mandatory(after)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"), [("limited", 0.6985), ("brawl", 0.4954), ("commander", 1.1405)]
+)
+def test_hofri_keeps_its_token_count(board, hand):
+    # main's reading, G105: no condition (0.602 on Commander at the condition
+    # value under the token count's stated rate)
+    card = test_card("Hofri Ghostforge")
+    assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)
