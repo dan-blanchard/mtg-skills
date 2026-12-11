@@ -1810,7 +1810,7 @@ def test_the_body_table_is_well_formed():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Twelve rows cannot be deleted without a wrong answer: L1v holds a wait
+    """Eleven rows cannot be deleted without a wrong answer: L1v holds a wait
     on giving up the card itself that the record names nothing for, L1x a
     wait on an "up to" phase's parse drops (both read the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
@@ -1828,14 +1828,11 @@ def test_the_body_rows_a_gap_blocks():
     L1z reads as none, so weighing the arm it replaces too would read more
     than the text can make (Krothuss, Lord of the Deep), L1pn a coin flip
     the record holds no share for, which the shared weighing would read as
-    nothing (Mirror March), held by the coordinator's G102; L1t and L1u hold an
-    "unless" the text does not put on the
-    instruction that makes the token ("Counter target spell unless its
-    controller pays {1}. You create a 1/1 colorless Eldrazi Scion creature
-    token." — Abstruse Interference; the made token's own "unless its
-    controller pays {1}" — Mage's Attendant)."""
+    nothing (Mirror March), held by the coordinator's G102; L1u holds an
+    "unless" the text does not put on the instruction that makes the token
+    (the made token's own "unless its controller pays {1}" — Mage's
+    Attendant)."""
     assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {
-        "L1t",
         "L1u",
         "L1v",
         "L1x",
@@ -1848,11 +1845,10 @@ def test_the_body_rows_a_gap_blocks():
         "L1lz",
         "L1pn",
     }
-    for name in ("Abstruse Interference", "Mage's Attendant"):
-        (link,) = _body_links(name, ())
-        assert link.opponent_decides is True
-        (link,) = _body_links(name)
-        assert link.opponent_decides is False
+    (link,) = _body_links("Mage's Attendant", ())
+    assert link.opponent_decides is True
+    (link,) = _body_links("Mage's Attendant")
+    assert link.opponent_decides is False
 
 
 def test_an_empty_body_table_reads_the_record_alone():
@@ -1940,9 +1936,6 @@ ADDED = {"L48": True}
         # creature token." (the Insect's one open condition is the payment's,
         # carried from the first clause)
         ("L1aa", "Springheart Nantuko", 0, "conditional", True),
-        # "Counter target spell unless its controller pays {1}. You create a
-        # 1/1 colorless Eldrazi Scion creature token."
-        ("L1t", "Abstruse Interference", 0, "opponent_decides", True),
         # "create a 1/1 blue Wizard creature token with "{1}, Sacrifice this
         # token: Counter target noncreature spell unless its controller pays
         # {1}.""

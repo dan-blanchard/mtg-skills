@@ -3306,10 +3306,22 @@ class _Builder:
             ):
                 decides.append(self._option_decider(ctx, wrapper))
             tax = getattr(wrapper, "unless_pay", None)
-            if not isinstance(tax, TypedMirrorNode) and ctx.kind not in _TRIGGER_KINDS:
+            if (
+                not isinstance(tax, TypedMirrorNode)
+                and ctx.kind not in _TRIGGER_KINDS
+                and any(w is root for w in chain.wrappers)
+            ):
                 # a spell's or an activated ability's "unless" on its first
-                # clause, which ``reads.effect_decided_by_another`` reads for
-                # every instruction of the ability
+                # clause, carried down its own sentence only (the chain
+                # reaches the root with no new sentence between): "Counter
+                # target spell unless its controller pays {1}. You create a
+                # 1/1 colorless Eldrazi Scion creature token." (Abstruse
+                # Interference; the ruling: "You get the Eldrazi Scion even if
+                # the controller of the spell pays {1}") is a token whatever
+                # that player does (CR 118.12a: "[Do something] unless [a
+                # player does something else]" binds the payment to its own
+                # "[do something]"). ``reads.effect_decided_by_another``, the
+                # lanes' read, still carries it to every instruction.
                 carried_tax = getattr(root, "unless_pay", None)
                 if isinstance(carried_tax, TypedMirrorNode):
                     decides.append(

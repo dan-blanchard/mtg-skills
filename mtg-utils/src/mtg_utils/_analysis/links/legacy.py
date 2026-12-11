@@ -765,9 +765,13 @@ in full (the owner's G58: ``reads.UNLESS_DECLINED``), and holds a
 condition's escape on a repeating ability at main's reading, card draw having
 no path for the owner's G57 (:func:`drawn_escaped_discard`): L2d back to four
 cards.
+The blocked rows of the token table (ADR-0070's amendment "the blocked rows
+of the token table: the record fixes that release them"): a spell's or an
+activated ability's first-clause "unless" is carried down its own sentence
+only (WHERE-PUT; CR 118.12a), deleting BODY L1t.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 12 (eleven blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3040,15 +3044,6 @@ def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]
     return test
 
 
-def _carried_unless(x: tm.Decider) -> bool:
-    """Another player's "unless" the record carries to the instruction from
-    an earlier one ("Counter target spell unless its controller pays {1}.
-    You create a 1/1 colorless Eldrazi Scion creature token." — Abstruse
-    Interference: phase writes a spell's "unless" on its first clause, the
-    root wrapper, and the record reads it per instruction)."""
-    return x.how == "unless" and x.carried and x.who != "you"
-
-
 def _either_players_trigger_unless(x: tm.Decider) -> bool:
     """An "unless" on the trigger whose payer the record names as either
     player ("When this creature enters, create a 1/1 blue Wizard creature
@@ -3344,22 +3339,6 @@ BODY: tuple[Departure, ...] = (
         5,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
-    ),
-    # held: the "unless" gates its own sentence (WHERE-PUT), not the token
-    Departure(
-        "L1t",
-        ("opponent_decides",),
-        "another player's 'unless' the record carries to the token instruction"
-        " from an earlier sentence is no decider of the token count",
-        2,
-        _holds_decider(_carried_unless),
-        reads=_dropping(_carried_unless),
-        blocked_by="the record carries a spell's first-clause 'unless' to every"
-        " instruction after it (Abstruse Interference's and Flip the Switch's"
-        " 'Counter target spell unless its controller pays …', then 'create'),"
-        " where the text gates only its own sentence (WHERE-PUT): with L1t"
-        " deleted, a token made whatever that player does would read as their"
-        " decision",
     ),
     # held: the "unless" is the made token's own ability's, not the trigger's
     Departure(
