@@ -152,7 +152,6 @@ from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
-    from mtg_utils._card_ir.crosswalk.reads import GrantedTrigger
 
 #: route -> (rule, certain). Every route ends in CR 700.4 ("dies" means "is put
 #: into a graveyard from the battlefield"). A route is certain when the
@@ -2141,55 +2140,6 @@ def _link(
         per_opponent=per_opponent,
         on_host=on_host,
     )
-
-
-def instruction_giver(
-    tree: ConceptTree,
-    unit: AbilityUnit,
-    cnode: ConceptNode,
-    granted: GrantedTrigger | None = None,
-) -> str:
-    """The giver (:attr:`DeathLink.giver`) of the leave link the instruction
-    ``cnode`` of ``unit`` makes, ``""`` where it makes none: the one link
-    build :func:`leave_links` makes of it (:func:`_link`, or
-    :func:`_recovered_link` for a clause phase left unparsed), so a reader
-    that walks a tree's instructions (the edict walk,
-    ``removal_tutors._tree_edict_answers``) reads who gives the permanent up
-    as the links do. ``granted`` is the trigger the card hands out that
-    ``unit`` is the unit of (``ConceptTree.iter_units_with_grants``): read
-    from its holder's side, as ``_granted_links`` reads it ("Enchanted
-    creature has 'At the beginning of your upkeep, sacrifice a creature.'" —
-    Inevitable End)."""
-    delivery = unit_delivery(unit, tree)
-    if cnode.concept in RECOVERED_ROUTES and tag_of(cnode.node) == "Unimplemented":
-        link = _recovered_link(
-            tree, unit, cnode, "effect", delivery=delivery, repeatable=False
-        )
-    elif granted is not None:
-        link = _link(
-            tree,
-            cnode.node,
-            "effect",
-            delivery="granted:triggered",
-            repeatable=False,
-            root=getattr(granted.trigger, "execute", None),
-            leaves=True,
-            holder=granted.grantee,
-            granted=unit,
-        )
-    else:
-        link = _link(
-            tree,
-            cnode.node,
-            "effect",
-            delivery=delivery,
-            repeatable=False,
-            unit=unit,
-            root=unit.node,
-            cnode=cnode,
-            leaves=True,
-        )
-    return link.giver if link is not None else ""
 
 
 def _bites(tag: str, node: object) -> bool:

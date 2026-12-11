@@ -394,12 +394,8 @@ def sacrifice_actor_scope(unit: AbilityUnit, node: TypedMirrorNode) -> str | Non
     The owning wrapper's ``player_scope`` decides first (:data:`_EDICT_ACTORS` —
     Grave Pact's wrapper says ``Opponent`` while its sacrificed filter is mislabeled
     ``controller: You``); otherwise the sacrificed filter's controller
-    (:func:`_sac_actor_scope`). A sacrifice the player may decline for a
-    penalty reads ``None`` here (``reads.punisher_choice``). The forced
-    sacrifice read of the trigger and board-wipe reads (``triggers_damage``,
-    ``tree_synthesis.combat``, ``job_quality.board_wipe``); the ``edict_makers``
-    key and the edict walk read who gives a permanent up off the links
-    instead (``reads.edict_giver``, ``links.labels.edicts``).
+    (:func:`_sac_actor_scope`). The one actor read ``edict_makers`` scopes by and
+    the forced-only edict walk (``removal_tutors.removal_edict_answers``) gates on.
     """
     return _sacrifice_actor(unit, node, rules=False)
 
