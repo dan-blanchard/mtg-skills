@@ -2660,10 +2660,7 @@ def _token_trigger_unlesses(rec: dict) -> list[dict]:
             continue
         if (tax.get("payer") or {}).get("type") != "TriggeringSpellController":
             continue
-        if any(
-            isinstance(body, dict) and _effect_type(body) == "Counter"
-            for body in _chain(trig.get("execute"))
-        ):
+        if any(_effect_type(body) == "Counter" for body in _chain(trig.get("execute"))):
             continue
         out.append(trig)
     return out

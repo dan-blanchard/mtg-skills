@@ -2802,9 +2802,7 @@ def _on_share(d: BodyRead) -> tm.Site:
 #: meets by picking their own object (L1z), any other check of the
 #: instruction's own chosen target (no row since the token count's slice 2:
 #: the one condition value, G100), any other (no row since the token count's
-#: slice 2 deleted L1c: the one condition value; a first clause's condition
-#: carried onto its own option's "if you don't" arm, L1aa's, is no longer
-#: placed there since the blocked rows' slice).
+#: slice 2 deleted L1c: the one condition value).
 _RESTRICTION, _X_PAID, _OWN_PICK = "restriction", "x paid", "own pick"
 _OWN_TARGET, _PLAIN = "own target", "plain"
 
@@ -2933,78 +2931,24 @@ def _without_condition(kind: str) -> Callable[[tm.Terms, BodyRead], tm.Terms]:
     return lambda rec, d: _without(rec, lambda c: _condition_kind(d, c) == kind)
 
 
-def _waits_on(*waits: str) -> Callable[[BodyRead], bool]:
-    """An "if you do" the record reads as a condition
-    (:func:`terms.after_is_condition`) on an instruction of the controller's
-    own or of no one's that waits on one of ``waits``
-    (:attr:`terms.After.waits_on`), read on the link's share."""
-
-    def test(d: BodyRead) -> bool:
-        s = _on_share(d)
-        a = s.record.after
-        return (
-            a is not None
-            and a.decider in (None, "you")
-            and a.waits_on in waits
-            and tm.after_is_condition(s)
-        )
-
-    return test
-
-
-def _waited_on(d: BodyRead) -> object:
-    """The instruction the link's "if you do" waits on (the record's
-    ``After.on``), found among the nodes of the link's unit; ``None`` where
-    the record names none or it is not there."""
-    a = d.site.record.after
-    if a is None or a.on is None:
-        return None
-    key_of = d.site.terms.key_of
-    return next((x for x in iter_typed_nodes(d.unit.node) if key_of(x) == a.on), None)
-
-
-def _pays_after_a_mandatory_reflexive(d: BodyRead) -> bool:
-    """An "if you do" the record reads as a condition after an option under a
-    condition of its own, where that option is the controller's own "you may
-    pay" (phase's ``PayCost``) and its only condition is a "when you do"
-    after a mandatory instruction, which G47 reads as none
-    (:func:`terms.reflexive_on_mandatory`: "exile it instead. When you do,
-    you may pay {2}. If you do, create" — Valentin, Dean of the Vein): what
-    is left is a payment (the shape L1d held until the token count's slice 2
-    deleted it), not L1y's."""
-    if not _waits_on("conditional_option")(d):
-        return False
-    a = d.site.record.after
-    on = d.site.terms.get(a.on) if a is not None and a.on is not None else None
+def _after_a_payment_under_a_condition(d: BodyRead) -> bool:
+    """L1y: an "if you don't" the record reads as a condition
+    (:func:`terms.after_is_condition`, on the link's share) after an option
+    under a condition of its own (:attr:`terms.After.waits_on`
+    ``conditional_option``), decided by the controller or no one: since the
+    blocked rows' slice the view frees such a decline after a free option
+    (:func:`terms.free_conditional_option`), so what is left is a decline
+    after a payment ("you may pay {1}{G} if this permanent is attached to a
+    creature you control" — Springheart Nantuko)."""
+    s = _on_share(d)
+    a = s.record.after
     return (
-        on is not None
-        and a is not None
-        and a.relation == "did"
-        and not on.conditions
-        and on.after is not None
-        and tm.reflexive_on_mandatory(on.after)
-        and any(tm.your_option(x, share=d.share) for x in on.decides)
-        and tag_of(_waited_on(d)) == "PayCost"
+        a is not None
+        and a.relation == "did_not"
+        and a.decider in (None, "you")
+        and a.waits_on == "conditional_option"
+        and tm.after_is_condition(s)
     )
-
-
-def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]:
-    """An "if you do" (``did``) or "if you don't" (``did_not``) the record
-    reads as a condition after an option under a condition of its own
-    (:attr:`terms.After.waits_on` ``conditional_option``): L1y's shape (L1f's,
-    "if you do", deleted in the token count's slice 1)."""
-    waits = _waits_on("conditional_option")
-
-    def test(d: BodyRead) -> bool:
-        a = d.site.record.after
-        return (
-            waits(d)
-            and a is not None
-            and a.relation == relation
-            and not _pays_after_a_mandatory_reflexive(d)
-        )
-
-    return test
 
 
 def _no_option_of_yours(rec: tm.Terms, d: BodyRead) -> tm.Terms:
@@ -3074,7 +3018,7 @@ def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
 #: rows rewrite what the derivation reads, so a link with two shapes is turned
 #: by either row deleted alone. Since the token count's slice 0 the token count
 #: reads every fact through the shared pieces (``impact.bodies``), and the
-#: rows whose deletion moved no number are gone (L1i, L1k, L1m but L1my, L1r,
+#: rows whose deletion moved no number are gone (L1i, L1k, L1m, L1r,
 #: L1s). The token count's slice 1 deletes L1j (a cast elsewhere, never the
 #: counted cast), L1b (an activation restriction on a state, G52) and the
 #: small "if you do" rows, L1e, L1w, L1f and L1g (G54, ONE-VALUE, COST),
@@ -3097,7 +3041,9 @@ def _condition_beside_a_weighed_otherwise(d: BodyRead) -> bool:
 #: Currency Converter's outcome too (G103); L1o (a die's row at the faces it
 #: covers, S4), L1p (a coin flip at a half each flip, G56) and L1q (a mode
 #: chosen at random at its share, S3), keeping a flip the record holds no
-#: share for at the reading before as L1pn (G102).
+#: share for at the reading before as L1pn (G102). The blocked rows' slice
+#: closes record gaps and deletes L1t, L1u, L1v, L1x, L1my, L1aa and L1eg,
+#: narrowing L1y to a decline after a payment (the module docstring).
 #: ``cards`` counts every card the bulk holds whose links the row alone turns
 #: (35,454; ``impact/terms-5-tokens/tablescan5.py``, the kit's table scan with
 #: this table added).
@@ -3139,7 +3085,7 @@ BODY: tuple[Departure, ...] = (
         "an 'if you don't' after a payment of the controller's under a"
         " condition of its own is no condition of the token count",
         1,
-        _after_option_under_a_condition("did_not"),
+        _after_a_payment_under_a_condition,
         reads=_drop_after,
         blocked_by="a question for the coordinator: Springheart Nantuko's 'you"
         " may pay {1}{G} if this permanent is attached to a creature you"

@@ -2026,32 +2026,46 @@ def _event_object(ctx: _Ctx, node: object) -> What | None:
     if ctx.kind not in _TRIGGER_KINDS:
         return None
     if tag_of(node) in _MOVES:
-        return _event_card_moved(ctx, node)
-    if tag_of(node) != "Sacrifice":
-        return None
-    target = getattr(node, "target", None)
-    if tag_of(target) == "ParentTarget":
-        # an "it" no earlier clause names: the trigger's own object, phase's
-        # event-context reading (``boosts.trigger_referent``)
-        if ctx.unit is None or named_object(ctx.unit, node) is not None:
+        if not _moves_the_card_that_died(ctx, node):
             return None
-    elif tag_of(target) != "TriggeringSource":
+    elif tag_of(node) == "Sacrifice":
+        target = getattr(node, "target", None)
+        # an "it" no earlier clause names is the trigger's own object, phase's
+        # event-context reading (``boosts.trigger_referent``)
+        if not (_bare_it(ctx, node) or tag_of(target) == "TriggeringSource"):
+            return None
+    else:
+        return None
+    if not _watches_another(ctx):
         return None
     watched = getattr(ctx.root, "valid_card", None)
-    if tag_of(watched) in (None, "SelfRef"):
-        return None
     return "event_object" if r.filter_controller(watched, ctx.unit) == "You" else None
 
 
-def _event_card_moved(ctx: _Ctx, node: object) -> What | None:
-    """:func:`_event_object` for a move: ``event_object`` where a mandatory
-    instruction (neither it nor its clause a "may") moves the card a dies
-    trigger watching another creature of the controller's put into the
-    graveyard (``TriggeringSource``; the trigger's ``mode`` ``ChangesZone``
-    from the battlefield to the graveyard) to a zone other than the
-    battlefield or the graveyard; ``None`` for anything else."""
+def _bare_it(ctx: _Ctx, node: object) -> bool:
+    """Whether ``node``'s target is an "it" (``ParentTarget``) the shared
+    anaphora walk (``boosts.named_object``) places on no earlier object."""
+    return (
+        tag_of(getattr(node, "target", None)) == "ParentTarget"
+        and ctx.unit is not None
+        and named_object(ctx.unit, node) is None
+    )
+
+
+def _watches_another(ctx: _Ctx) -> bool:
+    """Whether the root is a trigger watching an object other than the card
+    (a ``valid_card`` that is neither absent nor ``SelfRef``)."""
+    return tag_of(getattr(ctx.root, "valid_card", None)) not in (None, "SelfRef")
+
+
+def _moves_the_card_that_died(ctx: _Ctx, node: object) -> bool:
+    """:func:`_event_object` for a move: whether a mandatory instruction
+    (neither it nor its clause a "may") moves the card a dies trigger put
+    into the graveyard (``TriggeringSource``; the trigger's ``mode``
+    ``ChangesZone`` from the battlefield to the graveyard) to a zone other
+    than the battlefield or the graveyard."""
     root = ctx.root
-    if (
+    return not (
         tag_of(getattr(node, "target", None)) != "TriggeringSource"
         or getattr(root, "mode", None) != "ChangesZone"
         or getattr(root, "origin", None) != "Battlefield"
@@ -2059,12 +2073,7 @@ def _event_card_moved(ctx: _Ctx, node: object) -> What | None:
         or getattr(node, "destination", None) in ("Battlefield", "Graveyard")
         or getattr(node, "optional", None) is True
         or getattr(r.find_owner_wrapper(root, node), "optional", None) is True
-    ):
-        return None
-    watched = getattr(root, "valid_card", None)
-    if tag_of(watched) in (None, "SelfRef"):
-        return None
-    return "event_object" if r.filter_controller(watched, ctx.unit) == "You" else None
+    )
 
 
 def _itself_in_a_graveyard(ctx: _Ctx, target: object) -> bool:
@@ -3348,6 +3357,7 @@ class _Builder:
             if (
                 not isinstance(tax, TypedMirrorNode)
                 and ctx.kind not in _TRIGGER_KINDS
+                and isinstance(getattr(root, "unless_pay", None), TypedMirrorNode)
                 and any(w is root for w in chain.wrappers)
             ):
                 # a spell's or an activated ability's "unless" on its first
@@ -3989,11 +3999,9 @@ class _Builder:
         always payable and is no condition" (:func:`paid_mandatory`)."""
         target = getattr(option, "target", None)
         if tag_of(target) == "ParentTarget":
-            if ctx.unit is None or named_object(ctx.unit, option) is not None:
-                return False
-            if ctx.kind in _TRIGGER_KINDS and tag_of(
-                getattr(ctx.root, "valid_card", None)
-            ) not in (None, "SelfRef"):
+            if not _bare_it(ctx, option) or (
+                ctx.kind in _TRIGGER_KINDS and _watches_another(ctx)
+            ):
                 return False
         elif tag_of(target) != "SelfRef":
             return False
@@ -5279,8 +5287,10 @@ def after_is_condition(s: Site, *, share: Share | None = None) -> bool:
     "if you do", :func:`free_choice`), a creature priced as a cost
     (:func:`_priced_after`), another option of the controller's priced as a
     cost (:func:`priced_option`), a mandatory cost the board prices
-    (:func:`paid_mandatory`) and a "when you do" after a mandatory
-    instruction (:func:`reflexive_on_mandatory`).
+    (:func:`paid_mandatory`), a "when you do" after a mandatory
+    instruction (:func:`reflexive_on_mandatory`) and a free decline after the
+    controller's own free option under a condition of its own
+    (:func:`free_conditional_option`).
     Read on ``share`` (:func:`resolved`; ``None``: as written), as every
     view below."""
     s = _at(s, share)
