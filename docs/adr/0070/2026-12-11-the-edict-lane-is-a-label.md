@@ -181,6 +181,31 @@ the way CI sees the machine (`ci-cf9a7d67.txt`): ruff, format and `ty` clean; mt
 decks holding a card whose key changes (`decks-expected.txt`): 2 of 55 (EndlessPunishment_DSC
 and WorldShaper_EOC, through Braids, Arisen Nightmare), as the design found.
 
+### Fix round 1: the proof after the review (8649310d)
+
+The review's findings taken (`drafts/review-edict-label-build.md`): the fill need reverted
+(a4b355d9, 9bc431bf), the two ledger rows pinned (a968363e), its text fixes (8649310d) and
+backlog entries (9de2adb0). The kit's dump of 8649310d against main d3beb80d's baseline
+(`kit/baselines/af0bd8ea…`; `fix1-8649310d/`, `verdict-fix1-8649310d-vs-main.txt`):
+numbers none on every card and board (`pool.json` byte for byte main's); lanes on the same
+24 cards as the coordinator's verdict on 4ef46d6e (`lanes.json` byte for byte the
+`rebased-4ef46d6e/` dump's); the table scan 38 rows ok. The need pages are the label
+alone's (a8b01aff's 16 and 11): no need on one side only, and 16 Commander and 11
+Historic Brawl pages change, by additions only, none in its top 10 or top 25
+(`needs-fix1-8649310d-vs-main.txt`, `topn-fix1-8649310d.txt`,
+`topn-brawl-fix1-8649310d.txt`). They are the pages that read the key `edict_makers`
+whole: the fill need's 13 "… cards reaching your graveyard" pages on Commander (2,262 to
+2,270, from rank 71) and 10 on Historic Brawl (1,186 to 1,188, from rank 501), and the
+death and sacrifice pages ("creatures that dies", "creatures that sacrificed": 3 on
+Commander, 1 on Historic Brawl). What enters is the offers and punishers the label let in
+(decision 1): Argothian Wurm, Brain Gorgers, Fandaniel, Telophoroi Ascian, Innocent
+Traveler // Malicious Invader, Pillar Tombs of Aku, Prowling Pangolin, Rakdos, Patron of
+Chaos and Shivan Wumpus on Commander; Innocent Traveler // Malicious Invader and Rakdos,
+Patron of Chaos on Historic Brawl. CI's checks the way CI sees the machine
+(`ci-fix1-9de2adb0.txt`): ruff, format and `ty` clean; mtg-utils 14,942 passed, 952
+skipped, every skill's suite passed. The standing checks (`standing-checks-9de2adb0.txt`):
+PASS (a/b 40 PASS, c PASS).
+
 ### What is left
 
 - The graveyard-fill need's opponents-only edicts: its own slice, reading the links (the
