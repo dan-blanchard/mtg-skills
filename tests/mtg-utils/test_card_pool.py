@@ -1,9 +1,9 @@
 """Tests for CardPool — the one owner of the bulk and every index over it (ADR-0046).
 
 The interface is the test surface: one name-index policy (cheapest priced game-layout
-printing, text-bearing preferred, tokens never), ``by_id`` reaching tokens, the
-per-format rarity index, the printing indexes, folded-object resolution, the Arena
-alias map, per-process memoization, and the loud no-bulk failure.
+printing, text-bearing preferred, tokens and meld results never), ``by_id`` reaching
+tokens, the per-format rarity index, the printing indexes, folded-object resolution,
+the Arena alias map, per-process memoization, and the loud no-bulk failure.
 """
 
 from __future__ import annotations
@@ -16,7 +16,9 @@ from conftest import make_arena_card_db
 
 from mtg_utils.arena_card_db import ENV_VAR
 from mtg_utils.bulk_loader import clear_memory_cache
+from mtg_utils.card_classify import is_meld_result
 from mtg_utils.card_pool import CardPool, NoBulkError, is_game_card
+from mtg_utils.card_search import filter_records
 from mtg_utils.formats import FORMATS
 from mtg_utils.testkit import mtgjson_printing, mtgjson_sets, test_card
 
@@ -174,19 +176,85 @@ def test_printings_keep_every_addable_printing_newest_first():
 def test_resolve_object_finds_dungeons_emblems_and_meld_results_by_front_face():
     dungeon = _card("Lost Mine of Phandelver", type_line="Dungeon")
     ring = _card("The Ring // The Ring Tempts You", type_line="Emblem // Emblem")
-    brisela = _card("Brisela, Voice of Nightmares", type_line="Legendary Creature")
-    bruna = _card(
-        "Bruna, the Fading Light",
-        all_parts=[
-            {"component": "meld_result", "name": "Brisela, Voice of Nightmares"}
-        ],
-    )
+    brisela = test_card("Brisela, Voice of Nightmares")
+    bruna = test_card("Bruna, the Fading Light")
     pool = CardPool.from_cards([dungeon, ring, brisela, bruna])
     assert pool.resolve_object("Lost Mine of Phandelver") is dungeon
     assert pool.resolve_object("The Ring") is ring
     assert pool.resolve_object("Brisela, Voice of Nightmares") is brisela
     assert pool.resolve_object("Bruna, the Fading Light") is None
     assert "Lost Mine of Phandelver" in pool.by_name  # addability is by_name's call
+
+
+# --- meld results: an object, never a card (CR 712.4b, 701.42a) ---------------------
+
+
+def test_the_pool_serves_no_meld_result_and_every_part():
+    # A meld pair's combined back face is no card a deck can hold: the name index,
+    # the printing indexes, a set's records and the search gate all drop it, and the
+    # folded-object resolver serves it. Its two parts are cards and stay.
+    result = test_card("Brisela, Voice of Nightmares")
+    parts = [
+        test_card("Bruna, the Fading Light"),
+        test_card("Gisela, the Broken Blade"),
+    ]
+    for rec in (result, *parts):
+        rec.update(set="emn", prices={"usd": "1.00"})
+    result["id"] = "id-result"
+    for part in parts:
+        part["id"] = f"id-{part['name']}"
+    pool = CardPool.from_cards([result, *parts])
+
+    assert not is_game_card(result)
+    assert "Brisela, Voice of Nightmares" not in pool.by_name
+    assert result["oracle_id"] not in pool.printings_by_oracle
+    assert "id-result" not in pool.printing_by_id
+    assert pool.by_id["id-result"] is result  # still reachable by printing id
+    assert pool.resolve_object("Brisela, Voice of Nightmares") is result
+    for part in parts:
+        assert is_game_card(part)
+        assert pool.by_name[part["name"]] is part
+        assert pool.resolve_object(part["name"]) is None
+    assert [r["name"] for r in pool.set_records("emn")] == sorted(
+        p["name"] for p in parts
+    )
+
+    found = filter_records([result, *parts], fmt=FORMATS["commander"], limit=10)
+    assert sorted(r["name"] for r in found) == sorted(p["name"] for p in parts)
+
+
+def _meld_record(name: str, layout: str = "meld", **parts: str) -> dict:
+    return {
+        "name": name,
+        "layout": layout,
+        "all_parts": [{"component": c, "name": n} for n, c in parts.items()],
+    }
+
+
+def test_is_meld_result_reads_the_records_own_parts_in_either_shape():
+    # The MTGJSON adapter's shape: the result lists its two parts, each part its
+    # result.
+    assert is_meld_result(
+        _meld_record(
+            "Zorbo Melded", **{"Zorbo Left": "meld_part", "Zorbo Right": "meld_part"}
+        )
+    )
+    assert not is_meld_result(
+        _meld_record("Zorbo Left", **{"Zorbo Melded": "meld_result"})
+    )
+    # Scryfall's shape: every meld card lists all three, its own entry among them.
+    trio = {
+        "Zorbo Left": "meld_part",
+        "Zorbo Right": "meld_part",
+        "Zorbo Melded": "meld_result",
+    }
+    assert is_meld_result(_meld_record("Zorbo Melded", **trio))
+    assert not is_meld_result(_meld_record("Zorbo Left", **trio))
+    # Only a meld card can be one; a part list on another layout is not read.
+    assert not is_meld_result(
+        _meld_record("Zorbo Melded", "normal", **{"Zorbo Left": "meld_part"})
+    )
+    assert not is_meld_result(_meld_record("Zorbo Alone"))
 
 
 def test_name_aliases_map_arena_names_to_canonical():

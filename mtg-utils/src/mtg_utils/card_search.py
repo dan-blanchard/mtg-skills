@@ -17,13 +17,13 @@ import click
 from mtg_utils._name_index import keep_cheaper
 from mtg_utils.bulk_loader import bulk_mtime, load_bulk_cards
 from mtg_utils.card_classify import (
-    SKIP_LAYOUTS,
     can_partner,
     color_identity_subset,
     extract_price,
     get_oracle_text,
     type_line_has,
 )
+from mtg_utils.card_pool import is_game_card
 from mtg_utils.formats import FORMATS, LEGAL_STATUSES, Format, get_format
 from mtg_utils.theme_presets import PRESETS, CardView, Preset, get_preset
 
@@ -202,10 +202,8 @@ def _passes_gate(
     """The filters every page of one search context shares: game card, set,
     legality, game (paper / Arena) and color identity. :func:`filter_records`
     memoizes the records that pass (:func:`_gated`)."""
-    # Skip tokens and non-game cards
-    if card.get("layout") in SKIP_LAYOUTS:
-        return False
-    if card.get("set_type") in ("token", "memorabilia"):
+    # Skip tokens, meld results and other non-game records: the pool's one test.
+    if not is_game_card(card):
         return False
     if set_lower is not None and (card.get("set") or "").lower() != set_lower:
         return False

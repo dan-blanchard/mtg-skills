@@ -29,7 +29,7 @@ from pathlib import Path
 from mtg_utils._name_index import NameIndex, build_name_index, keep_cheaper
 from mtg_utils.arena_card_db import find_card_db, primary_rarities
 from mtg_utils.bulk_loader import bulk_mtime, default_bulk_path, load_bulk_cards
-from mtg_utils.card_classify import SKIP_LAYOUTS
+from mtg_utils.card_classify import SKIP_LAYOUTS, is_meld_result
 from mtg_utils.formats import Format
 from mtg_utils.names import normalize_card_name
 
@@ -52,10 +52,15 @@ _NON_GAME_SET_TYPES = frozenset({"token", "memorabilia"})
 
 def is_game_card(card: dict) -> bool:
     """The pool's prefilter: a record you could actually put in a deck — game layouts
-    only (no token / art-series / emblem layouts) and no token / memorabilia sets."""
+    only (no token / art-series / emblem layouts), no token / memorabilia sets, and
+    no meld result (``card_classify.is_meld_result``: the combined back face of two
+    meld cards, which :meth:`CardPool.resolve_object` serves instead; its two parts
+    are cards and stay). The name index, the printing indexes, a set's records and
+    ``card_search``'s gate all read it."""
     return (
         card.get("layout") not in SKIP_LAYOUTS
         and card.get("set_type") not in _NON_GAME_SET_TYPES
+        and not is_meld_result(card)
     )
 
 
@@ -395,23 +400,16 @@ class CardPool:
     def resolve_object(self, name: str) -> dict | None:
         """A *folded object* (ADR-0025) by name: the Dungeon a commander ventures
         into, an Emblem-typed object it brings in (The Ring), or a meld result
-        (Brisela). These are deliberately absent from ``by_name`` (you cannot add one
-        to a deck); keyed by full name AND DFC front-face name."""
+        (``card_classify.is_meld_result``, the one test :func:`is_game_card` keeps
+        out). These are deliberately absent from ``by_name`` (you cannot add one to a
+        deck); keyed by full name AND DFC front-face name."""
         if self._object_resolver is None:
-            meld_results = {
-                p.get("name")
-                for c in self._cards
-                for p in (c.get("all_parts") or [])
-                if p.get("component") == "meld_result" and p.get("name")
-            }
             objects: dict[str, dict] = {}
             for c in self._cards:
                 tl = (c.get("type_line") or "").lower()
                 name_ = c.get("name") or ""
                 if not name_ or (
-                    "dungeon" not in tl
-                    and "emblem" not in tl
-                    and name_ not in meld_results
+                    "dungeon" not in tl and "emblem" not in tl and not is_meld_result(c)
                 ):
                     continue
                 objects.setdefault(name_, c)

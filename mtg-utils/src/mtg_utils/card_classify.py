@@ -50,6 +50,31 @@ SKIP_LAYOUTS = frozenset(
 )
 
 
+def is_meld_result(card: dict) -> bool:
+    """Whether *card* is the combined back face of a meld pair (a melded
+    permanent's characteristics), not a card. A meld card has a Magic card face on
+    one side and half of an oversized card face on the other (CR 712.4); the two
+    halves are used only to determine the characteristics of the melded permanent
+    the pair becomes on the battlefield (CR 712.4b), which exists only once both
+    cards meld (CR 701.42a). So no deck holds a meld result; its two parts are the
+    cards.
+
+    Read off the record's own ``all_parts``, never its name: the result lists its
+    parts as ``meld_part`` components and is not one of them. The MTGJSON adapter
+    gives the result one ``meld_part`` per part and each part one ``meld_result``
+    (``_mtgjson.adapter.meld_parts``); a Scryfall record lists all three on every
+    meld card, the result's own entry its ``meld_result``, so a part (which names
+    itself as a ``meld_part``) is never a result under either shape."""
+    if card.get("layout") != "meld":
+        return False
+    parts = {
+        p.get("name")
+        for p in card.get("all_parts") or ()
+        if p.get("component") == "meld_part"
+    }
+    return bool(parts) and card.get("name") not in parts
+
+
 def _terminate_face(text: str) -> str:
     """Ensure a DFC face's oracle ends with sentence punctuation. A single-face effect
     must not be 'completed' by text on the OTHER side of the card, but the folded text

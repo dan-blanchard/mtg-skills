@@ -210,8 +210,9 @@ def meld_parts(mj_card: dict, card_by_uuid: dict | None) -> list:
     """``meld_result`` / ``meld_part`` components from a meld card's ``otherFaceIds``.
 
     A piece (one link) emits a ``meld_result``; the result (2+ links) emits a
-    ``meld_part`` per piece. Read by ``production`` (excludes meld results from the
-    commander pool) and the meld_pair signal. Resolved via ``card_by_uuid``.
+    ``meld_part`` per piece. Read by ``card_classify.is_meld_result`` (the pool
+    serves a meld result as an object, never a card) and the commander fold of a
+    meld result (``signals.folded_object_records``). Resolved via ``card_by_uuid``.
     """
     if mj_card.get("layout") != "meld" or not card_by_uuid:
         return []
