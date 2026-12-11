@@ -761,7 +761,10 @@ gain read in each arm, ``draws._in_each_arm``), and one whose escape is a
 check of the cost's own pick as met (``recovery.escaped_discard``): L2d
 narrowed to three cards. Its fix round 2 (G110 as revised) reads an escape
 that is the controller's own payment as it resolves as declined, the discard
-in full (the owner's G58: ``reads.UNLESS_DECLINED``).
+in full (the owner's G58: ``reads.UNLESS_DECLINED``), and holds a
+condition's escape on a repeating ability at main's reading, card draw having
+no path for the owner's G57 (:func:`drawn_escaped_discard`): L2d back to four
+cards.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
@@ -815,14 +818,15 @@ from mtg_utils._card_ir.crosswalk.reads import (
     punisher_choice,
     tag_of,
     trigger_watched,
+    unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
-from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
+from mtg_utils._card_ir.recovery import EscapeRead, escaped_discard, parked_discard
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.mana import ManaLink
-    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 
 @dataclass(frozen=True)
@@ -1360,19 +1364,50 @@ def _found_in_library(d: DrawRead) -> bool:
     )
 
 
+def drawn_escaped_discard(
+    tree: ConceptTree, unit: AbilityUnit, node: object
+) -> tuple[int, EscapeRead] | None:
+    """Card draw's read of a discard phase parked under an "unless"
+    (``recovery.escaped_discard``), except one whose escape is a condition in
+    an ability that repeats (``reads.unit_repeats``), which card draw does not
+    read: ``None``, so W4 (:func:`_parked_in_its_unit`) holds the ability and
+    DRAW L2d its optional trigger to one use, main's reading (Oblivious
+    Bookworm: "At the beginning of your end step, you may draw a card. If you
+    do, discard a card unless a permanent entered the battlefield face down
+    under your control this turn or you turned a permanent face up this
+    turn.", 0.873 cards on Commander). The owner's G57 reads such an ability
+    "the plain part in full, the ceiling on what the upgrade adds. A card
+    never reads below what it does with no condition met" (the coordinator's
+    G110 as revised (2)), and card draw has no path that gives it: the
+    shared one, ``impact.upgrade_worths``, is the removal, mana and token
+    numbers' and weighs an "instead", not an "otherwise". Read in each arm
+    under the count-once ceiling, the escape's twin links fell below the loot
+    the card is with the escape never met (record fixes, part seven, fix
+    round 2). So the twins :func:`draws._in_each_arm` builds are only ever
+    on a one-shot."""
+    read = escaped_discard(unit, node)
+    if (
+        read is not None
+        and read[1] == "condition"
+        and unit_repeats(unit, tree, attacks_again=True)
+    ):
+        return None
+    return read
+
+
 def _parked_in_its_unit(d: DrawRead) -> bool:
     """W4: the ability holds a clause phase parked (``Unimplemented``) that
     card draw does not read: not a discard of a count the clause states alone
     (``recovery.parked_discard``, which the link's discards carry since record
     fixes, part seven, fix 1), nor one under an "unless" whose escape the
-    rulings read (``recovery.escaped_discard``, since its fix round 1: a
-    condition, the discard in the arm it does not give; declined, the discard
-    in full; or met)."""
+    rulings read (:func:`drawn_escaped_discard`, since its fix round 1: a
+    condition on a one-shot, the discard in the arm it does not give;
+    declined, the discard in full; or met)."""
     unit = d.unit
     return unit is not None and any(
         tag_of(n) == "Unimplemented"
         and parked_discard(unit, n) is None
-        and escaped_discard(unit, n) is None
+        and drawn_escaped_discard(d.site.tree, unit, n) is None
         for n in iter_typed_nodes(unit.node)
     )
 
@@ -1569,9 +1604,10 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger whose ability holds a clause phase"
         " parked ('If you do, you skip your draw step this turn.' — Elfhame"
         " Sanctuary) is held to one use",
-        # 4 before record fixes, part seven, fix round 1: Oblivious Bookworm's
-        # "discard a card unless" is read (recovery.escaped_discard, G110)
-        3,
+        # 3 in record fixes, part seven, fix round 1, which read Oblivious
+        # Bookworm's "discard a card unless"; 4 again since its fix round 2
+        # (drawn_escaped_discard: no G57 path in card draw)
+        4,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
@@ -1581,8 +1617,15 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " reads (its fix rounds 1 and 2: recovery.escaped_discard, an"
         " additional cost paid or a state of this turn a condition, mana the"
         " controller pays as it resolves declined by the owner's G58, a check"
-        " of the cost's own pick met). HELD: Academy Loremaster's 'If they do, spells"
-        " they cast this turn cost {2} more to cast', a tax no ruling prices"
+        " of the cost's own pick met). HELD: Oblivious Bookworm's 'If you do,"
+        " discard a card unless a permanent entered the battlefield face down"
+        " under your control this turn or you turned a permanent face up this"
+        " turn', a condition's escape on a repeating trigger, which the owner's"
+        " G57 reads as the loot in full and the ceiling on what the escape adds"
+        " (about 1.330 on Commander) and card draw has no path for"
+        " (drawn_escaped_discard: 0.873 held; the loot alone 0.676); Academy"
+        " Loremaster's 'If they do, spells they cast this turn cost {2} more to"
+        " cast', a tax no ruling prices"
         " (0.610 to 1.829 with the row deleted); Intet, the Dreamer's parked"
         " 'look at that card' (its play 0.220 cards on Commander, G111);"
         " Shanna, Purifying Blade's parked 'X can't be greater than the amount"

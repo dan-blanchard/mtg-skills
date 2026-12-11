@@ -96,7 +96,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
+from mtg_utils._card_ir.recovery import parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -1098,7 +1098,7 @@ def _takes(
                 continue
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
-        elif (escaped := escaped_discard(unit, node)) is not None:
+        elif (escaped := legacy.drawn_escaped_discard(tree, unit, node)) is not None:
             n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
             # pick of the land its cost returns)

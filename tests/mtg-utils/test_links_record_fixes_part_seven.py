@@ -25,7 +25,10 @@ own pick of what the ability's cost gives up is met: no discard.
 
 Fix round 2 (G110 as revised): an escape that is the controller's own payment as the
 ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
-owner's G58): the discard is read in full, no outcome.
+owner's G58): the discard is read in full, no outcome. A condition's escape on a
+repeating ability (Oblivious Bookworm) is held at main's reading: the owner's G57 reads
+it as the plain part in full and the ceiling on what the escape adds, and card draw has
+no path that gives that, so the twins are only ever on a one-shot.
 """
 
 from __future__ import annotations
@@ -340,24 +343,31 @@ def test_the_discard_is_the_escapes_otherwise(name, own):
     assert (arm.kind, arm.arm, arm.own) == ("otherwise", "rest", own)
 
 
-@pytest.mark.parametrize(
-    ("name", "repeatable"),
-    [
-        ("Timeline Inquiry", False),
-        ("Oblivious Bookworm", True),
-    ],
-)
-def test_the_gain_is_read_in_each_arm(name, repeatable):
+@pytest.mark.parametrize("name", ["Timeline Inquiry", "Katara, Seeking Revenge"])
+def test_the_gain_is_read_in_each_arm(name):
     links = [k for k in card_draw_links(test_card(name)) if k.route == "draw"]
     by_arm = {k.branch[-1].arm: k for k in links}
     assert set(by_arm) == {"taken", "rest"}
     assert (by_arm["taken"].discards, by_arm["rest"].discards) == (0, 1)
     assert by_arm["rest"].filters == 1
     for link in links:
-        assert link.repeatable is repeatable
+        # a one-shot: the twins are never on a repeating link (fix round 2)
+        assert link.repeatable is False
         assert legacy.A_CONDITION in link.unpriced
-        # the optional trigger's word row no longer holds it (DRAW L2d)
-        assert legacy.R6 not in link.unpriced
+
+
+def test_a_conditions_escape_on_a_repeating_trigger_is_held():
+    # "At the beginning of your end step, you may draw a card. If you do,
+    # discard a card unless a permanent entered the battlefield face down
+    # under your control this turn or you turned a permanent face up this
+    # turn.": card draw has no path for the owner's G57 (the loot in full,
+    # the ceiling on what the escape adds), so the discard is not read and
+    # DRAW L2d holds the trigger to one use, main's reading
+    (link,) = [
+        k for k in card_draw_links(test_card("Oblivious Bookworm")) if k.route == "draw"
+    ]
+    assert (link.repeatable, link.discards, link.branch) == (True, 0, ())
+    assert legacy.R6 in link.unpriced
 
 
 def test_an_escape_the_controller_declines_is_no_outcome():
@@ -407,13 +417,12 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
         ("Katara, Seeking Revenge", "brawl", 0.8011 * _ESCAPED),
         ("Katara, Seeking Revenge", "commander", 0.8390 * _ESCAPED),
-        # a repeating link under the count-once ceiling: one use (main's
-        # reading, 0.8277 / 0.8582 / 0.8730) has fewer uses than the
-        # repeating reading at the condition value (1.843 / 2.155 / 1.892
-        # uses), so one use is taken
-        ("Oblivious Bookworm", "limited", 0.8277 * _ESCAPED),
-        ("Oblivious Bookworm", "brawl", 0.8582 * _ESCAPED),
-        ("Oblivious Bookworm", "commander", 0.8730 * _ESCAPED),
+        # held (fix round 2): main's reading, one use with no discard read
+        # (DRAW L2d), never below the loot with the escape never met
+        # (0.6581 / 0.7698 / 0.6756)
+        ("Oblivious Bookworm", "limited", 0.8277),
+        ("Oblivious Bookworm", "brawl", 0.8582),
+        ("Oblivious Bookworm", "commander", 0.8730),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
         ("Wonderscape Sage", "limited", 0.5447),
         ("Wonderscape Sage", "commander", 0.5409),
