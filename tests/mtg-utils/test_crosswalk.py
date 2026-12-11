@@ -3407,7 +3407,7 @@ def test_edict_makers_excludes_you_sac(name):
     """A you-sac (Mycoloth — sacrificed subject controller You; Viscera Seer — a sac
     COST, never an effect; Vexing Devil's "If a player does, sacrifice ~" after an
     effect aimed at an opponent) is NOT an edict (CR 701.21a). Prowling
-    Pangolin's "any player may sacrifice three creatures" is one, by the
+    Pangolin's "any player may sacrifice two creatures" is one, by the
     owner's decision of 2026-12-11 (an offer is in: ``test_links_edict_label``)."""
     assert "edict_makers" not in _keys(name)
 

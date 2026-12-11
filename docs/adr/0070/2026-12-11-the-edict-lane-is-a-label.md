@@ -8,7 +8,10 @@ slice's outputs are in `~/mtg/tuner-work/cause-graph/impact/edict-label-build/` 
 re-run on main 095f080c, `recensus.txt`; the probes in `probe/`; one kit dump per code
 commit and its verdict against main's baseline `kit/baselines/b0135e98…`). Card texts are
 the repository's own lookups (`kit/card.sh`); rule texts are `rules-lookup` on the
-2026-06-19 rules file.
+2026-06-19 rules file. The branch was rebased onto main d3beb80d before its review: the
+commit ids below are the rebased ones, and the dump folders and file names keep the
+pre-rebase ids (`b350bd80` is 409aee9b, `95573cba` is 924ce352, `718ebb8d` is 19241462,
+`a8b01aff` is 21c4c305, `cf9a7d67` is 3ec22cbf).
 
 ### The owner's decisions (quoted from the rulings digest, "THE EDICT LANE'S BOUNDARIES", 2026-12-11)
 
@@ -31,7 +34,7 @@ choices an effect offers are announced "while applying the effect"; CR 115.10, o
 spell doesn't target "aren't chosen until the spell or ability resolves"; CR 101.4's
 example, "Each player sacrifices a creature." (each player chooses one they control).
 
-### The fact: `DeathLink.giver` (b350bd80)
+### The fact: `DeathLink.giver` (409aee9b)
 
 Who has to give the permanent up where that player picks it or the text names it only by
 what it is: `opponents`, `each`, `target`, `chosen`; `""` where the permanent is the
@@ -51,7 +54,7 @@ holder's (CR 109.5, 603.3a): the creature an Aura enchants is a permanent the Au
 controller targeted (CR 303.4a: "An Aura spell requires a target, which is defined by its
 enchant ability"), so Inevitable End's giver is `chosen` (the census's probe read gave
 `each`; `chosen` keeps today's `opponents` key). The move reads `deaths` held privately
-and the lane's `_edict_targets_its_player` moved into `reads` unchanged.
+and the lane's `_edict_targets_its_player` moved into `reads`, with a guard for no unit.
 
 Proof (`verdict-b350bd80-vs-main.txt`, `facts-b350bd80-but-giver.txt`): numbers none,
 lanes 0, the table scan 38 rows ok; the link facts differ on `giver` alone (0 cards differ
@@ -62,7 +65,7 @@ Perilous Predicament's second link (the "also a creature" copy the census never 
 `opponents` as its first). Leave links with a giver: 381 sacrifices, 22 moves; every one
 that goes to a graveyard is a sacrifice.
 
-### The views (256bd015)
+### The views (7551461b)
 
 `labels.gives_up(link)`: a giver, by an effect not a cost, not straight back (no blink).
 `labels.edicts(link)`: `gives_up` and to the graveyard, a sacrifice. Per tree and per card
@@ -72,7 +75,7 @@ scopes, `edict_idents`: `each` where the giver is `each`; `opponents` for `oppon
 committed by a spell or ability that "targets at least one opponent"). Membership is the
 strict reading: `certain` (another player's "may", an "unless") is not read.
 
-### The lane as a thin emitter (95573cba)
+### The lane as a thin emitter (924ce352)
 
 `graveyard_lifeloss._edict_makers` emits `edict_idents(edict_links(tree))`. Deleted, each
 called by the lane alone: `_targeted_set_edict`, `_TARGETED_SET_OTHER_CONTROLLERS`,
@@ -104,7 +107,7 @@ cards in), the `edict_makers|each` avenue (Michiko Konda and Ob Nixilis leave it
 Infernal Offering joins it), the crimes serve (`opponents|target`: no card moved), the
 own-death pair, the `edict` preset and the death-feed fallback.
 
-### The edict walk: held (718ebb8d, reverted by e4562601)
+### The edict walk: held (19241462, reverted by d80acee1)
 
 The design moves the walk behind the six `*-edict` presets, the removal job read and
 `twohg_scan` to the same giver read. Built (`deaths.instruction_giver`: the giver of the
@@ -122,7 +125,7 @@ Damnations' untyped answer through the ledger's ident). Three of the design's se
 (Momentum Breaker's artifact, Nature's Wrath's and Omen of Fire's land) differ by the
 walk's type read (`_perm_answer_types`), not by who gives up: the build would not add them.
 
-### The ledger (36b6a48b)
+### The ledger (25ec6995)
 
 Kept: `opponent_sacrifice_actor_dropped` (Variable Solutions) and
 `secret_choice_edict_parse_failure` (Malik, Grim Manipulator); their gaps hold. Added:
@@ -132,9 +135,11 @@ types it or the links read a parked land sacrifice) and
 `all_but_that_many_sacrifice_misparse` (Choice of Damnations, `opponents`: a listed
 misparse, the keep-N typed as one untyped permanent; retires when phase types the keep-N,
 which the key leaves to `keep_n_wrath`). Each regex matches one card on the bulk
-(`ledger-census.txt`). No `retirement_canary` moved.
+(`ledger-census.txt`). No `retirement_canary` moved. Each row is pinned by the key in
+`test_lane_gaps_pass3::test_a_forced_sacrifice_is_an_edict` (fix round 1, a968363e):
+removing either row in a scratch copy fails its case.
 
-### The tests (a8b01aff)
+### The tests (21c4c305)
 
 `test_links_edict_label.py` (the giver on real cards, the views, the key the label emits,
 the lane against the label on every snapshot card); rewritten by decision (1): Braids's
@@ -144,21 +149,23 @@ Damnations and Spelltithe Enforcer. `_REAL_CASES` unchanged (Plaguecrafter). The
 fixes the Desolation row's regex, which named "each player" where the residue phase keeps
 drops it (the ledger test caught it).
 
-### The graveyard-fill need (9d8c2166, cf9a7d67)
+### The graveyard-fill need: built, reviewed, taken out (cf6de799, 3ec22cbf; reverted by a4b355d9, 9bc431bf)
 
 The slice before measured the misread (its item 5): `need_builders._graveyard_fill_need`
-keyed every `edict_makers` card for "a creature card reaching your graveyard", though an
+keys every `edict_makers` card for "a creature card reaching your graveyard", though an
 edict only other players make puts their creature into their own graveyard (CR 701.21a:
-its controller moves it "to its owner's graveyard"). With the key a label,
-`edict_makers|each|` is exactly the giver `each`: the need reads that ident beside
-`sacrifice_outlets` (the brief's one-line read). Its pages (`topn-fill.txt`, the full dumps
-of a8b01aff and cf9a7d67 matched by label, since the need's key changes): 13 needs on
-Commander (104 commanders; "Creature cards reaching your graveyard" 89 of them) lose 175
-cards each (2,270 to 2,095); in the top 10 Abzan Advantage leaves and Ace, Fearless Rebel
-enters, in the top 25 also Agent of the Fates leaves and Ahriman, Ainok Strike Leader enter.
-On Historic Brawl 10 needs (83 commanders) lose 92 (1,188 to 1,096): none in the top 10;
-in the top 25 Angrath's Rampage leaves and Anje, Maid of Dishonor enters. Nothing else moves
-(`verdict-cf9a7d67-vs-a8b01aff.txt`: numbers, lanes, other pages, the scan equal).
+its controller moves it "to its owner's graveyard"). Built here as a read of
+`edict_makers|each|` (the giver `each`) beside `sacrifice_outlets`, it took the need's
+pages (`topn-fill.txt`, `topn-fill-brawl.txt`) on Commander from 2,262 cards to 2,095
+against main (172 out, 5 in; 2,270 against the label alone, a8b01aff; 13 needs of 104
+commanders) and on Historic Brawl from 1,186 to 1,096 (90 out). Its review
+(`drafts/review-edict-label-build.md`, finding 1) found that the read also drops 39
+Commander-legal edicts the controller may aim at themself ("Target player sacrifices a
+creature of their choice": Diabolic Edict, Chainer's Edict, Devour Flesh), against the
+owner's "keep own-target uses" (2026-12-01), and that the need reads no type (two
+land-only offers, Argothian Wurm and Shivan Wumpus, on creature-card pages). Both commits
+are reverted: the need reads what main reads, and a slice of its own reads the links (a
+giver `each`, or a side that can be yours, with a creature among the types): the backlog.
 
 ### The proof against main (cf9a7d67)
 
@@ -176,7 +183,8 @@ and WorldShaper_EOC, through Braids, Arisen Nightmare), as the design found.
 
 ### What is left
 
-- The graveyard-fill need is closed (above).
+- The graveyard-fill need's opponents-only edicts: its own slice, reading the links (the
+  backlog).
 - The edict walk and its readers (held above): whether `land_destruction` and
   `kills_creatures_en_masse` follow the giver, and whether the walk takes the link's types.
 - Desolation and Choice of Damnations wait on phase (their ledger rows).

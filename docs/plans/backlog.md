@@ -1338,7 +1338,7 @@ phase-rs issue.
   does not share (one combatant read for both is its own slice, with movers).
   (g) "TARGET OPPONENT EXILES A CREATURE THEY CONTROL": CLOSED by the slice "a move a player
   must make of their own permanent is an edict, whatever the verb" (ADR-0070's amendment of
-  2026-12-05), item 2: `deaths._chosen_by_a_scoped_player` reads the scoped player named
+  2026-12-05), item 2: `reads.chosen_by_a_scoped_player` reads the scoped player named
   through the player the ability targets (phase's `actor` `ParentTarget`,
   `reads.effect_doer`, `reads.targeted_players`). Blot Out, End of the Hunt, Strategic
   Betrayal, Debt to the Kami, Doomfall and Azula, Cunning Usurper read "yours" 0, "theirs"
@@ -1979,7 +1979,7 @@ phase-rs issue.
   fix round's fix 3, stopped by its stop rule. Two reads: whose, and how many. WHOSE IS
   BUILT (the slice "a move a player must make of their own permanent is an edict, whatever
   the verb", item 2: Olórin's yours to 0, theirs unchanged). Whose is the
-  shared read's (`deaths._chosen_by_a_scoped_player`), extended to a filter phase leaves with
+  shared read's (`reads.chosen_by_a_scoped_player`), extended to a filter phase leaves with
   no controller under `player_scope: Opponent`, chosen on resolution, whose power bound is
   over the scoped player's creatures (`PtComparison` of a `PropertyAggregate` whose source
   filter's controller is `ScopedPlayer`), and to the scoped player named through a heading

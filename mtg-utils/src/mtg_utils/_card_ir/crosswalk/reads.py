@@ -13521,7 +13521,8 @@ def edict_giver(
       their own as the ability resolves (Foreboding Steamboat's "each player
       chooses two creatures they control … Exile them").
 
-    Shared by the leave links (``DeathLink.giver``) and the edict walk."""
+    Read by the leave links (``DeathLink.giver``); the edict walk keeps its
+    own actor read (held)."""
     if side not in _GIVEN_UP_SIDES:
         return ""
     tag = tag_of(node)

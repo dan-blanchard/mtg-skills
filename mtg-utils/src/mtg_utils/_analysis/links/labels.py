@@ -450,8 +450,9 @@ def gives_up(link: DeathLink) -> bool:
     the permanent does not come straight back (``back``: a blink). A
     sacrifice, an exile, a return to hand or a tuck alike ("Target opponent
     exiles a creature they control" — Strategic Betrayal; "Each player
-    returns a creature they control to its owner's hand" — Curfew). Nothing
-    is targeted, so hexproof does not stop it (CR 702.11b).
+    returns a creature they control to its owner's hand" — Curfew). The
+    permanent is not targeted (the player may be), so its hexproof does not
+    stop it (CR 702.11b).
 
     Membership is the strict reading of the card's own text (Dan's decision of
     2026-11-28): a sacrifice the player may decline for a penalty, or that any
