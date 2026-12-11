@@ -53,7 +53,12 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
-from mtg_utils._analysis.links.outcomes import Branch, decides, other_arm
+from mtg_utils._analysis.links.outcomes import (
+    CONDITIONED,
+    Branch,
+    decides,
+    other_arm,
+)
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_CHOOSERS,
@@ -91,7 +96,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.recovery import parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -1043,6 +1048,11 @@ class _Hand:
     returned: int | None = 0
     hand: str = ""
     keep_for_life: int | None = None
+    #: The discards that sit in an arm of an exclusive outcome the gaining
+    #: instruction does not (a discard under an "unless" whose escape is a
+    #: condition: :func:`_escaped_arm`), each ``(that arm, how many, when)``:
+    #: the gain is read once in each arm (:func:`_in_each_arm`).
+    escaped: tuple[tuple[Branch, int, str], ...] = ()
 
 
 #: What each body, outcome and player's first gaining link carries
@@ -1088,6 +1098,15 @@ def _takes(
                 continue
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
+        elif (escaped := escaped_discard(unit, node)) is not None:
+            n, met = escaped
+            arm = _escaped_arm(step.branch, steps[at].branch)
+            # an escape met on every use takes no card (Wonderscape Sage's own
+            # pick of the land its cost returns); one the record holds no arm
+            # for is not read
+            if met or arm is None or _whose(tree, unit, root, node, None) != whose:
+                continue
+            out.escaped = (*out.escaped, (arm, n, "before" if i < at else "after"))
         elif (
             tag == "PutAtLibraryPosition"
             and _zone_of(getattr(node, "target", None)) == "Hand"
@@ -1109,6 +1128,57 @@ def _takes(
             out.returned = _add(out.returned, n)
             life, _kind, _counts = _amount(getattr(node, "life_payment", None))
             out.keep_for_life = life
+    return out
+
+
+def _escaped_arm(take: tuple[Branch, ...], gain: tuple[Branch, ...]) -> Branch | None:
+    """The innermost arm a take sits in (``take``, its step's outcomes) of an
+    "otherwise" whose condition does not give it (``rest``), of a group the
+    gaining instruction (``gain``) sits in no arm of: a discard under an
+    "unless" whose escape is a condition (``reads.exclusive_arms``; CR
+    118.12a: "[Do something] unless [a player does something else]" means
+    "[A player may do something else]. If [that player doesn't], [do
+    something]"); ``None`` where there is none."""
+    groups = {one.group for one in gain}
+    for one in reversed(take):
+        if one.kind in CONDITIONED and one.arm == "rest" and one.group not in groups:
+            return one
+    return None
+
+
+def _in_each_arm(
+    link: DrawLink, escaped: tuple[tuple[Branch, int, str], ...]
+) -> list[DrawLink]:
+    """``link`` read once in each arm of every outcome only its discards sit
+    in (:attr:`_Hand.escaped`): in the arm the condition gives, as it is; in
+    the rest, with those discards. Card draw's number weighs the arms
+    (``outcomes.combine``: the arm the condition gives at the one condition
+    value, the rest at the rest of it, the owner's ruling R13; the
+    coordinator's G110: "a discard "unless ..." in card draw is a discard the
+    escape's condition removes at the one condition value"). Each carries
+    the word "a condition" (G110: "The link carries the word "a
+    condition"", so a repeating one is under the count-once ceiling)."""
+    out = [link]
+    for arm, count, when in escaped:
+        word = (legacy.A_CONDITION,)
+        out = [
+            twin
+            for one in out
+            for twin in (
+                replace(
+                    one,
+                    branch=(*one.branch, arm._replace(arm="taken")),
+                    unpriced=(*one.unpriced, *word),
+                ),
+                replace(
+                    one,
+                    branch=(*one.branch, arm),
+                    discards=_add(one.discards, count),
+                    discard_when=one.discard_when or when,
+                    unpriced=(*one.unpriced, *word),
+                ),
+            )
+        ]
     return out
 
 
@@ -1506,12 +1576,19 @@ def _body_links(read: _Read) -> Iterator[tuple[int, DrawLink]]:
     """Every link of one unit's instructions, each with the position of the
     instruction it comes from."""
     hands: _Hands = {}
+    seen: set[tuple[int, tuple[Branch, ...], str]] = set()
     used: set[int] = set()
     for at, step in enumerate(read.steps):
         if id(step.node) in used:
             continue
         for link in _step_links(read, at, hands, used):
-            yield at, _compensated(read, at, _repeated(read, step.node, link))
+            # the hand facts a link carries are those first read for it
+            # (:func:`_gain_facts`), so its discards in an arm of their own
+            fresh = [hand for key, hand in hands.items() if key not in seen]
+            seen.update(hands)
+            escaped = tuple(one for hand in fresh for one in hand.escaped)
+            for one in _in_each_arm(link, escaped):
+                yield at, _compensated(read, at, _repeated(read, step.node, one))
 
 
 def _repeated(read: _Read, node: object, link: DrawLink) -> DrawLink:
@@ -3043,7 +3120,9 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                         "counter_uses": uses,
                     }
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
-            if link.conditional:
+            if link.conditional or legacy.A_CONDITION in link.unpriced:
+                # a gain read in each arm of its discards' "unless" carries
+                # the word already (:func:`_in_each_arm`)
                 words.append(legacy.A_CONDITION)
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))

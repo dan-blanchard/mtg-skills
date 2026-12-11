@@ -157,10 +157,11 @@ def test_a_free_option_reads_at_its_rate(name, value):
         # W3 "At the beginning of your upkeep, you may search your library for
         # a Rat card, reveal it, put it into your hand, then shuffle." (1.330)
         ("L2c", "Ratcatcher", "SearchLibrary", 0.5202),
-        # W4 "... you may draw a card. If you do, discard a card unless a
-        # permanent entered the battlefield face down under your control this
-        # turn or you turned a permanent face up this turn." (2.702)
-        ("L2d", "Oblivious Bookworm", "Draw", 0.8732),
+        # W4 "At the beginning of each player's draw step, that player may
+        # draw an additional card. If they do, spells they cast this turn cost
+        # {2} more to cast." (1.829; Oblivious Bookworm's "unless" discard is
+        # read since record fixes, part seven, fix round 1)
+        ("L2d", "Academy Loremaster", "Draw", 0.6101),
         # W5 "you may put an instant or sorcery card from your graveyard on
         # the bottom of your library. If you do, exile the top two cards of
         # your library. You may play those cards this turn." (record fixes,

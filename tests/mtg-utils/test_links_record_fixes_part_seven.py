@@ -11,8 +11,17 @@ alone (``recovery.parked_discard``): "{T}, Sacrifice two lands: Draw three cards
 discard one of them." (Soldevi Sage) is a card taken from the hand (CR 701.9a: "To
 discard a card, move it from its owner's hand to that player's graveyard") and a card
 filtered, as a typed loot's. A discard under a condition ("discard a card unless ..."),
-beside an alternative or of no number is not read: Oblivious Bookworm's waits on the
-coordinator's reading of an "unless" of the controller's own (DRAW L2d keeps it).
+beside an alternative or of no number is not read by fix 1.
+
+Fix round 1 (the coordinator's G110): a discard phase parked under an "unless" (CR
+118.12a: "[Do something] unless [a player does something else]" means "[A player may do
+something else]. If [that player doesn't], [do something]") whose escape is an
+additional cost paid, mana paid as it resolves or a state of this turn is the arm that
+escape's condition does not give: the shared walk puts it in an "otherwise"'s rest arm,
+card draw reads the gain once in each arm, the discard in the rest only, and the number
+weighs the arms (the arm the condition gives at the one condition value, the rest at the
+rest of it). Each carries the word "a condition". An escape that checks the controller's
+own pick of what the ability's cost gives up is met: no discard.
 """
 
 from __future__ import annotations
@@ -24,7 +33,12 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
-from mtg_utils._card_ir.clause_grammar import parked_discard_count
+from mtg_utils._card_ir.clause_grammar import (
+    UnlessDiscard,
+    parked_discard_count,
+    unless_discard,
+)
+from mtg_utils._card_ir.crosswalk.reads import effect_arms
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -59,11 +73,6 @@ def test_a_parked_discard_count_is_a_number_the_clause_states_alone(clause, coun
         # "When enchanted creature dies, draw three cards, then discard one of
         # them."
         ("Casting of Bones", 1, "after"),
-        # "If you do, discard a card unless a permanent entered the
-        # battlefield face down (...)": under a condition, unread (DRAW L2d)
-        ("Oblivious Bookworm", 0, ""),
-        # "Draw three cards. Then discard a card unless you waterbend {2}."
-        ("Waterbending Lesson", 0, ""),
         # "Draw four cards, then choose X cards in your hand and discard the
         # rest.": no number the clause states
         ("Breakthrough", 0, ""),
@@ -102,9 +111,6 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         ("Krovikan Sorcerer", "limited", 0.5180 * 0.5 / 1.25),
         ("Krovikan Sorcerer", "brawl", 0.7429 * 0.5 / 1.25),
         ("Krovikan Sorcerer", "commander", 0.6392 * 0.5 / 1.25),
-        # held: main's reading
-        ("Oblivious Bookworm", "commander", 0.8730),
-        ("Waterbending Lesson", "commander", 2.3986),
     ],
 )
 def test_fix_1_numbers(name, board, hand):
@@ -257,3 +263,140 @@ def test_intets_play_waits_on_its_payment(board, hand):
     assert cards_gained(
         test_card("Intet, the Dreamer"), BOARDS[board]
     ) == pytest.approx(hand, abs=0.002)
+
+
+# ── fix round 1: a discard "unless ..." (G110) ─────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("clause", "read"),
+    [
+        (
+            (
+                "discard a card unless this spell was cast using teamwork"
+                " (unless: this spell was cast using teamwork)"
+            ),
+            UnlessDiscard(1, "additional_cost"),
+        ),
+        (
+            "discard a card unless her additional cost was paid",
+            UnlessDiscard(1, "additional_cost"),
+        ),
+        ("discard a card unless you waterbend {2}", UnlessDiscard(1, "paid")),
+        (
+            (
+                "discard a card unless a permanent entered the battlefield face"
+                " down under your control this turn or you turned a permanent"
+                " face up this turn"
+            ),
+            UnlessDiscard(1, "this_turn"),
+        ),
+        (
+            "discard a card unless that land had a nonbasic land type",
+            UnlessDiscard(1, "that_object", "land"),
+        ),
+        # an escape of another kind: read, and no ruling reads it
+        (
+            (
+                "discard a card unless you put a card from your graveyard on the"
+                " bottom of your library"
+            ),
+            UnlessDiscard(1, ""),
+        ),
+        # another player's discard, or no discard
+        ("Target player discards a card unless they pay {1}", None),
+        ("sacrifice ~ unless it attacked this turn", None),
+        ("discard a card", None),
+    ],
+)
+def test_the_grammar_reads_an_unless_discard(clause, read):
+    assert unless_discard(clause) == read
+
+
+@pytest.mark.parametrize(
+    ("name", "own"),
+    [
+        # "Draw three cards. Then discard a card unless this spell was cast
+        # using teamwork."
+        ("Timeline Inquiry", True),
+        # "Draw three cards. Then discard a card unless you waterbend {2}."
+        ("Waterbending Lesson", True),
+        # "draw a card, then discard a card unless her additional cost was
+        # paid"
+        ("Katara, Seeking Revenge", True),
+        # "you may draw a card. If you do, discard a card unless a permanent
+        # entered the battlefield face down under your control this turn or you
+        # turned a permanent face up this turn": a state of the turn
+        ("Oblivious Bookworm", False),
+    ],
+)
+def test_the_discard_is_the_escapes_otherwise(name, own):
+    (tree,) = trees_for(test_card(name))
+    (unit,) = [u for u in tree.units if any(c.recovered_by for c in u.effects)]
+    (parked,) = [c for c in unit.effects if c.recovered_by == "discard"]
+    (arm,) = effect_arms(unit.node)[id(parked.node)]
+    assert (arm.kind, arm.arm, arm.own) == ("otherwise", "rest", own)
+
+
+@pytest.mark.parametrize(
+    ("name", "repeatable"),
+    [
+        ("Timeline Inquiry", False),
+        ("Oblivious Bookworm", True),
+    ],
+)
+def test_the_gain_is_read_in_each_arm(name, repeatable):
+    links = [k for k in card_draw_links(test_card(name)) if k.route == "draw"]
+    by_arm = {k.branch[-1].arm: k for k in links}
+    assert set(by_arm) == {"taken", "rest"}
+    assert (by_arm["taken"].discards, by_arm["rest"].discards) == (0, 1)
+    assert by_arm["rest"].filters == 1
+    for link in links:
+        assert link.repeatable is repeatable
+        assert legacy.A_CONDITION in link.unpriced
+        # the optional trigger's word row no longer holds it (DRAW L2d)
+        assert legacy.R6 not in link.unpriced
+
+
+def test_a_check_of_the_costs_own_pick_is_met():
+    # "{T}, Return a land you control to its owner's hand: Draw a card. Then
+    # discard a card unless that land had a nonbasic land type."
+    (link,) = card_draw_links(test_card("Wonderscape Sage"))
+    assert (link.discards, link.branch) == (0, ())
+
+
+#: Per use: the cards drawn, less 0.30 (the rest of the one condition value
+#: 0.70) times a loot's discard: 1 taken less 0.25 for the card filtered.
+_ESCAPED = 1 - 0.30 * 0.75
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # three cards a use (main 2.1034 / 2.1851 / 2.3986): 3 - 0.225
+        ("Timeline Inquiry", "limited", 2.1034 * (2 + _ESCAPED) / 3),
+        ("Timeline Inquiry", "brawl", 2.1851 * (2 + _ESCAPED) / 3),
+        ("Timeline Inquiry", "commander", 2.3986 * (2 + _ESCAPED) / 3),
+        ("Waterbending Lesson", "limited", 2.1034 * (2 + _ESCAPED) / 3),
+        ("Waterbending Lesson", "brawl", 2.1851 * (2 + _ESCAPED) / 3),
+        ("Waterbending Lesson", "commander", 2.3986 * (2 + _ESCAPED) / 3),
+        # one card a use (main 0.7491 / 0.8011 / 0.8390)
+        ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
+        ("Katara, Seeking Revenge", "brawl", 0.8011 * _ESCAPED),
+        ("Katara, Seeking Revenge", "commander", 0.8390 * _ESCAPED),
+        # a repeating link under the count-once ceiling: one use (main's
+        # reading, 0.8277 / 0.8582 / 0.8730) has fewer uses than the
+        # repeating reading at the condition value (1.843 / 2.155 / 1.892
+        # uses), so one use is taken
+        ("Oblivious Bookworm", "limited", 0.8277 * _ESCAPED),
+        ("Oblivious Bookworm", "brawl", 0.8582 * _ESCAPED),
+        ("Oblivious Bookworm", "commander", 0.8730 * _ESCAPED),
+        # met: main's reading (0.5447 / 0.6536 / 0.5409)
+        ("Wonderscape Sage", "limited", 0.5447),
+        ("Wonderscape Sage", "commander", 0.5409),
+    ],
+)
+def test_fix_round_1_numbers(name, board, hand):
+    assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )

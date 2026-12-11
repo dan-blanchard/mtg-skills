@@ -47,8 +47,10 @@ from mtg_utils._card_ir.card_subtypes import (
 from mtg_utils._card_ir.clause_grammar import (
     TargetingPayoff,
     TargetingShield,
+    UnlessDiscard,
     targeting_payoffs,
     targeting_shield,
+    unless_discard,
 )
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.mirror.runtime import (
@@ -4048,6 +4050,30 @@ PARKED_FLIP_OUTCOME = "per_object_coin_flip_outcome"
 #: text gives nothing for.
 PER_OBJECT_FLIP_ARM = "per_object"
 
+#: phase's name for a clause it parks with an "unless" it could not attach
+#: (an ``Unimplemented`` node's ``name``): "discard a card unless this spell
+#: was cast using teamwork" (Timeline Inquiry).
+PARKED_UNLESS = "Unsupported unless clause"
+
+#: The escapes of a parked discard's "unless" read as a condition at the one
+#: condition value (the coordinator's G110 under the owner's delegation, by
+#: the owner's ONE-VALUE, which names "an additional cost", and costs, part
+#: two, which keeps mana paid on resolution at it): an additional cost of the
+#: card's paid, mana paid as the ability resolves, a state of this turn
+#: (``clause_grammar.UnlessEscape``).
+UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost", "paid", "this_turn"})
+
+
+def parked_unless_discard(node: object) -> UnlessDiscard | None:
+    """A discard phase parked with its "unless" (an ``Unimplemented`` node
+    named :data:`PARKED_UNLESS`, read on its name), as the shared clause
+    grammar reads its description (``clause_grammar.unless_discard``: its
+    count and what its escape is); ``None`` for any other node."""
+    if tag_of(node) != "Unimplemented" or getattr(node, "name", None) != PARKED_UNLESS:
+        return None
+    description = getattr(node, "description", None)
+    return unless_discard(description) if isinstance(description, str) else None
+
 
 def parked_flip_outcome(wrapper: object) -> object | None:
     """The coin flip a clause's chain types with no outcome and whose next
@@ -4352,6 +4378,9 @@ def exclusive_arms(
     most votes happens (``TopVotes``: will of the council); a vote whose every
     vote has its effect (council's dilemma, ``PerVote``) has none. The modes
     of an ability that chooses at random are arms (:func:`random_mode_count`).
+    A discard phase parks under an "unless" whose escape is a condition
+    (:data:`UNLESS_CONDITIONS`) is the ``rest`` of an "otherwise" whose
+    ``taken`` arm holds no instruction (:func:`parked_unless_discard`).
     The controller's own choices (modes, "or") are no arms here.
     ``chosen_zones``: :func:`counted_cast_zones`, for an arm's ``cast``."""
     out: list[ExclusiveArm] = []
@@ -4390,6 +4419,28 @@ def exclusive_arms(
                 PER_OBJECT_FLIP_ARM,
                 len(FLIP_OUTCOME_FIELDS),
                 1 / len(FLIP_OUTCOME_FIELDS),
+            )
+        )
+    escaped = (
+        parked_unless_discard(getattr(node, "effect", None))
+        if field == "effect"
+        else None
+    )
+    if escaped is not None and escaped.escape in UNLESS_CONDITIONS:
+        # a discard under an "unless" whose escape is a condition (CR
+        # 118.12a: "[Do something] unless [a player does something else]"
+        # means "[A player may do something else]. If [that player doesn't],
+        # [do something]"): the discard is the arm the escape's condition does
+        # not give, the "otherwise" of it; the arm it gives holds no
+        # instruction (G110)
+        out.append(
+            ExclusiveArm(
+                node,
+                "otherwise",
+                "rest",
+                2,
+                None,
+                own=escaped.escape != "this_turn",
             )
         )
     if field == "effect" and (parked := _parked_otherwise_of(root, node)) is not None:

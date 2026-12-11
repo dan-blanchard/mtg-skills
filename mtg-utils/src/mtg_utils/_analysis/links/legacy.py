@@ -754,7 +754,12 @@ logged known wrong"): card draw reads a parked discard of a count its clause
 states (``recovery.parked_discard``; L2d's W4 skips it, no card leaving); a
 noncreature's own combat trigger carries its animation (``deaths.animated_by``;
 L2i and W9 deleted); the trigger's own object given up is priced
-(``event_object``; L16e narrowed to two cards).
+(``event_object``; L16e narrowed to two cards). Its fix round 1 (the
+coordinator's G110) reads a parked discard under an "unless" whose escape is
+a condition as the "otherwise" of that escape (``reads.exclusive_arms``, the
+gain read in each arm, ``draws._in_each_arm``), and one whose escape is a
+check of the cost's own pick as met (``recovery.escaped_discard``): L2d
+narrowed to three cards.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
@@ -810,7 +815,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_watched,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
-from mtg_utils._card_ir.recovery import parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -1357,10 +1362,14 @@ def _parked_in_its_unit(d: DrawRead) -> bool:
     """W4: the ability holds a clause phase parked (``Unimplemented``) that
     card draw does not read: not a discard of a count the clause states alone
     (``recovery.parked_discard``, which the link's discards carry since record
-    fixes, part seven, fix 1)."""
+    fixes, part seven, fix 1), nor one under an "unless" whose escape the
+    rulings read (``recovery.escaped_discard``, since its fix round 1: a
+    condition, the discard in the arm it does not give, or met)."""
     unit = d.unit
     return unit is not None and any(
-        tag_of(n) == "Unimplemented" and parked_discard(unit, n) is None
+        tag_of(n) == "Unimplemented"
+        and parked_discard(unit, n) is None
+        and escaped_discard(unit, n) is None
         for n in iter_typed_nodes(unit.node)
     )
 
@@ -1557,21 +1566,23 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger whose ability holds a clause phase"
         " parked ('If you do, you skip your draw step this turn.' — Elfhame"
         " Sanctuary) is held to one use",
-        4,
+        # 4 before record fixes, part seven, fix round 1: Oblivious Bookworm's
+        # "discard a card unless" is read (recovery.escaped_discard, G110)
+        3,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
         " Card draw reads a parked discard of a count the clause states alone"
-        " (record fixes, part seven, fix 1: recovery.parked_discard), not one"
-        " under a condition: Oblivious Bookworm's 'If you do, discard a card"
-        " unless a permanent entered the battlefield face down under your"
-        " control this turn or you turned a permanent face up this turn' (CR"
-        " 118.12a) waits on the coordinator's reading of the controller's own"
-        " 'unless' (0.873 cards on Commander held; with L2d deleted a free"
-        " repeating draw, 2.702; a loot every end step, 0.675; the discard at"
-        " the condition value, 1.283). HELD besides: Academy Loremaster's 'If"
-        " they do, spells they cast this turn cost {2} more to cast', a tax no"
-        " ruling prices (0.610 to 1.829 with the row deleted); Elfhame"
+        " (record fixes, part seven, fix 1: recovery.parked_discard) and one"
+        " under an 'unless' whose escape the coordinator's G110 reads (its fix"
+        " round 1: recovery.escaped_discard, an additional cost paid, mana paid"
+        " as it resolves or a state of this turn a condition, a check of the"
+        " cost's own pick met). HELD: Academy Loremaster's 'If they do, spells"
+        " they cast this turn cost {2} more to cast', a tax no ruling prices"
+        " (0.610 to 1.829 with the row deleted); Intet, the Dreamer's parked"
+        " 'look at that card' (its play 0.220 cards on Commander, G111);"
+        " Shanna, Purifying Blade's parked 'X can't be greater than the amount"
+        " of life you gained this turn' (a limit on its X); Elfhame"
         " Sanctuary's 'you skip your draw step this turn' takes the step's"
         " card (CR 614.10, 504.1), which no link fact carries (held by L2c"
         " too)",

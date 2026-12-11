@@ -87,6 +87,12 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
+from mtg_utils._card_ir.crosswalk.reads import (
+    UNLESS_CONDITIONS,
+    filter_controller,
+    iter_cost_leaves,
+    parked_unless_discard,
+)
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.perpetual_rules import EARLIER, EVERYWHERE, PERPETUAL_RESIDUES
 from mtg_utils._card_ir.text_idioms import _DICE_TRIG
@@ -1040,12 +1046,49 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     player's (:func:`is_theirs`: "discards each nonland card revealed this way"
     — Fall). ``None`` where it is no such discard or its count is no number
     the clause states alone: a discard under a condition ("discard a card
-    unless …" — Oblivious Bookworm), beside an alternative, or of no number
-    ("discard the rest")."""
+    unless …" — Oblivious Bookworm: :func:`escaped_discard`), beside an
+    alternative, or of no number ("discard the rest")."""
     found = recovered_on(unit, node)
     if found is None or found.recovered_by != "discard" or is_theirs(found):
         return None
     return parked_discard_count(found.raw)
+
+
+def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, bool] | None:
+    """A discard phase parked under an "unless" (``reads.parked_unless_
+    discard``) that card draw reads, where the recovery stage reads it as its
+    own player's (its ``discard`` token, not :func:`is_theirs`): its count and
+    whether its escape is met on every use. An escape the rulings read as a
+    condition (``reads.UNLESS_CONDITIONS``: "unless you waterbend {2}" —
+    Waterbending Lesson) is not met: the discard is the arm the shared walk
+    puts it in (``reads.exclusive_arms``). A check of the object one of the
+    ability's own costs gives up, of a type that cost names and of its
+    controller's own choosing ("{T}, Return a land you control to its owner's
+    hand: Draw a card. Then discard a card unless that land had a nonbasic
+    land type." — Wonderscape Sage), is met: the controller's own pick of
+    what the cost gives up (the coordinator's G110, as ``reads.met_by_own_
+    pick`` reads a free choice: at its best). ``None`` for any other node and
+    any other escape."""
+    read = parked_unless_discard(node)
+    found = recovered_on(unit, node)
+    if (
+        read is None
+        or found is None
+        or found.recovered_by != "discard"
+        or is_theirs(found)
+    ):
+        return None
+    if read.escape in UNLESS_CONDITIONS:
+        return read.count, False
+    if read.escape == "that_object" and any(
+        filter_controller(flt := getattr(leaf, "filter", None), unit) == "You"
+        and read.named
+        in {w.lower() for w in list_field(flt, "type_filters") if isinstance(w, str)}
+        for c in unit.costs
+        for leaf in iter_cost_leaves(c.node)
+    ):
+        return read.count, True
+    return None
 
 
 _TYPE_WORDS: dict[str, str] = {
