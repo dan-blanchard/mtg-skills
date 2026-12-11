@@ -5506,7 +5506,7 @@ def _can_be_sick(tree: ConceptTree) -> bool:
     return (
         tree.is_type("Creature")
         or "Vehicle" in tree.card_subtypes
-        or _self_animations(tree) != ()
+        or bool(_self_animations(tree))
     )
 
 
@@ -5515,7 +5515,12 @@ def _self_animations(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
     creature until end of turn (``reads.animates`` over a static of the
     ability's effect whose objects are the card: "{U}{R}: Until end of turn,
     this artifact becomes a 2/1 blue and red Elemental artifact creature." —
-    Izzet Keyrune), on a card that is no creature and no Vehicle."""
+    Izzet Keyrune), on a card that is no creature and no Vehicle; memoized
+    on the tree."""
+    return memo_on(tree, "_xw_self_animations", _self_animations_walk)
+
+
+def _self_animations_walk(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
     if tree.is_type("Creature") or "Vehicle" in tree.card_subtypes:
         return ()
     return tuple(
@@ -5526,10 +5531,10 @@ def _self_animations(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
         and any(
             animates(sdef, unit.node, retype=False)
             and tag_of(static_affected(sdef, unit)) == "SelfRef"
-            and getattr(effect, "duration", None) == "UntilEndOfTurn"
             for effect in iter_typed_nodes(unit.node)
-            for sdef in iter_static_defs(effect)
             if tag_of(effect) == "GenericEffect"
+            and getattr(effect, "duration", None) == "UntilEndOfTurn"
+            for sdef in iter_static_defs(effect)
         )
     )
 
@@ -5546,9 +5551,9 @@ def animated_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, str] | None:
     attacks, you may discard a card. If you do, draw a card." — Restless
     Vents; Izzet Keyrune's "Whenever this artifact deals combat damage to a
     player, you may draw a card. If you do, discard a card.")."""
-    if unit.origin != "trigger" or not (
-        needs_its_attack(tree, unit) or _combat_event(tree, unit)
-    ):
+    if unit.origin != "trigger" or not _self_animations(tree):
+        return None
+    if not (needs_its_attack(tree, unit) or _combat_event(tree, unit)):
         return None
     if tag_of(_watched(unit)) not in (None, "SelfRef"):
         return None

@@ -1965,10 +1965,10 @@ def _event_object(ctx: _Ctx, node: object) -> What | None:
     "it", ``ParentTarget``, naming no earlier object, on a trigger whose
     ``valid_card`` is a Goblin you control): what is given up is the
     trigger's own object, there to give up as the trigger resolves, as the
-    card itself is (the owner's ruling on "Do
-    X. If you do, Y" with X mandatory: "Giving up the card itself is always
-    payable and is no condition"; the coordinator's G107; CR 701.21a: a
-    player sacrifices only a permanent they control). ``None`` for anything
+    card itself is (the owner's ruling on "Do X. If you do, Y" with X
+    mandatory: "Giving up the card itself is always payable and is no
+    condition"; the coordinator's G107; CR 701.21a: a player sacrifices only
+    a permanent they control). ``None`` for anything
     else, the card itself among them."""
     if tag_of(node) != "Sacrifice" or ctx.kind not in _TRIGGER_KINDS:
         return None
@@ -1983,7 +1983,7 @@ def _event_object(ctx: _Ctx, node: object) -> What | None:
     watched = getattr(ctx.root, "valid_card", None)
     if tag_of(watched) in (None, "SelfRef"):
         return None
-    return "event_object" if r.filter_controller(watched) == "You" else None
+    return "event_object" if r.filter_controller(watched, ctx.unit) == "You" else None
 
 
 def _itself_in_a_graveyard(ctx: _Ctx, target: object) -> bool:
@@ -4187,7 +4187,7 @@ class _Builder:
         with whether that player is the instruction's own
         (:meth:`_aligned`), once every record and every wait is settled; and
         each other player's "may" with whether the instruction acts for that
-        player (:meth:`_acts_for`: "defending player may draw a card" —
+        player (:meth:`_gains_for`: "defending player may draw a card" —
         Harbor Guardian, the draw that player's own; "defending player may
         have you draw a card" — Shakedown Heavy, yours), which a gain's view
         reads (:func:`resolved`'s ``gains``)."""
