@@ -115,7 +115,7 @@ def _site(name: str, tag: str, index: int = 0) -> tm.Site:
     raise LookupError((name, tag, index))
 
 
-#: Six instructions whose decider may be the controller, with whether that
+#: Four instructions whose decider may be the controller, with whether that
 #: player is the instruction's own (the alignment fact), worked from the text:
 #: (card, phase's tag, which of them, the decider, aligned).
 ALIGNMENT = [
@@ -128,9 +128,6 @@ ALIGNMENT = [
     # "At the beginning of each player's upkeep, that player may sacrifice a
     # creature of their choice.": the sacrificer decides (CR 701.21a)
     ("Pillar Tombs of Aku", "Sacrifice", 0, "each_player", True),
-    # "Counter target spell unless its controller pays {X}. Scry 2.": the scry
-    # is yours, whoever pays
-    ("Condescend", "Scry", 0, "target_controller", False),
     # "that creature's controller may have it deal damage equal to its power to
     # any target of their choice": the permanent hit is whoever's they pick
     ("Pandemonium", "DealDamage", 0, "each_player", False),
@@ -142,9 +139,19 @@ def _decider(s: tm.Site) -> tm.Decider:
     return found
 
 
+def test_a_first_clause_unless_reaches_no_later_sentence():
+    """ "Counter target spell unless its controller pays {X}. Scry 2."
+    (Condescend): the scry is yours whoever pays, and since the blocked rows'
+    slice the record carries the "unless" down its own sentence only
+    (WHERE-PUT; CR 118.12a), so the scry holds no decider; the counter keeps
+    its aligned one (the payer controls the spell countered)."""
+    assert _site("Condescend", "Scry").record.decides == ()
+    assert _decider(_site("Condescend", "Counter")).aligned is True
+
+
 def test_the_alignment_fact():
     """The record says whether the deciding player is the instruction's own
-    (``Decider.aligned``, ``After.aligned``): five deciders, and Pillar Tombs
+    (``Decider.aligned``, ``After.aligned``): four deciders, and Pillar Tombs
     of Aku's own sacrifice, "If that player doesn't, they lose 5 life and you
     sacrifice this enchantment": the wait is on the upkeep's player's option,
     the sacrifice the controller's (not aligned)."""
@@ -156,13 +163,12 @@ def test_the_alignment_fact():
     assert (own.relation, own.decider, own.aligned) == ("did_not", "each_player", False)
 
 
-#: The same six read on each share: (decided, optional) on the controller's
+#: The same four read on each share: (decided, optional) on the controller's
 #: share and on another player's.
 RESOLVED = {
     "Weird Harvest": ((False, True), (True, False)),
     "Crystal Shard": ((False, False), (True, False)),
     "Pillar Tombs of Aku": ((False, True), (True, False)),
-    "Condescend": ((True, False), (True, False)),
     "Pandemonium": ((True, False), (True, False)),
 }
 
