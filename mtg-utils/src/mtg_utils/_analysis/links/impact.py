@@ -3293,6 +3293,7 @@ def use_turns(
     own_tap: bool = False,
     refill: Refill | None = None,
     exerted: bool = False,
+    animation: tuple[int, str] | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """How many times an ability goes off on each of your turns, as ``(turn,
     uses)``, for a card of ``mana_value`` cast on the first turn it can be;
@@ -3363,7 +3364,13 @@ def use_turns(
     others), and never goes off where none ever comes; how often the refill
     pays again bounds the uses (``paced``, :func:`counter_bound`). With
     ``exerted``, a repeatable use whose cost exerts its card reads each
-    turn's rate through :func:`skipped_untap`."""
+    turn's rate through :func:`skipped_untap`. With ``animation`` (the mana
+    and use-rate kind of the card's own ability that makes it a creature
+    until end of turn, ``deaths.animated_by``), a repeatable trigger on the
+    card's own combat goes off only on a turn that ability is used: its
+    measured use rate each turn (from the turn after the card arrives where
+    the use waits out summoning sickness, CR 302.6), times the trigger's own
+    rate in that turn."""
 
     cls = arrival_class(stays)
 
@@ -3430,6 +3437,26 @@ def use_turns(
         # use-rate rows it waits for are measured (ADR-0070's amendment "a
         # one-off use is counted where its card is still out")
         return once(start)
+    if animation is not None:
+        mana_in, kind = animation
+        each = (
+            rate
+            if rate is not None
+            else board.attack_rate
+            if delivery == "triggered:attacks"
+            else board.event_rate
+        )
+        animated = use_turns(
+            "activated",
+            mana_value,
+            board,
+            repeatable=True,
+            mana=mana_in,
+            stays=stays,
+            wait=wait,
+            use_kind=kind,
+        )
+        return tuple((turn, used * min(each, cap)) for turn, used in animated)
     if use_kind and delivery in ("activated", "granted:activated"):
         # the measured use rate (Dan's rulings of 2026-11-30, E28 v5.1): each
         # turn the card is out from the one it arrives (a creature's {T}
@@ -3913,6 +3940,7 @@ def uses_by_turn(
         use_kind="" if link.via else link.use_kind,
         refill=None if link.via else refill_of(link),
         exerted=link.untapped_by == EXERTED,
+        animation=None if link.via else link.animation,
     )
     if link.back_face and link.chapter and profile:
         # a Saga chapter on the back face of a card that transforms (CR 712.2:

@@ -75,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     affected_tag,
     aggregate_filter,
     amount_factor,
+    animates,
     attack_trigger_side,
     cast_held,
     cast_trigger_breadth,
@@ -1033,6 +1034,10 @@ class DeathLink:
     #: Whether a use waits out summoning sickness (:func:`summoning_sick`):
     #: the number holds it back a turn after the cast (``impact.use_turns``).
     sick: bool = False
+    #: Of a trigger on the card's own combat on a card only its own ability
+    #: makes a creature, that ability's mana and use-rate kind
+    #: (:func:`animated_by`): the trigger goes off on the turns it is used.
+    animation: tuple[int, str] | None = None
     #: Of a use that waits, the cost of the card's other route onto the
     #: battlefield, which skips the wait (:func:`wait_skipped_by`), or ``""``:
     #: the numbers weigh the two routes (``impact.wait_routes``).
@@ -4489,6 +4494,9 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     chapter = getattr(unit.node, "saga_chapter", None)
     if unit.trigger_event == "counter_added" and isinstance(chapter, int):
         out["chapter"] = chapter
+    animation = animated_by(tree, unit)
+    if animation is not None:
+        out["animation"] = animation
     combat = _combat_event(tree, unit)
     if combat:
         out["combat"] = combat
@@ -5248,6 +5256,7 @@ USE_FACTS: tuple[str, ...] = (
     "random_modes",
     "chapter",
     "graveyard",
+    "animation",
 )
 
 
@@ -5489,11 +5498,65 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
 
 def _can_be_sick(tree: ConceptTree) -> bool:
     """Whether summoning sickness can hold the card back at all: a creature,
-    or a Vehicle (a creature once crewed, CR 301.7, 702.122a), without haste
-    (CR 702.10b, 702.10c)."""
+    a Vehicle (a creature once crewed, CR 301.7, 702.122a), or a card its own
+    ability makes a creature (:func:`animated_by`), without haste (CR
+    702.10b, 702.10c)."""
     if has_haste(tree):
         return False
-    return tree.is_type("Creature") or "Vehicle" in tree.card_subtypes
+    return (
+        tree.is_type("Creature")
+        or "Vehicle" in tree.card_subtypes
+        or _self_animations(tree) != ()
+    )
+
+
+def _self_animations(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
+    """The card's own activated abilities that make the card itself a
+    creature until end of turn (``reads.animates`` over a static of the
+    ability's effect whose objects are the card: "{U}{R}: Until end of turn,
+    this artifact becomes a 2/1 blue and red Elemental artifact creature." —
+    Izzet Keyrune), on a card that is no creature and no Vehicle."""
+    if tree.is_type("Creature") or "Vehicle" in tree.card_subtypes:
+        return ()
+    return tuple(
+        unit
+        for unit in tree.units
+        if unit.origin == "ability"
+        and unit.kind == "Activated"
+        and any(
+            animates(sdef, unit.node, retype=False)
+            and tag_of(static_affected(sdef, unit)) == "SelfRef"
+            and getattr(effect, "duration", None) == "UntilEndOfTurn"
+            for effect in iter_typed_nodes(unit.node)
+            for sdef in iter_static_defs(effect)
+            if tag_of(effect) == "GenericEffect"
+        )
+    )
+
+
+def animated_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, str] | None:
+    """For a trigger that needs the card's own attack or combat
+    (:func:`needs_its_attack`, :func:`_combat_event`) on a card that fights
+    only once its own ability makes it a creature until end of turn
+    (:func:`_self_animations`; CR 208.3: "A noncreature permanent has no
+    power or toughness"), the mana and the measured use-rate kind
+    (:func:`ability_use_kind`) of the cheapest such ability: the trigger goes
+    off only on a turn that ability is used (``impact.use_turns``'
+    ``animation``). ``None`` for any other trigger ("Whenever this land
+    attacks, you may discard a card. If you do, draw a card." — Restless
+    Vents; Izzet Keyrune's "Whenever this artifact deals combat damage to a
+    player, you may draw a card. If you do, discard a card.")."""
+    if unit.origin != "trigger" or not (
+        needs_its_attack(tree, unit) or _combat_event(tree, unit)
+    ):
+        return None
+    if tag_of(_watched(unit)) not in (None, "SelfRef"):
+        return None
+    uses = [
+        (ability_mana(getattr(u.node, "cost", None)), ability_use_kind(tree, u))
+        for u in _self_animations(tree)
+    ]
+    return min(uses) if uses else None
 
 
 def keyword_trigger_sick(tree: ConceptTree, delivery: str) -> bool:

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS
@@ -105,6 +106,64 @@ def test_another_players_parked_discard_is_no_card_of_yours():
     ],
 )
 def test_fix_1_numbers(name, board, hand):
+    assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
+
+
+# ── fix 2: a noncreature's combat trigger goes off on its animated turns ───────
+
+
+@pytest.mark.parametrize(
+    ("name", "animation"),
+    [
+        # "{U}{R}: Until end of turn, this artifact becomes a 2/1 blue and red
+        # Elemental artifact creature."
+        ("Izzet Keyrune", (2, "mana")),
+        # "{1}{B}{R}: Until end of turn, this land becomes a 2/3 black and red
+        # Insect creature with menace. It's still a land."
+        ("Restless Vents", (3, "mana")),
+    ],
+)
+def test_a_combat_trigger_carries_its_cards_own_animation(name, animation):
+    (link,) = card_draw_links(test_card(name))
+    # CR 302.6: as a creature it can't attack the turn it arrives
+    assert (link.animation, link.sick, link.repeatable) == (animation, True, True)
+    assert legacy.R6 not in link.unpriced
+
+
+def test_a_creatures_combat_trigger_carries_none():
+    # "Whenever this creature deals combat damage to a player, you may draw a
+    # card." (Ophidian)
+    (link,) = card_draw_links(test_card("Ophidian"))
+    assert link.animation is None
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # the animation's uses over a game, its use-rate table at {2} on the
+        # card's own stay from the turn after it arrives (CR 302.6; 0.6566 /
+        # 0.7998 / 0.9690, the number's own profile), times a creature's
+        # combat damage to a player (0.42 x 0.75 = 0.315), x 0.95 delivered,
+        # a loot's 0.25 a use (main 0.1913 / 0.1984 / 0.2064, one use: L2i)
+        ("Izzet Keyrune", "limited", 0.6566 * 0.315 * 0.95 * 0.25),
+        ("Izzet Keyrune", "brawl", 0.7998 * 0.315 * 0.95 * 0.25),
+        ("Izzet Keyrune", "commander", 0.9690 * 0.315 * 0.95 * 0.25),
+        # "Whenever this land attacks, you may discard a card. If you do, draw
+        # a card.": {1}{B}{R} animations (0.5209 / 0.8059 / 0.9780) x the
+        # attack rate 0.42 x 0.95 x a rummage's 0.25 (main 0.2371 / 0.3016 /
+        # 0.3507: every turn the land is out, at the attack rate)
+        ("Restless Vents", "limited", 0.5209 * 0.42 * 0.95 * 0.25),
+        ("Restless Vents", "brawl", 0.8059 * 0.42 * 0.95 * 0.25),
+        ("Restless Vents", "commander", 0.9780 * 0.42 * 0.95 * 0.25),
+        # "{U}{R}: Until end of turn, this land becomes a 2/1 (...) Whenever
+        # this land attacks, scry 1.": {U}{R} animations (1.0538 on
+        # Commander) x 0.42 x 0.95 x a scry's 0.25 (main 0.4256)
+        ("Restless Spire", "commander", 1.0538 * 0.42 * 0.95 * 0.25),
+    ],
+)
+def test_fix_2_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
     )

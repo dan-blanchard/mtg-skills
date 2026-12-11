@@ -1471,9 +1471,12 @@ phase-rs issue.
   "one or more land cards" — Loamcrafter Faun) or beside an alternative ("discard a card or
   sacrifice a permanent" — Eumidian Wastewaker), unread; Academy Loremaster's
   parked tax takes no card and no ruling prices it (0.610 to 1.829 with the row deleted);
-  Elfhame Sanctuary's skipped draw step is a card taken no link fact carries. (b) DRAW L2i,
-  Izzet Keyrune, held: no link fact ties its animation's use rate to its combat trigger
-  (the text's reading 0.112 cards on Commander, main 0.206, the row deleted 0.284). (c) The
+  Elfhame Sanctuary's skipped draw step is a card taken no link fact carries. (b) DRAW L2i:
+  closed by record fixes, part seven, fix 2 (a noncreature's trigger on its own combat
+  carries its own animation, `deaths.animated_by`, read through `impact.use_turns`'
+  `animation`: Izzet Keyrune 0.206 to 0.073 cards on Commander, the Restless lands' attack
+  triggers with it); the mana number does not read the fact (no mana link has the
+  shape), nor `bodies`. (c) The
   "if you do" after mana paid as a trigger or spell resolves (DEATH L64, L16e), measured:
   Winter's Chill needs the payer named; Giant Albatross's mana has no resolution-mana rate
   (the activation use-rate table would read about 0.036 of 0.132 on Commander); Ib

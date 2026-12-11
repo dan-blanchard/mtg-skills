@@ -1404,25 +1404,6 @@ def _pool_constraint(d: DrawRead) -> bool:
     return tm.casts_from_a_pool(d.node) and present(getattr(d.node, "constraint", None))
 
 
-def _noncreature_own_combat(d: DrawRead) -> bool:
-    """W9: a trigger on the card's own combat (the trigger watches the card
-    itself, ``reads.trigger_watched``) on a card that is no creature and no
-    Vehicle (which the card-draw number reads as a creature at its combat
-    rate, its crew unpriced: ``draws._tree_links`` does not hold "it needs
-    crew"; Smuggler's Copter repeats so, by the coordinator's G78): it fights
-    only after an animation the number does not price."""
-    tree = d.site.tree
-    return (
-        bool(_link_of(d).combat)
-        and _link_of(d).hosted is None
-        and d.unit is not None
-        and tag_of(trigger_watched(d.unit.node)) in (None, "SelfRef")
-        and "Creature" not in tree.card_types
-        and "Vehicle" not in tree.card_subtypes
-        and not any(kw.lower().startswith("crew") for kw in tree.card_keywords)
-    )
-
-
 #: The kinds of object the board measures a supply of, which an option
 #: acting on one of the controller's own always finds (plain creatures and
 #: lands; ``supplies.SUPPLIES``), and a filter's words that name no kind.
@@ -1494,14 +1475,15 @@ _SUPPLY_NOT_MEASURED = (
 #: an Equipment's trigger on its equipped creature, went with L2h: its word
 #: is the shared whitelist's, ``deaths.waits_for_its_carrier``; W6, an
 #: instruction that happens only with the card's own removal, with L2f: card
-#: draw reads the shared ``reads.once_with_its_removal``).
+#: draw reads the shared ``reads.once_with_its_removal``; W9, a noncreature's
+#: trigger on its own combat, with L2i: the link carries the card's own
+#: animation, ``deaths.animated_by``, and repeats at its use rate).
 _W1 = _returns_from("Graveyard")
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
 _W5 = _carried_unmeasured
 _W7 = _pool_constraint
-_W9 = _noncreature_own_combat
 _W10 = _needs_an_object_of_yours
 
 
@@ -1631,24 +1613,6 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " cards on Commander; Kiora's X is an amount counted off the board)",
     ),
     Departure(
-        "L2i",
-        ("unpriced",),
-        "an optional repeating trigger on the card's own combat on a card that"
-        " is no creature and no Vehicle (a Vehicle's trigger card draw reads as"
-        " a creature's at its combat rate, its crew unpriced: G78) ('Whenever"
-        " this artifact deals combat damage to a player, you may draw a card.'"
-        " — Izzet Keyrune, a creature only after its activated animation) is"
-        " held to one use",
-        1,
-        _held_optional(_W9, _W1, _W2, _W3, _W4, _W5, _W7),
-        words=_r6,
-        blocked_by="the animation's cost read as what the trigger waits on (the"
-        " use-rate table measures activated abilities, Board.use_rate, but"
-        " nothing ties an animation to a combat trigger); with L2i deleted,"
-        " Izzet Keyrune would read a combat rate it has only when animated,"
-        " 0.206 to 0.284 cards on Commander",
-    ),
-    Departure(
         "L2j",
         ("unpriced",),
         "an optional repeating trigger whose free option acts on an object of a"
@@ -1657,7 +1621,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Curse attached to you to one of your opponents. If you do, draw two"
         " cards.' — Lynde, Cheerful Tormentor) is held to one use",
         1,
-        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W7, _W9),
+        _held_optional(_W10, _W1, _W2, _W3, _W4, _W5, _W7),
         words=_r6,
         blocked_by="RULED (the coordinator's G84, 2026-12-06, under the owner's"
         " delegation: 'An optional repeating trigger whose option needs an"

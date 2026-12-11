@@ -565,6 +565,7 @@ def uses(
         arrival_rate=arrival,
         refill=refill_of(link),
         exerted=link.untapped_by == EXERTED,
+        animation=link.animation,
     )
     if phase_step:
         profile = tuple((turn, count * each) for turn, count in profile)

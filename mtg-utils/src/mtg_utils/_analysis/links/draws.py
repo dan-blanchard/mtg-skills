@@ -770,6 +770,10 @@ class DrawLink:
     rate_event: str = ""
     use_kind: str = ""
     sick: bool = False
+    #: A trigger on the card's own combat on a card only its own ability makes
+    #: a creature: that ability's mana and use-rate kind
+    #: (``deaths.animated_by``), the turns the trigger can go off on.
+    animation: tuple[int, str] | None = None
     own_death: bool = False
     own_moment: bool = False
     graveyard: bool = False
