@@ -115,6 +115,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     has_structural_legend_rule_off,
     is_self_enters_trigger,
     is_self_leaves_trigger,
+    is_ultimate,
     is_zone_fact,
     iter_cost_leaves,
     iter_static_defs,
@@ -903,6 +904,14 @@ class DeathLink:
     #: states none, target or not. An Aura's static targets nothing (CR
     #: 115.1b: "An Aura permanent doesn't target anything").
     targeted: bool = False
+    #: Whether the link is made by a planeswalker's ultimate
+    #: (``reads.is_ultimate``: a loyalty ability whose cost takes more loyalty
+    #: than the card enters with, CR 306.5b, 606.4, so it needs turns of
+    #: plussing first), as Commander Brackets' mass land denial reads it (Dan's
+    #: decision of 2026-11-30): "Destroy up to three target creatures and/or
+    #: other planeswalkers" on Sorin, Lord of Innistrad's [-6]. Every link of
+    #: the ability's unit carries it, a delayed one it sets up included.
+    ultimate: bool = False
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -6149,8 +6158,10 @@ def death_links(
             # an ability of an Aura that takes only the creature it
             # enchants: that creature leaves once, by whichever of them
             key = f"{tree.name}|host"
+        ultimate = is_ultimate(unit, tree)
         links[mark:] = [
-            replace(link, ability=key, unit_index=index) for link in links[mark:]
+            replace(link, ability=key, unit_index=index, ultimate=ultimate)
+            for link in links[mark:]
         ]
     held = card_blockers(tree)
     links = [
