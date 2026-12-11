@@ -71,30 +71,32 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
     BLINK_RETURNS,
     COLOR_WORDS,
+    EACH_PLAYER_SCOPES,
+    GIVER_CHOSEN,
+    GIVER_EACH,
+    GIVER_OPPONENTS,
     MISSING,
-    OPPONENT_ACTOR_TAGS,
     LoggedObject,
     ObjectFacts,
     acts_on_a_group,
     affected_tag,
-    aggregate_filter,
     amount_factor,
     animates,
     attack_trigger_side,
     cast_held,
     cast_trigger_breadth,
     cast_with_keyword_name,
+    chosen_by_a_scoped_player,
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
     delayed_trigger_conditions,
+    edict_giver,
     effect_conditional,
-    effect_doer,
     effect_filter,
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
-    effect_owner_voted_for,
     effect_target_count,
     effect_trigger_def,
     effect_wrapper_field,
@@ -118,12 +120,15 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     looped_population,
     memo_on,
+    moved_by_each_scoped_player,
+    names_attached_object,
     names_no_watched_object,
     negative_pt_field,
     once_with_its_removal,
     opponent_chose_before,
     or_arms,
     picked_by_an_opponent,
+    picked_on_resolution,
     plain_creatures,
     pt_mod_signs,
     random_mode_count,
@@ -136,7 +141,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     step_player,
     tag_of,
     target_check,
-    targeted_players,
     trigger_watched,
     trigger_zone_changes,
     unit_repeats,
@@ -796,8 +800,22 @@ class DeathLink:
     #: ("target opponent sacrifices" — Cruel Edict); and a move every player it
     #: names makes of a permanent they pick, whatever the verb ("Each player
     #: returns a creature they control to its owner's hand" — Curfew:
-    #: :func:`_moved_by_each_scoped_player`), with ``amount`` one.
+    #: ``reads.moved_by_each_scoped_player``), with ``amount`` one.
     each_player: bool = False
+    #: Who has to give the permanent up where that player picks it or the
+    #: text names it only by what it is (``reads.edict_giver``; CR 701.21a,
+    #: 608.2d, 101.4): ``opponents`` (each opponent, or the opponent the text
+    #: or its event names — "each opponent sacrifices a creature", Grave
+    #: Pact), ``each`` (every player, you among them — "You and that player
+    #: each sacrifice a creature", Infernal Offering), ``target`` (a player
+    #: the ability targets — Diabolic Edict; "Target opponent exiles a
+    #: creature they control", Strategic Betrayal), ``chosen`` (a player the
+    #: controller picks without targeting them — the controller of the land
+    #: Feast of Worms destroyed, Pir's Whim's foes). ``""`` where the
+    #: permanent is the controller's own or someone else names it: a target,
+    #: an "it", the card itself, what a "choose …, then sacrifice the rest"
+    #: leaves. Read by ``labels.gives_up`` / ``labels.edicts``.
+    giver: str = ""
     #: The mana an activated ability asks each time it is used ({T} alone: 0).
     #: ``None`` for a spell (its cost is the card's), a trigger, a static.
     mana: int | None = None
@@ -1145,6 +1163,7 @@ def _death_link(
     own_condition: bool = False,
     cast_elsewhere: bool = False,
     each_player: bool = False,
+    giver: str = "",
     narrowed: tuple[str, ...] = (),
     spares: tuple[str, ...] = (),
     keeps: int = 0,
@@ -1193,6 +1212,7 @@ def _death_link(
         own_condition=conditional and own_condition,
         cast_elsewhere=cast_elsewhere,
         each_player=each_player,
+        giver=giver,
         narrowed=narrowed,
         spares=spares,
         keeps=keeps,
@@ -1410,9 +1430,6 @@ _ONE_PLAYER: frozenset[str] = frozenset(
         "TriggeringPlayer",
     }
 )
-
-#: The wrapper scopes under which every such player sacrifices.
-_EACH_PLAYER_SCOPES: frozenset[str] = frozenset({"Opponent", "All"})
 
 #: The field that holds each numbered effect's number.
 _AMOUNT_FIELDS: dict[str, str] = {
@@ -1644,6 +1661,27 @@ def _held_by(whose: str, holder: str) -> str:
     return _ANOTHER_PLAYERS_VIEW.get(whose, whose)
 
 
+def _holder_giver(
+    tree: ConceptTree, holder: object, unit: AbilityUnit | None = None
+) -> str:
+    """Who gives a permanent up where an ability the card hands out has its
+    own controller do it (``reads.edict_giver``'s ``holder``): the holder's
+    controller (CR 109.5, 603.3a). The creature an Aura enchants is a
+    permanent the Aura's controller targeted (CR 303.4a: "An Aura spell
+    requires a target"), so its controller is ``chosen`` ("Enchanted creature
+    has 'At the beginning of your upkeep, sacrifice a creature.'" — Inevitable
+    End); a holder another player controls is theirs (``opponents``), any
+    player's ``each``; yours, none."""
+    side = _holder_side(tree, holder, unit)
+    if (
+        side == "either"
+        and "Aura" in tree.card_subtypes
+        and (tag_of(holder) == "AttachedTo" or names_attached_object(holder))
+    ):
+        return GIVER_CHOSEN
+    return {"theirs": GIVER_OPPONENTS, "either": GIVER_EACH}.get(side, "")
+
+
 def _link(
     tree: ConceptTree,
     node: TypedMirrorNode,
@@ -1862,7 +1900,7 @@ def _link(
         whose = _side(filter_controller(target, unit), "") or "either"
         if whose == "theirs":
             whose = "either"  # the one it fights may be yours
-    elif (scoped := _chosen_by_a_scoped_player(root, node, target, unit)) is not None:
+    elif (scoped := chosen_by_a_scoped_player(root, node, target, unit)) is not None:
         # "each opponent chooses a creature they control and exiles it"
         # (Sothera, the Supervoid): phase writes the chooser's "they control"
         # as ``You`` under the wrapper's player scope
@@ -1919,6 +1957,24 @@ def _link(
         # ("Enchanted creature has flying and 'Sacrifice a creature: …'" —
         # Fallen Ideal; the backlog).
         whose = _held_by(whose, _holder_side(tree, holder, unit))
+    # who has to give the permanent up where that player picks it (an edict,
+    # a forced move: ``reads.edict_giver``); a cost is the payer's own
+    giver = (
+        edict_giver(
+            unit or granted,
+            node,
+            side=whose,
+            root=root,
+            target=target,
+            one=reach == "one",
+            move=route == "move",
+            holder=_holder_giver(tree, holder, unit)
+            if holder is not _THE_CARD and not held
+            else "",
+        )
+        if role != "cost"
+        else ""
+    )
     narrowed = () if whose == "self" else _narrowing(event or target)
     if attached and not on_host:
         # "Destroy target enchanted creature" (Ramses Overdark) on a card that
@@ -1973,12 +2029,12 @@ def _link(
         and role == "effect"
         and reach == "one"
         and not active
-        and _moved_by_each_scoped_player(root, node, target, unit)
+        and moved_by_each_scoped_player(root, node, target, unit)
     )
     # what a player choosing the permanent can give up instead: an edict's,
     # and any move each player makes of a permanent they pick ("each player
     # returns a permanent they control to its owner's hand" — Words of Wind)
-    picked = route == "sacrifice" or _picked_on_resolution(node) or moved_by_each
+    picked = route == "sacrifice" or picked_on_resolution(node) or moved_by_each
     spares = _noncreature_arms(target) if picked else ()
     chosen = unit is not None and any(tag_of(c.node) == "Choose" for c in unit.effects)
     if (
@@ -2054,8 +2110,9 @@ def _link(
         and filter_controller(target) in _ONE_PLAYER
         and not (
             root is not None
-            and effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
+            and effect_owner_player_scope(root, node) in EACH_PLAYER_SCOPES
         ),
+        giver=giver,
         each_player=moved_by_each
         or (
             route == "sacrifice"
@@ -2063,7 +2120,7 @@ def _link(
             and not active
             and (
                 tag == "ChooseAndSacrificeRest"
-                or effect_owner_player_scope(root, node) in _EACH_PLAYER_SCOPES
+                or effect_owner_player_scope(root, node) in EACH_PLAYER_SCOPES
             )
         ),
         active_player=active,
@@ -2112,104 +2169,6 @@ def _the_damaged_players(unit: AbilityUnit | None, target: object) -> bool:
         and combat_damage_to(unit) == "player"
         and tag_of(_watched(unit)) in (None, "SelfRef", "AttachedTo")
     )
-
-
-def _chosen_by_a_scoped_player(
-    root: object, node: object, target: object, unit: AbilityUnit | None
-) -> str | None:
-    """Whose permanent an instruction takes where each player of the wrapper's
-    player scope chooses one they control as it resolves ("each opponent
-    chooses a creature they control and exiles it" — Sothera, the Supervoid:
-    ``player_scope: Opponent``, ``target_choice_timing: Resolution``, the
-    filter's ``controller: You`` the chooser): ``"theirs"`` under an opponent
-    scope, ``"either"`` under each player's, else ``None``. A filter whose
-    controller is the scoped player itself ("Each opponent returns a nonland
-    permanent they control ... to its owner's hand" — Dispersal; "each
-    opponent exiles a nonland, nontoken permanent they control" — Gilded
-    Ambusher: ``controller: ScopedPlayer``) names that player's permanent
-    however it is chosen. The players a vote or a friend-or-foe label picks
-    can be the controller ("You make this choice for yourself as well as each
-    other player" — Zndrsplt's Judgment's ruling): either side.
-
-    Two more ways the record names the scoped player's own permanent:
-
-    * a filter with no controller, chosen as it resolves, whose bound is
-      over the scoped player's own permanents (:func:`_bound_over_scoped`:
-      "Each opponent exiles a creature with the greatest power among
-      creatures that player controls" — Olórin's Searing Light);
-    * the scoped player named through the player the ability targets (phase's
-      ``actor`` ``ParentTarget`` over a ``TargetOnly`` of a player, no wrapper
-      scope: "Target opponent exiles a creature they control" — Strategic
-      Betrayal, Blot Out, Doomfall, Azula, Cunning Usurper): ``"theirs"`` when
-      every player the ability targets is an opponent
-      (``reads.targeted_players``, the edicts' read of "that player"), else
-      ``"either"``."""
-    if root is None:
-        return None
-    owner = filter_controller(target)
-    if owner == "ScopedPlayer":
-        if effect_owner_voted_for(root, node):
-            return "either"
-        if (
-            effect_doer(node) == "ParentTarget"
-            and effect_owner_player_scope(root, node) is None
-        ):
-            return "theirs" if targeted_players(unit) == "opponents" else "either"
-    elif owner is None and _bound_over_scoped(target):
-        if effect_wrapper_field(root, node, "target_choice_timing") != "Resolution":
-            return None
-    elif owner != "You" or (
-        effect_wrapper_field(root, node, "target_choice_timing") != "Resolution"
-    ):
-        return None
-    scope = effect_owner_player_scope(root, node)
-    if scope in OPPONENT_ACTOR_TAGS:
-        return "theirs"
-    if scope in _EACH_PLAYER_SCOPES:
-        return "either"
-    return None
-
-
-def _moved_by_each_scoped_player(
-    root: object, node: object, target: object, unit: AbilityUnit | None
-) -> bool:
-    """Whether each player of the wrapper's opponent or every-player scope
-    moves one permanent they control and pick as the instruction resolves
-    (CR 101.4: "If multiple players would make choices and/or take actions
-    at the same time, the active player (...) makes any choices required,
-    then the next player in turn order (...)"): the scoped player's own
-    permanent (:func:`_chosen_by_a_scoped_player`), chosen on resolution
-    (phase's ``selection: at_resolution`` or ``target_choice_timing:
-    Resolution``). "Each opponent exiles a creature with the greatest power
-    among creatures that player controls" (Olórin's Searing Light), "Each
-    player returns a creature they control to its owner's hand" (Curfew),
-    "each opponent chooses a creature they control and exiles it" (Sothera,
-    the Supervoid), "Each foe returns a creature they control" (Zndrsplt's
-    Judgment). Not "For each player, exile up to one target nonland permanent
-    that player controls" (Unexplained Absence: you pick the targets)."""
-    if root is None or effect_owner_player_scope(root, node) not in _EACH_PLAYER_SCOPES:
-        return False
-    if _chosen_by_a_scoped_player(root, node, target, unit) is None:
-        return False
-    return _picked_on_resolution(node) or (
-        effect_wrapper_field(root, node, "target_choice_timing") == "Resolution"
-    )
-
-
-def _bound_over_scoped(target: object) -> bool:
-    """Whether a filter's bound is over the scoped player's own permanents: a
-    comparison with a greatest or least among what that player controls
-    (phase's ``PropertyAggregate`` whose population filter's controller is
-    ``ScopedPlayer``: "a creature with the greatest power among creatures that
-    player controls" — Olórin's Searing Light, whose ruling reads "If a player
-    controls two or more creatures tied for the greatest power among creatures
-    they control, that player chooses one of them to exile")."""
-    for prop in list_field(target, "properties"):
-        bound = getattr(prop, "value", None)
-        population = aggregate_filter(getattr(bound, "qty", None))
-        if population is not None and filter_controller(population) == "ScopedPlayer":
-            return True
-    return False
 
 
 def sacrificer_unread(card: dict, link: DeathLink) -> bool:
@@ -2314,17 +2273,6 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     fixed = getattr(count, "max", count)
     value = getattr(fixed, "value", None)
     return value if isinstance(value, int) else 0
-
-
-def _picked_on_resolution(node: object) -> bool:
-    """Whether the player who controls the permanent picks it as the
-    instruction resolves (phase's ``selection: at_resolution`` on a filter of
-    that player's permanents)."""
-    selection = getattr(node, "selection", None)
-    key = selection.key if isinstance(selection, MirrorVariant) else selection
-    return key == "at_resolution" and filter_controller(
-        getattr(node, "target", None)
-    ) in ("ScopedPlayer", "TriggeringPlayer")
 
 
 def _noncreature_arms(filt: object) -> tuple[str, ...]:
@@ -3508,6 +3456,7 @@ def _recovered_link(
         repeatable=repeatable,
         verb="Unimplemented",
         each_player=edict,
+        giver=edict_giver(unit, cnode.node, side=whose),
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's

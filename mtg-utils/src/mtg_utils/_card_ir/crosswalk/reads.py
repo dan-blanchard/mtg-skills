@@ -13307,6 +13307,374 @@ def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str |
     return None
 
 
+#: The wrapper player scopes under which each player of the scope acts on
+#: their own: each opponent, or every player.
+EACH_PLAYER_SCOPES: frozenset[str] = frozenset({"Opponent", "All"})
+
+
+def edict_targets_its_player(unit: AbilityUnit | None, sacrificed: object) -> bool:
+    """Whether an edict's player is one the ability targets: the sacrificed
+    filter's ``TargetPlayer`` / ``TargetOpponent`` controller, or the "that
+    player" of a head that only chooses a player (``TargetOnly`` over a filter
+    naming no card type — "Target opponent sacrifices a creature with the
+    greatest power among creatures they control", Will of the Abzan)."""
+    controller = filter_controller(sacrificed)
+    if controller in ("TargetPlayer", "TargetOpponent"):
+        return True
+    return (
+        unit is not None
+        and controller == "ScopedPlayer"
+        and any(
+            tag_of(n) == "TargetOnly"
+            and tag_of(chosen := getattr(n, "target", None)) == "Typed"
+            and not filter_core_types(chosen)
+            and not filter_subtypes(chosen)
+            for n in unit.iter_typed()
+        )
+    )
+
+
+def picked_on_resolution(node: object) -> bool:
+    """Whether the player who controls the permanent picks it as the
+    instruction resolves (phase's ``selection: at_resolution`` on a filter of
+    that player's permanents)."""
+    selection = getattr(node, "selection", None)
+    key = selection.key if isinstance(selection, MirrorVariant) else selection
+    return key == "at_resolution" and filter_controller(
+        getattr(node, "target", None)
+    ) in ("ScopedPlayer", "TriggeringPlayer")
+
+
+def chosen_by_a_scoped_player(
+    root: object, node: object, target: object, unit: AbilityUnit | None
+) -> str | None:
+    """Whose permanent an instruction takes where each player of the wrapper's
+    player scope chooses one they control as it resolves ("each opponent
+    chooses a creature they control and exiles it" — Sothera, the Supervoid:
+    ``player_scope: Opponent``, ``target_choice_timing: Resolution``, the
+    filter's ``controller: You`` the chooser): ``"theirs"`` under an opponent
+    scope, ``"either"`` under each player's, else ``None``. A filter whose
+    controller is the scoped player itself ("Each opponent returns a nonland
+    permanent they control ... to its owner's hand" — Dispersal; "each
+    opponent exiles a nonland, nontoken permanent they control" — Gilded
+    Ambusher: ``controller: ScopedPlayer``) names that player's permanent
+    however it is chosen. The players a vote or a friend-or-foe label picks
+    can be the controller ("You make this choice for yourself as well as each
+    other player" — Zndrsplt's Judgment's ruling): either side.
+
+    Two more ways the record names the scoped player's own permanent:
+
+    * a filter with no controller, chosen as it resolves, whose bound is
+      over the scoped player's own permanents (:func:`bound_over_scoped`:
+      "Each opponent exiles a creature with the greatest power among
+      creatures that player controls" — Olórin's Searing Light);
+    * the scoped player named through the player the ability targets (phase's
+      ``actor`` ``ParentTarget`` over a ``TargetOnly`` of a player, no wrapper
+      scope: "Target opponent exiles a creature they control" — Strategic
+      Betrayal, Blot Out, Doomfall, Azula, Cunning Usurper): ``"theirs"`` when
+      every player the ability targets is an opponent
+      (:func:`targeted_players`, the edicts' read of "that player"), else
+      ``"either"``."""
+    if root is None:
+        return None
+    owner = filter_controller(target)
+    if owner == "ScopedPlayer":
+        if effect_owner_voted_for(root, node):
+            return "either"
+        if (
+            effect_doer(node) == "ParentTarget"
+            and effect_owner_player_scope(root, node) is None
+        ):
+            return "theirs" if targeted_players(unit) == "opponents" else "either"
+    elif owner is None and bound_over_scoped(target):
+        if effect_wrapper_field(root, node, "target_choice_timing") != "Resolution":
+            return None
+    elif owner != "You" or (
+        effect_wrapper_field(root, node, "target_choice_timing") != "Resolution"
+    ):
+        return None
+    scope = effect_owner_player_scope(root, node)
+    if scope in OPPONENT_ACTOR_TAGS:
+        return "theirs"
+    if scope in EACH_PLAYER_SCOPES:
+        return "either"
+    return None
+
+
+def moved_by_each_scoped_player(
+    root: object, node: object, target: object, unit: AbilityUnit | None
+) -> bool:
+    """Whether each player of the wrapper's opponent or every-player scope
+    moves one permanent they control and pick as the instruction resolves
+    (CR 101.4: "If multiple players would make choices and/or take actions
+    at the same time, the active player (...) makes any choices required,
+    then the next player in turn order (...)"): the scoped player's own
+    permanent (:func:`chosen_by_a_scoped_player`), chosen on resolution
+    (phase's ``selection: at_resolution`` or ``target_choice_timing:
+    Resolution``). "Each opponent exiles a creature with the greatest power
+    among creatures that player controls" (Olórin's Searing Light), "Each
+    player returns a creature they control to its owner's hand" (Curfew),
+    "each opponent chooses a creature they control and exiles it" (Sothera,
+    the Supervoid), "Each foe returns a creature they control" (Zndrsplt's
+    Judgment). Not "For each player, exile up to one target nonland permanent
+    that player controls" (Unexplained Absence: you pick the targets)."""
+    if root is None or effect_owner_player_scope(root, node) not in EACH_PLAYER_SCOPES:
+        return False
+    if chosen_by_a_scoped_player(root, node, target, unit) is None:
+        return False
+    return picked_on_resolution(node) or (
+        effect_wrapper_field(root, node, "target_choice_timing") == "Resolution"
+    )
+
+
+def bound_over_scoped(target: object) -> bool:
+    """Whether a filter's bound is over the scoped player's own permanents: a
+    comparison with a greatest or least among what that player controls
+    (phase's ``PropertyAggregate`` whose population filter's controller is
+    ``ScopedPlayer``: "a creature with the greatest power among creatures that
+    player controls" — Olórin's Searing Light, whose ruling reads "If a player
+    controls two or more creatures tied for the greatest power among creatures
+    they control, that player chooses one of them to exile")."""
+    for prop in list_field(target, "properties"):
+        bound = getattr(prop, "value", None)
+        population = aggregate_filter(getattr(bound, "qty", None))
+        if population is not None and filter_controller(population) == "ScopedPlayer":
+            return True
+    return False
+
+
+#: :func:`edict_giver`'s values: each opponent, or the opponent the text or its
+#: event names; every player, you among them; a player the ability targets; a
+#: player the controller picks without targeting them (the controller of a
+#: permanent the ability targeted, a vote, a friend-or-foe label).
+GIVER_OPPONENTS = "opponents"
+GIVER_EACH = "each"
+GIVER_TARGET = "target"
+GIVER_CHOSEN = "chosen"
+#: The sides (``DeathLink.whose``) a permanent another player gives up is on.
+_GIVEN_UP_SIDES: frozenset[str] = frozenset({"theirs", "either"})
+#: The players a pile's split names that are the opponents
+#: (``SeparateIntoPiles.partition_subject``).
+_OPPONENT_PARTITIONS: frozenset[str] = frozenset({"EachOpponent", "AnOpponent"})
+
+
+def edict_giver(
+    unit: AbilityUnit | None,
+    node: TypedMirrorNode,
+    *,
+    side: str,
+    root: object = None,
+    target: object = None,
+    one: bool = True,
+    move: bool = False,
+    holder: str = "",
+) -> str:
+    """Who has to give up the permanent ``node`` takes off the battlefield
+    where that player picks it, or the text names it only by what it is (CR
+    701.21a: "A player can't sacrifice ... something that's a permanent they
+    don't control"; CR 608.2d: the choices an effect offers are announced
+    "while applying the effect"; CR 115.10: objects a spell doesn't target
+    "aren't chosen until the spell or ability resolves"; CR 101.4's example,
+    "Each player sacrifices a creature.": each player chooses one they
+    control). One of :data:`GIVER_OPPONENTS`, :data:`GIVER_EACH`,
+    :data:`GIVER_TARGET` or :data:`GIVER_CHOSEN`; ``""`` where the permanent
+    is the controller's own (``side`` is not another player's), or someone
+    else names it: a target, an "it", the card itself, the creature an Aura is
+    on, what a "choose …, then sacrifice the rest" leaves.
+
+    ``side`` is whose the permanent is (``DeathLink.whose``); ``root`` the
+    ability whose wrappers name who acts (``unit.node`` by default),
+    ``target`` the filter the instruction takes once an "it" is resolved
+    (``node``'s own by default), ``one`` whether it takes one permanent and
+    not every match, ``move`` whether it moves the permanent to another zone
+    than a graveyard (an exile, a return to hand, a tuck). ``holder`` is the
+    giver where an ability the card hands out has its own controller give the
+    permanent up: that player is the holder's controller (``"chosen"`` for
+    the creature an Aura enchants, which the Aura's controller targeted: CR
+    303.4a, "An Aura spell requires a target").
+
+    The shapes:
+
+    * a sacrifice of a filter, by its actor (:func:`sacrifice_actor`, the
+      rules reading): a targeted player (:func:`edict_targets_its_player`:
+      Diabolic Edict) ``target``; a player a vote or a friend-or-foe label
+      picks, or the controller of a permanent the ability targeted (Feast of
+      Worms, Pir's Whim) ``chosen``; every player ``each`` ("You and that
+      player each sacrifice a creature" — Infernal Offering), the opponents
+      where the permanent is theirs alone; an opponent ``opponents``;
+    * a sacrifice of "one of them" among targets the spell chose
+      (:func:`_tracked_set_source`: Incriminate) ``chosen``;
+    * a sacrifice of each object a loop names as "it", each by its controller
+      (:func:`_looped_object_controller`: Killing Wave);
+    * a sacrifice of the pile you chose of those another player split of
+      their own permanents ("Each opponent separates the creatures they
+      control into two piles. For each opponent, you choose one of their
+      piles." — Make an Example; its ruling: "'Their chosen pile' means the
+      pile of their permanents that you chose") by that player;
+    * a sacrifice phase left unparsed that every player it names makes ("each
+      player sacrifices X creatures" — Gluttonous Hellkite);
+    * a move of one permanent its controller picks as it resolves
+      (:func:`picked_on_resolution`, :func:`moved_by_each_scoped_player`,
+      :func:`chosen_by_a_scoped_player`: Curfew; Strategic Betrayal's
+      targeted opponent ``target``);
+    * an "it" each player of an opponent or every-player scope chose among
+      their own as the ability resolves (Foreboding Steamboat's "each player
+      chooses two creatures they control … Exile them").
+
+    Shared by the leave links (``DeathLink.giver``) and the edict walk."""
+    if side not in _GIVEN_UP_SIDES:
+        return ""
+    tag = tag_of(node)
+    if tag == "ChooseAndSacrificeRest":
+        return ""  # a keep-N: the player picks what stays
+    root = root if root is not None else getattr(unit, "node", None)
+    by_side = GIVER_OPPONENTS if side == "theirs" else GIVER_EACH
+    if tag == "Unimplemented":
+        return by_side if _recovered_mass_sacrifice(unit, node) else ""
+    filt = effect_filter(node)
+    if move:
+        return _move_giver(
+            unit,
+            node,
+            root=root,
+            target=target if target is not None else filt,
+            one=one,
+            by_side=by_side,
+        ) or _chosen_it_giver(unit, node)
+    if tag != "Sacrifice":
+        return _chosen_it_giver(unit, node)
+    if unit is not None and looped_population(unit, node) is not None:
+        return _looped_object_controller(unit, node) or ""
+    ftag = tag_of(filt)
+    if ftag == "ParentTarget":
+        return _pile_giver(unit, node) or _chosen_it_giver(unit, node)
+    if ftag == "TrackedSet":
+        source = _tracked_set_source(unit, node) if unit is not None else None
+        if (
+            unit is not None
+            and source is not None
+            and tag_of(source) == "TargetOnly"
+            and _tracked_set_actor(unit, source) is not None
+        ):
+            return GIVER_CHOSEN
+        return ""
+    if ftag not in OBJECT_FILTER_TAGS:
+        return ""
+    if edict_targets_its_player(unit, filt):
+        return GIVER_TARGET
+    if unit is not None and effect_owner_voted_for(unit.node, node):
+        return GIVER_CHOSEN
+    actor = (
+        sacrifice_actor(unit, node, rules=True)
+        if unit is not None
+        else _sac_actor_scope(node, None, rules=True)
+    )
+    if actor == TARGETED_PLAYERS:
+        return GIVER_CHOSEN
+    if actor == GIVER_OPPONENTS:
+        return GIVER_OPPONENTS
+    if actor == GIVER_EACH:
+        return by_side
+    # the side alone: an ability the card hands out, whose own controller
+    # gives the permanent up (the holder's controller)
+    return holder or by_side
+
+
+def _recovered_mass_sacrifice(unit: AbilityUnit | None, node: object) -> bool:
+    """Whether ``node`` is a sacrifice phase left unparsed that every player
+    its clause names makes (the recovery stage's mass reading: "each player
+    sacrifices X creatures" — Gluttonous Hellkite)."""
+    from mtg_utils._card_ir.recovery import MASS, recovered_on
+
+    recovered = recovered_on(unit, node) if unit is not None else None
+    return (
+        recovered is not None
+        and recovered.concept == "sacrifice"
+        and MASS in recovered.subject
+    )
+
+
+def _move_giver(
+    unit: AbilityUnit | None,
+    node: TypedMirrorNode,
+    *,
+    root: object,
+    target: object,
+    one: bool,
+    by_side: str,
+) -> str:
+    """:func:`edict_giver` for a move of one permanent its controller picks
+    as it resolves: the targeted player where phase names them as its doer
+    ("Target opponent exiles a creature they control" — Strategic Betrayal),
+    else the players the scope names (Curfew, Sothera, the Supervoid)."""
+    if not one:
+        return ""
+    picked = (
+        picked_on_resolution(node)
+        or moved_by_each_scoped_player(root, node, target, unit)
+        or (
+            chosen_by_a_scoped_player(root, node, target, unit) is not None
+            and (
+                effect_wrapper_field(root, node, "target_choice_timing") == "Resolution"
+                or effect_doer(node) is not None
+            )
+        )
+    )
+    if not picked:
+        return ""
+    return GIVER_TARGET if effect_doer(node) == "ParentTarget" else by_side
+
+
+def _chosen_it_giver(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
+    """:func:`edict_giver` for an "it" each player of an opponent or
+    every-player scope chose among their own as the ability resolves: the
+    ``TargetOnly`` just before it names the scoped player's permanent
+    (``ScopedPlayer``), chosen on resolution (Foreboding Steamboat's "each
+    player chooses two creatures they control … Exile them")."""
+    if unit is None or tag_of(getattr(node, "target", None)) != "ParentTarget":
+        return ""
+    heading = None
+    for c in unit.effects:
+        if c.node is node:
+            break
+        if tag_of(c.node) == "TargetOnly":
+            heading = c.node
+    if heading is None:
+        return ""
+    if (
+        filter_controller(getattr(heading, "target", None)) != "ScopedPlayer"
+        or effect_wrapper_field(unit.node, heading, "target_choice_timing")
+        != "Resolution"
+    ):
+        return ""
+    scope = effect_owner_player_scope(unit.node, heading)
+    if scope == "All":
+        return GIVER_EACH
+    return GIVER_OPPONENTS if scope == "Opponent" else ""
+
+
+def _pile_giver(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
+    """:func:`edict_giver` for a sacrifice of a pile: the player who split
+    their own permanents into the piles (``SeparateIntoPiles`` over the
+    battlefield, its ``partition_subject`` the opponents: Make an Example),
+    whichever pile is sacrificed."""
+    for pile in iter_typed_nodes(getattr(unit, "node", None)):
+        if tag_of(pile) != "SeparateIntoPiles":
+            continue
+        arms = (
+            getattr(getattr(pile, field, None), "effect", None)
+            for field in ("chosen_pile_effect", "unchosen_pile_effect")
+        )
+        if not any(arm is node for arm in arms):
+            continue
+        if (
+            tag_of(getattr(pile, "pile_source", None)) == "Battlefield"
+            and tag_of(getattr(pile, "partition_subject", None)) in _OPPONENT_PARTITIONS
+        ):
+            return GIVER_OPPONENTS
+    return ""
+
+
 def _slot_tag(slot: object) -> str | None:
     """A player slot's tag; a typeless ``Typed`` filter ("target opponent")
     reads as the player its controller names."""
