@@ -1325,6 +1325,33 @@ phase-rs issue.
   still counts itself as a victim on your side (`impact._its_own_victim` returns None):
   reading it out needs the card's own tokens among your creatures out. (d) Kuon's Essence:
   the flip card's enchantment face is read as its creature front (`impact.stays_as`).
+- **What the slice "before the edict lane becomes a label: four link misreads fixed at their
+  cause" left** (2026-12-11; ADR-0070's amendment of that title;
+  `~/mtg/tuner-work/cause-graph/impact/edict-link-fixes/`). (a) A COST in an ability an Aura
+  hands out is read as yours: the slice reads a granted ability's EFFECTS from its holder's
+  side (`deaths._held_by`, CR 109.5, 603.3a), but the holder's controller pays a cost (CR
+  602.2) and the removal number has no reading of another player's optional cost (it would
+  count it as removal of their creatures). Four Commander-legal Auras that enchant any
+  creature or land: Fallen Ideal and Animal Boneyard (theirs 0, would read 0.737 / 0.764 /
+  0.795 on limited / Brawl / Commander), Lunarch Mantle (0.759 / 0.781 / 0.803),
+  Consecrated by Blood (0.630 / 0.716 / 0.763); each stays in `sacrifice_outlets|you|`.
+  (b) A granted trigger's own unit is read only for the sacrificer and the damaged player
+  (`deaths._link`'s `granted`); passing it to every read moved five more cards by other
+  causes (`x2/`, `verdict-x2.txt`): Cruel Deceiver and Simic Basilisk (a granted "destroy
+  that creature" typed off its event, into every removal row; Simic Basilisk's own side
+  above the opponents' where Serpentine Basilisk reads theirs alone), Mirror Shield,
+  Vraska, Swarm's Eminence (typed a planeswalker without the creature, into every removal
+  row at 0), and the returns of Far Traveler, Constricting Sliver and Estrid's Invocation.
+  (c) No sacrifice link: Desolation (the parked "each player who tapped a land for mana
+  this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
+  holds the per-player condition) and Choice of Damnations (phase types "all but that many
+  permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
+  you don't" outcome). (d) THE GRAVEYARD-FILL NEED READS AN OPPONENTS-ONLY EDICT:
+  `need_builders._graveyard_fill_need` keys `edict_makers` for a creature card reaching
+  YOUR graveyard, and `need_model.satisfies` matches any scope; 104 Commander commanders'
+  pages hold 19 to 169 (median 103) cards that supply it only through
+  `edict_makers|opponents|` (Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
+  114 of 1,519). Read the scope (`each` only) or, after the label, the links' `giver`.
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
