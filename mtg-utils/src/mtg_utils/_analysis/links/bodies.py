@@ -29,6 +29,7 @@ from mtg_utils._analysis.links.deaths import (
     instructions,
     makes_creature_tokens,
     unit_delivery,
+    unit_use_facts,
     untapped_by,
     waits_for_its_carrier,
     x_needed_of,
@@ -122,7 +123,11 @@ class BodyLink:
     #: value, a cast elsewhere as none, the outcomes weighed, the creatures
     #: given up priced by supply; ``optional`` and ``own_condition`` are facts
     #: no number reads for a value. ``legacy.BODY`` turns each back to none
-    #: where the token count does not read it yet.
+    #: where the token count does not read it yet. ``sacrifices`` adds to the
+    #: creatures given up as it resolves those an activated ability's cost
+    #: sacrifices (``deaths.creatures_sacrificed``, the one owner of an
+    #: activation cost's creatures, through ``deaths.unit_use_facts``), as
+    #: the removal and card-draw links add them.
     conditional: bool = False
     own_condition: bool = False
     cast_elsewhere: bool = False
@@ -232,10 +237,17 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
         repeats = unit_repeats(
             unit, tree, attacks_again=True
         ) and not triggers_once_an_object(unit)
+        use: dict[str, Any] | None = None
         for _cnode, node in instructions(unit.effects):
             if not makes_creature_tokens(tree, unit, node):
                 continue
+            if use is None:
+                use = unit_use_facts(tree, unit)
             facts = _record_facts(tree, unit, node)
+            # an activation cost's creatures beside those the record says it
+            # gives up as it resolves, as the removal and card-draw links
+            # add them (``draws._tree_links``)
+            facts["sacrifices"] += use.get("sacrifices", 0)
             out.append(
                 BodyLink(
                     card=tree.name,

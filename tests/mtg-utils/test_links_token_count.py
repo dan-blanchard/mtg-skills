@@ -481,6 +481,26 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     assert impact.bodies(card, one) > 2.002
 
 
+def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
+    """``impact.paced`` on ``BodyLink.sacrifices`` for an activation cost's
+    creatures (``deaths.creatures_sacrificed``, the one owner of an activation
+    cost's creatures, CREATURE-COST; ADR-0070's amendment "the token count,
+    slice 5"): "Sacrifice two creatures: Create a 3/1 red Beast creature token
+    named Carnivore." (Tooth and Claw). The cap binds on no measured board
+    (Commander: 1.1638, as before the slice), so a test board with two
+    creatures of yours and none arriving (``your_creatures`` 2, ``arrivals``
+    0) pays for one use: one Carnivore. Mutation-proof: without the cap the
+    test board reads more than one."""
+    card = test_card("Tooth and Claw")
+    (link,) = bodies.card_body_links(card)
+    assert (link.sacrifices, link.repeatable, link.unpriced) == (2, True, ())
+    assert 1.1618 < impact.bodies(card, impact.COMMANDER) < 1.1658
+    two = dataclasses.replace(impact.COMMANDER, your_creatures=2.0, arrivals=0.0)
+    assert 0.998 < impact.bodies(card, two) < 1.002
+    monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
+    assert impact.bodies(card, two) > 1.002
+
+
 def test_an_x_the_caster_pays_is_the_links_own_fact():
     """``BodyLink.x_needed`` (the coordinator's G100): "If X is 5 or more,
     create a token that's a copy of that creature." (Blue Sun's Twilight)

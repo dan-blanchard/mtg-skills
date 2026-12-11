@@ -600,8 +600,9 @@ derived fact reads, its free choices (``Terms.choice``, 139 links) and the
 payments on cast or resolution it gives up (64 links: the views read them
 for ``optional`` and the wait); an activated ability's own cost creatures
 (``deaths.creatures_sacrificed``, the use fact the other families add to
-their ``sacrifices``: 18 body links on 17 cards; ``BodyLink.sacrifices`` is
-the resolving part alone). Two shapes the rulings hold have no row: a
+their ``sacrifices``: 18 body links on 17 cards; ``BodyLink.sacrifices`` was
+the resolving part alone, and adds them since the token count's slice 5, as
+the other families do). Two shapes the rulings hold have no row: a
 trigger's event written as a condition (the L48 shape, 7 links on 7 cards:
 the record reads no condition for the event,
 :data:`terms.TRIGGER_EVENT_CONDITIONS`; 2 of them, D-7 Battle Cruiser's and

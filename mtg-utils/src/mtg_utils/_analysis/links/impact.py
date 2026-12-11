@@ -4224,8 +4224,8 @@ def body_readings(
 
 class _Given(NamedTuple):
     """What :func:`paced` reads of a body link: the plain creatures of the
-    controller's its use gives up as it resolves (``BodyLink.sacrifices``),
-    and no other supply."""
+    controller's its use gives up, as it resolves and in an activation cost
+    (``BodyLink.sacrifices``), and no other supply."""
 
     sacrifices: int
     counter_uses: Uses | None = None
@@ -4278,8 +4278,9 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             use_kind=read.use_kind,
         )
         if repeatable and read.sacrifices:
-            # the plain creatures given up as it resolves, no more often than
-            # you have them (CREATURE-COST, :func:`paced`)
+            # the plain creatures given up as it resolves or as its cost is
+            # paid, no more often than you have them (CREATURE-COST,
+            # :func:`paced`)
             count = paced(
                 count,
                 _Given(read.sacrifices),
