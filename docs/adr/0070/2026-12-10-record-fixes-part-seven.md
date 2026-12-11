@@ -1,0 +1,262 @@
+## Amendment, 2026-12-10: record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong
+
+The rows part six measured and stopped on (DRAW L2d, L2i, DEATH L16e) and the link facts
+parts four to six logged known wrong. Each built fix is one commit. Proofs with the proof
+kit over every card the bulk holds (35,447 in this bulk's `CardPool.by_name`), outputs in
+`~/mtg/tuner-work/cause-graph/impact/record-fixes-7/` (one `noneeds` dump per commit,
+`verdict-<sha>-vs-<prev>.txt` against the commit before, main's baseline
+`kit/baselines/c0914da8…` (30df13b3) for the first; probes in `probe/`). Card texts are the
+repository's own lookups (`kit/card.sh`, `cards/`); rules are `rules-lookup` on the
+2026-06-19 rules file (`rules.txt`).
+
+### The rulings used (quoted from the rulings digest, `drafts/rulings-digest.md`)
+
+- ONE-VALUE: "Every condition in every per-card number reads ONE value, 0.70, whoever's
+  the condition is" / "The link facts (`own_condition`, `gives_up`, `Branch.own`) stay as
+  facts; nothing reads them for a value."
+- G54: ""Do X. If you do, Y" with X mandatory is a cost priced by its supply. (...) Giving
+  up the card itself is always payable and is no condition".
+- G107 (the coordinator's): "Ib Halfheart, Goblin Tactician's trigger reads no condition, by
+  the owner's G54 (what it gives up is the trigger's own blocked Goblin): 0.181 opposing
+  creatures on Commander, today's reading, not 0.127. Held behind DEATH L16e until the record
+  names that Goblin as what is given up."
+- G58: "an "unless [you do something else]" of the controller's own is the controller's
+  option, declined (CR 118.12a ...)".
+- R13: "an "instead" or "otherwise" the arm its condition gives at that condition's (...)
+  value and the other arm at the rest of it".
+- G95 (the coordinator's): Bounty of the Luxa "reads as the rulings on an "otherwise" and the
+  count-once ceiling give it, known wrong".
+
+### Fix 1: card draw reads a recovered discard of a stated count (891d44b5)
+
+The recovery stage reads a parked discard (its `discard` token); card draw read only typed
+`Discard` nodes (`draws._takes`). The census (`probe/recdiscard.txt`): 19 cards on the bulk
+hold a recovered discard and a card-draw link. A discard is a card taken from the hand (CR
+701.9a: "To discard a card, move it from its owner's hand to that player's graveyard") where
+the shared clause grammar reads a count the clause states alone
+(`clause_grammar.parked_discard_count`: "discard a card", "discard one of them", "discard
+two cards"), through `recovery.parked_discard` (the recovered node, not another player's
+cards, `recovery.is_theirs`). Not read: a discard under a condition ("discard a card unless
+..."), beside an alternative ("discard a card or sacrifice a permanent" — Eumidian
+Wastewaker), of no number ("discard the rest" — Breakthrough; "one or more land cards" —
+Loamcrafter Faun), another player's (Fall, Khorvath's Fury), or in another ability or a
+delayed trigger's body (Heightened Awareness, Indominus Rex, Alpha, Kardum, Patron of Flames).
+DRAW L2d's family W4 skips a parked clause card draw now reads; no card leaves the row.
+
+Movers, limited / Brawl / Commander (card draw, read by nothing in the tuner; the uses and
+the delivered share the number's own, a loot's discard 1 taken and 1 filtered at 0.25):
+
+| card | text | main | now | hand |
+|---|---|---|---|---|
+| Soldevi Sage | "Draw three cards, then discard one of them." | 1.3066 / 1.9700 / 1.6227 | 0.9800 / 1.4775 / 1.2170 | main x 2.25 / 3 |
+| Casting of Bones | "When enchanted creature dies, draw three cards, then discard one of them." | 2.2961 / 2.3803 / 2.4769 | 1.7221 / 1.7852 / 1.8577 | main x 2.25 / 3 |
+| Krovikan Sorcerer | "{T}, Discard a black card: Draw two cards, then discard one of them." | 0.5180 / 0.7429 / 0.6392 | 0.2072 / 0.2971 / 0.2557 | main x 0.5 / 1.25 (its two {T} abilities alternatives) |
+
+Verdict (`verdict-891d44b5-vs-c0914da8….txt`): numbers on those three cards, link facts on
+the same three, lanes 0, the table scan clean.
+
+**Handed back, not built: a discard under an "unless".** CR 118.12a: "[Do something]
+unless [a player does something else]" means the same thing as "[A player may do something
+else]. If [that player doesn't], [do something]." Five cards, read today with no discard
+(Commander; a use's cards per reading; the other boards scale alike):
+
+| card | the "unless" | today | discard in full (a loot) | discard at 0.70 | discard at 0.30 |
+|---|---|---|---|---|---|
+| Oblivious Bookworm (L2d, one use) | "unless a permanent entered the battlefield face down under your control this turn or you turned a permanent face up this turn" | 0.873 | 0.675 (repeating) | 1.283 (repeating) | 2.094 (repeating) |
+| Timeline Inquiry | "unless this spell was cast using teamwork" (an optional additional cost) | 2.399 | 1.799 | 1.979 | 2.219 |
+| Katara, Seeking Revenge | "unless her additional cost was paid" | 0.839 | 0.210 | 0.399 | 0.650 |
+| Waterbending Lesson | "unless you waterbend {2}" (a payment as it resolves) | 2.399 | 1.799 | 1.979 | 2.219 |
+| Wonderscape Sage | "unless that land had a nonbasic land type" (the land its own cost returned) | 0.541 | 0.135 | 0.257 | 0.419 |
+
+Readings beside the rulings' words: G58 reads the controller's own "unless" as declined
+(the discard in full); "a condition or an unread limit never raises a number" (the
+count-once ceiling) also gives the loot as the floor; ONE-VALUE read on the escape (CR
+118.12a's "[may do something else]") puts the discard in the rest arm at 0.30 (R13), as
+an "unless" of another player's is built (the instruction at the condition value, 0.70)
+puts it at 0.70; an optional additional cost is a kicker, a condition (either/or outcomes'
+S8); the land Wonderscape Sage's own cost returns is the controller's own pick
+(`reads.met_by_own_pick`). Recommendation: G58's words, the discard in full, for the
+controller's own escape (Waterbending Lesson, Katara, Timeline Inquiry) and the game-state
+escape (Oblivious Bookworm, a repeating loot 0.675, L2d deleted then); Wonderscape Sage no
+discard by its own pick. The coordinator's question; L2d holds Oblivious Bookworm,
+Academy Loremaster (its "spells they cast this turn cost {2} more" a tax no ruling
+prices) and Elfhame Sanctuary (its skipped draw step, CR 614.10 and 504.1, a card taken no
+link fact carries; L2c's too).
+
+### Fix 2: a noncreature's own combat trigger goes off on its animated turns (443d11cc)
+
+"{U}{R}: Until end of turn, this artifact becomes a 2/1 blue and red Elemental artifact
+creature. Whenever this artifact deals combat damage to a player, you may draw a card. If
+you do, discard a card." (Izzet Keyrune). CR 208.3: "A noncreature permanent has no power
+or toughness"; CR 302.6: a creature "can't attack unless it has been under its controller's
+control continuously since their most recent turn began". The census of noncreature,
+non-Vehicle cards with a trigger on their own combat (`probe/animcombat-main.txt`): twelve
+legal cards animate themselves by their own activated ability, Izzet Keyrune, Frostwalk
+Bastion and the ten Restless lands (Ebony Fly's animation, an X a die roll gives, is not
+read; its trigger has no link); Spacecraft are creatures by a station tier (a
+condition, G53), and the rest watch another creature. Of them, only card-draw links exist
+(Izzet Keyrune; Restless Vents, Spire, Anchorage); no removal, mana or token link has the
+shape (Frostwalk Bastion's tap and the other Restless lands' triggers read nothing).
+
+The trigger now carries its card's own animation (`deaths.animated_by`: the cheapest own
+activated ability whose `GenericEffect` lasting until end of turn makes the card itself a
+creature, `reads.animates`; its mana and use-rate kind), a use fact the removal and
+card-draw links carry; `impact.use_turns` reads it as the animation's measured use rate
+each turn (E28's table at its mana) times the trigger's own rate that turn, from the turn
+after the card arrives (`deaths._can_be_sick` reaches such a card). DRAW L2i and its family
+W9 go. The mana number and `bodies` do not read the fact (nothing on the bulk needs it).
+
+| card | main (L / B / C) | now | hand (C: animations over a game x rate x 0.95 x cards a use) |
+|---|---|---|---|
+| Izzet Keyrune | 0.1913 / 0.1984 / 0.2064 | 0.0491 / 0.0598 / 0.0725 | 0.9690 x 0.315 x 0.95 x 0.25 |
+| Restless Vents ("Whenever this land attacks, you may discard a card. If you do, draw a card.") | 0.2371 / 0.3016 / 0.3507 | 0.0520 / 0.0804 / 0.0976 | 0.9780 x 0.42 x 0.95 x 0.25 |
+| Restless Spire ("scry 1") | 0.2837 / 0.3841 / 0.4256 | 0.0620 / 0.0901 / 0.1051 | 1.0538 x 0.42 x 0.95 x 0.25 |
+| Restless Anchorage ("create a Map token") | 0.1981 / 0.2682 / 0.2972 | 0.0363 / 0.0561 / 0.0681 | 0.9780 x 0.42 x 0.95 x 0.6983 x 0.25 |
+
+The animations are the number's own profile on the card's own stay (`stays_as`: an
+artifact's `other`, a land's `other_land`), from the turn after it arrives; part six's
+probe read 0.112 for the Keyrune with no stay and no wait (1.4929 animations). Stated, not
+measured: the attack and combat rates are a creature's (E20), so a land its player animates
+(mostly to attack) is read attacking no more often than any creature.
+
+Verdict (`verdict-443d11cc-vs-891d44b5.txt`): numbers on those four cards; the new field
+`animation` is on every leave, death and card-draw link (15,464 cards differ in the raw
+diff), and with it set aside the facts differ on the four cards alone
+(`probe/factsdiff.py`); lanes 0; the scan clean (38 rows).
+
+### Fix 3: the record names the trigger's own object given up (2ee83716)
+
+"Whenever another Goblin you control becomes blocked, sacrifice it. If you do, it deals 4
+damage to each creature blocking it." (Ib Halfheart, Goblin Tactician; CR 701.21a: "A
+player can't sacrifice (...) something that's a permanent they don't control"). Phase types
+the "it" as `ParentTarget` naming no earlier object (the shared anaphora walk,
+`boosts.named_object`, names none: the trigger's own object). A mandatory sacrifice of the
+permanent a trigger's event names, named as the controller's own, is the payment
+`event_object` (`terms._event_object`), which `terms.paid_mandatory` prices as it prices the
+card itself (G54, G107): no condition. DEATH L16e no longer turns the card; its predicate
+skips a wait `paid_mandatory` prices, and the row narrows (3 to 2) to Giant Albatross and
+Which of You Burns Brightest? (mana paid as a trigger or a spell resolves, held until a rate
+is measured; DEATH L64 keeps Winter's Chill and Boulder Jockey). No number moves: Ib
+Halfheart 0.1617 / 0.1729 / 0.1810 opposing creatures as before (0.127 on Commander at the
+condition value, out of the limited and Brawl removal rows).
+
+### Fix 4: three facts logged known wrong (fea92ea4)
+
+- (a) `terms.gated_by_its_trigger` writes a hideaway play's gating event as the
+  controller's own where the trigger names them as the event's player
+  (`reads.triggering_player_side`): Widespread Thieving's "Whenever you cast a
+  multicolored spell" `own_condition` False to True; Smuggler's Buggy's and Watcher for
+  Tomorrow's stay the game's.
+- (b) `reads.acts_on_earlier_result` walks past an earlier clause that itself acts on a back
+  reference (it names no object of its own) or that phase parked (no back reference can
+  name what it made): Break Out's and Whiskervale Forerunner's "Put the rest on the bottom
+  of your library in a random order" (the cards looked at, phase's `TrackedSet`) and
+  Forgotten Lore's and Shrouded Lore's "Then put the last chosen card into your hand"
+  (which happens whether or not {G} was paid) carry no wait; Party Thrasher, Canoptek
+  Wraith and Redcap Gutter-Dweller still carry theirs. One number moved, by the carry's
+  own rule (record fixes, part five, fix 5, the coordinator's G92: "it acts on the objects
+  that clause made, so it happens only if that clause did"), and was not in the brief's
+  list: Intet, the Dreamer ("Whenever Intet deals combat damage to a player, you may pay
+  {2}{U}. If you do, exile the top card of your library face down. You may look at that
+  card for as long as it remains exiled. You may play that card without paying its mana
+  cost ..."), whose play the walk reached past the "look" clause to the exile that waits
+  on the payment: mana paid as a trigger resolves reads the one condition value (ONE-VALUE;
+  no rate measured for it), card draw 0.1616 / 0.3186 / 0.3141 to 0.1131 / 0.2230 / 0.2199
+  (main x 0.70, one use: DRAW L2d). Read by nothing in the tuner; the brief asked for no
+  mover here, so the coordinator may hold it (by the text the play does wait on the
+  payment).
+- (c) Another player's "may" is aligned by the side the instruction's player slot names
+  (`terms._Builder._gains_for`, `reads.instruction_player`'s `side`), not by who decides:
+  Bane, Lord of Darkness's "target opponent may have you draw a card" False, as Shakedown
+  Heavy's; Harbor Guardian's "defending player may draw a card" stays True. Covenant of
+  Minds's "Target opponent may choose to put those cards into your hand", a clause phase
+  parked, stays True, known wrong.
+- (d) Measured and handed back (each moves a number; no ruling settles the text's reading):
+
+| card | text | today (Commander) | the text's reading | what it needs |
+|---|---|---|---|---|
+| Bounty of the Luxa | "remove all flood counters (...) If no counters were removed this way, put a flood counter on this enchantment and draw a card. Otherwise, add {C}{G}{U}." | cards 0.415, mana 2.903 | the arms alternate: about half each repeating reading, cards about 1.22 (2.445 / 2), mana about 4.84 (2.903 / 0.30 / 2) | an alternation outcome (a condition on a counter the same ability places and removes); G95 keeps today's |
+| Candles of Leng | "If it has the same name as a card in your graveyard, put it into your graveyard. Otherwise, draw a card." | 0.236 (the rest arm at 0.30 of 0.788) | in a singleton deck a revealed nonbasic card rarely shares a name, a basic land often: between 0.236 and 0.788 | a measured share of revealed cards that match the graveyard (basics by the deck); ONE-VALUE gives today's |
+| Rose Room Treasurer | "create a Treasure token if this is the first or second time this ability has resolved this turn. Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." | mana 0.618; removal theirs 0.575, in every board's removal row | a per-turn cap of two nearly always met: mana about 1.289, the damage arm nearly never (out of the removal rows) | the cap read as a limit (`use_turns`' `cap`), a reading of "the first or second time this turn" no ruling gives; tuner-read (its removal row) |
+
+Recommendation: keep all three as built until the coordinator rules (Rose Room Treasurer
+moves a removal row).
+
+Verdicts: fix 3 (`verdict-2ee83716-vs-443d11cc.txt`) no number and no link fact the kit
+dumps (the record's payment is not one), the scan clean with L16e at 2; fix 4
+(`verdict-fea92ea4-vs-2ee83716.txt`) card draw on Intet, the Dreamer alone, link facts on
+Intet and Widespread Thieving, lanes 0, the scan clean.
+
+### The remaining blocked rows (item 5: measured, handed back)
+
+Every row still blocked in the four older tables after this slice, what it waits on, and
+whether a record fix could release it. "Ruled" is a hold the rulings make; "measurement" a
+supply or rate the board does not have; "record" a gap a record or grammar fix could close.
+
+- DRAW L2a (17 cards, Ravos, Soultender), L2b (4, Endless Horizons), L2c (10, Ratcatcher;
+  Elfhame Sanctuary): ruled (G72), released by a measured stock of the named kind in the
+  graveyard, the card's own exile pile, the library. No record fix.
+- DRAW L2d (4: Oblivious Bookworm, Academy Loremaster, Intet, the Dreamer, Shanna,
+  Purifying Blade): the coordinator's reading of an "unless" of the controller's own (fix
+  1's question) for Oblivious Bookworm; a ruling for Academy Loremaster's tax; a link fact
+  for Elfhame Sanctuary's skipped draw step (a record or link fix once ruled).
+- DRAW L2e and L65 (1: Ardent Dustspeaker): ruled (G97), a measured stock of instant and
+  sorcery cards in the graveyard.
+- DRAW L2g (2: Cosmic Cube; Kiora, Sovereign of the Deep): record: a constraint on which of
+  a pool of exiled cards may be cast (a filter on a pool); no number moves either way.
+- DRAW L2j (1: Lynde, Cheerful Tormentor): ruled (G84), a measured stock of the controller's
+  Curses.
+- DRAW L19b (2: Evercoat Ursine, Dragon-Kami's Egg): record: phase names no
+  `ExiledBySource` for these plays (a link to the hideaway pile the record cannot make).
+- DRAW L33b (2: Advice from the Fae, Matter Reshaper): record: an outcome kind for a
+  parked "Otherwise" whose arms share one `Dig`, and one that is also a decline.
+- MANA L27b (1: Orochi Merge-Keeper): the mana number weighing an upgrade granted beside a
+  plain ability in another unit (G57 across two abilities): a number's read, not the record.
+- DEATH L5 (6: Fire Juggler and the clash cards): ruled (G56 keeps the one condition value
+  for a clash); a number reading "won" outcomes would release it.
+- DEATH L5b (1: Crooked Scales): ruled (G93), the repeats a {3} buys.
+- DEATH L64 (2: Winter's Chill, Boulder Jockey): record (the payer of "its controller may
+  pay {1} or {2}" for each chosen attacker) and Boulder Jockey's unparsed {D} (legal
+  nowhere).
+- DEATH L28c (2: Tahngarth's Rage, Homarid): ruled for Tahngarth's Rage (G68); record: a
+  condition the record cannot place (`terms._unplaced_held`).
+- DEATH L16e (2: Giant Albatross, Which of You Burns Brightest?): measurement: a rate for
+  mana paid as a trigger or spell resolves.
+- DEATH L17c (1: Devouring Sugarmaw): ruled (G99), a measured supply of creature tokens.
+- USES L60 (7, all legal nowhere): record: costs outside the game's actions; no legal card.
+- USES L60b (1: Soul Diviner): grammar: a list of card types; no number moves.
+
+So the record step is nearly done for the four older tables: three rows (L2g, L19b, L33b)
+and parts of L2d, L64 and L28c wait on a record or grammar fix; the rest wait on a
+ruling or a measured supply or rate.
+
+### The simplify pass
+
+One reviewer over the slice's source diff, quality only (eeb1986a, no value moving):
+`deaths._self_animations` memoized on the tree (`reads.memo_on`), its duration test on the
+effect; `deaths.animated_by` returns first where the card animates itself not at all;
+`terms._align`'s docstring names `_gains_for`; `terms._event_object` reads the watched
+filter's controller with its unit. Skipped: folding `_gains_for` into `_who` with a flag
+(two readings kept apart by name).
+
+### The proof
+
+The full dump of eeb1986a against main's baseline
+(`verdict-eeb1986a-full-vs-c0914da8….txt`): numbers moved on 8 cards, all card draw (Soldevi
+Sage, Casting of Bones, Krovikan Sorcerer; Izzet Keyrune, Restless Vents, Spire,
+Anchorage; Intet, the Dreamer); link facts differ on 15,464 cards in the raw diff, all by
+the new `animation` field on every leave, death and card-draw link, and with it set aside
+on 9 cards (the eight and Widespread Thieving's `own_condition`; `probe/factsdiff.py`);
+lanes 0; the table scan 38 rows, none not ok; the need pages unchanged in their top 10 and
+top 25 on both boards (`topn-commander.txt`: 0 of 503; `topn-brawl.txt`: 0 of 342); no
+removal or wipe row answer differs. VERDICT: "nothing the tuner reads moved (no scoring
+run needed)".
+
+The standing checks on eeb1986a (`standing-checks-eeb1986a.txt`,
+`standing-tree-eeb1986a.json`, moved into the folder): a/b PASS 40, c PASS. CI's checks
+(`tools/ci.sh`) on the docs commit: `ci-<sha>.txt`.
+
+### The tables
+
+As the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8 (six
+blocked), USES 3 (two blocked), BODY 13 (twelve blocked).

@@ -237,3 +237,23 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         if d.who == "another" and d.how == "may"
     ]
     assert decider.aligned is aligned
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        # "you may pay {2}{U}. If you do, exile the top card of your library face
+        # down. You may look at that card (...) You may play that card": the
+        # play now carries the payment's wait past the "look" clause (the
+        # carry of record fixes, part five, fix 5; mana paid as a trigger
+        # resolves keeps the one condition value): main x 0.70 (0.1616 /
+        # 0.3186 / 0.3141, one use, DRAW L2d)
+        ("limited", 0.1616 * 0.70),
+        ("brawl", 0.3186 * 0.70),
+        ("commander", 0.3141 * 0.70),
+    ],
+)
+def test_intets_play_waits_on_its_payment(board, hand):
+    assert cards_gained(
+        test_card("Intet, the Dreamer"), BOARDS[board]
+    ) == pytest.approx(hand, abs=0.002)

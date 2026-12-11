@@ -748,7 +748,14 @@ split off L1p and held by the coordinator's G102, keeps a flip the record
 holds no share for at the reading before (Mirror March, Flock of Rabid
 Sheep). An "if you win" no flip gives (Side to Side's arm-wrestle, legal
 nowhere) still reads whole: the token count weighs no "won".
-The tables as the code has them now: :data:`DRAW` 13 rows (eleven
+Record fixes, part seven (ADR-0070's amendment "record fixes, part seven: a
+recovered discard, a keyrune's animation, a Goblin given up, and the facts
+logged known wrong"): card draw reads a parked discard of a count its clause
+states (``recovery.parked_discard``; L2d's W4 skips it, no card leaving); a
+noncreature's own combat trigger carries its animation (``deaths.animated_by``;
+L2i and W9 deleted); the trigger's own object given up is priced
+(``event_object``; L16e narrowed to two cards).
+The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
 blocked), :data:`USES` 3 (two blocked), :data:`BODY` 13 (twelve blocked).
 

@@ -1459,6 +1459,22 @@ phase-rs issue.
   Old Man Willow, Territorial Aetherkite, Loamcrafter Faun) waits on `unknown`: read when its
   clause is (phase, or the recovery grammar). (f) No floor for a free option worse than
   declining was built: no card on the bulk has one (every view mover rose).
+- **What record fixes, part seven left** (2026-12-10, ADR-0070's amendment "record fixes,
+  part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts
+  logged known wrong"; proofs `~/mtg/tuner-work/cause-graph/impact/record-fixes-7/`). (a) A
+  discard under an "unless" (Oblivious Bookworm, Katara, Seeking Revenge, Timeline Inquiry,
+  Waterbending Lesson, Wonderscape Sage): the coordinator's question, the amendment's table
+  of readings. (b) A parked discard of no stated number or beside an alternative
+  (Breakthrough, Loamcrafter Faun, Eumidian Wastewaker) unread. (c) The animation's use
+  rate times a creature's combat rate is stated, not measured (a land its player animates
+  likely attacks more often than any creature); the mana number and `bodies` do not read
+  `animation` (no card needs it); Ebony Fly's animation behind a die roll is not read. (d)
+  Covenant of Minds's parked "Target opponent may choose to put those cards into your hand"
+  stays `aligned` True, known wrong. (e) Bounty of the Luxa (alternating arms), Candles of
+  Leng (a name match a singleton deck rarely makes, a basic often) and Rose Room Treasurer
+  (a per-turn cap of two read as a condition; its removal arm in every removal row): handed
+  back with numbers. (f) Intet, the Dreamer's play now waits on its {2}{U} payment (0.3141
+  to 0.2199 cards on Commander), by the carry's rule: to confirm.
 - **What record fixes, part six left** (2026-12-08, ADR-0070's amendment "record fixes,
   part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d: card draw reads a
