@@ -501,6 +501,56 @@ def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
     assert impact.bodies(card, two) > 1.002
 
 
+@pytest.mark.parametrize(
+    ("name", "before", "hand"),
+    [
+        # "At the beginning of your upkeep, put a spore counter on this
+        # creature. Remove three spore counters from this creature: Create a
+        # 1/1 green Saproling creature token." (Thallid, a creature of mana
+        # value 1): a counter each upkeep from the turn after it arrives (CR
+        # 500.1), so a token three upkeeps after each copy arrives and every
+        # third after while it is out, 0.4363 tokens; its use rate from that
+        # turn (the "other cost" row) reads fewer, 0.3120, and the smaller is
+        # taken (``paced``), as the removal number reads Thorn Thallid
+        ("Thallid", 1.0135, 0.3120),
+        # "Whenever you cast an artifact spell, you may put a charge counter
+        # on this artifact. Remove three charge counters from this artifact:
+        # Create a 3/3 colorless Golem artifact creature token." (Golem
+        # Foundry, an artifact of mana value 3): a counter at the narrow cast
+        # rate (0.192 in the round a copy arrives, 0.3093 a turn after,
+        # measured on limited and carried to Commander, as the card-draw and
+        # removal numbers carry it), three before a Golem: 0.0378 by the use
+        # rate, under the 0.0434 the counters pay for
+        ("Golem Foundry", 1.2981, 0.0378),
+        # "Landfall — Whenever a land you control enters, you may put a quest
+        # counter on this enchantment. Remove three quest counters from this
+        # enchantment and sacrifice it: Create a 7/1 red Elemental creature
+        # token with trample and haste. (...)" (Zektar Shrine Expedition, an
+        # enchantment of mana value 2): once, on the turn the third landfall
+        # after the cast comes (the measured land drops), while it is out
+        ("Zektar Shrine Expedition", 0.8773, 0.2512),
+    ],
+)
+def test_a_cost_the_card_supplies_itself_is_a_delay(name, before, hand):
+    """The owner's G85 ("All three, as first ruled"): a cost paid from what
+    the card's own trigger makes (its own counters, tokens of a kind it
+    makes, its own energy) is a delay read on the board's rates
+    (``deaths.own_refill`` as ``BodyLink.counter_uses``; ``impact.refill_wait``
+    and ``impact.counter_bound`` through ``use_turns`` and ``paced``), as the
+    removal, mana and card-draw numbers read it (ADR-0070's amendment "the
+    token count, slice 5"). Hand values on the Commander board from the
+    board's raw inputs (``token-value-5/hand.py``). Mutation-proof: with the
+    refill not read the card reads ``before``, main's reading."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    assert impact.refill_of(link) is not None
+    got = impact.bodies(card, impact.COMMANDER)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+    plain = dataclasses.replace(link, counter_uses=None)
+    unread = impact.body_worth(card, plain, impact.COMMANDER)
+    assert before - TOLERANCE < unread < before + TOLERANCE
+
+
 def test_an_x_the_caster_pays_is_the_links_own_fact():
     """``BodyLink.x_needed`` (the coordinator's G100): "If X is 5 or more,
     create a token that's a copy of that creature." (Blue Sun's Twilight)

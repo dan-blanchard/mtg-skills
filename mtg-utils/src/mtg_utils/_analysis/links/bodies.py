@@ -44,6 +44,7 @@ from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.outcomes import Branch, GroupKey
+    from mtg_utils._analysis.links.supplies import Uses
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
@@ -135,6 +136,15 @@ class BodyLink:
     opponent_decides: bool = False
     sacrifices: int = 0
     branch: tuple[Branch, ...] = ()
+    #: How many uses an activated ability's cost of counters or supplies can
+    #: be paid for (``deaths.counter_uses``, through ``deaths.unit_use_facts``,
+    #: the removal and card-draw links' fact): the counters the card enters
+    #: with, or the card's own refill (``deaths.own_refill``, a
+    #: ``supplies.Refill``: its own counters, tokens of a kind it makes, its
+    #: own energy, made by a trigger the board rates). ``impact.bodies`` reads
+    #: the refill alone, as a delay (the owner's G85, "All three, as first
+    #: ruled"), and not yet the counters a card enters with.
+    counter_uses: Uses | None = None
     #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
@@ -248,6 +258,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             # gives up as it resolves, as the removal and card-draw links
             # add them (``draws._tree_links``)
             facts["sacrifices"] += use.get("sacrifices", 0)
+            facts["counter_uses"] = use.get("counter_uses")
             out.append(
                 BodyLink(
                     card=tree.name,

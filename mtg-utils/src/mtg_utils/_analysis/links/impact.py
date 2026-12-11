@@ -3697,8 +3697,9 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
     return tuple(out)
 
 
-def refill_of(link: Paced) -> Refill | None:
-    """The card's own refill a link's cost spends (``counter_uses``), if any."""
+def refill_of(link: Paced | BodyLink) -> Refill | None:
+    """The card's own refill a link's cost spends (``counter_uses``), if any:
+    a removal, mana, card-draw or body link's."""
     uses = link.counter_uses
     return uses if isinstance(uses, Refill) else None
 
@@ -4225,7 +4226,9 @@ def body_readings(
 class _Given(NamedTuple):
     """What :func:`paced` reads of a body link: the plain creatures of the
     controller's its use gives up, as it resolves and in an activation cost
-    (``BodyLink.sacrifices``), and no other supply."""
+    (``BodyLink.sacrifices``), and the card's own refill its activation cost
+    spends (``BodyLink.counter_uses`` where it is a :class:`supplies.Refill`,
+    :func:`refill_of`), and no other supply."""
 
     sacrifices: int
     counter_uses: Uses | None = None
@@ -4256,7 +4259,15 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
         # the cast of the card paid that much more (the coordinator's G100),
         # as a timed sweep's X is read (``cast_turn.sweep_cast_turn``)
         paid = mana_value + read.x_needed
-        count = times(
+        # a cost paid from what the card's own text makes (its own counters,
+        # tokens of a kind it makes, its own energy) is a delay read on the
+        # board's rates, not a chance (the owner's G85, "All three, as first
+        # ruled"): the use waits for the turn the refill first pays it and is
+        # bounded by the uses it pays for (:func:`refill_wait`,
+        # :func:`counter_bound`), as in the removal, mana and card-draw
+        # numbers; the counters a card enters with are not read here
+        refill = refill_of(read)
+        profile = use_turns(
             read.delivery,
             paid,
             board,
@@ -4276,21 +4287,21 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             wait=wait,
             arrival_share=arrival_share,
             use_kind=read.use_kind,
+            refill=refill,
         )
-        if repeatable and read.sacrifices:
-            # the plain creatures given up as it resolves or as its cost is
-            # paid, no more often than you have them (CREATURE-COST,
-            # :func:`paced`)
-            count = paced(
-                count,
-                _Given(read.sacrifices),
-                paid,
-                board,
-                repeatable=True,
-                start=paid,
-                stays=stays,
-            )
-        return count
+        # the plain creatures given up as it resolves or as its cost is paid,
+        # no more often than you have them (CREATURE-COST), and the refill's
+        # uses (:func:`paced`)
+        return paced(
+            sum(count for _turn, count in profile),
+            _Given(read.sacrifices, counter_uses=refill),
+            paid,
+            board,
+            repeatable=repeatable,
+            start=paid,
+            stays=stays,
+            profile=profile,
+        )
 
     def worth(read: BodyLink) -> float:
         return body_chance(read, board) * made(read)
