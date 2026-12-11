@@ -215,3 +215,18 @@ PASS (a/b 40 PASS, c PASS).
 - Desolation and Choice of Damnations wait on phase (their ledger rows).
 - `gives_up` is read by nothing; the crimes serve would gain seven forced moves under it
   (the design's section 5).
+
+### What the verification of fix round 1 left (2026-12-12)
+
+The independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-edict-label-fix1.md`)
+found the two reverts exact (the need's code and test equal main's), both ledger pins
+failing exactly their card's case with the row removed, the text fixes in as worded, the
+numbers byte-equal to main's and the lanes to the reviewed head's (24 cards). The need
+pages gain only: on Commander 16 pages gain the same eight cards (the 13 graveyard-fill
+pages and three death and sacrifice pages that read the key whole), on Historic Brawl 11
+pages gain Innocent Traveler and Rakdos, Patron of Chaos; nothing leaves; no top 10 or top
+25 changes. All eight are among the ten punishers and offers. Argothian Wurm and Shivan
+Wumpus only offer a LAND sacrifice and can serve none of those pages (beside 20 land-only
+edicts already there on main): the backlog, with the graveyard-fill need's slice. Ranks
+quoted above as 71 and 501 are zero-based. Scoring run N151 on the final head changed no
+pair.

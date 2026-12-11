@@ -1396,8 +1396,12 @@ phase-rs issue.
   against the owner's "keep own-target uses" (2026-12-01). Its own slice reads the LINKS:
   a giver `each`, or a link whose side can be yours, with a creature among its types. The
   need reads no type either: two land-only offers the label let in (Argothian Wurm, Shivan
-  Wumpus: "any player may sacrifice a land") sit on 13 creature-card pages, beside 20
-  land-only edicts already there on main.
+  Wumpus: "any player may sacrifice a land") sit on 13 creature-card pages, beside 20 land-only edicts already there on main,
+  and on Commander's three death and sacrifice pages that read `edict_makers` whole
+  ("creatures that dies" twice, "creatures that sacrificed"; Argothian Wurm from rank 60):
+  neither card can make a creature die. Choice of Damnations lacks the `opponents|target`
+  subject as Rakdos, Patron of Chaos does (so on main too). The key and the walk differ on
+  18 key-only and 2 walk-only legal cards (8 and 2 on main).
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) THE EDICT WALK
   IS HELD: `removal_tutors._tree_edict_answers` (the `*-edict` presets, `creature-edict` in
