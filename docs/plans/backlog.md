@@ -1420,19 +1420,22 @@ phase-rs issue.
   subject as Rakdos, Patron of Chaos does (so on main too).
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
-  walk reads the links' giver since ADR-0070's amendment "the edict walk reads the links"
-  (`deaths.instruction_link`; `land_destruction|you|sacrifice` takes the land a player may
-  sacrifice, G116). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
+  walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
+  the links" (`deaths.instruction_link`; `land_destruction|you|sacrifice` takes the land a
+  player may sacrifice, G116). (b) `labels.gives_up` (the forced moves too) is read by nothing; the crimes
   serve would gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
   (d) The key and the edict walk now differ on one legal card, Desolation (its ledger
   row: phase parks the sacrifice, and the walk reads no parked land sacrifice), counting
-  the walk's untyped answers (the review's figure was 18). By typed answers the key also
-  holds Incriminate and Killing Wave (an "it" the walk's own type read cannot type) and
-  Choice of Damnations, Make an Example and Malik, Grim Manipulator (untyped), and the walk
-  drops a subtype its links map to a type (Momentum Breaker's Vehicle, Nature's Wrath's
-  Island, Omen of Fire's Plains). (e) "TARGET OPPONENT MAY SACRIFICE" READS AS EACH
+  the walk's untyped answers (the review's figure was 18); by typed answers the key also
+  holds Choice of Damnations, Make an Example and Malik, Grim Manipulator, which the walk
+  answers with no type. Two link gaps the walk's census saw (`~/mtg/tuner-work/cause-graph/drafts/design-edict-walk.md`,
+  A3): Make an Example's link ("Each opponent sacrifices the creatures in their chosen
+  pile") names no type and reads `creature` False, so the walk answers it with no type and
+  the death family's `feeds` takes none of its creatures; and Din of the Fireherd's second
+  instruction ("then sacrifices a land of their choice for each red creature you control",
+  the same target opponent) reads `whose` `either` where its first reads `theirs`. (e) "TARGET OPPONENT MAY SACRIFICE" READS AS EACH
   OPPONENT: Rakdos, Patron of Chaos and Braids's Frightful Return's chapter III (the only
   two such texts on the bulk) are written by phase with the wrapper's `player_scope:
   Opponent` and no `TargetOnly` (the review's `probe.txt`), so the giver is `opponents` and

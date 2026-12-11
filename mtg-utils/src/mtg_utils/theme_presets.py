@@ -3864,6 +3864,8 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Inevitable End",
             # "each player sacrifices X creatures", a clause phase left unparsed.
             "Gluttonous Hellkite",
+            # "That player sacrifices one of them": the "it" its link names.
+            "Incriminate",
         ),
         # Devour (CR 702.82a) is a sacrifice YOU make (CR 701.21a): no edict.
         should_not_match=(
@@ -3880,7 +3882,12 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Tribute to the Wild, Pick Your Poison, Perilous Predicament."
         ),
         concept=_removal_edict_concept("Artifact", family="edict"),
-        should_match=("Tribute to the Wild", "Variable Solutions"),
+        should_match=(
+            "Tribute to the Wild",
+            "Variable Solutions",
+            # "a creature or Vehicle": an artifact type (CR 205.3g)
+            "Momentum Breaker",
+        ),
         should_not_match=("Lightning Bolt", "Diabolic Edict"),
     ),
     Preset(
@@ -3912,6 +3919,8 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Din of the Fireherd",  # "…, then sacrifices a land"
             # "any player may sacrifice a land of their choice" (G116)
             "Argothian Wurm",
+            # "an Island or blue permanent": a land type (CR 205.3i)
+            "Nature's Wrath",
         ),
         # Chain of Vapor's "that permanent's controller may sacrifice a land":
         # its leave link names no giver.

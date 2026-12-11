@@ -1448,7 +1448,7 @@ _EDICT_CACHE_ATTR = "_xw_edict_answers"
 
 def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers]:
     """TREE's sacrifice effects with their sacrificed filter's
-    :func:`_perm_answer_types`, split in two. First the edicts: a sacrifice
+    answer types, split in two. First the edicts: a sacrifice
     another player, or each player, makes of a permanent they pick, read off
     the giver of the leave link the instruction makes
     (``links.deaths.instruction_link``, :attr:`DeathLink.giver`), the one
@@ -1458,14 +1458,20 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
     sacrifice …"; the owner's decision of 2026-12-11), and so is a sacrifice
     in a trigger the card hands out (``ConceptTree.iter_units_with_grants``:
     Inevitable End's "Enchanted creature has 'At the beginning of your
-    upkeep, sacrifice a creature.'") and one phase left unparsed, which takes
-    the types its clause names. Then the sacrifices the links read no giver
-    for whose filter names no player (``sacrifice_names_no_player``) or no
-    permanent type, which :func:`removal_edict_answers` promotes only where
-    the ledger serves the card as an edict ("sacrifices all but that many
+    upkeep, sacrifice a creature.'") and one phase left unparsed. An edict
+    answers the types its link names (:attr:`DeathLink.types`: a subtype read
+    as its type, CR 205.3g / 205.3i — Momentum Breaker's "creature or Vehicle"
+    an artifact too, Nature's Wrath's "Island or blue permanent" a land too —
+    and an "it" as what it names: Killing Wave), else the types its filter or
+    parked clause names (:func:`_perm_answer_types`). Then the sacrifices the
+    links read no giver for whose filter names no player
+    (``sacrifice_names_no_player``) or no permanent type, with the types their
+    filter names, which :func:`removal_edict_answers` promotes only where the
+    ledger serves the card as an edict ("sacrifices all but that many
     permanents of their choice", typed as one permanent of no type: Choice of
     Damnations). A sacrifice whose permanent "shares a card type with" the one
-    sacrificed before it answers that one's types (Braids, Arisen Nightmare's
+    sacrificed before it answers that one's types, which the link, naming a
+    permanent of the shared quality, does not give (Braids, Arisen Nightmare's
     ruling: an opponent "may choose to sacrifice any permanent they control
     that shares any card type with it"). Cached on the tree."""
     from mtg_utils._analysis.links.deaths import instruction_link
@@ -1485,11 +1491,17 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
                 types = frozenset(c.reading) & PERMANENT_CARD_TYPES
             else:
                 types = _perm_answer_types(filt)
-            if "SharesQuality" in filter_predicates(filt) and previous:
+            shares = "SharesQuality" in filter_predicates(filt) and bool(previous)
+            if shares:
                 types = previous
-            previous = types
             link = instruction_link(tree, unit, c, granted)
-            if link is not None and link.giver:
+            edict = link is not None and link.giver != ""
+            if edict and not shares:
+                # the types the link names: a subtype read as its type, an
+                # "it" as what it names
+                types = frozenset(link.types) or types
+            previous = types
+            if edict:
                 forced.append((c, types))
             elif (
                 granted is None
