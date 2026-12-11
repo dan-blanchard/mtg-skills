@@ -1461,6 +1461,25 @@ phase-rs issue.
   Hellkite, Goblin Assassin, Lurking Spinecrawler, Papalymo Totolymo, Pharika's Spawn,
   Ravenous Rotbelly, Tariff, The Pit. No tuner reader of `Signal.text` was found (the
   review's grep).
+- **What the review of the token table's blocked rows left** (2026-12-12,
+  `~/mtg/tuner-work/cause-graph/drafts/review-body-rows.md`; none blocked the merge).
+  (a) Facts known wrong, read by no number: Dimension X Pizzasaur's mandatory single target
+  read as a free option (phase's `optional_targeting` on the wrapper); Kinzu of the Bleak
+  Coven's and Timothar, Baron of Bats's optional exile held as an `event_object` payment
+  (`_moves_the_card_that_died` misses a carried "may"). (b) FREE-DECLINE does not reach
+  card draw's decline arm (`reads.free_decline` / `Branch.held` under an option with its
+  own condition): N'Yami-Class Mother Ship 0.595, 0.850 carried through. (c) Cartographer's
+  Hawk's "a player who controls more lands than you" (a target filter) is read by no
+  number: 5.373 mana on Commander, 3.761 with the event qualifier's condition value.
+  (d) No test reaches the convert branch of `terms._Builder._gives_up_itself` (Soundwave,
+  Sonic Spy, 1.289 tokens): add one. (e) The shared read `effect_decided_by_another` still
+  carries a first-clause "unless" everywhere and disagrees with the record on 27 cards.
+  (f) Held with both numbers: Springheart Nantuko's "if you don't" after a payment (1.197
+  as a free decline, 0.838 by the record: BODY L1y); whether G100 (a check of the
+  controller's own pick is met) reaches the removal, mana and card-draw numbers (Krothuss,
+  Lord of the Deep's own-side removal 0.112 to 0.146, tuner-read; Klothys, God of Destiny's
+  mana 0.487 to 2.983: BODY L1z, L1lz): to the owner with numbers when the rows come up.
+  (g) The coordinator's G115: Uchuulon reads 2.578 (the "once" sentence of G104 retired).
 - **What the review of the token count's slice 6 left** (2026-12-11,
   `~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`; none blocked the merge).
   (a) A state condition on an every-turn token maker reads the one condition value on EVERY

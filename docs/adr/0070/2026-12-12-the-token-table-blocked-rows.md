@@ -214,3 +214,52 @@ moved into the folder): PASS. CI's checks (`tools/ci.sh`) on 982c073d stopped on
 As the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8 (six
 blocked), USES 3 (two blocked), BODY 6 (five blocked: L1z, L1lz, L1y, L1cn, L1pn; L48
 unblocked).
+
+### What the review left (2026-12-12)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-body-rows.md`) compared the
+two dumps itself (32 cells on 12 cards, all card draw or mana; no token count, no removal
+number on either side and no row answer; lanes unchanged), worked the movers by hand before
+reading the builder's (Disrupt 1 x 0.95 x 0.8605 = 0.8175; Condescend 2 x 0.25 x 0.95 x
+0.8417 = 0.3998; The Spot, Living Portal 0.4917; Cartographer's Hawk 5.373: both give up
+the card itself with no "may", and all eight cards that read reaches are mandatory by
+text), found the L1x fix round and the L1z trial reverting exactly, and each of seven
+mutations failing a named test. CORRECTIONS to the text above, none changing a number:
+
+- THE RECORD differs from main on 53 cards, 33 of them not named above: by fix, sixteen more
+  cards for L1t; Bob, Cyclonus and Etrata for L1v; Blue Mage's Cane, Jacob Frye, Legion
+  Reconsecrator, Thief of Existence, Jalira's Show, Dimension X Pizzasaur, Nyla, Puppet
+  Raiser and Roll-Roll-Roll-Roll for L1x; Shiko and Narset, The Creation of Avacyn and
+  Trade Route Envoy for the first clause's condition; Kinzu of the Bleak Coven and
+  Timothar, Baron of Bats for L1eg (the review's `mine/` folder holds the full list).
+  Gilded Drake's record equals main's on the final build (it changed on the first L1x
+  commit only).
+- KNOWN WRONG, facts no number reads (the backlog): Dimension X Pizzasaur's single mandatory
+  target reads as the controller's free option (phase marks the counters' wrapper
+  `optional_targeting`; both readings give no condition); Kinzu and Timothar hold an
+  `event_object` payment though their exile is optional ("you may pay ... and exile it":
+  `_moves_the_card_that_died` misses the carried "may").
+- FREE-DECLINE REACHES CARD DRAW ONLY PARTLY: "the decline's arm now no condition" is wrong
+  for card draw: `reads.free_decline` / `Branch.held` do not see an option under its own
+  condition, so the decline arm still takes the condition value through its "if you don't"
+  branch; the three movers rose only because their count-once word went. Carried through,
+  N'Yami-Class Mother Ship would read 0.850, not 0.595. On limited its repeating reading
+  was already the smaller (0.304 against 0.366). The Seventh Doctor also moves on Brawl,
+  0.265 to 0.322.
+- "The lanes' read" above is the SHARED read `effect_decided_by_another`: no lane calls it
+  (its callers are `reads.choice_before`, feeding the `own_condition` fact no number reads,
+  and `terms._departs`); it still disagrees with the record on 27 cards.
+- CARTOGRAPHER'S HAWK reads 5.373 by G54; its "a player who controls more lands than you"
+  is a qualifier written as a target filter that no number reads now (with the event
+  qualifier's condition value it would read 3.761): the backlog.
+- A TEST GAP: no test reaches the convert branch of `_gives_up_itself`, so Soundwave, Sonic
+  Spy's token count (1.289, tuner-read) is pinned by nothing: the backlog.
+- THE COORDINATOR'S G115 follows the owner's token decisions (Uchuulon 2.578). Held, both
+  numbers kept: Springheart Nantuko (1.197 read as a free decline, the reviewer's
+  recommendation; 0.838 by the record); G100 for the other three numbers (its words cover
+  the token count; carried further it would move Krothuss, Lord of the Deep's own-side
+  removal 0.112 to 0.146, a number the tuner reads, and Klothys, God of Destiny's mana
+  0.487 to 2.983).
+
+The same code was rebased onto the edict label (main 28653423) and dumped again by the
+coordinator before the merge.
