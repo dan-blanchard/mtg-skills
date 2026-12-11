@@ -303,7 +303,7 @@ _THE_CARD: object = object()
 _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
 #: The effects that hand out abilities (:func:`_conferred_links`).
-_CONFERRING: frozenset[str] = frozenset({"GenericEffect", "Token"})
+_CONFERRING: frozenset[str] = frozenset({"GenericEffect", "Token", "CopyTokenOf"})
 
 #: The targets that can name the object that set a trigger off: phase's own
 #: tags for it (``TriggeringSource``; ``EventTarget``, the object an event
@@ -1824,6 +1824,7 @@ def _link(
         # end of turn. Destroy those creatures." (Day of Black Sun): "those"
         # are every creature the effect before it applies to
         target = population
+    target = _fought(unit, node, target)
     an_it = unit is not None and tag_of(target) in _IT
     if an_it:
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
@@ -3173,6 +3174,36 @@ def _owned_by_you(filt: object) -> bool:
     )
 
 
+def _fought(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) -> object:
+    """The creature a fight's subject fights, where both are "it": "Choose
+    target creature you control and target creature you don't control. ...
+    Then those creatures fight each other." (Blizzard Brawl; Joust, Tail
+    Swipe, T'Pring, Never Parted): phase writes the fight between two "it"s
+    after the two choices, the first the subject, the second the creature it
+    fights (CR 701.14a: "Each of those creatures deals damage equal to its
+    power to the other creature"), so the fight's target is the last choice
+    before it, not the first the chain names. Else ``target``."""
+    if (
+        unit is None
+        or tag_of(node) != "Fight"
+        or tag_of(target) not in _IT
+        or tag_of(getattr(node, "subject", None)) not in _IT
+    ):
+        return target
+    chosen = [
+        getattr(c.node, "target", None)
+        for c in unit.effects[
+            : next(
+                (i for i, c in enumerate(unit.effects) if c.node is node),
+                len(unit.effects),
+            )
+        ]
+        if tag_of(c.node) == "TargetOnly"
+        and tag_of(getattr(c.node, "target", None)) in _FILTERS
+    ]
+    return chosen[-1] if len(chosen) >= 2 else target
+
+
 def _population_before(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
     """The group the instruction just before ``node`` applies a continuous
     effect to (a ``GenericEffect`` whose one static's affected objects are a
@@ -4224,6 +4255,25 @@ def _conferred_links(
     the same way is a link of its own ("Target creature gets +1/-1 and gains
     haste until end of turn" — Flowstone Strike, CR 704.5f)."""
     token = tag_of(node) == "Token"
+    if tag_of(node) == "CopyTokenOf":
+        # "Create X tokens that are copies of target creature you control,
+        # except they have 'When this token enters, it fights up to one
+        # target creature you don't control.'" (Aggressive Biomancy): the
+        # copy's own added ability, each token's (CR 707.9a: a copy effect's
+        # exception becomes part of the copy's copiable values)
+        for definition, kind, trigger in _grants(
+            list_field(node, "additional_modifications")
+        ):
+            yield from _granted_links(
+                tree,
+                definition,
+                kind,
+                node,
+                leaves=leaves,
+                trigger=trigger,
+                share=share,
+            )
+        return
     for word in list_field(node, "keywords") if token else ():
         # A keyword of the token whose own rule has its controller sacrifice
         # other creatures ("a 1/1 red and green Dragon creature token with

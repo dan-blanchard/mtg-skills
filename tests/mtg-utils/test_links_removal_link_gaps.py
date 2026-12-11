@@ -269,3 +269,65 @@ def test_what_gap_5_holds():
         if link.route == "destroy"
     ]
     assert link.reach == "one"
+
+
+# ── Gap 3: the side misreads ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=_id)
+def test_those_creatures_fight_each_other_reads_as_a_fight(board):
+    # Blizzard Brawl ({G} snow sorcery): "Choose target creature you control
+    # and target creature you don't control. (...) Then those creatures fight
+    # each other." The creature yours fights is the second choice (CR
+    # 701.14a), read as Prey Upon ({G} sorcery: "Target creature you control
+    # fights target creature you don't control.") is, to the last digit. It
+    # was read as your creature fighting itself, yours.
+    brawl, prey = test_card("Blizzard Brawl"), test_card("Prey Upon")
+    for side in ("theirs", "yours"):
+        assert impact(brawl, board, side)[0] == pytest.approx(
+            impact(prey, board, side)[0], abs=1e-9
+        )
+    assert removes_for_a_row(brawl, board)
+
+
+def test_a_fight_of_another_creature_you_control_stays_yours():
+    # Golden Guardian: "{2}: This creature fights another target creature you
+    # control." Both creatures are yours: no removal.
+    links = card_leave_links(test_card("Golden Guardian // Gold-Forge Garrison"))
+    assert [link.whose for link in links if link.route == "fight"] == ["yours"]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "side", "hand"),
+    [
+        # Joust ({1}{R} sorcery): one cast, a two-mana removal spell's arrival
+        # (0.7891 / 0.8034 / 0.8650, the number's intermediate), times a fight
+        # spell's share of the kill level, 0.96 x 0.915, on their side and
+        # 0.96 on yours. Was 0 on their side.
+        ("Joust", LIMITED, "theirs", 0.7891 * 0.96 * KILL),
+        ("Joust", BRAWL, "theirs", 0.8034 * 0.96 * KILL),
+        ("Joust", COMMANDER, "theirs", 0.8650 * 0.96 * KILL),
+        ("Joust", COMMANDER, "yours", 0.8650 * 0.96),
+        # T'Pring, Never Parted ({3}{G}{U}): "When T'Pring enters, choose
+        # another target creature you control and target creature an opponent
+        # controls. You may have the chosen creatures fight each other." A
+        # five-mana creature's arrival (0.7298 / 0.7998 / 0.8599) times a
+        # fight no spell delivers, 0.867 of a plain kill, either side. Was 0
+        # on their side.
+        ("T'Pring, Never Parted", LIMITED, "theirs", 0.7298 * 0.867),
+        ("T'Pring, Never Parted", COMMANDER, "theirs", 0.8599 * 0.867),
+        # Aggressive Biomancy ({X}{X}{G}{U}, mana value 5 at the cast's X):
+        # "Create X tokens that are copies of target creature you control,
+        # except they have 'When this token enters, it fights up to one target
+        # creature you don't control.'" The copies' added ability (CR 707.9a),
+        # once: 0.7465 / 0.7482 / 0.8368 uses times the board's take of an
+        # untimed fight on their side (0.6487 / 0.4588 / 0.9057, the number's
+        # intermediate). It had no fight link.
+        ("Aggressive Biomancy", LIMITED, "theirs", 0.7465 * 0.6487),
+        ("Aggressive Biomancy", BRAWL, "theirs", 0.7482 * 0.4588),
+        ("Aggressive Biomancy", COMMANDER, "theirs", 0.8368 * 0.9057),
+    ],
+    ids=_id,
+)
+def test_gap_3_movers(name, board, side, hand):
+    assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
