@@ -215,6 +215,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-08: [the token count keeps its event rate (the token yardstick)](0070/2026-12-08-the-token-count-keeps-its-event-rate.md)
 - 2026-12-08: [the token count, slice 1: the small rows](0070/2026-12-08-the-token-count-the-small-rows.md)
 - 2026-12-08: [the token count, slice 2: the condition rows](0070/2026-12-08-the-token-count-the-condition-rows.md) (with the owner's ruling of 2026-12-09: the token count has no one-use cap)
+- 2026-12-10: [the token count, slice 3: the outcome rows](0070/2026-12-10-the-token-count-the-outcome-rows.md)
 
 ## Consequences
 
