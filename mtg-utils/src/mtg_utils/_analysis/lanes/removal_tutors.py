@@ -1440,15 +1440,24 @@ def _removal_answer_types(tree: ConceptTree) -> frozenset[str]:
 
 
 _EdictAnswers = tuple[tuple[ConceptNode, frozenset[str]], ...]
-#: Where :func:`_tree_edict_answers` caches its walk on a tree (the owner-index
+#: Where :func:`_edict_walk` caches its walk on a tree (the owner-index
 #: precedent: a frozen tree, so its answers never change, and a re-seeded tree is
 #: a new object).
 _EDICT_CACHE_ATTR = "_xw_edict_answers"
 
 
 def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers]:
+    """TREE's edicts and the sacrifices the links read no giver for
+    (:func:`_edict_walk`'s first two parts)."""
+    forced, actorless, _must = _edict_walk(tree)
+    return forced, actorless
+
+
+def _edict_walk(
+    tree: ConceptTree,
+) -> tuple[_EdictAnswers, _EdictAnswers, _EdictAnswers]:
     """TREE's sacrifice effects with their sacrificed filter's
-    answer types, split in two. First the edicts: a sacrifice
+    answer types, split in three. First the edicts: a sacrifice
     another player, or each player, makes of a permanent they pick, read off
     the giver of the leave link the instruction makes
     (``links.deaths.instruction_link``, :attr:`DeathLink.giver`), the one
@@ -1473,7 +1482,16 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
     sacrificed before it answers that one's types, which the link, naming a
     permanent of the shared quality, does not give (Braids, Arisen Nightmare's
     ruling: an opponent "may choose to sacrifice any permanent they control
-    that shares any card type with it"). Cached on the tree."""
+    that shares any card type with it"). Last the edicts of the first part
+    a player must make: their link is :attr:`DeathLink.certain`, which a
+    sacrifice another player may decline is not, whatever the text words it
+    ("each opponent may sacrifice … For each opponent who doesn't, that
+    player loses 2 life" — Braids, Arisen Nightmare; "any player may
+    sacrifice a land of their choice" — Argothian Wurm; "sacrifices a
+    permanent of their choice unless they pay {1}" — Spelltithe Enforcer, CR
+    118.12a), while "each player sacrifices" is (Wildfire). The interaction
+    job read gives only these the weight of a forced edict (the owner's
+    ruling of 2026-12-12). Cached on the tree."""
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
@@ -1482,6 +1500,7 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
 
     forced: list[tuple[ConceptNode, frozenset[str]]] = []
     actorless: list[tuple[ConceptNode, frozenset[str]]] = []
+    must: list[tuple[ConceptNode, frozenset[str]]] = []
     for unit, granted in tree.iter_units_with_grants():
         previous: frozenset[str] = frozenset()
         for c in unit.effects:
@@ -1502,6 +1521,8 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
             previous = types
             if edict:
                 forced.append((c, types))
+                if link.certain:
+                    must.append((c, types))
             elif (
                 granted is None
                 and not c.recovered_by
@@ -1510,7 +1531,7 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
                 # a sacrifice the links read no giver for: it names no
                 # player, or no permanent type (Choice of Damnations)
                 actorless.append((c, types))
-    out = (tuple(forced), tuple(actorless))
+    out = (tuple(forced), tuple(actorless), tuple(must))
     object.__setattr__(tree, _EDICT_CACHE_ATTR, out)
     return out
 
@@ -1518,10 +1539,10 @@ def _tree_edict_answers(tree: ConceptTree) -> tuple[_EdictAnswers, _EdictAnswers
 def _edict_answers(tree: ConceptTree) -> Iterator[tuple[ConceptNode, frozenset[str]]]:
     """Each ``sacrifice`` effect in TREE another player, or each player, makes of a
     permanent they pick (the link's giver), with its answer types
-    (:func:`_tree_edict_answers`). A sacrifice you make yourself — a
+    (:func:`_edict_walk`). A sacrifice you make yourself — a
     "you may sacrifice a creature or planeswalker" choice (Winter, Tormented
     Loner), a devour or a sac outlet (Mycoloth) — answers nothing of theirs."""
-    yield from _tree_edict_answers(tree)[0]
+    yield from _edict_walk(tree)[0]
 
 
 def _edict_answer_types(tree: ConceptTree) -> frozenset[str]:
@@ -1547,17 +1568,20 @@ def removal_edict_answers(
     *,
     soft: bool = False,
     trees: Sequence[ConceptTree] | None = None,
+    must: bool = False,
 ) -> list[tuple[ConceptNode, frozenset[str]]]:
     """CARD's removal (FAMILY="removal" -> :func:`_removal_answers`, with its
     ``soft`` opt-in) or forced-sacrifice (FAMILY="edict" ->
-    :func:`_tree_edict_answers`) effects across every face, each with its answer
-    types.
+    :func:`_edict_walk`) effects across every face, each with its answer
+    types; with ``must``, only the edicts a player must make (the walk's last
+    part: a sacrifice another player may decline is none).
 
     An edict card with no forced sacrifice phase can read, only sacrifices naming
     no player, whose served signals still say an opponent is forced (the ledger
     reads "each opponent … sacrifices" off the oracle — Papalymo Totolymo,
-    Variable Solutions), answers with those sacrifices. The served ident is read
-    lazily, only for such a card.
+    Variable Solutions), answers with those sacrifices, ``must`` or not (the
+    ledger reads them as forced). The served ident is read lazily, only for
+    such a card.
 
     ``trees`` are the card's trees to walk: its corrected trees by default; a
     signal-path reader (the job reads) passes its signal trees.
@@ -1568,11 +1592,11 @@ def removal_edict_answers(
         trees = trees_for(card, bulk=card)
     if family == "removal":
         return [a for tree in trees for a in _removal_answers(tree, soft=soft)]
-    split = [_tree_edict_answers(tree) for tree in trees]
-    forced = [a for f, _ in split for a in f]
-    actorless = [a for _, n in split for a in n]
+    split = [_edict_walk(tree) for tree in trees]
+    forced = [a for f, _, _ in split for a in f]
+    actorless = [a for _, n, _ in split for a in n]
     if forced or not actorless:
-        return forced
+        return [a for _, _, m in split for a in m] if must else forced
     from mtg_utils.theme_presets import _signal_idents_for
 
     return actorless if _OPPONENT_EDICT_IDENT in _signal_idents_for(card) else []

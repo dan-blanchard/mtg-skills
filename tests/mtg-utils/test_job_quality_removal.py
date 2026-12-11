@@ -64,6 +64,23 @@ def test_an_edict_on_each_opponent_is_removal():
     assert removal.features(_real("Grave Pact"))["edict_each"] == 1.0
 
 
+def test_a_sacrifice_an_opponent_may_decline_takes_no_edict_weight():
+    """Braids, Arisen Nightmare's "each opponent may sacrifice a permanent of
+    their choice that shares a card type with it. For each opponent who
+    doesn't, that player loses 2 life and you draw a card" is an edict (the
+    owner's decision of 2026-12-11) and an answer of the read, but its link is
+    not certain, so it takes none of the ``edict_each`` weight fitted on forced
+    edicts (the owner's ruling of 2026-12-12). Goblin Assassin's "each player
+    flips a coin. Each player whose coin comes up tails sacrifices a creature
+    of their choice" (a clause phase left unparsed) is no decline: a coin flip
+    decides it, and a player whose coin comes up tails must sacrifice."""
+    braids = removal.features(_real("Braids, Arisen Nightmare"))
+    assert braids is not None
+    assert braids["edict_each"] == 0.0
+    assert removal.features(_real("Goblin Assassin"))["edict_each"] == 1.0
+    assert removal.features(_real("Fleshbag Marauder"))["edict_each"] == 1.0
+
+
 @pytest.mark.parametrize("name", ["Global Ruin", "Stick Together"])
 def test_a_keep_n_sweep_gives_no_edict_answer(name):
     """Global Ruin ("Each player chooses from the lands they control a land of

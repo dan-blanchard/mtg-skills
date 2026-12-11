@@ -85,7 +85,9 @@ class _Answer:
     kind: str  # spell | etb | activated | activated_sac | trigger | granted
     instant: bool  # usable in response (``crosswalk.at_instant_speed``)
     act_mana: int | None  # an activated ability's mana cost
-    edict_each: bool  # a forced sacrifice on each opponent (not one target player)
+    # a sacrifice each opponent must make (not one target player): one another
+    # player may decline reads none (the owner's ruling of 2026-12-12)
+    edict_each: bool
     opp_only: bool  # the filter is an opponent's permanents
     until_leaves: bool  # an exile that lasts until the card leaves (CR 610.3)
     creatures: bool = False  # it can answer a creature
@@ -166,6 +168,12 @@ def _answers(card: dict) -> list[_Answer]:
     found += [
         (c, t, True) for c, t in removal_edict_answers(card, "edict", trees=trees)
     ]
+    # The edicts a player must make: a sacrifice another player may decline
+    # (its link not ``certain``) is an answer, but takes no ``edict_each``
+    # weight, fitted on forced edicts (the owner's ruling of 2026-12-12).
+    must = {
+        id(c) for c, _ in removal_edict_answers(card, "edict", trees=trees, must=True)
+    }
     for c, types, edict in found:
         if (tag_of(c.node) or "") in MASS_TAGS:
             continue
@@ -193,7 +201,8 @@ def _answers(card: dict) -> list[_Answer]:
                 kind=_unit_kind(unit),
                 instant=tree is not None and at_instant_speed(tree, unit),
                 act_mana=activation_mana(unit),
-                edict_each=reach in ("opponents", "per_opponent", "each"),
+                edict_each=reach in ("opponents", "per_opponent", "each")
+                and id(c) in must,
                 opp_only=filter_controller(filt) == "Opponent",
                 until_leaves=unit is not None
                 and exiles_until_host_leaves(tree, unit, c.node),
