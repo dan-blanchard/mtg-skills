@@ -36,6 +36,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
+    triggers_once_an_object,
     unit_repeats,
 )
 from mtg_utils._card_ir.trees import trees_for
@@ -58,7 +59,9 @@ class BodyLink:
     delivery: str
     #: Whether a use can come again while the card stays on the battlefield
     #: (``reads.unit_repeats``), never where a use ends the card
-    #: (``deaths.goes_once_with_its_card``, the removal links' read).
+    #: (``deaths.goes_once_with_its_card``, the removal links' read) nor on
+    #: an event of the card's own the rules let happen to one object once
+    #: (``reads.triggers_once_an_object``).
     repeatable: bool
     #: The mana an activated ability asks each use; ``None`` otherwise.
     mana: int | None
@@ -222,7 +225,13 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
         event = event_facts(tree, unit)
-        repeats = unit_repeats(unit, tree, attacks_again=True)
+        # a trigger on an event of the card's own that the rules let happen
+        # to one object once (its cast, its turning face up, its own door
+        # unlocked, its cycling, its discard, its haunted creature dying)
+        # goes off once a copy, as its enters trigger does
+        repeats = unit_repeats(
+            unit, tree, attacks_again=True
+        ) and not triggers_once_an_object(unit)
         for _cnode, node in instructions(unit.effects):
             if not makes_creature_tokens(tree, unit, node):
                 continue

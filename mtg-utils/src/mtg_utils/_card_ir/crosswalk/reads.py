@@ -9421,6 +9421,44 @@ def is_self_cast_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+#: The trigger events of the card itself (``valid_card`` ``SelfRef``) that the
+#: rules let happen to one object once (:func:`triggers_once_an_object`):
+#: it is turned face up, cycled, discarded, or the creature it haunts dies.
+_ONCE_AN_OBJECT_EVENTS: frozenset[str] = frozenset(
+    {"turnfaceup", "cycled", "discarded", "hauntedcreaturedies"}
+)
+
+
+def triggers_once_an_object(unit: AbilityUnit) -> bool:
+    """Whether UNIT is a trigger on an event of the card's own that the rules
+    let happen to one object once, so the trigger goes off once a copy as
+    its enters trigger does: its own cast (:func:`is_self_cast_trigger`, CR
+    601.2i: it triggers as the spell becomes cast); its being turned face up
+    ("When this creature is turned face up" — Thelonite Hermit; CR 702.37e
+    and 702.168d: only a face-down permanent is turned face up); its own door
+    unlocked (phase's ``UnlockDoor`` mode, which names no other object: every
+    such trigger on the bulk is "When you unlock this door"; CR 709.5e: the
+    unlock cost of a locked half; 709.5d: the cast half unlocks as it
+    enters); its cycling (CR 702.29a: "Discard this card"); its discard (CR
+    701.9a: moved from its owner's hand to their graveyard); the creature it
+    haunts dying (CR 702.55b: the object its haunt ability targeted). Only
+    another card's effect makes such an event happen to it again (a card
+    turned face down again, a door locked again, CR 709.5g; a card back in a
+    hand is a new object, CR 400.7), as a blink makes its enters trigger go
+    off again. Not one that also watches other objects ("Whenever ~ or
+    another creature you control is turned face up" — Printlifter Ooze),
+    nor one the event can come back to ("Whenever this creature mutates",
+    CR 702.140d)."""
+    if is_self_cast_trigger(unit):
+        return True
+    if unit.origin != "trigger":
+        return False
+    watched = tag_of(getattr(unit.node, "valid_card", None))
+    if unit.trigger_event == "unlockdoor":
+        return watched in (None, "SelfRef")
+    return watched == "SelfRef" and unit.trigger_event in _ONCE_AN_OBJECT_EVENTS
+
+
 #: The derived trigger events a permanent's own leaving fires (CR 603.6c, a
 #: leaves-the-battlefield ability): its death, its sacrifice, any leaving.
 SELF_LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "leaves", "sacrificed"})
