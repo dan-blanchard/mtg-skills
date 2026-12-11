@@ -1398,26 +1398,32 @@ phase-rs issue.
   this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
   holds the per-player condition) and Choice of Damnations (phase types "all but that many
   permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
-  you don't" outcome). (d) THE GRAVEYARD-FILL NEED READS AN OPPONENTS-ONLY EDICT:
-  `need_builders._graveyard_fill_need` keys `edict_makers` for a creature card reaching
-  YOUR graveyard, and `need_model.satisfies` matches any scope; 104 Commander commanders'
-  pages hold 19 to 169 (median 103) cards that supply it only through
-  `edict_makers|opponents|` (by key match Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
-  114 of 1,519; on the need pages themselves 124 of 1,320 and 113 of 1,118). Built in the
-  slice "the edict lane is a label" as a read of `edict_makers|each|` (the giver `each`),
-  reviewed and taken out (`~/mtg/tuner-work/cause-graph/drafts/review-edict-label-build.md`,
-  finding 1): against main it took Sefris's and Meren's "Creature cards reaching your
-  graveyard" page from 2,262 to 2,095 cards (172 out, 5 in; Historic Brawl 1,186 to
-  1,096, 90 out), but it also dropped 39 Commander-legal edicts the controller may aim at
-  themself ("Target player sacrifices ...": Diabolic Edict, Chainer's Edict, Devour Flesh),
-  against the owner's "keep own-target uses" (2026-12-01). Its own slice reads the LINKS:
-  a giver `each`, or a link whose side can be yours, with a creature among its types. The
-  need reads no type either: two land-only offers the label let in (Argothian Wurm, Shivan
-  Wumpus: "any player may sacrifice a land") sit on 13 creature-card pages, beside 20 land-only edicts already there on main,
-  and on Commander's three death and sacrifice pages that read `edict_makers` whole
-  ("creatures that dies" twice, "creatures that sacrificed"; Argothian Wurm from rank 60):
-  neither card can make a creature die. Choice of Damnations lacks the `opponents|target`
-  subject as Rakdos, Patron of Chaos does (so on main too).
+  you don't" outcome). (d) THE DEATH AND SACRIFICE PAGES STILL READ `edict_makers` WHOLE
+  (`need_reads._DEATH_FEED_KEYS`, the keyed fallback beside the death links; the
+  graveyard-fill need reads the links since ADR-0070's amendment "the graveyard-fill need
+  reads the links", 2026-12-12): two land-only offers the label let in (Argothian Wurm,
+  Shivan Wumpus: "any player may sacrifice a land") sit on Commander's three death and
+  sacrifice pages ("creatures that dies" twice, "creatures that sacrificed"; Argothian Wurm
+  from rank 60), and neither can make a creature die. Choice of Damnations lacks the
+  `opponents|target` subject as Rakdos, Patron of Chaos does (so on main too). (e) DIN OF
+  THE FIREHERD'S LAND ARM READS `whose` `either`: "Target opponent sacrifices a creature of
+  their choice for each black creature you control, then sacrifices a land of their choice
+  for each red creature you control": the first instruction's link reads `theirs`, the
+  second's (the same target opponent) `either`. The graveyard-fill need reads it right only
+  because the land arm names no creature (`creature` False): it leaves the creature-card
+  pages as "own side, lands only" where the text makes it opponents only; any read of its
+  land arm's side (a land-card page, `land_destruction`) would count it as aimable at you.
+  Land Equilibrium likewise ("If an opponent who controls at least as many lands as you do
+  would put a land onto the battlefield, that player instead ... sacrifices a land of their
+  choice": giver `chosen`, `whose` `either`, where only an opponent can be that player).
+  (f) MAKE AN EXAMPLE'S LINK HAS NO TYPES ("Each opponent sacrifices the creatures in their
+  chosen pile"): `types` empty and `creature` False, so no read that asks for a creature
+  (the death need, the fill need, the removal number's `counted_links`) counts it; the
+  graveyard-fill need leaves it out rightly by side (`theirs`), whatever its types. (g) NO
+  LAND EDICT FEEDS A LAND-CARD FILL PAGE (The Gitrog Monster's "Land cards reaching your
+  graveyard" keys `land_sacrifice_makers` only): an edict of a land that may be yours
+  (Feast of Worms's "its controller sacrifices another land", Argothian Wurm's "any player
+  may sacrifice a land") could, read off the links as the creature arm is.
 - **What the slice "the edict lane is a label" left** (2026-12-11; ADR-0070's amendment of
   that title; `~/mtg/tuner-work/cause-graph/impact/edict-label-build/`). (a) The edict
   walk reads the links' giver and types since ADR-0070's amendment "the edict walk reads
