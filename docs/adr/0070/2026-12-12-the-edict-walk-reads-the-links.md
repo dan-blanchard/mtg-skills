@@ -233,7 +233,8 @@ keep the build's score: those with no `edict_each` on the build (Argothian Wurm 
 Wumpus 0.37, Brain Gorgers, Gluttonous Hellkite, Demon of Wailing Agonies, Pillar Tombs of
 Aku 0.21, Prowling Pangolin 0.37, Innocent Traveler 0.25, Inevitable End 0.34, Incriminate
 0.41, Malik, Grim Manipulator 0.31, Killing Wave 0.21) and the forced Goblin Assassin 0.72.
-HELD: Tariff (0.76), a sacrifice each player may decline by its text ("unless they pay that
+HELD: Tariff (no answer on main; 0.76 since this slice, above Swords to Plowshares
+0.64), a sacrifice each player may decline by its text ("unless they pay that
 creature's mana cost"), whose clause phase leaves unparsed (`Unimplemented` "Unsupported
 unless clause"): the record holds no decider and the recovered link reads `certain`.
 Giving the record the "unless" moves Tariff's removal number, which this round may not;
@@ -276,3 +277,22 @@ skill's suite passed. The standing checks (`fix1/standing-checks-3e0ac71b.txt`, 
 the folder): PASS (a/b 40 PASS, c PASS). The text fixes of the review are in this commit:
 the rebased commit ids above, Perilous Predicament's exception to "the two builds agree",
 the backlog's `labels.gives_up` line, and the stale G116 comment on `land-edict`'s fixture.
+
+### What the verification of fix round 1 left (2026-12-12)
+
+The independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-edict-walk-fix1.md`)
+recomputed the job read over the whole bulk on main, the reviewed head and the fixed one:
+`edict_each` changes on exactly nine cards and no other; the five typed `*-edict` presets
+and the lane's key (347 holders) are unchanged by the round; the land key against main
+gains Nature's Wrath and Omen of Fire and loses May Civilization Collapse (legal nowhere);
+both mutations fail named tests; the dumped commit and the head are equal as code. Three
+points it put for the owner, told to him at the merge: (a) Tariff keeps the full edict
+weight (0.76; it had no answer on main) though each player may decline by its text: phase
+leaves its "unless" unparsed, so its link reads certain, and gating it needs the record to
+hold the decider, which moves its removal number: the backlog; (b) five cards that held the
+weight on main lose it by the ruling's words (an "unless they pay / discard" is a
+sacrifice the opponent may decline, CR 118.12a by the verifier's lookup): Rishadan
+Cutpurse 1.03 to 0.68, Rishadan Brigand and Rishadan Footpad 0.90 to 0.55, Possessed
+Portal 0.74 to 0.39, The Long Reach of Night 0.63 to 0.28; (c) the land gate sits on the
+key itself, where the owner's words name the avenue and the search: every reader of the
+key is one of those two, so nothing differs today.
