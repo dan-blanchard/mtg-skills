@@ -1810,9 +1810,8 @@ def test_the_body_table_is_well_formed():
 
 
 def test_the_body_rows_a_gap_blocks():
-    """Ten rows cannot be deleted without a wrong answer: L1v holds a wait
-    on giving up the card itself that the record names nothing for, L1x a
-    wait on an "up to" phase's parse drops (both read the condition value
+    """Nine rows cannot be deleted without a wrong answer: L1x holds a
+    wait on an "up to" phase's parse drops (it reads the condition value
     deleted, where the text gives none), L1y an "if you don't" after an
     option under a condition of its own, which the record's view reads as a
     condition (a free decline by the text), L1z a check the controller meets
@@ -1830,7 +1829,6 @@ def test_the_body_rows_a_gap_blocks():
     the record holds no share for, which the shared weighing would read as
     nothing (Mirror March), held by the coordinator's G102."""
     assert {dep.flag for dep in legacy.BODY if dep.blocked_by} == {
-        "L1v",
         "L1x",
         "L1y",
         "L1my",
@@ -1910,11 +1908,6 @@ ADDED = {"L48": True}
         # move of a card out of a graveyard, held by the coordinator's
         # G105)
         ("L1eg", "Hofri Ghostforge", 0, "conditional", True),
-        # "Whenever another nontoken creature you control dies, exile Liliana,
-        # Heretical Healer, then return her to the battlefield transformed
-        # under her owner's control. If you do, create a 2/2 black Zombie
-        # creature token."
-        ("L1v", "Liliana, Heretical Healer", 0, "conditional", True),
         # "At the beginning of your end step, exile up to one target creature
         # card from an opponent's graveyard. If you do, create a token that's a
         # copy of this creature."

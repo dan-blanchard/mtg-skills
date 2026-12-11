@@ -95,3 +95,64 @@ def test_mages_attendant_keeps_its_token_count(board, hand):
     # games it is cast in), not 0.70 of it (0.6309 on Commander)
     card = test_card("Mage's Attendant")
     assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+# ── L1v: a mandatory instruction that gives up the card itself ────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "exile Liliana, Heretical Healer, then return her to the battlefield
+        # transformed under her owner's control. If you do, create a 2/2 black
+        # Zombie creature token.": the return, after the exile that gave the
+        # card up in its sentence
+        "Liliana, Heretical Healer",
+        # "At the beginning of your end step, if this creature attacked this
+        # turn, return it to its owner's hand. If you do, create ...": an "it"
+        # the anaphora walk places nowhere, the card itself
+        "Riders of the Mark",
+    ],
+)
+def test_the_card_given_up_is_named(name):
+    (record,) = _token_records(name)
+    after = record.after
+    assert after is not None
+    assert (after.relation, after.waits_on, after.what) == (
+        "did",
+        "mandatory",
+        ("the_card",),
+    )
+    assert tm.paid_mandatory(after)
+
+
+def test_the_exile_before_the_return_is_the_cards_own_payment():
+    # "exile Liliana, Heretical Healer, then return her ...": the exile, which
+    # the return's "if you do" reaches through its sentence, gives up the
+    # card itself
+    (tree,) = [
+        t
+        for t in trees_for(test_card("Liliana, Heretical Healer"))
+        if t.name == "Liliana, Heretical Healer"
+    ]
+    tt = tm.terms(tree)
+    key = tm.TermsKey(tree.name, "trigger", 0, ("execute", "effect"))
+    assert tt.payments[key].what == "the_card"
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # main's readings (the Zombie and Riders' Soldiers, no condition from
+        # the "if you do"; Riders keeps its intervening "if this creature
+        # attacked this turn" at the one condition value)
+        ("Liliana, Heretical Healer", "limited", 0.8422),
+        ("Liliana, Heretical Healer", "brawl", 0.6043),
+        ("Liliana, Heretical Healer", "commander", 1.2873),
+        ("Riders of the Mark", "limited", 0.9172),
+        ("Riders of the Mark", "brawl", 1.3502),
+        ("Riders of the Mark", "commander", 1.4913),
+    ],
+)
+def test_the_l1v_cards_keep_their_token_count(name, board, hand):
+    assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)

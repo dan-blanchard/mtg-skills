@@ -3911,7 +3911,55 @@ class _Builder:
             payment = None
         what = (payment.what,) if payment is not None else ()
         supply = (payment.supply,) if payment is not None else ()
+        if (
+            payment is None
+            and waits == "mandatory"
+            and option is not None
+            and self._gives_up_itself(ctx, option)
+        ):
+            what = ("the_card",)
         return After(okey, relation, waits, what, supply, decider)
+
+    def _gives_up_itself(self, ctx: _Ctx, option: object) -> bool:
+        """Whether a mandatory instruction an "if you do" asks about, which
+        holds no payment of its own, gives up the card itself: it acts on the
+        card (``SelfRef``, or an "it" the shared anaphora walk places nowhere
+        on an ability that watches no other object: "At the beginning of
+        your end step, if this creature attacked this turn, return it to its
+        owner's hand. If you do" — Riders of the Mark) and moves it to a zone
+        other than the battlefield, turns it over ("convert Soundwave. If you
+        do" — Soundwave, Superior Captain: phase's ``Transform``; CR 701.28a,
+        a convert follows the transform rules), or returns it to the
+        battlefield where an earlier clause of its sentence gave it up
+        ("exile Liliana, Heretical Healer, then return her to the battlefield
+        transformed under her owner's control. If you do" — the exile is the
+        card's own payment, :func:`_action_what`). The owner's ruling on "Do
+        X. If you do, Y" with X mandatory: "Giving up the card itself is
+        always payable and is no condition" (:func:`paid_mandatory`)."""
+        target = getattr(option, "target", None)
+        if tag_of(target) == "ParentTarget":
+            if ctx.unit is None or named_object(ctx.unit, option) is not None:
+                return False
+            if ctx.kind in _TRIGGER_KINDS and tag_of(
+                getattr(ctx.root, "valid_card", None)
+            ) not in (None, "SelfRef"):
+                return False
+        elif tag_of(target) != "SelfRef":
+            return False
+        tag = tag_of(option) or ""
+        if tag == "Transform":
+            return True
+        if tag not in _MOVES:
+            return False
+        if getattr(option, "destination", None) != "Battlefield":
+            return True
+        chain = r.gating_wrappers(ctx.root, option)
+        return any(
+            (key := self.index.get(id(getattr(w, "effect", None)))) is not None
+            and (paid := self.payments.get(key)) is not None
+            and paid.what == "the_card"
+            for w in chain.wrappers[1:]
+        )
 
     def _mandatory_referent(
         self, ctx: _Ctx, option: object

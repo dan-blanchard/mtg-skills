@@ -770,10 +770,15 @@ of the token table: the record fixes that release them"): a spell's or an
 activated ability's first-clause "unless" is carried down its own sentence
 only (WHERE-PUT; CR 118.12a), deleting BODY L1t; a made token's own
 "unless" phase writes on the trigger that makes it is removed from the
-trigger by a ``misparsed_shapes`` row, deleting BODY L1u.
+trigger by a ``misparsed_shapes`` row, deleting BODY L1u; a mandatory
+instruction that gives up the card itself with no payment of its own (it
+moves the card away, turns it over, or returns it where an earlier clause of
+its sentence gave it up) is named as giving up the card (``After.what``
+``the_card``, ``terms._Builder._gives_up_itself``), so the owner's G54 reads
+no condition (:func:`terms.paid_mandatory`), deleting BODY L1v.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 11 (ten blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 10 (nine blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3211,25 +3216,6 @@ BODY: tuple[Departure, ...] = (
         " (terms.paid_mandatory): with L1eg deleted, Hofri Ghostforge reads"
         " the condition value under the ceiling (1.141 to 0.602 on Commander,"
         " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl)",
-    ),
-    # G54: "Giving up the card itself is always payable and is no condition"
-    Departure(
-        "L1v",
-        ("conditional", "own_condition"),
-        "an 'if you do' after a mandatory instruction on the card itself (exile,"
-        " return or convert it) is no condition of the token count",
-        # 3 before the token count's slice 2: Riders of the Mark's intervening
-        # "if this creature attacked this turn" is read since (L1c deleted),
-        # so L1v alone no longer moves its condition
-        2,
-        _mandatory(_ITSELF),
-        reads=_drop_after,
-        blocked_by="the record names nothing given up for the wait (After.what"
-        " empty, not the card itself), so terms.paid_mandatory does not read"
-        " G54's card itself there (Liliana, Heretical Healer's 'exile Liliana"
-        " (...) If you do', Soundwave, Sonic Spy's 'convert Soundwave. If you"
-        " do'; Riders of the Mark's 'return it', an 'it' the shared read cannot"
-        " place): with L1v deleted, these would read the condition value",
     ),
     # held: "exile up to one target creature card from an opponent's graveyard.
     # If you do" is the controller's option, which phase's parse drops
