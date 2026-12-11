@@ -14,6 +14,11 @@ where a count or an offer is made.
   own permanents a card makes you do (a sacrifice outlet).
 * :func:`sacrifice_payoff_waits` — the triggers that wait for you to sacrifice
   (a sacrifice payoff).
+* :func:`given_up_links` / :func:`card_given_up_links` — the permanents another
+  player, or each player, must give up, picking it themselves (a forced
+  sacrifice, exile, return to hand or tuck); :func:`edict_links` /
+  :func:`card_edict_links` the sacrifices among them (an edict), and
+  :func:`edict_idents` the ``edict_makers`` scopes and subject they emit.
 * :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
   mana or a land available to its controller (the mana family). Nothing reads
   them yet.
@@ -54,6 +59,12 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.outcomes import never
+from mtg_utils._card_ir.crosswalk.reads import (
+    GIVER_CHOSEN,
+    GIVER_EACH,
+    GIVER_OPPONENTS,
+    GIVER_TARGET,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -427,3 +438,86 @@ def sacrifice_payoff_waits(tree: ConceptTree) -> tuple[DeathWait, ...]:
     """One tree's sacrifice-payoff waits (:func:`pays_off_your_sacrifice`) — the
     read the ``sacrifice_payoffs`` lane emits on."""
     return tuple(wait for wait in death_waits(tree) if pays_off_your_sacrifice(wait))
+
+
+def gives_up(link: DeathLink) -> bool:
+    """Whether a link makes a player other than its controller, or each
+    player, give up a permanent of their own that they pick or that the text
+    names only by what it is (``DeathLink.giver``, ``reads.edict_giver``: CR
+    701.21a, "A player can't sacrifice ... something that's a permanent they
+    don't control"; CR 608.2d, the choices an effect offers are announced
+    "while applying the effect"): by an effect and not a cost (``role``), and
+    the permanent does not come straight back (``back``: a blink). A
+    sacrifice, an exile, a return to hand or a tuck alike ("Target opponent
+    exiles a creature they control" — Strategic Betrayal; "Each player
+    returns a creature they control to its owner's hand" — Curfew). Nothing
+    is targeted, so hexproof does not stop it (CR 702.11b).
+
+    Membership is the strict reading of the card's own text (Dan's decision of
+    2026-11-28): a sacrifice the player may decline for a penalty, or that any
+    player may make, is in ("each opponent may sacrifice a permanent of their
+    choice ... For each opponent who doesn't" — Braids, Arisen Nightmare;
+    "any player may sacrifice a land" — Argothian Wurm; the owner's decision
+    of 2026-12-11, as "unless they pay" already is, CR 118.12a); how much one
+    matters is the number's question."""
+    return bool(link.giver) and link.role != "cost" and link.back != "blink"
+
+
+def edicts(link: DeathLink) -> bool:
+    """Whether a link is an edict: it gives up a permanent (:func:`gives_up`)
+    by putting it into its owner's graveyard, a sacrifice (CR 701.21a: "its
+    controller moves it from the battlefield directly to its owner's
+    graveyard"). A forced exile, return to hand or tuck gives a permanent up
+    and is no edict (the owner's decision of 2026-12-11: the
+    ``edict_makers`` key is a forced sacrifice only). Every such link is
+    removal (:func:`removes`), and an each-player one a sweep
+    (:func:`sweeps`)."""
+    return gives_up(link) and link.to == "graveyard"
+
+
+def given_up_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's links in :func:`gives_up`."""
+    return tuple(link for link in leave_links(tree) if gives_up(link))
+
+
+def card_given_up_links(card: dict) -> tuple[DeathLink, ...]:
+    """The card's links in :func:`gives_up`, over every face."""
+    return tuple(link for link in card_leave_links(card) if gives_up(link))
+
+
+def edict_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's edict links (:func:`edicts`) — the read the ``edict_makers``
+    lane emits on (:func:`edict_idents`)."""
+    return tuple(link for link in leave_links(tree) if edicts(link))
+
+
+def card_edict_links(card: dict) -> tuple[DeathLink, ...]:
+    """The card's edict links over every face (:func:`edicts`)."""
+    return tuple(link for link in card_leave_links(card) if edicts(link))
+
+
+#: The ``edict_makers`` scope of an edict link's giver: ``each`` where every
+#: player, you among them, gives one up; ``opponents`` where another player
+#: does, each opponent, a targeted player or one the controller picks.
+_EDICT_SCOPES: dict[str, str] = {
+    GIVER_EACH: "each",
+    GIVER_OPPONENTS: "opponents",
+    GIVER_TARGET: "opponents",
+    GIVER_CHOSEN: "opponents",
+}
+
+
+def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
+    """The ``edict_makers`` (scope, subject) pairs a card's edict links emit:
+    the scope of each link's giver (:data:`_EDICT_SCOPES`), and the subject
+    ``target`` where the player is one the ability targets (``opponents``:
+    "Target player sacrifices a creature" — Diabolic Edict; CR 700.13: a
+    spell or ability that targets an opponent commits a crime)."""
+    out: set[tuple[str, str]] = set()
+    for link in links:
+        if not edicts(link):
+            continue
+        out.add((_EDICT_SCOPES[link.giver], ""))
+        if link.giver == GIVER_TARGET:
+            out.add(("opponents", "target"))
+    return frozenset(out)
