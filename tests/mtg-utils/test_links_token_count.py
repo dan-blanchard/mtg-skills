@@ -592,6 +592,34 @@ def test_the_measured_shares_of_a_carrier_and_others_to_tap(name, unread, before
     assert before - TOLERANCE < unread_value < before + TOLERANCE
 
 
+@pytest.mark.parametrize(
+    ("name", "main"),
+    [
+        # "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature
+        # tokens." (Goblin Warrens): a sacrifice naming a type, every use at
+        # the use-rate table, not one use (2.6073)
+        ("Goblin Warrens", 3.1338),
+        # "{B}, Exile two creature cards from your graveyard: Create a 1/1
+        # black Skeleton creature token. (...)" (Drudge Spell): a card of a
+        # kind exiled from a graveyard, every use, not one use (0.8773)
+        ("Drudge Spell", 1.4242),
+        # "{T}, Exert this creature: Create a 1/1 white Warrior creature token
+        # with vigilance." (Steward of Solidarity): exert kept as another cost
+        # (G88, "which rate": the token count keeps its present reading)
+        ("Steward of Solidarity", 0.5694),
+    ],
+)
+def test_an_unmeasured_cost_and_exert_are_not_read(name, main):
+    """The owner's "THE TOKEN COUNT'S UNMEASURED COSTS: MEASURE FIRST"
+    (2026-12-10): an activation cost no measured input prices is not held to
+    one use in the token count nor otherwise changed, and exert keeps its
+    reading (ADR-0070's amendment "the token count, slice 5", part 3): each
+    card reads main's number on the Commander board, which the slice's proof
+    holds for every such card cell for cell."""
+    got = impact.bodies(test_card(name), impact.COMMANDER)
+    assert main - TOLERANCE < got < main + TOLERANCE
+
+
 def test_an_x_the_caster_pays_is_the_links_own_fact():
     """``BodyLink.x_needed`` (the coordinator's G100): "If X is 5 or more,
     create a token that's a copy of that creature." (Blue Sun's Twilight)

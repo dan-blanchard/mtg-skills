@@ -670819,6 +670819,199 @@
     "type_line": "Creature — Goblin Warrior"
    }
   },
+  "Goblin Warrens": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 2,
+           "shards": [
+            "Red"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "count": 2,
+          "target": {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            {
+             "Subtype": "Goblin"
+            }
+           ]
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature tokens.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "Red"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 3
+        },
+        "enters_attacking": false,
+        "keywords": [],
+        "name": "Goblin",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Goblin"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "12a89d08-9938-5ef1-8c72-d8d57cff8cda"
+      ],
+      "source_printing_ids": [
+       "1255654b-f983-4862-9112-9e378ea5d9fe",
+       "2d8ce8ad-2bb9-4c53-8e36-9690e8a118f1",
+       "57218245-5e0f-4233-896a-00ec0cc34fcc",
+       "bbec4aa5-3319-43dc-8347-5633edbd7018"
+      ]
+     },
+     "name": "Goblin Warrens",
+     "non_ability_text": null,
+     "oracle_text": "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature tokens.",
+     "power": null,
+     "printings": [
+      "5ED",
+      "6ED",
+      "ATH",
+      "FEM",
+      "ME4"
+     ],
+     "rarities": [
+      "uncommon",
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2004-10-04",
+       "text": "The token Goblins can be sacrificed to the Warrens to generate new Goblins."
+      }
+     ],
+     "scryfall_oracle_id": "c1161505-1623-4475-a88e-2e48072cc2f1",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "e9577d3c-ee19-4b53-adac-b304287a066f",
+      "name": "Goblin",
+      "oracle_id": "4465eff4-5851-4721-a248-866c686c2ab8",
+      "type_line": "Token Creature — Goblin"
+     }
+    ],
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Goblin Warrens",
+    "oracle_id": "c1161505-1623-4475-a88e-2e48072cc2f1",
+    "oracle_text": "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature tokens.",
+    "type_line": "Enchantment"
+   }
+  },
   "Goblin Wizardry": {
    "phase_records": [
     {
