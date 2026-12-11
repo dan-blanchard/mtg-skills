@@ -5326,7 +5326,7 @@ def _secret_choice_edict_parked(tree: ConceptTree) -> bool:
 # link carries it (``links.labels.edicts``) — though every player it names
 # sacrifices a land they pick (CR 701.21a, 101.4).
 _TAPPED_LAND_EDICT_RX = re.compile(
-    r"\beach player who tapped a land for mana this turn sacrifices a land\b",
+    r"\bwho tapped a land for mana this turn sacrifices a land\b",
     re.IGNORECASE,
 )
 

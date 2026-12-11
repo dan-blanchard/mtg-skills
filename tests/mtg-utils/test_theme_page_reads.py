@@ -591,16 +591,19 @@ def test_a_ping_on_every_creature_entering_hurts_its_controller_too():
     assert "self_drawback|you|harm" not in _idents("Suture Priest")
 
 
-def test_a_sacrifice_the_player_may_decline_for_a_penalty_is_no_edict():
+def test_a_sacrifice_the_player_may_decline_for_a_penalty_is_an_edict():
     """Braids, Arisen Nightmare: "each opponent may sacrifice a permanent …
-    For each opponent who doesn't, that player loses 2 life" — the opponent
-    picks, so it forces nothing and is no removal (Blood Rites, 2026-11-02).
-    Fleshbag Marauder's "each player sacrifices a creature" stays an edict."""
+    For each opponent who doesn't, that player loses 2 life" — an edict by
+    the strict reading (the owner's decision of 2026-12-11, retiring batch
+    16e's "a punisher is no edict": the same shape as "unless they pay", CR
+    118.12a). How much it matters is its number's. The edict walk behind the
+    ``*-edict`` presets still reads it as no answer (held: its other readers,
+    the land-destruction lane among them, wait on a ruling), so it takes no
+    interaction role. Fleshbag Marauder's "each player sacrifices a creature"
+    is an edict either way."""
     from mtg_utils._analysis.roles import role_of
 
-    assert not any(
-        i.startswith("edict_makers|") for i in _idents("Braids, Arisen Nightmare")
-    )
+    assert "edict_makers|opponents|" in _idents("Braids, Arisen Nightmare")
     assert "interaction" not in role_of(test_card("Braids, Arisen Nightmare"))
     assert any(i.startswith("edict_makers|") for i in _idents("Fleshbag Marauder"))
 

@@ -78,8 +78,9 @@ def test_a_graveyard_pick_reanimates():
         ("Farsight Adept", ("target_player_draws", "any", "")),
         # "you and that player each draw two cards": your engine, not every player's
         ("Black Widow, Intel Expert", ("card_draw_engine", "you", "")),
-        # "You and that player each sacrifice a creature": an opponent is forced
-        ("Infernal Offering", ("edict_makers", "opponents", "")),
+        # "You and that player each sacrifice a creature": you sacrifice too
+        # (the edict label's giver, ``each``)
+        ("Infernal Offering", ("edict_makers", "each", "")),
         # "target opponent may draw four cards": the opponent draws
         ("Kuroki, Thief of Talents", ("card_draw_engine", "opponents", "")),
     ],
