@@ -1380,13 +1380,8 @@ phase-rs issue.
   this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
   holds the per-player condition) and Choice of Damnations (phase types "all but that many
   permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
-  you don't" outcome). (d) THE GRAVEYARD-FILL NEED READS AN OPPONENTS-ONLY EDICT:
-  `need_builders._graveyard_fill_need` keys `edict_makers` for a creature card reaching
-  YOUR graveyard, and `need_model.satisfies` matches any scope; 104 Commander commanders'
-  pages hold 19 to 169 (median 103) cards that supply it only through
-  `edict_makers|opponents|` (by key match Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
-  114 of 1,519; on the need pages themselves 124 of 1,320 and 113 of 1,118). Read the scope
-  (`each` only) or, after the label, the links' `giver`.
+  you don't" outcome). (d) The graveyard-fill need's opponents-only edicts: closed by the
+  slice "the edict lane is a label" (the need reads `edict_makers|each|`, the giver `each`).
 - **What the review of the token count's slice 6 left** (2026-12-11,
   `~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`; none blocked the merge).
   (a) A state condition on an every-turn token maker reads the one condition value on EVERY

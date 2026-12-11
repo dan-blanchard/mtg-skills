@@ -745,14 +745,20 @@ def _graveyard_fill_need(
     """The need for cards of the filter's types reaching your graveyard: fed by
     every way a card gets there, and by the way the type usually does — a land
     card by land sacrifice (The Gitrog Monster), a creature card by a sacrifice
-    outlet or an edict (Sefris of the Hidden Ways). Not by token makers: a
-    token is not a card (CR 108.2), so a token dying is no "creature card put
-    into your graveyard". ``typed_only``: no need for an untyped card."""
+    outlet or an edict you are made to sacrifice to as well (Sefris of the
+    Hidden Ways): ``edict_makers|each|``, the edict label's giver ``each``.
+    An edict only other players make puts their creature into their own
+    graveyard (CR 701.21a: its controller moves it to "its owner's
+    graveyard"), and supplies nothing. Not by token makers: a token is not a
+    card (CR 108.2), so a token dying is no "creature card put into your
+    graveyard". ``typed_only``: no need for an untyped card."""
     keys = set(_GRAVEYARD_FILL_KEYS)
+    idents: frozenset[str] = frozenset()
     if "Land" in core or {s.lower() for s in subs} & _LAND_SUBTYPE_WORDS:
         keys.add("land_sacrifice_makers")
     if "Creature" in core:
-        keys |= {"sacrifice_outlets", "edict_makers"}
+        keys.add("sacrifice_outlets")
+        idents = frozenset({"edict_makers|each|"})
     words = tuple(w for w in core if w not in ("Card", "Permanent")) + tuple(subs)
     what = " ".join(sorted(words)) or None
     if what is None and typed_only:
@@ -762,7 +768,7 @@ def _graveyard_fill_need(
         if what
         else "cards reaching your graveyard"
     )
-    return Need("event", label, desc, keys=frozenset(keys))
+    return Need("event", label, desc, idents=idents, keys=frozenset(keys))
 
 
 def _graveyard_take_needs(unit_node: object, desc: str) -> Iterator[Need]:
