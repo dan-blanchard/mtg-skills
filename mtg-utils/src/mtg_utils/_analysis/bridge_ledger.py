@@ -5320,6 +5320,44 @@ def _secret_choice_edict_parked(tree: ConceptTree) -> bool:
     return _says(_SECRET_CHOICE_EDICT_RX, tree.residues("unrecognized_clause_head"))
 
 
+# Desolation's "each player who tapped a land for mana this turn sacrifices a land
+# of their choice": phase v0.133.0 parks the clause as an ``unbound_subject``
+# residue, and the links read a parked sacrifice of creatures only, so no edict
+# link carries it (``links.labels.edicts``) — though every player it names
+# sacrifices a land they pick (CR 701.21a, 101.4).
+_TAPPED_LAND_EDICT_RX = re.compile(
+    r"\beach player who tapped a land for mana this turn sacrifices a land\b",
+    re.IGNORECASE,
+)
+
+
+def _tapped_land_edict_parked(tree: ConceptTree) -> bool:
+    return _says(_TAPPED_LAND_EDICT_RX, tree.residues("unbound_subject"))
+
+
+# Choice of Damnations' "that player sacrifices all but that many permanents of
+# their choice" (its ruling: "that opponent chooses that many permanents and then
+# sacrifices the rest"): phase v0.133.0 types the sacrifice as one permanent of
+# no type, so no leave link names a permanent and no edict link carries it.
+_ALL_BUT_THAT_MANY_RX = re.compile(
+    r"\bsacrifices all but that many permanents of their choice\b", re.IGNORECASE
+)
+
+
+def _untyped_sacrifice_of_another(tree: ConceptTree) -> bool:
+    """A ``Sacrifice`` of a filter naming no card type whose player is another
+    one (its controller is no ``You``), on a card with no edict link."""
+    from mtg_utils._analysis.links.labels import edict_links
+
+    return any(
+        tag_of(c.node) == "Sacrifice"
+        and tag_of(filt := effect_filter(c.node)) == "Typed"
+        and not filter_core_types(filt)
+        and filter_controller(filt) not in (None, "You")
+        for c in tree.iter_concepts()
+    ) and not edict_links(tree)
+
+
 # All Hallow's Eve's "each player returns all creature cards from their graveyard
 # to the battlefield" parks inside an ``unparsed_condition`` residue.
 _MASS_REANIMATION_RX = re.compile(
@@ -5554,6 +5592,48 @@ BRIDGES.update(
                 pins=("Malik, Grim Manipulator",),
                 gap=_secret_choice_edict_parked,
                 match=_secret_choice_edict_parked,
+                scope="opponents",
+            ),
+            Bridge(
+                bridge_id="tapped_land_edict_parse_failure",
+                key="edict_makers",
+                kind="upstream_parse_failure",
+                todo=(
+                    "upstream phase-rs report candidate (Dan posts): Desolation's "
+                    "'each player who tapped a land for mana this turn sacrifices "
+                    "a land of their choice' parks as unbound_subject, so no edict "
+                    "link carries it; retires on the bump that types the sacrifice "
+                    "with its per-player condition (or once the links read a parked "
+                    "land sacrifice)"
+                ),
+                census=(
+                    "1 hit / the legal corpus (Desolation), MTGJSON @ phase "
+                    "v0.133.0, 2026-12-11"
+                ),
+                pins=("Desolation",),
+                gap=_tapped_land_edict_parked,
+                match=_tapped_land_edict_parked,
+                scope="each",
+            ),
+            Bridge(
+                bridge_id="all_but_that_many_sacrifice_misparse",
+                key="edict_makers",
+                kind="upstream_parse_failure",
+                todo=(
+                    "upstream phase-rs report candidate (Dan posts): Choice of "
+                    "Damnations' 'sacrifices all but that many permanents of their "
+                    "choice' parses as a Sacrifice of one permanent of no type; "
+                    "retires on the bump that types the keep-N "
+                    "(ChooseAndSacrificeRest), which the edict key leaves to "
+                    "keep_n_wrath (task B-3's adjudication)"
+                ),
+                census=(
+                    "1 hit / the legal corpus (Choice of Damnations), MTGJSON @ "
+                    "phase v0.133.0, 2026-12-11"
+                ),
+                pins=("Choice of Damnations",),
+                gap=_untyped_sacrifice_of_another,
+                match=_oracle_match(_ALL_BUT_THAT_MANY_RX),
                 scope="opponents",
             ),
             Bridge(

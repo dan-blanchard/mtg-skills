@@ -332,6 +332,9 @@ _MISPARSE_ROWS = {
     "sacrifice_cost_subject_dropped": (
         "the additional cost's sacrifice parsed with a filter naming no type"
     ),
+    "all_but_that_many_sacrifice_misparse": (
+        "the keep-N parsed as a Sacrifice of one permanent of no type"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate
