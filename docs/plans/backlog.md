@@ -1505,6 +1505,28 @@ phase-rs issue.
   `chooses`), so neither land link is `certain`, though whichever arm is chosen its players
   must sacrifice. A read of "a player may decline" finer than `certain` (a `may` or an
   `unless`, not a label chosen) would keep it.
+- **What the review of the removal labels' facts and views left** (2026-12-13,
+  `~/mtg/tuner-work/cause-graph/drafts/review-removal-facts.md`; nothing reads the facts or
+  views yet). BEFORE THE KEY SLICES: (a) `labels.land_removal_kind` needs `not
+  link.ultimate` (Ajani Vengeant's [-7] would enter the land key); the exile view keeps
+  Gideon Blackblade's and Will's ultimates, which today's key holds: a ruling first.
+  (b) TELL THE OWNER before the `removal` key switches: 133 legal cards leave it by his
+  decision (2) (planeswalker-only damage: Lava Axe, Boros Charm, Aether Charge; 125 with no
+  other removal key; they also leave today's crimes page), where he was shown 8 and 111;
+  and battle-only damage stays in the key by the coordinator's G119 (3) (Ayara, Widow of
+  the Realm; Invasion of Regatha; Onakke Javelineer; Rampaging Raptor), though the 111 he
+  was shown counted it as leaving. (c) THE CRIMES SERVE needs a second fact for a targeted
+  PLAYER (Diabolic Edict, Lava Axe) and an Aura spell's target (CR 115.1b); and Berserk's
+  class (18 delayed kills of a targeted creature) is `targeted`, so on the crimes page,
+  where the owner's sentence named Berserk as staying off: tell him in that slice.
+  (d) MISREADS OF `targeted`: a creature a target opponent chooses read as targeted
+  (Imperial Edict, Wei Assassins); at least 15 legal cards read untargeted where the
+  permanent is targeted (Bartz and Boko, Signature Slam, Six-Sided Die, Inquisitor's Snare,
+  Dead Ringers, Friendly Fire, Impact Resonance, Arcum's Whistle, Malamet Battle Glyph,
+  Longstalk Brawl, Alpha Brawl); 13 read targeted on a removal link (Suffocation, No
+  Quarter). (e) `ultimate` marks Dakkon, Shadow Slayer's [-3] (printed loyalty 0).
+  (f) `labels._hands_out_toughness`'s docstring quotes Bedeck's text as Nameless
+  Inversion's: correct it in the next slice that touches `labels.py`.
 - **What the review of the token table's blocked rows left** (2026-12-12,
   `~/mtg/tuner-work/cause-graph/drafts/review-body-rows.md`; none blocked the merge).
   (a) Facts known wrong, read by no number: Dimension X Pizzasaur's mandatory single target

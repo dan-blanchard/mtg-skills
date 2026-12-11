@@ -135,3 +135,63 @@ CI's checks the way CI sees the machine (`ci-519ac33c.txt`): ruff, format and `t
 mtg-utils 15,045 passed, 961 skipped, every skill's suite passed. The standing checks
 (`standing-checks-519ac33c.txt`, moved into the slice's folder): PASS (a/b 40 PASS, c
 PASS).
+
+### What the review left (2026-12-13)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-removal-facts.md`)
+recomputed every view from the dumped facts with its own code (equal to the builder's
+per-card views on all 35,447 cards, and to the census on every key and all three counts),
+found nothing but the two new fields differing from main, read a seeded sample of sixty
+`targeted` links (59 right) and all 345 planeswalkers for `ultimate`, and had each of two
+mutations fail named tests. CORRECTIONS to the text above (nothing reads these facts or
+views yet, so no number or lane is concerned):
+
+- THE `removal` VIEW's condition is "not the `loyalty` ROUTE" (the owner's decision (2)), not
+  "no `loyalty` link": damage that can also remove a creature or a battle has a `damage`
+  or `defense` link of its own, so Lightning Bolt stays in.
+- `_hands_out_toughness`'s docstring (and this table) quote Bedeck's text as Nameless
+  Inversion's. Nameless Inversion reads "Target creature gets +3/-3 and loses all creature
+  types until end of turn" (phase's `GenericEffect`); phase types Bedeck's plain +3/-3 as a
+  `Pump`, so Bedeck and Disfigure are `shrinks`. The line between the two views is
+  phase's node, not the rules; it keeps today's lane. The docstring is corrected in the
+  next slice that touches `labels.py`.
+- ULTIMATES: the design named five, not six, and all five are ultimates by the read, whose
+  definition is "costs more loyalty than the card's PRINTED loyalty". Dakkon, Shadow
+  Slayer (printed loyalty 0; he enters with counters equal to your lands) has his [-3]
+  "Exile target creature" marked an ultimate: a misread; no view drops it, since
+  `exiles_one` does not read `ultimate`.
+- KNOWN MISREADS OF `targeted` (the backlog has the lists): 13 legal cards read targeted on
+  a removal link (8 more on links that take only your own permanents); a creature that a
+  TARGET OPPONENT CHOOSES read as targeted (Imperial Edict, Wei Assassins; CR 115.10a by
+  the reviewer's lookup); at least 15 legal cards read untargeted where the permanent is
+  targeted (each source dealing damage to a target: Bartz and Boko, Signature Slam; an
+  "it" after a heading target: Six-Sided Die, Inquisitor's Snare; recovered clauses with
+  no target mark: Dead Ringers, Friendly Fire, Impact Resonance, Arcum's Whistle; "those
+  creatures" after two targets: Malamet Battle Glyph, Longstalk Brawl; Alpha Brawl). On
+  about a dozen of these the link is right and only `targeted` is wrong (the text above
+  said "all on links that are themselves misread").
+
+FOR THE KEY SLICES AND THE OWNER (each to be settled before the slice that reads it):
+
+1. THE LAND VIEW ADMITS AN ULTIMATE: `land_removal_kind` has no `not link.ultimate`, so Ajani
+   Vengeant ([-7]: destroy all lands target player controls) would enter the land key by
+   his ultimate alone; today's key does not hold him. One line, in the land subjects'
+   slice. The exile view also keeps two ultimates today's key already holds (Gideon
+   Blackblade, Will): a ruling before they are dropped.
+2. THE 133: by the owner's decision (2), 133 legal cards that today's `removal` key holds
+   only by damage that can go to a planeswalker leave the key when it switches (Lava Axe,
+   Boros Charm, Aether Charge): 125 with no other removal key, 8 keeping another; by
+   delivery 40 spells, 44 activated, 44 triggered, 5 granted. All of them commit a crime
+   when aimed at an opponent, so leaving the key also takes them off today's crimes page.
+   He was shown 8 label-only cards and 111 on the 60-card role: to be told before the
+   `removal` key's slice.
+3. BATTLE-ONLY DAMAGE (the coordinator's G119 (3): it stays in the key): four legal cards
+   (Ayara, Widow of the Realm; Invasion of Regatha; Onakke Javelineer; Rampaging Raptor). The "111" the owner was
+   shown counted battle-only damage as leaving too: to be told with the 133.
+4. THE CRIMES SERVE NEEDS A SECOND FACT: a targeted PLAYER (Diabolic Edict; Lava Axe) and an
+   Aura spell's target (CR 115.1b) are invisible to `targeted`, which is about the
+   permanent that leaves.
+5. BERSERK AND THE DELAYED KILLS OF A TARGETED CREATURE (18 cards; G119 (1)): `targeted` by
+   the rules (casting Berserk at an opponent's creature is a crime), where the owner's
+   sentence of 2026-12-12 named Berserk among the kills that stay off the crimes page: to
+   be told in the crimes slice.
