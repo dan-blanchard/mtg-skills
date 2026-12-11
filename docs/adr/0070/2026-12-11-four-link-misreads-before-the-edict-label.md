@@ -57,7 +57,7 @@ triggers at the beginning of the upkeep of the controller of the enchanted creat
 that player chooses a creature to sacrifice". An effect in a granted ability is now read
 from its holder's side (`deaths._held_by` over `_holder_side`): unchanged for a holder of
 yours (the card itself, a token it made, an Equipment's creature, CR 702.6a, a filter you
-control, or one naming only permanents you own, CR 110.2: "Commander creatures you own
+control, or one naming only permanents you own, which you control by default, CR 110.2: "Commander creatures you own
 have …" — Cultist of the Absolute, Far Traveler, Street Urchin, Clan Crafter); any
 player's where the holder can be anyone's (an Aura that enchants any creature, CR 303.4a);
 for a holder of another player's, theirs becomes yours-or-another's and yours theirs.
@@ -200,11 +200,13 @@ graveyard), so it supplies nothing. Measured (`probe/fill_need.py`, `fill-need.j
 pages' key arm against main's production signals in the kit's `lanes.json`, cards in the
 commander's colour identity): 104 of the 3,785 Commander commanders carry such a need,
 every one with suppliers that supply it only through an opponents-only edict, 19 to 169 a
-page (median 103). Sefris of the Hidden Ways: 2,119 suppliers, 125 of them only so
+page (median 103). Sefris of the Hidden Ways: by key match 2,119 suppliers, 125 of them only so
 (Archon of Cruelty, Chainer's Edict, Breaker of Creation, Baleful Beholder, Blessed
 Alliance …), 74 every-player edicts rightly in (All Is Dust, Barter in Blood, Abyssal
-Gatekeeper …). Meren of Clan Nel Toth: 1,519 suppliers, 114 only so, 65 every-player
-edicts. The fix is the need's: read the key's scope (`each` only) or, after the label, the
+Gatekeeper …); on the baseline's own need page, cut to Commander-legal cards in identity,
+124 of 1,320 (73 every-player edicts: the key match counts Choice of Damnations and
+Desolation, which the page does not hold). Meren of Clan Nel Toth: by key match 1,519
+suppliers, 114 only so, 65 every-player edicts; on the page 113 of 1,118 (64). The fix is the need's: read the key's scope (`each` only) or, after the label, the
 links' `giver`; the backlog holds it.
 
 ### The simplify pass (f1f94c2c)
@@ -248,3 +250,29 @@ standing checks (`standing-checks-f1f94c2c.txt`, moved into the slice's folder):
 fix 2's commit wraps it.
 
 No `legacy` row is deleted, split or added: the tables hold what main's do.
+
+### What the review left (2026-12-11)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-edict-link-fixes.md`)
+worked its hand values before reading the builder's (equal to the tables above cell for
+cell), found numbers moving on seven cards and facts on nine (Gideon's Triumph and Cleansing
+facts only), the lanes changing on Incriminate and Inevitable End alone, nothing of the
+label anticipated, `looped_population` reaching four cards of the 130 "For each …, … it"
+texts on the bulk, each read right, and each of three mutations failing named tests. Two
+corrections to the text, made above (item 5's figures; CR 110.2's "by default"). Killing
+Wave follows the rulings word for word: the opponents' side 0.70 x Damnation = 4.332 on
+Commander (another player's decision at the one condition value), your own side Damnation
+in full, 1.996 (the owner's G58: your own "unless" is your option, declined; he refused the
+condition value there), the "any" side their sum (G59), X read as 3 for the cast turn and
+the life paid unread; its wipe-row answer clears the line with the 0.70 in it. Open
+readings, both numbers given and nothing decided (the backlog): Incriminate reads as an
+edict, 0.865 on Commander, though its caster aims it (two creatures of one player, no
+hexproof target): at the kill level 0.722 / 0.735 / 0.791; Inevitable End counts once by
+the word for an ability on another permanent (repeating: 2.486 / 2.032 / 3.656), and its
+take per use reads 0.701 / 0.500 / 0.930, below the text's own floor of one (the enchanted
+creature is always a creature its controller has); Aetherspouts reads as its twin Aetherize
+does on main: its own side (1.540 on Commander) is a cast on your own attack, which the
+text allows, and its "any" side adds both sides (2.464) where one use takes only one
+player's attackers (CR 508.1 by the reviewer's lookup): inherited from Aetherize, no
+top-25 page moved; Shellshock, outside this slice and on main too, reads `whose` yours and
+reach all (2.298 of your own creatures on Commander, none of theirs).

@@ -2,7 +2,9 @@
 (ADR-0070's amendment "before the edict lane becomes a label: four link misreads
 fixed at their cause"). Each mover's number through the public entry
 (``impact``) on the three real boards, inside a two-sided range narrower than
-its move, around a value worked by hand in the comment from the card's oracle
+its move (save Incriminate's own side on Commander, which moves by less than the
+range: its opponents' side and its other boards guard that fix), around a value
+worked by hand in the comment from the card's oracle
 text and the number's own pieces (``uses_by_turn`` and ``per_use``, printed by
 ``~/mtg/tuner-work/cause-graph/impact/edict-link-fixes/probe/hand.py``)."""
 

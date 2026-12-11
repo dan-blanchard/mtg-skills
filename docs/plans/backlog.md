@@ -1350,8 +1350,22 @@ phase-rs issue.
   `need_builders._graveyard_fill_need` keys `edict_makers` for a creature card reaching
   YOUR graveyard, and `need_model.satisfies` matches any scope; 104 Commander commanders'
   pages hold 19 to 169 (median 103) cards that supply it only through
-  `edict_makers|opponents|` (Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
-  114 of 1,519). Read the scope (`each` only) or, after the label, the links' `giver`.
+  `edict_makers|opponents|` (by key match Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
+  114 of 1,519; on the need pages themselves 124 of 1,320 and 113 of 1,118). Read the scope
+  (`each` only) or, after the label, the links' `giver`.
+- **Open readings the review of the four link misreads left** (2026-12-11,
+  `~/mtg/tuner-work/cause-graph/drafts/review-edict-link-fixes.md`; none blocked the merge).
+  (a) Incriminate reads as an edict (0.865 opposing creatures on Commander) though its caster
+  aims it at two creatures of one player: at the kill level 0.722 / 0.735 / 0.791 (limited /
+  Brawl / Commander). (b) Inevitable End counts once (an ability on another permanent);
+  repeating it would read 2.486 / 2.032 / 3.656; its take per use reads 0.701 / 0.500 /
+  0.930, below the one creature its text always finds (the enchanted creature itself).
+  (c) Aetherspouts and Aetherize add both sides on the "any" side (2.464 on Commander) where
+  one use takes one player's attackers: read "any" as the larger side. (d) Shellshock reads
+  `whose` yours and reach all (2.298 of your own creatures, none of theirs): a misread on
+  main. (e) Granted COSTS on an Aura that can enchant an opponent's creature (Fallen Ideal,
+  Animal Boneyard, Lunarch Mantle, Consecrated by Blood) keep main's reading: no ruling
+  reads another player's optional cost.
 - **What the table step's B1-2 (every player's own optional wheel) left** (2026-12-04;
   ADR-0070's amendment "who gains: every player's own optional wheel";
   `~/mtg/tuner-work/cause-graph/impact/table-b1-2/out/`). (a) The card-draw number has no
