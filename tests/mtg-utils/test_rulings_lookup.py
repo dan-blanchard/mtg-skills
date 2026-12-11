@@ -203,8 +203,8 @@ class TestLookupRulings:
             "oid-local-hit": ({"date": "2015-01-01", "text": "Local ruling."},)
         }
 
-        def _fake_lookup_single(name, *, bulk_path=None, bulk_index=None):
-            del bulk_path, bulk_index
+        def _fake_lookup_single(name, *, bulk_path=None, bulk_index=None, pool=None):
+            del bulk_path, bulk_index, pool
             return cards[name]
 
         with (

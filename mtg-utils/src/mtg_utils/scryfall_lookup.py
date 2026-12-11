@@ -97,15 +97,24 @@ def lookup_single(
     name: str,
     bulk_path: Path | None = None,
     bulk_index: NameIndex | None = None,
+    pool: CardPool | None = None,
 ) -> dict | None:
-    """The record for *name*: from *bulk_index* (or the pool at *bulk_path*), else
-    :func:`fetch_card`. ``None`` when neither knows the card."""
-    if bulk_index is None and bulk_path is not None:
-        bulk_index = CardPool.load(bulk_path).by_name
+    """The record for *name*: from *bulk_index* (or the name index of *pool*, or of
+    the pool at *bulk_path*), else the pool's record of a name it holds only as an
+    object (``CardPool.object_only``: a meld result, a Dungeon, an Emblem; no miss,
+    so never fetched), else :func:`fetch_card`. ``None`` when none knows the card."""
+    if pool is None and bulk_index is None and bulk_path is not None:
+        pool = CardPool.load(bulk_path)
+    if bulk_index is None and pool is not None:
+        bulk_index = pool.by_name
 
     if bulk_index is not None:
         card = bulk_index.get(name)
         if card:
+            return card
+    if pool is not None:
+        card = pool.object_only(name)
+        if card is not None:
             return card
 
     return fetch_card(name)
@@ -220,13 +229,13 @@ def lookup_cards(
         else:
             return results, cache_path, names
 
-    bulk_index = CardPool.load(bulk_path).by_name if bulk_path else None
+    pool = CardPool.load(bulk_path) if bulk_path else None
 
     results: list[dict | None] = []
     failed = False
     for name in names:
         try:
-            result = lookup_single(name, bulk_index=bulk_index)
+            result = lookup_single(name, pool=pool)
         except RequestException as exc:
             # One Scryfall 503 (or a dropped connection) on the cache-miss path is
             # that name's problem, not the batch's: it lands in the envelope's

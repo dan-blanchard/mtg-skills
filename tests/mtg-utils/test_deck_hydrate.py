@@ -49,3 +49,31 @@ def test_no_bulk_is_a_clean_error(tmp_path, monkeypatch):
     assert result.exit_code == 1
     assert "download-mtgjson" in result.output
     assert "Traceback" not in result.output
+
+
+def test_a_deck_naming_a_meld_result_hydrates_the_rest_offline(tmp_path, scryfall_wire):
+    # A meld result is in the bulk as an object, never a card: no Scryfall call, the
+    # rest of the deck hydrates and the user is told what the name is.
+    from mtg_utils.testkit import test_card
+
+    result_name = "Brisela, Voice of Nightmares"
+    bulk = tmp_path / "bulk.json"
+    bulk.write_text(
+        json.dumps(
+            [
+                {**test_card(n), "id": f"id-{i}", "prices": {"usd": "1.00"}}
+                for i, n in enumerate(
+                    ("Korvold, Fae-Cursed King", "Sol Ring", result_name)
+                )
+            ]
+        ),
+        encoding="utf-8",
+    )
+    deck_path = _deck_file(tmp_path, ["Sol Ring", result_name])
+    result = CliRunner().invoke(main, [str(deck_path), "--bulk-data", str(bulk)])
+    assert result.exit_code == 0, result.output
+    assert scryfall_wire.sent == []
+    envelope = json.loads(result.stdout)
+    assert envelope["card_count"] == 2
+    assert envelope["missing"] == [result_name]
+    assert f"WARNING: {result_name} is a meld result" in result.stderr

@@ -2652,17 +2652,15 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   ten edict spells remove 0.950 opposing creatures a cast on the caster's own turn with no
   attack (41,619 casts, from E31's outputs), about 1.04 of the kill level, so 1.0 stands; a
   measured edict level would need its own plan.
-- **A name the bulk holds only as an object still reaches Scryfall** (2026-12-10, left by the
-  fix that keeps meld results out of the pool: `card_pool.is_game_card` over
-  `card_classify.is_meld_result`). A deck that names a meld result (or a dungeon or emblem
-  the name index lacks) misses `by_name`, and `HydratedDeck.acquire` asks Scryfall's
-  per-card endpoint for it (ADR-0046's cache-miss carve-out), which answers with its record
-  of the object: online the deck hydrates it, offline the deck CLI stops as Scryfall
-  unreachable. `scryfall-lookup` and `rulings-lookup` likewise go online for a meld result's
-  name where they read it locally before. A one-line guard (fetch only when
-  `pool.resolve_object(name)` is `None`) would report it missing instead, and the lookup
-  tools could read `resolve_object` before the network; both change ADR-0046's carve-out,
-  so they wait for a decision.
+- **Two lookups still treat a name the bulk holds only as an object as a card** (2026-12-10,
+  left by the fix round that keeps such a name from Scryfall in deck hydration,
+  `scryfall-lookup` and `rulings-lookup`: `CardPool.object_only`, a meld result, a Dungeon or
+  an Emblem). `price-check` passes `lookup_single` a bare name index, so a deck naming a meld
+  result still asks Scryfall for it. `build-deck`'s
+  adds pass a bulk path, so an add naming one now gets the pool's object record and joins
+  the new deck, as it did before meld results left `by_name`. And a deck read back from its
+  sidecar warns of the name only as "not found in the card data": the line saying what it
+  is prints on the join that writes the sidecar.
 - **An aftermath card's second half is never read** (same verification). Phase's card-data
   holds only the first half of the 27 aftermath cards (Dusk // Dawn, Rags // Riches, Heaven //
   Earth) and of Fast // Furious, so the second half's links (Earth's sweep) reach no number, no

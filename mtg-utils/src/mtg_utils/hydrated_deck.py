@@ -32,13 +32,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, get_args
 
 from mtg_utils._sidecar import atomic_write_json
-from mtg_utils.card_classify import build_card_lookup, is_basic_land
+from mtg_utils.card_classify import build_card_lookup, is_basic_land, is_meld_result
 from mtg_utils.card_pool import CardPool, NoBulkError
 from mtg_utils.formats import POOL_KIND_KEY, Format, PoolKind
 
@@ -176,6 +177,30 @@ def _distinct_names(deck: Mapping) -> list[str]:
     return list(seen)
 
 
+def _object_note(name: str, record: dict) -> str:
+    """The one line saying why a deck entry the pool holds only as an object
+    (``CardPool.object_only``) is left out: what it is, and for a meld result the two
+    parts a deck lists instead (CR 712.4b, 701.42a)."""
+    if is_meld_result(record):
+        parts = [
+            p["name"]
+            for p in record.get("all_parts") or ()
+            if p.get("component") == "meld_part" and p.get("name")
+        ]
+        what = "a meld result" + (
+            f", the permanent {' and '.join(parts)} meld into" if parts else ""
+        )
+        fix = " (list its two parts instead)"
+    else:
+        kind = (record.get("type_line") or "game object").split(" // ")[0]
+        what = f"{'an' if kind[:1].lower() in 'aeiou' else 'a'} {kind}"
+        fix = ""
+    return (
+        f"WARNING: {name} is {what}, not a card a deck can hold: "
+        f"left out of the deck{fix}."
+    )
+
+
 def _has_stub(records: list[dict | None]) -> bool:
     """True if any record is a deck-entry stub ({name, quantity}, no type_line) — the
     unambiguous 'passed the un-hydrated deck where records belong' misuse."""
@@ -262,6 +287,9 @@ class HydratedDeck:
           auto-discovered). A name the pool cannot resolve is tried once against
           *fetch* (default: Scryfall's per-card endpoint, the ADR-0005 cache-miss
           path; pass ``lambda _: None`` to stay offline), and the sidecar is written.
+          A name the pool holds only as an object (``CardPool.object_only``: a meld
+          result, a Dungeon, an Emblem) is no miss: it is never fetched, stays
+          missing, and one line on stderr says what it is.
         - No bulk and no valid sidecar: :class:`NoBulkError`, unless
           ``require_records=False`` (a CLI that works on names alone, e.g.
           combo-search), which yields the degraded state.
@@ -301,6 +329,12 @@ class HydratedDeck:
         for name in _distinct_names(deck):
             record = pool.by_name.get(name)
             if record is None:
+                obj = pool.object_only(name)
+                if obj is not None:
+                    # The bulk holds it, as no card a deck can hold: a missing name,
+                    # never fetched.
+                    print(_object_note(name, obj), file=sys.stderr)
+                    continue
                 record = fetch(name)
             if record is not None:
                 records.append(record)

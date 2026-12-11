@@ -93,6 +93,21 @@ class TestLookupSingle:
         assert result is not None
         assert result["game_changer"] is True
 
+    def test_a_meld_result_answers_from_the_pools_object_record(
+        self, tmp_path, scryfall_wire
+    ):
+        # The bulk holds a meld result as an object (never a card): no miss, so no
+        # Scryfall call; its text is a fair question.
+        name = "Brisela, Voice of Nightmares"
+        bulk = tmp_path / "bulk.json"
+        bulk.write_text(json.dumps([{**test_card(name), "id": "id-r"}]), "utf-8")
+        result = lookup_single(name, bulk_path=bulk)
+        assert scryfall_wire.sent == []
+        assert result is not None
+        assert result["name"] == name
+        assert result["oracle_text"] == test_card(name)["oracle_text"]
+        assert lookup_single(name, pool=CardPool.load(bulk)) is result
+
     def test_api_fallback_when_not_in_bulk(self, sample_bulk_data, scryfall_wire):
         scryfall_wire.route(
             "/cards/named",

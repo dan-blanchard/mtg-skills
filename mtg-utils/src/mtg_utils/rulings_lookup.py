@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import requests
@@ -44,6 +44,9 @@ from mtg_utils._name_index import NameIndex
 from mtg_utils._sidecar import atomic_write_json, sha_keyed_path
 from mtg_utils.bulk_loader import default_bulk_path
 from mtg_utils.scryfall_lookup import lookup_single
+
+if TYPE_CHECKING:
+    from mtg_utils.card_pool import CardPool
 
 #: The rulings cache's directory under the Scryfall cache (``_scryfall.cache_dir()``).
 CACHE_SUBDIR = "rulings"
@@ -97,6 +100,7 @@ def lookup_rulings(
     *,
     bulk_path: Path | None = None,
     bulk_index: NameIndex | None = None,
+    pool: CardPool | None = None,
     rulings_index: RulingsIndex | None = None,
     refresh: bool = False,
     client: _scryfall.ScryfallClient | None = None,
@@ -114,17 +118,19 @@ def lookup_rulings(
     call at all. Otherwise this falls back to the Scryfall API exactly as
     before this local-first rewire, including its 30-day on-disk cache.
 
-    Pass ``bulk_index`` / ``rulings_index`` when looking up many cards in
-    one session — each rebuild is non-trivial, which dominates the
-    per-card cost on a commander-deck-sized batch. ``lookup_rulings_batch``
-    handles this automatically.
+    Pass ``pool`` (or a bare ``bulk_index``) / ``rulings_index`` when looking
+    up many cards in one session — each rebuild is non-trivial, which
+    dominates the per-card cost on a commander-deck-sized batch.
+    ``lookup_rulings_batch`` handles this automatically. A ``pool`` also
+    resolves a name the bulk holds only as an object (a meld result) with no
+    fetch (``CardPool.object_only``).
 
     Returns an entry whose ``rulings`` is an empty list when the card
     exists but has no rulings, and whose ``oracle_id`` is ``None`` when
     the card itself can't be resolved — callers can surface this as a
     missing-card warning without special-casing.
     """
-    card = lookup_single(name, bulk_path=bulk_path, bulk_index=bulk_index)
+    card = lookup_single(name, bulk_path=bulk_path, bulk_index=bulk_index, pool=pool)
     if card is None:
         return {"name": name, "oracle_id": None, "rulings": []}
     oracle_id = card.get("oracle_id")
@@ -181,20 +187,20 @@ def lookup_rulings_batch(
     index alone, and the API fallback was hit once per LOCAL MISS at
     worst rather than once per card.
     """
-    bulk_index: NameIndex | None = None
+    pool: CardPool | None = None
     rulings_index: RulingsIndex | None = None
     if bulk_path is not None:
         # Import locally to keep the module import graph narrow for
         # consumers (e.g., the SKILL.md smoke tests) that never batch.
         from mtg_utils.card_pool import CardPool
 
-        bulk_index = CardPool.load(bulk_path).by_name
+        pool = CardPool.load(bulk_path)
         rulings_index = load_rulings_index(bulk_path)
     with _new_client() as client:
         return [
             lookup_rulings(
                 name,
-                bulk_index=bulk_index,
+                pool=pool,
                 rulings_index=rulings_index,
                 refresh=refresh,
                 client=client,

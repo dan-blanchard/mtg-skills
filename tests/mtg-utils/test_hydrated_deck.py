@@ -493,3 +493,66 @@ def test_the_decks_own_pool_kind_overrides_the_cards():
     assert hd.with_pool_kind("cube").pool_kind == "cube"
     assert hd.pool_kind == "set"
     assert "pool_kind" not in hd.deck
+
+
+# --- a name the pool holds only as an object is no miss ----------------------------
+
+MELD_RESULT = "Brisela, Voice of Nightmares"
+
+
+def _meld_bulk(tmp_path):
+    """A small bulk holding a meld pair and its result (a pool object, never a card:
+    ``card_pool.is_game_card``) beside one ordinary card."""
+    bulk = tmp_path / "bulk.json"
+    records = [
+        {**test_card(n), "id": f"id-{i}", "prices": {"usd": "1.00"}}
+        for i, n in enumerate(
+            (
+                "Bruna, the Fading Light",
+                "Gisela, the Broken Blade",
+                MELD_RESULT,
+                "Sol Ring",
+            )
+        )
+    ]
+    bulk.write_text(json.dumps(records), "utf-8")
+    return bulk
+
+
+def test_acquire_never_fetches_a_meld_result_and_a_part_still_folds_it(
+    tmp_path, scryfall_wire, capsys
+):
+    from mtg_utils._analysis.signals import folded_object_records
+    from mtg_utils.card_pool import CardPool
+
+    bulk = _meld_bulk(tmp_path)
+    deck = {
+        "format": "commander",
+        "commanders": [{"name": "Bruna, the Fading Light", "quantity": 1}],
+        "cards": [
+            {"name": "Gisela, the Broken Blade", "quantity": 1},
+            {"name": "Sol Ring", "quantity": 1},
+            {"name": MELD_RESULT, "quantity": 1},  # a user's mistake
+        ],
+        "sideboard": [],
+    }
+    # The default fetch is Scryfall's per-card endpoint: the wire must see nothing.
+    hd = HydratedDeck.acquire(_write_deck(tmp_path, deck), bulk_path=bulk)
+
+    assert scryfall_wire.sent == []
+    assert hd.missing == [MELD_RESULT]
+    assert [r["name"] for r in hd.records] == [
+        "Bruna, the Fading Light",
+        "Gisela, the Broken Blade",
+        "Sol Ring",
+    ]
+    assert capsys.readouterr().err.strip() == (
+        f"WARNING: {MELD_RESULT} is a meld result, the permanent Bruna, the Fading "
+        "Light and Gisela, the Broken Blade meld into, not a card a deck can hold: "
+        "left out of the deck (list its two parts instead)."
+    )
+    # ADR-0025's fold: the part as commander still brings its result in.
+    folded = folded_object_records(
+        hd.by_name["Bruna, the Fading Light"], CardPool.load(bulk).resolve_object
+    )
+    assert [r["name"] for r in folded] == [MELD_RESULT]

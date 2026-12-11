@@ -400,9 +400,9 @@ class CardPool:
     def resolve_object(self, name: str) -> dict | None:
         """A *folded object* (ADR-0025) by name: the Dungeon a commander ventures
         into, an Emblem-typed object it brings in (The Ring), or a meld result
-        (``card_classify.is_meld_result``, the one test :func:`is_game_card` keeps
-        out). These are deliberately absent from ``by_name`` (you cannot add one to a
-        deck); keyed by full name AND DFC front-face name."""
+        (``card_classify.is_meld_result``, the test by which :func:`is_game_card`
+        keeps it out). These are deliberately absent from ``by_name`` (you cannot add
+        one to a deck); keyed by full name AND DFC front-face name."""
         if self._object_resolver is None:
             objects: dict[str, dict] = {}
             for c in self._cards:
@@ -416,3 +416,15 @@ class CardPool:
                 objects.setdefault(name_.split(" // ")[0], c)
             self._object_resolver = objects.get
         return self._object_resolver(name)
+
+    def object_only(self, name: str) -> dict | None:
+        """The record of a name the bulk holds only as an object: one ``by_name``
+        misses and :meth:`resolve_object` serves (a meld result, a Dungeon, an
+        Emblem). Such a name is no pool miss, since the bulk holds it, so nothing
+        asks Scryfall for it (ADR-0046's cache-miss path is for a name the bulk
+        lacks): ``HydratedDeck.acquire`` leaves it out of the deck and says why,
+        ``scryfall_lookup.lookup_single`` answers with this record. ``None`` for a
+        card name or a name the bulk does not hold."""
+        if name in self.by_name:
+            return None
+        return self.resolve_object(name)
