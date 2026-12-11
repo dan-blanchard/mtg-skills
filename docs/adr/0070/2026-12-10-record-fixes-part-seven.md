@@ -419,14 +419,15 @@ Headmaster, Rock Star and Tempest Efreet (a carried wait the text gives: Tempest
 legal nowhere, "If that player doesn't, they reveal a card at random from their hand (...)
 Put the revealed card into your hand"); Timeline Inquiry, Katara, Seeking Revenge and
 Oblivious Bookworm (the discard's "otherwise" outcome, fix round 1). The six and Timmerian
-Fiends read main's record; Waterbending Lesson's outcome is gone with item 1. (The review
-counted 19 with a scan that held no outcome: its six regressions and Timmerian Fiends, less
-Tempest Efreet, plus the three outcome cards it did not dump.)
+Fiends read main's record; Waterbending Lesson's outcome is gone with item 1. (The 16 are
+the review's 19, counted with a scan that held no outcome, less its six regressions and
+Timmerian Fiends, plus Tempest Efreet, new in this round, and the three outcome cards:
+19 - 7 + 1 + 3.)
 
 Proof: the full dump of 1adcdbe8 against main's baseline (`verdict-1adcdbe8-vs-84d536c4.txt`,
 dump `fix2-1adcdbe8/`): numbers moved on 11 cards, all card draw (the table above, Bookworm
 no longer among them); link facts, with the `animation` field set aside, on 12 cards
-(`fix2/factdiff-noanim.txt`: the ten number movers, Widespread Thieving's `own_condition`;
+(`fix2/factdiff-noanim.txt`: the eleven number movers and Widespread Thieving's `own_condition`;
 two links for one on Timeline Inquiry and Katara alone); lanes 0; need pages unchanged on
 both boards; the table scan 38 rows, none not ok. VERDICT: "nothing the tuner reads moved
 (no scoring run needed)". The standing checks on 1adcdbe8 (`fix2/standing-checks-1adcdbe8.txt`):
@@ -437,3 +438,23 @@ floor" (it gives no floor; G57 does), item 5's L2d and L16e entries.
 
 The tables as the code has them: DRAW 12 rows (ten blocked), MANA 2 (one blocked), DEATH 8
 (six blocked), USES 3 (two blocked), BODY 13 (twelve blocked).
+
+### What the verification left (2026-12-11)
+
+The independent verification of fix rounds 1 and 2
+(`~/mtg/tuner-work/cause-graph/drafts/verify-record-fixes-7.md`) found the review's two
+"must change" items gone (Oblivious Bookworm reads main's 0.8277 / 0.8582 / 0.8730, above
+its no-condition floor, and `legacy.drawn_escaped_discard` holds it alone of the five
+escaped discards on the bulk; the whole-bulk record diff, rerun, is byte-identical to the
+fixer's: 16 cards, the six waits back), G110 as revised built as written (Waterbending
+Lesson main x 2.25 / 3 = 1.7989 on Commander, no arm and no condition word; Timeline Inquiry
+2.2187 and Katara, Seeking Revenge 0.6502 the only two-arm links; the typed twins in full),
+cards gained moving on exactly eleven cards with nothing else, and each of three mutations
+failing its named tests. Two corrections to the text, made above. One left as it is: DEATH
+L16e's `blocked_by` string in `links/legacy.py` still opens "a rate for mana paid ..." and
+ends "not a wrong answer", where item 5 above says it plainly (the reading is already the
+one condition value by the ruling G111 applies to Intet; the move is a removal-number
+change deferred to a slice with a scoring run): the string is reworded when that slice
+touches the row (the backlog). The same code was rebased onto the token count's slice 5
+(main 11708156) and dumped again by the coordinator: cards gained on the same eleven cards,
+nothing the tuner reads, CI green.

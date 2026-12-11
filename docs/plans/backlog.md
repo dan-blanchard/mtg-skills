@@ -1492,6 +1492,13 @@ phase-rs issue.
   the walk, so a parked "repeat" written another way, or a wait-less parked clause that
   makes objects from nothing, would read wrongly: the record diff of fix round 2 found no
   such card (a card both readings get wrong would not show in it).
+- **DEATH L16e is a deferred removal move, and its row text says "a rate"** (2026-12-11, the
+  verification of record fixes, part seven). Giant Albatross's and Which of You Burns
+  Brightest?'s "you may pay ... If you do" already has its ruled reading, the one condition
+  value (costs, part two; the coordinator's G111 applied it to Intet, the Dreamer), 0.132 to
+  about 0.092 on each side on Commander for Giant Albatross. Build it in a slice with a
+  scoring run (the removal number is read by the tuner) and reword the row's `blocked_by`,
+  which still opens "a rate for mana paid ..." and ends "not a wrong answer".
 - **What record fixes, part six left** (2026-12-08, ADR-0070's amendment "record fixes,
   part six: a misread exile, a ruled cost, and six more one-card gaps"; proofs
   `~/mtg/tuner-work/cause-graph/impact/record-fixes-6/`). (a) DRAW L2d: card draw reads a
