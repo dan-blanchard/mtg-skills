@@ -223,6 +223,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-11: [the edict lane is a label](0070/2026-12-11-the-edict-lane-is-a-label.md)
 - 2026-12-12: [the blocked rows of the token table: the record fixes that release them](0070/2026-12-12-the-token-table-blocked-rows.md)
 - 2026-12-12: [the edict walk reads the links](0070/2026-12-12-the-edict-walk-reads-the-links.md)
+- 2026-12-12: [the graveyard-fill need reads the links](0070/2026-12-12-the-graveyard-fill-need-reads-the-links.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

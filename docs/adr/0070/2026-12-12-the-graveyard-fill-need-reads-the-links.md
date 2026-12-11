@@ -174,7 +174,7 @@ does (CR 701.21a; CR 404.1: "Any object that's countered, discarded, destroyed, 
 sacrificed is put on top of its owner's graveyard"), so an edict that can take one of
 yours feeds those needs. G117 is about creature-card pages, and stands on them.
 
-The read as it now is (787564e6, corrected by ddf04344): the fill need's predicate is
+The read as it now is (787564e6, corrected by ddf04344) (commits before the rebase, kept on `backup/fill-need-pre-rebase`; on main 8195c115 they are 771a481d and 8cc41d31, with the same patch to the slice's code): the fill need's predicate is
 `need_reads.edicts_your_cards` with the need's own types (`partial(..., types=...)`), over
 `labels.card_own_edict_links` (the card's leave links on the controller's own share, as
 before) and `labels.edicts_your_card(link, types)`: a creature by
@@ -248,7 +248,7 @@ page for them on main or on this branch and their add pages do not change by thi
 The four commanders of this round: Gerrard (0.083 → 0.079) and Excava (0.083 → 0.079) stay
 under the line, so their pages open with the returned cards; Ayara (0.145 → 0.136) and Neva
 (0.109 → 0.102) stay broad. On Historic Brawl Betor, Ancestor's Voice and Nethroi, Apex of
-Death (creature-only pages) cross under the line, 0.107 → 0.099 by this approximation, so a
+Death (creature-only pages) cross under the line, 0.107 → 0.099 by this approximation (873 of 8,784 nonland cards against a line of 878: about five cards, so the tuner's exact pool decides), so a
 fill page opens for them that main never had; no scoring deck carries either.
 
 Checks on ddf04344: `ruff check`, `ruff format --check` and `uvx ty check src/` clean; CI's
@@ -262,3 +262,17 @@ card type "are subject to spells and abilities that affect either or all of thos
 types"), which the links do not read; "Tests" names what fails with main's read restored;
 "What moved" no longer says the scoring decks' add pages lose the 171. Nicol Bolas,
 Planeswalker's −9 and Malik, Grim Manipulator's sacrifice link go to the backlog.
+
+### What the verification of fix round 1 left (2026-12-12)
+
+The independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-fill-need-fix1.md`)
+compared the three dumps itself (main, the first build, the round): inside each
+commander's identity exactly the eight pairs return on Commander and none on Historic
+Brawl; nothing enters a page main lacked, nothing leaves against the build, the kept cards
+keep main's order and values; every other need and every commander's list of needs equals
+main's; Desdemona, Freedom's Edge's page equals the build's; the numbers, link facts, lanes
+and table scan are byte-identical across the three; both mutations fail named tests. The
+same code was rebased onto the edict walk (main 8195c115) and dumped again by the
+coordinator (numbers none, link facts none, lanes none; only the fill needs differ), and
+scoring run N155 on that head changed no pair. Low, for the backlog: `need_builders`
+imports the private `deaths._noncreature_arms` from another module.
