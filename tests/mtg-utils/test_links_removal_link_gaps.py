@@ -419,3 +419,23 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
 )
 def test_gap_6_movers(name, board, side, hand):
     assert impact(test_card(name), board, side)[0] == pytest.approx(hand, abs=WITHIN)
+
+
+# ── Gap 4: a toughness set to 0 ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "uses"),
+    [(LIMITED, 0.7891), (BRAWL, 0.8034), (COMMANDER, 0.8650)],
+    ids=_id,
+)
+def test_base_toughness_0_is_a_kill(board, uses):
+    # Multiply by Zero ({1}{B} instant): "Target creature has base power and
+    # toughness 0/0 until end of turn." Its toughness set to 0 (CR 613.4b)
+    # puts it into its owner's graveyard (CR 704.5f): a two-mana removal
+    # spell's arrival (the number's intermediate) times the kill level on
+    # their side, 1.0 on yours. Was 0.
+    card = test_card("Multiply by Zero")
+    assert impact(card, board, "theirs")[0] == pytest.approx(uses * KILL, abs=WITHIN)
+    assert impact(card, board, "yours")[0] == pytest.approx(uses, abs=WITHIN)
+    assert removes_for_a_row(card, board)

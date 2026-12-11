@@ -4423,7 +4423,7 @@ def _conferred_links(
         lowered = affected if group else getattr(node, "target", None)
         if (
             not token
-            and pt_mod_signs(sdef)[1] < 0
+            and (pt_mod_signs(sdef)[1] < 0 or _sets_toughness_to_nothing(sdef))
             and filter_can_name_creature(lowered, self_is_creature=False)
         ):
             yield _death_link(
@@ -4462,6 +4462,20 @@ def _conferred_links(
                 trigger=trigger,
                 share=share,
             )
+
+
+def _sets_toughness_to_nothing(sdef: object) -> bool:
+    """Whether a continuous effect sets toughness to 0 or less: "Target
+    creature has base power and toughness 0/0 until end of turn" (Multiply by
+    Zero: phase's ``SetToughness`` 0, CR 613.4b, layer 7b), which puts a
+    creature with nothing to raise its toughness into its owner's graveyard
+    (CR 704.5f), as a toughness lowered to 0 does."""
+    return any(
+        tag_of(mod) == "SetToughness"
+        and isinstance(value := getattr(mod, "value", None), int)
+        and value <= 0
+        for mod in list_field(sdef, "modifications")
+    )
 
 
 def _comes_back(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
