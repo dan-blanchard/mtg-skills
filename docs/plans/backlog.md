@@ -1166,14 +1166,21 @@ phase-rs issue.
   of a carrier and of others to tap. Left from it: (a) the equip mana as the first carrier's
   turn, which the other three numbers read as `start` (Avacyn's Collar 1.198 to 1.188 on
   Commander and UP on limited, 0.920 to 1.008; Gisa's Favorite Shovel 0.998 to 0.909); (b) the
-  other supplies a cost spends, read by the other numbers (Momir Vig, Simic Visionary Avatar
-  3.104 to 1.476, Zombie Infestation 1.371 to 0.740, Ib Halfheart on limited); (c) the counters
+  other supplies a cost spends, read by the other numbers (Zombie Infestation 1.371 to 0.740, the one
+  Commander-legal mover; Momir Vig, Simic Visionary Avatar, legal nowhere; Ib Halfheart on
+  limited): by the owner's COST ruling a plain discard is priced, so this needs no new
+  question: the next token slice; (c) the counters
   a card enters with (a no-op today); (d) whether the carried share discharges G73's condition
   value (Captain's Claws 0.998 against 1.426); (e) the unmeasured costs, held by the owner's
   "MEASURE FIRST" (72 cards carry a cost word; the one-use reading moves 31 on Commander, the
   planner's 30 Commander-legal; `impact/token-value-5/emul-table.txt`); (f) exert, kept by G88;
   (g) Dark Depths' thirty mana of its own activations before its trigger, which no ruling
-  prices. (ix)
+  prices; (h) Golem Foundry (0.038) and Baku Altar (0.591) read their refill at the narrow
+  cast-trigger group's rate, measured on limited with no artifact or Spirit / Arcane filter
+  and carried: a floor for a deck built on them: the measurement stage's per-event rates;
+  (i) part 0's `sacrifices` reaches 12 of the 72 held makers with no number moving (the cap
+  never binds): re-check when the owner rules on the unmeasured costs; (j) the equip start
+  reads a one-mana Equipment as a two-mana card in the other three numbers. (ix)
   THE EXERT ATTACK READING STILL HALVES (`impact.EXERT_EVERY`) where the activation cost now
   reads p / (1 + p) (G88): making the attack the same is to be measured (it moves attack-exert
   cards up slightly). (x) A SUPPLY TWO ABILITIES SHARE and A CARD TYPE SACRIFICED (G89: Sai,

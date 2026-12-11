@@ -248,8 +248,11 @@ unchanged: DRAW 13 rows (eleven blocked), MANA 2 (one blocked), DEATH 8 (six blo
 - THE OTHER SUPPLIES A COST SPENDS (cards, life, lands, the graveyard), priced by measured
   supplies in the other numbers (COST): read as the removal number reads them they would move
   three cards (`emul-spends.txt`, scratch only): Momir Vig, Simic Visionary Avatar ("discard a
-  card") 3.104 → 1.476 on Commander, Zombie Infestation 1.371 → 0.740, Ib Halfheart, Goblin
-  Tactician 1.315 → 0.967 on limited only. Not built.
+  card") 3.104 → 1.476 on Commander (a card legal nowhere), Zombie Infestation 1.371 → 0.740
+  (the one Commander-legal mover), Ib Halfheart, Goblin Tactician 1.315 → 0.967 on limited
+  only. Not built here; by the review's reading of the owner's COST ruling (a plain discard is
+  priced "wherever the card writes it", and "MEASURE FIRST" covers only costs no input
+  prices) it can be built without a new question: the next slice.
 - THE COUNTERS A CARD ENTERS WITH (Pentavus, Triskelavus, Spike Breeder ...): read as the
   removal number reads them they move no card on any board (`emul-enter.txt`); not built, a
   no-op if turned on.
@@ -260,3 +263,53 @@ unchanged: DRAW 13 rows (eleven blocked), MANA 2 (one blocked), DEATH 8 (six blo
 - ARCHITECT OF THE UNTAMED reads 0: by the board's expected landfalls its eight energy never
   come within 21 turns. The shared refill reads the expected supply, not its spread, so games
   with more land drops are not credited (as the removal number's refill cards).
+
+### What the review left (2026-12-11)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-5.md`) worked
+its hand values from the board's own inputs before reading the builder's (equal to the dump
+to four places on all three boards: the Thallids, Golem Foundry, Baku Altar, Architect of the
+Untamed, Zektar Shrine Expedition, Whirler Virtuoso, nine Equipment, Selesnya Evangel,
+Skirsdag High Priest), rebuilt the line from structure (the same 72 makers with an unpriced
+cost word, 69 Commander-legal, and the three exert makers: each equal to main cell for
+cell; no mover among them), found the 2,855 cards' fact differences to be the three new
+fields on every body link plus part 0's `sacrifices` on 17 cards, and each of four
+mutations failing named tests. What it adds to the text above:
+
+- GOLEM FOUNDRY AND BAKU ALTAR read their refill at the narrow cast-trigger GROUP's rate
+  (0.3093 a turn out), measured on limited only, over a population with no artifact, Spirit
+  or Arcane filter, and marked `carried` on Brawl and Commander: 1.298 to 0.038 and 1.043 to
+  0.591 on Commander. The brief said to hold a refill whose event has no measured rate; the
+  builder read that as "say". The coordinator's call (G112, on the reviewer's
+  recommendation): the built reading is kept, because it is the one line
+  (`deaths._refill_event`: the card's own enters, a step of your turns, landfall, its own
+  combat, your own cast as broad or narrow) the removal and card-draw numbers already read
+  for Thalia's Geistcaller, Glóin, Dwarven Emissary, Quest for the Holy Relic and Brigone,
+  Soldier of Meletis, and holding the two would make a token-count-only exception. For an
+  artifact deck 0.038 is a floor: both cards go on the measurement stage's per-event rates.
+- ARCHITECT OF THE UNTAMED's 0 is what the board gives (7.82 expected landfalls by turn 20
+  against the eight its ability asks; 0.0011 read with the landfall spread); Roil
+  Cartographer took the same reading in the removal number (0.007) and the owner accepted
+  that slice. Not held.
+- PART 0 ALSO REACHES HELD CARDS, with no number moving: 12 of the 17 cards that gain
+  `sacrifices` are among the 72 makers with an unpriced cost word (Goblin Warrens,
+  Retrofitter Foundry, Skeletal Vampire, Marrow-Gnawer, Homarid Spawning Bed, Geralf,
+  Visionary Stitcher, Ooze Garden, Korozda Guildmage, Extricator of Sin, Knight of the Last
+  Breath, Pashalik Mons, Weirding Shaman): the shared `deaths.creatures_sacrificed` counts
+  their typed sacrifice ("two Goblins", "a Servo", "another nontoken creature") as
+  creatures, capped by all your creatures, and the cap never binds (Goblin Warrens on
+  limited: 0.604 uses against a cap of 1.86). The owner's line holds.
+- G73'S "UNTIL" IS NOT MET BY THE CARRIED SHARE: the figures the owner was shown when he ruled
+  G73 already included it (Mask of Memory 0.889 with the share, 1.042 without; Sword of the
+  Animist 4.164 with, 4.904 without), so the condition value and the share both apply, in
+  the token count as in the other three numbers. The two overlap in substance: a question
+  for all four numbers when an Equipment's carrier is measured as a supply.
+- THE EQUIP START as the other numbers read it treats a one-mana Equipment as a two-mana card
+  for both its arrival and its stay (why Avacyn's Collar would go UP on limited): not to be
+  copied into the token count as it stands.
+- THE THIRTY Commander-legal makers a one-use reading would move split as 19 truly unpriced
+  and 11 self-supplied with no rate on the board (an unrated trigger: Automated Assembly
+  Line, Phyrexian Ironworks, Stone Idol Generator, Magda, Brazen Outlaw, Ominous Seas,
+  Hoofprints of the Stag; the card's own activated ability: Spawning Pit, Titan Forge,
+  Conversion Chamber, Retrofitter Foundry; an amount not fixed: Drake Hatcher); none is a
+  measured supply left unread. Ayula's Influence (a land card from the hand) is borderline.
