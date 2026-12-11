@@ -301,7 +301,7 @@ a copy of target creature token that entered the battlefield this turn", `Entere
 (limited / Brawl / Commander; 10.642 on Commander as part 2 built it), Angelic Accord 1.563 /
 2.011 / 2.385 (9.541), Intermediate Chirography 2.178 / 2.489 / 2.810 (11.241; its enters
 trigger's Inkling, its other link, has no condition and is a one-shot, unchanged), Vren 1.925 /
-2.725 / 2.578 (10.311), Thalisse 1.614 / 2.453 / 2.411 (9.645); each equals its hand value at
+2.725 / 2.578 (10.311), Thalisse 1.614 / 2.452 / 2.411 (9.645); each equals its hand value at
 once a round (`hand_f1.py`, `hand-f1.txt`: part 2's formula with one use a round, 0 cells off
 by 0.0005 or more).
 
@@ -391,3 +391,32 @@ Kraken and Stairwell holds fails two. The snapshot gains First Response, Reservo
 Tombstone Stairwell. CI's checks and the standing checks pass on 0ae9f1f2
 (`ci-0ae9f1f2.txt`, `standing-checks-0ae9f1f2.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS)
 and on the docs commit after 49502dd7 (`ci-fix1b.txt`, `standing-checks-fix1b.txt`). The tables are unchanged.
+
+### What the review left (2026-12-11)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`) worked
+its hand values before reading the builders' (the players of a round times the turns out,
+less the arrival turn's share at the step: equal on all three boards for all 13 risers:
+Verdant Force 2.130 to 7.697 on Commander, 3.172 on Brawl, 2.040 on limited), found the
+token count alone moving, on 36 cards (4, 13 and 19 by part), every other value equal on
+all 35,447 cards and the lanes unchanged, every token counted on another player's turn the
+controller's by its card's text (a "that player creates" card reads none: Rite of the
+Raging Storm, Goblin Spymaster), every hold stated by structure with each held card equal
+to main in every cell, the 72 unmeasured-cost makers and the three exert makers equal to
+main, and each of six mutations failing named tests. Corrections to the text: Brawl's
+value for Octomancer and Thalisse is 2.452 (made above). On the coordinator's G114: the
+hold of First Response is the coordinator's own, kept on the ruling's reason at main's
+value; the owner's words ("this turn", what the controller did) do not place "if you lost
+life last turn". For the owner, numbers only, nothing decided: Ginger, Queen of Sweets
+("if you're the monarch") and Dreampod Druid ("if this creature is enchanted") count on
+every turn at the one condition value, 5.655 and 7.321 on Commander against 1.558 and 1.991
+at once a round: right by the one-value ruling and within what their texts can make, but
+Dreampod Druid, a two-mana creature that needs an Aura, now ranks above Elspeth, Sun's
+Champion and enters 92 Commander top 25s; Ophiomancer and Pest Rescuer (1.905 held, 6.990
+every turn) and Keeper of the Accord (1.804, 5.413) are held on the builder's judgement
+(a board condition the maker's own tokens end); Octomancer reads main's 2.411 with no
+condition, where its target read as a condition would give 1.688. Older misreads this
+slice did not cause (the backlog): Verdant Embrace, Predatory Advantage, Regna, the
+Redeemer and Spiny Starfish have no token link and read 0; Age of Ultron and Sins of the
+Father read "for each opponent" as one token; Sentinel Dispatch (legal nowhere) is a
+"first upkeep" trigger phase types as every upkeep.

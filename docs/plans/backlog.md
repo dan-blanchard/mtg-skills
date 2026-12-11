@@ -1387,6 +1387,20 @@ phase-rs issue.
   `edict_makers|opponents|` (by key match Sefris of the Hidden Ways 125 of 2,119, Meren of Clan Nel Toth
   114 of 1,519; on the need pages themselves 124 of 1,320 and 113 of 1,118). Read the scope
   (`each` only) or, after the label, the links' `giver`.
+- **What the review of the token count's slice 6 left** (2026-12-11,
+  `~/mtg/tuner-work/cause-graph/drafts/review-token-value-6.md`; none blocked the merge).
+  (a) A state condition on an every-turn token maker reads the one condition value on EVERY
+  player's turn with no cap: Dreampod Druid ("if this creature is enchanted") 7.321 on
+  Commander and Ginger, Queen of Sweets ("if you're the monarch") 5.655, against 1.991 and
+  1.558 at once a round: within their texts, by the rulings as worded, and the reading
+  most likely to look wrong in a swap: watch the scoring runs. (b) Ophiomancer, Pest
+  Rescuer and Keeper of the Accord are held at once a round on the builder's judgement (a
+  board condition their own tokens end): 1.905 / 1.905 / 1.804 against 6.990 / 6.990 /
+  5.413; no ruling. (c) First Response ("if you lost life last turn") is held on the
+  coordinator's G114: 2.385 against 8.957. (d) Token makers with no body link read 0:
+  Verdant Embrace, Predatory Advantage, Regna, the Redeemer, Spiny Starfish. (e) "For each
+  opponent" read as one token: Age of Ultron, Sins of the Father. (f) Sentinel Dispatch's
+  "first upkeep" is typed as every upkeep (a phase shape; the card is legal nowhere).
 - **Open readings the review of the four link misreads left** (2026-12-11,
   `~/mtg/tuner-work/cause-graph/drafts/review-edict-link-fixes.md`; none blocked the merge).
   (a) Incriminate reads as an edict (0.865 opposing creatures on Commander) though its caster
