@@ -37,6 +37,12 @@ def _keyed(name: str, *keys: str) -> set[tuple[str, str, str]]:
         ("Demon of Wailing Agonies", "opponents"),
         # the secretly chosen creature's sacrifice (a ledgered bridge)
         ("Malik, Grim Manipulator", "opponents"),
+        # "each player who tapped a land for mana this turn sacrifices a land of
+        # their choice" (parked; a ledgered bridge)
+        ("Desolation", "each"),
+        # "that player sacrifices all but that many permanents of their choice"
+        # (typed as one untyped permanent; a ledgered bridge)
+        ("Choice of Damnations", "opponents"),
     ],
 )
 def test_a_forced_sacrifice_is_an_edict(name, scope):
