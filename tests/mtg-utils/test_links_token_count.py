@@ -714,3 +714,92 @@ def test_the_counters_a_card_enters_with_bound_without_binding():
     assert 0.6186 < got < 0.6226
     spent = dataclasses.replace(link, counter_uses=0)
     assert impact.body_worth(card, spent, impact.COMMANDER) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("name", "once", "hand"),
+    [
+        # "At the beginning of each upkeep, create a 3/3 blue Serpent
+        # creature token named Koma's Coil." (Koma, Cosmos Serpent): one on
+        # each of the four players' upkeeps a round, three in the round it
+        # arrives (its own upkeep has passed when it is cast in a main phase)
+        ("Koma, Cosmos Serpent", 2.1305, 7.6972),
+        # "At the beginning of each end step, if you gained 4 or more life
+        # this turn, create a 4/4 white Angel creature token with flying."
+        # (Angelic Accord): four end steps a round, none passed as it arrives,
+        # each at the one condition value
+        ("Angelic Accord", 2.3853, 9.5410),
+    ],
+)
+def test_a_step_of_every_players_turn_comes_on_each_turn(name, once, hand):
+    """The owner's G46 ("hold it until the token count reads a trigger's
+    condition and the shared step count no longer counts the card's own
+    upkeep on the turn it arrives"), built: a step trigger of every player's
+    turn goes off on each of them (CR 500.1, 603.2b), through the shared
+    count (``impact.step_turns``, ``impact.passed_step_share``), as the
+    removal and card-draw numbers read it (ADR-0070's amendment "the token
+    count, slice 6", part 2). Hand values from the board's arrival shares,
+    reaches and stays (``token-value-6/hand_p2.py``). Mutation-proof: read on
+    one player's turns once a round (``turns`` ``"one"``) the card reads
+    ``once``, main's reading."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    assert (link.turns, link.once_a_round) == ("each", False)
+    got = impact.bodies(card, impact.COMMANDER)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+    own = dataclasses.replace(link, turns="one")
+    assert (
+        once - TOLERANCE
+        < impact.body_worth(card, own, impact.COMMANDER)
+        < (once + TOLERANCE)
+    )
+
+
+def test_a_step_of_your_own_turn_is_unchanged():
+    """ "At the beginning of your upkeep, you lose 1 life and create a 1/1
+    black Faerie Rogue creature token with flying." (Bitterblossom): a step
+    trigger on its controller's own turns reads one a round, as on main
+    (3.1374 on Commander)."""
+    card = test_card("Bitterblossom")
+    (link,) = bodies.card_body_links(card)
+    assert (link.turns, link.step) == ("", "Upkeep")
+    got = impact.bodies(card, impact.COMMANDER)
+    assert 3.1354 < got < 3.1394
+
+
+@pytest.mark.parametrize(
+    ("name", "held", "built"),
+    [
+        # "At the beginning of each upkeep, if you control no Snakes, create a
+        # 1/1 black Snake creature token with deathtouch." (Ophiomancer): its
+        # own Snake keeps the next from coming
+        ("Ophiomancer", 1.9051, 6.990),
+        # "At the beginning of each upkeep, you may exile target creature
+        # card from your graveyard. If you do, create a token that's a copy of
+        # that card (...)" (Séance): a creature card from your graveyard every
+        # turn, a supply no input measures
+        ("Séance", 2.3853, 8.957),
+        # "At the beginning of each end step, you may pay 4 life. If you do,
+        # create (...)" (Elenda and Azor): its life bound caps one turn's uses
+        # before the shared count multiplies them
+        ("Elenda and Azor", 1.9601, 7.840),
+    ],
+)
+def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, built):
+    """``BodyLink.once_a_round`` holds a step trigger of every player's turn at
+    once a round where the count on each turn would read more than its text
+    can make (ADR-0070's amendment "the token count, slice 6", part 2: held
+    for the coordinator): a condition on your own board its tokens change, or
+    a wait on giving up something of yours as it resolves. Built, it would
+    read ``built`` on Commander."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    assert (link.turns, link.once_a_round) == ("each", True)
+    got = impact.bodies(card, impact.COMMANDER)
+    assert held - TOLERANCE < got < held + TOLERANCE
+    free = dataclasses.replace(link, once_a_round=False)
+    assert (
+        built - TOLERANCE
+        < impact.body_worth(card, free, impact.COMMANDER)
+        < (built + TOLERANCE)
+    )

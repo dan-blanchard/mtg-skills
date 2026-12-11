@@ -305,15 +305,17 @@ def test_a_combat_damage_token_maker_goes_off_at_the_combat_rate(name, board, ha
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.3102), (BRAWL, 1.9289), (COMMANDER, 2.1305)],
+    [(LIMITED, 2.0403), (BRAWL, 3.1722), (COMMANDER, 7.6972)],
     ids=_ids,
 )
 def test_a_token_maker_at_a_step_keeps_its_rate(board, hand):
     """Koma, Cosmos Serpent ({3}{G}{G}{U}{U}): "At the beginning of each
     upkeep, create a 3/3 blue Serpent creature token named Koma's Coil." No
-    combat: one token each turn the seven-drop is out from the turn it
-    arrives (each player's upkeep, so the next one comes after the cast),
-    1.3102 on limited (1.9289 Brawl, 2.1305 Commander), as before."""
+    combat: one token on each player's upkeep each round the seven-drop is
+    out, less its own upkeep on the turn it arrives (CR 500.1, 603.2b; the
+    owner's G46, ADR-0070's amendment "the token count, slice 6"): 2.0403 on
+    limited (3.1722 Brawl, 7.6972 Commander); once a round it read 1.3102,
+    1.9289 and 2.1305."""
     assert bodies(test_card("Koma, Cosmos Serpent"), board) == pytest.approx(
         hand, rel=WITHIN
     )

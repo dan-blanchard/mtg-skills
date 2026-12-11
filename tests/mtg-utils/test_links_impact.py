@@ -992,7 +992,10 @@ def test_each_upkeeps_tokens_do_not_wait_for_the_next_turn():
     """Verdant Force's "At the beginning of each upkeep, create a 1/1 green
     Saproling creature token": an opponent's upkeep comes round after the
     cast, so ``bodies`` takes no step wait (``impact.own_turn_step``, the test
-    the removal number uses)."""
+    the removal number uses); it goes off on each of the four players' upkeeps
+    a round, three in the round it arrives (``impact.step_turns``,
+    ``impact.passed_step_share``: the owner's G46, ADR-0070's amendment "the
+    token count, slice 6")."""
     from mtg_utils._analysis.links.bodies import card_body_links
     from mtg_utils._analysis.links.impact import bodies, own_turn_step, times
 
@@ -1001,7 +1004,15 @@ def test_each_upkeeps_tokens_do_not_wait_for_the_next_turn():
     assert (body.step, body.turns) == ("Upkeep", "each")
     assert own_turn_step(body) == ""
     assert bodies(card, COMMANDER) == pytest.approx(
-        times("triggered:phase", 8, COMMANDER, repeatable=True, stays="creature")
+        4
+        * times(
+            "triggered:phase",
+            8,
+            COMMANDER,
+            repeatable=True,
+            stays="creature",
+            arrival_share=0.75,
+        )
     )
 
 

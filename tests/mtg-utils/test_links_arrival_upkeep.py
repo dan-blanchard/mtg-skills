@@ -186,13 +186,15 @@ def test_each_end_step_and_each_opponents_upkeep_lose_no_use():
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=_ids)
-def test_the_token_count_still_reads_each_upkeep_once_a_round(board):
-    """``bodies`` does not read the shared arrival share (its count on every
-    player's turn is held by the owner's ruling of 2026-12-03): Koma, Cosmos
-    Serpent ("At the beginning of each upkeep, create a 3/3 blue Serpent
-    creature token named Koma's Coil") stays at once a round, as pinned in
-    ``test_links_worth_leftovers.py``."""
-    hand = {"limited": 1.3102, "brawl": 1.9289, "commander": 2.1305}[board.name]
+def test_the_token_count_reads_each_upkeep_on_every_turn(board):
+    """``bodies`` reads the shared arrival share and the shared count on every
+    player's turn (the owner's G46, built in ADR-0070's amendment "the token
+    count, slice 6"): Koma, Cosmos Serpent ("At the beginning of each upkeep,
+    create a 3/3 blue Serpent creature token named Koma's Coil") makes one on
+    each player's upkeep, less its own upkeep on the turn it arrives (2.0403
+    on limited, 3.1722 Brawl, 7.6972 Commander; once a round it read 1.3102,
+    1.9289 and 2.1305), as pinned in ``test_links_worth_leftovers.py``."""
+    hand = {"limited": 2.0403, "brawl": 3.1722, "commander": 7.6972}[board.name]
     assert bodies(test_card("Koma, Cosmos Serpent"), board) == pytest.approx(
         hand, rel=WITHIN
     )

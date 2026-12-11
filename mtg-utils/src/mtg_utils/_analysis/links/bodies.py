@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
@@ -110,6 +110,16 @@ class BodyLink:
     #: (...) is the cast turn the X needs, as the removal number reads the
     #: same words").
     x_needed: int = 0
+    #: Whether a step trigger of every player's turn (or each opponent's) is
+    #: HELD at once a round in the token count (``impact.bodies``), where it
+    #: would read more than its text can make on the board's turns
+    #: (:func:`_held_once_a_round`): a condition that asks about your own
+    #: board, which the tokens it makes change ("if you control no Snakes" —
+    #: Ophiomancer), or a wait on giving up something of yours as it resolves
+    #: ("you may pay 4 life. If you do" — Elenda and Azor; "you may exile
+    #: target creature card from your graveyard. If you do" — Séance). The
+    #: owner's G46 is built for every other such trigger.
+    once_a_round: bool = False
     #: Never set: ``bodies`` reads no trigger on the card's own leaving apart,
     #: and such a token maker counts at the cast (``impact.on_its_leaving``
     #: reads the field every link family carries).
@@ -208,7 +218,32 @@ def _record_facts(
         **facts,
         "unpriced": _count_once_words(facts, carried=carried),
         "x_needed": x_needed,
+        "once_a_round": _held_once_a_round(found),
     }
+
+
+def _held_once_a_round(found: terms.Site) -> bool:
+    """Whether the token instruction at ``found`` is held at once a round
+    where its step comes round on every player's turn
+    (:attr:`BodyLink.once_a_round`): the record's open condition asks about
+    your own board (``Condition.asks`` ``your_board``: "if you control no
+    Snakes" — Ophiomancer; "if that player controls more creatures than you"
+    — Keeper of the Accord), which the creature tokens it makes change, so
+    the reading on every turn counts tokens its own last token keeps from
+    coming; or it waits on giving up something of yours as it resolves
+    (``After.what``): one no input measures (a creature card exiled from your
+    graveyard — Séance) would have to come every turn, and a measured supply
+    (4 life — Elenda and Azor) caps one turn's uses before the shared count
+    multiplies them by the turns of the round (``impact.paced``, then
+    ``impact.step_turns``, the removal number's order), so its cap would not
+    hold. Held for the coordinator (ADR-0070's amendment "the token count,
+    slice 6")."""
+    record = found.record
+    board = any(
+        c.asks == "your_board" and c.settled == "open" for c in record.conditions
+    )
+    after = record.after
+    return board or (after is not None and bool(after.what))
 
 
 def _count_once_words(
@@ -280,10 +315,19 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             # (``terms.counters_given``, ``terms.supplies_given``), as the
             # removal and card-draw links add them
             facts["counter_uses"] = fewer_uses(
-                use.get("counter_uses"), facts["counter_uses"]
+                cast("Uses | None", use.get("counter_uses")), facts["counter_uses"]
             )
             facts["hosted"] = use.get("hosted")
-            facts["spends"] = add_spends(use.get("spends", ()), facts["spends"])
+            facts["spends"] = add_spends(
+                cast("tuple[tuple[str, int], ...]", use.get("spends", ())),
+                facts["spends"],
+            )
+            # held only where its step comes round on more than one turn of
+            # the round
+            facts["once_a_round"] = facts["once_a_round"] and event.get("turns") in (
+                "each",
+                "opponents",
+            )
             out.append(
                 BodyLink(
                     card=tree.name,

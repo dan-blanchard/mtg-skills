@@ -3196,10 +3196,9 @@ def passed_step_share(
     lost: a step the cast turn has not passed (beginning of combat, the end
     step), a trigger on your own turns (it waits a turn,
     :func:`own_turn_step`), on each opponent's or one player's, or a round
-    without your turn in it. The removal and card-draw numbers read it where
-    they count such a trigger on every player's turn; ``bodies``, which
-    counts it once a round, does not (held by the owner's ruling of
-    2026-12-03)."""
+    without your turn in it. The removal and card-draw numbers and
+    :func:`bodies` read it where they count such a trigger on every player's
+    turn (the owner's G46 for the token count)."""
     if link.turns != "each" or link.step not in PASSED_STEPS or not yours or turns <= 0:
         return share
     left = (turns - 1.0) / turns
@@ -4148,11 +4147,29 @@ def _turns(link: DeathLink, board: Board, side: Side) -> float:
     player's creature (``active_player``), only the turns of the players on
     ``side``. A link that takes only the creatures in combat with the card
     fights in one combat a round at most (:func:`per_use`)."""
-    if link.turns in ("", "one") or "CombatRelation" in link.narrowed:
+    if "CombatRelation" in link.narrowed:
+        return 1.0
+    return step_turns(link, board, side, active_player=link.active_player)
+
+
+def step_turns(
+    link: _Stepped, board: Board, side: Side = "yours", *, active_player: bool = False
+) -> float:
+    """How many turns of a round a step trigger goes off on, by whose turns
+    its step is on (``turns``, ``deaths.event_facts``): its controller's own
+    or one player's (``"one"``: "enchanted player's upkeep" — Cruel Reality)
+    once; every player's (``"each"``: "At the beginning of each upkeep" —
+    Koma, Cosmos Serpent) the board's players, each opponent's the board's
+    opponents (every turn has each step, CR 500.1, and an "at the beginning
+    of" trigger triggers as its step begins, CR 603.2b); for a link that takes
+    the active player's permanent (``active_player``), only the turns of the
+    players on ``side``. The one count for the removal number (:func:`_turns`)
+    and :func:`bodies`."""
+    if link.turns in ("", "one"):
         return 1.0
     if link.turns == "each":
-        return float(board.players(side) if link.active_player else board.opponents + 1)
-    if link.active_player and side == "yours":
+        return float(board.players(side) if active_player else board.opponents + 1)
+    if active_player and side == "yours":
         return 0.0
     return float(board.opponents)
 
@@ -4176,6 +4193,12 @@ def bodies(card: dict, board: Board) -> float:
     the other numbers read it). A trigger on the card's own combat goes off at
     the measured combat rate (:meth:`Board.combat_rate`), as in the other
     numbers, by each of its routes at its weight (:func:`wait_routes`). A
+    step trigger of every player's turn (or each opponent's) goes off on each
+    of them, the arrival round less the step its cast has passed
+    (:func:`step_turns`, :func:`passed_step_share`: the owner's G46), save
+    one held at once a round (``BodyLink.once_a_round``). A cost in a supply
+    the board measures bounds a repeating maker's uses (:func:`paced`, the
+    owner's COST ruling). A
     token that waits for an X its caster pays ("If X is 5 or more" —
     ``BodyLink.x_needed``) comes with the cast of the card paid that much
     more (the coordinator's G100: "the cast turn the X needs, as the removal
@@ -4288,6 +4311,16 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
         # carries "a condition" repeats through its repeating reading
         # (``again``), its word dropped and the condition value kept
         repeatable = read.repeatable and not read.unpriced
+        # a step trigger of every player's turn (or each opponent's) goes
+        # off on each of them (:func:`step_turns`), the arrival round less
+        # the card's own step its cast has passed (:func:`passed_step_share`),
+        # as the removal and card-draw numbers count it (the owner's G46);
+        # one that would read more than its text can make is held at once a
+        # round (``BodyLink.once_a_round``)
+        each = repeatable and not read.once_a_round
+        turns = step_turns(read, board) if each else 1.0
+        if each:
+            arrival_share = passed_step_share(read, turns, share=arrival_share)
         # an X the token waits for is paid on the cast: the use comes with
         # the cast of the card paid that much more (the coordinator's G100),
         # as a timed sweep's X is read (``cast_turn.sweep_cast_turn``)
@@ -4335,7 +4368,7 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
         # equip mana as the turn the first carrier can come (the other
         # numbers' ``start``, which reads a one-mana Equipment as a two-mana
         # card: not copied)
-        return paced(
+        return turns * paced(
             sum(count for _turn, count in profile),
             _Given(
                 read.sacrifices,
