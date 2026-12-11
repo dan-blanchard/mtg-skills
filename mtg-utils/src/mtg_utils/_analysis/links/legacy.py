@@ -2746,11 +2746,14 @@ BODY_DERIVED: Mapping[str, Callable[[tm.Site], Any]] = {
     "optional": tm.optional,
     "opponent_decides": tm.decided,
     "sacrifices": tm.creatures_given,
+    "spends": tm.supplies_given,
+    "counter_uses": tm.counters_given,
     "branch": branches,
 }
 
 #: What the token count reads of every fact (:data:`BODY_DERIVED`): no
-#: condition, no decider, no option, no creature given up, no outcome.
+#: condition, no decider, no option, no creature, supply or counter given up,
+#: no outcome.
 NO_BODY_TERMS: Mapping[str, Any] = {
     "conditional": False,
     "own_condition": False,
@@ -2758,6 +2761,8 @@ NO_BODY_TERMS: Mapping[str, Any] = {
     "optional": False,
     "opponent_decides": False,
     "sacrifices": 0,
+    "spends": (),
+    "counter_uses": None,
     "branch": (),
 }
 

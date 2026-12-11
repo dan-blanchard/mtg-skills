@@ -4254,12 +4254,14 @@ def body_readings(
 class _Given(NamedTuple):
     """What :func:`paced` reads of a body link: the plain creatures of the
     controller's its use gives up, as it resolves and in an activation cost
-    (``BodyLink.sacrifices``), and the card's own refill its activation cost
-    spends (``BodyLink.counter_uses`` where it is a :class:`supplies.Refill`,
-    :func:`refill_of`), an Equipment's carrier (``BodyLink.hosted``,
-    :meth:`Board.carried`) and other untapped creatures its cost taps (the
-    ``"tapped"`` of ``BodyLink.spends``, :meth:`Board.untapped_others`): the
-    measured shares :func:`_share` reads, and no other supply."""
+    (``BodyLink.sacrifices``), the counters it enters with or the card's own
+    refill its activation cost spends (``BodyLink.counter_uses``,
+    :func:`counter_bound`), an Equipment's carrier (``BodyLink.hosted``,
+    :meth:`Board.carried`) and every supply its cost spends
+    (``BodyLink.spends``: :meth:`Board.supply`, and the other untapped
+    creatures its cost taps, :meth:`Board.untapped_others`), as the removal
+    number's link carries them; it watches nothing and untaps as any
+    permanent does."""
 
     sacrifices: int
     counter_uses: Uses | None = None
@@ -4296,7 +4298,8 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
         # ruled"): the use waits for the turn the refill first pays it and is
         # bounded by the uses it pays for (:func:`refill_wait`,
         # :func:`counter_bound`), as in the removal, mana and card-draw
-        # numbers; the counters a card enters with are not read here
+        # numbers; the counters a card enters with bound its uses only
+        # (:func:`paced`)
         refill = refill_of(read)
         profile = use_turns(
             read.delivery,
@@ -4321,17 +4324,24 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             refill=refill,
         )
         # the plain creatures given up as it resolves or as its cost is paid,
-        # no more often than you have them (CREATURE-COST), the refill's
-        # uses, and the measured shares of turns an Equipment has a carrier
-        # and other creatures are there to tap (:func:`paced`, :func:`_share`,
-        # as the removal number reads them); no other supply a cost spends is
-        # read yet, nor the equip mana as the turn the first carrier can come
-        # (the other numbers' ``start``: held, a question for the coordinator)
-        tapped = tuple(spend for spend in read.spends if spend[0] == "tapped")
+        # no more often than you have them (CREATURE-COST), the uses the
+        # counters it enters with or its refill pay for, every supply its
+        # cost spends that the board measures (spare cards for a discard,
+        # life above the quartile, lands past those kept, cards in the
+        # graveyard: the owner's COST ruling, ``Board.supply``), and the
+        # measured shares of turns an Equipment has a carrier and other
+        # creatures are there to tap (:func:`paced`, :func:`_share`), each as
+        # the removal number reads it, on every board it reads it on; not the
+        # equip mana as the turn the first carrier can come (the other
+        # numbers' ``start``, which reads a one-mana Equipment as a two-mana
+        # card: not copied)
         return paced(
             sum(count for _turn, count in profile),
             _Given(
-                read.sacrifices, counter_uses=refill, hosted=read.hosted, spends=tapped
+                read.sacrifices,
+                counter_uses=read.counter_uses,
+                hosted=read.hosted,
+                spends=read.spends,
             ),
             paid,
             board,

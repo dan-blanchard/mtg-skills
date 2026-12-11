@@ -34,6 +34,7 @@ from mtg_utils._analysis.links.deaths import (
     waits_for_its_carrier,
     x_needed_of,
 )
+from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
@@ -136,22 +137,29 @@ class BodyLink:
     opponent_decides: bool = False
     sacrifices: int = 0
     branch: tuple[Branch, ...] = ()
-    #: How many uses an activated ability's cost of counters or supplies can
-    #: be paid for (``deaths.counter_uses``, through ``deaths.unit_use_facts``,
-    #: the removal and card-draw links' fact): the counters the card enters
-    #: with, or the card's own refill (``deaths.own_refill``, a
-    #: ``supplies.Refill``: its own counters, tokens of a kind it makes, its
-    #: own energy, made by a trigger the board rates). ``impact.bodies`` reads
-    #: the refill alone, as a delay (the owner's G85, "All three, as first
-    #: ruled"), and not yet the counters a card enters with.
+    #: How many uses its counters pay for: those an activated ability's cost
+    #: removes (``deaths.counter_uses``, through ``deaths.unit_use_facts``:
+    #: the counters the card enters with, or the card's own refill,
+    #: ``deaths.own_refill``, a ``supplies.Refill``: its own counters, tokens
+    #: of a kind it makes, its own energy, made by a trigger the board rates)
+    #: and those a cost paid as it resolves removes (``terms.counters_given``),
+    #: the fewer (``supplies.fewer_uses``), as the removal and card-draw links
+    #: carry them. ``impact.bodies`` reads a refill as a delay (the owner's
+    #: G85, "All three, as first ruled") and either as a bound on the uses,
+    #: as the removal number does.
     counter_uses: Uses | None = None
     #: An Equipment's equip mana where its trigger watches the creature it
-    #: equips (``deaths.event_facts``' ``hosted``), and what an activated
-    #: ability's cost spends of a supply the board measures
-    #: (``deaths.use_record_facts``' ``cost_spends``), the removal and
-    #: card-draw links' facts: ``impact.bodies`` reads the share of turns the
-    #: Equipment has a carrier and the share with other untapped creatures to
-    #: tap (``"tapped"``), the measured shares, and no other supply yet.
+    #: equips (``deaths.event_facts``' ``hosted``), and the supplies the board
+    #: measures that an activated ability's cost spends
+    #: (``deaths.use_record_facts``' ``cost_spends``) and that a cost paid as
+    #: it resolves gives up (``terms.supplies_given``), added
+    #: (``supplies.add_spends``), the removal and card-draw links' facts:
+    #: ``impact.bodies`` reads the share of turns the Equipment has a carrier
+    #: and the share with other untapped creatures to tap (``"tapped"``), the
+    #: measured shares, and every other supply (``impact.Board.supply``: the
+    #: owner's COST ruling, a cost "priced by supply where the board measures
+    #: it (...) wherever the card writes it"), as the removal number reads
+    #: them.
     hosted: int | None = None
     spends: tuple[tuple[str, int], ...] = ()
     #: The one word the token count marks a link with, "a condition", where a
@@ -267,9 +275,15 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             # gives up as it resolves, as the removal and card-draw links
             # add them (``draws._tree_links``)
             facts["sacrifices"] += use.get("sacrifices", 0)
-            facts["counter_uses"] = use.get("counter_uses")
+            # the counters and supplies its activation cost spends beside
+            # those the record says it gives up as it resolves
+            # (``terms.counters_given``, ``terms.supplies_given``), as the
+            # removal and card-draw links add them
+            facts["counter_uses"] = fewer_uses(
+                use.get("counter_uses"), facts["counter_uses"]
+            )
             facts["hosted"] = use.get("hosted")
-            facts["spends"] = use.get("spends", ())
+            facts["spends"] = add_spends(use.get("spends", ()), facts["spends"])
             out.append(
                 BodyLink(
                     card=tree.name,

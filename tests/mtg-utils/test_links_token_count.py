@@ -649,3 +649,68 @@ def test_a_condition_on_a_repeating_maker_has_no_one_use_cap():
     )
     got = impact.body_worth(card, link, impact.COMMANDER)
     assert 15.5809 < got < 15.5849
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "spends", "before", "hand"),
+    [
+        # "Discard two cards: Create a 2/2 black Zombie creature token."
+        # (Zombie Infestation, an enchantment of mana value 2): its use-rate
+        # reading (1.3712 on Commander) or the spare cards you hold over the
+        # turns it is out, two a use (1.4797 / 2), the smaller
+        ("Zombie Infestation", "commander", (("discard", 2),), 1.3712, 0.7399),
+        # "Sacrifice two Mountains: Create two 1/1 red Goblin creature
+        # tokens." (Ib Halfheart, Goblin Tactician, a creature of mana value
+        # 4): on limited the lands past the five kept over the turns it is
+        # out, two a use (0.9672 / 2, two tokens a use), under its use-rate
+        # reading (0.6575 uses)
+        ("Ib Halfheart, Goblin Tactician", "limited", (("lands", 2),), 1.3151, 0.9672),
+        # "At the beginning of each end step, you may pay 4 life. If you do,
+        # create a number of 1/1 black Vampire Knight creature tokens with
+        # lifelink equal to the number of cards you've drawn this turn."
+        # (Elenda and Azor, a creature of mana value 6): a cost paid as the
+        # trigger resolves (``terms.supplies_given``), the life above the
+        # winners' lower quartile it finds as each copy arrives, four a use
+        # (7.8405 / 4), under its once-a-turn reading (2.2261; the count read
+        # as one)
+        ("Elenda and Azor", "commander", (("life", 4),), 2.2261, 1.9601),
+    ],
+)
+def test_a_cost_in_a_measured_supply_is_priced_by_it(name, board, spends, before, hand):
+    """The owner's COST ruling ("A cost is priced by supply where the board
+    measures it (...) spare cards to discard, life above the winners' lower
+    quartile, (...) lands, (...) cards in the graveyard", "wherever the card
+    writes it"): a body link's ``spends``, an activation cost's and those
+    given up as it resolves, read through ``impact.paced`` and
+    ``Board.supply``, as the removal number reads them on every board (ADR-0070's amendment "the token
+    count, slice 6", part 1). Hand values from the board's raw supply and
+    use-rate tables (``token-value-6/hand_p1.py``). Mutation-proof: with the
+    supply taken away the card reads ``before``, main's reading."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    assert link.spends == spends
+    on = impact.BOARDS[board]
+    got = impact.bodies(card, on)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+    plain = dataclasses.replace(link, spends=())
+    unread = impact.body_worth(card, plain, on)
+    assert before - TOLERANCE < unread < before + TOLERANCE
+
+
+def test_the_counters_a_card_enters_with_bound_without_binding():
+    """The counters a card enters with bound a body link's uses through
+    ``impact.counter_bound``, as in the removal number (ADR-0070's amendment
+    "the token count, slice 6", part 1): "This creature enters with five
+    +1/+1 counters on it. {1}, Remove a +1/+1 counter from this creature:
+    Create a 1/1 colorless Pentavite artifact creature token with flying."
+    (Pentavus). The five counters a copy
+    cast brings are more uses than its use-rate reading gives, so the bound
+    does not bind on any board (the whole-bulk proof: no card moves) and
+    Pentavus reads main's 0.6206 on Commander; a bound of none reads 0."""
+    card = test_card("Pentavus")
+    (link,) = bodies.card_body_links(card)
+    assert link.counter_uses == 5
+    got = impact.bodies(card, impact.COMMANDER)
+    assert 0.6186 < got < 0.6226
+    spent = dataclasses.replace(link, counter_uses=0)
+    assert impact.body_worth(card, spent, impact.COMMANDER) == 0.0
