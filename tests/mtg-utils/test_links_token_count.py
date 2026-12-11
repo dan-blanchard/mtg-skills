@@ -867,6 +867,33 @@ def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, bu
     )
 
 
+@pytest.mark.parametrize(
+    ("board", "once", "built"),
+    [
+        (impact.LIMITED, 1.6136, 3.2271),
+        (impact.BRAWL, 2.4525, 4.9049),
+        (impact.COMMANDER, 2.4113, 9.6452),
+    ],
+)
+def test_a_step_trigger_whose_target_is_this_turns_counts_once_a_round(
+    board, once, built
+):
+    """ "At the beginning of each end step, create a token that's a copy of
+    target creature token that entered the battlefield this turn."
+    (Octomancer): its "this turn" is on the trigger's target
+    (``EnteredThisTurn`` among the target filter's predicates), which the
+    owner's ruling of 2026-12-11 reaches by the coordinator's G114: held at
+    once a round, main's number on each board. Mutation-proof: counted on
+    every player's turn it reads ``built``."""
+    card = test_card("Octomancer")
+    (link,) = bodies.card_body_links(card)
+    assert (link.turns, link.conditional, link.once_a_round) == ("each", False, True)
+    got = impact.bodies(card, board)
+    assert once - TOLERANCE < got < once + TOLERANCE
+    each = dataclasses.replace(link, once_a_round=False)
+    assert built - TOLERANCE < impact.body_worth(card, each, board) < built + TOLERANCE
+
+
 def test_a_sagas_later_chapter_comes_at_its_turn():
     """ "III — Create three tapped 1/1 white Spirit creature tokens with
     flying." (Oath of the Grey Host, a Saga of mana value 4): chapter III two

@@ -874,6 +874,26 @@ QUANTITY_GROUPS: Mapping[str, str] = {
     ),
 }
 
+#: The filter properties that ask what happened to an object this turn
+#: (phase's property tags: "target creature token that entered the
+#: battlefield this turn" — Octomancer's ``EnteredThisTurn``), the
+#: ``action_this_turn`` kind on a target's filter.
+THIS_TURN_PROPERTIES: frozenset[str] = frozenset(
+    {
+        "AttackedOrBlockedThisTurn",
+        "AttackedThisTurn",
+        "BlockedThisTurn",
+        "CastThisTurn",
+        "CountersPutOnThisTurn",
+        "CrewedThisTurn",
+        "DealtDamageThisTurn",
+        "EnteredThisTurn",
+        "FoughtThisTurn",
+        "WasDealtDamageThisTurn",
+        "ZoneChangedThisTurn",
+    }
+)
+
 #: A quantity that combines others (``lhs: Sum`` / ``Difference``): it asks
 #: what its parts count.
 QUANTITY_COMBINATORS: frozenset[str] = frozenset({"Sum", "Difference"})

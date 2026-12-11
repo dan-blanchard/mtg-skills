@@ -38,6 +38,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
+    filter_predicates,
     has_fixed_count,
     tag_of,
     triggers_once_an_object,
@@ -121,8 +122,10 @@ class BodyLink:
     #: HELD at once a round in the token count (``impact.bodies``)
     #: (:func:`_held_once_a_round`): where its condition asks what happened
     #: this turn ("if you gained 4 or more life this turn" — Angelic Accord)
-    #: or its amount counts this turn's events (Vren, the Relentless), by the
-    #: owner's ruling of 2026-12-11, "Own turn only, until measured"; and
+    #: or its amount counts this turn's events (Vren, the Relentless) or its
+    #: target is asked something of this turn (Octomancer), by the owner's
+    #: ruling of 2026-12-11, "Own turn only, until measured" (the target by
+    #: the coordinator's G114); and
     #: where the count on each turn would read more than its text can make
     #: or count tokens that do not stay: a condition that asks about your own
     #: board, which the tokens it makes change ("if you control no Snakes" —
@@ -266,7 +269,10 @@ def _held_once_a_round(
       Accord), or its amount counts this turn's events (``count_asks``
       ``action_this_turn``: "where X is the number of creatures that were
       exiled under your opponents' control this turn" — Vren, the
-      Relentless): counted on your own turn only until how often it holds
+      Relentless), or it targets an object its filter asks something of
+      this turn (:func:`_targets_this_turn`: "target creature token that
+      entered the battlefield this turn" — Octomancer, the coordinator's
+      G114): counted on your own turn only until how often it holds
       on other players' turns is measured (the measurement stage);
     - MORE THAN THE TEXT CAN MAKE (ADR-0070's amendment "the token count,
       slice 6"): an open condition that asks about your own board
@@ -292,7 +298,11 @@ def _held_once_a_round(
         return False
     conditions = found.record.conditions
     asks = {c.asks for c in conditions if c.settled == "open"}
-    if "action_this_turn" in asks or count_asks == "action_this_turn":
+    if (
+        "action_this_turn" in asks
+        or count_asks == "action_this_turn"
+        or _targets_this_turn(unit)
+    ):
         return True
     if "your_board" in asks:
         return True
@@ -306,6 +316,21 @@ def _held_once_a_round(
     if after is not None and after.what:
         return True
     return _its_tokens_leave(tree)
+
+
+def _targets_this_turn(unit: AbilityUnit) -> bool:
+    """Whether an instruction of ``unit`` targets an object its filter asks
+    something of this turn (``terms.THIS_TURN_PROPERTIES`` among the target
+    filter's predicates, ``reads.filter_predicates``): "create a token that's
+    a copy of target creature token that entered the battlefield this turn"
+    — Octomancer (the coordinator's G114: the owner's ruling of 2026-12-11
+    reaches a "this turn" on the trigger's target)."""
+    return any(
+        terms.THIS_TURN_PROPERTIES.intersection(
+            filter_predicates(getattr(node, "target", None))
+        )
+        for _cnode, node in instructions(unit.effects)
+    )
 
 
 def _taps_its_card(unit: AbilityUnit) -> bool:
