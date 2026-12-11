@@ -5704,6 +5704,39 @@ def _grants_itself_a_tap(
     return False
 
 
+def goes_once_with_its_card(
+    tree: ConceptTree, unit: AbilityUnit, node: object, *, tied: bool
+) -> bool:
+    """Whether a link of the instruction ``node`` of ``unit`` goes off once
+    because its use ends the card: the one read the removal links and the
+    token links make of it (ADR-0070's amendment "the token count, slice 4").
+
+    Where the ability removes its own card (``reads.removes_its_card`` not
+    ``None``: "Sacrifice Planar Collapse and destroy all creatures"; "{5},
+    {T}, Exile Perilous Vault: Exile all nonland permanents"), nothing else
+    the ability does comes again once the card is gone: a link goes off
+    once where the removal is always, where the link is ``tied`` to it
+    (itself under a condition, so under the removal's own: "At the
+    beginning of your upkeep, if you control no Thopters other than this
+    creature, return this creature to its owner's hand and create five"
+    — Thopter Assembly, CR 603.4; for a leave link, the removal of the card
+    itself), or where the instruction happens only with the removal
+    (``reads.once_with_its_removal``: Coercive Portal's "destroy all nonland
+    permanents" is in its carnage sacrifice's outcome; the others repeat).
+    And a link of an instruction that happens only as its controller gives
+    up the card itself for it as the ability resolves (``terms.ends_its_
+    card``: "you may sacrifice it. If you do, destroy target creature and
+    target land" — Goblin Grenadiers) goes off once, as one whose activation
+    cost sacrifices the card. A card that leaves and comes back is a new
+    object (CR 400.7), counted as another cast is."""
+    gone = removes_its_card(unit)
+    if gone is not None and (
+        not gone or tied or id(node) in once_with_its_removal(unit)
+    ):
+        return True
+    return terms.ends_its_card_at(tree, node)
+
+
 def death_links(
     tree: ConceptTree,
     *,
@@ -5892,35 +5925,15 @@ def death_links(
                     else link
                     for link in unit_links
                 ]
-        gone = removes_its_card(unit)
-        if gone is not None:
-            # "Sacrifice Planar Collapse and destroy all creatures"; "{5},
-            # {T}, Exile Perilous Vault: Exile all nonland permanents": the
-            # card is gone after one use, so nothing else the ability does
-            # comes again (unless that is in a branch the removal isn't:
-            # Coercive Portal's "destroy all nonland permanents" is in its
-            # carnage sacrifice's, ``reads.with_its_removal``)
-            together = once_with_its_removal(unit)
-            unit_links = [
-                replace(link, repeatable=False)
-                if link.repeatable
-                and (
-                    not gone
-                    or link.conditional
-                    or link.whose == "self"
-                    or id(source) in together
-                )
-                else link
-                for link, source in zip(unit_links, link_nodes, strict=True)
-            ]
-        # a link of an instruction that happens only as its controller gives
-        # up the card itself for it as the ability resolves goes off once, as
-        # one whose activation cost sacrifices the card (``terms.ends_its_
-        # card``: "you may sacrifice it. If you do, destroy target creature
-        # and target land" — Goblin Grenadiers)
+        # a link whose use ends the card goes off once
+        # (:func:`goes_once_with_its_card`); the removal of the card itself
+        # goes with its removal, as a conditional link does
         unit_links = [
             replace(link, repeatable=False)
-            if link.repeatable and terms.ends_its_card_at(tree, source)
+            if link.repeatable
+            and goes_once_with_its_card(
+                tree, unit, source, tied=link.conditional or link.whose == "self"
+            )
             else link
             for link, source in zip(unit_links, link_nodes, strict=True)
         ]

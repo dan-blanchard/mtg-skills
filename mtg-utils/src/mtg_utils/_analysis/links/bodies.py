@@ -25,6 +25,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_use_kind,
     arms_read,
     event_facts,
+    goes_once_with_its_card,
     instructions,
     makes_creature_tokens,
     unit_delivery,
@@ -55,6 +56,9 @@ class BodyLink:
     #: spell | activated | triggered:<event> | on_resolution | …, as a death
     #: link's delivery.
     delivery: str
+    #: Whether a use can come again while the card stays on the battlefield
+    #: (``reads.unit_repeats``), never where a use ends the card
+    #: (``deaths.goes_once_with_its_card``, the removal links' read).
     repeatable: bool
     #: The mana an activated ability asks each use; ``None`` otherwise.
     mana: int | None
@@ -218,9 +222,11 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
         event = event_facts(tree, unit)
+        repeats = unit_repeats(unit, tree, attacks_again=True)
         for _cnode, node in instructions(unit.effects):
             if not makes_creature_tokens(tree, unit, node):
                 continue
+            facts = _record_facts(tree, unit, node)
             out.append(
                 BodyLink(
                     card=tree.name,
@@ -230,7 +236,13 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                         else None
                     ),
                     delivery=delivery,
-                    repeatable=unit_repeats(unit, tree, attacks_again=True),
+                    # a use that ends the card goes off once, as a removal
+                    # link of the same instruction does
+                    # (``deaths.goes_once_with_its_card``)
+                    repeatable=repeats
+                    and not goes_once_with_its_card(
+                        tree, unit, node, tied=bool(facts["conditional"])
+                    ),
                     mana=(
                         ability_mana(getattr(unit.node, "cost", None))
                         if delivery == "activated"
@@ -253,7 +265,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                         else str(event.get("use_kind", ""))
                     ),
                     graveyard=bool(event.get("graveyard", False)),
-                    **_record_facts(tree, unit, node),
+                    **facts,
                 )
             )
     return tuple(out)
