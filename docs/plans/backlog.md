@@ -2656,11 +2656,19 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   left by the fix round that keeps such a name from Scryfall in deck hydration,
   `scryfall-lookup` and `rulings-lookup`: `CardPool.object_only`, a meld result, a Dungeon or
   an Emblem). `price-check` passes `lookup_single` a bare name index, so a deck naming a meld
-  result still asks Scryfall for it. `build-deck`'s
+  result still asks Scryfall for it (offline, a USD price-check of such a deck stops whole,
+  as "could not reach Scryfall ... run `download-mtgjson`", though the bulk is there;
+  passing `pool=` alone would not settle it, since a priceless object record still reaches
+  `_api_price_lookup`). `build-deck`'s
   adds pass a bulk path, so an add naming one now gets the pool's object record and joins
   the new deck, as it did before meld results left `by_name`. And a deck read back from its
   sidecar warns of the name only as "not found in the card data": the line saying what it
-  is prints on the join that writes the sidecar.
+  is prints on the join that writes the sidecar. Two more from the round's verification
+  (`~/mtg/tuner-work/cause-graph/drafts/verify-meld-results-fix1.md`): `resolve_object` is an
+  exact-key lookup where `by_name` folds case and accents, so a result's name typed in
+  another case misses the guard and is fetched; and on the first join a deck CLI prints
+  both the line saying what the name is and the generic "not found in the card data",
+  which is untrue of a name the bulk holds.
 - **An aftermath card's second half is never read** (same verification). Phase's card-data
   holds only the first half of the 27 aftermath cards (Dusk // Dawn, Rags // Riches, Heaven //
   Earth) and of Fast // Furious, so the second half's links (Earth's sweep) reach no number, no
