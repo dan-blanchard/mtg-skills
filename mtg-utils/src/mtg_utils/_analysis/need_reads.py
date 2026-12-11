@@ -18,7 +18,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.impact import COMMANDER, Board, impact, side_share
 from mtg_utils._analysis.links.impact import bodies as made_bodies
-from mtg_utils._analysis.links.labels import card_own_creature_edict_links
+from mtg_utils._analysis.links.labels import card_own_edict_links
 from mtg_utils._analysis.signal_base import Ident, ident_key
 from mtg_utils._analysis.signal_keys import TOKEN_MAKER
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -236,15 +236,17 @@ def death_impact(
     return best + (made_bodies(card, board) if bodies else 0.0)
 
 
-def edicts_your_creature_cards(card: dict) -> bool:
-    """Whether an edict of ``card`` can put a creature card of yours into your
-    graveyard (``links.labels.edicts_your_creature_card``: the death family's
-    own test for a nontoken creature of yours dying, on the controller's own
-    share). The graveyard-fill need's edict arm: a sacrificed permanent goes
-    to its owner's graveyard (CR 701.21a), so an edict only other players
-    make feeds it nothing, and one whose player may be you does ("Target
-    player sacrifices a creature")."""
-    return bool(card_own_creature_edict_links(card))
+def edicts_your_cards(card: dict, types: Collection[str]) -> bool:
+    """Whether an edict of ``card`` can put a card of yours of one of
+    ``types`` into your graveyard (``links.labels.edicts_your_card``: for a
+    creature, the death family's own test for a nontoken creature of yours
+    dying; for another type, a sacrifice of a nontoken permanent of yours of
+    that type; on the controller's own share). The graveyard-fill need's edict
+    arm, ``types`` the need's own card types: a sacrificed permanent goes to
+    its owner's graveyard (CR 701.21a), so an edict only other players make
+    feeds it nothing, and one whose player may be you does ("Target player
+    sacrifices a creature")."""
+    return bool(card_own_edict_links(card, types))
 
 
 def kills_gained(under: Board, card: dict, *, board: Board = COMMANDER) -> float:

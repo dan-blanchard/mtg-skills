@@ -19,9 +19,10 @@ where a count or an offer is made.
   sacrifice, exile, return to hand or tuck); :func:`edict_links` /
   :func:`card_edict_links` the sacrifices among them (an edict),
   :func:`edict_idents` the ``edict_makers`` scopes and subject they emit, and
-  :func:`edicts_your_creature_card` / :func:`card_own_creature_edict_links`
-  the edicts that can put a creature card of yours into your graveyard (the
-  graveyard-fill need's edict arm).
+  :func:`edicts_your_card` / :func:`card_own_edict_links` the edicts that can
+  put a card of yours of the types a need names into your graveyard (the
+  graveyard-fill need's edict arm; :func:`edicts_your_creature_card` its
+  creature test).
 * :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
   mana or a land available to its controller (the mana family). Nothing reads
   them yet.
@@ -35,6 +36,7 @@ where a count or an offer is made.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links.deaths import (
@@ -516,22 +518,51 @@ def edicts_your_creature_card(link: DeathLink) -> bool:
     owner's graveyard (CR 701.21a), so the permanent has to be one you can be
     made to give up (``whose`` yours or either: each player, or a targeted or
     chosen player who may be you, so "Target player sacrifices a creature"
-    stays, aimable at yourself), it has to be able to be a creature
-    (``creature``: an edict of lands alone, or of artifacts or enchantments
-    alone, names none), and not only a token the card made. An edict only
-    other players make (each opponent, a target opponent) fills their
-    graveyards, not yours."""
+    stays, aimable at yourself), it has to be able to be a creature (the
+    link's ``creature`` fact: an edict of lands alone, or of artifacts or
+    enchantments alone, reads none, ``reads.filter_can_name_creature`` over
+    ``NONCREATURE_CORE_TYPES``; an artifact creature can be the artifact given
+    up, CR 300.2, which the links do not read), and not only a token the card
+    made. An edict only other players make (each opponent, a target opponent)
+    fills their graveyards, not yours."""
     return edicts(link) and feeds(link, _YOUR_CREATURE_CARD_DIES)
 
 
-def card_own_creature_edict_links(card: dict) -> tuple[DeathLink, ...]:
-    """The card's links in :func:`edicts_your_creature_card`, over every face,
-    built on the controller's own share (``impact.side_share``: the creature
-    that dies is yours)."""
+def _your_card_sacrificed(types: tuple[str, ...]) -> DeathWait:
+    """A nontoken permanent of yours of ``types`` sacrificed: the wait an
+    edict has to feed to put a card of those types into your graveyard (CR
+    701.21a, 404.1: a sacrificed permanent goes to its owner's graveyard).
+    ``deaths.feeds`` asks of the link a sacrifice to the graveyard, a type
+    ``deaths._types_meet`` finds among ``types``, not only tokens the card
+    made, and ``whose`` yours or either."""
+    return DeathWait(
+        "", "sacrificed", "yours", another=False, types=types, tokens=False
+    )
+
+
+def edicts_your_card(link: DeathLink, types: Collection[str]) -> bool:
+    """Whether an edict (:func:`edicts`) can put a card of yours of one of
+    ``types`` (a graveyard-fill need's own card types: Ayara, Furnace Queen's
+    "artifact or creature card") into your graveyard: a creature by
+    :func:`edicts_your_creature_card` (the death family's ``creature`` test,
+    so a need for creature cards alone reads exactly that), any other type by
+    a sacrifice of a permanent of yours of that type (``deaths.feeds`` for
+    :func:`_your_card_sacrificed`: "Target player sacrifices an enchantment"
+    feeds a need that names enchantment cards, and no creature-only one)."""
+    if "Creature" in types and edicts_your_creature_card(link):
+        return True
+    others = tuple(sorted(t for t in types if t != "Creature"))
+    return bool(others) and edicts(link) and feeds(link, _your_card_sacrificed(others))
+
+
+def card_own_edict_links(card: dict, types: Collection[str]) -> tuple[DeathLink, ...]:
+    """The card's links in :func:`edicts_your_card` for ``types``, over every
+    face, built on the controller's own share (``impact.side_share``: the
+    permanent given up is yours)."""
     return tuple(
         link
         for link in card_leave_links(card, side_share("yours"))
-        if edicts_your_creature_card(link)
+        if edicts_your_card(link, types)
     )
 
 

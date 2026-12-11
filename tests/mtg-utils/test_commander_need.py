@@ -2,6 +2,8 @@
 own text asks the deck for, and whether a card supplies it. Real cards via the
 testkit (ADR-0056); the needs are read off the commander's concept trees."""
 
+from functools import partial
+
 from mtg_utils._analysis.commander_need import (
     REANIMATION_MV,
     Need,
@@ -434,10 +436,12 @@ def test_a_creature_card_fill_need_reads_the_edicts_that_can_take_yours():
     edict of lands alone (Feast of Worms, Argothian Wurm) or of an artifact or
     an enchantment alone (Molder Slug, Abzan Advantage) names no creature
     (the death family's own test, ``deaths.feeds``; G117)."""
-    from mtg_utils._analysis.need_reads import edicts_your_creature_cards
+    from mtg_utils._analysis.need_reads import edicts_your_cards
 
     fill = _need("Sefris of the Hidden Ways", "Creature cards reaching your graveyard")
-    assert fill.predicate is edicts_your_creature_cards
+    assert isinstance(fill.predicate, partial)
+    assert fill.predicate.func is edicts_your_cards
+    assert fill.predicate.keywords == {"types": ("Creature",)}
     for name in ("Diabolic Edict", "Fleshbag Marauder"):
         card = test_card(name)
         assert fill.predicate(card), name
@@ -451,6 +455,36 @@ def test_a_creature_card_fill_need_reads_the_edicts_that_can_take_yours():
         "Abzan Advantage",
     ):
         assert not satisfies(test_card(name), fill), name
+
+
+def test_a_fill_need_for_artifact_cards_reads_the_artifact_edicts_that_can_take_yours():
+    """Gerrard, Weatherlight Hero returns "all artifact and creature cards in
+    your graveyard that were put there from the battlefield this turn": his
+    fill need names artifact cards too, and a sacrificed artifact goes to its
+    owner's graveyard (CR 701.21a, 404.1). An edict of artifacts that can take
+    yours ("At the beginning of each player's upkeep, that player sacrifices an
+    artifact" — Molder Slug) supplies it, as a creature edict aimable at
+    yourself does (Diabolic Edict); an edict of an enchantment (Abzan
+    Advantage) or of lands (Feast of Worms), named by no type of the need, and
+    an opponents-only one (Cruel Edict) do not. The artifact edict still
+    supplies no need for creature cards alone (Sefris of the Hidden Ways:
+    G117)."""
+    from mtg_utils._analysis.need_reads import edicts_your_cards
+
+    fill = _need(
+        "Gerrard, Weatherlight Hero", "Artifact Creature cards reaching your graveyard"
+    )
+    assert isinstance(fill.predicate, partial)
+    assert fill.predicate.func is edicts_your_cards
+    assert fill.predicate.keywords == {"types": ("Artifact", "Creature")}
+    for name in ("Molder Slug", "Diabolic Edict"):
+        assert satisfies(test_card(name), fill), name
+    for name in ("Abzan Advantage", "Feast of Worms", "Cruel Edict"):
+        assert not satisfies(test_card(name), fill), name
+    creatures = _need(
+        "Sefris of the Hidden Ways", "Creature cards reaching your graveyard"
+    )
+    assert not satisfies(test_card("Molder Slug"), creatures)
 
 
 def test_disa_reads_her_lhurgoyf_graveyard_need():

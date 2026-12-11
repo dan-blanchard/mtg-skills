@@ -77,7 +77,7 @@ from mtg_utils._analysis.need_reads import (
     _typal_payoff,
     death_impact,
     death_strength,
-    edicts_your_creature_cards,
+    edicts_your_cards,
     supplies_deaths,
     supplies_deaths_surely,
     supplies_one_death,
@@ -751,17 +751,21 @@ def _graveyard_fill_need(
     into your graveyard". ``typed_only``: no need for an untyped card.
 
     The edict is read off the card's links, not the ``edict_makers`` key
-    (:func:`edicts_your_creature_cards`): a sacrificed permanent goes to its
-    owner's graveyard (CR 701.21a), so an edict only other players make fills
-    theirs, and the key holds those too. An edict whose player may be you
-    ("Target player sacrifices a creature") stays."""
+    (:func:`edicts_your_cards`, for the filter's own card types): a sacrificed
+    permanent goes to its owner's graveyard (CR 701.21a), so an edict only
+    other players make fills theirs, and the key holds those too. An edict
+    whose player may be you ("Target player sacrifices a creature") stays, and
+    one of another type the filter names feeds it too (Ayara, Furnace Queen's
+    "artifact or creature card": "Target player sacrifices an artifact"). A
+    filter naming no creature reads no edict, as before."""
     keys = set(_GRAVEYARD_FILL_KEYS)
     predicate = None
     if "Land" in core or {s.lower() for s in subs} & _LAND_SUBTYPE_WORDS:
         keys.add("land_sacrifice_makers")
     if "Creature" in core:
         keys.add("sacrifice_outlets")
-        predicate = edicts_your_creature_cards
+        types = tuple(sorted({c for c in core if c != "Card"}))
+        predicate = partial(edicts_your_cards, types=types)
     words = tuple(w for w in core if w not in ("Card", "Permanent")) + tuple(subs)
     what = " ".join(sorted(words)) or None
     if what is None and typed_only:
