@@ -891,18 +891,10 @@ class DeathLink:
     #: Hex: 6), 1 for any other link (``reads.effect_target_count``).
     targets: int = 1
     #: Whether the permanent that leaves is a target the link's controller
-    #: chose (CR 115.1: targets "are declared as part of the process of
-    #: putting the spell or ability on the stack"; 115.10a: an object is a
-    #: target only where the word "target" identifies it): the shared read
-    #: ``reads.effect_targets_object`` (over ``reads.effect_targets``) of the
-    #: instruction's own ``target`` field, so an "it" back to a target chosen
-    #: earlier in the ability is one ("Target creature gets +2/+0 … deals 2
-    #: damage to that creature" — Burning Cloak) and the object a trigger
-    #: watched is none; a clause phase left unparsed, by the recovery stage's
-    #: mark (``recovery.TARGET_OBJECT``). Not
+    #: chose (CR 115.1; ``reads.effect_targets_object``; a clause phase left
+    #: unparsed by the recovery stage's ``TARGET_OBJECT`` mark). Not
     #: :attr:`targets`, a count the number reads, 1 wherever the wrapper
-    #: states none, target or not. An Aura's static targets nothing (CR
-    #: 115.1b: "An Aura permanent doesn't target anything").
+    #: states none, target or not.
     targeted: bool = False
     #: Whether the link is made by a planeswalker's ultimate
     #: (``reads.is_ultimate``: a loyalty ability whose cost takes more loyalty
@@ -2133,10 +2125,8 @@ def _link(
         if root is not None and reach == "one"
         else 1,
         # a target the controller chose; never the object an Aura or
-        # Equipment is on (CR 115.1b), nor each object of a population the
-        # ability repeats over ("For each land, destroy that land" — Cleansing)
+        # Equipment is on (CR 115.1b)
         targeted=not on_host
-        and looped is None
         and root is not None
         and effect_targets_object(root, node, unit, target),
         keeps=_creatures_kept(node) if tag == "ChooseAndSacrificeRest" else 0,
@@ -3233,7 +3223,11 @@ def _counter_damage_links(
     target = getattr(node, "target", None)
     by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
     reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
+    # the ability is the one handed out where there is one (``root``)
     ability = root if root is not None else getattr(unit, "node", None)
+    targeted = ability is not None and effect_targets_object(
+        ability, node, unit, named_object(unit, node) if unit is not None else target
+    )
     for kind, route in DAMAGE_ROUTES.items():
         arms = [arm for arm in or_arms(target) if kind in filter_core_types(arm)]
         if not arms and kind not in by_tag:
@@ -3253,13 +3247,7 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             mana=mana,
-            targeted=ability is not None
-            and effect_targets_object(
-                ability,
-                node,
-                unit,
-                named_object(unit, node) if unit is not None else target,
-            ),
+            targeted=targeted,
             **_record_facts(
                 terms.site(tree, node),
                 {

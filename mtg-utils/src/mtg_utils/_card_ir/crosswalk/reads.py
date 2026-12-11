@@ -16600,6 +16600,12 @@ def effect_targets(
     )
 
 
+#: The ``target`` tags that name an object by a description of their own, as
+#: "target [something]" does (CR 115.1a: "the 'something' is a phrase that
+#: describes an object and/or player"): a filter, or "any target" (CR 115.4).
+_TARGET_DESCRIPTIONS: frozenset[str] = OBJECT_FILTER_TAGS | {"Any"}
+
+
 def _parent_names_no_target(
     root: object, effect_node: object, unit: AbilityUnit | None = None
 ) -> bool:
@@ -16617,17 +16623,11 @@ def _parent_names_no_target(
         if wrapper is None:
             return False
         earlier = getattr(getattr(wrapper, "effect", None), "target", None)
-        if tag_of(earlier) in ("Typed", "Or", "And", "Any"):
+        if tag_of(earlier) in _TARGET_DESCRIPTIONS:
             return getattr(
                 wrapper, "target_choice_timing", None
             ) == "Resolution" or acts_on_a_group(getattr(wrapper, "effect", None), unit)
     return False
-
-
-#: The ``target`` tags that name an object by a description of their own, as
-#: "target [something]" does (CR 115.1a: "the 'something' is a phrase that
-#: describes an object and/or player"): a filter, or "any target" (CR 115.4).
-_TARGET_DESCRIPTIONS: frozenset[str] = OBJECT_FILTER_TAGS | {"Any"}
 
 
 def effect_targets_object(
@@ -16639,7 +16639,8 @@ def effect_targets_object(
     (:func:`effect_targets`), as a description of its own or an "it" back to
     one, and ``named`` — that object as the caller resolved the "it" — is a
     description too, or the objects an earlier clause targeted
-    (``TrackedSet``). Never the card itself (``SelfRef``), the object a
+    (``TrackedSet``). Never the card itself (``SelfRef``), each object of a
+    population the ability repeats over (:func:`looped_population`), the object a
     trigger watched or its event happened to (``TriggeringSource``,
     ``EventTarget``: "Whenever a creature enters, this enchantment deals 2
     damage to it" — Aether Flash), the player or planeswalker a creature
@@ -16667,6 +16668,10 @@ def effect_targets_object(
     if target in _TARGET_DESCRIPTIONS:
         return effect_targets(root, effect_node, unit)
     if target not in ("ParentTarget", "ParentTargetSlot"):
+        return False
+    if looped_population(unit, effect_node) is not None:
+        # each object of a population the ability repeats over ("For each
+        # land, destroy that land unless any player pays 1 life" — Cleansing)
         return False
     return effect_targets(root, effect_node, unit) or (
         acts_on_a_group(effect_node, unit)

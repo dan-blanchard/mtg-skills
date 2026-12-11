@@ -594,22 +594,13 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
 
 
 # The removal labels: one view per key the label replaces (ADR-0070, "the
-# removal labels: two facts and a view per key"). Each is :func:`removes` (a
-# permanent an opponent controls can leave, by an effect, not straight back)
-# and a condition on the link's facts, stated once. Membership is the strict
-# reading of the card's own text (Dan's decision of 2026-11-28): a kill tied
-# to combat, an untargeted, delayed or granted one is in (the owner's decision
-# of 2026-12-12, "In the key, served"); ``targeted`` tells them apart for a
-# reader that asks (the crimes page, CR 700.13). Nothing reads these yet.
-#
-# One link is in at most one of :func:`removes_one` (destroy, damage, a tuck,
-# a handed-out toughness change), :func:`exiles_one`, :func:`bounces`,
-# :func:`fights` and :func:`shrinks` (their routes and destinations differ);
-# :func:`exiles_until_it_leaves` is an exile, so an O-Ring exile of one
-# permanent is also :func:`exiles_one`; and :func:`land_removal_kind` names
-# any of them that names a land, so "destroy target artifact or land" is both
-# :func:`removes_one` and land destruction. A card holds every view one of its
-# links is in.
+# removal labels: two facts and a view per key"), each :func:`removes` and one
+# condition on the link's facts. Nothing reads them yet. One link is in at
+# most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
+# :func:`fights` and :func:`shrinks`; an O-Ring exile of one permanent is
+# also :func:`exiles_until_it_leaves`, and any of them that names a land is
+# also land destruction (:func:`land_removal_kind`). A card holds every view
+# one of its links is in.
 
 #: The routes by which the ``removal`` key takes one permanent outright:
 #: destroy (CR 701.8a), lethal damage (CR 704.5g) and damage to a battle (CR
@@ -709,6 +700,8 @@ def fights(link: DeathLink) -> bool:
 #: library (CR 400.1).
 _LAND_REMOVAL_KINDS: dict[tuple[str, str], str] = {
     ("destroy", "graveyard"): "destroy",
+    # a destroy whose permanent is exiled instead (deaths' "exiled instead")
+    ("destroy", "exile"): "destroy",
     ("move", "exile"): "exile",
     ("move", "hand"): "bounce",
     ("move", "library"): "tuck",
@@ -765,11 +758,13 @@ def key_view_links(tree: ConceptTree, key: str) -> tuple[DeathLink, ...]:
     return tuple(link for link in leave_links(tree) if view(link))
 
 
-def card_key_view_links(card: dict, key: str) -> tuple[DeathLink, ...]:
+def card_key_view_links(
+    card: dict, key: str, share: Share | None = None
+) -> tuple[DeathLink, ...]:
     """The card's links in the view of ``key`` (:data:`KEY_VIEWS`), over every
-    face."""
+    face, built for ``share`` (:func:`removal_links`)."""
     view = KEY_VIEWS[key]
-    return tuple(link for link in card_leave_links(card) if view(link))
+    return tuple(link for link in removal_links(card, share) if view(link))
 
 
 def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
