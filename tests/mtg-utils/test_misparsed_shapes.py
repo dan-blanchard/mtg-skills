@@ -2083,6 +2083,29 @@ def test_double_team_canary():
 
 
 @pytest.mark.retirement_canary
+def test_token_trigger_unless_canary():
+    """Mage's Attendant's "When this creature enters, create a 1/1 blue Wizard
+    creature token with "{1}, Sacrifice this token: Counter target noncreature
+    spell unless its controller pays {1}."": phase drops the token's ability
+    and writes its "unless" on the enters trigger, paid by the triggering
+    spell's controller. The stage removes the trigger's ``unless_pay``; a
+    trigger that counters the spell it watches (Frost Titan's "counter that
+    spell or ability unless its controller pays {2}") is left alone."""
+    (rec,) = test_phase_records("Mage's Attendant")
+    (trig,) = rec["triggers"]
+    assert trig.get("unless_pay") is not None, (
+        "misparsed_shapes token trigger unless: RETIRE-READY — phase no longer "
+        "writes Mage's Attendant's token's own unless on its trigger. Delete the "
+        "row and this canary."
+    )
+    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
+    assert "unless_pay" not in fixed
+    assert fixed["execute"]["effect"]["type"] == "Token"
+    titan = test_phase_records("Frost Titan")[0]
+    assert correct_misparsed_shapes(titan) is titan
+
+
+@pytest.mark.retirement_canary
 def test_moved_reveal_canary():
     """Sibylline Soothsayer's "reveal cards … until you reveal a nonland card
     with mana value 3 or greater. Exile that card with three time counters on

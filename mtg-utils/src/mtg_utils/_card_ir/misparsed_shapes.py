@@ -580,6 +580,29 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``Unimplemented`` leaf after a ``Discard`` naming a card.
   ``test_name_split_discard_canary`` fails once phase keeps the name whole.
 
+* **A made token's own "unless" written on the trigger that makes it.** "When
+  this creature enters, create a 1/1 blue Wizard creature token with "{1},
+  Sacrifice this token: Counter target noncreature spell unless its
+  controller pays {1}."" (Mage's Attendant) is parsed as a ``Token`` with no
+  ability of its own on a trigger whose ``unless_pay`` is "{1}" paid by the
+  triggering spell's controller (``TriggeringSpellController``): the token's
+  activated ability is dropped and its "unless" is put on the trigger, so
+  every read takes the token as made only where another player declines to
+  pay. The trigger is an enters trigger: no spell triggers it, and the
+  "unless" belongs to the ability the token has (CR 118.12a: "[Do something]
+  unless [a player does something else]" binds it to its own "[do
+  something]"). The trigger's ``unless_pay`` is removed; the token's ability
+  is not restored (no read counts it). Gate: an ``unless_pay`` whose payer is
+  ``TriggeringSpellController`` on a trigger whose ``execute`` chain counters
+  nothing (no ``Counter``). Census at v0.133.0 (every trigger of the bulk with
+  an ``unless_pay``, ``impact/body-rows/probe/census-unless.txt``): nine
+  triggers name that payer; eight counter the spell or ability they watch,
+  the "unless" their own (Frost Titan, Strict Proctor, Complicate, Silumgar
+  Spell-Eater, Amulet of Safekeeping, Diffusion Sliver, Unsettled Mariner,
+  Valkmira, Protector's Shield), and are left alone; the ninth is Mage's
+  Attendant. ``test_token_trigger_unless_canary`` fails once phase writes
+  the "unless" on the token's own ability.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2622,6 +2645,30 @@ _PLAIN_BODY = {
 }
 
 
+def _token_trigger_unlesses(rec: dict) -> list[dict]:
+    """Each trigger whose ``unless_pay`` is paid by the triggering spell's
+    controller (``TriggeringSpellController``) and whose ``execute`` chain
+    counters nothing (no ``Counter`` instruction): a made token's own
+    "unless" phase writes on the trigger (Mage's Attendant), 1 trigger at
+    v0.133.0."""
+    out: list[dict] = []
+    for trig in rec.get("triggers") or ():
+        if not isinstance(trig, dict):
+            continue
+        tax = trig.get("unless_pay")
+        if not isinstance(tax, dict):
+            continue
+        if (tax.get("payer") or {}).get("type") != "TriggeringSpellController":
+            continue
+        if any(
+            isinstance(body, dict) and _effect_type(body) == "Counter"
+            for body in _chain(trig.get("execute"))
+        ):
+            continue
+        out.append(trig)
+    return out
+
+
 def _parked_escape_triggers(rec: dict) -> list[tuple[dict, EscapeTrigger]]:
     """``(body, read)`` for each ability phase parks whole as an
     ``enters_with_clause`` (a ``Spell`` body whose effect is that
@@ -2794,7 +2841,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
     escapes = _parked_escape_triggers(rec)
+    token_unlesses = _token_trigger_unlesses(rec)
     found = (
+        token_unlesses,
         escapes,
         keyword_ifs,
         flip_targets,
@@ -2839,6 +2888,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for trig in token_unlesses:
+        target = memo[id(trig)]
+        assert isinstance(target, dict)
+        del target["unless_pay"]
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)

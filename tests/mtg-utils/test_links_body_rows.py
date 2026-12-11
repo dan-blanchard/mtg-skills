@@ -70,3 +70,28 @@ def test_the_l1t_cards_keep_their_token_count(board, hand):
     # one token on the cast (main's reading, the number's own share of games
     # that cast the spell), not 0.70 of it (0.5998 on Commander)
     assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+# ── L1u: a made token's own "unless" is not the trigger's ──────────────────────
+
+
+def test_the_tokens_own_unless_is_no_decider_of_its_making():
+    # "When this creature enters, create a 1/1 blue Wizard creature token with
+    # "{1}, Sacrifice this token: Counter target noncreature spell unless its
+    # controller pays {1}."": the token is made every time; the "unless" is
+    # the token's own ability's (a misparsed_shapes row moves it off the
+    # trigger)
+    (record,) = _token_records("Mage's Attendant")
+    assert record.decides == ()
+    (link,) = card_body_links(test_card("Mage's Attendant"))
+    assert link.opponent_decides is False
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"), [("limited", 0.8372), ("brawl", 0.876), ("commander", 0.9013)]
+)
+def test_mages_attendant_keeps_its_token_count(board, hand):
+    # one token as the card enters (main's reading, the number's own share of
+    # games it is cast in), not 0.70 of it (0.6309 on Commander)
+    card = test_card("Mage's Attendant")
+    assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)

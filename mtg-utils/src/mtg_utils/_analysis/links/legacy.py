@@ -768,10 +768,12 @@ cards.
 The blocked rows of the token table (ADR-0070's amendment "the blocked rows
 of the token table: the record fixes that release them"): a spell's or an
 activated ability's first-clause "unless" is carried down its own sentence
-only (WHERE-PUT; CR 118.12a), deleting BODY L1t.
+only (WHERE-PUT; CR 118.12a), deleting BODY L1t; a made token's own
+"unless" phase writes on the trigger that makes it is removed from the
+trigger by a ``misparsed_shapes`` row, deleting BODY L1u.
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 12 (eleven blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 11 (ten blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3044,25 +3046,6 @@ def _after_option_under_a_condition(relation: str) -> Callable[[BodyRead], bool]
     return test
 
 
-def _either_players_trigger_unless(x: tm.Decider) -> bool:
-    """An "unless" on the trigger whose payer the record names as either
-    player ("When this creature enters, create a 1/1 blue Wizard creature
-    token with "{1}, Sacrifice this token: Counter target noncreature spell
-    unless its controller pays {1}."" — Mage's Attendant: phase writes the
-    made token's own "unless" on the trigger that makes it)."""
-    return (
-        x.how == "unless" and x.written == "unless_trigger" and x.who == "either_player"
-    )
-
-
-def _holds_decider(
-    test: Callable[[tm.Decider], bool],
-) -> Callable[[BodyRead], bool]:
-    """A row's predicate: the record, on the link's share, holds a decider
-    ``test`` names."""
-    return lambda d: any(map(test, _on_share(d).record.decides))
-
-
 def _no_option_of_yours(rec: tm.Terms, d: BodyRead) -> tm.Terms:
     """The record with no "you may" of the controller's taken for it
     (:func:`terms.your_option`, on the link's share)."""
@@ -3339,20 +3322,6 @@ BODY: tuple[Departure, ...] = (
         5,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
-    ),
-    # held: the "unless" is the made token's own ability's, not the trigger's
-    Departure(
-        "L1u",
-        ("opponent_decides",),
-        "an 'unless' of either player on the trigger that makes the token is no"
-        " decider of the token count",
-        1,
-        _holds_decider(_either_players_trigger_unless),
-        reads=_dropping(_either_players_trigger_unless),
-        blocked_by="phase writes the made token's own 'unless its controller"
-        " pays {1}' on the trigger that makes it (Mage's Attendant), a misparse"
-        " no misparsed_shapes row reads yet: with L1u deleted, a token made"
-        " every time would read as another player's decision",
     ),
     # held with L1z, split off L1l in the token count's slice 3: on L1z's
     # links the condition of an "instead" is a check the controller meets by
