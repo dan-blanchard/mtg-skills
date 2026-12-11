@@ -4035,19 +4035,38 @@ class _Builder:
         have the same name as the chosen land" (Canoptek Wraith); "you may
         discard a card. If you do, exile the top two cards of your library,
         then choose one of them. You may play that card this turn." (Party
-        Thrasher). Carried in chain order, so a later instruction on the
-        same objects reads the wait too."""
+        Thrasher). A parked clause that holds no wait of its own carries
+        none: what the instruction acts on came to it through that clause
+        from the one before, which it looks at, changes or picks among, so
+        the walk goes on to that one (``reads.earlier_clause``: "If you do,
+        exile the top card of your library face down. You may look at that
+        card (...) You may play that card" — Intet, the Dreamer); a parked
+        clause with a wait of its own may have made what it acts on, and
+        its wait is carried ("If you do, that player reveals X cards from
+        their hand and you choose one of them. That player discards that
+        card." — Hollow Specter). Carried in chain order, so a later
+        instruction on the same objects reads the wait too."""
         chain = sorted(self.instructions.items(), key=lambda kv: len(kv[0].path))
         for key, (ctx, node) in chain:
             rec = self.records[key]
             if rec.role != "instruction" or rec.after is not None:
                 continue
             earlier = r.acts_on_earlier_result(ctx.root, node)
-            k = self.index.get(id(earlier)) if earlier is not None else None
-            held = self.records.get(k) if k in self.instructions else None
+            held = self._instruction_record(earlier)
+            while tag_of(earlier) == "Unimplemented" and (
+                held is None or held.after is None
+            ):
+                earlier = r.earlier_clause(ctx.root, earlier)
+                held = self._instruction_record(earlier)
             if held is not None and held.after is not None:
                 self.records[key] = dataclasses.replace(rec, after=held.after)
                 self.result_carried.add(key)
+
+    def _instruction_record(self, effect_node: object) -> Terms | None:
+        """The record of the instruction ``effect_node`` is, ``None`` for no
+        node or one that is no instruction."""
+        k = self.index.get(id(effect_node)) if effect_node is not None else None
+        return self.records.get(k) if k in self.instructions else None
 
     def _granting_wait(self, ability: TermsKey | None) -> After | None:
         """The wait of the nearest instruction that hands out the nested

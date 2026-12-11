@@ -48,6 +48,7 @@ from mtg_utils._card_ir.clause_grammar import (
     TargetingPayoff,
     TargetingShield,
     UnlessDiscard,
+    repeats_the_process,
     targeting_payoffs,
     targeting_shield,
     unless_discard,
@@ -16208,36 +16209,70 @@ EARLIER_RESULTS: frozenset[str] = frozenset(
 
 def acts_on_earlier_result(root: object, effect_node: object) -> object | None:
     """The effect of the nearest earlier clause of ``effect_node``'s chain
-    (the clause its ``sub_ability`` continues, ``owner_index``) that can have
-    named or made what it acts on, where ``effect_node`` acts on what an
-    earlier clause named or made: its target, or a property of what it looks
-    for, is a back reference (:data:`EARLIER_RESULTS`), never a player slot's
-    (a player an earlier clause named is no object it made). "you may discard
-    a card. If you do, exile the top two cards of your library, then choose
-    one of them. You may play that card this turn." (Party Thrasher): the
-    play acts on the card the choice made; "If you do, choose a land you
-    control. Then search your library for up to two basic land cards which
-    have the same name as the chosen land" (Canoptek Wraith): the search acts
-    on the land chosen. An earlier clause that itself acts on a back
-    reference names no object of its own, nor does a clause phase parked
-    (its back references cannot name what a parked clause made): the walk
-    goes on past them ("If you didn't put the revealed card onto the
-    battlefield this way, put it into your hand. Put the rest on the bottom
-    of your library" — Break Out: the rest of the cards looked at, not the
-    card put into the hand; "You may pay {G}. If you do, repeat this process
-    (...) Then put the last chosen card into your hand." — Forgotten Lore).
+    that can have named or made what it acts on (:func:`earlier_clause`),
+    where ``effect_node`` acts on what an earlier clause named or made: its
+    target, or a property of what it looks for, is a back reference
+    (:data:`EARLIER_RESULTS`), never a player slot's (a player an earlier
+    clause named is no object it made). "you may discard a card. If you do,
+    exile the top two cards of your library, then choose one of them. You may
+    play that card this turn." (Party Thrasher): the play acts on the card
+    the choice made; "If you do, choose a land you control. Then search your
+    library for up to two basic land cards which have the same name as the
+    chosen land" (Canoptek Wraith): the search acts on the land chosen.
     ``None`` where it acts on no such reference or has no earlier clause."""
     if not _acts_on_a_result(effect_node):
         return None
+    return earlier_clause(root, effect_node)
+
+
+#: The instructions that move the objects a back reference names and make
+#: nothing a later back reference can name (:func:`earlier_clause`): "put it
+#: into your hand" (Break Out's ``ChangeZone``), "Put the rest on the bottom
+#: of your library" (``PutAtLibraryPosition``).
+_MOVES_WHAT_IT_NAMES: frozenset[str] = frozenset(
+    {"ChangeZone", "ChangeZoneAll", "PutAtLibraryPosition", "PutOnTopOrBottom"}
+)
+
+
+def earlier_clause(root: object, effect_node: object) -> object | None:
+    """The effect of the nearest earlier clause of ``effect_node``'s chain
+    (the clause its ``sub_ability`` continues, ``owner_index``) that can have
+    named or made what a back reference of a later clause names: the walk goes
+    on past a clause that makes nothing, an instruction that only moves what
+    a back reference of its own names (:data:`_MOVES_WHAT_IT_NAMES`: "If you
+    didn't put the revealed card onto the battlefield this way, put it into
+    your hand. Put the rest on the bottom of your library" — Break Out: the
+    rest of the cards looked at, not the card put into the hand) or a parked
+    "repeat this process" (``clause_grammar.repeats_the_process``: "You may
+    pay {G}. If you do, repeat this process (...) Then put the last chosen
+    card into your hand." — Forgotten Lore: the card the process chose,
+    repeated or not). Not past an instruction that makes something of what a
+    back reference names ("If you do, copy it. You may cast the copy." —
+    Jacob Frye's ``CopySpell``), nor past any other parked clause ("that
+    player reveals X cards from their hand and you choose one of them. That
+    player discards that card." — Hollow Specter); the terms record walks on
+    past a parked clause that holds no wait of its own
+    (``terms._Builder._carry_result_waits``). ``None`` where there is none."""
     index = owner_index(root)
     wrapper = find_owner_wrapper(root, effect_node)
     parent = index.sub_parents.get(id(wrapper)) if wrapper is not None else None
     while parent is not None:
         earlier = getattr(parent, "effect", None)
-        if not (_acts_on_a_result(earlier) or tag_of(earlier) == "Unimplemented"):
+        if not _makes_nothing(earlier):
             return earlier
         parent = index.sub_parents.get(id(parent))
     return None
+
+
+def _makes_nothing(effect_node: object) -> bool:
+    """Whether an earlier clause makes nothing a later back reference can
+    name (:func:`earlier_clause`)."""
+    if tag_of(effect_node) == "Unimplemented":
+        description = getattr(effect_node, "description", None)
+        return isinstance(description, str) and repeats_the_process(description)
+    return tag_of(effect_node) in _MOVES_WHAT_IT_NAMES and _acts_on_a_result(
+        effect_node
+    )
 
 
 def _acts_on_a_result(effect_node: object) -> bool:

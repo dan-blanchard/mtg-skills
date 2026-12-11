@@ -224,10 +224,30 @@ def test_a_back_reference_past_another_reads_no_carried_wait(name):
     assert not tm.terms(tree).result_carried
 
 
-@pytest.mark.parametrize("name", ["Party Thrasher", "Canoptek Wraith"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Party Thrasher",
+        "Canoptek Wraith",
+        # fix round 2: a clause that makes something of what a back reference
+        # names, or a parked clause with a wait of its own, keeps the wait it
+        # carries (G92): "If you do, copy it. You may cast the copy."
+        "Jacob Frye",
+        "Blue Mage's Cane",
+        # "You may pay any amount of {E}. If you do, choose up to that many
+        # creatures tapped this way. Put a stun counter on each of them."
+        "Suppression Ray // Orderly Plaza",
+        # "you may pay {X}. If you do, that player reveals X cards from their
+        # hand and you choose one of them. That player discards that card."
+        "Hollow Specter",
+        # past a parked clause with no wait of its own ("If it's a creature or
+        # Vehicle card, it perpetually gets +2/+2. Put it into your library
+        # second from the top."): the payment's "When you do"
+        "Richlau, Headmaster",
+    ],
+)
 def test_a_back_reference_to_a_waiting_clause_still_carries(name):
-    (tree,) = trees_for(test_card(name))
-    assert tm.terms(tree).result_carried
+    assert any(tm.terms(tree).result_carried for tree in trees_for(test_card(name)))
 
 
 @pytest.mark.parametrize(

@@ -3332,6 +3332,24 @@ def unless_discard(clause: str) -> UnlessDiscard | None:
     return UnlessDiscard(_NUMBER_WORDS[read[0][1]], escape, named)
 
 
+# ── A parked "repeat this process" ────────────────────────────────────────────
+
+_REPEATS_THE_PROCESS = comb.phrase({"repeat"}, {"this"}, {"process"})
+
+
+def repeats_the_process(text: str) -> bool:
+    """Whether a clause phase parks opens on "repeat this process" (a lead-in
+    peeled): it does again what the instructions before it did, so it names
+    no object of its own beyond what they made ("You may pay {G}. If you do,
+    repeat this process except that opponent can't choose a card already
+    chosen for ~. Then put the last chosen card into your hand." — Forgotten
+    Lore: the card put is the last one the process chose, chosen whether or
+    not the process was repeated)."""
+    peeled = _CLAUSE_LEAD.run(text)
+    clause = (peeled[1] if peeled is not None else text).strip()
+    return _REPEATS_THE_PROCESS.run(clause) is not None
+
+
 _ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII")
 _CHAPTER_LINE_RX = re.compile(r"^((?:[IVX]+)(?:,\s*[IVX]+)*)\s+—\s+(.*)$")
 _CHAPTER_DESCRIPTION_RX = re.compile(r"^Chapter (\d+)$")
