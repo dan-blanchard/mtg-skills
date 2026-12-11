@@ -116,6 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     list_field,
+    looped_population,
     memo_on,
     names_no_watched_object,
     negative_pt_field,
@@ -1731,6 +1732,12 @@ def _link(
         # mass verb over every creature that reads the group the choice made
         # (``reads_chosen_group``): the chosen targets, no sweep
         target = group
+    looped = looped_population(unit, node)
+    if looped is not None:
+        # "For each creature, its controller sacrifices it unless they pay X
+        # life" (Killing Wave): the "it" is each object of the population the
+        # ability repeats over, every one of them
+        target = looped
     an_it = unit is not None and tag_of(target) in _IT
     if an_it:
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
@@ -1803,11 +1810,15 @@ def _link(
         # No creature: a death link names one, and so do damage, a fight and a
         # toughness reduction; a wider link needs a permanent to name.
         return None
-    if reach == "one" and (acts_on_a_group(node, unit) or sacrifices_every_match(node)):
+    if reach == "one" and (
+        looped is not None
+        or acts_on_a_group(node, unit)
+        or sacrifices_every_match(node)
+    ):
         reach = "all"
     if reach == "all" and (
         group is not None
-        or tag_of(getattr(node, "target", None)) == "ParentTarget"
+        or (looped is None and tag_of(getattr(node, "target", None)) == "ParentTarget")
         # "and all Equipment attached to that creature" (Eaten by Spiders):
         # what is attached to the target, no sweep
         or "AttachedToHost" in filter_predicates(target)

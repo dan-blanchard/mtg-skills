@@ -13267,6 +13267,26 @@ def _ends_on_another_decline(tree: ConceptTree) -> bool:
     )
 
 
+def looped_population(unit: AbilityUnit | None, node: object) -> object | None:
+    """The population an ability repeats over where its instruction names
+    each object of it as "it": "For each creature, its controller sacrifices
+    it unless they pay X life" (Killing Wave: ``repeat_for`` an
+    ``ObjectCount`` of creatures, the instruction's target the
+    ``ParentTarget`` in hand), "For each attacking creature, its owner puts
+    it on their choice of the top or bottom of their library"
+    (Aetherspouts): the population's filter; else ``None``."""
+    if unit is None or tag_of(getattr(node, "target", None)) != "ParentTarget":
+        return None
+    root = getattr(unit, "node", None)
+    if getattr(root, "effect", None) is not node:
+        return None
+    repeat = getattr(root, "repeat_for", MISSING)
+    qty = getattr(repeat, "qty", None) if isinstance(repeat, TypedMirrorNode) else None
+    if tag_of(qty) != "ObjectCount":
+        return None
+    return getattr(qty, "filter", None)
+
+
 def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str | None:
     """The actor of a ``Sacrifice`` of "it" an ability repeats over each object
     of a population — "For each creature, its controller sacrifices it unless
@@ -13276,16 +13296,10 @@ def _looped_object_controller(unit: AbilityUnit, node: TypedMirrorNode) -> str |
     permanent they control), so the population's controller is the actor: any
     player's → ``"each"``, an opponent's → ``"opponents"``; yours, or no such
     loop → ``None``."""
-    if tag_of(getattr(node, "target", None)) != "ParentTarget":
+    population = looped_population(unit, node)
+    if population is None:
         return None
-    root = getattr(unit, "node", None)
-    if getattr(root, "effect", None) is not node:
-        return None
-    repeat = getattr(root, "repeat_for", MISSING)
-    qty = getattr(repeat, "qty", None) if isinstance(repeat, TypedMirrorNode) else None
-    if tag_of(qty) != "ObjectCount":
-        return None
-    ctrl = filter_controller(getattr(qty, "filter", None))
+    ctrl = filter_controller(population)
     if ctrl is None or ctrl in ("All", "EachPlayer", "Each"):
         return "each"
     if ctrl in OPPONENT_ACTOR_TAGS:

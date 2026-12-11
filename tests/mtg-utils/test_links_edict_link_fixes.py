@@ -12,7 +12,11 @@ import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
-from mtg_utils._analysis.links.labels import card_outlet_links, removes_for_a_row
+from mtg_utils._analysis.links.labels import (
+    card_outlet_links,
+    removes_for_a_row,
+    sweeps_for_a_row,
+)
 from mtg_utils.testkit import test_card
 
 #: The half-width of the range around a hand value, well inside every move.
@@ -147,3 +151,60 @@ def test_fix_2_the_damaged_player_is_another_player(name, theirs, board):
 def _sides(name: str) -> list[str]:
     """Whose each of the card's leave links takes, in link order."""
     return [link.whose for link in card_leave_links(test_card(name))]
+
+
+# ── Fix 4: a looped "it" names each object of the population ───────────────────
+
+
+def test_a_looped_it_is_every_object_of_its_population():
+    # Killing Wave: "For each creature, its controller sacrifices it unless they
+    # pay X life." Each creature's controller sacrifices it (CR 701.21a): every
+    # creature, any player's, each player deciding for their own (CR 118.12a;
+    # its ruling: "A player may choose to pay life for some creatures and
+    # sacrifice the rest"). It was one untyped object, read by no number.
+    [link] = card_leave_links(test_card("Killing Wave"))
+    assert (link.route, link.whose, link.reach, link.types, link.creature) == (
+        "sacrifice",
+        "either",
+        "all",
+        ("Creature",),
+        True,
+    )
+    # Aetherspouts: "For each attacking creature, its owner puts it on their
+    # choice of the top or bottom of their library." Every attacking creature.
+    [link] = card_leave_links(test_card("Aetherspouts"))
+    assert (link.to, link.reach, link.types) == ("library", "all", ("Creature",))
+    # Cut the Tethers: "For each Spirit, return it to its owner's hand unless
+    # that player pays {3}." Every Spirit.
+    [link] = card_leave_links(test_card("Cut the Tethers"))
+    assert (link.to, link.reach, link.types) == ("hand", "all", ("Creature",))
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    [
+        # Killing Wave reads as Damnation ("Destroy all creatures.", the same
+        # timed sweep of every creature at mana value 4: X counted as
+        # ``costs.X_COST_VALUE``), each player's share on its own (G59): on
+        # another player's side their payment is their choice, the one
+        # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.3831 /
+        # 6.1879; on your own side your "unless" is your option, declined
+        # (G58): Damnation's 1.4113 / 1.2363 / 1.9960 in full. Was 0.
+        (LIMITED, "theirs", 0.70 * 1.9251),
+        (BRAWL, "theirs", 0.70 * 1.3831),
+        (COMMANDER, "theirs", 0.70 * 6.1879),
+        (LIMITED, "yours", 1.4113),
+        (BRAWL, "yours", 1.2363),
+        (COMMANDER, "yours", 1.9960),
+    ],
+    ids=_id,
+)
+def test_fix_4_killing_wave(board, side, hand):
+    card = test_card("Killing Wave")
+    assert impact(card, board, side)[0] == pytest.approx(hand, abs=WITHIN)
+    damnation = impact(test_card("Damnation"), board, side)[0]
+    assert impact(card, board, side)[0] == pytest.approx(
+        damnation * (0.70 if side == "theirs" else 1.0), abs=WITHIN
+    )
+    assert removes_for_a_row(card, board)
+    assert sweeps_for_a_row(card, board)
