@@ -257,7 +257,7 @@ MANA 2 (one blocked), DEATH 8 (six blocked), USES 3 (two blocked), BODY 13 (twel
   `probe-3.txt`; `deaths.makes_creature_tokens` reads the token's `owner` alone): an older
   misread, unchanged by this slice (its chapters I and II; chapter I is its best link).
 
-### Fix round 1: a "this turn" condition counts on your own turn only (0ae9f1f2)
+### Fix round 1: a "this turn" condition counts on your own turn only (0ae9f1f2, 49502dd7)
 
 The owner's ruling of 2026-12-11 ("A 'this turn' condition on an every-turn token maker counts
 on your own turn only, until measured", by picker: "Own turn only, until measured"), which
@@ -272,7 +272,10 @@ every turn; holding every maker at once a round. Outputs in
 hold, read only where the step comes round on every player's or each opponent's turn): the
 record's open condition at the token instruction asks `action_this_turn` (`Condition.asks`), or
 the link's counted amount does (the new `BodyLink.count_asks`, `terms.amount_asks`: the groups a
-condition's quantity takes, read on the token's `count`). On the whole bulk (`kind_scan.py`,
+condition's quantity takes, read on the token's `count`), or, by the coordinator's G114 on the
+round's hand-back, an instruction of the ability targets a filter that asks something of this
+turn (`bodies._targets_this_turn`: `terms.THIS_TURN_PROPERTIES`, phase's eleven `...ThisTurn`
+filter properties, among `reads.filter_predicates` of the target; 49502dd7). On the whole bulk (`kind_scan.py`,
 `kind-scan.txt`) the kind's open conditions on token instructions are 66, over `SpellsCast`,
 `LifeGainedThisTurn`, `ZoneChangeCountThisTurn`, `BattlefieldEntriesThisTurn`,
 `AttackedThisTurn`, `LifeLost`, `CardsDiscardedThisTurn`, `DescendedThisTurn`,
@@ -287,10 +290,14 @@ Tolarian Archangel), a card discarded by any player (The Raven Man), a counter p
 LastTurn`, which the kind's table holds beside `CardsDrawnLastTurn`; it is the one token maker
 on the bulk whose tree reads the last turn). The counted amounts that ask the kind on an
 every-turn step: Vren, the Relentless (`ZoneChangeCountThisTurn`), Thalisse, Reverent Medium
-(`TokensCreatedThisTurn`) and Elenda and Azor (`CardsDrawnThisTurn`, already held).
+(`TokensCreatedThisTurn`) and Elenda and Azor (`CardsDrawnThisTurn`, already held). The
+target rule reaches one every-turn token link on the bulk (all 37 cards with such a link read
+before and after, `every-turn-pre.txt`, `every-turn-b.txt`): Octomancer ("create a token that's
+a copy of target creature token that entered the battlefield this turn", `EnteredThisTurn`).
 
-**Back at main's numbers, cell for cell on the three boards** (`movers-f1.txt`): the 14
-conditioned makers and Vren and Thalisse, among them Oath of Liliana 2.016 / 2.299 / 2.661
+**Back at main's numbers, cell for cell on the three boards** (`movers-f1.txt`,
+`movers-f1b.txt`): the 14 conditioned makers, Vren and Thalisse, and Octomancer (1.614 / 2.453 /
+2.411; 9.645 on Commander as part 2 built it), among them Oath of Liliana 2.016 / 2.299 / 2.661
 (limited / Brawl / Commander; 10.642 on Commander as part 2 built it), Angelic Accord 1.563 /
 2.011 / 2.385 (9.541), Intermediate Chirography 2.178 / 2.489 / 2.810 (11.241; its enters
 trigger's Inkling, its other link, has no condition and is a one-shot, unchanged), Vren 1.925 /
@@ -298,8 +305,8 @@ trigger's Inkling, its other link, has no condition and is a one-shot, unchanged
 once a round (`hand_f1.py`, `hand-f1.txt`: part 2's formula with one use a round, 0 cells off
 by 0.0005 or more).
 
-**Held at once a round and handed back, with both numbers** (held / counted on every turn, on
-Commander):
+**Held at once a round, with both numbers** (held / counted on every turn, on Commander; the
+coordinator's G114 keeps all three held):
 
 - First Response ("At the beginning of each upkeep, if you lost life last turn, create a 1/1
   white Soldier creature token"): the ruling's reason is the controller's own turn's doings,
@@ -323,65 +330,64 @@ Commander):
 
 **Not reached by the ruling, read as part 2 built them:**
 
-- Ginger, Queen of Sweets ("if you're the monarch", `your_resources`): a state, not this turn's
-  doings, that holds alike on every turn; the text can make a Gingerbrute each upkeep while you
-  are the monarch: 5.655 at the one condition value.
+- Ginger, Queen of Sweets ("if you're the monarch", `your_resources`; kept so by G114): a
+  state, not this turn's doings, that holds alike on every turn; the text can make a
+  Gingerbrute each upkeep while you are the monarch: 5.655 at the one condition value.
 - Dreampod Druid ("if this creature is enchanted", `the_card`): a state of the card no use
   changes: 7.321.
-- Octomancer ("create a token that's a copy of target creature token that entered the
-  battlefield this turn"): no condition and no counted amount; its "this turn" is its
-  target's, any player's token, so not the controller's doing: counted on every turn as the
-  ruling's first sentence gives it, 9.645 (2.411 once a round): a question for the
-  coordinator.
 - The unconditioned makers keep the every-turn count: Verdant Force, Koma, Cosmos Serpent,
   Beledros Witherbloom, Verdant Kraken 7.697; Tendershoot Dryad and Illustrious Wanderglyph
   8.785; Dragon Broodmother and Wolverine Riders 8.078.
 - Ophiomancer, Pest Rescuer, Keeper of the Accord, Séance and Elenda and Azor stay held (part
   2).
 
-**What still moves by part 2**: 14 cards, all up, each equal to its hand value
+**What still moves by part 2**: 13 cards, all up, each equal to its hand value
 (`hand-f1.txt`; the ten largest on Commander, limited / Brawl / Commander):
 
 | card | main | after |
 |---|---|---|
 | Sentinel Dispatch (legal nowhere; phase's "each upkeep", the backlog) | 2.332 / 3.850 / 4.267 | 3.986 / 6.828 / 16.176 |
-| Octomancer | 1.614 / 2.452 / 2.411 | 3.227 / 4.905 / 9.645 |
 | Illustrious Wanderglyph, Tendershoot Dryad | 1.614 / 2.452 / 2.411 | 2.537 / 4.105 / 8.785 |
 | Dragon Broodmother, Wolverine Riders, The Cobra King (legal nowhere) | 1.283 / 2.155 / 2.226 | 2.003 / 3.574 / 8.078 |
 | Beledros Witherbloom, Koma, Cosmos Serpent, Verdant Force, Verdant Kraken, Koma and Toski, Compleated (legal nowhere) | 1.310 / 1.929 / 2.130 | 2.040 / 3.172 / 7.697 |
 | Dreampod Druid | 1.940 / 2.269 / 1.991 | 3.297 / 3.905 / 7.321 |
 | Ginger, Queen of Sweets | 0.898 / 1.509 / 1.558 | 1.402 / 2.502 / 5.655 |
 
-**The proof** (`fix1-0ae9f1f2/`, the kit's full dump; `verdict.txt` against main 11708156's
-baseline): `bodies` moves on 37 cards (part 1's 4, part 3's 19, these 14) and no other value;
-link facts differ on the body links of 2,855 cards (the fields `once_a_round`, `chapter`,
-`read_ahead`, `count_asks` on every body link, and part 1's resolving facts); lanes 0; the table
-scan clean (39 rows, not ok 0). The kit's line: "VERDICT: TUNER-READ VALUES MOVED (scoring run
-needed): bodies on 37 cards; need pages (Commander board): 121 in order, 121 in values, 0 needs
-on one side only; need pages (Historic Brawl board): 69 in order, 69 in values, 0 needs on one
-side only". Against part 3 (62beadca) exactly the 18 cards above move, each to main's value.
+**The proof** (`fix1b-49502dd7/`, the kit's full dump of the last code commit; `verdict-b.txt`
+against main 11708156's baseline): `bodies` moves on 36 cards (part 1's 4, part 3's 19, these
+13) and no other value; link facts differ on the body links of 2,855 cards (the fields
+`once_a_round`, `chapter`, `read_ahead`, `count_asks` on every body link, and part 1's resolving
+facts); lanes 0; the table scan clean (39 rows, not ok 0). The kit's line: "VERDICT: TUNER-READ
+VALUES MOVED (scoring run needed): bodies on 36 cards; need pages (Commander board): 121 in
+order, 121 in values, 0 needs on one side only; need pages (Historic Brawl board): 69 in order,
+69 in values, 0 needs on one side only". Against part 3 (62beadca) exactly the 19 cards above
+move, each to main's value (`fix1-0ae9f1f2/`, `verdict.txt`: 18; `verdict-b-vs-a.txt`:
+Octomancer alone between the two code commits).
 
-The need pages against main (`topn-commander.txt`, `topn-brawl.txt`): on Commander 92 pages
+The need pages against main (`topn-b-commander.txt`, `topn-b-brawl.txt`): on Commander 92 pages
 change in their top 10 and 121 in their top 25 (part 2 alone: 121 and 121). The top 10s gain
-Dragon Broodmother, Illustrious Wanderglyph, Wolverine Riders, Tendershoot Dryad and Octomancer
-(92 pages each), Koma, Cosmos Serpent (87), Beledros Witherbloom (1), and lose Chandra, Acolyte
-of Flame and Elspeth, Sun's Champion (92), Symbiotic Wurm and Torsten, Founder of Benalia (87),
-Necrotic Hex (86), Chandra, Flamecaller (63), Possessed Portal (23) and others on six pages or
-fewer. On Historic Brawl 50 pages change in their top 10 (part 2: 69) and 69 in their top 25:
-the top 10s gain Tendershoot Dryad (50) and lose Ajani, Nacatl Pariah (35) and L'Rell, Fierce
-Visionary (14). The token top 40 against main (`top40-vs-main.txt`): on Commander 11 enter
-(Beledros Witherbloom, Dragon Broodmother, Dreampod Druid, Ginger, Queen of Sweets, Illustrious
-Wanderglyph, Koma, Cosmos Serpent, Octomancer, Tendershoot Dryad, Verdant Force, Verdant Kraken,
-Wolverine Riders) and 11 leave (Alien Invasion, Breeding Pit, Concord with the Kami, Deep
-Forest Hermit, Deranged Hermit, Gather the Townsfolk, Helm of the Host, Promise of Bunrei,
-Stensia Uprising, The Fantasticar, Thelonite Hermit); on Brawl 5 enter (Beledros Witherbloom,
-Koma, Cosmos Serpent, Tendershoot Dryad, Verdant Force, Verdant Kraken) and 5 leave (Cubwarden,
-Devils' Playground, Hornet Queen, Mass Production, Myr Battlesphere).
+Illustrious Wanderglyph, Koma, Cosmos Serpent, Tendershoot Dryad, Wolverine Riders and Dragon
+Broodmother (92 pages each), Beledros Witherbloom (87) and Verdant Force (1), and lose Elspeth,
+Sun's Champion and Chandra, Acolyte of Flame (92), Torsten, Founder of Benalia and Symbiotic
+Wurm (87), Necrotic Hex (86), Chandra, Flamecaller (63), Possessed Portal (23) and others on six
+pages or fewer. On Historic Brawl 50 pages change in their top 10 (part 2: 69) and 69 in their
+top 25: the top 10s gain Tendershoot Dryad (50) and lose Ajani, Nacatl Pariah (35) and L'Rell,
+Fierce Visionary (14). The token top 40 against main (`top40-b-vs-main.txt`): on Commander 10
+enter (Beledros Witherbloom, Dragon Broodmother, Dreampod Druid, Ginger, Queen of Sweets,
+Illustrious Wanderglyph, Koma, Cosmos Serpent, Tendershoot Dryad, Verdant Force, Verdant Kraken,
+Wolverine Riders) and 10 leave (Alien Invasion, Breeding Pit, Concord with the Kami, Deep
+Forest Hermit, Deranged Hermit, Helm of the Host, Promise of Bunrei, Stensia Uprising, The
+Fantasticar, Thelonite Hermit); on Brawl 5 enter (Beledros Witherbloom, Koma, Cosmos Serpent,
+Tendershoot Dryad, Verdant Force, Verdant Kraken) and 5 leave (Cubwarden, Devils' Playground,
+Hornet Queen, Mass Production, Myr Battlesphere).
 
-Tests (`test_links_token_count.py`): Angelic Accord, Vren, Thalisse and First Response at
+Tests (`test_links_token_count.py`): Octomancer at main's value on the three boards, and its
+every-turn value when the hold is turned off (dropping the target rule fails all three);
+Angelic Accord, Vren, Thalisse and First Response at
 main's value with `once_a_round` and the amount's `count_asks`, and their every-turn value
 when the hold is turned off; Reservoir Kraken and Tombstone Stairwell beside the five held;
 Verdant Force at the every-turn value. Dropping the "this turn" hold fails four; dropping the
 Kraken and Stairwell holds fails two. The snapshot gains First Response, Reservoir Kraken and
-Tombstone Stairwell. CI's checks (`ci-0ae9f1f2.txt`) and the standing checks
-(`standing-checks-0ae9f1f2.txt`) on 0ae9f1f2: pass (a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS). The tables are unchanged.
+Tombstone Stairwell. CI's checks and the standing checks pass on 0ae9f1f2
+(`ci-0ae9f1f2.txt`, `standing-checks-0ae9f1f2.txt`: a/b PASS 40, KNOWN FAIL 0, FAIL 0; c PASS)
+and on the docs commit after 49502dd7 (`ci-fix1b.txt`, `standing-checks-fix1b.txt`). The tables are unchanged.

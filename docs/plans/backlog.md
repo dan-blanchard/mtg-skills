@@ -689,16 +689,20 @@ phase-rs issue.
   not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
   `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into
   `kit/tablescan.py` when the next baseline is built (it changes the kit's hash).
-- **A step trigger of every player's turn in the token count: built, 23 held** (the owner's
+- **A step trigger of every player's turn in the token count: built, 24 held** (the owner's
   G46, built by the token count's slice 6, ADR-0070's amendment "the token count, slice 6",
   part 2 and fix round 1: `impact.step_turns` and `impact.passed_step_share`, the removal and
-  card-draw numbers' count; 14 cards up, Koma, Cosmos Serpent 2.130 to 7.697 on Commander).
+  card-draw numbers' count; 13 cards up, Koma, Cosmos Serpent 2.130 to 7.697 on Commander).
   HELD at once a round (`BodyLink.once_a_round`, main's reading): (a) BY THE OWNER'S RULING
   "Own turn only, until measured" (2026-12-11, fix round 1): a condition that asks what
   happened this turn (`Condition.asks` `action_this_turn`: 13 cards, Oath of Liliana 2.661,
-  Angelic Accord 2.385 on Commander) and an amount that counts this turn's events
-  (`BodyLink.count_asks`: Vren, the Relentless 2.578; Thalisse, Reverent Medium 2.411); (b)
-  for the coordinator, with both numbers (held, then counted on every turn): First Response's
+  Angelic Accord 2.385 on Commander), an amount that counts this turn's events
+  (`BodyLink.count_asks`: Vren, the Relentless 2.578; Thalisse, Reverent Medium 2.411) and,
+  by the coordinator's G114, a target its filter asks something of this turn
+  (`terms.THIS_TURN_PROPERTIES`: Octomancer's "target creature token that entered the
+  battlefield this turn", 2.411, not 9.645); (b)
+  held for the coordinator's or the owner's reading, with both numbers (held, then counted
+  on every turn): First Response's
   "if you lost life last turn", held by the same code as the record's same kind (`LifeLost`
   over the last turn, the fourteenth `action_this_turn` card), whose
   last turn is mostly another player's (2.385 against 8.957); a condition on your own board
@@ -711,12 +715,10 @@ phase-rs issue.
   your graveyard, a supply no input measures (2.385 against 8.957), and Elenda and Azor's 4
   life (1.960 against 7.840), whose measured bound the shared count applies to ONE turn's
   uses before it multiplies by the turns of the round (`impact.paced`, then `step_turns`: the
-  removal number's order too, `uses_by_turn`). Also left: (c) Octomancer ("create a token
-  that's a copy of target creature token that entered the battlefield this turn") has no
-  condition and no counted amount: its "this turn" is its target's, any player's token, so
-  it is counted on every turn (2.411 to 9.645), a question for the coordinator; (d) Sentinel
+  removal number's order too, `uses_by_turn`). G114 keeps First Response, Reservoir Kraken and Tombstone Stairwell held, and keeps
+  Ginger, Queen of Sweets and Dreampod Druid (states) on every turn. Also left: (c) Sentinel
   Dispatch ("At the beginning of the first upkeep", a Conspiracy legal nowhere) is typed by
-  phase as each upkeep: 4.267 to 16.176, a `misparsed_shapes` row to write; (e) `mana_made`
+  phase as each upkeep: 4.267 to 16.176, a `misparsed_shapes` row to write; (d) `mana_made`
   has the same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the
   Accord; Fae Offering; Relic Retriever; Smuggler's Share) and needs a `turns` fact on
   `ManaLink`; Lazotep Quarry is the one land whose `bodies` is timed one land early (the
