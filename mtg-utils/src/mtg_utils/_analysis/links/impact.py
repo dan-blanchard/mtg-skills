@@ -4228,7 +4228,10 @@ class _Given(NamedTuple):
     controller's its use gives up, as it resolves and in an activation cost
     (``BodyLink.sacrifices``), and the card's own refill its activation cost
     spends (``BodyLink.counter_uses`` where it is a :class:`supplies.Refill`,
-    :func:`refill_of`), and no other supply."""
+    :func:`refill_of`), an Equipment's carrier (``BodyLink.hosted``,
+    :meth:`Board.carried`) and other untapped creatures its cost taps (the
+    ``"tapped"`` of ``BodyLink.spends``, :meth:`Board.untapped_others`): the
+    measured shares :func:`_share` reads, and no other supply."""
 
     sacrifices: int
     counter_uses: Uses | None = None
@@ -4290,11 +4293,18 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             refill=refill,
         )
         # the plain creatures given up as it resolves or as its cost is paid,
-        # no more often than you have them (CREATURE-COST), and the refill's
-        # uses (:func:`paced`)
+        # no more often than you have them (CREATURE-COST), the refill's
+        # uses, and the measured shares of turns an Equipment has a carrier
+        # and other creatures are there to tap (:func:`paced`, :func:`_share`,
+        # as the removal number reads them); no other supply a cost spends is
+        # read yet, nor the equip mana as the turn the first carrier can come
+        # (the other numbers' ``start``: held, a question for the coordinator)
+        tapped = tuple(spend for spend in read.spends if spend[0] == "tapped")
         return paced(
             sum(count for _turn, count in profile),
-            _Given(read.sacrifices, counter_uses=refill),
+            _Given(
+                read.sacrifices, counter_uses=refill, hosted=read.hosted, spends=tapped
+            ),
             paid,
             board,
             repeatable=repeatable,

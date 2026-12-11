@@ -85,8 +85,10 @@ def _bodies_without(
         # token that's tapped and attacking." (Captain's Claws, an artifact of
         # mana value 2, 1.686 before, every attack in full): every attack at
         # the value, no one-use cap: 0.70 x 1.6862 (the cap read once in full,
-        # 0.8773)
-        ("Captain's Claws", 1.1803),
+        # 0.8773), 1.1803; since the token count's slice 5 only on the turns
+        # you have a creature to carry it (the measured share, 0.8456
+        # weighted by its uses): 1.1803 x 0.8456
+        ("Captain's Claws", 0.9980),
         # an activation restriction on a state (the owner's G52), L1b deleted
         # in the token count's slice 1: "{T}: Create a 2/2 black Zombie Druid
         # creature token. Activate only during your turn and only if a card
@@ -132,8 +134,9 @@ def _bodies_without(
         # attacks, defending player sacrifices a creature of their choice. If
         # they do, you create a Walker token." (Gisa's Favorite Shovel, an
         # artifact of mana value 2, 1.686 on main): every attack at the value,
-        # 0.70 x 1.6862, not 0.70 twice (0.8262; the cap read 0.6141)
-        ("Gisa's Favorite Shovel", 1.1803),
+        # 0.70 x 1.6862, not 0.70 twice (0.8262; the cap read 0.6141), 1.1803;
+        # since slice 5 at the carried share as Captain's Claws: x 0.8456
+        ("Gisa's Favorite Shovel", 0.9980),
         # held behind L1eg by G105 (no condition): "Whenever another
         # nontoken creature you control dies, exile it. If you do, create a
         # token that's a copy of that creature" (Hofri Ghostforge) keeps its
@@ -203,8 +206,9 @@ def _bodies_without(
         # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
         # artifact of mana value 1): every such death at the stated event
         # rate, at the value once, not twice (0.70 x 0.70 x 2.1334 = 1.0454):
-        # 0.70 x 2.1334 (the cap read 0.6234)
-        ("Avacyn's Collar", 1.4934),
+        # 0.70 x 2.1334 (the cap read 0.6234), 1.4934; since slice 5 at the
+        # carried share weighted by its uses, 0.8020: 1.4934 x 0.8020
+        ("Avacyn's Collar", 1.1977),
         # the coordinator's G100 as revised: an X the caster chooses (CR
         # 107.3a) is the cast that pays it, as the removal number reads a
         # timed sweep's X (the arrival at the mana value plus X): "Gain control
@@ -370,13 +374,14 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
     was a Human, create a 1/1 white Spirit creature token with flying."
     (Avacyn's Collar, an artifact of mana value 1, 2.133 every such death at
     the stated event rate): 0.70 x 2.1334 = 1.4934, one reading (``body_readings``
-    gives no second). Mutation-proof: without the stated reading it would
-    count once (0.6234)."""
+    gives no second), and since the token count's slice 5 only on the turns
+    you have a creature to carry it, 1.4934 x 0.8020 = 1.1977. Mutation-proof:
+    without the stated reading it would count once (0.6234 before slice 5)."""
     card = test_card("Avacyn's Collar")
     (link,) = bodies.card_body_links(card)
     assert (link.conditional, link.unpriced) == (True, (legacy.A_CONDITION,))
     assert impact.body_readings(card, link, impact.COMMANDER)[1] is None
-    assert 1.4914 < impact.bodies(card, impact.COMMANDER) < 1.4954
+    assert 1.1957 < impact.bodies(card, impact.COMMANDER) < 1.1997
 
 
 @pytest.mark.parametrize(
@@ -549,6 +554,42 @@ def test_a_cost_the_card_supplies_itself_is_a_delay(name, before, hand):
     plain = dataclasses.replace(link, counter_uses=None)
     unread = impact.body_worth(card, plain, impact.COMMANDER)
     assert before - TOLERANCE < unread < before + TOLERANCE
+
+
+@pytest.mark.parametrize(
+    ("name", "unread", "before", "hand"),
+    [
+        # "Whenever equipped creature attacks, create a 1/1 white Kor Ally
+        # creature token that's tapped and attacking. Equip {1}" (Captain's
+        # Claws, an artifact of mana value 2): only on the turns you have a
+        # creature to carry it (CR 301.5a; ``Board.carried``, the measured
+        # spread of your creature count by turn), each turn's share weighted by
+        # its uses: 1.1803 x 0.8456
+        ("Captain's Claws", {"hosted": None}, 1.1803, 0.9980),
+        # "{1}, {T}, Tap an untapped creature you control: Create a 1/1 green
+        # Saproling creature token." (Selesnya Evangel, a creature of mana
+        # value 2): only on the turns you have another untapped creature to
+        # tap (``Board.untapped_others``: two creatures or more, given one,
+        # from the same spread), weighted by each turn's uses at the use-rate
+        # row for its cost
+        ("Selesnya Evangel", {"spends": ()}, 0.6529, 0.4490),
+    ],
+)
+def test_the_measured_shares_of_a_carrier_and_others_to_tap(name, unread, before, hand):
+    """``impact._share`` through ``impact.paced`` on a body link's ``hosted``
+    and ``spends`` (``"tapped"``), as the removal number reads them
+    (ADR-0070's amendment "the token count, slice 5"): the measured shares
+    of turns an Equipment has a carrier and of turns other untapped creatures
+    are there to tap. Hand values on the Commander board from the spread
+    (``token-value-5/hand2.py``). Mutation-proof: with the fact taken away
+    the card reads ``before``, main's reading."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    got = impact.bodies(card, impact.COMMANDER)
+    assert hand - TOLERANCE < got < hand + TOLERANCE
+    plain = dataclasses.replace(link, **unread)
+    unread_value = impact.body_worth(card, plain, impact.COMMANDER)
+    assert before - TOLERANCE < unread_value < before + TOLERANCE
 
 
 def test_an_x_the_caster_pays_is_the_links_own_fact():

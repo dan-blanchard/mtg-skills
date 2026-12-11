@@ -145,6 +145,15 @@ class BodyLink:
     #: the refill alone, as a delay (the owner's G85, "All three, as first
     #: ruled"), and not yet the counters a card enters with.
     counter_uses: Uses | None = None
+    #: An Equipment's equip mana where its trigger watches the creature it
+    #: equips (``deaths.event_facts``' ``hosted``), and what an activated
+    #: ability's cost spends of a supply the board measures
+    #: (``deaths.use_record_facts``' ``cost_spends``), the removal and
+    #: card-draw links' facts: ``impact.bodies`` reads the share of turns the
+    #: Equipment has a carrier and the share with other untapped creatures to
+    #: tap (``"tapped"``), the measured shares, and no other supply yet.
+    hosted: int | None = None
+    spends: tuple[tuple[str, int], ...] = ()
     #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
@@ -259,6 +268,8 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             # add them (``draws._tree_links``)
             facts["sacrifices"] += use.get("sacrifices", 0)
             facts["counter_uses"] = use.get("counter_uses")
+            facts["hosted"] = use.get("hosted")
+            facts["spends"] = use.get("spends", ())
             out.append(
                 BodyLink(
                     card=tree.name,
