@@ -221,6 +221,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-11: [before the edict lane becomes a label: four link misreads fixed at their cause](0070/2026-12-11-four-link-misreads-before-the-edict-label.md)
 - 2026-12-11: [the token count, slice 6: a cost in a measured supply, every player's upkeep, and a Saga's chapter at its turn](0070/2026-12-11-the-token-count-supplies-every-upkeep-and-chapters.md)
 - 2026-12-11: [the edict lane is a label](0070/2026-12-11-the-edict-lane-is-a-label.md)
+- 2026-12-12: [the blocked rows of the token table: the record fixes that release them](0070/2026-12-12-the-token-table-blocked-rows.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
