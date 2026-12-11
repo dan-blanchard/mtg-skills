@@ -1698,6 +1698,28 @@ def leaf_group(leaf: object) -> str | None:
     return parts.pop() if len(parts) == 1 else "mixed"
 
 
+def amount_asks(amount: object) -> str | None:
+    """What a counted amount asks, by the groups a condition's quantity takes
+    (:data:`QUANTITY_GROUPS`): the amount ``Ref``'s quantity ("create X 1/1
+    white Spirit creature tokens with flying, where X is the number of tokens
+    you created this turn" — ``TokensCreatedThisTurn``, ``action_this_turn``),
+    an amount that sums or subtracts others what they count, ``"mixed"``
+    where they differ; ``None`` for a fixed amount or a quantity no table
+    names."""
+    qty = getattr(amount, "qty", None) if tag_of(amount) == "Ref" else amount
+    tag = tag_of(qty) or ""
+    if tag not in QUANTITY_COMBINATORS:
+        return QUANTITY_GROUPS.get(tag)
+    parts = {
+        QUANTITY_GROUPS.get(tag_of(getattr(ref, "qty", None)) or "")
+        for ref in r.iter_typed_nodes(qty)
+        if tag_of(ref) == "Ref"
+    }
+    if not parts or None in parts:
+        return None
+    return parts.pop() if len(parts) == 1 else "mixed"
+
+
 def _asks(cond: object) -> tuple[str | None, list[str]]:
     """The group a whole condition asks, and the leaves no table places."""
     groups: set[str] = set()

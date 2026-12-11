@@ -27,6 +27,7 @@ from mtg_utils._analysis.links.deaths import (
     event_facts,
     goes_once_with_its_card,
     instructions,
+    leave_links,
     makes_creature_tokens,
     unit_delivery,
     unit_use_facts,
@@ -38,6 +39,7 @@ from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     has_fixed_count,
+    tag_of,
     triggers_once_an_object,
     unit_repeats,
 )
@@ -110,15 +112,27 @@ class BodyLink:
     #: (...) is the cast turn the X needs, as the removal number reads the
     #: same words").
     x_needed: int = 0
+    #: What a counted amount asks (``terms.amount_asks``, the groups a
+    #: condition's quantity takes: ``action_this_turn`` for "where X is the
+    #: number of tokens you created this turn" — Thalisse, Reverent Medium),
+    #: ``""`` for a fixed amount or one no table names.
+    count_asks: str = ""
     #: Whether a step trigger of every player's turn (or each opponent's) is
-    #: HELD at once a round in the token count (``impact.bodies``), where it
-    #: would read more than its text can make on the board's turns
-    #: (:func:`_held_once_a_round`): a condition that asks about your own
+    #: HELD at once a round in the token count (``impact.bodies``)
+    #: (:func:`_held_once_a_round`): where its condition asks what happened
+    #: this turn ("if you gained 4 or more life this turn" — Angelic Accord)
+    #: or its amount counts this turn's events (Vren, the Relentless), by the
+    #: owner's ruling of 2026-12-11, "Own turn only, until measured"; and
+    #: where the count on each turn would read more than its text can make
+    #: or count tokens that do not stay: a condition that asks about your own
     #: board, which the tokens it makes change ("if you control no Snakes" —
-    #: Ophiomancer), or a wait on giving up something of yours as it resolves
-    #: ("you may pay 4 life. If you do" — Elenda and Azor; "you may exile
-    #: target creature card from your graveyard. If you do" — Séance). The
-    #: owner's G46 is built for every other such trigger.
+    #: Ophiomancer), a condition that the card is untapped on an ability that
+    #: taps it (Reservoir Kraken), a wait on giving up something of yours as
+    #: it resolves ("you may pay 4 life. If you do" — Elenda and Azor; "you
+    #: may exile target creature card from your graveyard. If you do" —
+    #: Séance), every token of yours leaving at a step by the card's own text
+    #: (Tombstone Stairwell). The owner's G46 is built for every other such
+    #: trigger.
     once_a_round: bool = False
     #: A Saga chapter's number (CR 714.2b; ``deaths.event_facts``, as
     #: ``DeathLink.chapter``), 0 for any other link: chapter N goes off N - 1
@@ -228,32 +242,98 @@ def _record_facts(
         **facts,
         "unpriced": _count_once_words(facts, carried=carried),
         "x_needed": x_needed,
-        "once_a_round": _held_once_a_round(found),
     }
 
 
-def _held_once_a_round(found: terms.Site) -> bool:
-    """Whether the token instruction at ``found`` is held at once a round
-    where its step comes round on every player's turn
-    (:attr:`BodyLink.once_a_round`): the record's open condition asks about
-    your own board (``Condition.asks`` ``your_board``: "if you control no
-    Snakes" — Ophiomancer; "if that player controls more creatures than you"
-    — Keeper of the Accord), which the creature tokens it makes change, so
-    the reading on every turn counts tokens its own last token keeps from
-    coming; or it waits on giving up something of yours as it resolves
-    (``After.what``): one no input measures (a creature card exiled from your
-    graveyard — Séance) would have to come every turn, and a measured supply
-    (4 life — Elenda and Azor) caps one turn's uses before the shared count
-    multiplies them by the turns of the round (``impact.paced``, then
-    ``impact.step_turns``, the removal number's order), so its cap would not
-    hold. Held for the coordinator (ADR-0070's amendment "the token count,
-    slice 6")."""
-    record = found.record
-    board = any(
-        c.asks == "your_board" and c.settled == "open" for c in record.conditions
+#: The record's leaf (``terms.condition_leaf``) of a condition that the card
+#: is untapped ("if this creature is untapped" — Reservoir Kraken).
+UNTAPPED_LEAF = "Not(SourceIsTapped)"
+
+
+def _held_once_a_round(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode, count_asks: str
+) -> bool:
+    """Whether the token instruction ``node`` of ``unit`` is held at once a
+    round where its step comes round on every player's turn
+    (:attr:`BodyLink.once_a_round`), by the record at its key and the link's
+    amount:
+
+    - THIS TURN (the owner's ruling of 2026-12-11, "Own turn only, until
+      measured", completing G46): the record's open condition asks what
+      happened this turn (``Condition.asks`` ``action_this_turn``: "if a
+      planeswalker entered the battlefield under your control this turn" —
+      Oath of Liliana; "if you gained 4 or more life this turn" — Angelic
+      Accord), or its amount counts this turn's events (``count_asks``
+      ``action_this_turn``: "where X is the number of creatures that were
+      exiled under your opponents' control this turn" — Vren, the
+      Relentless): counted on your own turn only until how often it holds
+      on other players' turns is measured (the measurement stage);
+    - MORE THAN THE TEXT CAN MAKE (ADR-0070's amendment "the token count,
+      slice 6"): an open condition that asks about your own board
+      (``your_board``: "if you control no Snakes" — Ophiomancer; "if that
+      player controls more creatures than you" — Keeper of the Accord), which
+      the creature tokens it makes change; an open condition that the card
+      is untapped on an ability that taps it (:func:`_taps_its_card`:
+      Reservoir Kraken), which then stays tapped until its controller's untap
+      step (CR 502.3), so it goes off once a round at most; a wait on giving
+      up something of yours as it resolves (``After.what``): one no input
+      measures (a creature card exiled from your graveyard — Séance) would
+      have to come every turn, and a measured supply (4 life — Elenda and
+      Azor) caps one turn's uses before the shared count multiplies them by
+      the turns of the round (``impact.paced``, then ``impact.step_turns``,
+      the removal number's order), so its cap would not hold;
+    - TOKENS THAT DO NOT STAY: a repeatable leave link of the card's own, at
+      a step, takes every token of yours (:func:`_its_tokens_leave`:
+      Tombstone Stairwell's "At the beginning of each end step (...) destroy
+      all tokens created with this enchantment"), which the token count does
+      not read."""
+    found = terms.site(tree, node)
+    if found is None:
+        return False
+    conditions = found.record.conditions
+    asks = {c.asks for c in conditions if c.settled == "open"}
+    if "action_this_turn" in asks or count_asks == "action_this_turn":
+        return True
+    if "your_board" in asks:
+        return True
+    untapped = any(
+        c.asks == "the_card" and c.settled == "open" and c.leaf == UNTAPPED_LEAF
+        for c in conditions
     )
-    after = record.after
-    return board or (after is not None and bool(after.what))
+    if untapped and _taps_its_card(unit):
+        return True
+    after = found.record.after
+    if after is not None and after.what:
+        return True
+    return _its_tokens_leave(tree)
+
+
+def _taps_its_card(unit: AbilityUnit) -> bool:
+    """Whether an instruction of ``unit`` taps the card itself ("tap this
+    creature" — Reservoir Kraken: phase's ``SetTapState`` to ``Tap`` on
+    ``SelfRef``; CR 701.26a)."""
+    return any(
+        tag_of(node) == "SetTapState"
+        and tag_of(getattr(node, "state", None)) == "Tap"
+        and tag_of(getattr(node, "target", None)) == "SelfRef"
+        for _cnode, node in instructions(unit.effects)
+    )
+
+
+def _its_tokens_leave(tree: ConceptTree) -> bool:
+    """Whether a repeatable leave link of the card's own, at a step, takes
+    every token of yours (``deaths.leave_links`` on the controller's share:
+    reach ``all``, narrowed to tokens alone, yours among the permanents it
+    names): "At the beginning of each end step (...) destroy all tokens
+    created with this enchantment" — Tombstone Stairwell)."""
+    return any(
+        link.repeatable
+        and link.step
+        and link.reach == "all"
+        and link.narrowed == ("Token",)
+        and link.whose in ("yours", "either")
+        for link in leave_links(tree, "you")
+    )
 
 
 def _count_once_words(
@@ -332,12 +412,17 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                 cast("tuple[tuple[str, int], ...]", use.get("spends", ())),
                 facts["spends"],
             )
+            count_asks = (
+                ""
+                if has_fixed_count(node, "count")
+                else terms.amount_asks(getattr(node, "count", None)) or ""
+            )
             # held only where its step comes round on more than one turn of
             # the round
-            facts["once_a_round"] = facts["once_a_round"] and event.get("turns") in (
+            facts["once_a_round"] = event.get("turns") in (
                 "each",
                 "opponents",
-            )
+            ) and _held_once_a_round(tree, unit, node, count_asks)
             out.append(
                 BodyLink(
                     card=tree.name,
@@ -377,6 +462,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                     ),
                     graveyard=bool(event.get("graveyard", False)),
                     chapter=cast("int", event.get("chapter", 0)),
+                    count_asks=count_asks,
                     read_ahead="ReadAhead" in tree.card_keywords,
                     **facts,
                 )

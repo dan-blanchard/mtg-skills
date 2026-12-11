@@ -724,11 +724,11 @@ def test_the_counters_a_card_enters_with_bound_without_binding():
         # each of the four players' upkeeps a round, three in the round it
         # arrives (its own upkeep has passed when it is cast in a main phase)
         ("Koma, Cosmos Serpent", 2.1305, 7.6972),
-        # "At the beginning of each end step, if you gained 4 or more life
-        # this turn, create a 4/4 white Angel creature token with flying."
-        # (Angelic Accord): four end steps a round, none passed as it arrives,
-        # each at the one condition value
-        ("Angelic Accord", 2.3853, 9.5410),
+        # "At the beginning of each upkeep, create a 1/1 green Saproling
+        # creature token." (Verdant Force): the same reading, with no
+        # condition (the owner's ruling of 2026-12-11: "A step trigger of every
+        # player's turn with NO condition is counted on each of those turns")
+        ("Verdant Force", 2.1305, 7.6972),
     ],
 )
 def test_a_step_of_every_players_turn_comes_on_each_turn(name, once, hand):
@@ -783,6 +783,19 @@ def test_a_step_of_your_own_turn_is_unchanged():
         # create (...)" (Elenda and Azor): its life bound caps one turn's uses
         # before the shared count multiplies them
         ("Elenda and Azor", 1.9601, 7.840),
+        # "At the beginning of each combat, if this creature is untapped, any
+        # opponent may tap an untapped creature they control. If they do, tap
+        # this creature and create a 1/1 blue Fish creature token (...)"
+        # (Reservoir Kraken): tapped, it stays so until its controller's
+        # untap step (CR 502.3), so one Fish a round at most
+        ("Reservoir Kraken", 1.8045, 7.2178),
+        # "At the beginning of each upkeep, if this enchantment is on the
+        # battlefield, each player creates a 2/2 black Zombie creature token
+        # with haste named Tombspawn for each creature card in their
+        # graveyard. At the beginning of each end step (...), destroy all
+        # tokens created with this enchantment." (Tombstone Stairwell): its
+        # tokens do not stay, which the token count does not read
+        ("Tombstone Stairwell", 3.4075, 12.7960),
     ],
 )
 def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, built):
@@ -801,6 +814,55 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
     assert (
         built - TOLERANCE
         < impact.body_worth(card, free, impact.COMMANDER)
+        < (built + TOLERANCE)
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "count_asks", "once", "built"),
+    [
+        # "At the beginning of each end step, if you gained 4 or more life
+        # this turn, create a 4/4 white Angel creature token with flying."
+        # (Angelic Accord): a condition on what happened this turn
+        ("Angelic Accord", "", 2.3853, 9.5410),
+        # "At the beginning of each end step, create X 1/1 black Rat creature
+        # tokens (...), where X is the number of creatures that were exiled
+        # under your opponents' control this turn." (Vren, the Relentless)
+        ("Vren, the Relentless", "action_this_turn", 2.5778, 10.3112),
+        # "At the beginning of each end step, create X 1/1 white Spirit
+        # creature tokens with flying, where X is the number of tokens you
+        # created this turn." (Thalisse, Reverent Medium)
+        ("Thalisse, Reverent Medium", "action_this_turn", 2.4113, 9.6452),
+        # "At the beginning of each upkeep, if you lost life last turn,
+        # create a 1/1 white Soldier creature token." (First Response): the
+        # record's same kind (``LifeLost`` over the last turn), held at once
+        # a round for the coordinator: its "last turn" is mostly another
+        # player's
+        ("First Response", "", 2.3853, 8.9572),
+    ],
+)
+def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, built):
+    """The owner's ruling of 2026-12-11 ("Own turn only, until measured"): a
+    step trigger of every player's turn whose condition asks what happened
+    this turn (``Condition.asks`` ``action_this_turn``) or whose amount counts
+    this turn's events (``BodyLink.count_asks``) keeps the once-a-round
+    reading at the one condition value (``BodyLink.once_a_round``), main's
+    number (ADR-0070's amendment "the token count, slice 6", fix round 1).
+    Mutation-proof: counted on every player's turn it reads ``built`` on
+    Commander."""
+    card = test_card(name)
+    (link,) = bodies.card_body_links(card)
+    assert (link.turns, link.count_asks, link.once_a_round) == (
+        "each",
+        count_asks,
+        True,
+    )
+    got = impact.bodies(card, impact.COMMANDER)
+    assert once - TOLERANCE < got < once + TOLERANCE
+    each = dataclasses.replace(link, once_a_round=False)
+    assert (
+        built - TOLERANCE
+        < impact.body_worth(card, each, impact.COMMANDER)
         < (built + TOLERANCE)
     )
 
