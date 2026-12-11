@@ -689,30 +689,47 @@ phase-rs issue.
   not list; (d) the kit's table scan does not scan `BODY`: the scan with it added is
   `~/mtg/tuner-work/cause-graph/impact/terms-5-tokens/tablescan5.py`, to fold into
   `kit/tablescan.py` when the next baseline is built (it changes the kit's hash).
-- **A step trigger of every player's turn in the token count: built, five held** (the owner's
+- **A step trigger of every player's turn in the token count: built, 23 held** (the owner's
   G46, built by the token count's slice 6, ADR-0070's amendment "the token count, slice 6",
-  part 2: `impact.step_turns` and `impact.passed_step_share`, the removal and card-draw
-  numbers' count; 32 cards up, Koma, Cosmos Serpent 2.130 to 7.697 on Commander). HELD at once
-  a round (`BodyLink.once_a_round`), a question for the coordinator with both numbers: (a) a
-  condition on your own board its tokens change (`Condition.asks` `your_board`: Ophiomancer
-  and Pest Rescuer 1.905 against 6.990 on Commander, Keeper of the Accord 1.804 against 5.413):
-  its own token keeps the next from coming; (b) a wait on giving up something of yours as it
-  resolves: Séance's creature card from your graveyard, a supply no input measures (2.385
-  against 8.957), and Elenda and Azor's 4 life (1.960 against 7.840), whose measured bound the
-  shared count applies to ONE turn's uses before it multiplies by the turns of the round
-  (`impact.paced`, then `step_turns`: the removal number's order too, `uses_by_turn`). Also left: (c) the conditions that ask about this turn (14 of
-  the 32: Angelic Accord, Oath of Liliana, Intermediate Chirography 2.810 to 11.241) read the
-  one condition value on every player's turn, though most hold mostly on their controller's
-  own (the 2026-12-03 review's finding; ONE-VALUE rules them alike); (d) a count of this
-  turn's events read as one token a use (Thalisse, Reverent Medium; Vren, the Relentless 2.578
-  to 10.311) is the token count's stated "taken as one" on every turn; (e) Sentinel Dispatch
-  ("At the beginning of the first upkeep", a Conspiracy legal nowhere) is typed by phase as
-  each upkeep: 4.267 to 16.176, a `misparsed_shapes` row to write; (f) `mana_made` has the
-  same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the Accord; Fae
-  Offering; Relic Retriever; Smuggler's Share) and needs a `turns` fact on `ManaLink`; Lazotep
-  Quarry is the one land whose `bodies` is timed one land early (the removal, card-draw and
-  `bodies` numbers do not pass the land's own tap); `issues._event_page_kind` reads `bodies`
-  too and was not recounted.
+  part 2 and fix round 1: `impact.step_turns` and `impact.passed_step_share`, the removal and
+  card-draw numbers' count; 14 cards up, Koma, Cosmos Serpent 2.130 to 7.697 on Commander).
+  HELD at once a round (`BodyLink.once_a_round`, main's reading): (a) BY THE OWNER'S RULING
+  "Own turn only, until measured" (2026-12-11, fix round 1): a condition that asks what
+  happened this turn (`Condition.asks` `action_this_turn`: 13 cards, Oath of Liliana 2.661,
+  Angelic Accord 2.385 on Commander) and an amount that counts this turn's events
+  (`BodyLink.count_asks`: Vren, the Relentless 2.578; Thalisse, Reverent Medium 2.411); (b)
+  for the coordinator, with both numbers (held, then counted on every turn): First Response's
+  "if you lost life last turn", held by the same code as the record's same kind (`LifeLost`
+  over the last turn, the fourteenth `action_this_turn` card), whose
+  last turn is mostly another player's (2.385 against 8.957); a condition on your own board
+  its tokens change (Ophiomancer and Pest Rescuer 1.905 against 6.990, Keeper of the Accord
+  1.804 against 5.413); a condition that the card is untapped on an ability that taps it
+  (Reservoir Kraken: one Fish a round at most, CR 502.3; 1.804 against 7.218); tokens that do
+  not stay, every token of yours leaving at a step by the card's own leave link (Tombstone
+  Stairwell, its Zombies destroyed each end step, which no number reads; 3.408 against
+  12.796); a wait on giving up something of yours as it resolves: Séance's creature card from
+  your graveyard, a supply no input measures (2.385 against 8.957), and Elenda and Azor's 4
+  life (1.960 against 7.840), whose measured bound the shared count applies to ONE turn's
+  uses before it multiplies by the turns of the round (`impact.paced`, then `step_turns`: the
+  removal number's order too, `uses_by_turn`). Also left: (c) Octomancer ("create a token
+  that's a copy of target creature token that entered the battlefield this turn") has no
+  condition and no counted amount: its "this turn" is its target's, any player's token, so
+  it is counted on every turn (2.411 to 9.645), a question for the coordinator; (d) Sentinel
+  Dispatch ("At the beginning of the first upkeep", a Conspiracy legal nowhere) is typed by
+  phase as each upkeep: 4.267 to 16.176, a `misparsed_shapes` row to write; (e) `mana_made`
+  has the same once-a-round fault on five cards (Quark, Humble Proprietor; Keeper of the
+  Accord; Fae Offering; Relic Retriever; Smuggler's Share) and needs a `turns` fact on
+  `ManaLink`; Lazotep Quarry is the one land whose `bodies` is timed one land early (the
+  removal, card-draw and `bodies` numbers do not pass the land's own tap);
+  `issues._event_page_kind` reads `bodies` too and was not recounted.
+- **How often a "this turn" condition holds on other players' turns** (the measurement stage;
+  the owner's ruling of 2026-12-11, "Own turn only, until measured"): a token maker on a step
+  of every player's turn whose condition asks what happened this turn (life gained, cards
+  drawn or discarded, a planeswalker entered, a creature card to your graveyard) or whose
+  amount counts this turn's events (Vren, the Relentless; Thalisse, Reverent Medium) is
+  counted once a round, on your own turn; how often each such event happens on an opponent's
+  turn is to be measured per event, with the per-event trigger rates the stage already lists.
+  First Response's "last turn" waits on the same measurement (the turn before each upkeep).
 - **An opponent's token read as yours** (2026-12-11, found by the token count's slice 6;
   card text from `kit/card.sh`): Tribute to Horobi ("I, II — Each opponent creates a 1/1 black
   Rat Rogue creature token") has two body links, chapters I and II, counted as your tokens
