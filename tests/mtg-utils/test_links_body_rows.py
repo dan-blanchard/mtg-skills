@@ -156,3 +156,32 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
 )
 def test_the_l1v_cards_keep_their_token_count(name, board, hand):
     assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
+
+
+# ── L1x: an "if you do" after up to N targets waits on a free option ─────────
+
+
+def test_an_up_to_target_is_the_controllers_free_option():
+    # "At the beginning of your end step, exile up to one target creature
+    # card from an opponent's graveyard. If you do, create a token that's a
+    # copy of this creature.": phase types the "up to" as the wrapper's
+    # ``multi_target`` from 0; how many targets is the controller's choice
+    # (CR 601.2c, 603.3d), a free option (G62: no condition)
+    (record,) = _token_records("Uchuulon")
+    after = record.after
+    assert after is not None
+    assert (after.waits_on, after.decider, after.what) == ("free_option", "you", ())
+    assert tm.free_choice(after)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"), [("limited", 1.9252), ("brawl", 2.7252), ("commander", 2.5778)]
+)
+def test_uchuulon_keeps_its_token_count(board, hand):
+    # main's reading: a copy every end step at the token count's own rate, no
+    # condition and no count-once word (the owner's decisions of 2026-12-08:
+    # no count-once reason beyond "a condition" in the token count); the
+    # condition value would read 1.8045 on Commander
+    assert bodies(test_card("Uchuulon"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )

@@ -775,10 +775,14 @@ instruction that gives up the card itself with no payment of its own (it
 moves the card away, turns it over, or returns it where an earlier clause of
 its sentence gave it up) is named as giving up the card (``After.what``
 ``the_card``, ``terms._Builder._gives_up_itself``), so the owner's G54 reads
-no condition (:func:`terms.paid_mandatory`), deleting BODY L1v.
+no condition (:func:`terms.paid_mandatory`), deleting BODY L1v; an "if you
+do" after an instruction whose targets number up to N (phase's
+``multi_target`` from 0, which the record leaves out as a term) waits on the
+controller's own free option, how many targets they choose (CR 601.2c,
+603.3d), deleting BODY L1x (the coordinator's G62 reads no condition there).
 The tables as the code has them now: :data:`DRAW` 12 rows (ten
 blocked), :data:`MANA` 2 (one blocked), :data:`DEATH` 8 (six
-blocked), :data:`USES` 3 (two blocked), :data:`BODY` 10 (nine blocked).
+blocked), :data:`USES` 3 (two blocked), :data:`BODY` 9 (eight blocked).
 
 ADR-0070's amendment "a ruling reaches its reason, and the terms of an
 instruction", sections "slice 2: card draw reads the record", "slice 3:
@@ -3216,22 +3220,6 @@ BODY: tuple[Departure, ...] = (
         " (terms.paid_mandatory): with L1eg deleted, Hofri Ghostforge reads"
         " the condition value under the ceiling (1.141 to 0.602 on Commander,"
         " 0.698 to 0.489 limited, 0.495 to 0.347 Brawl)",
-    ),
-    # held: "exile up to one target creature card from an opponent's graveyard.
-    # If you do" is the controller's option, which phase's parse drops
-    Departure(
-        "L1x",
-        ("conditional", "own_condition"),
-        "an 'if you do' after a mandatory move of a card another player owns"
-        " is no condition of the token count",
-        1,
-        _mandatory(_THEIR_CARD),
-        reads=_drop_after,
-        blocked_by="phase's parse drops the 'up to' of Uchuulon's 'exile up to"
-        " one target creature card from an opponent's graveyard. If you do'"
-        " (no up_to, no TargetOnly), so the record reads the wait as on a"
-        " mandatory instruction where the text gives the controller's option"
-        " (G62, G84): with L1x deleted, it would read the condition value",
     ),
     # FREE-DECLINE: "An 'if you don't' after the controller's own free option
     # is no condition": declining is open whether or not the option's own
