@@ -2133,8 +2133,10 @@ def _link(
         if root is not None and reach == "one"
         else 1,
         # a target the controller chose; never the object an Aura or
-        # Equipment is on (CR 115.1b)
+        # Equipment is on (CR 115.1b), nor each object of a population the
+        # ability repeats over ("For each land, destroy that land" — Cleansing)
         targeted=not on_host
+        and looped is None
         and root is not None
         and effect_targets_object(root, node, unit, target),
         keeps=_creatures_kept(node) if tag == "ChooseAndSacrificeRest" else 0,
@@ -3549,8 +3551,10 @@ def _recovered_link(
         verb="Unimplemented",
         each_player=edict,
         giver=edict_giver(unit, cnode.node, side=whose),
-        # the recovery stage's mark: the verb's own object is a target
-        targeted=TARGET_OBJECT in reading,
+        # the recovery stage's mark: the verb's own object is a target, and
+        # not "each creature that player controls" beside it (Bonfire of the
+        # Damned: the player or planeswalker is the target)
+        targeted=TARGET_OBJECT in reading and not mass,
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
@@ -6175,7 +6179,8 @@ def death_links(
         # every "target". Each link of the spell that reaches one permanent
         # has a second form that reaches all.
         links.extend(
-            replace(link, reach="all", verb="Overload")
+            # "each" for "target" (CR 702.96a): no target
+            replace(link, reach="all", verb="Overload", targeted=False)
             for link in list(links)
             if link.delivery == "spell"
             and link.role == "effect"
