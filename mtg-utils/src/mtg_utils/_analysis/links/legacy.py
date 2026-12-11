@@ -575,7 +575,9 @@ another family. No body link of the bulk is loose. Outside :data:`BODY`
 with its one owner: how many tokens a use makes (``BodyLink.count``; the
 record holds no amount: ``None``, an X or a count, on 355 links of 345
 cards); the delivery and use facts a body link shares with a death link
-(``deaths.unit_delivery``, ``reads.unit_repeats``, ``deaths.event_facts``:
+(``deaths.unit_delivery``, ``reads.unit_repeats``, with the removal links'
+``deaths.goes_once_with_its_card`` and ``reads.triggers_once_an_object``
+since the token count's slice 4, ``deaths.event_facts``:
 a step on 229 links, landfall 28, a rate event 32, the card's own combat
 41, summoning sickness 211, an ability that works only from the graveyard
 46; ``deaths.ability_cost``: a loyalty cost on 115 links, 61 of them a

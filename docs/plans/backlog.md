@@ -603,6 +603,22 @@ phase-rs issue.
   the value where the cap hid it: Marit Lage's Slumber 2.196 (one use sacrifices it), Dark
   Depths 1.493, Thopter Assembly 4.899 (returns itself to the hand); none above main; a
   reading error for `reads.unit_repeats` over `reads.removes_its_card`, a slice of its own.
+  CLOSED by slice 4 (ADR-0070's amendment "the token count, slice 4: a token maker that cannot
+  repeat does not repeat"): the token links read the removal links' rule, now the shared
+  `deaths.goes_once_with_its_card` (Thopter Assembly 1.917, Marit Lage's Slumber 0.468, Dark
+  Depths 0.623 on Commander), and a trigger on an event of the card's own the rules let happen
+  to one object once (`reads.triggers_once_an_object`: its cast, its turning face up, its own
+  door unlocked, its cycling, its discard, the creature it haunts dying) is a one-shot: 31
+  cards down against main, nothing else. Left from it (the amendment's "what is not in this
+  slice"): `reads.unit_repeats`, read by every family and the lanes, still calls those
+  triggers repeating (`card_reads.makes_tokens_repeatedly` counts Desolation Twin and
+  Thelonite Hermit as repeating makers: a slice moving the read into `unit_repeats`, measured
+  first); card draw reads `once_with_its_removal` but not the shared rule's conditional link;
+  a card that transforms away after some uses is read every turn (Wedding Announcement 1.140,
+  at most three Humans; Edgar Markov's Coffin 1.695; Kuja, Genome Sorcerer 2.578; the mana
+  number's `mana._transforms_itself` holds its own links once); Belfry Spirit's "enters or the
+  creature it haunts dies" (two once events, at most four Bats) reads 2.411 at a stated rate;
+  every number reads a Room's arrival at both doors' mana value together.
   SLICE 3 BUILT (ADR-0070's amendment "the token count, slice 3: the outcome rows"; branch
   `overhaul/token-value-3`): L1l, L1n, L1o, L1p and L1q deleted, so the token count weighs an
   "instead" (G57 on a repeating maker, its add whole at the value), an "otherwise" (G101), a
