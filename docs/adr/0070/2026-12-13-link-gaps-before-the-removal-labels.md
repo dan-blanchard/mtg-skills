@@ -309,8 +309,8 @@ the shared grammar cannot see the conditions the review named: Gimli, Mournful A
 "When this ability resolves for the third time this turn" (a count, ONE-VALUE), Keranos,
 God of Storms' "Whenever you reveal a nonland card this way" (an event's qualifier, G48),
 Magma Pummeler's "When one or more counters are removed from ~ this way" sit inside the
-parked clause, unmarked, and the record holds none. Each opens on a trigger event of its
-own (CR 603.12, a reflexive trigger), which the grammar reads
+parked clause, unmarked, and the record holds none. Each opens on a trigger event of its own (CR 603.1; for Gimli, Magma Pummeler, Hans
+Eriksson and Argentum Masticore a reflexive trigger, CR 603.12), which the grammar reads
 (`clause_grammar.opens_on_an_event`: a "When", "Whenever" or "At" head), so the wider walk
 holds such a clause (`deaths._recovered_held`: no link, as main). Magma Pummeler's link
 read `on_resolution`, a timed one-shot as the card is cast; its damage comes each time
