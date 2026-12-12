@@ -431,41 +431,75 @@ class TestSeedSignalKeyIndex:
 
     def _reset(self):
         theme_presets._SIGNAL_KEY_INDEX.clear()
+        theme_presets._SIGNAL_IDENT_INDEX.clear()
+        theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP.clear()
         theme_presets._CONCEPT_INDEX.clear()
         theme_presets._SEEDED_BULK_IDENTITIES.clear()
 
     def test_seeded_value_matches_a_synthetic_extractor(self, tmp_path, monkeypatch):
         from mtg_utils._analysis import signals_index
-        from mtg_utils._analysis.signals import Signal
+        from mtg_utils._analysis.signals import Signal, SignalPair
 
         self._reset()
         try:
             bulk = tmp_path / "AllPrintings.json"
             bulk.write_text("{}", encoding="utf-8")
 
-            def fake_extract(rec, *_args, **_kwargs):
-                return [Signal("ramp", "you", "", "", rec.get("name", ""), "high")]
+            def fake_extract(rec, *_args, include_membership=True, **_kwargs):
+                sigs = [Signal("ramp", "you", "", "", rec.get("name", ""), "high")]
+                if include_membership:  # what the floor adds
+                    sigs.append(Signal("artifacts_matter", "you", "", "", "", "low"))
+                return sigs
 
             monkeypatch.setattr(
-                "mtg_utils._analysis.signals.extract_signals", fake_extract
+                "mtg_utils._analysis.signals.extract_signal_pair",
+                lambda rec, **_kw: SignalPair(
+                    fake_extract(rec), fake_extract(rec, include_membership=False)
+                ),
             )
             records = [{"oracle_id": "oid-seed", "name": "Fake Card"}]
             signals_index.load_signals_index(bulk, records=records)
+            self._reset()  # the build primed the memos: the seed must fill them
 
             seeded = theme_presets.seed_signal_key_index(bulk)
             assert seeded is True
-            assert theme_presets._SIGNAL_KEY_INDEX["oid-seed"] == frozenset({"ramp"})
+            assert theme_presets._SIGNAL_KEY_INDEX["oid-seed"] == frozenset(
+                {"ramp", "artifacts_matter"}
+            )
+            no_floor = theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP["oid-seed"]
+            assert no_floor == frozenset({"ramp|you|"})
 
-            # A subsequent live call must NOT recompute — it's already seeded.
+            # A subsequent live call must NOT recompute — it's already seeded —
+            # and a floor-free read returns the very set the seed stored.
             def boom(_rec, *_args, **_kwargs):
                 raise AssertionError("must not recompute — already seeded")
 
             monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", boom)
-            assert theme_presets.signal_keys_for(
-                {"oracle_id": "oid-seed"}
-            ) == frozenset({"ramp"})
+            card = {"oracle_id": "oid-seed"}
+            assert theme_presets.signal_keys_for(card) == frozenset(
+                {"ramp", "artifacts_matter"}
+            )
+            assert (
+                theme_presets._signal_idents_for(card, include_membership=False)
+                is no_floor
+            )
         finally:
             self._reset()
+
+    def test_a_card_without_an_oracle_id_reads_no_idents(self, monkeypatch):
+        """A record the index cannot key degrades as before the seed: no idents
+        in either configuration, and no extraction."""
+
+        def boom(_rec, *_args, **_kwargs):
+            raise AssertionError("a card with no oracle_id is never extracted")
+
+        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", boom)
+        card = {"name": "Synthetic Card"}
+        assert theme_presets._signal_idents_for(card) == frozenset()
+        assert (
+            theme_presets._signal_idents_for(card, include_membership=False)
+            == frozenset()
+        )
 
     def test_a_seeded_concept_arm_is_served_not_recomputed(self, tmp_path):
         """The ramp preset is its concept arm alone: once the sidecar's concept
@@ -483,6 +517,7 @@ class TestSeedSignalKeyIndex:
                 "content_hash": signals_index._content_hash(),
                 "bulk_identity": signals_index.bulk_identity(bulk),
                 "index": {"oid-served": ()},
+                "no_membership": {"oid-served": ()},
                 # A stored answer the live arm can't give (no keys, no trees),
                 # so a True here can only come from the index.
                 "concepts": {"oid-served": ("ramp",)},

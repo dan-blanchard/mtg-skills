@@ -26,6 +26,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from mtg_utils._analysis import signal_keys
 from mtg_utils._analysis._subtypes import (
@@ -70,6 +71,7 @@ __all__ = [
     "_voltron_self_unblockable",
     "clauses",
     "coverage_gate",
+    "extract_signal_pair",
     "extract_signals",
     "folded_object_records",
     "producible_static_keys",
@@ -130,12 +132,45 @@ def extract_signals(
     (a ventured dungeon / meld result / the Ring) are handled one level up:
     ``_deck_signal_stats`` unions ``folded_object_records``' own structural
     signals into the commander's — this function extracts ONE record."""
-    from mtg_utils._analysis.lanes import (
-        apply_membership_floor,
-        extract_crosswalk_signals,
+    trees, out, add = _lane_signals(
+        record, vocab, text_only_fallback=text_only_fallback
     )
+    if not include_membership:
+        return _spell_copy_cross_open(record, out)
+    return _with_membership(trees, record, out, add, vocab)
+
+
+class SignalPair(NamedTuple):
+    """One card's signals with the membership floor and without it."""
+
+    with_membership: list[Signal]
+    without_membership: list[Signal]
+
+
+def extract_signal_pair(
+    record: dict, *, vocab: frozenset[str] = CREATURE_SUBTYPES
+) -> SignalPair:
+    """``extract_signals(record, vocab=vocab)`` and ``extract_signals(record,
+    vocab=vocab, include_membership=False)`` from ONE lane pass. The floor and the
+    cross-opens it gates only append to the lane pass's list (the floor reads the
+    list, never rewrites an entry), so the floor-free answer is that list as it
+    stood before the floor, with the spell-copy cross-open read against it, as
+    ``include_membership=False`` reads it. The signals index's build stores both
+    (``signals_index.build_signals_sidecar``)."""
+    trees, out, add = _lane_signals(record, vocab, text_only_fallback=False)
+    without = _spell_copy_cross_open(record, list(out))
+    return SignalPair(_with_membership(trees, record, out, add, vocab), without)
+
+
+def _lane_signals(
+    record: dict, vocab: frozenset[str], *, text_only_fallback: bool
+) -> tuple[Sequence, list[Signal], Callable[[Signal], None]]:
+    """The card's signal trees, the structural lanes' signals over them (deduped
+    by ident, branch confidence applied), and the deduping ``add`` the membership
+    floor appends through: the part of :func:`extract_signals` both
+    configurations share."""
+    from mtg_utils._analysis.lanes import extract_crosswalk_signals
     from mtg_utils._analysis.signal_trees import signal_trees_for
-    from mtg_utils._card_ir.crosswalk import puts_away_a_card_you_dont_own
 
     # ADR-0038 W2c: `record` is already the bulk record — thread it as `bulk`
     # so `trees_for` can synthesize text-only trees for phase-missing faces
@@ -164,8 +199,12 @@ def extract_signals(
     ]
     for sig in _branch_confidence(record, lane_sigs, keywords, vocab):
         _add(sig)
-    if include_membership:
-        apply_membership_floor(trees, record, out, _add, vocab=vocab)
+    return trees, out, _add
+
+
+def _spell_copy_cross_open(record: dict, out: list[Signal]) -> list[Signal]:
+    """``out`` with the spell-copy -> spellcast cross-open appended where it holds
+    (both configurations read it), returned."""
     # ADR-0027 spell-copy → spellcast cross-open reconciliation: the regex
     # `extract_signals` path UNCONDITIONALLY cross-opens spellcast_matters (low) from
     # any spell_copy_makers card (a spell-copier is a spellslinger wanting a dense I/S
@@ -183,6 +222,27 @@ def extract_signals(
         out.append(
             Signal("spellcast_matters", "you", "", "", record.get("name", ""), "low")
         )
+    return out
+
+
+def _with_membership(
+    trees: Sequence,
+    record: dict,
+    out: list[Signal],
+    add: Callable[[Signal], None],
+    vocab: frozenset[str],
+) -> list[Signal]:
+    """``out`` (the lane pass's signals) with the membership floor applied, the
+    spell-copy cross-open read after it, and the cross-opens only this
+    configuration reads: :func:`extract_signals` at ``include_membership=True``."""
+    from mtg_utils._analysis.lanes import apply_membership_floor
+    from mtg_utils._card_ir.crosswalk import puts_away_a_card_you_dont_own
+
+    apply_membership_floor(trees, record, out, add, vocab=vocab)
+    # The keys the cross-opens below read: the set after the floor, before the
+    # spell-copy cross-open appends to it.
+    out_keys = {s.key for s in out}
+    _spell_copy_cross_open(record, out)
     # ADR-0027 β gain_control cross-open reconciliation. The regex include_membership
     # cross-open ties two LOW-confidence theft-archetype tells to gain_control: (1) it
     # opens the wants_theft sibling when a body has gain_control OR rewards permanents
@@ -201,93 +261,48 @@ def extract_signals(
     # the IR, not the deleted regex. Re-add the LOW
     # gain_control for the 13 "don't own" payoff commanders the hybrid dropped (no
     # structural form). Matches the spell_copy reconciliation pattern above. CR 800.4a.
-    if include_membership:
-        gc_now = "gain_control" in out_keys
-        dont_own = re.search(
-            r"you (?:cast|control|own)?[^.]{0,25}?(?:do not|don't) own",
-            get_oracle_text(record) or "",
-            re.IGNORECASE,
-        ) and not any(puts_away_a_card_you_dont_own(t) for t in trees)
-        # _matters sweep (ADR-0034): the theft split. The HIGH steal-and-cast DOERS
-        # ride the IR kept mirror as theft_makers; the LOW gain_control / don't-own
-        # cross-open — a steal commander that WANTS the theft package run — is
-        # wants_theft. Both theft_makers and wants_theft migrate, so the hybrid drops
-        # EVERY regex wants_theft. Re-run that cross-open condition against the MERGED
-        # key set (gain_control in out_keys — from the IR arm or this reconciliation OR
-        # dont_own) to restore the LOW wants_theft on the battlefield-steal + don't-own
-        # commanders. Mirrors the deleted regex engine's producer (`if gain_control
-        # in keys_now or dont_own: add wants_theft LOW`).
-        if (gc_now or dont_own) and "wants_theft" not in out_keys:
-            out.append(
-                Signal(
-                    "wants_theft", "opponents", "", "", record.get("name", ""), "low"
-                )
-            )
-        if dont_own and not gc_now:
-            out.append(
-                Signal("gain_control", "you", "", "", record.get("name", ""), "low")
-            )
-        # ADR-0027 topdeck_stack / topdeck_selection cross-open reconciliation. The
-        # regex include_membership path cross-opens the sibling top-of-library lanes
-        # from a play-from-top body (Gwenom, Glarb, Reality Chip curate their top to set
-        # up what they play), gated on the byte-identical _PLAY_FROM_TOP_MIRROR /
-        # _FLOOR_MIRROR — it adds a LOW topdeck_selection AND a LOW topdeck_stack. BOTH
-        # now migrate (v28), so the hybrid DROPS both regex LOW cross-opens. Re-run the
-        # EXACT gate against the reminder-stripped oracle and re-add each LOW key the
-        # merged set lacks — mirroring the deleted regex engine's producer (`if
-        # play_from_top mirror: add topdeck_selection LOW; add topdeck_stack LOW`). Both
-        # cross-opens were LOW so neither fed has_other_plan. CR 116.
-        out_now = {s.key for s in out}
-        if "topdeck_stack" not in out_now or "topdeck_selection" not in out_now:
-            _pft_text = re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
-            if any(
-                _PLAY_FROM_TOP_MIRROR.search(cl)
-                or _PLAY_FROM_TOP_FLOOR_MIRROR.search(cl)
-                for cl in _clauses(_pft_text)
-            ):
-                if "topdeck_stack" not in out_now:
-                    out.append(
-                        Signal(
-                            "topdeck_stack",
-                            "you",
-                            "",
-                            "",
-                            record.get("name", ""),
-                            "low",
-                        )
-                    )
-                if "topdeck_selection" not in out_now:
-                    out.append(
-                        Signal(
-                            "topdeck_selection",
-                            "you",
-                            "",
-                            "",
-                            record.get("name", ""),
-                            "low",
-                        )
-                    )
-        # ADR-0027 graveyard scope/origin/zone (SIDECAR v29) — discard_outlet →
-        # graveyard_matters cross-open reconciliation. The regex include_membership path
-        # cross-opens graveyard_matters from a discard-OUTLET body (a loot / rummage /
-        # discard-to-pay engine fills the graveyard, so the discarded cards become GY
-        # fuel — Niambi reanimates, Mishra recurs artifacts), gated on the
-        # byte-identical _DISCARD_OUTLET_SWEEP_RE (the EXACT deleted SWEEP producer,
-        # per-clause). BOTH discard_outlet (v26) AND graveyard_matters (v29) now
-        # migrate, so the hybrid DROPS every regex graveyard_matters — incl. this LOW
-        # cross-open. The IR path re-supplies the genuine per-card graveyard hooks, but
-        # a discard-outlet body that fills the GY without a structured recursion (a bare
-        # loot, no "graveyard" word) carries no IR graveyard_matters, so re-run the
-        # EXACT gate against the merged set and re-add the LOW key when the merged lacks
-        # it — mirroring the deleted regex engine's producer. The cross-open was LOW
-        # so it never fed has_other_plan. CR 701.8a.
-        out_now = {s.key for s in out}
-        if "graveyard_matters" not in out_now:
-            _gy_text = re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
-            if any(_DISCARD_OUTLET_SWEEP_RE.search(cl) for cl in _clauses(_gy_text)):
+    gc_now = "gain_control" in out_keys
+    dont_own = re.search(
+        r"you (?:cast|control|own)?[^.]{0,25}?(?:do not|don't) own",
+        get_oracle_text(record) or "",
+        re.IGNORECASE,
+    ) and not any(puts_away_a_card_you_dont_own(t) for t in trees)
+    # _matters sweep (ADR-0034): the theft split. The HIGH steal-and-cast DOERS
+    # ride the IR kept mirror as theft_makers; the LOW gain_control / don't-own
+    # cross-open — a steal commander that WANTS the theft package run — is
+    # wants_theft. Both theft_makers and wants_theft migrate, so the hybrid drops
+    # EVERY regex wants_theft. Re-run that cross-open condition against the MERGED
+    # key set (gain_control in out_keys — from the IR arm or this reconciliation OR
+    # dont_own) to restore the LOW wants_theft on the battlefield-steal + don't-own
+    # commanders. Mirrors the deleted regex engine's producer (`if gain_control
+    # in keys_now or dont_own: add wants_theft LOW`).
+    if (gc_now or dont_own) and "wants_theft" not in out_keys:
+        out.append(
+            Signal("wants_theft", "opponents", "", "", record.get("name", ""), "low")
+        )
+    if dont_own and not gc_now:
+        out.append(Signal("gain_control", "you", "", "", record.get("name", ""), "low"))
+    # ADR-0027 topdeck_stack / topdeck_selection cross-open reconciliation. The
+    # regex include_membership path cross-opens the sibling top-of-library lanes
+    # from a play-from-top body (Gwenom, Glarb, Reality Chip curate their top to set
+    # up what they play), gated on the byte-identical _PLAY_FROM_TOP_MIRROR /
+    # _FLOOR_MIRROR — it adds a LOW topdeck_selection AND a LOW topdeck_stack. BOTH
+    # now migrate (v28), so the hybrid DROPS both regex LOW cross-opens. Re-run the
+    # EXACT gate against the reminder-stripped oracle and re-add each LOW key the
+    # merged set lacks — mirroring the deleted regex engine's producer (`if
+    # play_from_top mirror: add topdeck_selection LOW; add topdeck_stack LOW`). Both
+    # cross-opens were LOW so neither fed has_other_plan. CR 116.
+    out_now = {s.key for s in out}
+    if "topdeck_stack" not in out_now or "topdeck_selection" not in out_now:
+        _pft_text = re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
+        if any(
+            _PLAY_FROM_TOP_MIRROR.search(cl) or _PLAY_FROM_TOP_FLOOR_MIRROR.search(cl)
+            for cl in _clauses(_pft_text)
+        ):
+            if "topdeck_stack" not in out_now:
                 out.append(
                     Signal(
-                        "graveyard_matters",
+                        "topdeck_stack",
                         "you",
                         "",
                         "",
@@ -295,30 +310,38 @@ def extract_signals(
                         "low",
                     )
                 )
-        # ADR-0027 Cluster D blocked_matters cross-open reconciliation. The regex
-        # include_membership path cross-opens blocked_matters from a LURE body (a
-        # lure / must-be-blocked commander wants the punish-when-blocked payoffs —
-        # Engulfing Slagwurm, Tolarian Entrancer), gated on lure_makers OR the
-        # byte-identical _LURE_MATTERS_PLAN_MIRROR. BOTH lure_makers AND
-        # blocked_matters now migrate (v36), so the hybrid DROPS the regex LOW
-        # cross-open. lure_makers rides the IR (so it's in `out`), but the
-        # cross-open's blocked_matters is filtered out as a migrated key — and a lure
-        # commander that doesn't ITSELF carry a becomes-blocked trigger has no IR
-        # blocked_matters. Re-run the EXACT gate (lure present in the merged set OR the
-        # lure mirror) against the merged set and re-add the LOW key when the merged
-        # lacks it — mirroring the regex producer at
-        # the deleted regex engine. The cross-open was LOW so it never fed
-        # has_other_plan.
-        # CR 509.1c.
-        if "blocked_matters" not in out_now and (
-            "lure_makers" in out_now
-            or _LURE_MATTERS_PLAN_MIRROR.search(
-                re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
-            )
-        ):
+            if "topdeck_selection" not in out_now:
+                out.append(
+                    Signal(
+                        "topdeck_selection",
+                        "you",
+                        "",
+                        "",
+                        record.get("name", ""),
+                        "low",
+                    )
+                )
+    # ADR-0027 graveyard scope/origin/zone (SIDECAR v29) — discard_outlet →
+    # graveyard_matters cross-open reconciliation. The regex include_membership path
+    # cross-opens graveyard_matters from a discard-OUTLET body (a loot / rummage /
+    # discard-to-pay engine fills the graveyard, so the discarded cards become GY
+    # fuel — Niambi reanimates, Mishra recurs artifacts), gated on the
+    # byte-identical _DISCARD_OUTLET_SWEEP_RE (the EXACT deleted SWEEP producer,
+    # per-clause). BOTH discard_outlet (v26) AND graveyard_matters (v29) now
+    # migrate, so the hybrid DROPS every regex graveyard_matters — incl. this LOW
+    # cross-open. The IR path re-supplies the genuine per-card graveyard hooks, but
+    # a discard-outlet body that fills the GY without a structured recursion (a bare
+    # loot, no "graveyard" word) carries no IR graveyard_matters, so re-run the
+    # EXACT gate against the merged set and re-add the LOW key when the merged lacks
+    # it — mirroring the deleted regex engine's producer. The cross-open was LOW
+    # so it never fed has_other_plan. CR 701.8a.
+    out_now = {s.key for s in out}
+    if "graveyard_matters" not in out_now:
+        _gy_text = re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
+        if any(_DISCARD_OUTLET_SWEEP_RE.search(cl) for cl in _clauses(_gy_text)):
             out.append(
                 Signal(
-                    "blocked_matters",
+                    "graveyard_matters",
                     "you",
                     "",
                     "",
@@ -326,6 +349,37 @@ def extract_signals(
                     "low",
                 )
             )
+    # ADR-0027 Cluster D blocked_matters cross-open reconciliation. The regex
+    # include_membership path cross-opens blocked_matters from a LURE body (a
+    # lure / must-be-blocked commander wants the punish-when-blocked payoffs —
+    # Engulfing Slagwurm, Tolarian Entrancer), gated on lure_makers OR the
+    # byte-identical _LURE_MATTERS_PLAN_MIRROR. BOTH lure_makers AND
+    # blocked_matters now migrate (v36), so the hybrid DROPS the regex LOW
+    # cross-open. lure_makers rides the IR (so it's in `out`), but the
+    # cross-open's blocked_matters is filtered out as a migrated key — and a lure
+    # commander that doesn't ITSELF carry a becomes-blocked trigger has no IR
+    # blocked_matters. Re-run the EXACT gate (lure present in the merged set OR the
+    # lure mirror) against the merged set and re-add the LOW key when the merged
+    # lacks it — mirroring the regex producer at
+    # the deleted regex engine. The cross-open was LOW so it never fed
+    # has_other_plan.
+    # CR 509.1c.
+    if "blocked_matters" not in out_now and (
+        "lure_makers" in out_now
+        or _LURE_MATTERS_PLAN_MIRROR.search(
+            re.sub(r"\([^)]*\)", " ", get_oracle_text(record) or "")
+        )
+    ):
+        out.append(
+            Signal(
+                "blocked_matters",
+                "you",
+                "",
+                "",
+                record.get("name", ""),
+                "low",
+            )
+        )
     # ADR-0027 voltron migration (the LAST key): voltron_matters now comes from the IR
     # path (``extract_signals_ir``), which derives its own ``has_other_plan`` from the
     # IR signal lanes directly — so the regex-side reconciliation that re-silenced the

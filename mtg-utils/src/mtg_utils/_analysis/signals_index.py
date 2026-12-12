@@ -8,7 +8,9 @@ consumer scans the entire bulk (``card_search`` with a ``--preset`` filter,
 deck-forge's commander-discovery novelty sweep, a cube's balance/archetype
 audit). This module persists ``oracle_id -> sorted tuple of "key|scope|
 subject" idents`` ONE TIME per (bulk, signal-source-code) pair so every
-later load is a pickle deserialize, not a crosswalk re-run.
+later load is a pickle deserialize, not a crosswalk re-run. It stores two ident
+sets per card, with the membership floor and without it (see "Configuration"
+below).
 
 Beside the idents it persists ``oracle_id -> the names of the theme presets
 whose concept arm holds`` (``theme_presets.concept_arms_holding``): a concept
@@ -35,12 +37,12 @@ PAIR — ``load_pickle_sidecar`` / ``write_pickle_sidecar``, the helper
 migrated onto — and deliberately stays hand-rolled instead of adopting it.
 That pair's on-disk shape is fixed at ``{"version": <int>, value_key:
 value}`` (one flat value under one key) with a single mtime-vs-source
-staleness gate; this sidecar's actual payload is FIVE independent
+staleness gate; this sidecar's actual payload is SIX independent
 top-level keys (``version``, ``content_hash``, ``bulk_identity``,
-``index``, ``concepts``) checked by three separate equality gates, staled by a
-whole-source-tree content hash rather than one file's mtime — the exact
-thing the "Invalidation" section above explains mtime alone can't safely
-give this cache (the ``creature_recursion`` lesson). Nesting the extra
+``index``, ``no_membership``, ``concepts``) checked by three separate equality
+gates, staled by a whole-source-tree content hash rather than one file's
+mtime — the exact thing the "Invalidation" section above explains mtime alone
+can't safely give this cache (the ``creature_recursion`` lesson). Nesting the extra
 keys under one ``value_key``, or smuggling ``content_hash`` +
 ``bulk_identity`` into ``version_tag`` (whose declared type is a plain
 ``int``), would both change the on-disk key set — silently invalidating
@@ -88,18 +90,30 @@ read what it wrote, instead of each paying the ~2 min pass.
 
 ``extract_signals`` takes ``vocab`` / ``include_membership`` /
 ``resolve_object`` knobs; a sidecar entry is only valid for the SAME
-effective config a caller runs live. Every whole-pool production call site
-(``theme_presets.signal_keys_for``, ``engine._signal_freq``) calls it at
-its DEFAULTS (``vocab=CREATURE_SUBTYPES``, ``include_membership=True``,
-``resolve_object=None`` — the latter is accepted-but-unused by the
-crosswalk path regardless, per ``extract_signals``'s own docstring,
-so it never causes divergence). :func:`build_signals_index` calls it at
-those same defaults, so this is the ONE config the sidecar is valid for.
-The one production call site that passes ``include_membership=False``
-(``discovery._commander_lanes``, scoped to a single owned commander at a
-time — never a pool scan) stays on live compute; it is cheap at that
-scale and wiring it would require storing a second, differently-configured
-index for no measured benefit.
+effective config a caller runs live. The sidecar stores exactly two:
+
+  * ``index``: ``extract_signals`` at its DEFAULTS (``vocab=CREATURE_SUBTYPES``,
+    ``include_membership=True``, ``resolve_object=None`` — the latter is
+    accepted-but-unused by the crosswalk path regardless, per
+    ``extract_signals``'s own docstring, so it never causes divergence): what
+    ``theme_presets.signal_keys_for`` / ``_signal_idents_for`` and
+    ``engine._signal_freq`` call live.
+  * ``no_membership``: the same at ``include_membership=False`` (what a card
+    does, not what it is), what ``theme_presets._signal_idents_for(...,
+    include_membership=False)`` calls live: the tuner's card gates and pair
+    reads and the commander-need reads (``need_model._card_idents(...,
+    membership=False)``: ``typal_payoff_for`` asks it of every card a need page
+    or the scoreboard's need-share scan tests), each over pool cards and
+    candidates, not one commander at a time. Before it was stored, its live
+    extraction was most of a tribal precon's tune (2026-12-12).
+
+Both come from ONE extraction per card (``signals.extract_signal_pair``: the
+floor only appends to the lane pass's list, so the floor-free set is that list
+before the floor). The two are Signal-free ident sets, so a caller needing
+``Signal`` objects without the floor (``signals._membership_free_signals``,
+``discovery._commander_lanes``, the blink concept arm) still extracts live;
+any other configuration (another ``vocab``, ``text_only_fallback``) is never
+served from here.
 """
 
 from __future__ import annotations
@@ -119,7 +133,8 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.signals import Signal
 
 # 2: the ``concepts`` payload key (the theme presets' concept arms).
-SIGNALS_SIDECAR_VERSION = 2
+# 3: the ``no_membership`` payload key (the idents without the membership floor).
+SIGNALS_SIDECAR_VERSION = 3
 _SIGNALS_SIDECAR_SUFFIX = ".signals.pkl"
 
 # oracle_id -> sorted tuple of "key|scope|subject" idents (empty tuple for a
@@ -131,10 +146,14 @@ ConceptIndex = dict[str, tuple[str, ...]]
 
 
 class SignalsSidecar(NamedTuple):
-    """The persisted payload's two per-card answers."""
+    """The persisted payload's per-card answers."""
 
     index: SignalsIndex
     concepts: ConceptIndex
+    # oracle_id -> the sorted idents WITHOUT the membership floor (the module
+    # docstring's "Configuration"); the same tuple object as ``index``'s where the
+    # floor added nothing.
+    no_membership: SignalsIndex
 
 
 # The import-closure roots: the extractor, and the theme presets whose concept
@@ -153,8 +172,14 @@ def _lock_path(bulk_path: Path) -> Path:
 
 def _ident(sig: Signal) -> str:
     """``Signal(key, scope, subject, ...)`` -> its ``"key|scope|subject"`` id,
-    the same identity tuple every producer/consumer dedups signals by."""
-    return f"{sig.key}|{sig.scope}|{sig.subject}"
+    the same identity tuple every producer/consumer dedups signals by. Interned:
+    the same ident on many cards is one string object, which the pickle writes
+    once."""
+    return sys.intern(f"{sig.key}|{sig.scope}|{sig.subject}")
+
+
+def _idents(sigs: Iterable[Signal]) -> tuple[str, ...]:
+    return tuple(sorted(_ident(s) for s in sigs))
 
 
 #: ``progress(done, total)`` — called every :data:`PROGRESS_EVERY` records and once
@@ -207,10 +232,12 @@ def build_signals_sidecar(
     progress: ProgressHook | None = None,
     concepts: bool = True,
 ) -> SignalsSidecar:
-    """Both per-card answers the sidecar persists, in one pass over EVERY record
-    carrying an ``oracle_id``: its sorted idents and (when ``concepts``) the
-    theme presets whose concept arm holds (``theme_presets.concept_arms_holding``,
-    the same live predicates a preset match runs).
+    """Every per-card answer the sidecar persists, in one pass over EVERY record
+    carrying an ``oracle_id``: its sorted idents with the membership floor and
+    without it (one extraction, ``signals.extract_signal_pair``) and (when
+    ``concepts``) the theme presets whose concept arm holds
+    (``theme_presets.concept_arms_holding``, the same live predicates a preset
+    match runs).
 
     ``progress`` (optional) is told ``(done, total)`` once at the start (done 0),
     every ``PROGRESS_EVERY`` records, and once at the end — the meter a caller
@@ -219,19 +246,20 @@ def build_signals_sidecar(
     One entry per distinct ``oracle_id`` — the first record seen wins; later
     printings of the same card share the oracle_id and produce byte-identical
     signals (their oracle text / type line / keywords are the same card), so
-    which printing gets processed never changes the stored result. Calls
-    ``extract_signals`` at its DEFAULTS (see the module docstring's
-    "Configuration" section) — the ONE config every wired consumer relies on.
+    which printing gets processed never changes the stored result. Extracts at
+    the two configurations the module docstring's "Configuration" section names,
+    and no other.
 
     Each card's idents are memoized in ``theme_presets``
-    (``remember_signal_idents``) before its concept arms run, so the arm that
+    (``remember_signal_idents``) before its concept arms run, so an arm that
     reads the card's signal keys (ramp) doesn't extract them a second time — the
     same values a seed from this sidecar writes there."""
-    from mtg_utils._analysis.signals import extract_signals
+    from mtg_utils._analysis.signals import extract_signal_pair
     from mtg_utils.theme_presets import concept_arms_holding, remember_signal_idents
 
     total = len(records) if isinstance(records, Sized) else 0
     index: SignalsIndex = {}
+    no_membership: SignalsIndex = {}
     concept_index: ConceptIndex = {}
     done = 0
     if progress is not None:
@@ -243,14 +271,17 @@ def build_signals_sidecar(
         oid = rec.get("oracle_id")
         if not oid or oid in index:
             continue
-        sigs = extract_signals(rec)
-        index[oid] = tuple(sorted(_ident(s) for s in sigs))
+        sigs, bare = extract_signal_pair(rec)
+        index[oid] = _idents(sigs)
+        bare_idents = _idents(bare)
+        # One object where the floor added nothing: the pickle writes it once.
+        no_membership[oid] = index[oid] if bare_idents == index[oid] else bare_idents
         if concepts:
-            remember_signal_idents(oid, index[oid])
+            remember_signal_idents(oid, index[oid], no_membership[oid])
             concept_index[oid] = concept_arms_holding(rec, signals=sigs)
     if progress is not None:
         progress(done, total or done)
-    return SignalsSidecar(index, concept_index)
+    return SignalsSidecar(index, concept_index, no_membership)
 
 
 # ── Version gate: an AST-audited import closure (``_import_closure``) ──────
@@ -323,9 +354,10 @@ def _read_sidecar(
         return None
     index = payload.get("index")
     concepts = payload.get("concepts")
-    if not isinstance(index, dict) or not isinstance(concepts, dict):
+    no_membership = payload.get("no_membership")
+    if not all(isinstance(m, dict) for m in (index, concepts, no_membership)):
         return None
-    return SignalsSidecar(index, concepts)
+    return SignalsSidecar(index, concepts, no_membership)
 
 
 def _write_sidecar(
@@ -337,6 +369,7 @@ def _write_sidecar(
         "content_hash": content_hash,
         "bulk_identity": bulk_identity(bulk_path),
         "index": built.index,
+        "no_membership": built.no_membership,
         "concepts": built.concepts,
     }
     tmp = sidecar.with_name(sidecar.name + ".tmp")
@@ -370,7 +403,8 @@ def load_signals_sidecar(
     progress: ProgressHook | None = None,
 ) -> SignalsSidecar | None:
     """Return the persisted per-card answers for *bulk_path* — the
-    oracle_id -> signal-ident index and the oracle_id -> concept-arm index.
+    oracle_id -> signal-ident index, the same without the membership floor, and
+    the oracle_id -> concept-arm index.
 
     ``None`` means "nothing to serve" — no bulk path, or the file isn't
     present — the caller's existing no-sidecar behavior (per-card live

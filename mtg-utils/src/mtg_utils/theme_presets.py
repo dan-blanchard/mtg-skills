@@ -361,8 +361,9 @@ def has_signal_coverage(card: dict) -> bool:
 _SIGNAL_IDENT_INDEX: dict[str, frozenset[str]] = {}
 # The same idents WITHOUT the membership floor (what the card does, not what it
 # is) — the pair reads' candidate side, where the floor's low-confidence
-# ``artifacts_matter`` on every artifact would read Sol Ring as a payoff. Live
-# compute only: the bulk sidecar stores the membership-inclusive set.
+# ``artifacts_matter`` on every artifact would read Sol Ring as a payoff, the
+# tuner's card gates and the commander-need reads. Same population paths: the
+# bulk sidecar stores this set too (its ``no_membership`` map).
 _SIGNAL_IDENT_INDEX_NO_MEMBERSHIP: dict[str, frozenset[str]] = {}
 
 
@@ -407,16 +408,27 @@ def forget_signal_keys(oid: str) -> None:
     _CONCEPT_INDEX.pop(oid, None)
 
 
-def remember_signal_idents(oid: str, idents: Iterable[str]) -> None:
-    """Memoize ``oid``'s production idents (and the keys they carry) without
-    overwriting a value already held — the one write both bulk paths share:
+def remember_signal_idents(
+    oid: str,
+    idents: Iterable[str],
+    no_membership: Iterable[str] | None = None,
+) -> None:
+    """Memoize ``oid``'s production idents (and the keys they carry) and, when
+    given, its idents without the membership floor, without overwriting a value
+    already held — the one write both bulk paths share:
     :func:`seed_signal_key_index` from the persisted sidecar, and the sidecar's
     own build (``signals_index.build_signals_sidecar``), which primes the memo with
     the idents it just extracted so the concept arms it evaluates next (the ramp
-    arm reads :func:`signal_keys_for`) don't run a second extraction per card."""
+    arm reads :func:`signal_keys_for`) don't run a second extraction per card.
+    ``no_membership`` that is the very object ``idents`` is (the sidecar shares
+    one tuple where the floor added nothing) shares one frozenset too."""
     frozen = frozenset(idents)
     _SIGNAL_KEY_INDEX.setdefault(oid, frozenset(ident_key(ident) for ident in frozen))
     _SIGNAL_IDENT_INDEX.setdefault(oid, frozen)
+    if no_membership is not None:
+        _SIGNAL_IDENT_INDEX_NO_MEMBERSHIP.setdefault(
+            oid, frozen if no_membership is idents else frozenset(no_membership)
+        )
 
 
 # oracle_id -> the names of the registry presets whose ``concept`` arm holds for
@@ -478,14 +490,15 @@ _SEED_LOCK = threading.Lock()
 
 
 def seed_signal_key_index(bulk_path: Path | None) -> bool:
-    """Seed ``_SIGNAL_KEY_INDEX`` (and its ident and concept-arm siblings,
-    :data:`_CONCEPT_INDEX`) from the persisted whole-pool signals-index
-    sidecar for *bulk_path* (task #90's ``_analysis.signals_index``),
-    building that sidecar on first touch (a one-time ~2-4 min pass logged to
-    stderr) so a whole-pool preset scan (``card_search``'s ``--preset``
-    filter, ``engine``'s commander-discovery novelty sweep, the tuner's ramp /
-    card-draw / board-wipe pages) stops paying a live ``extract_signals`` call
-    and a concept-arm tree walk per card every process.
+    """Seed ``_SIGNAL_KEY_INDEX`` (and its ident siblings, with the membership
+    floor and without it, and :data:`_CONCEPT_INDEX`) from the persisted
+    whole-pool signals-index sidecar for *bulk_path* (task #90's
+    ``_analysis.signals_index``), building that sidecar on first touch (a
+    one-time ~2-4 min pass logged to stderr) so a whole-pool preset scan
+    (``card_search``'s ``--preset`` filter, ``engine``'s commander-discovery
+    novelty sweep, the tuner's ramp / card-draw / board-wipe pages, a need
+    page's typal-payoff read) stops paying a live ``extract_signals`` call and a
+    concept-arm tree walk per card every process.
 
     Idempotent and cheap to call repeatedly within one process: a bulk path
     already seeded (by identity — path + mtime + size) is a no-op. Returns
@@ -500,8 +513,10 @@ def seed_signal_key_index(bulk_path: Path | None) -> bool:
     ``signal_keys_for`` call before the seed ran) keeps that value rather
     than being overwritten — the two are byte-identical by construction
     (the sidecar is built at the exact default configuration
-    ``signal_keys_for`` calls live: see ``signals_index``'s module
-    docstring), so this is a safety margin, not a correctness dependency."""
+    ``signal_keys_for`` calls live, and the no-membership set at the
+    ``include_membership=False`` one ``_signal_idents_for`` calls: see
+    ``signals_index``'s module docstring), so this is a safety margin, not a
+    correctness dependency."""
     if bulk_path is None:
         return False
     path = Path(bulk_path)
@@ -527,7 +542,7 @@ def seed_signal_key_index(bulk_path: Path | None) -> bool:
         # the seed's own work.
         with _gc.paused():
             for oid, idents in sidecar.index.items():
-                remember_signal_idents(oid, idents)
+                remember_signal_idents(oid, idents, sidecar.no_membership.get(oid))
             for oid, names in sidecar.concepts.items():
                 _CONCEPT_INDEX.setdefault(oid, frozenset(names))
         _SEEDED_BULK_IDENTITIES.add(identity)

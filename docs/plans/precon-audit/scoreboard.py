@@ -161,12 +161,16 @@ class Cards:
     printing's date, its signal idents (the signals index), its job and subtype."""
 
     def __init__(self):
+        from mtg_utils import theme_presets
         from mtg_utils._analysis.signals_index import load_signals_index
         from mtg_utils.bulk_loader import default_bulk_path
         from mtg_utils.card_pool import CardPool
 
         self.pool = CardPool.load(None)
         self.idx = load_signals_index(default_bulk_path()) or {}
+        # The need reads ask every pool card's idents, with the membership floor and
+        # without it: serve them from the index, as a tune does.
+        theme_presets.seed_signal_key_index(default_bulk_path())
         #: The commander-legal nonland pool, for a need's base rate (``commander_need``).
         self.sample = [r for r in self.pool.by_name.values()
                        if (r.get("legalities") or {}).get("commander") == "legal"

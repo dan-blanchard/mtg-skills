@@ -28,6 +28,21 @@ def _sig(key, scope="you", subject=""):
     return Signal(key, scope, subject, "", "Fake Card", "high")
 
 
+def _fake_extractor(monkeypatch, fake):
+    """Stand ``fake`` in for the live extractor, both as ``extract_signals`` (a
+    concept arm's live read) and as the build's one-pass ``extract_signal_pair``,
+    which answers what ``fake`` answers at each configuration."""
+    from mtg_utils._analysis.signals import SignalPair
+
+    monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", fake)
+    monkeypatch.setattr(
+        "mtg_utils._analysis.signals.extract_signal_pair",
+        lambda rec, **kw: SignalPair(
+            fake(rec, **kw), fake(rec, include_membership=False, **kw)
+        ),
+    )
+
+
 @pytest.fixture(autouse=True)
 def _restore_preset_memos():
     """A sidecar build memoizes each card's idents in ``theme_presets`` and a seed
@@ -36,6 +51,7 @@ def _restore_preset_memos():
     memos = (
         theme_presets._SIGNAL_KEY_INDEX,
         theme_presets._SIGNAL_IDENT_INDEX,
+        theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP,
         theme_presets._CONCEPT_INDEX,
     )
     saved = [dict(m) for m in memos]
@@ -52,11 +68,12 @@ class TestBuildSignalsIndex:
     def test_dedupes_by_oracle_id_first_wins(self, monkeypatch):
         calls = []
 
-        def fake_extract(rec, *_args, **_kwargs):
-            calls.append(rec["name"])
+        def fake_extract(rec, *_args, **kwargs):
+            if kwargs.get("include_membership", True):  # once per card's pair
+                calls.append(rec["name"])
             return [_sig("ramp")]
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", fake_extract)
+        _fake_extractor(monkeypatch, fake_extract)
         records = [
             {"oracle_id": "oid-1", "name": "Printing A"},
             {"oracle_id": "oid-1", "name": "Printing B"},  # same card, reprint
@@ -69,16 +86,16 @@ class TestBuildSignalsIndex:
         assert calls == ["Printing A", "Other Card"]
 
     def test_skips_records_without_oracle_id(self, monkeypatch):
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [_sig("ramp")],
         )
         records = [{"name": "No Oracle Id"}, {"oracle_id": "", "name": "Empty"}]
         assert signals_index.build_signals_index(records) == {}
 
     def test_ident_format_is_key_pipe_scope_pipe_subject(self, monkeypatch):
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [
                 _sig("type_matters", "you", "Goblin"),
                 _sig("ramp", "you", ""),
@@ -89,8 +106,8 @@ class TestBuildSignalsIndex:
         assert index["oid-1"] == ("ramp|you|", "type_matters|you|Goblin")
 
     def test_empty_signal_list_is_a_real_cached_answer(self, monkeypatch):
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [],
         )
         records = [{"oracle_id": "oid-1", "name": "Vanilla"}]
@@ -229,7 +246,7 @@ class TestImportMemo:
                 calls.append(rec["oracle_id"])
             return []
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", fake_extract)
+        _fake_extractor(monkeypatch, fake_extract)
         records = [{"oracle_id": "oid-1", "name": "Card"}]
         signals_index.load_signals_index(bulk, records=records)
         new_process()
@@ -301,8 +318,8 @@ class TestLoadSignalsIndex:
         sidecar = bulk.with_name(bulk.name + ".signals.pkl")
         assert not sidecar.exists()
 
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [_sig("ramp")],
         )
         records = [{"oracle_id": "oid-1", "name": "Card"}]
@@ -315,7 +332,7 @@ class TestLoadSignalsIndex:
         def boom(_rec, *_args, **_kwargs):
             raise AssertionError("recomputed despite a fresh, matching sidecar")
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", boom)
+        _fake_extractor(monkeypatch, boom)
         cached = signals_index.load_signals_index(bulk, records=records)
         assert cached == index
 
@@ -330,7 +347,7 @@ class TestLoadSignalsIndex:
                 calls.append(rec["oracle_id"])
             return []
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", fake_extract)
+        _fake_extractor(monkeypatch, fake_extract)
         records = [{"oracle_id": "oid-1", "name": "Card"}]
         signals_index.load_signals_index(bulk, records=records)
         assert calls == ["oid-1"]
@@ -351,7 +368,7 @@ class TestLoadSignalsIndex:
                 calls.append(rec["oracle_id"])
             return []
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", fake_extract)
+        _fake_extractor(monkeypatch, fake_extract)
         records = [{"oracle_id": "oid-1", "name": "Card"}]
         signals_index.load_signals_index(bulk, records=records)
         assert calls == ["oid-1"]
@@ -365,8 +382,8 @@ class TestLoadSignalsIndex:
     def test_sidecar_payload_shape(self, tmp_path, monkeypatch):
         bulk = tmp_path / "AllPrintings.json"
         bulk.write_text("{}", encoding="utf-8")
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [_sig("ramp")],
         )
         signals_index.load_signals_index(bulk, records=[{"oracle_id": "oid-1"}])
@@ -377,15 +394,105 @@ class TestLoadSignalsIndex:
         assert "content_hash" in payload
         assert payload["bulk_identity"][0] == str(bulk)
         assert payload["index"] == {"oid-1": ("ramp|you|",)}
+        assert payload["no_membership"] == {"oid-1": ("ramp|you|",)}
         # The concept arms, per oracle_id: the fake "ramp" key is the ramp arm's
         # whole answer for a nonland.
         assert payload["concepts"] == {"oid-1": ("ramp",)}
 
+    def test_round_trips_both_ident_sets(self, tmp_path, monkeypatch):
+        """The sidecar stores the idents with the membership floor and without
+        it, each as the live extractor answers at that configuration, and serves
+        both back from disk; where the floor added nothing the two are one
+        object."""
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+
+        def fake_extract(rec, *_args, include_membership=True, **_kwargs):
+            sigs = [_sig("ramp")]
+            if include_membership and rec["oracle_id"] == "oid-member":
+                sigs.append(_sig("artifacts_matter"))  # what the floor adds
+            return sigs
+
+        _fake_extractor(monkeypatch, fake_extract)
+        records = [{"oracle_id": "oid-member"}, {"oracle_id": "oid-plain"}]
+        built = signals_index.load_signals_sidecar(bulk, records=records)
+        assert built is not None
+
+        def boom(_rec, *_args, **_kwargs):
+            raise AssertionError("recomputed despite a fresh, matching sidecar")
+
+        _fake_extractor(monkeypatch, boom)
+        served = signals_index.load_signals_sidecar(bulk, records=records)
+        assert served is not None
+        assert served.index == {
+            "oid-member": ("artifacts_matter|you|", "ramp|you|"),
+            "oid-plain": ("ramp|you|",),
+        }
+        assert served.no_membership == {
+            "oid-member": ("ramp|you|",),
+            "oid-plain": ("ramp|you|",),
+        }
+        assert served.no_membership["oid-plain"] is served.index["oid-plain"]
+        assert served == built
+
+    def test_a_payload_without_no_membership_is_rebuilt(self, tmp_path, monkeypatch):
+        """A payload of today's version and key lacking the floor-free map is
+        never served as the new shape."""
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+        _fake_extractor(monkeypatch, lambda _rec, *_args, **_kwargs: [_sig("ramp")])
+        sidecar = bulk.with_name(bulk.name + ".signals.pkl")
+        old = {
+            "version": signals_index.SIGNALS_SIDECAR_VERSION,
+            "content_hash": signals_index._content_hash(),
+            "bulk_identity": signals_index.bulk_identity(bulk),
+            "index": {"oid-1": ("stale|you|",)},
+            "concepts": {"oid-1": ()},
+        }
+        sidecar.write_bytes(pickle.dumps(old))
+        served = signals_index.load_signals_sidecar(
+            bulk, records=[{"oracle_id": "oid-1"}]
+        )
+        assert served is not None
+        assert served.index == {"oid-1": ("ramp|you|",)}
+        assert served.no_membership == {"oid-1": ("ramp|you|",)}
+
+    def test_a_sidecar_the_previous_version_wrote_is_not_read(
+        self, tmp_path, monkeypatch
+    ):
+        """A sidecar the code before the floor-free map wrote, whole and
+        consistent under its own version (its key computed at that version), is
+        rebuilt."""
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+        _fake_extractor(monkeypatch, lambda _rec, *_args, **_kwargs: [_sig("ramp")])
+        previous = signals_index.SIGNALS_SIDECAR_VERSION - 1
+        with monkeypatch.context() as m:
+            m.setattr(signals_index, "SIGNALS_SIDECAR_VERSION", previous)
+            old_hash = signals_index._content_hash()
+        assert old_hash != signals_index._content_hash()
+        sidecar = bulk.with_name(bulk.name + ".signals.pkl")
+        old = {
+            "version": previous,
+            "content_hash": old_hash,
+            "bulk_identity": signals_index.bulk_identity(bulk),
+            "index": {"oid-1": ("stale|you|",)},
+            "concepts": {"oid-1": ()},
+            "no_membership": {"oid-1": ("stale|you|",)},
+        }
+        sidecar.write_bytes(pickle.dumps(old))
+        served = signals_index.load_signals_sidecar(
+            bulk, records=[{"oracle_id": "oid-1"}]
+        )
+        assert served is not None
+        assert served.index == {"oid-1": ("ramp|you|",)}
+        assert served.no_membership == {"oid-1": ("ramp|you|",)}
+
     def test_a_payload_without_concepts_is_rebuilt(self, tmp_path, monkeypatch):
         bulk = tmp_path / "AllPrintings.json"
         bulk.write_text("{}", encoding="utf-8")
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [_sig("ramp")],
         )
         sidecar = bulk.with_name(bulk.name + ".signals.pkl")
@@ -404,8 +511,8 @@ class TestLoadSignalsIndex:
         # list (bulk_loader._read_source's non-MTGJSON branch).
         bulk = tmp_path / "bulk.json"
         bulk.write_text('[{"oracle_id": "oid-1", "name": "Card"}]', encoding="utf-8")
-        monkeypatch.setattr(
-            "mtg_utils._analysis.signals.extract_signals",
+        _fake_extractor(
+            monkeypatch,
             lambda _rec, *_args, **_kwargs: [_sig("ramp")],
         )
         index = signals_index.load_signals_index(bulk)
@@ -427,7 +534,7 @@ class TestRebuildLock:
                 time.sleep(0.2)
             return [_sig("ramp")]
 
-        monkeypatch.setattr("mtg_utils._analysis.signals.extract_signals", slow_extract)
+        _fake_extractor(monkeypatch, slow_extract)
         records = [{"oracle_id": "oid-1", "name": "Card"}]
         results: list[object] = []
         threads = [
@@ -509,6 +616,34 @@ class TestByteEquivalenceAgainstRealSnapshot:
             checked += 1
         assert checked > 0
 
+    def test_the_floor_free_idents_match_live_extraction(self, snapshot_sidecar):
+        """Every stored floor-free ident set equals a live
+        ``extract_signals(..., include_membership=False)`` on the same real card,
+        and the one-pass pair equals both live configurations; on some snapshot
+        card the floor adds idents, so the two sets are not the same map."""
+        from mtg_utils._analysis.signals import extract_signal_pair, extract_signals
+
+        def idents(sigs):
+            return [f"{s.key}|{s.scope}|{s.subject}" for s in sigs]
+
+        names, records, bulk = snapshot_sidecar
+        served = signals_index.load_signals_sidecar(bulk, records=records)
+        assert served is not None
+        seen_oids: set[str] = set()
+        differ = 0
+        for name, rec in zip(names, records, strict=True):
+            oid = rec.get("oracle_id")
+            if not oid or oid in seen_oids:
+                continue
+            seen_oids.add(oid)
+            live_bare = idents(extract_signals(rec, include_membership=False))
+            assert served.no_membership[oid] == tuple(sorted(live_bare)), name
+            pair = extract_signal_pair(rec)
+            assert idents(pair.with_membership) == idents(extract_signals(rec)), name
+            assert idents(pair.without_membership) == live_bare, name
+            differ += served.no_membership[oid] != served.index[oid]
+        assert differ > 0
+
     def test_served_concept_arms_match_the_live_predicates(self, snapshot_sidecar):
         """Every registry concept arm, served from the sidecar and seeded the way
         production seeds it, answers exactly what the live predicate does — on
@@ -539,9 +674,7 @@ def test_build_reports_progress_every_batch_and_at_the_end(monkeypatch):
     the final call at (total, total)."""
     monkeypatch.setattr(signals_index, "PROGRESS_EVERY", 2)
     records = [{"oracle_id": f"oid-{i}", "name": f"Card {i}"} for i in range(5)]
-    monkeypatch.setattr(
-        "mtg_utils._analysis.signals.extract_signals", lambda _rec: [], raising=False
-    )
+    _fake_extractor(monkeypatch, lambda _rec, **_kw: [])
     seen: list[tuple[int, int]] = []
     signals_index.build_signals_index(
         records, progress=lambda d, t: seen.append((d, t))
