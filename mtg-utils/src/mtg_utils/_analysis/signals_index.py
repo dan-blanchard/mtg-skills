@@ -89,15 +89,12 @@ read what it wrote, instead of each paying the ~2 min pass.
 # Configuration (the trap)
 
 ``extract_signals`` takes ``vocab`` / ``include_membership`` /
-``resolve_object`` knobs; a sidecar entry is only valid for the SAME
+``text_only_fallback`` knobs; a sidecar entry is only valid for the SAME
 effective config a caller runs live. The sidecar stores exactly two:
 
   * ``index``: ``extract_signals`` at its DEFAULTS (``vocab=CREATURE_SUBTYPES``,
-    ``include_membership=True``, ``resolve_object=None`` — the latter is
-    accepted-but-unused by the crosswalk path regardless, per
-    ``extract_signals``'s own docstring, so it never causes divergence): what
-    ``theme_presets.signal_keys_for`` / ``_signal_idents_for`` and
-    ``engine._signal_freq`` call live.
+    ``include_membership=True``): what ``theme_presets.signal_keys_for`` /
+    ``_signal_idents_for`` and ``engine._signal_freq`` call live.
   * ``no_membership``: the same at ``include_membership=False`` (what a card
     does, not what it is), what ``theme_presets._signal_idents_for(...,
     include_membership=False)`` calls live: the tuner's card gates and pair
@@ -109,9 +106,10 @@ effective config a caller runs live. The sidecar stores exactly two:
 
 Both come from ONE extraction per card (``signals.extract_signal_pair``: the
 floor only appends to the lane pass's list, so the floor-free set is that list
-before the floor). The two are Signal-free ident sets, so a caller needing
-``Signal`` objects without the floor (``signals._membership_free_signals``,
-``discovery._commander_lanes``, the blink concept arm) still extracts live;
+before the floor, with the spell-copy cross-open read against it). The two are
+Signal-free ident sets, so a caller needing ``Signal`` objects without the floor
+(``signals._membership_free_signals``, ``discovery._commander_lanes``, the blink
+concept arm) still extracts live;
 any other configuration (another ``vocab``, ``text_only_fallback``) is never
 served from here.
 """

@@ -488,6 +488,33 @@ class TestLoadSignalsIndex:
         assert served.index == {"oid-1": ("ramp|you|",)}
         assert served.no_membership == {"oid-1": ("ramp|you|",)}
 
+    def test_a_version_2_payload_under_todays_key_is_not_read(
+        self, tmp_path, monkeypatch
+    ):
+        """Version 2 is the shape before the floor-free map. A payload stamped 2
+        is refused by the version check alone, even under today's code key and
+        in today's full shape (both maps): the version must have moved off 2
+        (``VERSION - 1`` above cannot show that, since it moves with it)."""
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+        _fake_extractor(monkeypatch, lambda _rec, *_args, **_kwargs: [_sig("ramp")])
+        sidecar = bulk.with_name(bulk.name + ".signals.pkl")
+        old = {
+            "version": 2,
+            "content_hash": signals_index._content_hash(),
+            "bulk_identity": signals_index.bulk_identity(bulk),
+            "index": {"oid-1": ("stale|you|",)},
+            "concepts": {"oid-1": ()},
+            "no_membership": {"oid-1": ("stale|you|",)},
+        }
+        sidecar.write_bytes(pickle.dumps(old))
+        served = signals_index.load_signals_sidecar(
+            bulk, records=[{"oracle_id": "oid-1"}]
+        )
+        assert served is not None
+        assert served.index == {"oid-1": ("ramp|you|",)}
+        assert served.no_membership == {"oid-1": ("ramp|you|",)}
+
     def test_a_payload_without_concepts_is_rebuilt(self, tmp_path, monkeypatch):
         bulk = tmp_path / "AllPrintings.json"
         bulk.write_text("{}", encoding="utf-8")

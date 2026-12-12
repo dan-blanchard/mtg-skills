@@ -486,6 +486,38 @@ class TestSeedSignalKeyIndex:
         finally:
             self._reset()
 
+    def test_forget_drops_the_seeded_floor_free_idents(self, monkeypatch):
+        """``forget_signal_keys`` drops the floor-free memo too: once the seed
+        fills it, a value held past a forget would outlive the card's new trees.
+        The next floor-free read is extracted again, not the seeded set."""
+        from mtg_utils._analysis.signals import Signal
+
+        self._reset()
+        try:
+            stale = frozenset({"stale|you|"})
+            theme_presets.remember_signal_idents("oid-forget", stale, stale)
+            assert (
+                theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP["oid-forget"] is stale
+            )
+
+            calls: list[bool] = []
+
+            def fake_extract(_rec, *_args, include_membership=True, **_kwargs):
+                calls.append(include_membership)
+                return [Signal("ramp", "you", "", "", "Fake Card", "high")]
+
+            monkeypatch.setattr(
+                "mtg_utils._analysis.signals.extract_signals", fake_extract
+            )
+            theme_presets.forget_signal_keys("oid-forget")
+            card = {"oracle_id": "oid-forget", "name": "Fake Card"}
+            fresh = theme_presets._signal_idents_for(card, include_membership=False)
+            assert fresh is not stale
+            assert fresh == frozenset({"ramp|you|"})
+            assert calls == [False]
+        finally:
+            self._reset()
+
     def test_a_card_without_an_oracle_id_reads_no_idents(self, monkeypatch):
         """A record the index cannot key degrades as before the seed: no idents
         in either configuration, and no extraction."""
