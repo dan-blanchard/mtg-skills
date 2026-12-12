@@ -56,7 +56,8 @@ The membership floor's commander-damage fallback (CR 903.10a) fires on a creatur
 `mana_and_wipes._exile_removal` emits `exile_removal|you|` over `labels.exiles_one`; its
 structural arms and `_recovered_exile_removal` / `_PERMANENT_TYPE_WORDS`, which only it
 read, are deleted. The view now takes no ultimate (G118). Recount: both 454 / 437 / 426, lane
-only 8 / 7 / 7, view only 29 / 25 / 25 (the census: 437 / 7 / 23; the link gaps added
+only 8 / 7 / 7 (against the view before it took no ultimate; with the view as built: both
+452, lane only 10 on every card, Gideon Blackblade and Will among them), view only 29 / 25 / 25 (the census: 437 / 7 / 23; the link gaps added
 Crystallization and Grasping Giant). The lanes diff (`lanes-diff-e423ea05.txt`), 32 idents:
 
 | class | cards |
@@ -84,7 +85,7 @@ diff (`lanes-diff-ec18ab3f.txt`), 4 idents:
 | class | cards |
 |---|---|
 | out by the rules: both fighters yours | 2: Golden Guardian ("fights another target creature you control"), Hans Eriksson ("it fights Hans Eriksson": a creature card of yours) |
-| out by G118 | 1: Kiora, Master of the Depths ([−8] emblem, loyalty 4) |
+| out by G118 | 1: Kiora, Master of the Depths ([−8] emblem, loyalty 4; no link reads the emblem's fight today: she leaves the key because the links have none, and G118 is why no ledger row keeps her) |
 | out: legal nowhere | 1: Tunnel of Love |
 | kept by ledger rows | 3: `third_resolution_fight_parked` (Gimli, Mournful Avenger), `copy_token_fight_instead_unread` (Mythos of Illuna), `fight_aftermath_face_missing` (Prepare // Fight, CR 702.127a) |
 
@@ -95,12 +96,17 @@ diff (`lanes-diff-ec18ab3f.txt`), 4 idents:
   exiles (five already held `removal|you|`: Chandra, Fire of Kaladesh, Fiery Annihilation,
   Grey Knight Paragon, Nahiri's Warcrafting, Plasma Caster) and loses Gideon Blackblade and
   Will; four of the 20 are untargeted (Foreboding Steamboat, Grasping Giant, Sothera, the
-  Supervoid, Tetravus: no crime, CR 700.13, until the serve reads `targeted`); the deathtouch serve, "Power-
+  Supervoid, Tetravus: no crime, CR 700.13, until the serve reads `targeted`); two more have an
+  untargeted exile link, Crystallization and Morgul-Knife Wound: both are Aura spells, which
+  target as they are cast (CR 303.4a: "An Aura spell requires a target"), so casting one on
+  an opponent's creature is a crime (CR 700.13) and they belong on the page: a crimes serve
+  on `DeathLink.targeted` alone would wrongly drop them; the deathtouch serve, "Power-
   as-damage payoffs" and "Cash in its size" (`fight_makers|you|`) lose Golden Guardian, Hans
   Eriksson and Kiora.
 - COUNT and GATE: the `removal` preset (the 60-card interaction role, `ROLE_SEARCH`,
-  `cube_balance`, `cube_diff`, archetype-audit, card-search): 22 legal cards enter (the
-  exile label's), 5 legal leave (Gideon Blackblade, Will, Golden Guardian, Hans Eriksson,
+  `cube_balance`, `cube_diff`, archetype-audit, card-search): 24 cards enter, 20 of them legal
+  (Life at Stake, Phila, Unsealed, Split into Three Parts and War of the Spark are legal
+  nowhere; the exile label's), 5 legal leave (Gideon Blackblade, Will, Golden Guardian, Hans Eriksson,
   Kiora; none holds the preset's concept arm). `metrics._SPINE_AVENUE_KEYS` reads the keys
   as they are. The membership floor's `has_other_plan`: Intellect Devourer above.
 - The measured-board rows, the removal number and the job read read the links, unchanged.
@@ -126,3 +132,24 @@ snapshot card); the ledger test copies a tree without the reads' memos
 The backlog's "What the removal keys' part one left": the twelve ledger-kept cards, the
 four link misreads now served, the own-creature O-Ring exiles awaiting the blink maker key.
 Next keys: the land subjects, `bounce_tempo`, `removal`, the preset's `toughness_debuff`.
+
+### The rebase, the review and the owner's sequencing (2026-12-14)
+
+The slice was rebased onto main fc83b18a (the blink link gaps): three conflicts, the body of
+`_exile_removal` (the slice's thin emitter taken; main had only re-cited a comment there), a
+comment in `lanes/_shared.py`, and the backlog. The lanes moved on the same 69 cards after
+the rebase, card for card (the independent review,
+`~/mtg/tuner-work/cause-graph/drafts/review-removal-keys-1.md`: merge after text fixes; every
+mover's class and every ledger row confirmed).
+
+Eight cards sit on pages where they do not belong until the next slices (the owner, by
+picker, 2026-12-14: "Merge now, fix next"): four phase misparses now served as exile removal
+(Chandra, Fire of Kaladesh: her own exile to transform, typed as an exile of the damage's
+target with the return swallowed; Hate Mirage: "Exile them" is the token copies it made,
+typed as the chosen creatures; Tetravus: "tokens created with this creature" typed as any
+token; Nahiri's Warcrafting: the card exiled from the library typed as the damaged
+permanent), each a `misparsed_shapes` row in the very next slice (main's removal number
+already misreads the first three); and four untargeted exiles on the crimes page (Foreboding
+Steamboat, Grasping Giant, Sothera, the Supervoid, Tetravus), until the crimes serve reads
+`targeted` in the `removal` key's slice.
+
