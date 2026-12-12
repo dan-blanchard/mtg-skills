@@ -704,11 +704,11 @@ def _ramp_concept(card: dict) -> bool:
 
 def _sweep_label_concept(card: dict) -> bool:
     """concept arm for the 'sweep-label' preset: a removal link that is a
-    sweep (``links.labels.sweeps``)."""
+    sweep the board-wipe row reads (``links.labels.sweeps_for_the_row``)."""
     from mtg_utils._analysis.links.deaths import card_leave_links
-    from mtg_utils._analysis.links.labels import sweeps
+    from mtg_utils._analysis.links.labels import sweeps_for_the_row
 
-    return any(sweeps(link) for link in card_leave_links(card))
+    return any(sweeps_for_the_row(link) for link in card_leave_links(card))
 
 
 def _removal_label_concept(card: dict) -> bool:
@@ -2335,19 +2335,28 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
         ),
         should_not_match=("Counterspell", "Pacifism", "Cloudshift", "Llanowar Elves"),
     ),
-    # A sweep by the rules alone (``_analysis.links.labels.sweeps``): removal
-    # that reaches every permanent its filter names, or makes each player it
-    # names sacrifice. The board-wipe row sources by it on a format with a
-    # measured board, where the row's line decides what counts.
+    # A sweep by the rules alone, as the board-wipe row reads it
+    # (``_analysis.links.labels.sweeps_for_the_row``): removal that reaches
+    # every permanent its filter names, or makes each player it names
+    # sacrifice, by no planeswalker's ultimate. The board-wipe row sources by
+    # it on a format with a measured board, where the row's line decides what
+    # counts.
     Preset(
         name="sweep-label",
         description=(
             "Removal that reaches every permanent its filter names, or makes "
-            "each opponent sacrifice, by the rules alone."
+            "each opponent sacrifice, by the rules alone; not by a "
+            "planeswalker's ultimate."
         ),
         concept=_sweep_label_concept,
         should_match=("Wrath of God", "Evacuation", "Massacre Wurm", "Plaguecrafter"),
-        should_not_match=("Murder", "Cruel Edict", "Counterspell", "Llanowar Elves"),
+        should_not_match=(
+            "Murder",
+            "Cruel Edict",
+            "Counterspell",
+            "Llanowar Elves",
+            "Liliana, Death's Majesty",
+        ),
     ),
     Preset(
         name="pacify-aura",

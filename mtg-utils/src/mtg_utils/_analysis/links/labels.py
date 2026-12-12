@@ -9,7 +9,9 @@ where a count or an offer is made.
   battlefield and leave it off.
 * :func:`sweep_links` — those that reach every permanent their filter names.
 * :func:`removes_for_a_row`, :func:`sweeps_for_a_row` — what a template row
-  counts: the label, where the impact number reaches the row's line.
+  counts: the label, where the impact number reaches the row's line;
+  :func:`sweeps_for_the_row` the sweeps the board-wipe row and its search
+  read.
 * :func:`outlet_links` / :func:`card_outlet_links` — the sacrifices of your
   own permanents a card makes you do (a sacrifice outlet).
 * :func:`sacrifice_payoff_waits` — the triggers that wait for you to sacrifice
@@ -147,8 +149,19 @@ def sweeps(link: DeathLink) -> bool:
     return removes(link) and (link.reach == "all" or link.each_player)
 
 
+def sweeps_for_the_row(link: DeathLink) -> bool:
+    """Whether a sweep (:func:`sweeps`) is one the board-wipe row and its
+    search read: not a planeswalker's ultimate (``ultimate``: the owner's
+    ruling of 2026-12-13, "a planeswalker's ultimate is out of the board-wipe
+    row": Liliana, Death's Majesty's [-7] "Destroy all non-Zombie
+    creatures"). The card stays in the label, and its other abilities count
+    as before."""
+    return sweeps(link) and not link.ultimate
+
+
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
-    """Whether a card counts toward the board-wipe row on ``board``: a sweep
+    """Whether a card counts toward the board-wipe row on ``board``, by its
+    sweeps the row reads (:func:`sweeps_for_the_row`): a sweep
     that takes outright permanents that are no creatures, and can name no
     creature (all artifacts, all enchantments), counts by the label alone
     (:func:`_takes_noncreature`); a sweep that can name a creature counts
@@ -166,7 +179,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     labelled = [
         link
         for link in leaves
-        if sweeps(link) and _takes_noncreature(link) and not link.creature
+        if sweeps_for_the_row(link) and _takes_noncreature(link) and not link.creature
     ]
     if any(not _never_there(link, board.opponents, labelled) for link in labelled):
         return True
@@ -180,7 +193,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     def counts(link: DeathLink) -> bool:
         if main and _unrated_trigger(link):
             return False
-        if sweeps(link):
+        if sweeps_for_the_row(link):
             return not (board.opponents == 1 and _one_per_opponent(link))
         # a removal arm of an exclusive outcome the number weighs is part of
         # the use its sweep arms are (Myrkul's Edict's edict row beside its
@@ -205,7 +218,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
         )
         >= board.wipe_line
         for items in uses.values()
-        if any(sweeps(link) for link in items)
+        if any(sweeps_for_the_row(link) for link in items)
     )
 
 
