@@ -7630,6 +7630,62 @@ _HAND_OR_CREATURE_EXILE_RX = re.compile(
     re.IGNORECASE,
 )
 
+
+def _no_exile_removal_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``exile_removal`` key's view
+    (``links.labels.exiles_one``)."""
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    return not key_view_links(tree, "exile_removal")
+
+
+# Five single-target exiles phase v0.133.0 parks whole as a residue the recovery
+# grammar reads as an exile (``recovered_by`` "exile") and the leave walk holds,
+# reading no recovered exile (ADR-0070, "link gaps before the removal labels"):
+# Krond the Dawn-Clad's "if it's enchanted, exile target permanent", O-Kagachi,
+# Vengeful Kami's "if that player attacked you during their last turn, exile
+# target nonland permanent that player controls", Stalking Leonin's "Exile target
+# creature that's attacking you if it's controlled by the chosen player", Time to
+# Reflect's "Exile target creature that blocked or was blocked by a Zombie this
+# turn" and Kaya, Spirits' Justice's "For each other player, exile up to one target
+# creature that player controls" (her own creature's exile, the clause before it,
+# is a link, and only of yours).
+_PARKED_TARGET_EXILE_RX = re.compile(
+    r"\b(?:if it's enchanted, exile target permanent"
+    r"|if that player attacked you during their last turn, exile target nonland "
+    r"permanent that player controls"
+    r"|exile target creature that's attacking you if it's controlled by the chosen "
+    r"player"
+    r"|exile target creature that blocked or was blocked by a [^.]+ this turn"
+    r"|for each other player, exile up to one target creature that player "
+    r"controls)\b",
+    re.IGNORECASE,
+)
+
+
+def _parked_target_exile(tree: ConceptTree) -> bool:
+    return _says(_PARKED_TARGET_EXILE_RX, tree.residues())
+
+
+def _parked_target_exile_unlinked(tree: ConceptTree) -> bool:
+    return _parked_target_exile(tree) and _no_exile_removal_link(tree)
+
+
+# Dispatch: "Tap target creature. Metalcraft — If you control three or more
+# artifacts, exile that creature." Phase writes the ability-word sentence as an
+# ability of its own whose "that creature" points back at the first ability's
+# target, which the leave walk does not follow across abilities.
+_METALCRAFT_EXILE_RX = re.compile(
+    r"\bmetalcraft — if you control three or more artifacts, exile that creature\b",
+    re.IGNORECASE,
+)
+
+# Six-Sided Die: "Choose target creature. Roll a six-sided die. ... 5 — Destroy it.
+# 6 — Exile it." The leave walk reads the destroy row's "it" as the chosen
+# creature and not the exile row's.
+_DIE_ROW_EXILE_RX = re.compile(r"\b6 — exile it\b", re.IGNORECASE)
+
+
 BRIDGES.update(
     {
         b.bridge_id: b
@@ -7671,6 +7727,69 @@ BRIDGES.update(
                 pins=("Cloak and Dagger, Entwined",),
                 gap=_no_until_leaves_link,
                 match=_oracle_match(_HAND_OR_CREATURE_EXILE_RX),
+            ),
+            Bridge(
+                bridge_id="parked_target_exile_unread",
+                key="exile_removal",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "five single-target exiles parked whole (unparsed conditions, a "
+                    "secret choice, a per-player target): Krond the Dawn-Clad, "
+                    "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect, "
+                    "Kaya, Spirits' Justice. Retires card by card on the bump that "
+                    "types each exile, or once the leave walk reads a recovered "
+                    "exile of a target permanent (the link then carries it)"
+                ),
+                census=(
+                    "5 hits / every card the bulk holds, one a clause (Krond the "
+                    "Dawn-Clad, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
+                    f"Reflect, Kaya, Spirits' Justice), {_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=(
+                    "Krond the Dawn-Clad",
+                    "O-Kagachi, Vengeful Kami",
+                    "Stalking Leonin",
+                    "Time to Reflect",
+                    "Kaya, Spirits' Justice",
+                ),
+                gap=_parked_target_exile_unlinked,
+                match=_parked_target_exile,
+            ),
+            Bridge(
+                bridge_id="metalcraft_exile_back_reference_unread",
+                key="exile_removal",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): Dispatch's 'exile that "
+                    "creature' is an ability of its own whose ParentTarget is the "
+                    "first ability's target; retires when the leave walk follows a "
+                    "back-reference to an earlier ability's target"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Dispatch), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Dispatch",),
+                gap=_no_exile_removal_link,
+                match=_oracle_match(_METALCRAFT_EXILE_RX),
+            ),
+            Bridge(
+                bridge_id="die_row_exile_back_reference_unread",
+                key="exile_removal",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): Six-Sided Die's '6 — Exile it' "
+                    "is an ability of its own whose ParentTarget is the chosen "
+                    "creature, which the leave walk reads for the destroy row and "
+                    "not the exile; retires when it reads the exile row's 'it'"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Six-Sided Die), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Six-Sided Die",),
+                gap=_no_exile_removal_link,
+                match=_oracle_match(_DIE_ROW_EXILE_RX),
             ),
         )
     }

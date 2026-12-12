@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
+from mtg_utils._analysis.lanes.mana_and_wipes import _exile_removal
 from mtg_utils._analysis.lanes.stax_and_tempo import _exile_until_leaves
 from mtg_utils._analysis.links.labels import card_key_view_links
 from mtg_utils._card_ir.trees import trees_for
@@ -97,3 +98,70 @@ def test_the_until_leaves_key_is_its_view_or_a_ledger_row():
         served = bool(_served(name, "exile_until_leaves"))
         view = bool(card_key_view_links(card, "exile_until_leaves"))
         assert served == (view or _ledger_kept(card, "exile_until_leaves")), name
+
+
+# ── exile_removal ──────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Swords to Plowshares",
+        # in by the label: "If that permanent is black, exile it instead" (a
+        # conditional exile)
+        "Divine Smite",
+        # in by the label: a granted "you may exile target creature an opponent
+        # controls until this creature leaves the battlefield"
+        "Constricting Sliver",
+        # in by the label: "each player chooses two nontoken, non-Vehicle creatures
+        # they control. Exile them" (a forced exile, out of the edict key)
+        "Foreboding Steamboat",
+        # kept by a ledger row: a parked "if it's enchanted, exile target permanent"
+        "Krond the Dawn-Clad",
+        # kept by a ledger row: a parked "For each other player, exile up to one
+        # target creature that player controls"
+        "Kaya, Spirits' Justice",
+        # kept by a ledger row: "Metalcraft — If you control three or more
+        # artifacts, exile that creature" (an ability of its own)
+        "Dispatch",
+        # kept by a ledger row: "6 — Exile it" (a die row of its own)
+        "Six-Sided Die",
+    ],
+)
+def test_a_single_target_exile_is_exile_removal(name):
+    assert _served(name, "exile_removal") == {("you", "")}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Exile target creature you control, then return that card to the
+        # battlefield": a blink, no removal
+        "Cloudshift",
+        # "exile target player's graveyard": no permanent
+        "Bojuka Bog",
+        # "[-6]: Exile target nonland permanent." with loyalty 4: an ultimate, out
+        # of the removal keys (the coordinator's G118)
+        "Gideon Blackblade",
+    ],
+)
+def test_a_blink_a_graveyard_exile_and_an_ultimate_are_not_exile_removal(name):
+    assert not _served(name, "exile_removal")
+
+
+def test_exile_removal_rows_fire_on_their_pins():
+    assert {pin for row in bridges_for("exile_removal") for pin in row.pins} == {
+        "Krond the Dawn-Clad",
+        "O-Kagachi, Vengeful Kami",
+        "Stalking Leonin",
+        "Time to Reflect",
+        "Kaya, Spirits' Justice",
+        "Dispatch",
+        "Six-Sided Die",
+    }
+
+
+def test_the_exile_removal_lane_and_its_view_agree_on_every_snapshot_card():
+    for card in snapshot_records():
+        lane = any(_exile_removal(tree) for tree in trees_for(card, bulk=card))
+        assert lane == bool(card_key_view_links(card, "exile_removal")), card["name"]

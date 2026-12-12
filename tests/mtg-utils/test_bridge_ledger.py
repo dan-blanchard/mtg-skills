@@ -20,9 +20,9 @@ through the production W2c text-only path off the card's real bulk face
 """
 
 import ast
-import copy
 import dataclasses
 import inspect
+import pickle
 from collections.abc import Callable
 from functools import cache, lru_cache
 from pathlib import Path
@@ -35,6 +35,7 @@ from mtg_utils._card_ir.crosswalk import ConceptTree, build_concept_tree, tag_of
 from mtg_utils._card_ir.mirror.build import load_committed_schema
 from mtg_utils._card_ir.mirror.loader import strict_load_card
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.tree_store import _dumps
 from mtg_utils._card_ir.trees import _face_names, _text_only_trees
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
@@ -197,8 +198,11 @@ def _edited(tree: ConceptTree, texts: dict[str, str], *, oracle: str) -> Concept
     ``Unrecognized`` node's ``text``, and the grounding ``raw`` their concept
     nodes carry) and whose oracle is ``oracle``. Every presence read and every
     raw walk a match makes then sees the same edit, so the view can't drift from
-    what the ledger reads."""
-    edited = copy.deepcopy(tree)
+    what the ledger reads. The copy drops the memos reads left on the tree and
+    its nodes (``crosswalk.reads.MEMO_ATTR_PREFIX``, the tree store's pickling):
+    a gap that reads the links (``links.labels``) leaves values ``deepcopy``
+    cannot copy, and a memo is recomputed on demand."""
+    edited = pickle.loads(_dumps((tree,)))[0]
     for unit in edited.iter_units():
         mode = getattr(unit.node, "mode", None)
         if isinstance(mode, MirrorVariant) and str(mode.inner) in texts:

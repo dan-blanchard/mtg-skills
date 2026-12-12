@@ -642,7 +642,8 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
 # removal labels: two facts and a view per key"), each :func:`removes` and one
 # condition on the link's facts. A key's lane is a thin emitter over its view
 # once its slice lands (ADR-0070, "the removal lanes become labels, part one":
-# ``exile_until_leaves``); the other keys' lanes are still hand-written. One link
+# ``exile_until_leaves``, ``exile_removal``); the other keys' lanes are still
+# hand-written. One link
 # is in at most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
 # :func:`fights` and :func:`shrinks`; an O-Ring exile of one permanent is
 # also :func:`exiles_until_it_leaves`, and any of them that names a land is
@@ -705,14 +706,17 @@ def exiles_one(link: DeathLink) -> bool:
     """The ``exile_removal`` key's view: removal (:func:`removes`) by exiling
     one permanent (``reach`` one) that is not a land alone ("Exile target
     creature" — Swords to Plowshares), an exile that lasts until the card
-    leaves included (Oblivion Ring: :func:`exiles_until_it_leaves` too). A
-    blink is no removal (:func:`removes`)."""
+    leaves included (Oblivion Ring: :func:`exiles_until_it_leaves` too), and
+    not made by a planeswalker's ultimate (``ultimate``: the coordinator's G118
+    takes ultimates out of the removal keys — Gideon Blackblade's [-6], "Exile
+    target nonland permanent"). A blink is no removal (:func:`removes`)."""
     return (
         removes(link)
         and link.route == "move"
         and link.to == "exile"
         and link.reach == "one"
         and not _lands_only(link)
+        and not link.ultimate
     )
 
 

@@ -16,7 +16,6 @@ from mtg_utils._analysis.lanes._shared import (
     _GRANT_ABILITY_MOD_TAGS,
     _OPP_DISCARD_ACTORS,
     _PERMANENT_TYPES,
-    _RETURN_TARGET_TAGS,
     TOKEN_SUBTYPE_PAYOFF_KEYS,
     _choose_opponent_bound_discard,
     _is_generic_creature_filter,
@@ -57,7 +56,6 @@ from mtg_utils._card_ir.crosswalk import (
     discard_is_random,
     discard_recipient_scope,
     double_target_kind,
-    earlier_spell_target,
     effect_actor_scope,
     effect_filter,
     effect_owner_player_scope,
@@ -117,12 +115,9 @@ from mtg_utils._card_ir.mirror.runtime import (
     TypedMirrorNode,
 )
 from mtg_utils._card_ir.recovery import (
-    CARD,
     FOR_EACH,
     OTHER_PLAYER,
     SELF,
-    TARGET_OBJECT,
-    YOURS,
     is_theirs,
 )
 
@@ -1488,104 +1483,22 @@ def _walk_mass_bounce(
             yield unit, c
 
 
-# Recovered-exile subject gate (see the ``recovered_by == "exile"`` branch
-# inside _exile_removal): phase v0.104.0 parks an intervening-if exile ("if
-# it's enchanted, exile target permanent" — Krond the Dawn-Clad) as an
-# Unimplemented residue with no typed origin/destination/subject, and the
-# grammar's "exile" token also fires on graveyard-hate, top-of-library,
-# die-replacement and self-blink clauses. Only an exile whose own object is a
-# target permanent (the seam's ``TARGET_OBJECT`` and a permanent type, no card)
-# not limited to your own side is single-target removal.
-_PERMANENT_TYPE_WORDS: frozenset[str] = frozenset(
-    {
-        "Permanent",
-        "Creature",
-        "Artifact",
-        "Enchantment",
-        "Planeswalker",
-        "Battle",
-        "Land",
-    }
-)
-
-
-def _recovered_exile_removal(c: ConceptNode) -> bool:
-    subject = c.subject
-    return (
-        TARGET_OBJECT in subject
-        and CARD not in subject
-        and YOURS not in subject
-        and any(t in _PERMANENT_TYPE_WORDS for t in subject)
-    )
-
-
-# Retired 2026-10-25: ``EXILE_REMOVAL_REGEX``, the mined sweep pattern ("exile target
-# creature / permanent / artifact / …") this lane's Card IR read replaced (ADR-0027).
 def _exile_removal(tree: ConceptTree) -> list[Signal]:
-    """exile_removal — a SINGLE-TARGET exile of a battlefield permanent (CR
-    406.1 "without any way to return" / 115.1): Swords to Plowshares, Path to
-    Exile. A ``ChangeZone`` → Exile over a permanent-typed subject, with the
-    live arm's five vetoes read STRUCTURALLY (granularity a — the sibling
-    scans):
+    """``exile_removal|you|``: one permanent another player controls exiled,
+    not a land alone ("Exile target creature" — Swords to Plowshares), an exile
+    until the card leaves included (Oblivion Ring, also ``exile_until_leaves``).
+    A view over the derived links (ADR-0070): the ``links.labels.exiles_one``
+    label, which states each condition once. A blink is no removal (Cloudshift,
+    Eldrazi Displacer: the permanent comes straight back), nor an exile of your
+    own permanent, of a card in a graveyard or a hand (Bojuka Bog), or made by a
+    planeswalker's ultimate (Gideon Blackblade's [-6]: the coordinator's G118).
+    A card the links cannot read yet keeps the key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
 
-    * **blink** — exiling YOUR OWN (``Owned: You`` / controller-you subject —
-      Cloudshift) OR a sibling battlefield RETURN of the SAME object
-      (``ParentTarget``/``TrackedSet`` target — Eldrazi Displacer; checklist
-      #9). A sibling put of a DIFFERENT object (Path to Exile's searched land
-      — target ``Any``) does not veto;
-    * **zone** — a Graveyard/Hand origin or ``InZone`` subject (GY-hate /
-      cage setup — Bojuka Bog), not battlefield removal (checklist #2);
-    * **mass** — the ``ChangeZoneAll`` wipe is mass_removal (a different
-      tag, structurally disjoint);
-    * **haunt** — ``ExileHaunting`` is its own phase tag, never this
-      concept;
-    * **clone-from-mill** — a sibling ``BecomeCopy`` marks a copy setup, not
-      removal (Shadow Kin).
-
-    Scope "you".
-    """
-    for unit in tree.units:
-        czs = unit.effect_concepts("change_zone")
-        sib_return = any(
-            change_zone_dirs(s.node)[1] == "Battlefield"
-            and tag_of(getattr(s.node, "target", None)) in _RETURN_TARGET_TAGS
-            for s in czs
-        )
-        sib_clone = unit.has_effect("become_copy")
-        for c in czs:
-            # phase v0.104.0 fails closed on an intervening-if exile and
-            # parks it as an Unimplemented residue the ``exile`` token
-            # recovers (Krond the Dawn-Clad, O-Kagachi): no typed subject,
-            # so the clause's own words carry it (CR 406.1).
-            if c.recovered_by == "exile":
-                if not (sib_return or sib_clone) and _recovered_exile_removal(c):
-                    return [
-                        Signal("exile_removal", "you", "", c.raw, tree.name, "high")
-                    ]
-                continue
-            if tag_of(c.node) != "ChangeZone":
-                continue
-            origin, dest = change_zone_dirs(c.node)
-            if dest != "Exile":
-                continue
-            # "Tap target creature. Metalcraft — If you control three or more
-            # artifacts, exile that creature." (Dispatch): phase writes the
-            # ability-word sentence as a Spell ability of its own, its "that
-            # creature" a back-reference to the earlier ability's target.
-            sub = earlier_spell_target(tree, unit, c.node) or effect_filter(c.node)
-            if not (set(filter_core_types(sub)) & _PERMANENT_TYPES):
-                continue
-            if filter_controller(sub) == "You" or (
-                filter_owned_controller(sub) == "You"
-            ):
-                continue  # blink-your-own (CR 400.7), not removal
-            if origin in ("Graveyard", "Hand") or (
-                set(filter_inzone_zones(sub)) & {"Graveyard", "Hand"}
-            ):
-                continue  # GY-hate / cage setup (CR 406.2), not removal
-            if sib_return or sib_clone:
-                continue
-            return [Signal("exile_removal", "you", "", c.raw, tree.name, "high")]
+    if key_view_links(tree, "exile_removal"):
+        return [Signal("exile_removal", "you", "", "", tree.name, "high")]
     return []
 
 
