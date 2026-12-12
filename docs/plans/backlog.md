@@ -48,17 +48,20 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)
 
-- **From its review (2026-12-14), the next slices.** (i) FOUR PHASE MISPARSES SERVED AS EXILE
-  REMOVAL, each a `misparsed_shapes` row (the very next slice): Chandra, Fire of Kaladesh
-  ("exile her" typed as a `ChangeZone` of `ParentTarget`, the damage's target, and the
-  return clause swallowed: the only card with the shape); Hate Mirage (the copies parked,
-  the delayed "Exile them" typed on `ParentTarget`, the chosen creatures: the only delayed
-  exile in the view); Tetravus ("created with this creature" dropped: `Typed Token`, no
-  controller; Arcane Artisan, Dual Nature and Faerie Artisans share the shape and reach
-  `all`, the wipe family's); Nahiri's Warcrafting ("You may exile one of those cards" after
-  a `Dig` typed on `ParentTarget`, the damaged permanent: eleven cards have the shape, only
-  this one makes a link). (ii) THE CRIMES PAGE reads the keys: four untargeted exiles are
-  on it (Foreboding Steamboat, Grasping Giant, Sothera, the Supervoid, Tetravus); a serve
+- **From its review (2026-12-14), the next slices.** (i) The four phase misparses served as
+  exile removal are fixed (ADR-0070's amendment "four phase misparses the exile-removal key
+  exposed", 2026-12-14: Chandra, Fire of Kaladesh; Hate Mirage; Tetravus and Faerie Artisans;
+  Nahiri's Warcrafting). HELD from it, no phase form or no read: Arcane Artisan, Dual Nature
+  and Tombstone Stairwell ("tokens created with it", made for other players too: read as
+  every player's tokens, in every removal row on main and now, Commander theirs 1.2859 /
+  1.1208 / 1.1900) and Saproling Burst (its token instruction parked: 1.1895):
+  "created with" needs a link fact for the tokens a card's own ability made (CR 607.2c), which
+  phase does not type; Tetravus's and Faerie Artisans's filter is "your tokens", wider than
+  the text on your own side. Hate Mirage targets creatures you don't control, a crime as cast
+  (CR 700.13), but leaves the crimes page with its exile key: the crimes serve's slice should
+  read the target, not only the links. (ii) THE CRIMES PAGE reads the keys: three untargeted exiles are
+  on it (Foreboding Steamboat, Grasping Giant, Sothera, the Supervoid; Tetravus left with
+  (i)); a serve
   reads idents only, so reading `targeted` needs a new ident, and Aura spells
   (Crystallization, Morgul-Knife Wound) target as cast (CR 303.4a) and must stay: the
   `removal` key's slice. (iii) Constricting Sliver's granted exile "until ~ leaves the
@@ -73,12 +76,6 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   recovered exiles above), Dispatch and Six-Sided Die (an exile of an earlier ability's
   `ParentTarget`); `fight_makers` Gimli, Mournful Avenger (held recovered clause), Mythos of
   Illuna (the "instead" copy's added fight), Prepare // Fight (no phase face).
-- **Link misreads the exile label now serves** (in `exile_removal`, its avenue and the
-  `removal` preset): Chandra, Fire of Kaladesh (her own exile-and-return read as an exile of
-  a targeted planeswalker), Hate Mirage (the tokens it makes read as the opponents'
-  creatures), Tetravus (its own Tetravite tokens read as any permanent), Nahiri's
-  Warcrafting (the card looked at in the library read as the damaged permanent). Each a
-  leave-link fix of its own.
 - **Your own permanents exiled until the card leaves** (Glorious Protector, Phantom Steed,
   Mardu Siegebreaker, Yannik, Idris, Abdel Adrian: the owner's blink decision (2) of
   2026-12-13) left `exile_until_leaves` and no blink key serves them until the blink family's
@@ -3607,10 +3604,6 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   and Omnath, Locus of Rage 0.66 against 1.19. That is the arithmetic of a six- or seven-drop
   with few turns left and a hand low on lands, not a fault; lands other cards put in are not
   counted, which understates landfall in a ramp deck.
-- **Tetravus's removal link is its own tokens** (2026-11-30, the review of the removal fixes):
-  its "theirs" number comes from "exile any number of tokens created with this creature",
-  which takes only its own Tetravites; read as removal of an opponent's permanent it is
-  wrong at every number it has had (2.17 on main, 1.42 now in Commander).
 - **The Commander removal floor, re-derived** (2026-12-03, ADR-0070's amendment "the Commander
   floor's stopgap"; `~/mtg/tuner-work/cause-graph/impact/floor-stopgap/`). `COMMANDER.removal_floor`
   is 3.76, a stated stopgap: the level 22 of the 55 printed precons sit under on the removal
