@@ -18,6 +18,27 @@ as posted is in `docs/plans/phase-upstream-issues/filed/`). Every other draft an
 already in phase's confirmed-misparse census, ours, or a duplicate of an open
 phase-rs issue.
 
+**The removal floor's guard: what it leaves** (ADR-0070's amendment "the removal floor's
+guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
+`~/mtg/tuner-work/cause-graph/impact/removal-floor-guard/`)
+
+- **The interaction job's room is still a card count.** `swaps.job_room` (`min + 1 -
+  current`) decides when the row is full, so when a removal card's upgrade is weighed for
+  the theme, and `slot_full` keeps its card-room protection; the guard refuses in events
+  whatever that lets through. Reading "full" in events too (past the floor by the worth of
+  the card leaving) would release removal slots the count holds today: not asked for.
+- **Order effects.** The guard is checked as swaps land, so an early cut can be refused that
+  a later add would have allowed; the upgrade drain and a trim do not revisit a cut they
+  passed over (a cut passed over for an add already found is put back for the next issue).
+  The recheck's drop of an unfuelled add is never refused, so a deck can end under where
+  later swaps were weighed with that add's removals counted.
+- **Size cuts are not guarded.** `cuts.size_cuts` (a legality cut for an over-sized deck,
+  before the loop) can take a removal card, and the loop's count starts from the deck before
+  those cuts, as `job_room` does.
+- **The fixing pass reads a land cut alone**, as for an add of no removal (its add is picked
+  after its cuts are allowed): a removal land for a removal land is refused where the cut
+  alone would be.
+
 **The removal link gaps left** (ADR-0070's amendment "before the removal lanes become
 labels: the link gaps the census found", 2026-12-13; census
 `~/mtg/tuner-work/cause-graph/drafts/design-removal-label.md`, outputs
