@@ -38,6 +38,8 @@ build-signals-index = "mtg_utils.signals_index_build:main"
 bump-phase-pin = "mtg_utils.phase_bump:main"
 arena-crosscheck = "mtg_utils.arena_crosscheck:main"
 arena-log-export = "mtg_utils.arena_log_export:main"
+proof-kit = "mtg_utils.proof_kit:main"
+precon-score = "mtg_utils.precon_score:main"
 build-deck = "mtg_utils.build_deck:main"
 price-check = "mtg_utils.price_check:main"
 combo-search = "mtg_utils.combo_search:main"
@@ -85,6 +87,7 @@ where = ["src"]
 "mtg_utils.data.gauntlets" = ["*.json"]
 "mtg_utils.data.card_art" = ["*.txt"]
 "mtg_utils.data.twohg" = ["*.html"]
+"mtg_utils._proof_kit" = ["duck/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["../tests/mtg-utils"]
@@ -142,6 +145,23 @@ ignore = [
 "src/mtg_utils/cube_config.py" = [
     "E501",    # line length — REFERENCE_CUBES descriptions are data, not prose
 ]
+# The proof kit's workers, DuckDB scripts, verdict and cmp (ADR-0072) are the installed
+# kit's scripts ported with their statements as they were: a reviewer diffs them against
+# the scripts every earlier proof ran, and the dumps' bytes are the proof that nothing
+# moved. Style rules that would rewrite their statements are off there; every other rule
+# (and the formatter) holds. The kit's own modules (dump, cache, lock, ...) take no
+# exemption.
+"src/mtg_utils/_proof_kit/workers/*.py" = [
+    "ANN", "B007", "B023", "B905", "E401", "E402", "E501", "E741", "PERF102", "PT018",
+    "PTH", "SIM115", "SLF001",
+]
+"src/mtg_utils/_proof_kit/duck/*.py" = [
+    "ANN", "ARG001", "ARG005", "B007", "B905", "E501", "F541", "FBT002", "N818", "PLC0206",
+    "PLW2901", "PTH", "RET503", "RUF005", "SIM115", "SLOT000",
+]
+"src/mtg_utils/_proof_kit/{verdict,cmp}.py" = [
+    "ANN", "B905", "E501", "E741", "FURB171", "N806", "PLW2901", "PTH", "SIM115",
+]
 "src/mtg_utils/_card_ir/mirror/generated/*.py" = [
     "N801",    # class name CapWords — generated S_<ckey>/T_<ckey>__<tag> names
     #            encode (content_key, tag) VERBATIM, and that is load-bearing:
@@ -172,4 +192,15 @@ ignore = [
     "RUF001",  # ambiguous unicode — test data embeds real oracle text (the "−"
     #            in planeswalker abilities is Scryfall's U+2212, not a typo)
     "RUF012",  # mutable class attribute — test fixture classes don't need ClassVar
+]
+
+[tool.ty.src]
+# The proof kit's worker and DuckDB scripts (ADR-0072) are not this checkout's code to
+# type: a worker runs against a TARGET tree's mtg_utils (any commit), and a DuckDB script
+# in its own uv environment (duckdb, pyarrow), which this package must not depend on.
+exclude = [
+    "src/mtg_utils/_proof_kit/workers/*.py",
+    "!src/mtg_utils/_proof_kit/workers/_kit_guard.py",
+    "!src/mtg_utils/_proof_kit/workers/__init__.py",
+    "src/mtg_utils/_proof_kit/duck/",
 ]

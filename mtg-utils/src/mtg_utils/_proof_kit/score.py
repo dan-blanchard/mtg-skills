@@ -1,0 +1,359 @@
+"""The precon scoring runs: the installed ``go-quick.sh`` and ``go-full.sh``, ported.
+
+A run tunes the precon decks at one commit and lists the swaps that changed against a
+base run. Its inputs are PRIVATE (the decks and the guide articles) and stay outside the
+repo, in the scoring root (``roots.precon_score_root``): ``roots/<set>/`` for each of
+the three sets (``SETS``), each holding ``decks/``, ``articles/``, ``budgets.json`` and
+the Commander Spellbook cache. Every file a run writes lands in the scoring root, named
+by the run's tag (``misses-<set>-<run>.json``, ``diff-<set>-<base>-<run>.txt``, ...).
+
+QUICK (``go-quick.sh``): a detached worktree of the commit (``trees/t-<run>``), the
+signals index built there (``build-signals-index``) into the run's private cache
+(``cache-X/``, the installed name), ``docs/plans/precon-audit/misses.py`` OF THAT COMMIT
+on each set, the changed-swap list against the base run's ``misses-<set>-<base>.json``
+(``docs/plans/precon-audit/diffswaps.py`` of THIS checkout), the worktree removed. FULL
+(``go-full.sh``) adds, first, CI's checks on the worktree (optional: ``ci``), and, after
+the tuning, the three scoreboards side by side (``scoreboard.py`` of that commit, each
+under ``/usr/bin/time -l``) against the last full run's ``sb-<set>-<sbbase>.json``.
+
+The cache is refused as the proof kit's is (``cache.refuse``: never the real cache, the
+bulk linked in), and linked from the real card data only when it does not exist yet (an
+existing scoring cache is used as it is). ONE scoring run at a time (the scoring root's
+lock); a scoring run and a dump may overlap. A run refuses a tag whose files exist (a
+run's output is never overwritten).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from mtg_utils._proof_kit import cache as kit_cache
+from mtg_utils._proof_kit.dump import _side_by_side
+
+SETS = ("25", "ho", "fresh")
+CACHE = "cache-X"
+# every skill's test suite CI runs (.github/workflows/ci.yml)
+SUITES = (
+    "mtg-utils",
+    "deck-wizard",
+    "cube-wizard",
+    "rules-lawyer",
+    "deck-strat",
+    "lgs-search",
+    "deck-forge",
+    "proxy-printer",
+    "twohg-guide",
+)
+TAG = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+
+
+def _now() -> str:
+    return time.strftime("%H:%M:%S")
+
+
+def _tail(p: Path, n: int) -> str:
+    lines = p.read_text(errors="replace").splitlines() if p.exists() else []
+    return "\n".join(lines[-n:])
+
+
+def ci_checks(tree: Path, log: Path) -> None:
+    """CI's Python checks the way CI sees the machine (the installed ``tools/ci.sh``):
+    ruff check and format, ty, then every suite under an empty HOME and cache, the real
+    uv cache kept. The tails go to ``log``."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("MTG_SKILLS_CACHE_DIR", "VIRTUAL_ENV")
+    }
+    env.setdefault("UV_CACHE_DIR", str(Path.home() / ".cache" / "uv"))
+    with tempfile.TemporaryDirectory() as empty, log.open("w") as fh:
+
+        def run(
+            cmd: list[str], cwd: Path, extra: dict[str, str] | None = None, n: int = 1
+        ) -> None:
+            out = subprocess.run(
+                cmd,
+                cwd=cwd,
+                env={**env, **(extra or {})},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            lines = (out.stdout + out.stderr).splitlines()
+            fh.write("\n".join(lines[-n:]) + "\n")
+            fh.flush()
+
+        mu = tree / "mtg-utils"
+        run(["uv", "run", "ruff", "check", "src/", "../tests/"], mu)
+        run(["uv", "run", "ruff", "format", "--check", "src/", "../tests/"], mu)
+        run(["uvx", "ty", "check", "src/"], mu, n=2)
+        for suite in SUITES:
+            run(
+                [
+                    "uv",
+                    "run",
+                    "pytest",
+                    f"../tests/{suite}/",
+                    "-q",
+                    "-x",
+                    "-p",
+                    "no:cacheprovider",
+                ],
+                tree / suite,
+                {"HOME": empty, "MTG_SKILLS_CACHE_DIR": f"{empty}/cache"},
+                n=3,
+            )
+            fh.write(f"== {suite} done\n")
+
+
+class Run:
+    """One scoring run's names and steps (``kind`` ``quick`` or ``full``)."""
+
+    def __init__(
+        self,
+        root: Path,
+        repo: Path,
+        kind: str,
+        tag: str,
+        commit: str,
+        base: str,
+        sbbase: str | None = None,
+        *,
+        ci: bool = True,
+        say: Callable[[str], object] = print,
+    ) -> None:
+        for t in (tag, base, *([sbbase] if sbbase else [])):
+            if not TAG.match(t):
+                raise ValueError(f"a run's tag is letters and digits: {t!r}")
+        self.root, self.repo, self.kind, self.tag = root, repo, kind, tag
+        self.commit, self.base, self.sbbase = commit, base, sbbase or base
+        self.ci, self.say = ci, say
+        self.tree = root / "trees" / f"t-{tag}"
+        self.cache = root / CACHE
+        self.diffswaps = repo / "docs" / "plans" / "precon-audit" / "diffswaps.py"
+
+    def outputs(self) -> list[Path]:
+        names = [f"index-{self.tag}.log"]
+        for s in SETS:
+            names += [f"misses-{s}-{self.tag}.json", f"misses-{s}-{self.tag}.log"]
+            names += [f"diff-{s}-{self.base}-{self.tag}.txt"]
+            if self.kind == "full":
+                names += [f"sb-{s}-{self.tag}.json", f"sb-{s}-{self.tag}.txt"]
+        return [self.root / n for n in names]
+
+    def refusal(self) -> str | None:
+        exist = [p.name for p in self.outputs() if p.exists()]
+        if exist:
+            return (
+                f"REFUSED: run {self.tag}'s files exist ({', '.join(exist[:4])}): a "
+                "run never overwrites"
+            )
+        missing = [
+            str(self.root / f"misses-{s}-{self.base}.json")
+            for s in SETS
+            if not (self.root / f"misses-{s}-{self.base}.json").exists()
+        ]
+        if missing:
+            return f"REFUSED: the base run's files are missing: {', '.join(missing)}"
+        if self.kind == "full":
+            sb = [
+                s
+                for s in SETS
+                if not (self.root / f"sb-{s}-{self.sbbase}.json").exists()
+            ]
+            if sb:
+                return (
+                    f"REFUSED: the scoreboard base {self.sbbase} has no "
+                    f"sb-<set>-{self.sbbase}.json for {sb}"
+                )
+        roots = [s for s in SETS if not (self.root / "roots" / s / "decks").is_dir()]
+        if roots:
+            return f"REFUSED: {self.root / 'roots'} lacks the sets {roots}"
+        if not self.diffswaps.exists():
+            return f"REFUSED: {self.diffswaps} is missing (run from a checkout)"
+        if self.tree.exists():
+            return (
+                f"REFUSED: {self.tree} exists (a run of this tag is going, or was left)"
+            )
+        return None
+
+    def env(self) -> dict[str, str]:
+        env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+        env.update(PYTHONHASHSEED="0", MTG_SKILLS_CACHE_DIR=str(self.cache))
+        return env
+
+    def go(self) -> int:
+        why = self.refusal()
+        if why:
+            self.say(why)
+            return 2
+        if not self.cache.exists():
+            kit_cache.prepare(self.cache)
+        kit_cache.refuse(self.cache)
+        self.tree.parent.mkdir(parents=True, exist_ok=True)
+        add = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(self.repo),
+                "worktree",
+                "add",
+                "--detach",
+                str(self.tree),
+                self.commit,
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if add.returncode != 0:
+            self.say(f"worktree failed: {self.tree} {self.commit}")
+            return 1
+        try:
+            return self._steps()
+        finally:
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(self.repo),
+                    "worktree",
+                    "remove",
+                    "--force",
+                    str(self.tree),
+                ],
+                capture_output=True,
+                check=False,
+            )
+            subprocess.run(
+                ["git", "-C", str(self.repo), "worktree", "prune"], check=False
+            )
+            self.say(f"### done {_now()}")
+
+    def _steps(self) -> int:
+        short = subprocess.run(
+            ["git", "-C", str(self.tree), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        if self.kind == "quick":
+            self.say(f"### quick {self.tag} {short} base {self.base}, start {_now()}")
+        else:
+            self.say(
+                f"### full {self.tag} {short} base {self.base} (scoreboard base "
+                f"{self.sbbase}), start {_now()}"
+            )
+            if self.ci:
+                log = self.root / f"ci-{self.tag}.log"
+                ci_checks(self.tree, log)
+                hits = [
+                    ln
+                    for ln in log.read_text().splitlines()
+                    if "passed" in ln or "failed" in ln
+                ]
+                self.say(f"### ci done {_now()}: {' '.join(hits)}")
+        mu = self.tree / "mtg-utils"
+        env = self.env()
+        index_log = self.root / f"index-{self.tag}.log"
+        with index_log.open("w") as fh:
+            rc = subprocess.run(
+                ["uv", "run", "build-signals-index"],
+                cwd=mu,
+                env=env,
+                stdout=fh,
+                stderr=subprocess.STDOUT,
+                check=False,
+            ).returncode
+        if rc != 0:
+            self.say(f"index failed\n{_tail(index_log, 5)}")
+            return 1
+        self.say(f"### index done {_now()}")
+        audit = "../docs/plans/precon-audit"
+        for s in SETS:
+            sroot = self.root / "roots" / s
+            log = self.root / f"misses-{s}-{self.tag}.log"
+            with log.open("w") as fh:
+                rc = subprocess.run(
+                    ["uv", "run", "python", f"{audit}/misses.py", str(sroot)],
+                    cwd=mu,
+                    env=env,
+                    stdout=fh,
+                    stderr=subprocess.STDOUT,
+                    check=False,
+                ).returncode
+            if rc != 0:
+                self.say(f"misses {s} failed\n{_tail(log, 20)}")
+                return 1
+            shutil.copy(
+                sroot / "misses.json", self.root / f"misses-{s}-{self.tag}.json"
+            )
+            self.say(f"### misses {s} done {_now()}")
+        if self.kind == "full":
+
+            def board(s: str) -> None:
+                with (
+                    (self.root / f"sb-{s}-{self.tag}.txt").open("w") as out,
+                    (self.root / f"sbtime-{s}-{self.tag}.txt").open("w") as err,
+                ):
+                    subprocess.run(
+                        [
+                            "/usr/bin/time",
+                            "-l",
+                            "uv",
+                            "run",
+                            "python",
+                            f"{audit}/scoreboard.py",
+                            str(self.root / f"misses-{s}-{self.tag}.json"),
+                            str(self.root / "roots" / s),
+                            "--json",
+                            str(self.root / f"sb-{s}-{self.tag}.json"),
+                            "--diff",
+                            str(self.root / f"sb-{s}-{self.sbbase}.json"),
+                        ],
+                        cwd=mu,
+                        env=env,
+                        stdout=out,
+                        stderr=err,
+                        check=False,
+                    )
+
+            _side_by_side(*(lambda s=s: board(s) for s in SETS))
+            peaks = []
+            for s in SETS:
+                for ln in (
+                    (self.root / f"sbtime-{s}-{self.tag}.txt").read_text().splitlines()
+                ):
+                    if "maximum resident" in ln:
+                        peaks.append(f"{int(ln.split()[0]) / 1073741824:.1f}")
+            self.say(f"### scoreboards done {_now()}: peak GB {' '.join(peaks)}")
+        for s in SETS:
+            diff = self.root / f"diff-{s}-{self.base}-{self.tag}.txt"
+            with diff.open("w") as fh:
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(self.diffswaps),
+                        str(self.root / f"misses-{s}-{self.base}.json"),
+                        str(self.root / f"misses-{s}-{self.tag}.json"),
+                    ],
+                    stdout=fh,
+                    check=False,
+                )
+            if self.kind == "full":
+                sb = (self.root / f"sb-{s}-{self.tag}.txt").read_text().splitlines()
+                for i, ln in enumerate(sb, 1):
+                    if ln.startswith("TOTAL"):
+                        self.say(f"{i}:{ln}"[:200])
+                for ln in sb:
+                    if "PLAN  plan" in ln:
+                        self.say(ln[:60])
+            self.say(f"{s}: {_tail(diff, 1)}")
+        return 0
