@@ -104,13 +104,16 @@ _ABILITY_WORD_PREFIX = comb.value(
     None,
     comb.seq3(comb.keyword(_ABILITY_WORDS), comb.take_until("—"), comb.tag("—")),
 )
+
+
+def _head(words: frozenset[str]) -> comb.Parser[tuple[str, str, str]]:
+    """A clause's lead-in that opens on one of ``words`` and runs to its
+    comma ("When ~ is turned face up,")."""
+    return comb.seq3(comb.keyword(words), comb.take_until(","), comb.tag(","))
+
+
 _TRIGGER_PREFIX = comb.value(
-    None,
-    comb.seq3(
-        comb.keyword({"when", "whenever", "at", "as", "if"}),
-        comb.take_until(","),
-        comb.tag(","),
-    ),
+    None, _head(frozenset({"when", "whenever", "at", "as", "if"}))
 )
 # A replacement-timing wrapper ("The next time … would …, <effect>", "The first time
 # …, <effect>") — consume up to the comma so dispatch lands on the replacing effect
@@ -2654,9 +2657,7 @@ def trigger_condition_end(sentence: str) -> int:
 
 #: A clause's own trigger event at its head: "When …,", "Whenever …,", "At
 #: …," (not an "if" or an "as").
-_EVENT_HEAD = comb.seq3(
-    comb.keyword({"when", "whenever", "at"}), comb.take_until(","), comb.tag(",")
-)
+_EVENT_HEAD = _head(frozenset({"when", "whenever", "at"}))
 
 
 def opens_on_an_event(clause: str) -> bool:
