@@ -232,3 +232,36 @@ def test_a_bounce_of_your_crew_is_no_removal(board):
     card = test_card("Getaway Car")
     assert impact(card, board, "theirs")[0] == 0.0
     assert not removes_for_a_row(card, board)
+
+
+# ── Gap (v): "any number of" is a count its controller picks ────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "targeted"),
+    [
+        # "Exile any number of target creatures you control. Return those
+        # cards ..." (CR 601.2c: the player announces how many targets)
+        ("Eerie Interlude", True),
+        # "Exile any number of creatures you control, then return them ...":
+        # chosen on resolution, no target
+        ("Another Round", False),
+        # "exile any number of target nonland permanents you control, then
+        # return those cards ..."
+        ("Brago, King Eternal", True),
+        # a removal link of the same shape: "Destroy any number of target
+        # creatures."
+        ("Descent of the Dragons", True),
+    ],
+    ids=_id,
+)
+def test_any_number_is_a_count_its_controller_picks(name, targeted):
+    (link,) = [link for link in card_leave_links(test_card(name)) if link.any_number]
+    assert (link.reach, link.targets, link.targeted) == ("one", 1, targeted)
+
+
+def test_a_fixed_count_is_not_any_number():
+    # "Exile target creature you control, then return that card ..."
+    assert not any(
+        link.any_number for link in card_leave_links(test_card("Cloudshift"))
+    )

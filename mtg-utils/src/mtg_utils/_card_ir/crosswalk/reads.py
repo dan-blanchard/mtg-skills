@@ -8514,6 +8514,20 @@ def effect_target_count(root: object, effect_node: object) -> int:
     return value if isinstance(value, int) and value > 1 else 1
 
 
+def effect_takes_any_number(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node``'s wrapper takes as many of the objects it names
+    as its controller picks, with no most: phase's ``multi_target`` range with
+    no ``max``, of targets ("Exile any number of target creatures you
+    control" — Eerie Interlude; CR 601.2c: "If the spell has a variable
+    number of targets, the player announces how many targets they will
+    choose") or of a choice made on resolution ("Exile any number of
+    creatures you control" — Another Round). A count its controller chooses:
+    no sweep, and no fixed number (:func:`effect_target_count` reads 1)."""
+    owner = _find_owner_wrapper(root, effect_node)
+    most = getattr(owner, "multi_target", None)
+    return isinstance(most, TypedMirrorNode) and getattr(most, "max", None) is None
+
+
 def sacrifices_every_match(node: object) -> bool:
     """Whether a sacrifice takes EVERY permanent its filter matches ("Each
     player sacrifices all creatures they control" — Living Death, All Is Dust):

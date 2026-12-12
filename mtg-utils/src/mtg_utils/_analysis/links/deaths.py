@@ -97,6 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
+    effect_takes_any_number,
     effect_target_count,
     effect_targets_object,
     effect_trigger_def,
@@ -903,6 +904,13 @@ class DeathLink:
     #: How many targets one use chooses ("Destroy six target creatures" —
     #: Hex: 6), 1 for any other link (``reads.effect_target_count``).
     targets: int = 1
+    #: Whether one use takes as many of the permanents it names as its
+    #: controller picks, with no most (``reads.effect_takes_any_number``:
+    #: "Exile any number of target creatures you control" — Eerie Interlude;
+    #: "Exile any number of creatures you control" — Another Round; CR
+    #: 601.2c): a count its controller chooses, where :attr:`reach` stays
+    #: ``one`` and :attr:`targets` 1. Read by nothing yet.
+    any_number: bool = False
     #: Whether the permanent that leaves is a target the link's controller
     #: chose (CR 115.1; ``reads.effect_targets_object``; a clause phase left
     #: unparsed by the recovery stage's ``TARGET_OBJECT`` mark). Not
@@ -1209,6 +1217,7 @@ def _death_link(
     spares: tuple[str, ...] = (),
     keeps: int = 0,
     targets: int = 1,
+    any_number: bool = False,
     targeted: bool = False,
     amount_x: bool = False,
     one_player: bool = False,
@@ -1260,6 +1269,7 @@ def _death_link(
         spares=spares,
         keeps=keeps,
         targets=targets,
+        any_number=any_number,
         targeted=targeted,
         amount_x=amount_x,
         one_player=one_player,
@@ -2173,6 +2183,9 @@ def _link(
         targets=effect_target_count(root, node)
         if root is not None and reach == "one"
         else 1,
+        any_number=root is not None
+        and reach == "one"
+        and effect_takes_any_number(root, node),
         # a target the controller chose; never the object an Aura or
         # Equipment is on (CR 115.1b)
         targeted=not on_host
