@@ -7,9 +7,22 @@ from the card's oracle text and the number's own pieces."""
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.labels import removes
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, bodies, impact
+from mtg_utils._analysis.links.labels import removes, removes_for_a_row
 from mtg_utils.testkit import test_card, test_signals
+
+#: The half-width of the range around a hand value, well inside every move.
+WITHIN = 0.002
+
+BOARDS = (LIMITED, BRAWL, COMMANDER)
+
+
+def _id(value: object) -> str:
+    """A parametrized case's id: a board by its name, anything else as is."""
+    return getattr(value, "name", None) or str(value)
 
 
 def _keys(name: str) -> set[str]:
@@ -43,3 +56,44 @@ def test_chandra_exiles_herself_and_returns_transformed():
     # her Magic Origins siblings' keys (Kytheon, Hero of Akros; Jace, Vryn's
     # Prodigy): the maker view takes a transformed return out later (G122 (1))
     assert {"self_blink|you|", "blink_flicker|you|enabler"} <= keys
+
+
+# ── Token copies parked, their delayed exile typed on the chosen creatures ──
+
+
+@pytest.mark.parametrize(
+    ("board", "hand"), list(zip(BOARDS, (0.7380, 0.7667, 0.8416), strict=True)), ids=_id
+)
+def test_hate_mirage_exiles_the_tokens_it_made(board, hand):
+    # "Choose up to two target creatures you don't control. For each of those
+    # creatures, create a token that's a copy of that creature. Those tokens
+    # gain haste. Exile them at the beginning of the next end step." The
+    # tokens are the caster's (CR 111.2), and they are what is exiled: no
+    # creature of another player leaves (main 0.6842 / 0.6978 / 0.7697 of the
+    # opponents' creatures, in every removal row). By hand: one token a cast
+    # (the token count takes "up to two" as one), in the share of seen copies
+    # of a four-mana spell that are cast (``impact.cast_by``): 0.7380 /
+    # 0.7667 / 0.8416 on limited / Brawl / Commander (main 0: the copies parked).
+    card = test_card("Hate Mirage")
+    (exile,) = card_leave_links(card)
+    assert (exile.whose, exile.tokens_only, exile.reach, exile.delivery) == (
+        "yours",
+        True,
+        "all",
+        "delayed",
+    )
+    assert not removes(exile)
+    assert impact(card, board, "theirs")[0] == 0.0
+    assert not removes_for_a_row(card, board)
+    assert hand - WITHIN < bodies(card, board) < hand + WITHIN
+
+
+def test_hate_mirage_keys_are_twinflames():
+    keys = _keys("Hate Mirage")
+    assert "exile_removal|you|" not in keys
+    assert not any(k.startswith("keyword_grant_target|") for k in keys)
+    assert {
+        "end_step_sacrifice|you|",
+        "keyword_bodies|you|haste",
+        "token_copy_makers|you|",
+    } <= keys

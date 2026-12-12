@@ -2768,3 +2768,36 @@ def test_self_exile_transformed_canary():
     # nonland card from it. Exile that card." (Tidehollow Sculler)
     (sculler,) = test_phase_records("Tidehollow Sculler")
     assert correct_misparsed_shapes(sculler) is sculler
+
+
+@pytest.mark.retirement_canary
+def test_parked_copies_exiled_canary():
+    """Hate Mirage's "For each of those creatures, create a token that's a copy
+    of that creature. Those tokens gain haste. Exile them at the beginning of
+    the next end step.": phase parks the copies (``unparsed_quantity``) and
+    types the haste and the delayed exile on ``ParentTarget``, the chosen
+    creatures. The stage writes Twinflame's copy (a ``CopyTokenOf`` of
+    ``ParentTarget`` owned by the ``Controller``) and Saheeli, the Gifted's
+    grant on ``LastCreated`` and delayed exile of the ``TrackedSet``; Twinflame,
+    which phase types so, is left alone."""
+    (rec,) = test_phase_records("Hate Mirage")
+    (ability,) = rec["abilities"]
+    copies = ability["sub_ability"]
+    assert copies["effect"]["type"] == "Unimplemented", (
+        "misparsed_shapes parked copies exiled: RETIRE-READY — phase types "
+        "Hate Mirage's copies. Delete the row and this canary."
+    )
+    (fixed,) = correct_misparsed_shapes(rec)["abilities"]
+    copies = fixed["sub_ability"]
+    assert copies["effect"]["type"] == "CopyTokenOf"
+    assert copies["effect"]["target"] == {"type": "ParentTarget"}
+    assert copies["effect"]["owner"] == {"type": "Controller"}
+    grant = copies["sub_ability"]["effect"]
+    assert grant["type"] == "GenericEffect"
+    assert grant["static_abilities"][0]["affected"] == {"type": "LastCreated"}
+    delayed = copies["sub_ability"]["sub_ability"]["effect"]
+    assert delayed["uses_tracked_set"] is True
+    assert delayed["effect"]["effect"]["target"]["type"] == "TrackedSet"
+    assert rec["abilities"][0]["sub_ability"]["effect"]["type"] == "Unimplemented"
+    (twinflame,) = test_phase_records("Twinflame")
+    assert correct_misparsed_shapes(twinflame) is twinflame

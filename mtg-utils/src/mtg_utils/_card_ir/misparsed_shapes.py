@@ -665,6 +665,31 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Chandra's alone. ``test_self_exile_transformed_canary`` fails once phase
   types the card or the return.
 
+* **Token copies parked, their haste and delayed exile typed on the chosen
+  creatures.** "Choose up to two target creatures you don't control. For
+  each of those creatures, create a token that's a copy of that creature.
+  Those tokens gain haste. Exile them at the beginning of the next end
+  step." (Hate Mirage) is parsed as the ``TargetOnly``, the copies parked
+  (an ``Unimplemented`` ``unparsed_quantity``), then the haste grant and a
+  delayed ``ChangeZone`` to ``Exile`` both on ``ParentTarget``: the chosen
+  creatures, another player's. By the text the tokens are made and owned
+  by the spell's controller (CR 111.2) and they are what gains haste and is
+  exiled. The copies are written in the form phase types for "For each of
+  them, create a token that's a copy of that creature" (Twinflame: a
+  ``CopyTokenOf`` of ``ParentTarget``, one each, owned by the
+  ``Controller``), and the grant and the exile in the form it types for
+  "Those tokens gain haste. Exile those tokens at the beginning of the next
+  end step" (Saheeli, the Gifted's [-7]: the grant on ``LastCreated`` for
+  good, the delayed exile of the ``TrackedSet`` from the battlefield with
+  ``uses_tracked_set``). Gate: a chain headed by a ``TargetOnly`` holding an
+  ``Unimplemented`` whose clause the clause grammar reads as one token copy
+  of each chosen creature
+  (:func:`~mtg_utils._card_ir.clause_grammar.copies_each_chosen`) and,
+  after it, a delayed trigger exiling ``ParentTarget``. Census at v0.133.0
+  (``impact/exile-misparses/rowcensus.txt``): the structure alone takes
+  Hate Mirage alone; the grammar reads the parked clause the row writes.
+  ``test_parked_copies_exiled_canary`` fails once phase types the copies.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -691,6 +716,7 @@ from mtg_utils._card_ir.clause_grammar import (
     binding_sentence,
     chooses_without_target,
     chosen_creature,
+    copies_each_chosen,
     drawn_card_subtype,
     escape_trigger,
     guard_sentence,
@@ -2802,6 +2828,99 @@ def _swallowed_self_transforms(rec: dict) -> list[tuple[dict, SelfTransform]]:
     return out
 
 
+class _ParkedCopies(NamedTuple):
+    """A parked token copy of each chosen creature, the grants between it and
+    the delayed exile that names the tokens, and that delayed exile."""
+
+    copies: dict
+    grants: tuple[dict, ...]
+    exile: dict
+
+
+def _exiles_parent_later(body: dict) -> dict | None:
+    """The body a delayed trigger (``CreateDelayedTrigger``) runs where it is a
+    ``ChangeZone`` to ``Exile`` of ``ParentTarget``, else ``None``."""
+    effect = body.get("effect") or {}
+    inner = (
+        effect.get("effect") if effect.get("type") == "CreateDelayedTrigger" else None
+    )
+    moved = (inner or {}).get("effect") or {}
+    if (
+        moved.get("type") == "ChangeZone"
+        and moved.get("destination") == "Exile"
+        and (moved.get("target") or {}).get("type") == "ParentTarget"
+    ):
+        return body
+    return None
+
+
+def _parked_copies_exiled(rec: dict) -> list[_ParkedCopies]:
+    """Each chain headed by a ``TargetOnly`` holding an ``Unimplemented`` whose
+    clause the clause grammar reads as one token copy of each chosen creature
+    (:func:`~mtg_utils._card_ir.clause_grammar.copies_each_chosen`) and, after
+    it, a delayed exile of ``ParentTarget``, with the ``GenericEffect`` grants
+    between the two that name ``ParentTarget``: 1 card at v0.133.0 (Hate
+    Mirage)."""
+    out: list[_ParkedCopies] = []
+    for head in _head_bodies(rec):
+        if (head.get("effect") or {}).get("type") != "TargetOnly":
+            continue
+        chain = list(_chain(head))
+        for at, body in enumerate(chain):
+            effect = body.get("effect") or {}
+            if effect.get("type") != "Unimplemented" or not copies_each_chosen(
+                str(effect.get("description") or "")
+            ):
+                continue
+            later = chain[at + 1 :]
+            exile = next((b for b in later if _exiles_parent_later(b)), None)
+            if exile is None:
+                continue
+            grants = tuple(
+                b
+                for b in later[: later.index(exile)]
+                if (b.get("effect") or {}).get("type") == "GenericEffect"
+                and any(
+                    (s.get("affected") or {}).get("type") == "ParentTarget"
+                    for s in b["effect"].get("static_abilities") or ()
+                )
+            )
+            out.append(_ParkedCopies(body, grants, exile))
+    return out
+
+
+#: "create a token that's a copy of that creature" for each chosen creature, as
+#: phase types it after a ``TargetOnly`` (Twinflame).
+_COPY_OF_EACH_CHOSEN = {
+    "type": "CopyTokenOf",
+    "target": {"type": "ParentTarget"},
+    "owner": {"type": "Controller"},
+    "enters_attacking": False,
+    "tapped": False,
+    "count": {"type": "Fixed", "value": 1},
+    "extra_keywords": [],
+}
+
+
+def _write_parked_copies(read: _ParkedCopies) -> None:
+    """Write the copies, the grants on them and their delayed exile in phase's
+    forms (Twinflame's copy; Saheeli, the Gifted's grant and exile), in place
+    on ``read``'s bodies (already copies)."""
+    read.copies["effect"] = copy.deepcopy(_COPY_OF_EACH_CHOSEN)
+    for grant in read.grants:
+        effect = grant["effect"]
+        for static in effect.get("static_abilities") or ():
+            if (static.get("affected") or {}).get("type") == "ParentTarget":
+                static["affected"] = {"type": "LastCreated"}
+        effect["target"] = {"type": "LastCreated"}
+        effect["duration"] = "Permanent"
+    delayed = read.exile["effect"]
+    moved = delayed["effect"]["effect"]
+    moved["origin"] = "Battlefield"
+    moved["target"] = {"type": "TrackedSet", "id": 0}
+    delayed["uses_tracked_set"] = True
+
+
 def _dealt_this_turn(dealt: int) -> dict:
     """ "~ has dealt N or more damage this turn" as phase types it with the
     card as the damage's source (Whirling Dervish's ``DamageDealtThisTurn``),
@@ -3017,7 +3136,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     token_unlesses = _token_trigger_unlesses(rec)
     to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
     self_transforms = _swallowed_self_transforms(rec)
+    parked_copies = _parked_copies_exiled(rec)
     found = (
+        parked_copies,
         self_transforms,
         to_an_opponent,
         token_unlesses,
@@ -3080,6 +3201,14 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"] = {"type": "SelfRef"}
         target["condition"] = condition
         target["sub_ability"] = _transformed_return(condition)
+    for read in parked_copies:
+        copies, exile = memo[id(read.copies)], memo[id(read.exile)]
+        made = tuple(memo[id(b)] for b in read.grants)
+        assert isinstance(copies, dict)
+        assert isinstance(exile, dict)
+        made_grants = tuple(b for b in made if isinstance(b, dict))
+        assert len(made_grants) == len(made)
+        _write_parked_copies(_ParkedCopies(copies, made_grants, exile))
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)

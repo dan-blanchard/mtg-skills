@@ -3641,3 +3641,26 @@ def self_exile_transformed(description: str) -> SelfTransform | None:
         return SelfTransform(dealt=None)
     word = comb.norm_word(condition[0][3])
     return SelfTransform(dealt=int(word) if word.isdigit() else _NUMBER_WORDS[word])
+
+
+# ── A token copy of each chosen creature ───────────────────────────────────────
+
+_COPY_OF_EACH_CHOSEN = comb.seq(
+    comb.phrase({"for"}, {"each"}, {"of"}),
+    comb.alt(comb.phrase({"those"}, {"creatures"}), comb.keyword({"them"})),
+    comb.phrase(
+        {"create"}, {"a"}, {"token"}, {"thats"}, {"a"}, {"copy"}, {"of"}, {"that"}
+    ),
+    comb.keyword({"creature"}),
+)
+
+
+def copies_each_chosen(clause: str) -> bool:
+    """Whether a clause makes one token copy of each creature the ability
+    chose, where it says that and nothing before it: "For each of those
+    creatures, create a token that's a copy of that creature" (Hate Mirage;
+    Twinflame's "For each of them, …"). The tokens are the creating player's
+    (CR 111.2: "The player who creates a token is its owner. The token enters
+    the battlefield under that player's control"), each with the copiable
+    values of the creature it copies (CR 707.2)."""
+    return _COPY_OF_EACH_CHOSEN.run(clause) is not None
