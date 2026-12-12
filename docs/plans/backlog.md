@@ -70,6 +70,21 @@ the link gaps the census found", 2026-12-13; census
   leaves pages.
 - **One tag set, two copies**: `lanes._shared._SELF_BLINK_RETURN_TAGS` holds the same tags
   as `reads.BLINK_RETURNS | _ONE_OBJECT_REFERENCES` (the simplify pass left the lane alone).
+- **A transformed return is not a link fact** (for G122 (1)'s maker view, which takes
+  transformed returns out): the tree's `enter_transformed` is true on the 29 front-face Sagas
+  and the creature fronts, false on the 10 back-face Sagas that return "(front face up)"
+  (The Argent Etchings; Fate Reforged), which only the link's `back_face` tells apart. The
+  view needs both, or a link fact read from them.
+- **Lumbering Battlement's dropped "until it leaves the battlefield"** ("exile any number of
+  other nontoken creatures you control until it leaves the battlefield"): phase writes
+  `duration: null` where Glorious Protector's same clause has `UntilHostLeavesPlay`, so the
+  link reads `back ""`; the census's 13 own until-leaves exiles (the owner's boundary (2))
+  miss it. A `misparsed_shapes` row; no number moves (the removal number counts an
+  until-leaves exile as leaving).
+- **A granted until-leaves exile reads `back ""`**: `deaths._comes_back` reads an ability
+  with no unit (a granted one) for `blink` only, so Constricting Sliver's "Sliver creatures
+  you control have 'When this creature enters, you may exile target creature an opponent
+  controls until this creature leaves the battlefield.'" is read as an exile for good.
 
 **The removal link gaps left** (ADR-0070's amendment "before the removal lanes become
 labels: the link gaps the census found", 2026-12-13; census
