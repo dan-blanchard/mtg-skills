@@ -153,3 +153,9 @@ already misreads the first three); and four untargeted exiles on the crimes page
 Steamboat, Grasping Giant, Sothera, the Supervoid, Tetravus), until the crimes serve reads
 `targeted` in the `removal` key's slice.
 
+On the rebased code CI's checks pass (`ci-b188c2a5.txt`: 15,287 passed, every skill suite
+passed); the quick comparison and then the merge-gate dump against that main's baseline
+read alike: lanes on 69 cards, no number, link fact or need page (the quick mode's first
+use on a slice: 5 minutes 47 seconds against about 16, its clean-card sample equal).
+Scoring run N165 (quick, against N164 = main): no precon's swaps change.
+
