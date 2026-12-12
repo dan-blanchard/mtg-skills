@@ -1578,7 +1578,7 @@ def _exile_removal(tree: ConceptTree) -> list[Signal]:
             if filter_controller(sub) == "You" or (
                 filter_owned_controller(sub) == "You"
             ):
-                continue  # blink-your-own (CR 603.6e), not removal
+                continue  # blink-your-own (CR 400.7), not removal
             if origin in ("Graveyard", "Hand") or (
                 set(filter_inzone_zones(sub)) & {"Graveyard", "Hand"}
             ):

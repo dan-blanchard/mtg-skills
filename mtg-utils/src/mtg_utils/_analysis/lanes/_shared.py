@@ -682,8 +682,8 @@ def _choose_opponent_bound_discard(unit: AbilityUnit) -> object | None:
     return getattr(sub, "effect", None) if sub is not None else None
 
 
-# Sibling-return target tags marking the SAME exiled object coming back (CR
-# 603.6e) — the blink tell the exile_removal lane vetoes on.
+# Sibling-return target tags marking the SAME exiled object coming back (as a
+# new object, CR 400.7) — the blink tell the exile_removal lane vetoes on.
 _RETURN_TARGET_TAGS: frozenset[str] = frozenset(
     {"ParentTarget", "TrackedSet", "TrackedSetFiltered"}
 )

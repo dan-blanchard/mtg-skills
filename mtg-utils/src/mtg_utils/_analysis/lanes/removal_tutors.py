@@ -926,7 +926,7 @@ def _removal(tree: ConceptTree) -> list[Signal]:
       Realms) is a protective/reset UTILITY effect, never removal — it
       can't touch an opponent's permanent at all. UNLIKE the exile-lane's
       blink veto, an UNRESTRICTED single target that CAN (but need not)
-      hit your own permanent is NOT excluded: exile+return (CR 603.6e
+      hit your own permanent is NOT excluded: exile+return (CR 400.7
       "blink") is vetoed there because the SAME object is guaranteed back
       this turn; a tuck has no such guarantee (CR 701.24a shuffles the
       library immediately), so Oblation's "target nonland permanent" (no
@@ -1403,7 +1403,7 @@ def _walk_removal_answers(
                 if filter_controller(sub) == "You" or (
                     filter_owned_controller(sub) == "You"
                 ):
-                    continue  # blink-your-own (CR 603.6e), not removal
+                    continue  # blink-your-own (CR 400.7), not removal
                 if _origin in ("Graveyard", "Hand") or (
                     set(filter_inzone_zones(sub)) & {"Graveyard", "Hand"}
                 ):
