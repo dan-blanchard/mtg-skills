@@ -53,13 +53,46 @@ labels: the link gaps the census found", 2026-12-13; census
   the Depths' emblem (an ultimate, the removal family's Q5); Prepare // Fight's dropped face.
 - **`targeted` on the recovered links** (the rebase onto the removal labels' facts): Chandra,
   Bold Pyromancer's [-7] planeswalker link reads targeted (her ruling: it "targets only the
-  player"; the recovery marks do not say which arm of a mass clause the target is); Light Up
+  player"; the recovery marks do not say which arm of a mass clause the target is). Light Up
   the Night's "that target" and Nahiri's Wrath's "each of up to X target creatures and/or
-  planeswalkers" carry no `TARGET_OBJECT` mark and read untargeted. Needs: a mark on the
-  target arm's own types.
-- **Combustion Man's own side** (a question, not built): its parked "unless" reads the
-  condition value on both shares (0.4074 on Commander yours); read as G58's declined option
-  it would be 0.5820.
+  planeswalkers" carried no `TARGET_OBJECT` mark (their links are held since fix round 1:
+  an X amount). Needs: a mark on the target arm's own types.
+- **A recovered clause that opens on its own event is held** (fix round 1): "When …,",
+  "Whenever …," or "At …," at the head of a parked clause is a condition neither the terms
+  record nor the recovery marks, at a moment the unit's delivery does not give
+  (`deaths._recovered_held`). Gimli, Mournful Avenger ("When this ability resolves for the
+  third time this turn": a count), Keranos, God of Storms ("Whenever you reveal a nonland
+  card this way": read at cast, where it comes on each of your turns), Magma Pummeler
+  ("When one or more counters are removed from ~ this way": read at cast, where it comes as
+  it is dealt damage), Hans Eriksson ("When you put a creature card onto the battlefield
+  this way"), Argentum Masticore ("When you discard a card this way", under the
+  controller's own "unless you discard": G58 reads that option declined, COST prices the
+  discard; no ruling settles which). Needs: the event read as a trigger of its own, its
+  qualifier a condition (G48), its delivery the event's.
+- **A recovered damage clause of no stated amount is held** (fix round 1): an X or a count
+  the shared grammar cannot place is not read as a kill of any creature
+  (`deaths._recovered_amount`): Porcuparrot (the times it mutated, 0 unless it mutated),
+  Mount Velus Manticore, Zenith Flare, Niv-Mizzet, Guildpact, Morgue Burst, Ian the
+  Reckless, Voracious Dragon (Goblins devoured), Rumbling Aftershocks (times kicked; its
+  "kicked spell" qualifier is a condition by G48), Sentinel Tower (its trigger phase cannot
+  type), Toralf, God of Fury's excess, Invasion of Tarkir's "X plus 2", and the planeswalker
+  and battle links of such clauses (Bonfire of the Damned, Light Up the Night, Nahiri's
+  Wrath). Needs: a grammar read of the count onto the link's `counts`, as a typed counted
+  amount is read.
+- **Main's older recovered damage links read no amount** (`deaths._recovered_link`'s, not
+  this slice's): 70 cards hold one, 21 of them (19 legal somewhere) state a fixed amount the
+  grammar reads (`clause_grammar.stated_damage`: Chandra Nalaar 10, Homing Lightning 4,
+  Izzet Staticaster 1, Razor Boomerang 1, Shuriken 2, Trailblazer's Torch 2, …), each read
+  as a full kill; 49 state an X or a count. Left as they read (fix round 1 changes only the
+  slice's links).
+- **A typed trigger's event qualifier reads no condition** (seen with Rumbling
+  Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
+  Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the
+  typed links too, where G48 gives the condition value until the event's rate reads it;
+  only an event phase writes as the trigger's condition (the L48 rows) takes it.
+- **Burning of Xinye's "You destroy four lands you control"** reads either side's:
+  `deaths._recovered_side` never gives yours (facts only: lands, which no number reads).
+- **Aggressive Biomancy's X fights** read as one fight (one copy's added trigger): a floor.
 
 **From the cause-graph exploration (2026-11-27, grilled 2026-11-28; `docs/plans/cause-graph-exploration-2026-11-27.md`, results in `~/mtg/tuner-work/cause-graph/`)**
 

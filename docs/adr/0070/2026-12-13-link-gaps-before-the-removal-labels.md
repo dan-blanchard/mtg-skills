@@ -53,7 +53,7 @@ reading with no "any target" (Urborg Stalker's "if that player controls a ... pe
 Avacyn's Judgment's madness arm, Heretic's Punishment).
 
 Movers (verdict `verdict-e0e7b34a-vs-main.txt`: numbers on 29 cards, 19 legal; the
-removal row on 35, 26 legal; link facts on 76; lanes 0; scan 31 rows ok). The five largest,
+removal row on 35, 23 legal; link facts on 76; lanes 0; scan 31 rows ok). The five largest,
 the hand value the number's own pieces:
 
 | card | side, board | main | now | hand |
@@ -130,7 +130,8 @@ Equipment attached to that creature" now asks that the host be an object named e
 (`_attached_to_an_earlier_object`). End Hostilities reads as Fumigate to the last digit
 (1.8973 / 1.4479 / 6.4962 on their side, was 0.6830 / 0.6846 / 0.7656); Day of Black Sun 0
 to 1.6924 / 1.3827 / 6.4247 (Fumigate's sweep at mana value 5 x the share of creatures of
-mana value at most the X its caster picks). Both into the wipe row on every board, Day of
+mana value at most the X the cast turn's mana pays (6 on Commander, 5 on Brawl, 4 on
+limited)). Both into the wipe row on every board, Day of
 Black Sun into the removal row. Left: "Destroy the rest" (Divine Reckoning, Last One
 Standing), which phase writes as the very set chosen: a `misparsed_shapes` row writing the
 destroy of what was not chosen, with its keeps, would close it.
@@ -166,9 +167,9 @@ drops the face). Storm Cauldron's land link is read, and moves no number.
 Combustion Man ("destroy target permanent unless its controller has Combustion Man deal
 damage to them equal to his power"): the record reads its parked "unless" as a condition
 on both shares (ONE-VALUE), your side 0.4074 on Commander. Read as G58's "unless [you do
-something else]" of the controller's own, declined, your side would be 0.5820. G110 says
-G58 "is not stretched" past a permanent of your choice sacrificed; built at the condition
-value, handed back.
+something else]" of the controller's own, declined, your side would be 0.5820. G110 REVISED
+(2026-12-11) applies G58 word for word to an "unless you ..." of the controller's own; read
+so, your side is 0.5820. Built in fix round 1 (below).
 
 ### The simplify pass (d975f233)
 
@@ -185,7 +186,11 @@ Sun, End Hostilities), each named in a gap above or legal nowhere; link facts on
 lanes 0; the table scan 31 rows, every one ok. Need pages: 457 of 503 Commander and 316 of
 342 Historic Brawl pages change in order or value; none in its top 10 on either board; in
 its top 25 one Commander page, "token maker consumers" (5 commanders): Aether Membrane
-enters, Akim, the Soaring Wind leaves (`topn.txt`, `topn-brawl.txt`). CI's checks the way
+enters, Akim, the Soaring Wind leaves (`topn.txt`, `topn-brawl.txt`). That change, and part
+of the 457 / 316, come from the kit computing need pages only over cards that have a link
+(`kit/needs.py`): Aether Membrane satisfies the page through its Wall ident on main too, and
+193 Commander and 159 Historic Brawl pages differ only by cards that gained their first
+link, which the kit cannot tell from a real move. CI's checks the way
 CI sees the machine (`ci-d975f233.txt`): ruff, format and `ty` clean; mtg-utils 15,071
 passed, 961 skipped, and every skill's suite passed. The standing checks
 (`standing-checks-d975f233-dirty.txt`, moved into the slice's folder; "dirty" for these
@@ -270,3 +275,95 @@ CI's checks the way CI sees the machine (`ci-c1d52a25.txt`): ruff, format and `t
 mtg-utils 15,150 passed, 961 skipped, and every skill's suite passed. The standing checks
 (`standing-checks-c1d52a25-dirty.txt`, moved into the slice's folder; "dirty" for these
 docs): PASS (a/b 40 PASS, c PASS).
+
+### Fix round 1 (2026-12-13): what the review found
+
+The review (`~/mtg/tuner-work/cause-graph/drafts/review-removal-link-gaps.md`) named three
+kinds of number on the slice's links that did not follow the owner's rulings or over-read;
+the coordinator ruled each (brief `drafts/brief-removal-link-gaps-fix1.md`). Three commits
+and a simplify pass (37560b9e); outputs in `removal-link-gaps/fix1-37560b9e/` (the full
+dump), `fix1-movers.txt` (every card this round moves, with main's, the rebased slice's
+and this round's values), `verdict-fix1-vs-main.txt` and `verdict-fix1-vs-rebased.txt`.
+Hand values are the number's own pieces (`hand2.py`) beside a typed twin's.
+
+**1. An "unless" its object's controller decides (3d0989c2).** The cause: the recovery
+stage marks a parked "unless" "a condition", which the terms record reads as a condition
+on every share. It now marks a parked "unless" (`reads.PARKED_UNLESS`) on an object other
+than the card and not named yours, whose payer the shared clause grammar reads as that
+object's controller and whose clause states no other condition
+(`clause_grammar.unless_by_its_controller`), with `recovery.UNLESS_BY_ITS_CONTROLLER`;
+the record holds it as a decider who may be the controller (`target_controller`, "unless",
+aligned: the clause acts on that permanent), as a typed "unless its controller pays" is.
+On your share the decider is you: G58 as G110 REVISED applies it ("an 'unless [you do
+something else]' of the controller's own is the controller's option, declined"; CR
+118.12a), so the destroy happens in full. Combustion Man yours 0.4074 / 0.3993 / 0.2715
+to 0.5820 / 0.5704 / 0.3879 (Commander / Brawl / limited): the attack trigger's 0.5820 /
+0.5704 uses x 1.0, read once (a recovered reading) where the repeating reading (0.6516 /
+0.6941) is larger, and on limited the repeating reading, 0.3879, under the once one
+(0.3899). Theirs unchanged at the one condition value (0.3791 / 0.1998 / 0.1913: uses x
+the board's take 0.9304 / 0.5003 / 0.7010 x 0.70). No other card moves: of the 1,051
+cards whose text says "unless", Combustion Man is the one the mark reaches.
+
+**2. A recovered clause that opens on its own event is held (838e21ec).** The trees and
+the shared grammar cannot see the conditions the review named: Gimli, Mournful Avenger's
+"When this ability resolves for the third time this turn" (a count, ONE-VALUE), Keranos,
+God of Storms' "Whenever you reveal a nonland card this way" (an event's qualifier, G48),
+Magma Pummeler's "When one or more counters are removed from ~ this way" sit inside the
+parked clause, unmarked, and the record holds none. Each opens on a trigger event of its
+own (CR 603.12, a reflexive trigger), which the grammar reads
+(`clause_grammar.opens_on_an_event`: a "When", "Whenever" or "At" head), so the wider walk
+holds such a clause (`deaths._recovered_held`: no link, as main). Magma Pummeler's link
+read `on_resolution`, a timed one-shot as the card is cast; its damage comes each time
+damage would be dealt to it while it has a counter (an event the board has no rate for),
+which the delivery cannot be read as: held. The same head holds Hans Eriksson ("When you
+put a creature card onto the battlefield this way": a revealed card that is a creature)
+and Argentum Masticore ("When you discard a card this way", under the controller's own
+"unless you discard a card": G58 reads that option declined, COST prices the discard; no
+ruling settles which, so main's reading stands). Rumbling Aftershocks ("a kicked spell"),
+Sentinel Tower (a trigger phase cannot type) and Voracious Dragon (Goblins devoured) are
+held by item 3. Temur War Shaman's "if it's a creature" is no event head and stays (met by
+its event: G60). Each held card reads main's number on every board.
+
+**3. A recovered damage clause reads the amount it states, or is held (4bf31c0e).** The
+shared grammar reads a fixed amount a parked damage clause states
+(`clause_grammar.stated_damage`), carried as the link's `amount` on every link the wider
+walk makes of it (creature, planeswalker, battle, and the targeted half of a mass one), so
+the number reads the board's share for that toughness as a typed `DealDamage` does: Karn,
+Living Legacy's emblem (1) theirs 0.2667 / 0.2114 / 0.3812 to 0.1246 / 0.1226 / 0.2415
+(limited / Brawl / Commander; hand 0.2914 / 0.2310 / 0.4166 uses x Mogg Fanatic's own 1
+damage per use, 0.4274 / 0.5309 / 0.5795), out of the limited and Brawl removal rows;
+Blazing Torch (2) 0.8057 / 0.7984 / 0.8148 to 0.5980 / 0.6465 / 0.6645 (0.8806 / 0.8726 /
+0.8905 uses x Shock's per use, 0.6791 / 0.7409 / 0.7462); Ninja's Kunai (3) to 0.7333 /
+0.7147 / 0.7488 (x Lightning Bolt's, 0.8327 / 0.8191 / 0.8409); Toralf, God of Fury's
+Hammer (3) on Commander 0.8217 to 0.8080, main's older link of the same clause. An X or a
+count the grammar cannot place is held (`deaths._recovered_amount`): Porcuparrot ("where
+X is the number of times ~ has mutated", 0 unless it mutated), Mount Velus Manticore,
+Zenith Flare, Niv-Mizzet, Guildpact, Morgue Burst, Ian the Reckless, Voracious Dragon,
+Rumbling Aftershocks, Sentinel Tower, Toralf's excess and Invasion of Tarkir's "X plus 2",
+each back to main's number. Main's older recovered damage links (`_recovered_link`'s, not
+this slice's) read no amount, unchanged: 70 cards hold one, 21 of them (19 legal
+somewhere) state a fixed amount read as a full kill (Chandra Nalaar 10, Homing Lightning 4,
+Izzet Staticaster 1, Razor Boomerang 1, Shuriken 2, …); the backlog.
+
+**The rows, against the rebased slice (Commander-legal).** Out of the removal row on
+Commander: Argentum Masticore, Gimli, Keranos, Magma Pummeler, Morgue Burst, Mount Velus
+Manticore, Niv-Mizzet, Guildpact, Porcuparrot, Rumbling Aftershocks, Sentinel Tower,
+Voracious Dragon, Zenith Flare; on Brawl and limited the same and Ian the Reckless and
+Karn, Living Legacy. Every one reads as main does there. No wipe row moves; none enters.
+
+**The proof.** Against the rebased slice (`verdict-fix1-vs-rebased.txt`): numbers on 29
+cards (removal row 20, theirs 27, yours 26; no wipe row), each named above or legal in no
+Commander format (A Premonition of Your Demise, Chomping Mastasaur, Jaya Ballard Avatar,
+Must Be Knights, Tax Bolt, Whammy Burn held; Sauté, Vuzzle Spaceship, Wet Willie of the
+Damned read their stated amount); link facts on 65 cards (the links held, the amounts
+carried, Combustion Man's `certain` and `conditional`), label booleans on 22 (also
+Boomflinger and Deathforge Shaman, whose held planeswalker links no row reads); lanes 0;
+the table scan 31 rows ok; no need page changes in its top 10 or top 25 on either board
+(`topn-fix1.txt`, `topn-fix1-brawl.txt`). Against main's baseline (`verdict-fix1-vs-main.txt`):
+numbers on removal row 38, theirs 33, yours 32 and wipe row 2 cards; link facts 62; lanes
+0; scan ok; need pages 308 / 313 on Commander and 168 / 172 on Historic Brawl, none in a
+top 10, one Commander page in its top 25 ("token maker consumers", the kit artefact above).
+CI's checks the way CI sees the machine (`ci-37560b9e.txt`): ruff, format and `ty` clean;
+mtg-utils 15,150 passed, 961 skipped, and every skill's suite passed. The standing checks
+(`standing-checks-37560b9e-dirty.txt`, moved into the slice's folder; "dirty" for these
+docs): PASS (a/b 40 PASS, c PASS). No `legacy` row is deleted, split or added.
