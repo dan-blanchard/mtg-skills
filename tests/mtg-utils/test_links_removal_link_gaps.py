@@ -525,3 +525,54 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
     assert not any(
         link.ultimate for link in card_leave_links(test_card("Keranos, God of Storms"))
     )
+
+
+# ── Fix round 1: what the review found ────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    [
+        # Combustion Man ({3}{R}{R}): "Whenever Combustion Man attacks, destroy
+        # target permanent unless its controller has Combustion Man deal damage
+        # to them equal to his power." On your own side the permanent is yours
+        # and its controller you: the "unless" is your option, declined (the
+        # owner's G58, as G110 REVISED applies it; CR 118.12a), so the destroy
+        # happens in full. Read once (a recovered reading), a ceiling on the
+        # attack trigger's own rate: 0.5820 / 0.5704 uses (the number's
+        # intermediate) on Commander and Brawl, where the repeating reading
+        # is larger; on limited the repeating reading, 0.3879, is smaller
+        # than the once one (0.3899). Were 0.4074 / 0.3993 / 0.2715, the
+        # condition value.
+        (COMMANDER, "yours", 0.5820),
+        (BRAWL, "yours", 0.5704),
+        (LIMITED, "yours", 0.3879),
+        # On another player's side it is that player's decision, at the one
+        # condition value (0.70), as before: 0.5820 / 0.5704 / 0.3899 uses
+        # times the board's take of one of their creatures, untimed (0.9304 /
+        # 0.5003 / 0.7010).
+        (COMMANDER, "theirs", 0.5820 * 0.9304 * 0.70),
+        (BRAWL, "theirs", 0.5704 * 0.5003 * 0.70),
+        (LIMITED, "theirs", 0.3899 * 0.7010 * 0.70),
+    ],
+    ids=_id,
+)
+def test_an_unless_its_controller_decides_is_yours_declined_on_your_side(
+    board, side, hand
+):
+    card = test_card("Combustion Man")
+    assert impact(card, board, side)[0] == pytest.approx(hand, abs=WITHIN)
+
+
+def test_an_unless_its_controller_decides_is_a_decider_not_a_condition():
+    # The record holds the "unless" as a decider who may be the controller
+    # (the controller of the permanent destroyed), no condition: certain on
+    # your share, another player's decision on theirs.
+    for share, certain in (("you", True), ("another", False)):
+        (link,) = [
+            link
+            for link in card_leave_links(test_card("Combustion Man"), share)
+            if link.route == "destroy"
+        ]
+        assert not link.conditional
+        assert link.certain is certain

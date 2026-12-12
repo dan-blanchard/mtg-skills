@@ -63,6 +63,7 @@ from mtg_utils._card_ir.clause_grammar import (
     states_exile_instead,
     static_token,
     trigger_condition_end,
+    unless_by_its_controller,
     with_elided_library,
 )
 from mtg_utils._card_ir.crosswalk import (
@@ -89,6 +90,7 @@ from mtg_utils._card_ir.crosswalk import (
 from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
+    PARKED_UNLESS,
     UNLESS_CONDITIONS,
     UNLESS_DECLINED,
     filter_controller,
@@ -2114,6 +2116,13 @@ def _carries_a_quality(unit: AbilityUnit) -> bool:
     )
 
 
+#: The mark :func:`mark_unread` writes in place of ``"a condition"`` on a
+#: clause phase parks with an "unless" whose escape the controller of the
+#: object it acts on takes (``clause_grammar.unless_by_its_controller``):
+#: that player's decision (CR 118.12a), which ``links.terms`` records as a
+#: decider who may be the controller, not a condition.
+UNLESS_BY_ITS_CONTROLLER = "an unless its object's controller decides"
+
 #: Each kind of limit :func:`clause_grammar.stated_limits` finds, the test
 #: that the typed ability carries it, and the word the mark writes.
 _UNREAD_LIMITS: dict[str, tuple[Callable[[AbilityUnit], bool], str]] = {
@@ -2202,11 +2211,32 @@ def mark_unread(
                 or (unparsed and kind in ("combat relation", "combat state"))
             )
         )
+        if "a condition" in words and _unless_by_its_controller(c):
+            # "destroy target permanent unless its controller has ~ deal
+            # damage to them equal to his power" (Combustion Man): the
+            # condition is that player's decision
+            words = tuple(
+                UNLESS_BY_ITS_CONTROLLER if w == "a condition" else w for w in words
+            )
         if words:
             c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
             changed = True
         out.append(c)
     return tuple(out) if changed else effects
+
+
+def _unless_by_its_controller(c: ConceptNode) -> bool:
+    """Whether ``c`` is a clause phase parked with an "unless" it could not
+    attach (``reads.PARKED_UNLESS``) on an object other than the card and not
+    named yours, whose escape that object's controller takes
+    (``clause_grammar.unless_by_its_controller``)."""
+    return (
+        tag_of(c.node) == "Unimplemented"
+        and getattr(c.node, "name", None) == PARKED_UNLESS
+        and TARGET_OBJECT in c.subject
+        and not {SELF, YOURS} & set(c.subject)
+        and unless_by_its_controller(str(getattr(c.node, "description", None) or ""))
+    )
 
 
 #: The targeted instructions that take a permanent off the battlefield.

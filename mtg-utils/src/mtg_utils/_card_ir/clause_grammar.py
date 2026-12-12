@@ -3332,6 +3332,30 @@ def unless_discard(clause: str) -> UnlessDiscard | None:
     return UnlessDiscard(_NUMBER_WORDS[read[0][1]], escape, named)
 
 
+#: The payer an "unless" names that is the controller of the object its
+#: clause acts on: "its controller", "that creature's controller".
+_ITS_CONTROLLER = comb.alt(
+    comb.phrase({"its"}, {"controller"}),
+    comb.seq(comb.keyword({"that"}), comb.word(), comb.keyword({"controller"})),
+)
+_UNLESS_BY_ITS_CONTROLLER = comb.preceded(comb.find_word({"unless"}), _ITS_CONTROLLER)
+
+
+def unless_by_its_controller(clause: str) -> bool:
+    """Whether a clause phase parks with an "unless" is an instruction whose
+    escape the controller of the object it acts on takes (CR 118.12a: "[Do
+    something] unless [a player does something else]" means "[A player may
+    do something else]. If [that player doesn't], [do something]."), and
+    states no other condition: "destroy target permanent unless its
+    controller has ~ deal damage to them equal to his power" (Combustion
+    Man). phase's own "(unless: …)" note is set aside."""
+    text = _UNLESS_NOTE_RX.sub("", clause)
+    return (
+        len(_STATED_CONDITION_RX.findall(text)) == 1
+        and _UNLESS_BY_ITS_CONTROLLER.run(text) is not None
+    )
+
+
 # ── A parked "repeat this process" ────────────────────────────────────────────
 
 _REPEATS_THE_PROCESS = comb.phrase({"repeat"}, {"this"}, {"process"})

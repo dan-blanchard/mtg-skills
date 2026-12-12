@@ -56,6 +56,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.recovery import UNLESS_BY_ITS_CONTROLLER
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
 
@@ -3448,6 +3449,19 @@ class _Builder:
                 # outcome (``reads.parked_flip_otherwise``) the mark is the
                 # lost flip, weighed at its half: no condition
                 continue
+            if mark == UNLESS_BY_ITS_CONTROLLER:
+                # "destroy target permanent unless its controller has ~ deal
+                # damage to them equal to his power" (Combustion Man): the
+                # payer of the "unless" is the controller of the permanent
+                # it acts on (CR 118.12a), a decider who may be the
+                # controller, as a typed "unless its controller pays" is
+                # (:meth:`_aligned`)
+                decides.append(
+                    _dec(
+                        "target_controller", "unless", "declined", "unless_instruction"
+                    )
+                )
+                continue
             # the recovery stage's "a condition" after a parked "Otherwise" is
             # that "if" turned over: the arm's own flipped condition, which
             # the outcome weighs (:func:`weighed_otherwise`)
@@ -4425,7 +4439,11 @@ class _Builder:
           controller is not the payer's ("Counter target spell unless its
           controller pays {X}. Scry 2." — Condescend; "Exile this card and
           target creature unless that creature's controller pays {2}" —
-          Carrionette's own exile).
+          Carrionette's own exile). A clause phase parks under such an
+          "unless" acts on that permanent by the recovery stage's own
+          reading (``recovery.UNLESS_BY_ITS_CONTROLLER``: "destroy target
+          permanent unless its controller has ~ deal damage to them equal to
+          his power" — Combustion Man).
         * A "may" carried from an earlier clause of the sentence: the player
           the instruction acts for, by the shared read (:meth:`_acts_for`),
           is the decider ("Each player may discard their hand and draw five
@@ -4439,7 +4457,9 @@ class _Builder:
           picks). A sacrifice is always its decider's own (CR 701.21a: "A
           player can't sacrifice ... a permanent they don't control")."""
         if d.how == "unless":
-            return _acts_on_another(node)
+            return _acts_on_another(node) or UNLESS_BY_ITS_CONTROLLER in (
+                self.unread.get(id(node), ())
+            )
         if d.carried:
             return self._acts_for(ctx, node) == d.who
         return tag_of(node) == "Sacrifice" or not _picks_a_permanent(node)
