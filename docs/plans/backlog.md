@@ -1505,6 +1505,21 @@ phase-rs issue.
   `chooses`), so neither land link is `certain`, though whichever arm is chosen its players
   must sacrifice. A read of "a player may decline" finer than `certain` (a `may` or an
   `unless`, not a label chosen) would keep it.
+- **What the slice "the board-wipe row: a planeswalker's ultimate and a rider are no board
+  wipe" left** (2026-12-13; ADR-0070's amendment of that title;
+  `~/mtg/tuner-work/cause-graph/impact/wipe-rows/`). (a) THE REMOVAL ROW KEEPS ULTIMATES
+  (the owner's ruling is the wipe row's): 14 cards are in the limited and Brawl removal rows
+  only by an ultimate, 12 in Commander's (Elspeth Tirel, Gideon Blackblade, Liliana, the
+  Necromancer, Lord Windgrace, Sorin, Lord of Innistrad; Dakkon, Shadow Slayer by the
+  `ultimate` misread): a question for the owner before the `removal` key's slice.
+  (b) `DeathLink.rider` is read only by the row's test; the design's key view
+  (`sweeps_away`) reads it in the key slices. (c) TWO TWINS OF `reads.sweep_rider`'s
+  attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
+  whose filter is a back-reference, for the link's reach) and the lane-local
+  `stax_and_tempo._attached_to_one_object` (any `AttachedTo`, `Host{Typed}` included):
+  after the link-gap slice merges, both can read the shared one. (d) Rulings (3) and (4) of
+  "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
+  Swine-Rider is in a wipe row today (Brawl and limited).
 - **What the review of the removal labels' facts and views left** (2026-12-13,
   `~/mtg/tuner-work/cause-graph/drafts/review-removal-facts.md`; nothing reads the facts or
   views yet). BEFORE THE KEY SLICES: (a) `labels.land_removal_kind` needs `not
