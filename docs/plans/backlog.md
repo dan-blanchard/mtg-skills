@@ -44,10 +44,16 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 - **The fixing pass reads a land cut alone**, as for an add of no removal (its add is picked
   after its cuts are allowed): a removal land for a removal land is refused where the cut
   alone would be.
+
 **The blink link gaps left** (ADR-0070's amendment "before the blink lanes become labels:
 the link gaps the census found", 2026-12-13; census
 `~/mtg/tuner-work/cause-graph/drafts/design-blink-label.md`, outputs
 `~/mtg/tuner-work/cause-graph/impact/blink-link-gaps/`)
+  From the fix round's verification (2026-12-14): Zuko, Conflicted's and Sol'Kanar the
+  Tainted's exile mode is timed at its earliest turn (the trigger is mandatory and each mode
+  is chosen once, so the exile is in fact forced only by the fourth trigger): the
+  coordinator's reading, main's convention for Sol'Kanar; a later timing slice may read it
+  at the fourth trigger.
 
 - **A trigger's own object on a combat event** (Gossip's Talent's "exile it, then return
   it" on combat damage, Jecht, Reluctant Guardian; Meandering Towershell's attack trigger):
