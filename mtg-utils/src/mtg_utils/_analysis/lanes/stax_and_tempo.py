@@ -60,7 +60,6 @@ from mtg_utils._card_ir.crosswalk import (
     effect_owner_raw,
     effect_owner_targets_per_opponent,
     effect_reaches_player,
-    exiles_until_host_leaves,
     explicit_recipient_scope,
     filter_controller,
     filter_controller_side,
@@ -703,28 +702,24 @@ def _dig_until(tree: ConceptTree) -> list[Signal]:
 
 
 def _exile_until_leaves(tree: ConceptTree) -> list[Signal]:
-    """exile_until_leaves — the O-Ring exile (CR 611.2b durations + 603.6c):
-    a ``ChangeZone {destination: Exile}`` that lasts until its card leaves
-    (:func:`crosswalk.exiles_until_host_leaves` — Banisher Priest's
-    ``UntilHostLeavesPlay`` duration; Oblivion Ring's enters trigger beside the
-    leaves trigger that returns the exiled card). Checklist #5 zone/dest
-    ([P2]/[P4] family): the
-    destination must be Exile with the duration on the same node chain — a
-    permanent exile (no duration → the ported ``exile_removal``) and the LTB
-    return trigger alone (TrackedSet → Battlefield; CR 603.6c's
-    from-anywhere caveat) never fire. Case law (Banisher Priest): "If a
-    token is exiled this way, it will cease to exist." Scope "you".
-    """
-    for unit in tree.units:
-        for c in unit.effect_concepts("change_zone"):
-            if tag_of(c.node) != "ChangeZone":
-                continue
-            if change_zone_dirs(c.node)[1] != "Exile":
-                continue
-            if exiles_until_host_leaves(tree, unit, c.node):
-                return [
-                    Signal("exile_until_leaves", "you", "", c.raw, tree.name, "high")
-                ]
+    """``exile_until_leaves|you|``: the O-Ring exile, a permanent another
+    player controls exiled until the card leaves the battlefield (CR 610.3:
+    a zone change "until" a specified event, undone by a second one-shot
+    effect — "exile another target nonland permanent until this enchantment
+    leaves the battlefield", Banishing Light), of one permanent or of every
+    one its filter names (Consulate Crackdown). A view over the derived links
+    (ADR-0070): the ``links.labels.exiles_until_it_leaves`` label, which
+    states each condition once. An exile of your own permanents only is no
+    removal (Glorious Protector: a delayed blink, the owner's decision of
+    2026-12-13), and an exile of a card from a hand, a graveyard or a library
+    takes no permanent (CR 400.1; Brain Maggot, Prowling Geistcatcher). A card
+    the links cannot read yet keeps the key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    if key_view_links(tree, "exile_until_leaves"):
+        return [Signal("exile_until_leaves", "you", "", "", tree.name, "high")]
     return []
 
 

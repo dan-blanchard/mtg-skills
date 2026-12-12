@@ -7587,6 +7587,96 @@ BRIDGES.update(
 )
 
 
+# ── The removal keys as views over the links (ADR-0070, "the removal lanes become
+# labels, part one") ──────────────────────────────────────────────────────────
+# A removal key's lane emits on the leave links in its view (``links.labels``,
+# ``KEY_VIEWS``). A card whose removal clause the lane read and the links do not
+# keeps its key by one of these rows, gap-gated on the card having no link in the
+# key's view, so a row stands down once the links read its clause.
+
+_REMOVAL_KEYS_CENSUS = "MTGJSON + phase v0.133.0 card-data, 2026-12-14"
+
+
+def _no_until_leaves_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``exile_until_leaves`` key's view
+    (``links.labels.exiles_until_it_leaves``)."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, which the lanes
+    # package (and so this module's import chain) is still initializing.
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    return not key_view_links(tree, "exile_until_leaves")
+
+
+# Hixus, Prison Warden: "Whenever a creature deals combat damage to you, if Hixus
+# entered this turn, exile that creature until Hixus leaves the battlefield." The
+# links read a trigger's own object only on the events that find it on the
+# battlefield (``deaths._EVENTS_ON_THE_BATTLEFIELD``: becoming a target, blocking,
+# becoming blocked, being tapped for mana); combat damage to you is none of them,
+# so no leave link carries the exile of the attacker (CR 610.3).
+_COMBAT_DAMAGE_EXILE_UNTIL_RX = re.compile(
+    r"\bwhenever a creature deals combat damage to you, if [^.]+ entered this "
+    r"turn, exile that creature until [^.]+ leaves the battlefield",
+    re.IGNORECASE,
+)
+
+# Cloak and Dagger, Entwined: "You may exile a nonland card from their hand or the
+# chosen creature until Cloak and Dagger leave the battlefield." Phase v0.133.0
+# types the exile's object as an ``Or`` of a card in the target opponent's hand and
+# the ability's second target (``ParentTargetSlot`` 1, "up to one target creature
+# they control", on the battlefield); the links read the creature arm as no
+# permanent, so no leave link carries its exile.
+_HAND_OR_CREATURE_EXILE_RX = re.compile(
+    r"\bexile a nonland card from their hand or the chosen creature until\b",
+    re.IGNORECASE,
+)
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="combat_damage_exile_until_leaves_unread",
+                key="exile_until_leaves",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a trigger's own object is read "
+                    "only on the events deaths._EVENTS_ON_THE_BATTLEFIELD names, and "
+                    "'Whenever a creature deals combat damage to you' is not among "
+                    "them; retires when the links read that event's object (the "
+                    "exiled attacker) and the trigger's 'entered this turn' condition"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Hixus, Prison Warden), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Hixus, Prison Warden",),
+                gap=_no_until_leaves_link,
+                match=_oracle_match(_COMBAT_DAMAGE_EXILE_UNTIL_RX),
+            ),
+            Bridge(
+                bridge_id="hand_or_creature_exile_unread",
+                key="exile_until_leaves",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): Cloak and Dagger, Entwined's "
+                    "exile of 'a nonland card from their hand or the chosen "
+                    "creature' is an Or whose creature arm is the ability's second "
+                    "target (ParentTargetSlot 1); retires when the leave walk reads "
+                    "a target slot inside an Or as the permanent it names"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Cloak and Dagger, "
+                    f"Entwined), {_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Cloak and Dagger, Entwined",),
+                gap=_no_until_leaves_link,
+                match=_oracle_match(_HAND_OR_CREATURE_EXILE_RX),
+            ),
+        )
+    }
+)
+
+
 def bridge_fires(bridge_id: str, tree: ConceptTree) -> bool:
     """Whether the registered bridge fires for this tree (gap AND match)."""
     return BRIDGES[bridge_id].fires(tree)

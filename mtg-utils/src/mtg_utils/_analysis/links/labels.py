@@ -640,8 +640,10 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
 
 # The removal labels: one view per key the label replaces (ADR-0070, "the
 # removal labels: two facts and a view per key"), each :func:`removes` and one
-# condition on the link's facts. Nothing reads them yet. One link is in at
-# most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
+# condition on the link's facts. A key's lane is a thin emitter over its view
+# once its slice lands (ADR-0070, "the removal lanes become labels, part one":
+# ``exile_until_leaves``); the other keys' lanes are still hand-written. One link
+# is in at most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
 # :func:`fights` and :func:`shrinks`; an O-Ring exile of one permanent is
 # also :func:`exiles_until_it_leaves`, and any of them that names a land is
 # also land destruction (:func:`land_removal_kind`). A card holds every view
@@ -719,9 +721,16 @@ def exiles_until_it_leaves(link: DeathLink) -> bool:
     exile that lasts until the card leaves (``back`` ``until_leaves``: "exile
     another target nonland permanent until this enchantment leaves the
     battlefield" — Banishing Light; CR 610.3), of one permanent or of every
-    one its filter names (Consulate Crackdown). An exile of your own
+    one its filter names (Consulate Crackdown), not made by a planeswalker's
+    ultimate (``ultimate``: the coordinator's G118 takes ultimates out of the
+    removal keys; no such exile on the bulk today). An exile of your own
     permanents only is no removal (Glorious Protector)."""
-    return removes(link) and link.to == "exile" and link.back == "until_leaves"
+    return (
+        removes(link)
+        and link.to == "exile"
+        and link.back == "until_leaves"
+        and not link.ultimate
+    )
 
 
 def bounces(link: DeathLink) -> bool:
