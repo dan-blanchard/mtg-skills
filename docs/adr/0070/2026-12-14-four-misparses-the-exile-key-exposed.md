@@ -39,9 +39,10 @@ Key: an exile of `ParentTarget` after a body naming an object, no condition, not
 it; the structure takes 63 faces, the grammar (`self_exile_transformed`) Chandra's alone.
 
 Moved: her exile link, `whose` `either` to `self`, `back` `blink`, `types` Planeswalker to
-Creature, no longer `removes`; no number (the ability's damage link is its best reading, as
-before: theirs 0.5686 / 0.6490 / 0.6725, yours 0.6485 / 0.7153 / 0.6192 on limited / Brawl /
-Commander), no row answer. Lanes: `exile_removal|you|` out; `self_blink|you|`,
+Creature, no longer `removes`; no number (the numbers are the back face's
+[−2], "Chandra deals 2 damage to target creature", as before: theirs 0.5686 / 0.6490 /
+0.6725, yours 0.6485 / 0.7153 / 0.6192 on limited / Brawl / Commander; the {T} ability's
+damage reaches only a player or planeswalker and counts no creature), no row answer. Lanes: `exile_removal|you|` out; `self_blink|you|`,
 `blink_flicker|you|enabler`, `permanent_etb|you|put` in, the keys her Magic Origins siblings
 (Kytheon, Hero of Akros; Jace, Vryn's Prodigy; Liliana, Heretical Healer) hold on main; the
 maker view takes them out later (G122 (1)). Need pages: 15 Commander "creatures that leaves"
@@ -67,7 +68,7 @@ body link. Theirs 0.6842 / 0.6978 / 0.7697 to 0, out of every removal row; bodie
 one, at `impact.cast_by(4)`). Lanes: `exile_removal|you|`, `keyword_grant_target|you|` and
 `|haste` out, `end_step_sacrifice|you|` in: Twinflame's keys. Need pages (Commander): its
 bodies on the token pages, and the weak tail of "creatures that leaves" on 13 pages (2 on
-main, place 9,631; now 5,603–8,501). Its targeting of creatures you don't control is real (a
+main, place 9,631; now 5,602–8,501). Its targeting of creatures you don't control is real (a
 crime as cast, CR 700.13); it leaves the crimes page with its exile key, and the crimes
 serve's slice should read its target, not a link (the backlog).
 
@@ -88,7 +89,13 @@ Moved: each exile link `either` to `yours` (Tetravus one, Faerie Artisans all), 
 Theirs 0.2072 / 0.4576 / 1.2137 (Tetravus) and 0.2285 / 0.2982 / 1.2600 (Faerie Artisans) to
 0, both out of every removal row; yours unchanged (0.2713 / 0.6964 / 0.8982; 0.2981 / 0.4210 /
 0.6992). Lanes: Tetravus's `exile_removal|you|` out (it leaves the crimes page too); Faerie
-Artisans's none. No wipe-row answer moves (none held one). HELD: Arcane Artisan ("that player
+Artisans's none. No wipe-row answer moves (none held one). All three leave the
+`removal-label` preset, and Faerie Artisans also leaves `sweep-label`: its old link reached
+`all`, so on main it stood on 14 board-wipe candidate pages of 9 scoring decks (N165: places
+27–61 of the 80-card head); it was never added. On the two Commander pages that watch any
+permanent leaving (Super Shredder; Zenos yae Galvus), Tetravus goes from 2.7305 to 2.2979
+(place 299 to 509) and Faerie Artisans from 3.2481 to 1.9881 (place 218 to 615): each value
+is the "any" side plus the bodies it makes. HELD: Arcane Artisan ("that player
 creates"), Dual Nature ("its controller creates") and Tombstone Stairwell (each player
 creates) make tokens another player owns, so their tokens can be anyone's; Saproling Burst's
 token instruction is parked. They keep main's reading (Commander theirs 1.2859 / 1.1208 /
@@ -127,11 +134,12 @@ exactly the cards above (theirs: Faerie Artisans, Hate Mirage, Nahiri's Warcraft
 yours: Nahiri's Warcrafting; bodies: Hate Mirage; the removal row: Faerie Artisans, Hate Mirage,
 Tetravus, on every board; no wipe-row answer); link facts on five cards (leave 5, body 1,
 labels 3), none loose; lanes on four (Chandra, Hate Mirage, Nahiri's Warcrafting, Tetravus);
-the table scan 31 rows, none not ok. Need pages: Commander 36 in order (Chandra's 15
+the table scan 31 rows, none not ok. Need pages: Commander 36 in order (Tetravus, Faerie Artisans and Hate Mirage also move on pages among
+the 36; Chandra's 15
 "creatures that leaves" pages; Nahiri's Warcrafting's 21 "the commander leaving the
 battlefield" pages, 0.8631 to 0.8275, place 3,299 to 3,958, and its 15 "creatures that
-leaves" pages, places 3,986–8,089 to 4,661–8,405), 144 in values (Hate Mirage's bodies off the
-pages); Historic Brawl 20 (Nahiri's Warcrafting: 9 "commander leaving" pages, 0.7968 to 0.7635,
+leaves" pages, places 3,986–8,089 to 4,661–8,405), 144 in values: the 36, and 108 more where Hate
+Mirage's bodies enter off the page; Historic Brawl 20 (Nahiri's Warcrafting: 9 "commander leaving" pages, 0.7968 to 0.7635,
 place 1,554 to 1,761; 11 "creatures that leaves"). No need page changes in its top 10 or top
 25 on either board (`topn-2be3e959.txt`). VERDICT: TUNER-READ VALUES MOVED (scoring run
 needed): the scoring run decides whether a swap moves.

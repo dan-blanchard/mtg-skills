@@ -69,6 +69,19 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   do not read: it is in `exile_removal` and missing from `exile_until_leaves` (main missed
   it too).
 
+- **From the four misparses' review (2026-12-14); both already true on main.** (a)
+  `deaths.feeds` checks `tokens_only` but not a `Token` narrowing: Tetravus's and Faerie
+  Artisans's exile links (`narrowed ('Token',)`) feed waits that watch a NONTOKEN permanent
+  (Tokka & Rahzar, Unsupervised: "Whenever another nontoken creature you control leaves the
+  battlefield"; Genku, Future Shaper: "another nontoken permanent"): both sit on those
+  Commander pages at 0.8982 / 0.6992; fixing it changes a number. (b) The same
+  exile-and-return-transformed sentence written with "it" makes no link at all: Jecht,
+  Reluctant Guardian and Conqueror's Galleon type the exile on `ParentTarget` with no
+  earlier object, so they lack the self-blink fact Kytheon, Jace and now Chandra hold; the
+  row's grammar rightly takes "her" / "him" / the card's name and never "it". (c) Hate
+  Mirage targets creatures you don't control (a crime as cast, CR 700.13) and is off the
+  crimes page with its exile key: the crimes serve's slice reads the target.
+
 - **Twelve cards keep a key by a ledger row** until the links read their clause:
   `exile_until_leaves` Hixus, Prison Warden (a combat-damage event's object) and Cloak and
   Dagger, Entwined (a target slot inside an `Or`); `exile_removal` Krond the Dawn-Clad,
