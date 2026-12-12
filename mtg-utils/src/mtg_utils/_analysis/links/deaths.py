@@ -30,7 +30,7 @@ those (the roster gates in ``test_links_deaths``).
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
@@ -70,7 +70,6 @@ from mtg_utils._card_ir.crosswalk.core import (
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACHED_OBJECT_PREDICATES,
-    BLINK_RETURNS,
     COLOR_WORDS,
     EACH_PLAYER_SCOPES,
     GIVER_CHOSEN,
@@ -137,6 +136,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     random_mode_count,
     recipient_check,
     removes_its_card,
+    returns_what_it_took,
     sacrifices_every_match,
     set_off_by_its_cast,
     static_affected,
@@ -326,6 +326,10 @@ _MADE_REFERENCES: frozenset[str] = _IT | {"LastCreated", "TrackedSet"}
 
 #: A target that is a filter of its own, not a reference to another object.
 _FILTERS: frozenset[str] = frozenset({"Typed", "Or", "And"})
+
+#: The holder of an ability a soulbond card grants while paired: the card
+#: and the creature it is paired with (phase's ``SourceOrPaired``).
+_SOULBOND_PAIR = "SourceOrPaired"
 
 #: A move's target that points back at something moved earlier: the return
 #: half of a blink, not a new instruction.
@@ -1841,10 +1845,19 @@ def _link(
         # "This" in an ability the card hands out is whatever holds it:
         # "Treasures you control have '{T}, Sacrifice this artifact: …'"
         # (Goldspan Dragon) sacrifices a Treasure, never the card. A holder
-        # that is no filter (a token just made, an "it") the read can't type.
-        if tag_of(holder) not in _FILTERS:
+        # that is no filter (a token just made, an "it") the read can't type,
+        # save a soulbond pair: the card and the creature paired with it,
+        # each a creature you control (CR 702.95a: "for as long as both remain
+        # creatures on the battlefield under your control"), read with the
+        # card's own types on the holder's side ("each of those creatures has
+        # '{1}{U}: Exile this creature, then return it …'" — Deadeye
+        # Navigator).
+        if tag_of(holder) == _SOULBOND_PAIR:
+            held = True
+        elif tag_of(holder) not in _FILTERS:
             return None
-        target, held = holder, True
+        else:
+            target, held = holder, True
     to = "graveyard"
     if route == "move":
         moved = _moves_to(tree, node, target, leaves=leaves, unit=unit)
@@ -2119,7 +2132,7 @@ def _link(
         verb=tag,
         types=types,
         to=to,
-        back=_comes_back(tree, unit, node) if to == "exile" and unit else "",
+        back=_comes_back(tree, unit, node, root) if to == "exile" else "",
         creature=bool(hit),
         # a move of "a creature" by each player: one each
         amount=1 if moved_by_each and amount is None else amount,
@@ -4548,23 +4561,44 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
     )
 
 
-def _comes_back(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
+def _comes_back(
+    tree: ConceptTree,
+    unit: AbilityUnit | None,
+    node: TypedMirrorNode,
+    root: object = None,
+) -> str:
     """How a permanent an exile of ``unit`` takes returns: ``blink`` when the
     same ability puts what it exiled back onto the battlefield (Cloudshift's
-    "then return that card", Flickerwisp's delayed return: a back-reference
-    put onto the battlefield, CR 400.7), ``until_leaves`` when the exile lasts
-    until the card leaves the battlefield (CR 610.3; the shared
-    ``reads.exiles_until_host_leaves`` reads both wordings: "until this
-    leaves the battlefield" — Banishing Light, Banisher Priest — and the
-    older pair of triggers — Oblivion Ring), else ``""``."""
+    "then return that card", Flickerwisp's delayed return, Aetherling's
+    "Exile this creature. Return it": ``reads.returns_what_it_took``, CR
+    400.7), ``until_leaves`` when the exile lasts until the card leaves the
+    battlefield (CR 610.3; the shared ``reads.exiles_until_host_leaves``
+    reads both wordings: "until this leaves the battlefield" — Banishing
+    Light, Banisher Priest — and the older pair of triggers — Oblivion Ring),
+    else ``""``. An ability the card hands out has no unit: its own chain is
+    read from ``root``, its definition ("each of those creatures has '{1}{U}:
+    Exile this creature, then return it to the battlefield under your
+    control'" — Deadeye Navigator)."""
+    if unit is not None:
+        effects: Iterable[ConceptNode] = unit.effects
+    elif isinstance(root, TypedMirrorNode):
+        effects = walk_effect_chain(root)
+    else:
+        return ""
+    took = tag_of(getattr(node, "target", None))
     if any(
         tag_of(cnode.node) in ("ChangeZone", "ChangeZoneAll")
         and getattr(cnode.node, "destination", None) == "Battlefield"
-        and tag_of(getattr(cnode.node, "target", None)) in BLINK_RETURNS
-        for cnode in unit.effects
+        and returns_what_it_took(
+            took,
+            tag_of(getattr(cnode.node, "target", None)),
+            getattr(cnode.node, "origin", None),
+            "Exile",
+        )
+        for cnode in effects
     ):
         return "blink"
-    if exiles_until_host_leaves(tree, unit, node):
+    if unit is not None and exiles_until_host_leaves(tree, unit, node):
         return "until_leaves"
     return ""
 

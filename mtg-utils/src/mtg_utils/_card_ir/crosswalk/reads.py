@@ -9694,6 +9694,37 @@ def works_only_from_graveyard(unit: AbilityUnit) -> bool:
 #: What a blink's return puts back: the object the same ability exiled.
 BLINK_RETURNS: frozenset[str] = frozenset({"TrackedSet", "ParentTarget"})
 
+#: The references that name one object wherever they stand in an ability: the
+#: card itself.
+_ONE_OBJECT_REFERENCES: frozenset[str] = frozenset({"SelfRef"})
+
+
+def returns_what_it_took(
+    took: str | None, returned: str | None, origin: str | None = None, to: str = ""
+) -> bool:
+    """Whether a return to the battlefield whose target is tagged
+    ``returned`` puts back what a move of the same ability took off it, whose
+    target is tagged ``took``: a back-reference to it (:data:`BLINK_RETURNS`:
+    "Exile target creature you control, then return that card" — Cloudshift;
+    "return it" — Obzedat, Ghost Council), or the same reference to the one
+    object the move named, which phase writes both times (the card itself:
+    "Exile this creature. Return it to the battlefield …" — Aetherling,
+    Flickering Spirit), from the zone the move put it in (``to``, where the
+    caller names it) or from no zone the return states (``origin``):
+    unearth's "Return this card from your graveyard to the battlefield. …
+    Exile it at the beginning of the next end step" (Dregscape Zombie)
+    returns the card from the graveyard before the exile, no blink. What
+    returns is a new object (CR 400.7: "An object that moves from one zone to
+    another becomes a new object with no memory of, or relation to, its
+    previous existence")."""
+    if returned in BLINK_RETURNS:
+        return True
+    return (
+        returned in _ONE_OBJECT_REFERENCES
+        and returned == took
+        and (not to or origin in (None, to))
+    )
+
 
 #: The instructions that take a permanent off the battlefield for good when
 #: they name the card itself (``SelfRef``).
@@ -9746,7 +9777,7 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
                 & set(filter_predicates(getattr(leaf, "target", None)))
             ):
                 return None if "SelfRef" in back else False
-    if any(tag in ("SelfRef", *BLINK_RETURNS) for tag in back):
+    if any(returns_what_it_took("SelfRef", tag) for tag in back):
         return None  # it comes back (a blink of itself)
     found: bool | None = None
     arms: dict[int, tuple[ExclusiveArm, ...]] | None = None
