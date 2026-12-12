@@ -100,7 +100,6 @@ from mtg_utils._card_ir.crosswalk import (
     pt_mod_signs,
     recipient_tag,
     recovered_each_permanent,
-    recovered_land_sweep,
     recursion_card_types,
     replays_own_permanent,
     sacrifice_names_no_player,
@@ -2728,59 +2727,36 @@ def _outlaw_matters_lane(tree: ConceptTree) -> list[Signal]:
     return []
 
 
-#: How a one-shot land answer removes the land, by the zone it leaves for.
-_LAND_ANSWER_DEST: dict[str, str] = {
-    "Exile": "exile",
-    "Library": "tuck",
-    "Hand": "bounce",
-}
-
-
-def _land_answer_kind(c: ConceptNode) -> str | None:
-    """The land-destruction kind of a removal effect: ``destroy`` (CR 701.8a),
-    ``exile``, ``bounce`` (to its owner's hand) or ``tuck`` (into a library)."""
-    if c.concept == "destroy":
-        return "destroy"
-    if c.concept == "bounce":
-        return "bounce"
-    if c.concept == "put_library_position":
-        return "tuck"
-    if c.concept == "change_zone":
-        return _LAND_ANSWER_DEST.get(change_zone_dirs(c.node)[1] or "")
-    return None
-
-
 def _land_destruction(tree: ConceptTree) -> list[Signal]:
-    """land_destruction — what the card does to lands, one signal per kind: its
-    removal (:func:`_removal_answers`, the bounce read included) answers a land —
-    ``destroy`` (Stone Rain, Strip Mine, Wasteland, Armageddon), ``exile``
-    (Crumble to Dust), ``bounce`` (Aven Fogbringer), ``tuck`` (Plow Under) —
-    or another player must sacrifice one they pick (:func:`_edict_answers`
-    with ``must`` — ``sacrifice``: Wildfire, Epicenter, Hurloon Shaman, Nature's
-    Wrath's "that player sacrifices an Island or blue permanent of their
-    choice"). A land sacrifice a player may decline is no land destruction,
-    though it is an edict (the owner's ruling of 2026-12-12: Argothian Wurm's
-    "any player may sacrifice a land of their choice", Braids, Arisen
-    Nightmare's "each opponent may sacrifice a permanent of their choice that
-    shares a card type with it"). A land you control is
-    a cost or a drawback, not land destruction (Return of the Nightstalkers).
-    The membership floor's subject-less ident stays the repeatable-LD
-    commander's (Numot), and ``mass_land_denial`` the brackets' read (ADR-0030).
-    A land-loss payoff (a trigger on a land put into a graveyard from the
-    battlefield) carries ``punish``.
+    """land_destruction — what the card does to lands, one signal per kind.
+    ``destroy`` (Stone Rain, Strip Mine, Armageddon), ``exile`` (Crumble to
+    Dust), ``bounce`` (Aven Fogbringer) and ``tuck`` (Plow Under): a land
+    another player can control leaves the battlefield by the card's own text,
+    a view over the derived links (ADR-0070): the
+    ``links.labels.land_removal_kind`` label, which states each condition
+    once: an Aura's destroy of the land it enchants (Kudzu), a destroy each
+    land suffers unless a player pays (Cleansing) and a trigger on a land
+    tapped for mana (Price of Glory) included; a land of yours alone (Return
+    of the Nightstalkers) and a planeswalker's ultimate (Ajani Vengeant's
+    [-7]: the coordinator's G118) are none. ``sacrifice``: another player
+    must sacrifice a land they pick (:func:`_edict_answers` with ``must``:
+    Wildfire, Epicenter, Hurloon Shaman, Nature's Wrath's "that player
+    sacrifices an Island or blue permanent of their choice"). A land
+    sacrifice a player may decline is no land destruction, though it is an
+    edict (the owner's ruling of 2026-12-12: Argothian Wurm's "any player may
+    sacrifice a land of their choice", Braids, Arisen Nightmare's "each
+    opponent may sacrifice a permanent of their choice that shares a card
+    type with it"). The membership floor's subject-less ident stays the
+    repeatable-LD commander's (Numot), and ``mass_land_denial`` the brackets'
+    read (ADR-0030). A land-loss payoff (a trigger on a land put into a
+    graveyard from the battlefield) carries ``punish``.
     Scope "you", HIGH.
     """
-    kinds: set[str] = set()
-    for c, types in _removal_answers(tree, soft=True):
-        if "Land" not in types or filter_controller(effect_filter(c.node)) == "You":
-            continue
-        kind = _land_answer_kind(c)
-        if kind is not None:
-            kinds.add(kind)
-    # a parked destroy over lands as a class ("destroy all Plains that weren't
-    # chosen this way" — Raiding Party)
-    if any(recovered_land_sweep(c) for c in tree.iter_concepts()):
-        kinds.add("destroy")
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links, land_removal_kinds
+
+    kinds = set(land_removal_kinds(key_view_links(tree, "land_destruction")))
     if any("Land" in types for _c, types in _edict_answers(tree, must=True)):
         kinds.add("sacrifice")
     for unit in tree.units:
@@ -2800,16 +2776,6 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
             for origin, dest in trigger_zone_changes(unit.node)
         ):
             kinds.add("punish")
-        # A trigger on a land that destroys that land (Price of Glory's "Whenever
-        # a player taps a land for mana, if it's not that player's turn, destroy
-        # that land").
-        if any(
-            tag_of(c.node) == "Destroy"
-            and tag_of(getattr(c.node, "target", None))
-            in ("ParentTarget", "TriggeringSource")
-            for c in unit.effects
-        ):
-            kinds.add("destroy")
     return [
         Signal("land_destruction", "you", kind, "", tree.name, "high")
         for kind in sorted(kinds)

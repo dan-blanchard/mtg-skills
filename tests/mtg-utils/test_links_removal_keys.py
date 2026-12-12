@@ -1,8 +1,9 @@
-"""The removal lanes as views over the links, part one (ADR-0070, "the removal
-lanes become labels, part one"): the ``exile_until_leaves``, ``exile_removal``
-and ``fight_makers`` keys are emitted by their views in ``labels.KEY_VIEWS``, and
-a card whose clause the links do not read keeps its key by a bridge-ledger row.
-Real cards only (``mtg_utils.testkit``)."""
+"""The removal lanes as views over the links (ADR-0070, "the removal lanes
+become labels", parts one and two): the ``exile_until_leaves``,
+``exile_removal`` and ``fight_makers`` keys and the ``land_destruction``
+subjects are emitted by their views in ``labels.KEY_VIEWS``, and a card whose
+clause the links do not read keeps its key by a bridge-ledger row. Real cards
+only (``mtg_utils.testkit``)."""
 
 from __future__ import annotations
 
@@ -11,8 +12,10 @@ import pytest
 from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
 from mtg_utils._analysis.lanes.graveyard_lifeloss import _fight_makers
 from mtg_utils._analysis.lanes.mana_and_wipes import _exile_removal
+from mtg_utils._analysis.lanes.removal_tutors import _land_destruction
 from mtg_utils._analysis.lanes.stax_and_tempo import _exile_until_leaves
-from mtg_utils._analysis.links.labels import card_key_view_links
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.labels import card_key_view_links, land_removal_kinds
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import snapshot_records, test_card, test_signals
 
@@ -227,3 +230,75 @@ def test_the_fight_lane_and_its_view_agree_on_every_snapshot_card():
     for card in snapshot_records():
         lane = any(_fight_makers(tree) for tree in trees_for(card, bulk=card))
         assert lane == bool(card_key_view_links(card, "fight_makers")), card["name"]
+
+
+# ── land_destruction: destroy / exile / bounce / tuck ─────────────────────────
+
+_LAND_REMOVAL_SUBJECTS = frozenset({"destroy", "exile", "bounce", "tuck"})
+
+
+def _land_subjects(name: str) -> set[str]:
+    return {
+        subject
+        for scope, subject in _served(name, "land_destruction")
+        if scope == "you" and subject in _LAND_REMOVAL_SUBJECTS
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "kinds"),
+    [
+        ("Stone Rain", {"destroy"}),
+        # in by the label: an Aura's "When enchanted land becomes tapped, destroy
+        # it" (a land another player may control)
+        ("Kudzu", {"destroy"}),
+        # in by the label: "For each land, destroy that land unless any player pays
+        # 1 life"
+        ("Cleansing", {"destroy"}),
+        # in by the label: "Whenever a land is tapped for mana, return it to its
+        # owner's hand"
+        ("Storm Cauldron", {"bounce"}),
+        # "Whenever a player taps a land for mana, if it's not that player's turn,
+        # destroy that land": the trigger's own land, a link
+        ("Price of Glory", {"destroy"}),
+        # the parked "Then destroy all Plains that weren't chosen this way by any
+        # player", a recovered link
+        ("Raiding Party", {"destroy"}),
+    ],
+)
+def test_a_land_another_player_can_control_leaving_is_land_destruction(name, kinds):
+    assert _land_subjects(name) == kinds
+
+
+def test_an_ultimates_land_destruction_is_out_of_the_key():
+    # Ajani Vengeant, loyalty 3: "[-7]: Destroy all lands target player
+    # controls." — the card's one land link is an ultimate (the coordinator's
+    # G118), so the key takes none.
+    links = card_leave_links(test_card("Ajani Vengeant"))
+    lands = [link for link in links if "Land" in link.types]
+    assert lands
+    assert all(link.ultimate for link in lands)
+    assert not land_removal_kinds(links)
+    assert not _land_subjects("Ajani Vengeant")
+
+
+def test_a_land_sacrifice_and_a_land_loss_payoff_stay_their_own_reads():
+    # "Each player sacrifices four lands of their choice" (Wildfire) is the edict
+    # walk's subject; "Whenever a land is put into a graveyard from the
+    # battlefield" (Dingus Egg) the punisher's
+    assert ("you", "sacrifice") in _served("Wildfire", "land_destruction")
+    assert ("you", "punish") in _served("Dingus Egg", "land_destruction")
+
+
+def test_the_land_lane_and_its_view_agree_on_every_snapshot_card():
+    """The lane's four removal subjects per face are exactly the subjects the
+    card's links in the view hold."""
+    for card in snapshot_records():
+        lane = {
+            s.subject
+            for tree in trees_for(card, bulk=card)
+            for s in _land_destruction(tree)
+            if s.subject in _LAND_REMOVAL_SUBJECTS
+        }
+        view = set(land_removal_kinds(card_key_view_links(card, "land_destruction")))
+        assert lane == view, card["name"]

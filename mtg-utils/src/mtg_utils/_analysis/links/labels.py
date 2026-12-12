@@ -642,8 +642,9 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
 # removal labels: two facts and a view per key"), each :func:`removes` and one
 # condition on the link's facts. A key's lane is a thin emitter over its view
 # once its slice lands (ADR-0070, "the removal lanes become labels, part one":
-# ``exile_until_leaves``, ``exile_removal``, ``fight_makers``); the other keys'
-# lanes are still hand-written. One link
+# ``exile_until_leaves``, ``exile_removal``, ``fight_makers``; "part two": the
+# ``land_destruction`` subjects); the other keys' lanes are still hand-written.
+# One link
 # is in at most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
 # :func:`fights` and :func:`shrinks`; an O-Ring exile of one permanent is
 # also :func:`exiles_until_it_leaves`, and any of them that names a land is
@@ -772,11 +773,13 @@ def land_removal_kind(link: DeathLink) -> str:
     """The ``land_destruction`` subject a removal link (:func:`removes`) that
     names a land (``Land`` among its types) emits: ``destroy`` ("Destroy
     target land" — Stone Rain), ``exile``, ``bounce`` or ``tuck``
-    (:data:`_LAND_REMOVAL_KINDS`); ``""`` for any other link. A land
-    sacrifice is the edict walk's (``land_destruction|you|sacrifice``), not
-    this view's; a link that names "permanent" names no land here (Vindicate
-    is no land destruction)."""
-    if not removes(link) or "Land" not in link.types:
+    (:data:`_LAND_REMOVAL_KINDS`); ``""`` for any other link, and for one
+    made by a planeswalker's ultimate (``ultimate``: the coordinator's G118
+    takes ultimates out of the removal keys — Ajani Vengeant's [-7], "Destroy
+    all lands target player controls"). A land sacrifice is the edict walk's
+    (``land_destruction|you|sacrifice``), not this view's; a link that names
+    "permanent" names no land here (Vindicate is no land destruction)."""
+    if not removes(link) or "Land" not in link.types or link.ultimate:
         return ""
     return _LAND_REMOVAL_KINDS.get((link.route, link.to), "")
 
