@@ -4592,10 +4592,12 @@ def _comes_back(
     same ability puts what it exiled back onto the battlefield (Cloudshift's
     "then return that card", Flickerwisp's delayed return, Aetherling's
     "Exile this creature. Return it": ``reads.returns_what_it_took``, CR
-    400.7), ``until_leaves`` when the exile lasts until the card leaves the
-    battlefield (CR 610.3; the shared ``reads.exiles_until_host_leaves``
-    reads both wordings: "until this leaves the battlefield" — Banishing
-    Light, Banisher Priest — and the older pair of triggers — Oblivion Ring),
+    400.7) to its controller (a return under an opponent's control is none:
+    Sol'Kanar the Tainted, the coordinator's G124), ``until_leaves`` when the
+    exile lasts until the card leaves the battlefield (CR 610.3; the shared
+    ``reads.exiles_until_host_leaves`` reads both wordings: "until this leaves
+    the battlefield" — Banishing Light, Banisher Priest — and the older pair
+    of triggers — Oblivion Ring),
     else ``""``. An ability the card hands out has no unit: its own chain is
     read from ``root``, its definition ("each of those creatures has '{1}{U}:
     Exile this creature, then return it to the battlefield under your
@@ -4615,6 +4617,7 @@ def _comes_back(
             tag_of(getattr(cnode.node, "target", None)),
             getattr(cnode.node, "origin", None),
             "Exile",
+            getattr(cnode.node, "enters_under", None),
         )
         for cnode in effects
     ):

@@ -3517,6 +3517,29 @@ def opponent_has_you_create(description: str) -> bool:
     return _HAVE_YOU_CREATE_RX.search(description) is not None
 
 
+# ── A return to the battlefield under an opponent's control ────────────────────
+
+_RETURN_TO_AN_OPPONENT = comb.scan(
+    comb.seq(
+        comb.phrase({"return"}, {"it", "him", "her"}, {"to"}, {"the"}, {"battlefield"}),
+        comb.opt(comb.keyword({"tapped"})),
+        comb.phrase({"under"}, {"an"}, {"opponents"}, {"control"}),
+    )
+)
+
+
+def returns_to_an_opponent(description: str) -> bool:
+    """Whether a clause returns the object it names to the battlefield under
+    an opponent's control: "Exile ~, then return it to the battlefield under
+    an opponent's control." (Sol'Kanar the Tainted; Zuko, Conflicted's "return
+    him"). The effect states the controller (CR 110.2a: "If an effect
+    instructs a player to put an object onto the battlefield, that object
+    enters the battlefield under that player's control unless the effect
+    states otherwise"); "under its owner's control" and "under your control"
+    are not this."""
+    return _RETURN_TO_AN_OPPONENT.run(description) is not None
+
+
 # ── An escape's counters and the trigger linked to them ────────────────────────
 
 

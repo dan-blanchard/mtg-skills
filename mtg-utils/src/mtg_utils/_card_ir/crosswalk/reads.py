@@ -9719,7 +9719,11 @@ _ONE_OBJECT_REFERENCES: frozenset[str] = frozenset({"SelfRef", "TriggeringSource
 
 
 def returns_what_it_took(
-    took: str | None, returned: str | None, origin: str | None = None, to: str = ""
+    took: str | None,
+    returned: str | None,
+    origin: str | None = None,
+    to: str = "",
+    under: str | None = None,
 ) -> bool:
     """Whether a return to the battlefield whose target is tagged
     ``returned`` puts back what a move of the same ability took off it, whose
@@ -9737,7 +9741,18 @@ def returns_what_it_took(
     returns the card from the graveyard before the exile, no blink. What
     returns is a new object (CR 400.7: "An object that moves from one zone to
     another becomes a new object with no memory of, or relation to, its
-    previous existence")."""
+    previous existence").
+
+    A return the effect states is under an opponent's control (``under``,
+    the return's ``enters_under``, among :data:`OPPONENT_ACTOR_TAGS`; CR
+    110.2a: "that object enters the battlefield under that player's control
+    unless the effect states otherwise") gives the permanent to another
+    player: it does not come back to its controller, so it puts back nothing
+    of theirs ("Exile Sol'Kanar, then return it to the battlefield under an
+    opponent's control." — Sol'Kanar the Tainted; Zuko, Conflicted: the
+    coordinator's G124)."""
+    if under in OPPONENT_ACTOR_TAGS:
+        return False
     if returned in BLINK_RETURNS:
         return True
     return (
@@ -9782,7 +9797,7 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
     … Return Tatsumasa to the battlefield under its owner's control when
     that token dies")."""
     back = [
-        tag_of(getattr(c.node, "target", None))
+        (tag_of(getattr(c.node, "target", None)), getattr(c.node, "enters_under", None))
         for c in unit.effects
         if tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
         and getattr(c.node, "destination", None) == "Battlefield"
@@ -9797,8 +9812,8 @@ def removes_its_card(unit: AbilityUnit) -> bool | None:
                 and ATTACHED_OBJECT_PREDICATES
                 & set(filter_predicates(getattr(leaf, "target", None)))
             ):
-                return None if "SelfRef" in back else False
-    if any(returns_what_it_took("SelfRef", tag) for tag in back):
+                return None if any(tag == "SelfRef" for tag, _ in back) else False
+    if any(returns_what_it_took("SelfRef", tag, under=under) for tag, under in back):
         return None  # it comes back (a blink of itself)
     found: bool | None = None
     arms: dict[int, tuple[ExclusiveArm, ...]] | None = None

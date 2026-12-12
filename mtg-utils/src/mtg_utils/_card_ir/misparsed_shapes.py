@@ -603,6 +603,40 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Attendant. ``test_token_trigger_unless_canary`` fails once phase writes
   the "unless" on the token's own ability.
 
+* **A self-exile returned under an opponent's control, with the controller
+  dropped.** "• Exile Sol'Kanar, then return it to the battlefield under an
+  opponent's control." (Sol'Kanar the Tainted; Zuko, Conflicted's "return
+  him") is parsed as a mode exiling the card itself (a ``ChangeZone`` of
+  ``SelfRef`` to ``Exile``) and then a plain ``ChangeZone`` of it to the
+  ``Battlefield`` with no ``enters_under``: by CR 110.2a ("that object
+  enters the battlefield under that player's control unless the effect
+  states otherwise") every read takes it as returned to its controller, a
+  blink. The return's ``enters_under`` is written ``Opponent``, the value
+  phase types for "enters under the control of an opponent of your choice"
+  (Xantcha, Sleeper Agent's replacement); phase writes no ``ChangeZone``
+  with another player's ``enters_under`` (281 carry one: ``You`` 277,
+  ``ParentTargetOwner`` 2, ``ScopedPlayer`` 2). Gate: a mode (one of
+  ``mode_abilities``, its text the ``modal.mode_descriptions`` entry in the
+  same place) exiling ``SelfRef``, its next body a ``ChangeZone`` to the
+  battlefield of what that took (``reads.returns_what_it_took``) with no
+  ``enters_under``, and the mode's text read by the clause grammar as a
+  return under an opponent's control
+  (:func:`~mtg_utils._card_ir.clause_grammar.returns_to_an_opponent`). The
+  description check is what tells the two from a mode returning the card
+  under its owner's control: census at v0.133.0 (every mode of the bulk,
+  ``impact/blink-link-gaps/fix1-rowcensus.txt``), the structure alone takes
+  four modes, Ojutai Exemplars's and MagicConsecrated Sphinx's ("return it
+  to the battlefield [tapped] under its owner's control", left alone) and
+  these two; of the 63 cards whose record exiles the card itself and then
+  returns it to the battlefield (``fix1-census.txt``) no other has it in a
+  mode, and no card phase parses returns a card it exiled to the
+  battlefield under an opponent's control (``fix1-opp.txt``: Plague
+  Reaver's "Sacrifice this creature: … Return this creature to the
+  battlefield under that player's control" is a sacrifice and a later
+  return, which phase leaves unparsed).
+  ``test_self_exile_returned_to_an_opponent_canary`` fails once phase
+  writes the controller.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -638,6 +672,7 @@ from mtg_utils._card_ir.clause_grammar import (
     parked_pump,
     per_opponent_head,
     power_damage_target,
+    returns_to_an_opponent,
     sacrificed_guard,
     split_pump,
     starting_player_tapped,
@@ -645,7 +680,11 @@ from mtg_utils._card_ir.clause_grammar import (
     untargeted_object_effects,
     verb_list_pump,
 )
-from mtg_utils._card_ir.crosswalk.reads import FLIP_OUTCOME_FIELDS, INSTEAD_CONDITIONS
+from mtg_utils._card_ir.crosswalk.reads import (
+    FLIP_OUTCOME_FIELDS,
+    INSTEAD_CONDITIONS,
+    returns_what_it_took,
+)
 from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, add_keyword, static_def
 from mtg_utils._card_ir.perpetual_rules import (
     PERPETUAL_RESIDUES,
@@ -2666,6 +2705,50 @@ def _token_trigger_unlesses(rec: dict) -> list[dict]:
     return out
 
 
+def _described_modes(rec: dict) -> Iterator[tuple[dict, str]]:
+    """``(mode, its text)`` for each mode of a modal body whose modes phase
+    describes one for one (``modal.mode_descriptions`` beside
+    ``mode_abilities``): a mode's own ability has no description of its own."""
+    for body in _ability_bodies(rec):
+        modes = body.get("mode_abilities")
+        texts = (body.get("modal") or {}).get("mode_descriptions")
+        if (
+            isinstance(modes, list)
+            and isinstance(texts, list)
+            and len(modes) == len(texts)
+        ):
+            yield from zip(modes, map(str, texts), strict=True)
+
+
+def _self_exiles_returned_to_an_opponent(rec: dict) -> list[dict]:
+    """The return of each mode that exiles the card itself (a ``ChangeZone`` of
+    ``SelfRef`` to ``Exile``) and then returns what it took to the battlefield
+    (the next body a ``ChangeZone`` to ``Battlefield`` of a reference
+    :func:`~mtg_utils._card_ir.crosswalk.reads.returns_what_it_took` reads as
+    that card) with no ``enters_under``, where the mode's text the clause
+    grammar reads as a return under an opponent's control
+    (:func:`~mtg_utils._card_ir.clause_grammar.returns_to_an_opponent`): 2
+    cards at v0.133.0 (Sol'Kanar the Tainted; Zuko, Conflicted)."""
+    out: list[dict] = []
+    for mode, text in _described_modes(rec):
+        effect = mode.get("effect") or {}
+        back = (mode.get("sub_ability") or {}).get("effect") or {}
+        if (
+            effect.get("type") == "ChangeZone"
+            and effect.get("destination") == "Exile"
+            and (effect.get("target") or {}).get("type") == "SelfRef"
+            and back.get("type") == "ChangeZone"
+            and back.get("destination") == "Battlefield"
+            and returns_what_it_took(
+                "SelfRef", (back.get("target") or {}).get("type"), back.get("origin")
+            )
+            and back.get("enters_under") is None
+            and returns_to_an_opponent(text)
+        ):
+            out.append(back)
+    return out
+
+
 def _parked_escape_triggers(rec: dict) -> list[tuple[dict, EscapeTrigger]]:
     """``(body, read)`` for each ability phase parks whole as an
     ``enters_with_clause`` (a ``Spell`` body whose effect is that
@@ -2839,7 +2922,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     keyword_ifs = _keyword_ifs(rec)
     escapes = _parked_escape_triggers(rec)
     token_unlesses = _token_trigger_unlesses(rec)
+    to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
     found = (
+        to_an_opponent,
         token_unlesses,
         escapes,
         keyword_ifs,
@@ -2889,6 +2974,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(trig)]
         assert isinstance(target, dict)
         del target["unless_pay"]
+    for back in to_an_opponent:
+        target = memo[id(back)]
+        assert isinstance(target, dict)
+        target["enters_under"] = "Opponent"
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)

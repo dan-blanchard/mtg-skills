@@ -2106,6 +2106,42 @@ def test_token_trigger_unless_canary():
 
 
 @pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Sol'Kanar the Tainted", "Zuko, Conflicted"])
+def test_self_exile_returned_to_an_opponent_canary(name):
+    """Sol'Kanar the Tainted's and Zuko, Conflicted's "Exile ~, then return it
+    (him) to the battlefield under an opponent's control.": phase types the mode's return as a plain ``ChangeZone`` to the
+    battlefield with no ``enters_under``. The stage writes ``Opponent``, the
+    value phase types for "enters under the control of an opponent of your
+    choice" (Xantcha, Sleeper Agent's replacement); a mode returning the card
+    under its owner's control (Ojutai Exemplars) is left alone."""
+    (rec,) = test_phase_records(name)
+
+    def back(face: dict) -> dict:
+        (mode,) = [
+            m
+            for m in face["triggers"][0]["execute"]["mode_abilities"]
+            if m["effect"]["type"] == "ChangeZone"
+        ]
+        return mode["sub_ability"]["effect"]
+
+    assert "enters_under" not in back(rec), (
+        "misparsed_shapes self-exile returned to an opponent: RETIRE-READY — "
+        f"phase writes {name}'s return under an opponent's control. Delete "
+        "the row and this canary."
+    )
+    fixed = back(correct_misparsed_shapes(rec))
+    assert fixed["enters_under"] == "Opponent"
+    assert fixed["destination"] == "Battlefield"
+    assert "enters_under" not in back(rec)  # the input is untouched
+    exemplars = correct_misparsed_shapes(test_phase_records("Ojutai Exemplars")[0])
+    assert all(
+        (m.get("sub_ability") or {}).get("effect", {}).get("enters_under") is None
+        for t in exemplars["triggers"]
+        for m in t["execute"].get("mode_abilities") or ()
+    )
+
+
+@pytest.mark.retirement_canary
 def test_moved_reveal_canary():
     """Sibylline Soothsayer's "reveal cards … until you reveal a nonland card
     with mana value 3 or greater. Exile that card with three time counters on

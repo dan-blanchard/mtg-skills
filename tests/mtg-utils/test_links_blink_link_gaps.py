@@ -160,6 +160,48 @@ def test_a_self_blink_beside_another_link(board, hand):
     assert hand - WITHIN < value < hand + WITHIN
 
 
+# ── Fix round 1: a return under an opponent's control (G124) ────────────────
+
+
+def test_a_return_under_an_opponents_control_puts_back_nothing():
+    # CR 110.2a: the object enters under the player the effect states; under
+    # an opponent's control the permanent does not come back to its
+    # controller, so it is no blink (the coordinator's G124).
+    assert not returns_what_it_took("SelfRef", "SelfRef", under="Opponent")
+    assert not returns_what_it_took("SelfRef", "ParentTarget", under="Opponent")
+    assert returns_what_it_took("SelfRef", "SelfRef", under="You")
+
+
+@pytest.mark.parametrize(
+    ("name", "hands"),
+    [
+        # "At the beginning of your end step, choose one that hasn't been
+        # chosen — ... • Sol'Kanar deals 3 damage to up to one other target
+        # creature or planeswalker. • Exile Sol'Kanar, then return it to the
+        # battlefield under an opponent's control." Each mode once a game
+        # (``reads.unit_repeats``): the damage (0.6753 / 0.7195 / 0.7197) and
+        # the card leaving its controller, one use (0.7298 / 0.7998 / 0.8599)
+        # x the card, on limited / Brawl / Commander: main's 1.4052 / 1.5193
+        # / 1.5796.
+        ("Sol'Kanar the Tainted", (1.4052, 1.5193, 1.5796)),
+        # "At the beginning of your first main phase, choose one that hasn't
+        # been chosen and you lose 2 life — ... • Exile Zuko, then return him
+        # to the battlefield under an opponent's control." One use, at the
+        # first main phase after the card arrives (its cast turn has passed
+        # it: ``impact.once_after``), x the card: 0.5921 / 0.6880 / 0.6417
+        # (main 0, a blink).
+        ("Zuko, Conflicted", (0.5921, 0.6880, 0.6417)),
+    ],
+    ids=_id,
+)
+def test_a_self_exile_returned_to_an_opponent_leaves_for_good(name, hands):
+    assert _exiles(name) == [("self", "", "triggered:phase", ("Creature",))]
+    card = test_card(name)
+    for board, hand in zip(BOARDS, hands, strict=True):
+        value = impact(card, board, "yours")[0]
+        assert hand - WITHIN < value < hand + WITHIN, board.name
+
+
 # ── Gap (ii): a return of the trigger's own object ──────────────────────────
 
 
