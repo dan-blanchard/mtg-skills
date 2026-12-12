@@ -9695,8 +9695,8 @@ def works_only_from_graveyard(unit: AbilityUnit) -> bool:
 BLINK_RETURNS: frozenset[str] = frozenset({"TrackedSet", "ParentTarget"})
 
 #: The references that name one object wherever they stand in an ability: the
-#: card itself.
-_ONE_OBJECT_REFERENCES: frozenset[str] = frozenset({"SelfRef"})
+#: card itself and the object the ability's trigger event happened to.
+_ONE_OBJECT_REFERENCES: frozenset[str] = frozenset({"SelfRef", "TriggeringSource"})
 
 
 def returns_what_it_took(
@@ -9709,8 +9709,10 @@ def returns_what_it_took(
     "return it" — Obzedat, Ghost Council), or the same reference to the one
     object the move named, which phase writes both times (the card itself:
     "Exile this creature. Return it to the battlefield …" — Aetherling,
-    Flickering Spirit), from the zone the move put it in (``to``, where the
-    caller names it) or from no zone the return states (``origin``):
+    Flickering Spirit; the trigger's own object: "you may exile it, then
+    return it to the battlefield" — Gossip's Talent), from the zone the move
+    put it in (``to``, where the caller names it) or from no zone the return
+    states (``origin``):
     unearth's "Return this card from your graveyard to the battlefield. …
     Exile it at the beginning of the next end step" (Dregscape Zombie)
     returns the card from the graveyard before the exile, no blink. What

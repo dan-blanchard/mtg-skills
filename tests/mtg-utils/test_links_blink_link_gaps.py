@@ -157,3 +157,44 @@ def test_a_self_blink_beside_another_link(board, hand):
     # Brawl / Commander) x one creature.
     value = impact(test_card("Ghost Council of Orzhova"), board, "yours")[0]
     assert hand - WITHIN < value < hand + WITHIN
+
+
+# ── Gap (ii): a return of the trigger's own object ──────────────────────────
+
+
+def test_a_return_of_the_triggers_own_object_puts_back_what_it_took():
+    # "you may exile it, then return it to the battlefield under its owner's
+    # control" (Gossip's Talent): phase writes the trigger's own object
+    # (``TriggeringSource``) both times, one object (CR 400.7).
+    assert returns_what_it_took("TriggeringSource", "TriggeringSource")
+    assert not returns_what_it_took("Typed", "TriggeringSource")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Gossip's Talent, level 3: "Whenever a creature you control deals
+        # combat damage to a player, you may exile it, then return it ...".
+        # Meandering Towershell: "Whenever this creature attacks, exile it.
+        # Return it ... on your next turn." A move of a trigger's own object
+        # is read only on the events ``deaths._EVENTS_ON_THE_BATTLEFIELD``
+        # names; adding combat damage and attacks gives these their blink and
+        # moves ten other cards' self-bounces and removal (held: the backlog).
+        "Gossip's Talent",
+        "Meandering Towershell",
+        # "III — Exile the Borg assimilated with this Saga, then return it
+        # ...": phase writes the exile's object as ``Any``.
+        "The Best of Both Worlds",
+    ],
+)
+def test_what_gaps_ii_and_iii_hold(name):
+    assert not _exiles(name)
+
+
+def test_kaya_reads_her_own_arm_alone():
+    # Kaya, Ghost Assassin: "[0]: Exile Kaya or up to one target creature.
+    # Return that card to the battlefield ...": phase types the "Exile Kaya"
+    # arm alone; no node holds the creature arm (held).
+    assert _exiles("Kaya, Ghost Assassin") == [
+        ("self", "blink", "activated", ("Planeswalker",))
+    ]
