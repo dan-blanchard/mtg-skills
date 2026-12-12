@@ -48,6 +48,24 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)
 
+- **From its review (2026-12-14), the next slices.** (i) FOUR PHASE MISPARSES SERVED AS EXILE
+  REMOVAL, each a `misparsed_shapes` row (the very next slice): Chandra, Fire of Kaladesh
+  ("exile her" typed as a `ChangeZone` of `ParentTarget`, the damage's target, and the
+  return clause swallowed: the only card with the shape); Hate Mirage (the copies parked,
+  the delayed "Exile them" typed on `ParentTarget`, the chosen creatures: the only delayed
+  exile in the view); Tetravus ("created with this creature" dropped: `Typed Token`, no
+  controller; Arcane Artisan, Dual Nature and Faerie Artisans share the shape and reach
+  `all`, the wipe family's); Nahiri's Warcrafting ("You may exile one of those cards" after
+  a `Dig` typed on `ParentTarget`, the damaged permanent: eleven cards have the shape, only
+  this one makes a link). (ii) THE CRIMES PAGE reads the keys: four untargeted exiles are
+  on it (Foreboding Steamboat, Grasping Giant, Sothera, the Supervoid, Tetravus); a serve
+  reads idents only, so reading `targeted` needs a new ident, and Aura spells
+  (Crystallization, Morgul-Knife Wound) target as cast (CR 303.4a) and must stay: the
+  `removal` key's slice. (iii) Constricting Sliver's granted exile "until ~ leaves the
+  battlefield" carries its duration on a `GrantTrigger` (`UntilHostLeavesPlay`) the links
+  do not read: it is in `exile_removal` and missing from `exile_until_leaves` (main missed
+  it too).
+
 - **Twelve cards keep a key by a ledger row** until the links read their clause:
   `exile_until_leaves` Hixus, Prison Warden (a combat-damage event's object) and Cloak and
   Dagger, Entwined (a target slot inside an `Or`); `exile_removal` Krond the Dawn-Clad,
