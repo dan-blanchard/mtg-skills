@@ -44,6 +44,32 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 - **The fixing pass reads a land cut alone**, as for an add of no removal (its add is picked
   after its cuts are allowed): a removal land for a removal land is refused where the cut
   alone would be.
+**The blink link gaps left** (ADR-0070's amendment "before the blink lanes become labels:
+the link gaps the census found", 2026-12-13; census
+`~/mtg/tuner-work/cause-graph/drafts/design-blink-label.md`, outputs
+`~/mtg/tuner-work/cause-graph/impact/blink-link-gaps/`)
+
+- **A trigger's own object on a combat event** (Gossip's Talent's "exile it, then return
+  it" on combat damage, Jecht, Reluctant Guardian; Meandering Towershell's attack trigger):
+  `deaths._EVENTS_ON_THE_BATTLEFIELD` holds four events; adding combat damage
+  (`CombatOnly`, CR 510.2) and attacks (CR 508.1a) gives their blink links and also moves
+  ten cards that are no blink (self-bounces such as Cartographer's Hawk 0 to 0.9189 yours
+  on Commander; Contempt and Hixus, Prison Warden into the removal row) and the DEATH L48
+  recount (`verdict-g2-trial-vs-g1.txt`). The coordinator's call; the return read
+  (`reads.returns_what_it_took`) is in place.
+- **Frenetic Sliver's flip-gated self-blink**: the shared effect walk drops it as the card's
+  own drawback (`reads.is_own_drawback`); a link needs that walk, which every lane reads, to
+  keep a self-exile the same outcome returns.
+- **Cosmic Intervention's replacement** ("exile it instead. Return it …"): no link shape
+  holds a replacement that changes where a leaving permanent goes (CR 614.1a); phase also
+  writes the replaced object as the card itself.
+- **Kaya, Ghost Assassin's creature arm** (phase types "Exile Kaya" alone) and **The Best of
+  Both Worlds** (the exile's object written `Any`): a `misparsed_shapes` row each.
+- **`DeathLink.any_number` is read by nothing**: a count its controller picks (Eerie
+  Interlude; Descent of the Dragons) reads `targets` 1 in the removal number and on the
+  leaves pages.
+- **One tag set, two copies**: `lanes._shared._SELF_BLINK_RETURN_TAGS` holds the same tags
+  as `reads.BLINK_RETURNS | _ONE_OBJECT_REFERENCES` (the simplify pass left the lane alone).
 
 **The removal link gaps left** (ADR-0070's amendment "before the removal lanes become
 labels: the link gaps the census found", 2026-12-13; census
