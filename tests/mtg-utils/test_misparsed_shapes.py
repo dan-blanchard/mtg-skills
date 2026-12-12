@@ -2801,3 +2801,34 @@ def test_parked_copies_exiled_canary():
     assert rec["abilities"][0]["sub_ability"]["effect"]["type"] == "Unimplemented"
     (twinflame,) = test_phase_records("Twinflame")
     assert correct_misparsed_shapes(twinflame) is twinflame
+
+
+@pytest.mark.retirement_canary
+def test_tokens_created_with_it_canary():
+    """Tetravus's "you may exile any number of tokens created with this
+    creature": phase drops "created with this creature" and types the exile
+    on a typeless ``Token`` filter with no controller. Every token Tetravus
+    makes is its controller's (CR 111.2), so the stage writes the filter's
+    ``controller: You`` (Chitterspitter's form for a token of yours); Dual
+    Nature ("its controller creates a token"), whose tokens can be another
+    player's, is left alone."""
+    (rec,) = test_phase_records("Tetravus")
+
+    def exiled(face: dict) -> dict:
+        (exile,) = [
+            t["execute"]["effect"]
+            for t in face["triggers"]
+            if t["execute"]["effect"]["type"] == "ChangeZone"
+        ]
+        return exile["target"]
+
+    assert exiled(rec)["controller"] is None, (
+        "misparsed_shapes tokens created with it: RETIRE-READY — phase types "
+        "Tetravus's tokens. Delete the row and this canary."
+    )
+    fixed = exiled(correct_misparsed_shapes(rec))
+    assert fixed["controller"] == "You"
+    assert [p["type"] for p in fixed["properties"]] == ["Token"]
+    assert exiled(rec)["controller"] is None  # the input is untouched
+    (dual,) = test_phase_records("Dual Nature")
+    assert correct_misparsed_shapes(dual) is dual

@@ -97,3 +97,35 @@ def test_hate_mirage_keys_are_twinflames():
         "keyword_bodies|you|haste",
         "token_copy_makers|you|",
     } <= keys
+
+
+# ── "Tokens created with this creature" ─────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "reach", "yours"),
+    [
+        # "At the beginning of your upkeep, you may exile any number of tokens
+        # created with this creature. If you do, put that many +1/+1 counters
+        # on this creature." Its Tetravites only (CR 607.2c), which it creates
+        # for its controller (CR 111.2): main read any token, either side,
+        # 0.2072 / 0.4576 / 1.2137 of the opponents' permanents, in every
+        # removal row. Your own side is read as before.
+        ("Tetravus", "one", (0.2713, 0.6964, 0.8982)),
+        # "Whenever a nontoken creature an opponent controls enters, create a
+        # token that's a copy of that creature except it's an artifact in
+        # addition to its other types. Then exile all other tokens created
+        # with this creature." Main 0.2285 / 0.2982 / 1.2600.
+        ("Faerie Artisans", "all", (0.2981, 0.4210, 0.6992)),
+    ],
+)
+def test_tokens_created_with_the_card_are_yours(name, reach, yours):
+    card = test_card(name)
+    (exile,) = card_leave_links(card)
+    assert (exile.whose, exile.reach, exile.narrowed) == ("yours", reach, ("Token",))
+    assert not removes(exile)
+    assert "exile_removal|you|" not in _keys(name)
+    for board, hand in zip(BOARDS, yours, strict=True):
+        assert impact(card, board, "theirs")[0] == 0.0
+        assert not removes_for_a_row(card, board)
+        assert hand - WITHIN < impact(card, board, "yours")[0] < hand + WITHIN

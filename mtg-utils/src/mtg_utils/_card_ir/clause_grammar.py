@@ -3664,3 +3664,27 @@ def copies_each_chosen(clause: str) -> bool:
     the battlefield under that player's control"), each with the copiable
     values of the creature it copies (CR 707.2)."""
     return _COPY_OF_EACH_CHOSEN.run(clause) is not None
+
+
+# ── Tokens created with the card ───────────────────────────────────────────────
+
+_CREATED_WITH_THE_CARD = comb.scan(
+    comb.seq(
+        comb.phrase({"tokens"}, {"created"}, {"with"}),
+        comb.alt(
+            comb.keyword({"it"}),
+            comb.phrase({"this"}, {"creature", "enchantment", "artifact", "permanent"}),
+            comb.preceded(comb.ws(), comb.tag("~")),
+        ),
+    )
+)
+
+
+def tokens_created_with_the_card(description: str) -> bool:
+    """Whether an ability's description names the tokens created with the
+    card itself: "exile any number of tokens created with ~" (Tetravus),
+    "exile all other tokens created with this creature" (Faerie Artisans).
+    CR 607.2c: an ability that refers to objects "created with [this
+    object]" is linked to the card's ability that creates them, and refers
+    only to the objects that ability put onto the battlefield."""
+    return _CREATED_WITH_THE_CARD.run(description) is not None

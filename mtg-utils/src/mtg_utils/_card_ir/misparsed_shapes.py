@@ -690,6 +690,35 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Hate Mirage alone; the grammar reads the parked clause the row writes.
   ``test_parked_copies_exiled_canary`` fails once phase types the copies.
 
+* **"Tokens created with this creature" with the link dropped.** "At the
+  beginning of your upkeep, you may exile any number of tokens created with
+  this creature." (Tetravus) and "Then exile all other tokens created with
+  this creature." (Faerie Artisans) are parsed as an exile of a typeless
+  ``Typed`` ``Token`` filter with no controller: any token, any player's.
+  The ability refers only to the tokens the card's own ability created
+  (CR 607.2c), and where every token instruction of the card is its
+  controller's own (a ``Token`` or ``CopyTokenOf`` owned by the
+  ``Controller``, no player scope), those are tokens its controller created
+  and controls (CR 111.2). Phase has no form for "created with": the filter
+  is written with ``controller: You``, the form it types for a token of
+  yours (Chitterspitter's "you may sacrifice a token"), the nearest it
+  holds: every token it names is yours, the population wider than the text
+  on your own side only. Gate: an instruction on such a filter (``Token``,
+  with ``Another`` at most), on a face holding at least one token
+  instruction and none another player's, whose ability's description the
+  clause grammar reads as naming the tokens created with the card
+  (:func:`~mtg_utils._card_ir.clause_grammar.tokens_created_with_the_card`).
+  Census at v0.133.0 (``impact/exile-misparses/rowcensus.txt``,
+  ``tokcensus.txt``): the structure alone takes five faces (Cheer, Killer
+  Service and Stangg, Echo Warrior besides, each a token filter of its own:
+  a target token, a sacrifice, "tokens created this way"); the
+  grammar keeps Tetravus and Faerie Artisans. The other "created with"
+  cards are left: Arcane Artisan ("that player creates") and Dual Nature
+  ("its controller creates") make tokens for another player too, and
+  Tombstone Stairwell for each player, so their tokens can be anyone's;
+  Saproling Burst's token instruction is parked, so its maker is not read.
+  ``test_tokens_created_with_it_canary`` fails once phase types the link.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -733,6 +762,7 @@ from mtg_utils._card_ir.clause_grammar import (
     split_pump,
     starting_player_tapped,
     subtype_keyword_grant,
+    tokens_created_with_the_card,
     untargeted_object_effects,
     verb_list_pump,
 )
@@ -2921,6 +2951,58 @@ def _write_parked_copies(read: _ParkedCopies) -> None:
     delayed["uses_tracked_set"] = True
 
 
+#: The token instructions: a token a card makes is its controller's where phase
+#: writes no other ``owner`` and no player scope (CR 111.2).
+_TOKEN_MAKERS = frozenset({"Token", "CopyTokenOf"})
+
+
+def _makes_only_its_controllers_tokens(rec: dict) -> bool:
+    """Whether the face holds a token instruction and each one is its
+    controller's own: owned by the ``Controller`` (or no owner written) and
+    under no player scope."""
+    makers = [
+        body
+        for body in _ability_bodies(rec)
+        if body["effect"].get("type") in _TOKEN_MAKERS
+    ]
+    return bool(makers) and all(
+        (body["effect"].get("owner") or {}).get("type") in (None, "Controller")
+        and body.get("player_scope") is None
+        for body in makers
+    )
+
+
+def _typeless_tokens(effect: dict) -> bool:
+    """An effect whose target is a typeless ``Typed`` filter of tokens with no
+    controller: ``Token``, with ``Another`` at most."""
+    target = effect.get("target") or {}
+    properties = {p.get("type") for p in target.get("properties") or ()}
+    return (
+        target.get("type") == "Typed"
+        and not target.get("type_filters")
+        and target.get("controller") is None
+        and "Token" in properties
+        and properties <= {"Token", "Another"}
+    )
+
+
+def _tokens_made_with_it(rec: dict) -> list[dict]:
+    """Each effect on a typeless token filter (:func:`_typeless_tokens`) on a
+    face whose token instructions are all its controller's own
+    (:func:`_makes_only_its_controllers_tokens`), whose ability's description
+    the clause grammar reads as naming the tokens created with the card
+    (:func:`~mtg_utils._card_ir.clause_grammar.tokens_created_with_the_card`):
+    2 cards at v0.133.0 (Tetravus, Faerie Artisans)."""
+    if not _makes_only_its_controllers_tokens(rec):
+        return []
+    return [
+        body["effect"]
+        for body, description, _trig, _earlier in _described_bodies(rec)
+        if _typeless_tokens(body.get("effect") or {})
+        and tokens_created_with_the_card(description)
+    ]
+
+
 def _dealt_this_turn(dealt: int) -> dict:
     """ "~ has dealt N or more damage this turn" as phase types it with the
     card as the damage's source (Whirling Dervish's ``DamageDealtThisTurn``),
@@ -3137,7 +3219,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
     self_transforms = _swallowed_self_transforms(rec)
     parked_copies = _parked_copies_exiled(rec)
+    made_with_it = _tokens_made_with_it(rec)
     found = (
+        made_with_it,
         parked_copies,
         self_transforms,
         to_an_opponent,
@@ -3201,6 +3285,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"] = {"type": "SelfRef"}
         target["condition"] = condition
         target["sub_ability"] = _transformed_return(condition)
+    for effect in made_with_it:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"]["controller"] = "You"
     for read in parked_copies:
         copies, exile = memo[id(read.copies)], memo[id(read.exile)]
         made = tuple(memo[id(b)] for b in read.grants)
