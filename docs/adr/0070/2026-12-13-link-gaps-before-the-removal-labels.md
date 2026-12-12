@@ -367,3 +367,33 @@ CI's checks the way CI sees the machine (`ci-37560b9e.txt`): ruff, format and `t
 mtg-utils 15,150 passed, 961 skipped, and every skill's suite passed. The standing checks
 (`standing-checks-37560b9e-dirty.txt`, moved into the slice's folder; "dirty" for these
 docs): PASS (a/b 40 PASS, c PASS). No `legacy` row is deleted, split or added.
+
+### The verification, the second rebase and the scoring runs (2026-12-13)
+
+The round's independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-removal-link-gaps-fix1.md`):
+every held card equals main in every cell; every mover matches a hand value and a typed
+twin's (Karn, Living Legacy's emblem against Mogg Fanatic, Blazing Torch against Shock,
+Ninja's Kunai against Lightning Bolt); the parked "unless its controller" reader matches
+only Combustion Man's clause among the bulk's 42 parked "unless" clauses. Left for the owner
+(the coordinator's G122 (6)): Argentum Masticore's recovered destroy stays held at 0: his
+ruling on an "unless you [pay]" reads the discard declined on your own side, his ruling on
+costs reads spare cards as a priced supply (0.5415 / 0.2854 / 0.2733 opposing permanents on
+Commander / Brawl / limited unsized, about 0.379 / 0.200 / 0.191 with the mana-value bound
+at the one condition value). Outside the round (the backlog): Blazing Torch's and Ninja's
+Kunai's damage reads as a one-shot at cast with no carrier term, where a typed twin
+(Viridian Longbow) reads a granted activated ability.
+
+The slice was rebased a second time, onto main b0eb92c6 (the board-wipe row's ultimates and
+riders), with no conflict. The kit's verdict of the rebased code against that main's
+baseline equals the fix round's against the older main, value for value (the removal row on
+38 cards, the opponents' side on 33, your own side on 32, the wipe row on 2: End Hostilities
+and Day of Black Sun; link facts on 62 cards; lanes 0; need pages 308 / 313 on Commander,
+168 / 172 on Historic Brawl), so the two slices move nothing in common.
+
+Scoring (`~/mtg/tuner-work/w-2026-11-27/RUNS.md`): N156 on the slice before its fix round and
+N158 with it, both against N155, changed the same three pairs of one deck and nothing else:
+Tricky Terrain (M3C, the fresh set) no longer reads short on interaction (main: about 3.6
+expected removals a game under the 3.76 floor), because Aggressive Biomancy's copies' fights
+are now a removal link; the swap that added Masked Vandal for the row goes and a theme
+upgrade takes its slot.
+
