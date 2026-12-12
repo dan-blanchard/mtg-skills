@@ -8491,6 +8491,13 @@ def effect_is_delayed(root: object, effect_node: object) -> bool:
     )
 
 
+def _owner_multi_target(root: object, effect_node: object) -> object:
+    """The ``multi_target`` range of the wrapper that directly owns
+    ``effect_node`` (phase's ``{min, max}`` of how many objects it takes), or
+    ``None``."""
+    return getattr(_find_owner_wrapper(root, effect_node), "multi_target", None)
+
+
 def effect_targets_optional(root: object, effect_node: object) -> bool:
     """Whether ``effect_node`` may have no target: "up to one target creature"
     (the effect's own ``up_to``, or its wrapper's ``multi_target`` range starting
@@ -8501,15 +8508,14 @@ def effect_targets_optional(root: object, effect_node: object) -> bool:
     owner = _find_owner_wrapper(root, effect_node)
     if getattr(owner, "optional_targeting", None) is True:
         return True
-    return getattr(getattr(owner, "multi_target", None), "min", None) == 0
+    return getattr(_owner_multi_target(root, effect_node), "min", None) == 0
 
 
 def effect_target_count(root: object, effect_node: object) -> int:
     """How many targets ``effect_node``'s wrapper chooses, as a fixed number
     its ``multi_target`` states ("Destroy six target creatures" — Hex: 6;
     "up to two": 2), 1 where it states none or a counted one."""
-    owner = _find_owner_wrapper(root, effect_node)
-    most = getattr(getattr(owner, "multi_target", None), "max", None)
+    most = getattr(_owner_multi_target(root, effect_node), "max", None)
     value = getattr(most, "value", None) if tag_of(most) == "Fixed" else None
     return value if isinstance(value, int) and value > 1 else 1
 
@@ -8523,9 +8529,8 @@ def effect_takes_any_number(root: object, effect_node: object) -> bool:
     choose") or of a choice made on resolution ("Exile any number of
     creatures you control" — Another Round). A count its controller chooses:
     no sweep, and no fixed number (:func:`effect_target_count` reads 1)."""
-    owner = _find_owner_wrapper(root, effect_node)
-    most = getattr(owner, "multi_target", None)
-    return isinstance(most, TypedMirrorNode) and getattr(most, "max", None) is None
+    taken = _owner_multi_target(root, effect_node)
+    return isinstance(taken, TypedMirrorNode) and getattr(taken, "max", None) is None
 
 
 def sacrifices_every_match(node: object) -> bool:

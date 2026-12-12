@@ -1862,12 +1862,11 @@ def _link(
         # card's own types on the holder's side ("each of those creatures has
         # '{1}{U}: Exile this creature, then return it …'" — Deadeye
         # Navigator).
-        if tag_of(holder) == _SOULBOND_PAIR:
-            held = True
-        elif tag_of(holder) not in _FILTERS:
-            return None
-        else:
-            target, held = holder, True
+        if tag_of(holder) != _SOULBOND_PAIR:
+            if tag_of(holder) not in _FILTERS:
+                return None
+            target = holder
+        held = True
     to = "graveyard"
     if route == "move":
         moved = _moves_to(tree, node, target, leaves=leaves, unit=unit)
@@ -2407,11 +2406,12 @@ def _your_creatures_by_what_they_did(
     creature to its owner's hand at end of combat")."""
     if unit is None or tag_of(target) != "Typed":
         return False
-    props = {tag_of(prop) for prop in list_field(target, "properties")}
+    properties = list_field(target, "properties")
+    props = {tag_of(prop) for prop in properties}
     if "SaddledSource" in props or any(
         tag_of(prop) == "CrewedThisTurn"
         and getattr(prop, "relation", None) == "CrewedSource"
-        for prop in list_field(target, "properties")
+        for prop in properties
     ):
         return True
     if "Attacking" not in props:
@@ -4586,7 +4586,7 @@ def _comes_back(
     tree: ConceptTree,
     unit: AbilityUnit | None,
     node: TypedMirrorNode,
-    root: object = None,
+    root: object,
 ) -> str:
     """How a permanent an exile of ``unit`` takes returns: ``blink`` when the
     same ability puts what it exiled back onto the battlefield (Cloudshift's
