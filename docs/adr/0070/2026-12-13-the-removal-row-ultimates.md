@@ -144,10 +144,26 @@ whose other ability removes stays (Liliana of the Veil; Nicol Bolas, Planeswalke
 events floor counts no ultimate (Sorin, Lord of Innistrad; Liliana of the Veil); Dakkon,
 Shadow Slayer has no ultimate and stays in the row, and Ral, Monsoon Mage // Ral, Leyline
 Prodigy keeps his. With `removes_for_the_row`'s `not link.ultimate` removed, the first and
-third fail; with `is_ultimate`'s entering-loyalty check removed, the last two fail. ruff,
-format and `ty` are clean. CI's checks the way CI sees the machine and the standing checks
-ran on the branch's last commit (its outputs in the slice's folder, named by that commit).
+third fail; with `is_ultimate`'s entering-loyalty check removed, Dakkon's two fail; with its
+printed-0 condition removed (any entering replacement), Ral's fails. ruff,
+format and `ty` are clean. CI's checks the way CI sees the machine ran on the builder's last commit (`ci-e4112f6f.txt` in
+the slice's folder) and again, with the review's fix, on 1e88c134 (scoring run N160's
+`tools/ci-N160.log`: 15,172 passed, every skill suite passed); the standing checks on
+e4112f6f (PASS).
 
 The simplify pass (one reviewer) found the test's removal-link helper re-implemented
 `labels.removal_links` (fixed) and that `deaths`' loyalty wait asks the starting-loyalty
 question its own way (the backlog).
+
+### The scoring run, the fault it exposed, and the rebase (2026-12-13 and 12-14)
+
+Scoring run N160 on this slice (against N159 = main) changed four decks: Eternal Might (DRC)
+and Blood Rites (LCC), which hold a walker in the row only by its ultimate, read short of
+the floor; Death Toll (DSC), where Liliana, Death's Majesty is a proposed add that no longer
+supplies removal; Sultai Arisen (TDC), by the interaction search's results. Blood Rites then
+cut Damn for a theme card and ended at 2.50 expected removals against 3.76: not this
+slice's fault but the swap loop's, which protected removal by card count
+(`~/mtg/tuner-work/cause-graph/drafts/explain-n160.md`). The owner had the guard fixed first
+(ADR-0070's amendment "the removal floor's guard: the tuner's own swaps never make it
+worse", merged as main f4e5f213); this slice was then rebased onto it with no conflict.
+
