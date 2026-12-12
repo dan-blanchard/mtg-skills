@@ -445,7 +445,12 @@ def removals_a_game(card: dict, board: Board) -> float:
     counts less than one: removal of a permanent that is no creature (in no
     outcome the either/or rulings read as never coming on ``board``, the
     shared ``outcomes.never``: the owner's ruling G64), a counterspell, an Aura
-    that neutralizes a creature in place."""
+    that neutralizes a creature in place. Both by the removal links the rows
+    count (``labels.removes_for_the_row``): a planeswalker's ultimate adds no
+    event, as it makes no card count toward the row (the owner's ruling of
+    2026-12-13, "ultimates are out of the removal row too"), while the card's
+    other removal links count; its removal number (``impact.impact``, which
+    the need pages read) keeps the ultimate."""
     counted = creature_removals(card, board)
     if counted < 1 and (
         takes_another_permanent(card, None, board.opponents)

@@ -16,6 +16,7 @@ from mtg_utils._analysis.links.labels import (
     removes_for_a_row,
     removes_for_the_row,
 )
+from mtg_utils._analysis.roles import removals_a_game
 from mtg_utils.testkit import test_card
 
 
@@ -72,3 +73,21 @@ def test_a_planeswalker_whose_other_ability_removes_stays(name):
     assert {link.ultimate for link in links} == {True, False}
     for board in BOARDS.values():
         assert removes_for_a_row(card, board)
+
+
+def test_the_events_floor_counts_no_ultimate():
+    """The removal row's floor in events (``roles.removals_a_game``) reads the
+    links the row counts: Sorin, Lord of Innistrad's [-6] adds no event,
+    though his removal number keeps it; Liliana of the Veil's [-6] piles take
+    noncreature permanents, which would count her as one removal, and her
+    [-2] counts as the number reads it."""
+    sorin = test_card("Sorin, Lord of Innistrad")
+    liliana = test_card("Liliana of the Veil")
+    for board in BOARDS.values():
+        assert removals_a_game(sorin, board) == 0.0
+        assert impact(sorin, board, "theirs")[0] > 0
+        events = removals_a_game(liliana, board)
+        assert 0 < events < 1
+        assert (
+            events == impact(liliana, board, "theirs", accepts=removes_for_the_row)[0]
+        )
