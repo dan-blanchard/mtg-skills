@@ -7,12 +7,11 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS, impact, side_share
 from mtg_utils._analysis.links.labels import (
     creature_removals,
     is_removal,
-    removes,
+    removal_links,
     removes_for_a_row,
     removes_for_the_row,
 )
@@ -23,11 +22,7 @@ from mtg_utils.testkit import test_card
 
 
 def _removal_links(name: str):
-    return [
-        link
-        for link in card_leave_links(test_card(name), side_share("theirs"))
-        if removes(link)
-    ]
+    return removal_links(test_card(name), side_share("theirs"))
 
 
 @pytest.mark.parametrize(

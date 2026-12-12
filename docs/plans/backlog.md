@@ -1610,11 +1610,13 @@ labels: the link gaps the census found", 2026-12-13; census
   `unless`, not a label chosen) would keep it.
 - **What the slice "the board-wipe row: a planeswalker's ultimate and a rider are no board
   wipe" left** (2026-12-13; ADR-0070's amendment of that title;
-  `~/mtg/tuner-work/cause-graph/impact/wipe-rows/`). (a) THE REMOVAL ROW KEEPS ULTIMATES
-  (the owner's ruling is the wipe row's): 14 cards are in the limited and Brawl removal rows
-  only by an ultimate, 12 in Commander's (Elspeth Tirel, Gideon Blackblade, Liliana, the
-  Necromancer, Lord Windgrace, Sorin, Lord of Innistrad; Dakkon, Shadow Slayer by the
-  `ultimate` misread): a question for the owner before the `removal` key's slice.
+  `~/mtg/tuner-work/cause-graph/impact/wipe-rows/`). (a) DONE (the
+  owner's ruling "ultimates are out of the removal row too", built by ADR-0070's amendment
+  "the removal row: a planeswalker's ultimate is no removal for the template"): 11 cards
+  leave Commander's removal row and 13 Brawl's and limited's, their events leave the floor,
+  and Dakkon, Shadow Slayer's [-3] is no ultimate (he stays). The `removal-label` preset
+  keeps them (it is the label); `land_removal_kind` and `exiles_one` still admit an
+  ultimate (the removal facts review's (a)).
   (b) `DeathLink.rider` is read only by the row's test; the design's key view
   (`sweeps_away`) reads it in the key slices. (c) TWO TWINS OF `reads.sweep_rider`'s
   attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
@@ -1653,7 +1655,13 @@ labels: the link gaps the census found", 2026-12-13; census
   permanent is targeted (Bartz and Boko, Signature Slam, Six-Sided Die, Inquisitor's Snare,
   Dead Ringers, Friendly Fire, Impact Resonance, Arcum's Whistle, Malamet Battle Glyph,
   Longstalk Brawl, Alpha Brawl); 13 read targeted on a removal link (Suffocation, No
-  Quarter). (e) `ultimate` marks Dakkon, Shadow Slayer's [-3] (printed loyalty 0).
+  Quarter). (e) DONE: `reads.is_ultimate` reads no ultimate on a walker whose own replacement puts
+  loyalty counters on it as it enters (Dakkon, Shadow Slayer; Ral, Leyline Prodigy).
+  Left: `deaths`' loyalty wait (`tree.card_loyalty`, a printed 0 read as able to pay) asks
+  the same question its own way: a walker printed above 0 with an entering replacement (Ral,
+  Leyline Prodigy) has no ultimate by the read but would still wait by `deaths` (his [-8]
+  makes no link, so nothing reads it today); one shared starting-loyalty read would serve
+  both.
   (f) `labels._hands_out_toughness`'s docstring quotes Bedeck's text as Nameless
   Inversion's: correct it in the next slice that touches `labels.py`.
 - **What the review of the token table's blocked rows left** (2026-12-12,
