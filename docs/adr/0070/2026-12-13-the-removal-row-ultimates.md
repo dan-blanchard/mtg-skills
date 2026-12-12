@@ -76,12 +76,15 @@ excluded): three hold a mover, none holds a stayer whose events changed.
 
 | deck | mover | row cards | events (floor 3.76) | `min` |
 |---|---|---|---|---|
-| Blood Rites (LCC) | Sorin, Lord of Innistrad | 10 to 9 | 3.7 to 3.5 | 10 to 10 |
+| Blood Rites (LCC) | Sorin, Lord of Innistrad | 10 to 9 | 3.76 to 3.57 | 10 to 10 |
 | Graveyard Overdrive (M3C) | Liliana, Death's Majesty | 17 to 16 | 5.9 to 4.7 | 11 to 13 |
 | Eternal Might (DRC) | Liliana, Death's Majesty | 11 to 10 | 4.3 to 3.2 | 10 to 13 |
 
-Eternal Might now reads short of the floor (it was over it); Blood Rites was already short
-and is one card further under its `min`; Graveyard Overdrive stays over it.
+Eternal Might now reads short of the floor (it was over it); Blood Rites sat at the floor
+(3.76002, shown rounded down as 3.7, `min` = `current` = 10) and now reads short (3.57, 9
+cards against `min` 10); Graveyard Overdrive stays over it. Karn, Living Legacy's events
+also go to 0 (0.241 / 0.123 / 0.125 before, from its [-7] emblem); it is in no removal or
+wipe row on either tree, so no deck's floor counts it.
 
 ### 3. Dakkon, Shadow Slayer's misread (363ef553)
 
@@ -91,15 +94,19 @@ permanent enters with a number of loyalty counters on it equal to its printed lo
 number." This ability creates a replacement effect (see rule 614.1c)."; CR 614.1c: "Effects
 that read "[This permanent] enters with . . . ," ... are replacement effects." The read
 compared his [-3] "Exile target creature." with the printed 0 and called it an ultimate.
-`reads.is_ultimate` now answers no for every ability of a walker whose own replacement puts
-loyalty counters on it as it enters (`reads.entering_put`, moved unchanged from
-`links.supplies`, which now imports it): its starting loyalty is no fixed printed number. On
-the whole bulk the read reaches three walkers: Dakkon ([-3] and [-6]), Ral, Monsoon Mage //
-Ral, Leyline Prodigy ([-8] "Exile the top eight cards of your library. ...", printed 2, "Ral
-enters with an additional loyalty counter on him for each instant and sorcery spell you've
-cast this turn."), and Jeska, Thrice Reborn, which had no ultimate before. Dakkon's row
+`reads.is_ultimate` now answers no for every ability of a walker printed with no loyalty of
+its own whose own replacement puts every loyalty counter on it as it enters
+(`reads.entering_put`, moved unchanged from `links.supplies`, which now imports it): its
+starting loyalty is no fixed printed number. On the whole bulk the read reaches two walkers:
+Dakkon ([-3] and [-6]) and Jeska, Thrice Reborn, which had no ultimate before. A walker
+printed above 0 that enters with ADDITIONAL counters keeps its ultimate (the review's
+finding, the coordinator's G123): Ral, Monsoon Mage // Ral, Leyline Prodigy ([-8] "Exile the
+top eight cards of your library. ...", printed 2, "Ral enters with an additional loyalty
+counter on him for each instant and sorcery spell you've cast this turn.") needs six such
+spells to pay it on arrival, so it is an ultimate by the read's own definition, as
+`deaths.ability_cost`'s loyalty wait already reads him. Dakkon's row
 answers are main's on every board (his -3 counted there before this slice; item 1 alone
-would have taken him out). Ral's [-8] makes no leave link: no row, preset or number moves.
+would have taken him out).
 
 ### 4. The `removal-label` preset
 
@@ -135,8 +142,8 @@ snapshot name): a walker in the row only by an ultimate is out on every board an
 label and its number (Sorin, Lord of Innistrad; Lord Windgrace; Elspeth Tirel); a walker
 whose other ability removes stays (Liliana of the Veil; Nicol Bolas, Planeswalker); the
 events floor counts no ultimate (Sorin, Lord of Innistrad; Liliana of the Veil); Dakkon,
-Shadow Slayer and Ral, Monsoon Mage // Ral, Leyline Prodigy have no ultimate, and Dakkon
-stays in the row. With `removes_for_the_row`'s `not link.ultimate` removed, the first and
+Shadow Slayer has no ultimate and stays in the row, and Ral, Monsoon Mage // Ral, Leyline
+Prodigy keeps his. With `removes_for_the_row`'s `not link.ultimate` removed, the first and
 third fail; with `is_ultimate`'s entering-loyalty check removed, the last two fail. ruff,
 format and `ty` are clean. CI's checks the way CI sees the machine and the standing checks
 ran on the branch's last commit (its outputs in the slice's folder, named by that commit).

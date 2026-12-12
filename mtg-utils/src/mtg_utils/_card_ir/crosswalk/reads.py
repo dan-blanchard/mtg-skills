@@ -19180,13 +19180,18 @@ def is_ultimate(unit: AbilityUnit, tree: ConceptTree) -> bool:
     Enduring Enchantments, 2026-11-02). A loyalty ability the walker can pay
     on arrival (Karn Liberated's [-3]) is its job.
 
-    A walker whose own replacement puts loyalty counters on it as it enters
-    (:func:`entering_put`) does not start with its printed number, so none
-    of its abilities is an ultimate by this read: "Dakkon enters with a
-    number of loyalty counters on him equal to the number of lands you
-    control" (Dakkon, Shadow Slayer, printed loyalty 0, whose [-3] "Exile
-    target creature" was read as one)."""
-    if tree.card_loyalty is None or entering_put(tree, "loyalty") is not None:
+    A walker printed with no loyalty of its own, whose own replacement puts
+    every loyalty counter on it as it enters (:func:`entering_put`), starts
+    with no fixed number, so none of its abilities is an ultimate by this
+    read: "Dakkon enters with a number of loyalty counters on him equal to
+    the number of lands you control" (Dakkon, Shadow Slayer, printed loyalty
+    0, whose [-3] "Exile target creature" was read as one). A walker printed
+    above 0 that enters with ADDITIONAL counters keeps its ultimate (Ral,
+    Leyline Prodigy, printed 2: his [-8] needs six instant or sorcery spells
+    cast that turn to be paid on arrival)."""
+    if tree.card_loyalty is None:
+        return False
+    if not tree.card_loyalty and entering_put(tree, "loyalty") is not None:
         return False
     for cost in unit.costs:
         node = cost.node

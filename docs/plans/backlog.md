@@ -1655,13 +1655,11 @@ labels: the link gaps the census found", 2026-12-13; census
   permanent is targeted (Bartz and Boko, Signature Slam, Six-Sided Die, Inquisitor's Snare,
   Dead Ringers, Friendly Fire, Impact Resonance, Arcum's Whistle, Malamet Battle Glyph,
   Longstalk Brawl, Alpha Brawl); 13 read targeted on a removal link (Suffocation, No
-  Quarter). (e) DONE: `reads.is_ultimate` reads no ultimate on a walker whose own replacement puts
-  loyalty counters on it as it enters (Dakkon, Shadow Slayer; Ral, Leyline Prodigy).
-  Left: `deaths`' loyalty wait (`tree.card_loyalty`, a printed 0 read as able to pay) asks
-  the same question its own way: a walker printed above 0 with an entering replacement (Ral,
-  Leyline Prodigy) has no ultimate by the read but would still wait by `deaths` (his [-8]
-  makes no link, so nothing reads it today); one shared starting-loyalty read would serve
-  both.
+  Quarter). (e) DONE: `reads.is_ultimate` reads no ultimate on a walker printed with no
+  loyalty of its own whose replacement puts every loyalty counter on it as it enters
+  (Dakkon, Shadow Slayer; Jeska, Thrice Reborn); a walker printed above 0 that enters with
+  additional counters keeps its ultimate (Ral, Leyline Prodigy), as `deaths`' loyalty wait
+  reads it. Left: one shared starting-loyalty read would serve both.
   (f) `labels._hands_out_toughness`'s docstring quotes Bedeck's text as Nameless
   Inversion's: correct it in the next slice that touches `labels.py`.
 - **What the review of the token table's blocked rows left** (2026-12-12,

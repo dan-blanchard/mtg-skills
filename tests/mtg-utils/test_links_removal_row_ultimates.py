@@ -90,28 +90,33 @@ def test_the_events_floor_counts_no_ultimate():
         )
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        # "Dakkon enters with a number of loyalty counters on him equal to the
-        # number of lands you control." (printed loyalty 0)
-        "Dakkon, Shadow Slayer",
-        # "Ral enters with an additional loyalty counter on him for each
-        # instant and sorcery spell you've cast this turn." (printed 2)
-        "Ral, Monsoon Mage // Ral, Leyline Prodigy",
-    ],
-)
-def test_a_walker_that_enters_with_counters_it_counts_has_no_ultimate(name):
-    """CR 306.5b: a planeswalker enters with its printed loyalty number; a
-    walker whose own replacement puts loyalty counters on it as it enters
-    (CR 614.1c) starts with no fixed printed number, so no ability of it is
-    an ultimate by the read."""
-    trees = trees_for(test_card(name))
+def test_a_walker_whose_whole_loyalty_is_counted_has_no_ultimate():
+    """CR 306.5b: a planeswalker enters with its printed loyalty number.
+    "Dakkon enters with a number of loyalty counters on him equal to the
+    number of lands you control." (printed loyalty 0): his own replacement
+    (CR 614.1c) puts every counter on him, so he starts with no fixed
+    number and no ability of his is an ultimate by the read."""
+    trees = trees_for(test_card("Dakkon, Shadow Slayer"))
     loyal = [tree for tree in trees if tree.card_loyalty is not None]
     assert loyal
     for tree in loyal:
+        assert not tree.card_loyalty
         assert entering_put(tree, "loyalty") is not None
         assert not any(is_ultimate(unit, tree) for unit in tree.units)
+
+
+def test_a_walker_that_enters_with_additional_counters_keeps_its_ultimate():
+    """ "Ral enters with an additional loyalty counter on him for each instant
+    and sorcery spell you've cast this turn." (Ral, Leyline Prodigy, printed
+    loyalty 2): his [-8] takes more loyalty than he is printed with, so it is
+    an ultimate though a replacement adds counters as he enters."""
+    trees = trees_for(test_card("Ral, Monsoon Mage // Ral, Leyline Prodigy"))
+    loyal = [tree for tree in trees if tree.card_loyalty is not None]
+    assert loyal
+    for tree in loyal:
+        assert tree.card_loyalty
+        assert entering_put(tree, "loyalty") is not None
+        assert sum(is_ultimate(unit, tree) for unit in tree.units) == 1
 
 
 def test_dakkons_exile_counts_toward_the_removal_row():
