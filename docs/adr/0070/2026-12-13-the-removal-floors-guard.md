@@ -93,3 +93,34 @@ it (an unfuelled add is no add); that drop is not refused (the backlog).
   loop then does instead is the coordinator's scoring run.
 - The per-card values: the proof kit's full dump (this slice touches `budgets.py`), against
   main's baseline: see the slice's `verdict-*.txt` in the outputs folder.
+
+### The review, the scoring run and two readings the owner ruled (2026-12-14)
+
+Scoring run N161 (`~/mtg/tuner-work/w-2026-11-27/RUNS.md`; the tuner on the 55 precons with
+the guard, against N159 = main) and the independent review
+(`~/mtg/tuner-work/cause-graph/drafts/review-removal-floor-guard.md`), which rebuilt every
+deck's rows before any swap and re-read them after all of a run's swaps: on main six final
+proposals broke the ruling (Abzan Armor 4.214 to 3.306, Blood Rites 3.760 to 3.622, Deep
+Clue Sea 3.982 to 3.394, Squirreled Away 4.503 to 3.623, Dance of the Elements, Quandrix
+Unlimited); with the guard none of the 55 does. Nine decks' swaps change; they end at:
+Abzan Armor 4.037, Blood Rites 3.895, Deep Clue Sea 3.942, Squirreled Away 3.992, Avengers
+Assemble 4.144, Dance of the Elements 4.092, Deadly Disguise 4.335, Most Wanted 3.989,
+Quandrix Unlimited 4.234. Guide cuts fall by five and guide adds by two (reported, never a
+gate). A deck far over the floor still trims (Deadly Disguise cuts Dusk // Dawn where main
+cut Fell the Mighty). The guard's running count equals the rows re-read on every deck, and
+the rows themselves are unchanged on all 55.
+
+The owner ruled two readings on that run (the rulings digest, "THE REMOVAL FLOOR'S GUARD,
+TWO READINGS RULED", 2026-12-14):
+- An upgrade to another card of the SAME job is refused like any other swap when the
+  replacement reads fewer expected removals and the deck would end under the floor: Deep
+  Clue Sea keeps Organic Extinction (6.48 opposing creatures a game on Commander) and does
+  not add Cyclonic Rift (3.88); Fumigate stays and Wrath of God is not added.
+- A deck that started under the floor and has been raised past it is held at the floor, not
+  at its start: Most Wanted (2.80, raised to 4.15 by one added removal card) keeps Hex,
+  since Hex for Swords to Plowshares would leave it at 3.75.
+
+Knock-on cuts (the review): a refused cut is used up in the upgrade drain, which then
+reaches deeper into its pool (Squirreled Away cuts Bastion of Remembrance and Maskwood
+Nexus; Avengers Assemble cuts Kindred Discovery).
+

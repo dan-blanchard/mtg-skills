@@ -21,6 +21,12 @@ phase-rs issue.
 **The removal floor's guard: what it leaves** (ADR-0070's amendment "the removal floor's
 guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 `~/mtg/tuner-work/cause-graph/impact/removal-floor-guard/`)
+  From its review (2026-12-14): (a) a deck that started at or over the floor and is then
+  pushed under it by the recheck's unguarded drop of an unfuelled add may be cut further:
+  the guard compares with a start that was over the floor; (b) a rounding error of one in
+  the last place can refuse a swap that ends exactly at the deck's start (a 1e-9 tolerance
+  would settle it); (c) the guard is built on the two-player boards (floor 2) and no test
+  runs it there, and no scoring deck covers them; (d) `size_cuts` stays unguarded.
 
 - **The interaction job's room is still a card count.** `swaps.job_room` (`min + 1 -
   current`) decides when the row is full, so when a removal card's upgrade is weighed for
