@@ -2383,7 +2383,11 @@ def _your_creatures_by_what_they_did(
     controller by what they did: the creatures that saddled it (phase's
     ``SaddledSource``; CR 702.171a: saddle taps "other untapped creatures you
     control" — Rambling Possum's "return any number of creatures that saddled
-    it this turn to their owner's hand"), or an attacking creature in a
+    it this turn to their owner's hand") or crewed it (phase's
+    ``CrewedThisTurn`` of the card itself; CR 702.122a: crew taps "other
+    untapped creatures you control", and only the Vehicle's controller
+    activates it, CR 602.2 — Golden Argosy's "exile each creature that crewed
+    it this turn"), or an attacking creature in a
     trigger that goes off as its controller attacks (CR 508.1a: the active
     player attacks with creatures they control; ``attack_trigger_side`` —
     Scrappy Bruiser's "up to one target attacking creature … Return that
@@ -2391,7 +2395,11 @@ def _your_creatures_by_what_they_did(
     if unit is None or tag_of(target) != "Typed":
         return False
     props = {tag_of(prop) for prop in list_field(target, "properties")}
-    if "SaddledSource" in props:
+    if "SaddledSource" in props or any(
+        tag_of(prop) == "CrewedThisTurn"
+        and getattr(prop, "relation", None) == "CrewedSource"
+        for prop in list_field(target, "properties")
+    ):
         return True
     if "Attacking" not in props:
         return False

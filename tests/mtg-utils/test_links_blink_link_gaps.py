@@ -12,6 +12,7 @@ import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
+from mtg_utils._analysis.links.labels import removes_for_a_row
 from mtg_utils._card_ir.crosswalk.reads import returns_what_it_took
 from mtg_utils.testkit import test_card
 
@@ -198,3 +199,36 @@ def test_kaya_reads_her_own_arm_alone():
     assert _exiles("Kaya, Ghost Assassin") == [
         ("self", "blink", "activated", ("Planeswalker",))
     ]
+
+
+# ── Gap (iv): the creatures that crewed a Vehicle are yours ─────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "to", "back"),
+    [
+        # "Whenever Golden Argosy attacks, exile each creature that crewed it
+        # this turn. Return them to the battlefield tapped under their owner's
+        # control at the beginning of the next end step." Crew taps "other
+        # untapped creatures you control" (CR 702.122a), and only the Vehicle's
+        # controller activates it (CR 602.2).
+        ("Golden Argosy", "exile", "blink"),
+        # "Whenever this Vehicle attacks or blocks, return up to one target
+        # creature that crewed it this turn to its owner's hand."
+        ("Getaway Car", "hand", ""),
+    ],
+    ids=_id,
+)
+def test_the_creatures_that_crewed_it_are_yours(name, to, back):
+    links = [link for link in card_leave_links(test_card(name)) if link.to == to]
+    assert [(link.whose, link.back) for link in links] == [("yours", back)]
+
+
+@pytest.mark.parametrize("board", BOARDS, ids=_id)
+def test_a_bounce_of_your_crew_is_no_removal(board):
+    # Getaway Car: its one leave link returns a creature of yours, so it takes
+    # no opposing creature (main read either side's: 0.4006 / 0.2920 / 0.7025
+    # on limited / Brawl / Commander) and leaves the removal row.
+    card = test_card("Getaway Car")
+    assert impact(card, board, "theirs")[0] == 0.0
+    assert not removes_for_a_row(card, board)
