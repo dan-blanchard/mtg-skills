@@ -10,8 +10,9 @@ where a count or an offer is made.
 * :func:`sweep_links` — those that reach every permanent their filter names.
 * :func:`removes_for_a_row`, :func:`sweeps_for_a_row` — what a template row
   counts: the label, where the impact number reaches the row's line;
-  :func:`sweeps_for_the_row` the sweeps the board-wipe row and its search
-  read.
+  :func:`removes_for_the_row` the removal links the rows count (no
+  planeswalker's ultimate), :func:`sweeps_for_the_row` the sweeps the
+  board-wipe row and its search read.
 * :func:`outlet_links` / :func:`card_outlet_links` — the sacrifices of your
   own permanents a card makes you do (a sacrifice outlet).
 * :func:`sacrifice_payoff_waits` — the triggers that wait for you to sacrifice
@@ -149,13 +150,24 @@ def sweeps(link: DeathLink) -> bool:
     return removes(link) and (link.reach == "all" or link.each_player)
 
 
+def removes_for_the_row(link: DeathLink) -> bool:
+    """Whether a removal link (:func:`removes`) is one the template's rows
+    count: not a planeswalker's ultimate (``ultimate``, ``reads.is_ultimate``:
+    the owner's rulings of 2026-12-13, "a planeswalker's ultimate is out of
+    the board-wipe row", Liliana, Death's Majesty's [-7] "Destroy all
+    non-Zombie creatures", and "ultimates are out of the removal row too",
+    Gideon Blackblade's [-6] "Exile target nonland permanent"). The card stays
+    in the label and its removal number (``impact.impact``), and its other
+    abilities count toward the rows as before (Liliana of the Veil's [-2]
+    "Target player sacrifices a creature.")."""
+    return removes(link) and not link.ultimate
+
+
 def sweeps_for_the_row(link: DeathLink) -> bool:
     """Whether a sweep (:func:`sweeps`) is one the board-wipe row and its
-    search read: not a planeswalker's ultimate (``ultimate``: the owner's
-    ruling of 2026-12-13, "a planeswalker's ultimate is out of the board-wipe
-    row": Liliana, Death's Majesty's [-7] "Destroy all non-Zombie
-    creatures"). The card stays in the label, and its other abilities count
-    as before. Nor a rider on one object (``rider``, ``reads.sweep_rider``:
+    search read: a removal link the rows count (:func:`removes_for_the_row`:
+    no planeswalker's ultimate). Nor a rider on one object (``rider``,
+    ``reads.sweep_rider``:
     the owner's ruling of 2026-12-13, "a same-name or attached-to-it rider
     makes no board wipe"): "Destroy target artifact and all other artifacts
     with the same name as that artifact" (Echoing Ruin) and "Destroy all
@@ -165,7 +177,7 @@ def sweeps_for_the_row(link: DeathLink) -> bool:
     permanent or player. A sweep of a population with a rider beside it ("all
     creatures and all permanents attached to creatures" — End Hostilities)
     is no rider."""
-    return sweeps(link) and not link.ultimate and not link.rider
+    return sweeps(link) and removes_for_the_row(link) and not link.rider
 
 
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
@@ -247,18 +259,27 @@ def _one_per_opponent(link: DeathLink) -> bool:
 
 def creature_removals(card: dict, board: Board) -> float:
     """How many opposing creatures a card is expected to remove over a game
-    it is seen in: the best of its removal links (``impact.impact``)."""
-    return impact(card, board, "theirs", accepts=removes)[0]
+    it is seen in, as the removal row and its floor in events count it: the
+    best of its removal links the rows count (:func:`removes_for_the_row`,
+    ``impact.impact``), so a planeswalker's ultimate adds nothing. The card's
+    removal number (``impact(card, board, "theirs")``, which the need pages
+    read) is not this."""
+    return impact(card, board, "theirs", accepts=removes_for_the_row)[0]
 
 
 def takes_another_permanent(
     card: dict, share: Share | None = None, opponents: int | None = None
 ) -> bool:
-    """Whether a removal link of the card takes outright a permanent that is
-    no creature and no land (:func:`_takes_noncreature`); on a board of
-    ``opponents`` opponents, in no outcome the either/or rulings read as never
-    coming there (:func:`_never_there`)."""
-    labelled = [link for link in removal_links(card, share) if _takes_noncreature(link)]
+    """Whether a removal link of the card the rows count
+    (:func:`removes_for_the_row`: no planeswalker's ultimate) takes outright
+    a permanent that is no creature and no land (:func:`_takes_noncreature`);
+    on a board of ``opponents`` opponents, in no outcome the either/or rulings
+    read as never coming there (:func:`_never_there`)."""
+    labelled = [
+        link
+        for link in removal_links(card, share)
+        if removes_for_the_row(link) and _takes_noncreature(link)
+    ]
     return any(not _never_there(link, opponents, labelled) for link in labelled)
 
 
@@ -292,8 +313,10 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     permanent that is no creature (:func:`takes_another_permanent`), or its
     impact on opposing creatures reaches the board's line
     (``Board.removal_line``: half of what a plain kill spell takes in
-    Commander, Dan's decision of 2026-12-01). A blink is no removal, and a
-    cost you pay is none."""
+    Commander, Dan's decision of 2026-12-01), each by the links the rows
+    count (:func:`removes_for_the_row`): a planeswalker's ultimate makes no
+    card count, and the line is judged on what the card's other links take.
+    A blink is no removal, and a cost you pay is none."""
     # The card's share of a plain kill spell to two places: a kill under a
     # condition another player decides is half of a plain one (0.4996 of it
     # at three mana in Commander), and the line counts it. The links are the
