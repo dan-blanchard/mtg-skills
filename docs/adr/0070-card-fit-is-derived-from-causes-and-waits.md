@@ -231,6 +231,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-13: [the removal row: a planeswalker's ultimate is no removal for the template](0070/2026-12-13-the-removal-row-ultimates.md)
 - 2026-12-13: [before the blink lanes become labels: the link gaps the census found](0070/2026-12-13-link-gaps-before-the-blink-labels.md)
 - 2026-12-14: [the removal lanes become labels, part one: the two exile keys and the fight key](0070/2026-12-14-the-removal-keys-part-one.md)
+- 2026-12-14: [four phase misparses the exile-removal key exposed](0070/2026-12-14-four-misparses-the-exile-key-exposed.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

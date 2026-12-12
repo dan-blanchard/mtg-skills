@@ -145,3 +145,12 @@ place 1,554 to 1,761; 11 "creatures that leaves"). No need page changes in its t
 needed): the scoring run decides whether a swap moves.
 
 `misparsed_shapes` holds 48 rows (44 before), each but one with its canary.
+
+### The review and the scoring run (2026-12-14)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-exile-misparses.md`): merge
+after text fixes (applied above); every phase face's corrected record compared, head against
+main: they differ on exactly these 5 of 36,351; each moved number recomputed by hand; none of
+the 55 scoring decks holds one of the five cards. Scoring run N167 (quick, against N165 =
+main): no precon's swaps change.
+
