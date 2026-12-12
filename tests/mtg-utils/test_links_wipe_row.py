@@ -4,6 +4,8 @@ planeswalker's ultimate and a rider are no board wipe"), on real cards
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
@@ -13,6 +15,14 @@ from mtg_utils._analysis.links.labels import (
     sweeps_for_a_row,
     sweeps_for_the_row,
 )
+from mtg_utils._card_ir.crosswalk.reads import (
+    RIDER_ATTACHED,
+    RIDER_SAME_NAME,
+    or_arms,
+    sweep_rider,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 from mtg_utils.theme_presets import _sweep_label_concept
 
@@ -60,3 +70,76 @@ def test_a_sweep_that_is_no_ultimate_is_in_the_row():
     for board in BOARDS.values():
         assert sweeps_for_a_row(test_card("Wrath of God"), board)
     assert _sweep_label_concept(test_card("Wrath of God"))
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        # "Destroy target artifact and all other artifacts with the same name
+        # as that artifact"
+        ("Echoing Ruin", RIDER_SAME_NAME),
+        # "Return target nonland permanent and all other permanents with the
+        # same name as that permanent to their owners' hands": by the number
+        ("Echoing Truth", RIDER_SAME_NAME),
+        # "Destroy all Equipment attached to that creature"
+        ("Turn to Slag", RIDER_ATTACHED),
+        # "{U}{U}, {T}: Destroy all Auras attached to Hakim."
+        ("Hakim, Loreweaver", RIDER_ATTACHED),
+        # "When this artifact enters, destroy all Curses attached to you."
+        ("Witchbane Orb", RIDER_ATTACHED),
+    ],
+)
+def test_a_rider_on_one_object_is_out_of_the_wipe_row(name, kind):
+    """A same-name or attached-to-it rider makes no board wipe: the sweep
+    link carries the rider, stays in the label, and counts toward no row on
+    any measured board nor in the row's search."""
+    links = _sweep_links(name)
+    assert links
+    assert {link.rider for link in links} == {kind}
+    assert not any(sweeps_for_the_row(link) for link in links)
+    for board in BOARDS.values():
+        assert not sweeps_for_a_row(test_card(name), board)
+    assert not _sweep_label_concept(test_card(name))
+
+
+def _mass_destroy_filter(name: str):
+    return next(
+        getattr(cnode.node, "target", None)
+        for tree in trees_for(test_card(name))
+        for unit in tree.iter_units()
+        for cnode in unit.effects
+        if tag_of(cnode.node) == "DestroyAll"
+    )
+
+
+def test_a_sweep_with_a_rider_beside_it_is_no_rider():
+    """End Hostilities' "Destroy all creatures and all permanents attached to
+    creatures" sweeps every creature, and what is attached to creatures is
+    attached to a population (phase's ``AttachedTo{Host{Typed}}``), not one
+    object: no rider, so where its link reaches all (the link-gap slice reads
+    it so) the row reads it as a sweep."""
+    swept = _mass_destroy_filter("End Hostilities")
+    assert sweep_rider(swept) == ""
+    # its second arm alone, "all permanents attached to creatures", rides on
+    # no one object either
+    assert len(or_arms(swept)) == 2
+    assert sweep_rider(or_arms(swept)[1]) == ""
+    links = card_leave_links(test_card("End Hostilities"), side_share("theirs"))
+    assert links
+    assert not any(link.rider for link in links)
+    assert all(sweeps_for_the_row(replace(link, reach="all")) for link in links)
+    # what is attached to the target alone is one ("all Equipment attached to
+    # that creature": ``AttachedTo{DeclaredTarget}``)
+    assert sweep_rider(_mass_destroy_filter("Turn to Slag")) == RIDER_ATTACHED
+
+
+def test_a_sweep_of_attachments_on_the_whole_board_is_in_the_row():
+    """Simple's "Destroy all Auras and Equipment" takes every Aura and
+    Equipment, attached to nothing in particular: a sweep the row counts by
+    the label alone."""
+    links = _sweep_links("Pure // Simple")
+    assert links
+    assert not any(link.rider for link in links)
+    for board in BOARDS.values():
+        assert sweeps_for_a_row(test_card("Pure // Simple"), board)
+    assert _sweep_label_concept(test_card("Pure // Simple"))

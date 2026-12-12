@@ -421,9 +421,10 @@ def is_board_wipe(card: dict, *, board: Board | None = None) -> bool:
     On a format with a measured board (``board``, ``Format.board``) the row
     counts by the rules alone instead: a sweep by the strict label, as the row
     reads it (``links.labels.sweeps_for_the_row``: no planeswalker's
-    ultimate), expected to take at least two of the opponents' creatures, or
-    a sweep of permanents that are no creatures (Dan's decisions,
-    2026-11-28). The lanes' own boundaries no longer decide there."""
+    ultimate, no rider on one object), expected to take at least two of the
+    opponents' creatures, or a sweep of permanents that are no creatures
+    (Dan's decisions, 2026-11-28). The lanes' own boundaries no longer decide
+    there."""
     if board is not None and has_trees(card):
         return sweeps_for_a_row(card, board)
     return _matches_preset(card, "board-wipe")

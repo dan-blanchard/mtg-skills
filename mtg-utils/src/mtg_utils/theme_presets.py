@@ -2338,7 +2338,8 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
     # A sweep by the rules alone, as the board-wipe row reads it
     # (``_analysis.links.labels.sweeps_for_the_row``): removal that reaches
     # every permanent its filter names, or makes each player it names
-    # sacrifice, by no planeswalker's ultimate. The board-wipe row sources by
+    # sacrifice, by no planeswalker's ultimate and no rider on one object
+    # (Echoing Ruin, Turn to Slag). The board-wipe row sources by
     # it on a format with a measured board, where the row's line decides what
     # counts.
     Preset(
@@ -2346,7 +2347,8 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
         description=(
             "Removal that reaches every permanent its filter names, or makes "
             "each opponent sacrifice, by the rules alone; not by a "
-            "planeswalker's ultimate."
+            "planeswalker's ultimate, nor a rider on one object (the same name "
+            "as a target, or attached to one)."
         ),
         concept=_sweep_label_concept,
         should_match=("Wrath of God", "Evacuation", "Massacre Wurm", "Plaguecrafter"),
@@ -2356,6 +2358,7 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Counterspell",
             "Llanowar Elves",
             "Liliana, Death's Majesty",
+            "Echoing Ruin",
         ),
     ),
     Preset(

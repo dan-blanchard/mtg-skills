@@ -141,6 +141,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_affected,
     static_mode_tag,
     step_player,
+    sweep_rider,
     tag_of,
     target_check,
     trigger_watched,
@@ -904,6 +905,16 @@ class DeathLink:
     #: other planeswalkers" on Sorin, Lord of Innistrad's [-6]. Every link of
     #: the ability's unit carries it, a delayed one it sets up included.
     ultimate: bool = False
+    #: Whether the permanents it takes are only a rider on one object, as its
+    #: filter says (``reads.sweep_rider``): ``same_name`` for the other
+    #: permanents with the same name as the target ("Destroy target artifact
+    #: and all other artifacts with the same name as that artifact" — Echoing
+    #: Ruin), ``attached`` for those attached to one object or player ("Destroy
+    #: all Equipment attached to that creature" — Turn to Slag; "all Auras
+    #: attached to Hakim"; "all Curses attached to you" — Witchbane Orb).
+    #: ``""`` otherwise: "all permanents attached to creatures" (End
+    #: Hostilities) is attached to every creature.
+    rider: str = ""
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -1204,6 +1215,7 @@ def _death_link(
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
+    rider: str = "",
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -1254,6 +1266,7 @@ def _death_link(
         spends=spends,
         counter_uses=counter_uses,
         branch=branch,
+        rider=rider,
     )
 
 
@@ -2119,6 +2132,7 @@ def _link(
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
+        rider=sweep_rider(target),
         spares=spares,
         amount_x=_amount_is_x(node),
         targets=effect_target_count(root, node)

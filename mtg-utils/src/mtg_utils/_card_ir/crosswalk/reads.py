@@ -2093,6 +2093,67 @@ def names_attached_object(filt: object) -> bool:
     return not ATTACHED_OBJECT_PREDICATES.isdisjoint(filter_predicates(filt))
 
 
+#: The rider a filter can be (:func:`sweep_rider`): the permanents with the
+#: same name as the object the ability targeted, and those attached to one
+#: object or player.
+RIDER_SAME_NAME = "same_name"
+RIDER_ATTACHED = "attached"
+
+#: What an ``AttachedTo`` predicate's ``to`` names where it is ONE object or
+#: player: a target the ability chose ("Destroy all Equipment attached to that
+#: creature" — Turn to Slag: ``DeclaredTarget``), the card itself ("Destroy
+#: all Auras attached to Hakim" — Hakim, Loreweaver: ``Source``), a player
+#: ("destroy all Curses attached to you" — Witchbane Orb: ``Player``), the
+#: object the ability is given to (``Recipient``). An Equipment or an Aura is
+#: attached to one object or player (CR 301.5c, 303.4d). A ``Host`` names one
+#: only where its filter is a reference to one object (:func:`_attached_to_one`).
+_ONE_ATTACHMENT_HOLDERS: frozenset[str] = frozenset(
+    {"DeclaredTarget", "Source", "Player", "Recipient"}
+)
+
+
+def _attached_to_one(prop: object) -> bool:
+    """Whether an ``AttachedTo`` predicate names what is attached to one
+    object or player (:data:`_ONE_ATTACHMENT_HOLDERS`), a ``Host`` whose filter
+    is a reference ("and all Equipment attached to that creature" — Eaten by
+    Spiders: ``Host{ParentTarget}``) and not a population ("all permanents
+    attached to creatures" — End Hostilities: ``Host{Typed}``, every
+    creature's)."""
+    to = getattr(prop, "to", None)
+    kind = tag_of(to)
+    if kind == "Host":
+        host = tag_of(getattr(to, "filter", None))
+        return host is not None and host not in OBJECT_FILTER_TAGS
+    return kind in _ONE_ATTACHMENT_HOLDERS
+
+
+def sweep_rider(filt: object) -> str:
+    """The rider a filter is, the permanents it names being only those that
+    ride on one object: :data:`RIDER_SAME_NAME` for the other permanents with
+    the same name as the object the ability targeted ("Destroy target artifact
+    and all other artifacts with the same name as that artifact" — Echoing
+    Ruin: ``SameNameAsParentTarget``), :data:`RIDER_ATTACHED` for the
+    permanents attached to one object or player (:func:`_attached_to_one`);
+    ``""`` for any other filter. An ``Or`` is a rider only where every arm is
+    (End Hostilities' "all creatures and all permanents attached to
+    creatures" is none, its creatures a population), of its first arm's kind;
+    an ``And`` where any arm is (the intersection rides on that object)."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        kinds = [sweep_rider(part) for part in getattr(filt, "filters", None) or ()]
+        if tag == "And":
+            return next((kind for kind in kinds if kind), "")
+        return kinds[0] if kinds and all(kinds) else ""
+    if tag != "Typed":
+        return ""
+    props = getattr(filt, "properties", None) or ()
+    if any(tag_of(prop) == "SameNameAsParentTarget" for prop in props):
+        return RIDER_SAME_NAME
+    if any(tag_of(prop) == "AttachedTo" and _attached_to_one(prop) for prop in props):
+        return RIDER_ATTACHED
+    return ""
+
+
 #: The attachment kind each "the object it's attached to" predicate names.
 _ATTACHED_OBJECT_KIND: dict[str, str] = {
     "EnchantedBy": "Aura",

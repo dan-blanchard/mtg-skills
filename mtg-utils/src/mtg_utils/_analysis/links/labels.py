@@ -155,8 +155,17 @@ def sweeps_for_the_row(link: DeathLink) -> bool:
     ruling of 2026-12-13, "a planeswalker's ultimate is out of the board-wipe
     row": Liliana, Death's Majesty's [-7] "Destroy all non-Zombie
     creatures"). The card stays in the label, and its other abilities count
-    as before."""
-    return sweeps(link) and not link.ultimate
+    as before. Nor a rider on one object (``rider``, ``reads.sweep_rider``:
+    the owner's ruling of 2026-12-13, "a same-name or attached-to-it rider
+    makes no board wipe"): "Destroy target artifact and all other artifacts
+    with the same name as that artifact" (Echoing Ruin) and "Destroy all
+    Equipment attached to that creature" (Turn to Slag) are single-target
+    removal by their main effect, and "Destroy all Auras attached to Hakim"
+    and "all Curses attached to you" (Witchbane Orb) take what rides on one
+    permanent or player. A sweep of a population with a rider beside it ("all
+    creatures and all permanents attached to creatures" — End Hostilities)
+    is no rider."""
+    return sweeps(link) and not link.ultimate and not link.rider
 
 
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
@@ -171,7 +180,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     rows, its edict row among them; the owner's ruling of 2026-12-04, "the
     wipe row is judged per use of the ability"). "Destroy target nonland
     permanent and all other permanents with the same name" (Maelstrom Pulse)
-    is measured by the number, not counted for the artifact it might take.
+    is a rider, counted by neither.
     The links are built for the opposing side's share (``impact.side_share``:
     the row counts the opponents' creatures)."""
     share = side_share("theirs")
