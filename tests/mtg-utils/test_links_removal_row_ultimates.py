@@ -17,6 +17,8 @@ from mtg_utils._analysis.links.labels import (
     removes_for_the_row,
 )
 from mtg_utils._analysis.roles import removals_a_game
+from mtg_utils._card_ir.crosswalk.reads import entering_put, is_ultimate
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -91,3 +93,38 @@ def test_the_events_floor_counts_no_ultimate():
         assert (
             events == impact(liliana, board, "theirs", accepts=removes_for_the_row)[0]
         )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Dakkon enters with a number of loyalty counters on him equal to the
+        # number of lands you control." (printed loyalty 0)
+        "Dakkon, Shadow Slayer",
+        # "Ral enters with an additional loyalty counter on him for each
+        # instant and sorcery spell you've cast this turn." (printed 2)
+        "Ral, Monsoon Mage // Ral, Leyline Prodigy",
+    ],
+)
+def test_a_walker_that_enters_with_counters_it_counts_has_no_ultimate(name):
+    """CR 306.5b: a planeswalker enters with its printed loyalty number; a
+    walker whose own replacement puts loyalty counters on it as it enters
+    (CR 614.1c) starts with no fixed printed number, so no ability of it is
+    an ultimate by the read."""
+    trees = trees_for(test_card(name))
+    loyal = [tree for tree in trees if tree.card_loyalty is not None]
+    assert loyal
+    for tree in loyal:
+        assert entering_put(tree, "loyalty") is not None
+        assert not any(is_ultimate(unit, tree) for unit in tree.units)
+
+
+def test_dakkons_exile_counts_toward_the_removal_row():
+    """Dakkon, Shadow Slayer's [-3] "Exile target creature." is no ultimate
+    and keeps him in the row on every measured board."""
+    card = test_card("Dakkon, Shadow Slayer")
+    links = _removal_links("Dakkon, Shadow Slayer")
+    assert links
+    assert not any(link.ultimate for link in links)
+    for board in BOARDS.values():
+        assert removes_for_a_row(card, board)

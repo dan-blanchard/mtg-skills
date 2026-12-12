@@ -18,6 +18,7 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._card_ir.clause_grammar import parse_clause
 from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
+    entering_put,
     filter_controller,
     filter_predicates,
     iter_cost_leaves,
@@ -73,7 +74,7 @@ def entering_counters(
     have this permanent enter with an additional +1/+1 counter on it. If you
     don't, it gains haste."; CR 614.1c: such an effect is a replacement
     effect)."""
-    node = _entering_put(tree, kind, chosen=chosen)
+    node = entering_put(tree, kind, chosen=chosen)
     if node is None:
         return None
     count = getattr(node, "count", None)
@@ -94,41 +95,10 @@ def entering_counted(tree: ConceptTree, kind: str | None) -> str:
     board does not carry)."""
     from mtg_utils._analysis.links.mana import _counts
 
-    count = getattr(_entering_put(tree, kind), "count", None)
+    count = getattr(entering_put(tree, kind), "count", None)
     if tag_of(getattr(count, "qty", None)) != "ObjectCount":
         return ""
     return _counts(count)
-
-
-def _entering_put(
-    tree: ConceptTree, kind: str | None, *, chosen: bool = False
-) -> object | None:
-    """The first instruction of the card's own replacements that puts
-    counters of ``kind`` on it as it enters (:func:`entering_counters`)."""
-    for unit in tree.iter_units("replacement"):
-        if chosen and not _a_choice_as_it_enters(unit.node):
-            continue
-        for cnode in unit.effects:
-            node = cnode.node
-            if (
-                tag_of(node) != "PutCounter"
-                or tag_of(getattr(node, "target", None)) != "SelfRef"
-                or (kind is not None and getattr(node, "counter_type", None) != kind)
-            ):
-                continue
-            return node
-    return None
-
-
-def _a_choice_as_it_enters(node: object) -> bool:
-    """Whether a replacement is its controller's option on the card's own
-    entering: phase's ``Optional`` mode on a ``Moved`` of the card itself
-    (``SelfRef``) to the battlefield."""
-    return (
-        tag_of(getattr(node, "mode", None)) == "Optional"
-        and getattr(node, "destination_zone", None) == "Battlefield"
-        and tag_of(getattr(node, "valid_card", None)) == "SelfRef"
-    )
 
 
 #: A cost leaf the number cannot price, in a plain word.

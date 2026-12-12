@@ -19133,6 +19133,41 @@ def out_of_reach(unit: AbilityUnit, tree: ConceptTree) -> bool:
     return is_ultimate(unit, tree) or pays_beyond_starting_life(unit)
 
 
+def entering_put(
+    tree: ConceptTree, kind: str | None, *, chosen: bool = False
+) -> object | None:
+    """The first instruction of the card's own replacements that puts
+    counters of ``kind`` on it as it enters ("This creature enters with X
+    +1/+1 counters on it"; CR 614.1c: "[This permanent] enters with ..." is a
+    replacement effect), or ``None``. ``kind`` ``None`` is a counter of any
+    kind. ``chosen``: only a replacement its controller may choose
+    (:func:`_a_choice_as_it_enters`)."""
+    for unit in tree.iter_units("replacement"):
+        if chosen and not _a_choice_as_it_enters(unit.node):
+            continue
+        for cnode in unit.effects:
+            node = cnode.node
+            if (
+                tag_of(node) != "PutCounter"
+                or tag_of(getattr(node, "target", None)) != "SelfRef"
+                or (kind is not None and getattr(node, "counter_type", None) != kind)
+            ):
+                continue
+            return node
+    return None
+
+
+def _a_choice_as_it_enters(node: object) -> bool:
+    """Whether a replacement is its controller's option on the card's own
+    entering: phase's ``Optional`` mode on a ``Moved`` of the card itself
+    (``SelfRef``) to the battlefield."""
+    return (
+        tag_of(getattr(node, "mode", None)) == "Optional"
+        and getattr(node, "destination_zone", None) == "Battlefield"
+        and tag_of(getattr(node, "valid_card", None)) == "SelfRef"
+    )
+
+
 def is_ultimate(unit: AbilityUnit, tree: ConceptTree) -> bool:
     """Whether ``unit`` is a planeswalker's ultimate: a loyalty ability whose
     cost takes more loyalty than the card enters with (``card_loyalty``, CR
@@ -19143,8 +19178,15 @@ def is_ultimate(unit: AbilityUnit, tree: ConceptTree) -> bool:
     "destroy up to three target creatures" made him an interaction card,
     and Liliana, Death's Majesty's [-7] sweep a board wipe (Blood Rites,
     Enduring Enchantments, 2026-11-02). A loyalty ability the walker can pay
-    on arrival (Karn Liberated's [-3]) is its job."""
-    if tree.card_loyalty is None:
+    on arrival (Karn Liberated's [-3]) is its job.
+
+    A walker whose own replacement puts loyalty counters on it as it enters
+    (:func:`entering_put`) does not start with its printed number, so none
+    of its abilities is an ultimate by this read: "Dakkon enters with a
+    number of loyalty counters on him equal to the number of lands you
+    control" (Dakkon, Shadow Slayer, printed loyalty 0, whose [-3] "Exile
+    target creature" was read as one)."""
+    if tree.card_loyalty is None or entering_put(tree, "loyalty") is not None:
         return False
     for cost in unit.costs:
         node = cost.node
