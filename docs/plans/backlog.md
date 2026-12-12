@@ -1520,6 +1520,17 @@ phase-rs issue.
   after the link-gap slice merges, both can read the shared one. (d) Rulings (3) and (4) of
   "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
   Swine-Rider is in a wipe row today (Brawl and limited).
+  (e) TWO SAME-NAME RIDERS THE RULING NAMES BY SHAPE STAY IN EVERY WIPE ROW: Homing Lightning
+  and Izzet Staticaster ("target creature and each other creature with the same name as that
+  creature"). Phase leaves the clause `Unimplemented`, and the recovered link
+  (`deaths._recovered_link`, which `reads.sweep_rider` never sees a filter for) reads it as
+  damage to every creature (reach `all`, no `rider`): Commander 4.141 / 4.434 opposing
+  creatures, in the Commander, Brawl and limited rows. Ruling (2) reaches them once the
+  recovered read keeps the same-name filter. Light of Judgment's "Destroy up to one Equipment
+  attached to that creature" is read as a reach-`all` destroy with no types: in the
+  `sweep-label` preset, in no row. (f) For the owner, with (a): a planeswalker's top ability
+  that is no ultimate by `reads.is_ultimate` stays in the wipe row (The Eternal Wanderer's -4,
+  Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X).
 - **What the review of the removal labels' facts and views left** (2026-12-13,
   `~/mtg/tuner-work/cause-graph/drafts/review-removal-facts.md`; nothing reads the facts or
   views yet). BEFORE THE KEY SLICES: (a) `labels.land_removal_kind` needs `not

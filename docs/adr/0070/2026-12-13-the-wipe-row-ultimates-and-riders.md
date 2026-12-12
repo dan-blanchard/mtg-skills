@@ -115,7 +115,38 @@ misread among them): the backlog.
 THE SCORING DECKS (`decks-3c4a3082.txt`, read only): two hold a mover, both Liliana, Death's
 Majesty: Graveyard Overdrive (M3C) 5 to 4 row cards, Eternal Might (DRC) 4 to 3; the
 Commander row's flat band is (3, 4), so neither goes under its floor (a control shape's
-(5, 7) was already unmet by Eternal Might).
+(5, 7) was already unmet by Eternal Might). Graveyard Overdrive was OVER its flat band by one
+(5 against (3, 4); its last saved scorecard, 2026-10-26, infers midrange) and now sits at its
+top, so its "Board wipes over by 1" issue and its band-trim cut candidates go. Eternal Might
+stays inside the flat band. Shape inference's "wipes >= 3" term does not move for either deck.
+The interaction row counted in events does not move either: every mover keeps its removal row
+on each board it left.
+
+TWO SAME-NAME RIDERS THE RULING NAMES BY SHAPE STAY IN EVERY WIPE ROW (the review's finding;
+the backlog's (e)): Homing Lightning ("deals 4 damage to target creature and each other
+creature with the same name as that creature") and Izzet Staticaster ("{T}: ... 1 damage to
+target creature and each other creature with the same name as that creature"). Phase leaves
+the clause `Unimplemented`, and the recovered link reads it as damage to every creature (reach
+`all`, no `rider`): Commander 4.141 / 4.434 opposing creatures, in the Commander, Brawl and
+limited rows. Ruling (2) reaches them once the recovered read keeps the same-name filter.
+Light of Judgment's "Destroy up to one Equipment attached to that creature" is read as a
+reach-`all` destroy with no types. It is in the `sweep-label` preset but in no row.
+
+READINGS THE RULINGS' WORDS DO NOT SETTLE, LEFT AS BUILT (the review): a planeswalker's top
+ability that is no ultimate by `reads.is_ultimate` stays in the row (The Eternal Wanderer's
+-4, Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X: each can be paid the turn
+the walker arrives); Maelstrom Pulse and Detention Sphere, same-name riders by the ruling's
+words, were in no wipe row on main and leave only the preset.
+
+### Scoring
+
+Run N157 (`~/mtg/tuner-work/w-2026-11-27/RUNS.md`; base N155, main): the 25 precons 727 swaps,
+339 guide cuts, 119 guide adds; the held-out 20 and the fresh set unchanged. Twenty-one pairs
+change, in three decks, each by Liliana, Death's Majesty no longer counting as a board wipe:
+Death Toll (DSC) now adds her as a theme upgrade; Graveyard Overdrive (M3C) is no longer one
+board wipe over its band, keeps Final Act, and its freed swap re-deals the others (Abrade,
+Assassin's Trophy and Formidable Speaker out as adds; Fauna Shaman, Victimize and Detritivore
+in); Multiverse Reforged (FRC) pairs the same four adds with different cuts.
 
 ### Proof
 

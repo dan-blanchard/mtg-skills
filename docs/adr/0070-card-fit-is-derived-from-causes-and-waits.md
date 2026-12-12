@@ -225,6 +225,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-12: [the edict walk reads the links](0070/2026-12-12-the-edict-walk-reads-the-links.md)
 - 2026-12-12: [the graveyard-fill need reads the links](0070/2026-12-12-the-graveyard-fill-need-reads-the-links.md)
 - 2026-12-13: [the removal labels: two facts and a view per key](0070/2026-12-13-the-removal-labels-facts-and-views.md)
+- 2026-12-13: [the board-wipe row: a planeswalker's ultimate and a rider are no board wipe](0070/2026-12-13-the-wipe-row-ultimates-and-riders.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
