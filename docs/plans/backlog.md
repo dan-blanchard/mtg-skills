@@ -45,6 +45,28 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
   after its cuts are allowed): a removal land for a removal land is refused where the cut
   alone would be.
 
+**What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
+labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)
+
+- **Twelve cards keep a key by a ledger row** until the links read their clause:
+  `exile_until_leaves` Hixus, Prison Warden (a combat-damage event's object) and Cloak and
+  Dagger, Entwined (a target slot inside an `Or`); `exile_removal` Krond the Dawn-Clad,
+  O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect, Kaya, Spirits' Justice (the
+  recovered exiles above), Dispatch and Six-Sided Die (an exile of an earlier ability's
+  `ParentTarget`); `fight_makers` Gimli, Mournful Avenger (held recovered clause), Mythos of
+  Illuna (the "instead" copy's added fight), Prepare // Fight (no phase face).
+- **Link misreads the exile label now serves** (in `exile_removal`, its avenue and the
+  `removal` preset): Chandra, Fire of Kaladesh (her own exile-and-return read as an exile of
+  a targeted planeswalker), Hate Mirage (the tokens it makes read as the opponents'
+  creatures), Tetravus (its own Tetravite tokens read as any permanent), Nahiri's
+  Warcrafting (the card looked at in the library read as the damaged permanent). Each a
+  leave-link fix of its own.
+- **Your own permanents exiled until the card leaves** (Glorious Protector, Phantom Steed,
+  Mardu Siegebreaker, Yannik, Idris, Abdel Adrian: the owner's blink decision (2) of
+  2026-12-13) left `exile_until_leaves` and no blink key serves them until the blink family's
+  maker key is built. Intellect Devourer's leaving it opened the membership floor's
+  commander-damage fallback (`voltron_matters|you|carrier`): its only other plan was the key.
+
 **The blink link gaps left** (ADR-0070's amendment "before the blink lanes become labels:
 the link gaps the census found", 2026-12-13; census
 `~/mtg/tuner-work/cause-graph/drafts/design-blink-label.md`, outputs
@@ -1686,8 +1708,9 @@ labels: the link gaps the census found", 2026-12-13; census
 - **What the review of the removal labels' facts and views left** (2026-12-13,
   `~/mtg/tuner-work/cause-graph/drafts/review-removal-facts.md`; nothing reads the facts or
   views yet). BEFORE THE KEY SLICES: (a) `labels.land_removal_kind` needs `not
-  link.ultimate` (Ajani Vengeant's [-7] would enter the land key); the exile view keeps
-  Gideon Blackblade's and Will's ultimates, which today's key holds: a ruling first.
+  link.ultimate` (Ajani Vengeant's [-7] would enter the land key). (The exile and fight
+  views take no ultimate since the removal keys' part one, by G118: Gideon Blackblade and
+  Will, Scholar of Frost left `exile_removal`.)
   (b) TELL THE OWNER before the `removal` key switches: 133 legal cards leave it by his
   decision (2) (planeswalker-only damage: Lava Axe, Boros Charm, Aether Charge; 125 with no
   other removal key; they also leave today's crimes page), where he was shown 8 and 111;
