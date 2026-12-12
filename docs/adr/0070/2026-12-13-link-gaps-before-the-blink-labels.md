@@ -234,3 +234,17 @@ either side (0.7381 / 0.7667 / 0.8416 with blinks); Vindictive Triumph's `back b
 either side, its delayed exile of the returned permanent 0.7628 / 0.7915 / 0.8568 on your
 side. Tests: the two cards' links and numbers, the read, the canary; each fails with its
 fix removed (`fix1-mutations.txt`).
+
+### The verification, the rebase and the scoring run (2026-12-14)
+
+The fix round's independent verification (`~/mtg/tuner-work/cause-graph/drafts/verify-blink-link-gaps-fix1.md`):
+merge, no text fix; the row rewrites only Sol'Kanar the Tainted and Zuko, Conflicted on a
+walk of the whole bulk, and only those two cards' own side and Zuko's one lane key moved by
+the round. The slice was rebased onto main 97d3f94c (one conflict, the backlog: both
+entries kept). On the rebased code CI's checks pass (`ci-fc4b35b7.txt`: 15,217 passed,
+every skill suite passed) and the merge-gate dump against that main's baseline reads as the
+slice's own verdict did: your own side on 30 cards, Getaway Car's opponents' side and
+removal-row answer, one lane key (Zuko, Conflicted), need pages 39 / 39 on Commander and
+2 / 20 on Historic Brawl, no ranked page's top 10 or 25. Scoring run N164 (quick, against
+N163 = main): no precon's swaps change.
+

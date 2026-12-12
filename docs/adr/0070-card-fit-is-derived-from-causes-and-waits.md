@@ -229,6 +229,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-13: [before the removal lanes become labels: the link gaps the census found](0070/2026-12-13-link-gaps-before-the-removal-labels.md)
 - 2026-12-13: [the removal floor's guard: the tuner's own swaps never make it worse](0070/2026-12-13-the-removal-floors-guard.md)
 - 2026-12-13: [the removal row: a planeswalker's ultimate is no removal for the template](0070/2026-12-13-the-removal-row-ultimates.md)
+- 2026-12-13: [before the blink lanes become labels: the link gaps the census found](0070/2026-12-13-link-gaps-before-the-blink-labels.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
