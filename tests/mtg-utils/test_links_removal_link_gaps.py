@@ -45,18 +45,19 @@ def _recovered(name: str) -> list[tuple]:
 
 
 def test_recovered_damage_to_any_target_is_a_creature_a_planeswalker_a_battle():
-    # Keranos, God of Storms: "Whenever you reveal a nonland card this way,
-    # Keranos deals 3 damage to any target." Phase parks the clause; the
-    # recovery reads "any target" (CR 115.4: "creatures, players,
-    # planeswalkers, or battles"), as Lightning Bolt's typed link reads it.
-    assert _recovered("Keranos, God of Storms") == [
+    # Blazing Torch: 'Equipped creature has "{T}, Sacrifice Blazing Torch:
+    # Blazing Torch deals 2 damage to any target."' Phase parks the granted
+    # clause; the recovery reads "any target" (CR 115.4: "creatures, players,
+    # planeswalkers, or battles"), as Lightning Bolt's typed link reads it
+    # (the sacrifice of the creature is main's older recovered link).
+    assert [link for link in _recovered("Blazing Torch") if link[0] != "sacrifice"] == [
         ("damage", "either", "one", ("Creature",), True),
         ("defense", "either", "one", ("Battle",), False),
         ("loyalty", "either", "one", ("Planeswalker",), False),
     ]
     assert any(
-        link.route == "damage"
-        for link in card_death_links(test_card("Keranos, God of Storms"))
+        link.route == "damage" and link.verb == "Unimplemented"
+        for link in card_death_links(test_card("Blazing Torch"))
     )
 
 
@@ -73,12 +74,13 @@ def test_a_recovered_destroy_of_an_aura_is_a_leave_link_alone():
 
 
 def test_a_recovered_destroy_takes_the_side_its_words_name():
-    # Argentum Masticore: "When you discard a card this way, destroy target
-    # nonland permanent an opponent controls with mana value less than or
-    # equal to the mana value of the discarded card." An opponent's permanent.
-    assert _recovered("Argentum Masticore") == [
-        ("destroy", "theirs", "one", ("Permanent",), True)
-    ]
+    # Burning of Xinye: "You destroy four lands you control, then target
+    # opponent destroys four lands they control." The second destroy is of
+    # lands an opponent controls (the first, "you control", reads either
+    # side's: the backlog).
+    assert ("destroy", "theirs", "one", ("Land",), False) in _recovered(
+        "Burning of Xinye"
+    )
 
 
 def test_a_recovered_mass_destroy_of_lands_is_read_and_of_auras_held():
@@ -136,19 +138,6 @@ def test_what_gap_1_holds():
         ("Mount Velus Manticore", LIMITED, "yours", 0.7413),
         ("Mount Velus Manticore", BRAWL, "yours", 0.8433),
         ("Mount Velus Manticore", COMMANDER, "yours", 0.8831),
-        # Keranos, God of Storms ({3}{U}{R}) and Magma Pummeler ({X}{R}{R}, X
-        # read as the cast's): "deals 3 damage to any target", "it deals that
-        # much damage to any target", each read once (a recovered reading):
-        # the arrival row's share of seen copies of a five-mana creature
-        # (0.7298 / 0.7998 / 0.8599, the number's intermediate), times the
-        # kill level of a timed single-target kill on their side, 1.0 on
-        # yours. Were 0.
-        ("Keranos, God of Storms", LIMITED, "theirs", 0.7298 * KILL),
-        ("Keranos, God of Storms", BRAWL, "theirs", 0.7998 * KILL),
-        ("Keranos, God of Storms", COMMANDER, "theirs", 0.8599 * KILL),
-        ("Keranos, God of Storms", COMMANDER, "yours", 0.8599),
-        ("Magma Pummeler", COMMANDER, "theirs", 0.8599 * KILL),
-        ("Magma Pummeler", COMMANDER, "yours", 0.8599),
         # Voracious Dragon ({3}{R}{R}): "Devour 1 / When this creature enters,
         # it deals damage to any target equal to twice the number of Goblins
         # it devoured." Its devour (your own creatures, CR 702.82a) and its
@@ -164,13 +153,6 @@ def test_what_gap_1_holds():
         ("Zenith Flare", BRAWL, "theirs", 0.7626 * KILL),
         ("Zenith Flare", COMMANDER, "theirs", 0.8413 * KILL),
         ("Zenith Flare", COMMANDER, "yours", 0.8413),
-        # Argentum Masticore ({5}): the reflexive destroy of an opponent's
-        # nonland permanent, read once (a recovered reading): its upkeep
-        # trigger's uses (0.3899 / 0.5704 / 0.5820) times the board's take of
-        # one of their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
-        ("Argentum Masticore", LIMITED, "theirs", 0.3899 * 0.7010),
-        ("Argentum Masticore", BRAWL, "theirs", 0.5704 * 0.5003),
-        ("Argentum Masticore", COMMANDER, "theirs", 0.5820 * 0.9304),
     ],
     ids=_id,
 )
@@ -337,17 +319,13 @@ def test_gap_3_movers(name, board, side, hand):
 
 
 def test_a_parked_fight_names_a_creature():
-    # Gimli, Mournful Avenger: "When this ability resolves for the third time
-    # this turn, Gimli fights up to one target creature you don't control."
-    # Phase parks the clause and the recovery reads no type: only creatures
-    # fight (CR 701.14a), either side's, as a typed fight is.
-    assert _recovered("Gimli, Mournful Avenger") == [
+    # Tolsimir, Friend to Wolves: "Whenever a Wolf you control enters, you
+    # gain 3 life and that creature fights up to one target creature you
+    # don't control." Phase parks the clause and the recovery reads no type:
+    # only creatures fight (CR 701.14a), either side's, as a typed fight is.
+    assert set(_recovered("Tolsimir, Friend to Wolves")) == {
         ("fight", "either", "one", ("Creature",), True)
-    ]
-    # Hans Eriksson: "When you put a creature card onto the battlefield this
-    # way, it fights Hans Eriksson." No target, no creature of another player:
-    # the creature it put onto the battlefield and the card, both yours.
-    assert {link[1] for link in _recovered("Hans Eriksson")} == {"yours"}
+    }
 
 
 @pytest.mark.parametrize(
@@ -409,11 +387,6 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         ("Crystallization", LIMITED, "theirs", 0.8300 * KILL),
         ("Crystallization", COMMANDER, "theirs", 0.8773 * KILL),
         ("Crystallization", COMMANDER, "yours", 0.8773),
-        # Gimli, Mournful Avenger ({1}{R}{G}): its fight read once (a
-        # recovered reading): 0.9013 uses on Commander times an untimed
-        # fight's take (0.9057 of theirs, 0.9388 of yours). Was 0.
-        ("Gimli, Mournful Avenger", COMMANDER, "theirs", 0.9013 * 0.9057),
-        ("Gimli, Mournful Avenger", COMMANDER, "yours", 0.9013 * 0.9388),
     ],
     ids=_id,
 )
@@ -454,13 +427,12 @@ def test_base_toughness_0_is_a_kill(board, uses):
     ("name", "route", "reach", "targeted"),
     [
         # recovered damage to "any target" (CR 115.4, 115.10a): a target
-        ("Keranos, God of Storms", "damage", "one", True),
-        ("Keranos, God of Storms", "loyalty", "one", True),
-        ("Keranos, God of Storms", "defense", "one", True),
+        ("Blazing Torch", "damage", "one", True),
+        ("Blazing Torch", "loyalty", "one", True),
+        ("Blazing Torch", "defense", "one", True),
         ("Zenith Flare", "damage", "one", True),
         # a recovered destroy of "target Aura attached to a creature"
         ("Devout Harpist", "destroy", "one", True),
-        ("Argentum Masticore", "destroy", "one", True),
         # "destroy all Plains that weren't chosen": no target
         ("Raiding Party", "destroy", "all", False),
         # "You destroy four lands you control": no target
@@ -475,10 +447,7 @@ def test_base_toughness_0_is_a_kill(board, uses):
         ("Homing Lightning", "damage", "all", False),
         ("Izzet Staticaster", "damage", "one", True),
         # a parked fight of "up to one target creature you don't control"
-        ("Gimli, Mournful Avenger", "fight", "one", True),
         ("Tolsimir, Friend to Wolves", "fight", "one", True),
-        # "it fights Hans Eriksson": no target
-        ("Hans Eriksson", "fight", "one", False),
         # "that permanent or player" after "Choose any target"
         ("Blast of Genius", "damage", "one", True),
         ("Blast of Genius", "loyalty", "one", True),
@@ -576,3 +545,39 @@ def test_an_unless_its_controller_decides_is_a_decider_not_a_condition():
         ]
         assert not link.conditional
         assert link.certain is certain
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "When this ability resolves for the third time this turn, Gimli
+        # fights up to one target creature you don't control." (Gimli,
+        # Mournful Avenger): a count this turn, a condition (ONE-VALUE)
+        "Gimli, Mournful Avenger",
+        # "Whenever you reveal a nonland card this way, Keranos deals 3 damage
+        # to any target." (Keranos, God of Storms): an event's qualifier
+        # (G48), read at cast where it comes each of your turns
+        "Keranos, God of Storms",
+        # "When one or more counters are removed from Magma Pummeler this way,
+        # it deals that much damage to any target." (Magma Pummeler): read at
+        # cast where it comes as damage is dealt to it
+        "Magma Pummeler",
+        # "When you discard a card this way, destroy target nonland permanent
+        # an opponent controls ..." (Argentum Masticore): a wait on the
+        # controller's own discard under an "unless" no ruling settles
+        "Argentum Masticore",
+        # "When you put a creature card onto the battlefield this way, it
+        # fights Hans Eriksson." (Hans Eriksson): a revealed card that is a
+        # creature
+        "Hans Eriksson",
+    ],
+)
+def test_a_recovered_clause_that_opens_on_its_own_event_is_held(name):
+    # A clause phase parks that opens on a trigger event of its own (CR
+    # 603.12) happens only as that event does: a condition neither the terms
+    # record nor the recovery stage marks, at a moment the unit's delivery
+    # does not give. The wider walk holds it (no link), so the card reads
+    # what it read before the slice: no recovered link, and no number from it.
+    assert _recovered(name) == []
+    for board in BOARDS:
+        assert impact(test_card(name), board, "theirs")[0] == 0

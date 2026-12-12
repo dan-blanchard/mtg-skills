@@ -61,6 +61,7 @@ from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
 )
 from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
+from mtg_utils._card_ir.clause_grammar import opens_on_an_event
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import (
     iter_typed_nodes,
@@ -3863,6 +3864,22 @@ def _recovered_side(unit: AbilityUnit, cnode: ConceptNode) -> str:
     return "either"
 
 
+def _recovered_held(cnode: ConceptNode) -> bool:
+    """Whether the wider walk holds a clause phase left unparsed (no link, as
+    before it read the clause): one that opens on a trigger event of its own
+    (``clause_grammar.opens_on_an_event``), so what it does happens only as
+    that event does, a condition neither the terms record nor the recovery
+    stage marks, at a moment the unit's delivery does not give ("When this
+    ability resolves for the third time this turn, ~ fights up to one target
+    creature you don't control" — Gimli, Mournful Avenger; "Whenever you
+    reveal a nonland card this way, ~ deals 3 damage to any target" —
+    Keranos, God of Storms, read at cast; "When one or more counters are
+    removed from ~ this way, it deals that much damage to any target" — Magma
+    Pummeler, read at cast where its damage comes as it is dealt damage).
+    The backlog: a reading of such an event."""
+    return opens_on_an_event(cnode.raw or "")
+
+
 def _recovered_wider_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -3889,8 +3906,9 @@ def _recovered_wider_link(
     (no link): what the clause spares is not in the reading ("If those
     permanents are exchanged this way, destroy all Auras attached to them" —
     Gauntlets of Chaos: the Auras on two permanents, read as every Aura). Only
-    the routes in :data:`_RECOVERED_WIDER`."""
-    if route not in _RECOVERED_WIDER:
+    the routes in :data:`_RECOVERED_WIDER`; a clause it holds
+    (:func:`_recovered_held`) has none."""
+    if route not in _RECOVERED_WIDER or _recovered_held(cnode):
         return None
     words = set(cnode.subject)
     if route == "damage":
@@ -3936,7 +3954,7 @@ def _recovered_fight(
     delivery: str,
     repeatable: bool,
     share: terms.Share | None,
-) -> DeathLink:
+) -> DeathLink | None:
     """The link of a fight phase left unparsed whose recovered reading names
     no type: only creatures fight (CR 701.14a), so it names a creature
     whatever its words. Whose, off the clause read through the shared clause
@@ -3947,7 +3965,10 @@ def _recovered_fight(
     names no creature of another player fights objects of the ability's own,
     yours ("When you put a creature card onto the battlefield this way, it
     fights ~" — Hans Eriksson: the creature it put onto the battlefield and
-    the card)."""
+    the card). A clause the wider walk holds (:func:`_recovered_held`) has
+    none."""
+    if _recovered_held(cnode):
+        return None
     _scope, marks, _zones = read_clause(cnode.raw, unit)
     yours = not {"Theirs", "Targeted", "AnyTarget"} & set(marks)
     return _death_link(
@@ -4017,9 +4038,14 @@ def _recovered_damage_to(
     permanent: whether a mass clause's "each" names the planeswalkers or only
     the creatures beside them ("target player or planeswalker and each
     creature that player controls" — Bonfire of the Damned) is not in the
-    reading, and no number or row reads these links."""
+    reading, and no number or row reads these links. A clause the wider walk
+    holds (:func:`_recovered_held`) has none."""
     words = set(cnode.subject)
-    if recovered_route(cnode) != "damage" or "Targeted" not in words:
+    if (
+        recovered_route(cnode) != "damage"
+        or "Targeted" not in words
+        or _recovered_held(cnode)
+    ):
         return
     for kind, route in DAMAGE_ROUTES.items():
         if kind not in words and "AnyTarget" not in words:

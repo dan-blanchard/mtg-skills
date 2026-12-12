@@ -2652,6 +2652,24 @@ def trigger_condition_end(sentence: str) -> int:
     return len(sentence) - len(read[1]) if read is not None else 0
 
 
+#: A clause's own trigger event at its head: "When …,", "Whenever …,", "At
+#: …," (not an "if" or an "as").
+_EVENT_HEAD = comb.seq3(
+    comb.keyword({"when", "whenever", "at"}), comb.take_until(","), comb.tag(",")
+)
+
+
+def opens_on_an_event(clause: str) -> bool:
+    """Whether a clause opens on a trigger event of its own, so what follows
+    happens only as that event does (CR 603.12, a reflexive trigger: "When
+    [something happens] this way"; or a trigger written inside another
+    ability): "When this ability resolves for the third time this turn, ~
+    fights up to one target creature you don't control" (Gimli, Mournful
+    Avenger); "Whenever you reveal a nonland card this way, ~ deals 3 damage
+    to any target" (Keranos, God of Storms)."""
+    return _EVENT_HEAD.run(clause.strip()) is not None
+
+
 _TOP_CARDS_RX = re.compile(r"\bthe top (?:\w+ )?cards?\b(?! of)", re.IGNORECASE)
 _YOUR_LIBRARY_RX = re.compile(r"\byour library\b", re.IGNORECASE)
 
