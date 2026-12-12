@@ -3600,27 +3600,38 @@ class SelfTransform:
     dealt: int | None
 
 
-#: The card itself, as an ability's description names it: "~" (phase writes the
-#: card's name so) or the pronoun the card's own text uses for it.
-_THE_CARD = comb.alt(
-    comb.keyword({"her", "him"}),
-    comb.seq(comb.preceded(comb.ws(), comb.tag("~")), comb.opt(comb.tag(","))),
+#: The card itself, as phase writes its name in a description.
+_TILDE = comb.preceded(comb.ws(), comb.tag("~"))
+#: A number as a clause writes it, a digit or a word, as an ``int``.
+_STATED_NUMBER = comb.alt(
+    comb.regex_word(re.compile(r"\d+")), comb.keyword(_NUMBER_WORDS)
+).map(
+    lambda w: (
+        int(w) if comb.norm_word(w).isdigit() else _NUMBER_WORDS[comb.norm_word(w)]
+    )
 )
+#: The card itself, as an ability's description names it: "~" or the pronoun
+#: the card's own text uses for it.
+_THE_CARD = comb.alt(
+    comb.keyword({"her", "him"}), comb.seq(_TILDE, comb.opt(comb.tag(",")))
+)
+#: "[If ~ has dealt N or more damage this turn,] exile her, then return her to
+#: the battlefield transformed": the condition, where it heads the exile.
 _EXILED_AND_RETURNED_TRANSFORMED = comb.scan(
     comb.seq(
+        comb.opt(
+            comb.seq(
+                comb.keyword({"if"}),
+                _TILDE,
+                comb.phrase({"has"}, {"dealt"}),
+                _STATED_NUMBER,
+                comb.phrase({"or"}, {"more"}, {"damage"}, {"this"}, {"turn"}),
+            )
+        ),
         comb.keyword({"exile"}),
         _THE_CARD,
         comb.phrase({"then"}, {"return"}, {"her", "him"}),
         comb.phrase({"to"}, {"the"}, {"battlefield"}, {"transformed"}),
-    )
-)
-_HAS_DEALT_THIS_TURN = comb.scan(
-    comb.seq(
-        comb.keyword({"if"}),
-        comb.preceded(comb.ws(), comb.tag("~")),
-        comb.phrase({"has"}, {"dealt"}),
-        comb.alt(comb.regex_word(re.compile(r"\d+")), comb.keyword(_NUMBER_WORDS)),
-        comb.phrase({"or"}, {"more"}, {"damage"}, {"this"}, {"turn"}),
     )
 )
 
@@ -3634,13 +3645,11 @@ def self_exile_transformed(description: str) -> SelfTransform | None:
     back face up; the card is a new object (CR 400.7). The object is the card
     itself ("~", or "her" / "him"), never an "it" that could be a target.
     ``None`` for anything else."""
-    if _EXILED_AND_RETURNED_TRANSFORMED.run(description) is None:
+    read = _EXILED_AND_RETURNED_TRANSFORMED.run(description)
+    if read is None:
         return None
-    condition = _HAS_DEALT_THIS_TURN.run(description)
-    if condition is None:
-        return SelfTransform(dealt=None)
-    word = comb.norm_word(condition[0][3])
-    return SelfTransform(dealt=int(word) if word.isdigit() else _NUMBER_WORDS[word])
+    condition = read[0][0]
+    return SelfTransform(dealt=None if condition is None else condition[3])
 
 
 # ── A token copy of each chosen creature ───────────────────────────────────────
@@ -3649,9 +3658,16 @@ _COPY_OF_EACH_CHOSEN = comb.seq(
     comb.phrase({"for"}, {"each"}, {"of"}),
     comb.alt(comb.phrase({"those"}, {"creatures"}), comb.keyword({"them"})),
     comb.phrase(
-        {"create"}, {"a"}, {"token"}, {"thats"}, {"a"}, {"copy"}, {"of"}, {"that"}
+        {"create"},
+        {"a"},
+        {"token"},
+        {"thats"},
+        {"a"},
+        {"copy"},
+        {"of"},
+        {"that"},
+        {"creature"},
     ),
-    comb.keyword({"creature"}),
 )
 
 
@@ -3674,7 +3690,7 @@ _CREATED_WITH_THE_CARD = comb.scan(
         comb.alt(
             comb.keyword({"it"}),
             comb.phrase({"this"}, {"creature", "enchantment", "artifact", "permanent"}),
-            comb.preceded(comb.ws(), comb.tag("~")),
+            _TILDE,
         ),
     )
 )

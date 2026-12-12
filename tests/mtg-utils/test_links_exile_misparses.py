@@ -129,3 +129,41 @@ def test_tokens_created_with_the_card_are_yours(name, reach, yours):
         assert impact(card, board, "theirs")[0] == 0.0
         assert not removes_for_a_row(card, board)
         assert hand - WITHIN < impact(card, board, "yours")[0] < hand + WITHIN
+
+
+# ── A dug card's exile typed on an earlier target ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("board", "theirs", "yours"),
+    list(
+        zip(
+            BOARDS,
+            (0.6924, 0.6973, 0.7728),
+            (0.7579, 0.7635, 0.8275),
+            strict=True,
+        )
+    ),
+    ids=_id,
+)
+def test_nahiris_warcrafting_exiles_a_card_from_the_library(board, theirs, yours):
+    # "Nahiri's Warcrafting deals 5 damage to target creature, planeswalker, or
+    # battle. Look at the top X cards of your library, where X is the excess
+    # damage dealt this way. You may exile one of those cards. …" The exiled
+    # card is in the library, no permanent (CR 110.1): no exile link, the
+    # damage links kept. The number is the damage link's own, its uses times
+    # what one use takes (``impact.uses_by_turn``, ``per_use``): theirs
+    # 0.7628 x 0.9078 / 0.7915 x 0.8810 / 0.8568 x 0.9019 = 0.6924 / 0.6973 /
+    # 0.7728, yours 0.7628 x 0.9937 / 0.7915 x 0.9646 / 0.8568 x 0.9659 =
+    # 0.7579 / 0.7635 / 0.8275 on limited / Brawl / Commander (main read the
+    # exile of the damaged permanent: theirs 0.7247 / 0.7291 / 0.7897, yours
+    # 0.7920 / 0.7968 / 0.8631). It stays in every removal row.
+    card = test_card("Nahiri's Warcrafting")
+    links = card_leave_links(card)
+    assert not [link for link in links if link.to == "exile"]
+    assert {link.route for link in links} == {"damage", "loyalty", "defense"}
+    assert theirs - WITHIN < impact(card, board, "theirs")[0] < theirs + WITHIN
+    assert yours - WITHIN < impact(card, board, "yours")[0] < yours + WITHIN
+    assert removes_for_a_row(card, board)
+    assert "exile_removal|you|" not in _keys("Nahiri's Warcrafting")
+    assert "removal|you|" in _keys("Nahiri's Warcrafting")

@@ -2832,3 +2832,31 @@ def test_tokens_created_with_it_canary():
     assert exiled(rec)["controller"] is None  # the input is untouched
     (dual,) = test_phase_records("Dual Nature")
     assert correct_misparsed_shapes(dual) is dual
+
+
+@pytest.mark.retirement_canary
+def test_dug_card_exile_canary():
+    """Nahiri's Warcrafting's "deals 5 damage to target creature, planeswalker,
+    or battle. Look at the top X cards of your library … You may exile one of
+    those cards.": phase types the exile on ``ParentTarget`` right after the
+    ``Dig``, which every read binds to the damage's target. The stage writes
+    Dimir Machinations's form, the exile of the ``TrackedSet`` the ``Dig`` set
+    aside; Psychic Surgery, whose ``ParentTarget`` can name only the dug card
+    (no earlier object), is left alone."""
+    (rec,) = test_phase_records("Nahiri's Warcrafting")
+
+    def exile(face: dict) -> dict:
+        (ability,) = face["abilities"]
+        return ability["sub_ability"]["sub_ability"]["effect"]
+
+    assert exile(rec)["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes dug card exile: RETIRE-READY — phase types Nahiri's "
+        "Warcrafting's exile on the dug card. Delete the row and this canary."
+    )
+    fixed = exile(correct_misparsed_shapes(rec))
+    assert fixed["type"] == "ChangeZone"
+    assert fixed["destination"] == "Exile"
+    assert fixed["target"]["type"] == "TrackedSet"
+    assert exile(rec)["target"] == {"type": "ParentTarget"}  # untouched
+    (surgery,) = test_phase_records("Psychic Surgery")
+    assert correct_misparsed_shapes(surgery) is surgery

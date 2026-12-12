@@ -719,6 +719,28 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Saproling Burst's token instruction is parked, so its maker is not read.
   ``test_tokens_created_with_it_canary`` fails once phase types the link.
 
+* **A dug card's exile typed on an earlier target.** "Nahiri's Warcrafting
+  deals 5 damage to target creature, planeswalker, or battle. Look at the
+  top X cards of your library, where X is the excess damage dealt this way.
+  You may exile one of those cards. …" is parsed as the damage, a ``Dig``,
+  then a ``ChangeZone`` to ``Exile`` of ``ParentTarget``, which every read
+  binds to the damage's target, the permanent dealt damage. By the text the
+  exiled card is one of those looked at in the library, no permanent
+  (CR 110.1: "A permanent is a card or token on the battlefield"), and
+  nothing leaves the battlefield. It is rewritten
+  to the form phase types for "Look at the top three cards of target
+  player's library. Exile any number of those cards" (Dimir Machinations:
+  the exile of the ``TrackedSet`` the ``Dig`` set aside). Gate: an exile of
+  ``ParentTarget`` right after a ``Dig``, where a body before it names an
+  object the ``ParentTarget`` can be read as; no description check, the
+  structure alone being exact: census at v0.133.0
+  (``impact/exile-misparses/rowcensus.txt``), of the eleven faces phase
+  types with an exile of ``ParentTarget`` right after a ``Dig`` (Psychic
+  Surgery, Sealed Fate, Vivien, Champion of the Wilds and eight more) this
+  is the only one with an earlier object; on the others ``ParentTarget``
+  can name only the dug card, no read misreads it, and they are left
+  alone. ``test_dug_card_exile_canary`` fails once phase types the set.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -728,7 +750,7 @@ import copy
 import itertools
 import re
 from collections.abc import Iterable, Iterator
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from mtg_utils._card_ir.clause_grammar import (
     CardGroup,
@@ -1133,14 +1155,18 @@ def _countered_graveyard_exile(body: dict) -> dict | None:
     return None
 
 
-def _graveyard_exile_of_parent(effect: dict) -> bool:
-    """A ``ChangeZone`` exiling its ``ParentTarget`` with ``origin: Graveyard``."""
+def _exiles_parent(effect: dict) -> bool:
+    """A ``ChangeZone`` to ``Exile`` of its ``ParentTarget``."""
     return (
         effect.get("type") == "ChangeZone"
-        and effect.get("origin") == "Graveyard"
         and effect.get("destination") == "Exile"
         and (effect.get("target") or {}).get("type") == "ParentTarget"
     )
+
+
+def _graveyard_exile_of_parent(effect: dict) -> bool:
+    """A ``ChangeZone`` exiling its ``ParentTarget`` with ``origin: Graveyard``."""
+    return _exiles_parent(effect) and effect.get("origin") == "Graveyard"
 
 
 def _cast_trigger_graveyard_exile(trig: object) -> dict | None:
@@ -2847,9 +2873,7 @@ def _swallowed_self_transforms(rec: dict) -> list[tuple[dict, SelfTransform]]:
         effect = body.get("effect") or {}
         if (
             earlier.object
-            and effect.get("type") == "ChangeZone"
-            and effect.get("destination") == "Exile"
-            and (effect.get("target") or {}).get("type") == "ParentTarget"
+            and _exiles_parent(effect)
             and body.get("sub_ability") is None
             and body.get("condition") is None
             and (read := self_exile_transformed(description)) is not None
@@ -2867,21 +2891,18 @@ class _ParkedCopies(NamedTuple):
     exile: dict
 
 
-def _exiles_parent_later(body: dict) -> dict | None:
-    """The body a delayed trigger (``CreateDelayedTrigger``) runs where it is a
-    ``ChangeZone`` to ``Exile`` of ``ParentTarget``, else ``None``."""
+def _exiles_parent_later(body: dict) -> bool:
+    """A delayed trigger (``CreateDelayedTrigger``) whose body exiles its
+    ``ParentTarget`` (:func:`_exiles_parent`)."""
     effect = body.get("effect") or {}
-    inner = (
-        effect.get("effect") if effect.get("type") == "CreateDelayedTrigger" else None
+    return effect.get("type") == "CreateDelayedTrigger" and _exiles_parent(
+        (effect.get("effect") or {}).get("effect") or {}
     )
-    moved = (inner or {}).get("effect") or {}
-    if (
-        moved.get("type") == "ChangeZone"
-        and moved.get("destination") == "Exile"
-        and (moved.get("target") or {}).get("type") == "ParentTarget"
-    ):
-        return body
-    return None
+
+
+def _affects_parent(static: dict) -> bool:
+    """A static whose ``affected`` is ``ParentTarget``."""
+    return (static.get("affected") or {}).get("type") == "ParentTarget"
 
 
 def _parked_copies_exiled(rec: dict) -> list[_ParkedCopies]:
@@ -2898,30 +2919,29 @@ def _parked_copies_exiled(rec: dict) -> list[_ParkedCopies]:
         chain = list(_chain(head))
         for at, body in enumerate(chain):
             effect = body.get("effect") or {}
-            if effect.get("type") != "Unimplemented" or not copies_each_chosen(
+            if effect.get("type") != "Unimplemented":
+                continue
+            later = chain[at + 1 :]
+            found = next(
+                ((i, b) for i, b in enumerate(later) if _exiles_parent_later(b)), None
+            )
+            if found is None or not copies_each_chosen(
                 str(effect.get("description") or "")
             ):
                 continue
-            later = chain[at + 1 :]
-            exile = next((b for b in later if _exiles_parent_later(b)), None)
-            if exile is None:
-                continue
             grants = tuple(
                 b
-                for b in later[: later.index(exile)]
+                for b in later[: found[0]]
                 if (b.get("effect") or {}).get("type") == "GenericEffect"
-                and any(
-                    (s.get("affected") or {}).get("type") == "ParentTarget"
-                    for s in b["effect"].get("static_abilities") or ()
-                )
+                and any(map(_affects_parent, b["effect"].get("static_abilities") or ()))
             )
-            out.append(_ParkedCopies(body, grants, exile))
+            out.append(_ParkedCopies(body, grants, found[1]))
     return out
 
 
 #: "create a token that's a copy of that creature" for each chosen creature, as
 #: phase types it after a ``TargetOnly`` (Twinflame).
-_COPY_OF_EACH_CHOSEN = {
+_COPY_TOKEN_OF_EACH_TARGET = {
     "type": "CopyTokenOf",
     "target": {"type": "ParentTarget"},
     "owner": {"type": "Controller"},
@@ -2932,19 +2952,19 @@ _COPY_OF_EACH_CHOSEN = {
 }
 
 
-def _write_parked_copies(read: _ParkedCopies) -> None:
+def _write_parked_copies(copies: dict, grants: Iterable[dict], exile: dict) -> None:
     """Write the copies, the grants on them and their delayed exile in phase's
     forms (Twinflame's copy; Saheeli, the Gifted's grant and exile), in place
-    on ``read``'s bodies (already copies)."""
-    read.copies["effect"] = copy.deepcopy(_COPY_OF_EACH_CHOSEN)
-    for grant in read.grants:
+    on the record's copy."""
+    copies["effect"] = copy.deepcopy(_COPY_TOKEN_OF_EACH_TARGET)
+    for grant in grants:
         effect = grant["effect"]
         for static in effect.get("static_abilities") or ():
-            if (static.get("affected") or {}).get("type") == "ParentTarget":
+            if _affects_parent(static):
                 static["affected"] = {"type": "LastCreated"}
         effect["target"] = {"type": "LastCreated"}
         effect["duration"] = "Permanent"
-    delayed = read.exile["effect"]
+    delayed = exile["effect"]
     moved = delayed["effect"]["effect"]
     moved["origin"] = "Battlefield"
     moved["target"] = {"type": "TrackedSet", "id": 0}
@@ -2993,13 +3013,33 @@ def _tokens_made_with_it(rec: dict) -> list[dict]:
     the clause grammar reads as naming the tokens created with the card
     (:func:`~mtg_utils._card_ir.clause_grammar.tokens_created_with_the_card`):
     2 cards at v0.133.0 (Tetravus, Faerie Artisans)."""
-    if not _makes_only_its_controllers_tokens(rec):
-        return []
-    return [
-        body["effect"]
+    found = [
+        (body["effect"], description)
         for body, description, _trig, _earlier in _described_bodies(rec)
         if _typeless_tokens(body.get("effect") or {})
-        and tokens_created_with_the_card(description)
+    ]
+    if not found or not _makes_only_its_controllers_tokens(rec):
+        return []
+    return [
+        effect
+        for effect, description in found
+        if tokens_created_with_the_card(description)
+    ]
+
+
+def _dug_card_exiles(rec: dict) -> list[dict]:
+    """The effect of each ``ChangeZone`` to ``Exile`` of ``ParentTarget`` right
+    after a ``Dig``, where a body before it names an object (a target, a
+    filter) its ``ParentTarget`` can be read as: 1 card at v0.133.0 (Nahiri's
+    Warcrafting)."""
+    return [
+        effect
+        for body, _description, _trig, earlier in _described_bodies(rec)
+        if earlier.object
+        and (earlier.last or {}).get("type") == "Dig"
+        and (effect := body.get("effect") or {}).get("type") == "ChangeZone"
+        and effect.get("destination") == "Exile"
+        and (effect.get("target") or {}).get("type") == "ParentTarget"
     ]
 
 
@@ -3220,7 +3260,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     self_transforms = _swallowed_self_transforms(rec)
     parked_copies = _parked_copies_exiled(rec)
     made_with_it = _tokens_made_with_it(rec)
+    dug_exiles = _dug_card_exiles(rec)
     found = (
+        dug_exiles,
         made_with_it,
         parked_copies,
         self_transforms,
@@ -3285,18 +3327,21 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"] = {"type": "SelfRef"}
         target["condition"] = condition
         target["sub_ability"] = _transformed_return(condition)
+    for effect in dug_exiles:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "TrackedSet", "id": 0}
     for effect in made_with_it:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"]["controller"] = "You"
     for read in parked_copies:
-        copies, exile = memo[id(read.copies)], memo[id(read.exile)]
-        made = tuple(memo[id(b)] for b in read.grants)
+        copies, exile, *on_copies = (
+            memo[id(b)] for b in (read.copies, read.exile, *read.grants)
+        )
         assert isinstance(copies, dict)
         assert isinstance(exile, dict)
-        made_grants = tuple(b for b in made if isinstance(b, dict))
-        assert len(made_grants) == len(made)
-        _write_parked_copies(_ParkedCopies(copies, made_grants, exile))
+        _write_parked_copies(copies, cast("list[dict]", on_copies), exile)
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)
