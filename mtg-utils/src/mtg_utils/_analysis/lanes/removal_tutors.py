@@ -914,8 +914,8 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     * **not-battlefield** (a Graveyard/Hand ``ChangeZone.origin`` or an
       ``InZone`` Graveyard/Hand property on the target — Gaea's
       Blessing's graveyard shuffle-back, Brainstorm's hand-to-top — is
-      card-flow, not removal, matching ``_exile_removal``'s own zone-
-      origin convention);
+      card-flow, not removal, the zone-origin convention the walk's exile
+      read shares);
     * **self-only utility** — a target restricted to "you control"
       (``filter_controller`` == ``"You"`` — the Guildmage/Apprentice
       cycle's "put target creature you control on top of its owner's
@@ -1310,10 +1310,10 @@ def _walk_removal_answers(
       filter's answer types, or ``Any`` when it names none but can still reach a
       permanent (:func:`_damage_answer_types` — player-only damage answers
       nothing);
-    * ``change_zone`` reaching ``Exile`` (CR 406.1) — the SAME three vetoes
-      ``_exile_removal`` applies (blink-your-own controller/owned-
-      controller check, graveyard/hand origin, a sibling battlefield-return
-      or ``become_copy`` — none of those are removal);
+    * ``change_zone`` reaching ``Exile`` (CR 406.1) — three vetoes
+      (blink-your-own controller/owned-controller check, graveyard/hand
+      origin, a sibling battlefield-return or ``become_copy`` — none of
+      those are removal);
     * ``change_zone``/``put_library_position`` reaching a ``Library`` (CR
       401.4, task #88) — the SAME two vetoes :func:`_removal`'s own tuck
       arm applies (self-only controller/owned check, graveyard/hand
