@@ -166,4 +166,13 @@ slice's fault but the swap loop's, which protected removal by card count
 (`~/mtg/tuner-work/cause-graph/drafts/explain-n160.md`). The owner had the guard fixed first
 (ADR-0070's amendment "the removal floor's guard: the tuner's own swaps never make it
 worse", merged as main f4e5f213); this slice was then rebased onto it with no conflict.
+The merge-gate dump of the rebased code against that main's baseline equals the slice's own
+verdict (the removal row on 13 cards, Dakkon's `ultimate` the one link fact, nothing else),
+and CI's checks pass on it (`ci-8424ac81.txt`: 15,181 passed, every skill suite passed).
+Scoring run N163 (quick, against N162 = main with the guard): the same four decks change and
+no proposal ends under the floor by the tuner's own swaps: Blood Rites, now short (3.5
+against 3.76), adds Orcish Bowmasters for it, keeps Damn and upgrades Return to Dust in the
+row (Generous Gift); Eternal Might adds Orcish Bowmasters and loses Roaming Throne and Cover
+of Darkness to the two interaction swaps; Death Toll keeps Haywire Mite (Liliana, Death's
+Majesty, an add there, supplies no removal now); Sultai Arisen upgrades Putrefy in the row.
 
