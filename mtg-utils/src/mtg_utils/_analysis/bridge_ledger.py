@@ -7686,6 +7686,53 @@ _METALCRAFT_EXILE_RX = re.compile(
 _DIE_ROW_EXILE_RX = re.compile(r"\b6 — exile it\b", re.IGNORECASE)
 
 
+def _no_fight_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``fight_makers`` key's view
+    (``links.labels.fights``)."""
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    return not key_view_links(tree, "fight_makers")
+
+
+# Gimli, Mournful Avenger: "When this ability resolves for the third time this
+# turn, Gimli fights up to one target creature you don't control." Phase v0.133.0
+# parks the reflexive trigger whole; the leave walk holds a recovered clause that
+# opens on an event of its own (``deaths._recovered_held``: its count is a
+# condition the record cannot hold), so no leave link carries the fight.
+_THIRD_RESOLUTION_FIGHT_RX = re.compile(
+    r"\bwhen this ability resolves for the third time this turn, [^.]+ fights up "
+    r"to one target creature you don't control\b",
+    re.IGNORECASE,
+)
+
+
+def _third_resolution_fight(tree: ConceptTree) -> bool:
+    return _says(_THIRD_RESOLUTION_FIGHT_RX, tree.residues())
+
+
+def _third_resolution_fight_unlinked(tree: ConceptTree) -> bool:
+    return _third_resolution_fight(tree) and _no_fight_link(tree)
+
+
+# Mythos of Illuna: "If {R}{G} was spent to cast this spell, instead create a token
+# that's a copy of that permanent, except the token has 'When this token enters, if
+# it's a creature, it fights up to one target creature you don't control.'" The
+# leave walk reads no fight the "instead" copy's added trigger sets up.
+_COPY_TOKEN_FIGHT_RX = re.compile(
+    r"except the token has \"when this token enters, if it's a creature, it fights "
+    r"up to one target creature you don't control",
+    re.IGNORECASE,
+)
+
+# Prepare // Fight's Aftermath half (CR 702.127a): "Target creature you control
+# fights target creature an opponent controls." Phase has no record of the Fight
+# face, so its text-only tree carries no link.
+_YOURS_FIGHTS_THEIRS_RX = re.compile(
+    r"\btarget creature you control fights target creature an opponent controls\b",
+    re.IGNORECASE,
+)
+
+
 BRIDGES.update(
     {
         b.bridge_id: b
@@ -7790,6 +7837,61 @@ BRIDGES.update(
                 pins=("Six-Sided Die",),
                 gap=_no_exile_removal_link,
                 match=_oracle_match(_DIE_ROW_EXILE_RX),
+            ),
+            Bridge(
+                bridge_id="third_resolution_fight_parked",
+                key="fight_makers",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "Gimli, Mournful Avenger's reflexive 'When this ability "
+                    "resolves for the third time this turn, Gimli fights up to one "
+                    "target creature you don't control', an Unimplemented residue. "
+                    "Retires on the bump that types the reflexive trigger and its "
+                    "count, or once the leave walk reads the recovered clause"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Gimli, Mournful Avenger), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Gimli, Mournful Avenger",),
+                gap=_third_resolution_fight_unlinked,
+                match=_third_resolution_fight,
+            ),
+            Bridge(
+                bridge_id="copy_token_fight_instead_unread",
+                key="fight_makers",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): the fight Mythos of Illuna's "
+                    "'instead' token copy is given ('When this token enters, if "
+                    "it's a creature, it fights up to one target creature you "
+                    "don't control') has no leave link; retires when the leave "
+                    "walk reads the trigger an 'instead' copy adds"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Mythos of Illuna), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Mythos of Illuna",),
+                gap=_no_fight_link,
+                match=_oracle_match(_COPY_TOKEN_FIGHT_RX),
+            ),
+            Bridge(
+                bridge_id="fight_aftermath_face_missing",
+                key="fight_makers",
+                kind="missing_face",
+                todo=_upstream(
+                    "phase has no record of Prepare // Fight's Fight half, so its "
+                    "fight reaches no tree but the text-only one. Retires when "
+                    "phase emits the face (the leave link then reads it)"
+                ),
+                census=(
+                    "1 hit / the text-only faces of every card the bulk holds "
+                    f"(Prepare // Fight), {_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Prepare // Fight",),
+                gap=_missing_face_gap,
+                match=_oracle_match(_YOURS_FIGHTS_THEIRS_RX),
             ),
         )
     }

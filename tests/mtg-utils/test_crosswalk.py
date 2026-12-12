@@ -3227,21 +3227,20 @@ def test_fight_makers_allowlisted_residue():
 
 
 def test_fight_makers_nested_granted():
-    """A ``Fight`` tag buried inside a GRANTED-ability construct (or a
-    chained sub_ability's "Otherwise" branch) the flat per-unit
-    concept-node walk never surfaces as its own node: Cherished
-    Hatchling's cast-a-Dinosaur GrantTrigger, Kiora, Master of the
-    Depths' -8 CreateEmblem, Aggressive Biomancy's token-copy exception
-    clause, Tunnel of Love's "Otherwise, the chosen creatures fight each
-    other" (a ``ParentTarget``-scoped Fight). :func:`has_nested_fight`
-    reaches all four shapes."""
+    """A fight a granted trigger or a made token's ability sets up is a fight
+    link (``links.labels.fights``, ADR-0070): Cherished Hatchling's
+    cast-a-Dinosaur grant ("it gains 'When this creature enters, you may have it
+    fight another target creature'"), Aggressive Biomancy's token-copy
+    exception clause. Mythos of Illuna's "instead" copy keeps the key by a
+    bridge-ledger row; Kiora, Master of the Depths' [-8] emblem is an
+    ultimate, out of the removal keys (the coordinator's G118)."""
     for name in (
         "Cherished Hatchling",
-        "Kiora, Master of the Depths",
         "Aggressive Biomancy",
-        "Tunnel of Love",
+        "Mythos of Illuna",
     ):
         assert ("fight_makers", "you", "") in _idents(name), name
+    assert "fight_makers" not in _keys("Kiora, Master of the Depths")
 
 
 def test_fight_makers_whole_card_residue_no_node():

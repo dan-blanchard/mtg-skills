@@ -54,6 +54,7 @@ _MISSING_FACE_PINS = {
     "Leave // Chance": "Chance",
     "Mouth // Feed": "Feed",
     "Commit // Memory": "Memory",
+    "Prepare // Fight": "Fight",
     "Start // Finish": "Finish",
 }
 # Pins whose row reads a back face phase does record: the face to build.

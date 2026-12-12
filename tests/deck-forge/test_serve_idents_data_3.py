@@ -200,7 +200,7 @@ _CONVERTED = [
         "Armored Scrapgorger",
         None,
     ),
-    ("fight_makers", "you", "fight_makers|you|", "Hans Eriksson", None),
+    ("fight_makers", "you", "fight_makers|you|", "Prey Upon", None),
     ("has_changeling", "you", "has_changeling|you|", "Mutavault", None),
     (
         "starting_life_matters",

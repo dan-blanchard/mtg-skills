@@ -63,7 +63,6 @@ from mtg_utils._card_ir.crosswalk import (
     filter_subtypes,
     graveyard_exile_kind,
     has_nested_connive,
-    has_nested_fight,
     iter_cost_leaves,
     iter_delayed_trigger_condition_defs,
     iter_nested_granted_effect_concepts,
@@ -1394,52 +1393,39 @@ def _graveyard_leave_matters(tree: ConceptTree) -> list[Signal]:
 
 
 def _fight_makers(tree: ConceptTree) -> list[Signal]:
-    """fight_makers — a fight DOER (CR 701.14a: each creature deals
-    damage equal to its power to the other). Three structural arms, then a
-    whole-card residue fallback:
+    """``fight_makers|you|``: the card's own text makes a creature fight one
+    another player can control (CR 701.14a: "Each of those creatures deals
+    damage equal to its power to the other creature" — Prey Upon), a granted
+    fight (Cherished Hatchling) and a made token's (Aggressive Biomancy)
+    included. A view over the derived links (ADR-0070): the
+    ``links.labels.fights`` label, which states each condition once. A fight
+    between two creatures of yours is no removal (Golden Guardian's "fights
+    another target creature you control"), nor a fight a planeswalker's
+    ultimate sets up (Kiora, Master of the Depths' emblem: the coordinator's
+    G118). A card the links cannot read yet keeps the key by a bridge-ledger
+    row.
 
-    * **typed (flat)** — a top-level ``Fight`` effect (Prey Upon, Ulvenwald
-      Tracker).
-    * **allowlisted residue** — an Unimplemented "~ fights ..." clause the
-      grammar's "fight" ``SIMPLE_VERB`` token recovers (Gimli, Mournful
-      Avenger's third-resolution rider; Summon: Magus Sisters' "Fight!"
-      modal bullet), via :data:`recovery.ALLOWLIST`.
-    * **nested (granted)** — a ``Fight`` tag buried inside a GRANTED
-      trigger (Cherished Hatchling, Grothama's "Other creatures have"),
-      a granted activated ability (Setessan Tactics), a ``CreateEmblem``
-      (Kiora, Master of the Depths), a token-copy exception clause
-      (Aggressive Biomancy, Mythos of Illuna), or a chained sub_ability's
-      "Otherwise" branch (Tunnel of Love's "the chosen creatures fight
-      each other", a ``ParentTarget``-scoped Fight the flat concept-node
-      walk never surfaces) — :func:`has_nested_fight`.
-    * **whole-card residue (no node at all)** — a fight clause phase drops
-      WHOLLY (Tolsimir's "that creature fights up to one target creature"
-      — the trigger's ``execute`` is a bare ``GainLife``, no sub_ability
-      chain at all) reads ``tree_synthesis._arm_fight_makers``'s
-      synthesized "fight" node (the legacy ``_FIGHT_RAW`` mirror
-      relocated to gap-gated projection time, emitting the REAL concept
-      per ADR-0038 — no synth_* marker, so the typed
-      ``effect_concepts("fight")`` read above already covers it) — also
-      the Aftermath-DFC single-face fallback, though a genuine SPLIT-card
-      second half (Prepare // Fight) needs task #74's face union first;
-      ``tree.oracle`` is single-face.
+    Subject ``blockers`` where the link's ability fights only two blocking
+    creatures (:func:`crosswalk.fights_between_blockers`: Dissension in the
+    Ranks): both fighters are one defending player's, so no creature of yours
+    fights one of theirs, and neither the fight page nor the deathtouch lane
+    (``fight_makers|you|``) counts it."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
 
-    Scope "you" (the lane convention). Subject ``blockers`` when every fight is
-    between two blocking creatures (:func:`crosswalk.fights_between_blockers`:
-    Dissension in the Ranks): both fighters are one defending player's, so no
-    creature of yours fights one of theirs, and neither the fight page nor the
-    deathtouch lane (``fight_makers|you|``) counts it."""
-
-    def fight(raw: str, node: object) -> list[Signal]:
-        subject = "blockers" if fights_between_blockers(node) else ""
-        return [Signal("fight_makers", "you", subject, raw, tree.name, "high")]
-
-    for c in tree.effect_concepts("fight"):
-        return fight(c.raw, c.node)
-    for unit in tree.units:
-        if has_nested_fight(unit.node):
-            return fight("", unit.node)
-    return []
+    units = tree.units
+    subjects = {
+        "blockers"
+        if 0 <= link.unit_index < len(units)
+        and fights_between_blockers(units[link.unit_index].node)
+        else ""
+        for link in key_view_links(tree, "fight_makers")
+    }
+    return [
+        Signal("fight_makers", "you", subject, "", tree.name, "high")
+        for subject in sorted(subjects)
+    ]
 
 
 def _goad_makers(tree: ConceptTree) -> list[Signal]:

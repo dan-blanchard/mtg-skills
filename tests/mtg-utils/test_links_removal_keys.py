@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
+from mtg_utils._analysis.lanes.graveyard_lifeloss import _fight_makers
 from mtg_utils._analysis.lanes.mana_and_wipes import _exile_removal
 from mtg_utils._analysis.lanes.stax_and_tempo import _exile_until_leaves
 from mtg_utils._analysis.links.labels import card_key_view_links
@@ -165,3 +166,64 @@ def test_the_exile_removal_lane_and_its_view_agree_on_every_snapshot_card():
     for card in snapshot_records():
         lane = any(_exile_removal(tree) for tree in trees_for(card, bulk=card))
         assert lane == bool(card_key_view_links(card, "exile_removal")), card["name"]
+
+
+# ── fight_makers ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Prey Upon",
+        # the copy token's "it fights up to one target creature you don't
+        # control" and two choices fighting each other, links since the link gaps
+        "Aggressive Biomancy",
+        "Blizzard Brawl",
+        "Joust",
+        # kept by a ledger row: a parked "When this ability resolves for the third
+        # time this turn, Gimli fights up to one target creature you don't control"
+        "Gimli, Mournful Avenger",
+        # kept by a ledger row: the "instead" copy's added fight
+        "Mythos of Illuna",
+        # kept by a ledger row: the Aftermath half phase has no record of
+        "Prepare // Fight",
+    ],
+)
+def test_a_fight_with_another_players_creature_is_fight_makers(name):
+    assert _served(name, "fight_makers") == {("you", "")}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "{2}: This creature fights another target creature you control": both
+        # fighters yours, no removal
+        "Golden Guardian // Gold-Forge Garrison",
+        # "it fights Hans Eriksson": a creature card of yours fights Hans
+        "Hans Eriksson",
+        # "[-8]: You get an emblem with 'Whenever a creature you control enters, you
+        # may have it fight target creature.'": an ultimate (G118)
+        "Kiora, Master of the Depths",
+    ],
+)
+def test_a_fight_between_your_creatures_and_an_ultimates_are_not(name):
+    assert not _served(name, "fight_makers")
+
+
+def test_a_fight_between_two_blockers_keeps_its_subject():
+    # "Target blocking creature fights another target blocking creature."
+    assert _served("Dissension in the Ranks", "fight_makers") == {("you", "blockers")}
+
+
+def test_fight_makers_rows_fire_on_their_pins():
+    assert {pin for row in bridges_for("fight_makers") for pin in row.pins} == {
+        "Gimli, Mournful Avenger",
+        "Mythos of Illuna",
+        "Prepare // Fight",
+    }
+
+
+def test_the_fight_lane_and_its_view_agree_on_every_snapshot_card():
+    for card in snapshot_records():
+        lane = any(_fight_makers(tree) for tree in trees_for(card, bulk=card))
+        assert lane == bool(card_key_view_links(card, "fight_makers")), card["name"]

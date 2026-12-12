@@ -1035260,6 +1035260,266 @@
     "type_line": "Instant"
    }
   },
+  "Mythos of Illuna": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Create a token that's a copy of target permanent. If {R}{G} was spent to cast this spell, instead create a token that's a copy of that permanent, except the token has \"When ~ enters, if it's a creature, it fights up to one target creature you don't control.\"",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "owner": {
+         "type": "Controller"
+        },
+        "tapped": false,
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Permanent"
+         ]
+        },
+        "type": "CopyTokenOf"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "inner": {
+          "conditions": [
+           {
+            "color": {
+             "color": "Red",
+             "type": "ManaSymbol"
+            },
+            "minimum": 1,
+            "type": "ManaColorSpent"
+           },
+           {
+            "color": {
+             "color": "Green",
+             "type": "ManaSymbol"
+            },
+            "minimum": 1,
+            "type": "ManaColorSpent"
+           }
+          ],
+          "type": "And"
+         },
+         "type": "ConditionInstead"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "owner": {
+          "type": "Controller"
+         },
+         "tapped": false,
+         "target": {
+          "type": "ParentTarget"
+         },
+         "type": "CopyTokenOf"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "Red",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Blue",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "missing_effect",
+      "related_token_ids": [
+       "3ae3c4af-2b85-5943-bab1-760e1b7da047"
+      ],
+      "source_printing_ids": [
+       "edf1cdf3-2543-4b91-b6a8-ac0d04a9c045",
+       "f1b07082-c5a5-4283-a2f5-5b1e0120d752"
+      ]
+     },
+     "name": "Mythos of Illuna",
+     "non_ability_text": null,
+     "oracle_text": "Create a token that's a copy of target permanent. If {R}{G} was spent to cast this spell, instead create a token that's a copy of that permanent, except the token has \"When this token enters, if it's a creature, it fights up to one target creature you don't control.\"",
+     "power": null,
+     "printings": [
+      "IKO",
+      "PIKO",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2020-04-17",
+       "text": "Any enters-the-battlefield abilities of the copied permanent will trigger when the token enters the battlefield. Any \"As [this permanent] enters the battlefield\" or \"[This permanent] enters the battlefield with\" abilities of the copied permanent will also work."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If an Aura is put onto the battlefield without being cast, such as by being created as a token, the Aura's controller-to-be chooses what it will enchant as it enters the battlefield. An Aura put onto the battlefield this way doesn't target anything (so it could be attached to an opponent's permanent with hexproof, for example), but the Aura's enchant ability restricts what it can be attached to. If an Aura token can't legally be attached to anything, it isn't created."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If an effect allows you to cast a spell without paying its mana cost, you can't choose to cast it and pay unless another rule or effect allows you to cast that spell for a cost. Similarly, you can't waive a cost reduction unless that effect says you may. "
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If an effect copies the Mythos spell, no mana was spent to cast the copy, so the copy won't receive the bonus."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If the copied permanent has {X} in its mana cost, X is 0."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If the copied permanent is copying something else, the token enters the battlefield as whatever that permanent is copying."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If the copied permanent is itself a token, the token created by Mythos of Illuna copies the original characteristics of that token as stated by the effect that created it."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If the target creature is an illegal target or if the token is no longer a creature when the token's granted ability tries to resolve, the ability doesn't resolve. If it's a legal target but the token is no longer on the battlefield when the ability resolves, the target creature won't deal or be dealt damage."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If the token isn't a creature immediately after it enters the battlefield, the granted ability won't trigger. You can't take actions to make that token into a creature after it has entered the battlefield."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "If {R}{G} was spent to cast the spell, the token has the extra ability. If something copies the token later, the copy will also have that ability."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "The abilities of the Mythos check what colors of mana were spent to cast the spell. It's not an alternative cost to cast the spell."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "The ability checks what mana was actually spent to cast a spell. If an effect allows you to spend mana \"as though it were mana\" of any color or type, that allows you to spend mana you couldn't otherwise spend, but it doesn't change what mana you spent to cast the spell."
+      },
+      {
+       "date": "2020-04-17",
+       "text": "The token copies exactly what is printed on the permanent and nothing else (unless that permanent is copying something else or is a token; see below). It doesn't copy whether that permanent is tapped or untapped, whether it has any counters on it or Auras and/or Equipment attached to it, or any non-copy effects that changed its power, toughness, types, color, and so on."
+      }
+     ],
+     "scryfall_oracle_id": "42b10f0f-19cd-45d2-a2db-d5463ddc5e5b",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "6870a2af-80e1-4813-a332-2b1bd789f1c1",
+      "name": "Copy",
+      "oracle_id": "88c78601-87f0-45e7-b2e0-e7ffcfb1cb70",
+      "type_line": "Token"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "G",
+     "R",
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [
+     "Fight"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{U}{U}",
+    "name": "Mythos of Illuna",
+    "oracle_id": "42b10f0f-19cd-45d2-a2db-d5463ddc5e5b",
+    "oracle_text": "Create a token that's a copy of target permanent. If {R}{G} was spent to cast this spell, instead create a token that's a copy of that permanent, except the token has \"When this token enters, if it's a creature, it fights up to one target creature you don't control.\"",
+    "type_line": "Sorcery"
+   }
+  },
   "Mythos of Nethroi": {
    "phase_records": [
     {
@@ -1163681,6 +1163941,279 @@
     "oracle_id": "ac641490-ca14-48d7-8cc4-b69ce984befa",
     "oracle_text": "Scry 2, then draw a card. (To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)",
     "type_line": "Sorcery"
+   }
+  },
+  "Prepare // Fight": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Untap target creature. It gets +2/+2 and gains lifelink until end of turn.",
+       "duration": null,
+       "effect": {
+        "scope": {
+         "type": "Single"
+        },
+        "state": {
+         "type": "Untap"
+        },
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "SetTapState"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": "UntilEndOfTurn",
+        "effect": {
+         "duration": "UntilEndOfTurn",
+         "static_abilities": [
+          {
+           "active_zones": [],
+           "affected": {
+            "type": "ParentTarget"
+           },
+           "affected_zone": null,
+           "characteristic_defining": false,
+           "condition": null,
+           "description": "get +2/+2 and gains lifelink",
+           "effect_zone": null,
+           "mode": "Continuous",
+           "modifications": [
+            {
+             "type": "AddPower",
+             "value": 2
+            },
+            {
+             "type": "AddToughness",
+             "value": 2
+            },
+            {
+             "keyword": "Lifelink",
+             "type": "AddKeyword"
+            }
+           ]
+          }
+         ],
+         "target": {
+          "type": "ParentTarget"
+         },
+         "type": "GenericEffect"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "8902590b-8f14-4e5a-a81f-214af73be9a0",
+       "f59ea6f6-2dff-4e58-9166-57cac03f1d0a"
+      ]
+     },
+     "name": "Prepare",
+     "non_ability_text": null,
+     "oracle_text": "Untap target creature. It gets +2/+2 and gains lifelink until end of turn.",
+     "power": null,
+     "printings": [
+      "AKH",
+      "AKR",
+      "PAKH"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2017-04-18",
+       "text": "A spell with aftermath cast from a graveyard will always be exiled afterward, whether it resolves, it's countered, or it leaves the stack in some other way."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "All split cards have two card faces on a single card, and you put a split card onto the stack with only the half you're casting. The characteristics of the half of the card you didn't cast are ignored while the spell is on the stack. For example, if an effect prevents you from casting green spells, you can cast Destined of Destined // Lead, but not Lead."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Any damage dealt by a creature you control with lifelink causes you to gain that much life, not just combat damage."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Each split card has two names. If an effect instructs you to choose a card name, you may choose one, but not both."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Each split card is a single card. For example, if you discard one, you've discarded one card, not two. If an effect counts the number of instant and sorcery cards in your graveyard, Destined // Lead counts once, not twice."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "If another effect allows you to cast a split card with aftermath from a graveyard, you may cast either half. If you cast the half that has aftermath, you'll exile the card if it would leave the stack."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "If another effect allows you to cast a split card with aftermath from any zone other than a graveyard, you can't cast the half with aftermath."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "If either or both targets are illegal when Fight tries to resolve, no creature will deal or be dealt damage."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "If you cast the first half of a split card with aftermath during your turn, you'll have priority immediately after it resolves. You can cast the half with aftermath from your graveyard before any player can take any other action if it's legal for you to do so."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Multiple instances of lifelink on the same creature are redundant."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Split cards with aftermath have a new frame treatment—the half you can cast from your hand is oriented the same as other cards you'd cast from your hand, while the half you can cast from your graveyard is a traditional split card half. This frame treatment is for your convenience and has no rules significance."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "Untapping an attacking creature doesn't remove it from combat."
+      },
+      {
+       "date": "2017-04-18",
+       "text": "While not on the stack, the characteristics of a split card are the combination of its two halves. For example, Destined // Lead is a green and black card, it is both an instant card and a sorcery card, and its mana value is 6. This means that if an effect allows you to cast a card with mana value 2 from your hand, you can't cast Destined. This is a change from the previous rules for split cards."
+      },
+      {
+       "date": "2017-07-14",
+       "text": "Once you've started to cast a spell with aftermath from your graveyard, the card is immediately moved to the stack. Opponents can't try to stop the ability by exiling the card with an effect such as that of Crook of Condemnation."
+      }
+     ],
+     "scryfall_oracle_id": "fed7a6ad-68d8-4923-9ef0-619f73bfd6c2",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [
+       "W"
+      ],
+      "keywords": [
+       "Aftermath",
+       "Fight"
+      ],
+      "mana_cost": "{1}{W}",
+      "name": "Prepare",
+      "oracle_text": "Untap target creature. It gets +2/+2 and gains lifelink until end of turn.",
+      "type_line": "Instant"
+     },
+     {
+      "colors": [
+       "G"
+      ],
+      "keywords": [
+       "Aftermath",
+       "Fight"
+      ],
+      "mana_cost": "{3}{G}",
+      "name": "Fight",
+      "oracle_text": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nTarget creature you control fights target creature an opponent controls.",
+      "type_line": "Sorcery"
+     }
+    ],
+    "cmc": 6.0,
+    "color_identity": [
+     "G",
+     "W"
+    ],
+    "colors": [
+     "W",
+     "G"
+    ],
+    "keywords": [
+     "Aftermath",
+     "Fight"
+    ],
+    "layout": "aftermath",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W} // {3}{G}",
+    "name": "Prepare // Fight",
+    "oracle_id": "fed7a6ad-68d8-4923-9ef0-619f73bfd6c2",
+    "type_line": "Instant // Sorcery"
    }
   },
   "Presence of Gond": {
