@@ -23,7 +23,7 @@ counted roles here — they are Tier-2 advisory flags (ADR-0024).
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -33,6 +33,7 @@ from mtg_utils.card_classify import is_creature, is_land
 from mtg_utils.formats import Family
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
     from mtg_utils.hydrated_deck import HydratedDeck
 
 
@@ -351,8 +352,8 @@ def slot_budgets(
         for row in tmpl.rows:
             if row.counts(record, roles):
                 current[row.key] += 1
-        if board is not None and events_row is not None and roles & REMOVAL_ROLES:
-            worth = removals_a_game(record, board)
+        if board is not None and events_row is not None:
+            worth = removal_worth(record, roles, board)
             removals += worth
             if worth > 0 and events_row.counts(record, roles):
                 member_removals += worth
@@ -405,6 +406,17 @@ def slot_budgets(
 REMOVAL_ROLES: frozenset[str] = frozenset({"interaction", "board_wipe"})
 
 
+def removal_worth(record: dict, roles: Collection[str], board: Board) -> float:
+    """What one copy of a card adds to a deck's expected removals before the
+    row scales it by the share of the deck a game sees: its removals a game
+    (:func:`~mtg_utils._analysis.roles.removals_a_game`) where it holds a
+    removal role (:data:`REMOVAL_ROLES`), else nothing; counted once whatever
+    roles it holds. The row's sum (:func:`slot_budgets`) and the tuner's
+    running count as its swaps land (``_tuner.swaps``' removal guard) both read
+    it, so the two cannot drift."""
+    return removals_a_game(record, board) if REMOVAL_ROLES & set(roles) else 0.0
+
+
 def events_row(b: dict) -> bool:
     """Whether a budgets row is measured in events (the removal floor's row,
     :func:`_removal_floor_row`): its ``measure``."""
@@ -438,7 +450,12 @@ def _removal_floor_row(
       (``_tuner.swaps``' full job; Dan's decision, 2026-11-29: past the floor,
       whatever the card count).
     * ``max`` is no ceiling (:data:`NO_CEILING`), so nothing is trimmed or held
-      back for too much removal."""
+      back for too much removal.
+
+    ``events_exact`` is ``events`` unrounded and ``seen`` the share that scales
+    one card's :func:`removal_worth` into it: the tuner starts its running
+    count of the deck's expected removals there and moves it by each swap's
+    cards (``_tuner.swaps``' removal guard), so it reads the row's own sum."""
     events = removals * seen
     short = max(0, math.ceil((floor - events) / (min(1.0, average) * seen) - 1e-9))
     spare = int((events - floor) // (average * seen)) if events > floor else 0
@@ -448,6 +465,8 @@ def _removal_floor_row(
         "target": have + short,
         # Rounded down, so a deck just under the floor never reads as at it.
         "events": math.floor(events * 10) / 10,
+        "events_exact": events,
+        "seen": seen,
         "events_floor": floor,
     }
 

@@ -1,0 +1,444 @@
+"""The removal floor's guard (``_tuner.removal_guard``; the owner's ruling of
+2026-12-13, "never make it worse"): on a board whose interaction row is a floor
+in events, the swap loop keeps the deck's expected removals as its swaps land
+and refuses a swap that would take them under the floor, or, for a deck that
+started under it, lower than it started. It adds no removal to a short deck.
+
+Each deck here is real cards (``mtg_utils.testkit``) read on Commander's board,
+its interaction row the one ``slot_budgets`` reads; each guarded result is shown
+beside the one the loop makes with the guard switched off, so every test fails
+without it."""
+
+import pytest
+
+from mtg_utils._analysis.budgets import removal_worth, slot_budgets
+from mtg_utils._analysis.links.impact import COMMANDER
+from mtg_utils._analysis.roles import DeckMana, role_of
+from mtg_utils._analysis.signal_specs import spec_for
+from mtg_utils._analysis.signals import Signal
+from mtg_utils._tuner import swaps as swaps_mod
+from mtg_utils._tuner.classify import CardClass
+from mtg_utils._tuner.issues import Sourcing
+from mtg_utils._tuner.removal_guard import RemovalGuard
+from mtg_utils._tuner.swaps import SwapContext, propose_swaps
+from mtg_utils.testkit import test_card
+
+ON_BOARD = DeckMana.of([], board=COMMANDER)
+SIG = Signal(
+    key="proliferate_matters",
+    scope="you",
+    subject="",
+    text="",
+    source="X",
+    confidence="high",
+)
+LABEL = spec_for(SIG).label
+
+
+def _card(name, rank=8000):
+    """A real deck card as the tuner classifies it: its roles on the board."""
+    record = {**test_card(name), "edhrec_rank": rank}
+    roles = role_of(record, deck_mana=ON_BOARD)
+    return CardClass(
+        name=name,
+        bucket="spine" if roles else "filler",
+        roles=tuple(sorted(roles)),
+        served=(),
+        dual_purpose=False,
+        cmc=float(record.get("cmc") or 0.0),
+        record=record,
+        edhrec_rank=rank,
+    )
+
+
+def _junk(name):
+    """A do-nothing filler slot (test machinery: a fictional card)."""
+    return CardClass(
+        name=name,
+        bucket="filler",
+        roles=(),
+        served=(),
+        dual_purpose=False,
+        cmc=3.0,
+        record={"name": name, "edhrec_rank": 1000, "oracle_text": ""},
+        edhrec_rank=1000,
+    )
+
+
+def _offer(name, rank, usd="1.00"):
+    return {**test_card(name), "edhrec_rank": rank, "prices": {"usd": usd}}
+
+
+def _events(classes):
+    """The deck's expected removals by hand: each card's own worth times the
+    share of a 100-card deck a game sees."""
+    seen = COMMANDER.cards_seen / 100
+    return sum(
+        removal_worth(c.record, c.roles, COMMANDER) * seen
+        for c in classes
+        if c.bucket != "commander"
+    )
+
+
+def _rows(classes, **hand_rows):
+    """The interaction row as ``slot_budgets`` reads the deck on Commander's
+    board (a floor in events), beside any rows given by hand."""
+    records = [c.record for c in classes]
+    row = slot_budgets(records, deck_size=100, land_band=(36, 38), deck_mana=ON_BOARD)[
+        "interaction"
+    ]
+    return {"interaction": row, **hand_rows}
+
+
+def _run(
+    classes,
+    issues,
+    budgets,
+    search,
+    *,
+    guard=True,
+    monkeypatch,
+    settle_up=True,
+    **focus,
+):
+    """``propose_swaps`` over the issues (built through ``Sourcing``, as the
+    tuner does), the guard on or switched off; the (cut, add) pairs."""
+    if not guard:
+        monkeypatch.setattr(swaps_mod.RemovalGuard, "of", lambda *_a, **_k: None)
+    ctx = SwapContext(
+        budgets=budgets,
+        focus_result={
+            "viable_avenues": [{"label": LABEL, "depth": 20, "cards": []}],
+            "emerging": [],
+            "stranded_avenues": [],
+            "verdict": "FOCUSED",
+            "mains": [LABEL],
+            **focus,
+        },
+        deck_signals=[SIG],
+        search_fn=search,
+        identity="",
+        fmt="commander",
+        paper_only=True,
+        owned={},
+        budget=20.0,
+        max_swaps=5,
+        top_heavy=False,
+        deck_mana=ON_BOARD,
+        settle_up=settle_up,
+    )
+    sourcing = Sourcing(ctx.focus_result, ctx.deck_signals, ctx.budgets)
+    built = [
+        sourcing.issue(
+            i["kind"],
+            severity=i.get("severity", 1),
+            message=i.get("message", ""),
+            **{k: i[k] for k in ("role", "count") if k in i},
+        )
+        for i in issues
+    ]
+    out = propose_swaps(classes, built, ctx)
+    monkeypatch.undo()
+    return [
+        (s["cut"]["name"] if s["cut"] else None, s["add"]["name"]) for s in out["swaps"]
+    ]
+
+
+def _pages(*, theme, job):
+    """The theme's page and every job's page (the search the tuner injects)."""
+
+    def search(**kw):
+        is_theme = kw.get("serve") is not None or "proliferate" in kw["preset_names"]
+        return list(theme if is_theme else job)
+
+    return search
+
+
+# Answers the removal number counts at one removal each on Commander's board.
+ONE_EACH = (
+    "Counterspell",
+    "Disenchant",
+    "Vindicate",
+    "Hero's Downfall",
+    "Anguished Unmaking",
+    "Feed the Swarm",
+    "Despark",
+    "Beast Within",
+)
+
+# Three sweepers, Murder and Tragic Slip: on Commander's board just at the floor,
+# by less than one removal card's worth (the row's card room is one).
+AT_FLOOR = ("Damn", "Wrath of God", "Day of Judgment", "Murder", "Tragic Slip")
+
+
+def _at_floor():
+    classes = [_card(n) for n in AT_FLOOR]
+    budgets = _rows(classes)
+    row = budgets["interaction"]
+    assert row["events_floor"] <= _events(classes) < row["events_floor"] + 0.03
+    assert row["events_exact"] == pytest.approx(_events(classes))
+    assert row["min"] + 1 - row["current"] == 1
+    return classes, budgets
+
+
+FILL_THEN_UPGRADE = [
+    {"kind": "role_short", "role": "interaction", "message": "interaction"},
+    {"kind": "upgrade", "count": 1},
+]
+
+
+def test_the_guard_starts_at_the_rows_own_sum():
+    """One read: the guard starts at the row's unrounded events and moves by
+    each card's ``removal_worth`` times the row's ``seen`` share."""
+    classes, budgets = _at_floor()
+    guard = RemovalGuard.of(budgets, ON_BOARD)
+    assert guard is not None
+    assert guard.start == guard.now == budgets["interaction"]["events_exact"]
+    murder = classes[AT_FLOOR.index("Murder")]
+    guard.book(murder.record, murder.roles, -1)
+    assert guard.now == pytest.approx(_events(classes) - _events([murder]))
+    # Off a board with a floor in events there is no guard.
+    assert RemovalGuard.of(budgets, DeckMana.of([])) is None
+    assert RemovalGuard.of({"interaction": {"min": 8, "max": 12}}, ON_BOARD) is None
+
+
+def test_a_weak_interaction_add_frees_no_removal_slot_for_the_theme(monkeypatch):
+    """At the floor, a fill takes Shock (fewer removals than a kill spell; Path
+    to Exile is past the purse) for a do-nothing slot: by the card count the
+    row is then full, so Murder's upgrade moves onto the theme (Evolution
+    Sage) and the deck ends under the floor. The guard refuses that move, and
+    with no affordable add of its own job Murder keeps its slot."""
+    classes, budgets = _at_floor()
+    classes.append(_junk("Junk Slot"))
+    search = _pages(
+        theme=[_offer("Evolution Sage", 9000)],
+        job=[_offer("Path to Exile", 14, usd="30.00"), _offer("Shock", 20)],
+    )
+    run = {
+        "classes": classes,
+        "issues": FILL_THEN_UPGRADE,
+        "budgets": budgets,
+        "search": search,
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder"],
+    }
+    unguarded = _run(guard=False, **run)
+    assert unguarded == [("Junk Slot", "Shock"), ("Murder", "Evolution Sage")]
+    murder, junk, shock = classes[AT_FLOOR.index("Murder")], classes[-1], _card("Shock")
+    floor = budgets["interaction"]["events_floor"]
+    assert _events(classes) - _events([murder, junk]) + _events([shock]) < floor
+    assert _run(**run) == [("Junk Slot", "Shock")]
+
+
+def test_an_in_row_downgrade_that_takes_the_deck_under_is_refused(monkeypatch):
+    """At the floor, Murder's upgrade to Shock (better played, and fewer
+    removals on this board) would take the deck under the floor: refused, the
+    cut passed over."""
+    classes, budgets = _at_floor()
+    murder, shock = classes[AT_FLOOR.index("Murder")], _card("Shock")
+    floor = budgets["interaction"]["events_floor"]
+    assert _events(classes) - _events([murder]) + _events([shock]) < floor
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "upgrade", "count": 1}],
+        "budgets": budgets,
+        "search": _pages(theme=[], job=[_offer("Shock", 20)]),
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder"],
+    }
+    assert _run(guard=False, **run) == [("Murder", "Shock")]
+    assert _run(**run) == []
+
+
+def test_a_deck_under_the_floor_ends_no_lower_than_it_started(monkeypatch):
+    """Under the floor, Murder's upgrade to Path to Exile (a hair fewer
+    removals) is refused on its own: the deck would end lower than it
+    started. After an interaction fill has raised the deck's removals, the
+    same kind of upgrade leaves it above its start and is made: the bar is
+    where the deck started, not where it stands. (Path to Exile and Swords to
+    Plowshares remove the same here: whichever the fill takes, Murder's
+    upgrade takes the other.)"""
+    classes = [_card(n) for n in ("Murder", "Doom Blade", "Tragic Slip")]
+    budgets = _rows(classes)
+    row = budgets["interaction"]
+    assert _events(classes) < row["events_floor"]
+    path = [_offer("Path to Exile", 14)]
+    alone = {
+        "classes": classes,
+        "issues": [{"kind": "upgrade", "count": 1}],
+        "budgets": budgets,
+        "search": _pages(theme=[], job=path),
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder"],
+    }
+    assert _run(guard=False, **alone) == [("Murder", "Path to Exile")]
+    assert _run(**alone) == []
+    filled = {
+        **alone,
+        "classes": [*classes, _junk("Junk Slot")],
+        "issues": FILL_THEN_UPGRADE,
+        "search": _pages(theme=[], job=[*path, _offer("Swords to Plowshares", 15)]),
+    }
+    made = _run(**filled)
+    assert [cut for cut, _add in made] == ["Junk Slot", "Murder"]
+    assert {add for _cut, add in made} == {"Path to Exile", "Swords to Plowshares"}
+
+
+def test_a_swap_that_keeps_the_deck_over_the_floor_is_made(monkeypatch):
+    """Far over the floor (three sweepers and eleven other answers), the row
+    is full by its card count and Murder's slot moves onto the theme, as
+    before: the deck's removals stay past the floor, so the guard lets it
+    through."""
+    classes = [
+        _card(n)
+        for n in (
+            "Damn",
+            "Wrath of God",
+            "Day of Judgment",
+            *ONE_EACH,
+            "Doom Blade",
+            "Murder",
+        )
+    ]
+    budgets = _rows(classes)
+    row = budgets["interaction"]
+    assert row["min"] + 1 - row["current"] <= 0
+    assert _events(classes) - _events([_card("Murder")]) > row["events_floor"]
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "upgrade", "count": 1}],
+        "budgets": budgets,
+        "search": _pages(
+            theme=[_offer("Evolution Sage", 9000)], job=[_offer("Path to Exile", 14)]
+        ),
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder"],
+    }
+    assert _run(**run) == _run(guard=False, **run) == [("Murder", "Evolution Sage")]
+
+
+def test_an_over_full_wipe_row_trims_no_sweeper_under_the_floor(monkeypatch):
+    """One sweeper among many one-for-one answers: past the floor by two of
+    the row's average cards, so the card count lets a removal card go. The
+    board-wipe row is over its band (given by hand), so Damn is trimmed for
+    the theme, and its removals take the deck under the floor: refused. A
+    board wipe is removal too."""
+    classes = [
+        _card(n)
+        for n in (
+            "Damn",
+            *ONE_EACH,
+            "Doom Blade",
+            "Infernal Grasp",
+            "Murder",
+            "Path to Exile",
+            "Swords to Plowshares",
+            "Tragic Slip",
+            "Shock",
+            "Boseiju, Who Endures",
+            "Otawara, Soaring City",
+        )
+    ]
+    budgets = _rows(classes)
+    row = budgets["interaction"]
+    assert row["min"] < row["current"]
+    assert _events(classes) - _events([classes[0]]) < row["events_floor"]
+    budgets["board_wipe"] = {
+        "current": 3,
+        "min": 1,
+        "max": 2,
+        "target": 2,
+        "remaining": 0,
+        "deviation": 1,
+        "label": "Board wipes",
+        "advisory": False,
+    }
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "role_over", "role": "board_wipe", "message": "over"}],
+        "budgets": budgets,
+        "search": _pages(theme=[_offer("Evolution Sage", 9000)], job=[]),
+        "monkeypatch": monkeypatch,
+    }
+    assert _run(guard=False, **run) == [("Damn", "Evolution Sage")]
+    assert _run(**run) == []
+
+
+def test_a_fill_for_another_row_takes_no_removal_slot_under_the_floor(monkeypatch):
+    """A card-draw fill whose own pool is dry takes a lane slot: Murder, a lane
+    card, at the floor. Divination brings no removal back, so the guard
+    passes the slot over and the fill finds no cut."""
+    classes, budgets = _at_floor()
+    budgets["card_draw"] = {
+        "current": 0,
+        "min": 10,
+        "max": 12,
+        "target": 12,
+        "remaining": 10,
+        "deviation": -10,
+        "label": "Card draw",
+        "advisory": False,
+    }
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "role_short", "role": "card_draw", "message": "draw"}],
+        "budgets": budgets,
+        "search": _pages(theme=[], job=[_offer("Divination", 30)]),
+        "monkeypatch": monkeypatch,
+        "lane_upgrade_cards": ["Murder"],
+    }
+    assert _run(guard=False, **run) == [("Murder", "Divination")]
+    assert _run(**run) == []
+
+
+def test_a_format_with_no_events_row_makes_the_same_swaps(monkeypatch):
+    """With a card-count interaction row (no measured board), the guard does
+    not exist and the swaps are the same with it switched off: Murder's full
+    row moves its slot onto the theme, Doom Blade's to Path to Exile."""
+    classes = [_card("Murder"), _card("Doom Blade")]
+    plain = {
+        "current": 10,
+        "min": 8,
+        "max": 10,
+        "target": 10,
+        "remaining": 0,
+        "deviation": 0,
+        "label": "Interaction",
+        "advisory": False,
+    }
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "upgrade", "count": 1}],
+        "budgets": {"interaction": plain},
+        "search": _pages(
+            theme=[_offer("Evolution Sage", 9000)], job=[_offer("Path to Exile", 14)]
+        ),
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder", "Doom Blade"],
+    }
+    guarded = _run(**run)
+    assert guarded == _run(guard=False, **run)
+    assert ("Murder", "Evolution Sage") in guarded
+
+
+def test_a_settle_up_takes_no_card_worth_fewer_removals_under_the_floor(monkeypatch):
+    """Under the floor, Murder's upgrade takes Hero's Downfall ($1), Shock
+    ($10, ranked ahead) past the even share. Settled up, the purse affords
+    Shock, but it removes fewer than Murder did: the deck would end lower than
+    it started, so the slot keeps Hero's Downfall."""
+    classes = [_card(n) for n in ("Murder", "Tragic Slip")]
+    budgets = _rows(classes)
+    assert _events(classes) < budgets["interaction"]["events_floor"]
+    assert _events([_card("Shock")]) < _events([classes[0]])
+    page = [_offer("Shock", 5, usd="10.00"), _offer("Hero's Downfall", 50)]
+    run = {
+        "classes": classes,
+        "issues": [{"kind": "upgrade", "count": 1}],
+        "budgets": budgets,
+        "search": _pages(theme=[], job=page),
+        "monkeypatch": monkeypatch,
+        "upgrade_cards": ["Murder"],
+    }
+    assert _run(guard=False, settle_up=False, **run) == [("Murder", "Hero's Downfall")]
+    assert _run(guard=False, **run) == [("Murder", "Shock")]
+    assert _run(**run) == [("Murder", "Hero's Downfall")]

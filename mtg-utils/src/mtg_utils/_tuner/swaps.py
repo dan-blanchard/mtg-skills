@@ -15,7 +15,9 @@ are their own modules, re-exported here so every old import path holds:
 ``purse`` (the budget ledgers), ``card_gates`` (the deck profile and the
 dead-add gates), ``upgrade_gates`` (``_upgrades`` and the job reads'
 downgrade gates), ``cuts`` (the cut queue) and ``recheck`` (the proposal
-read whole: unfuelled adds and their cuts' re-picks).
+read whole: unfuelled adds and their cuts' re-picks). ``removal_guard`` keeps
+the deck's expected removals as the swaps land and refuses a swap that would
+make them worse (the owner's ruling of 2026-12-13).
 """
 
 from __future__ import annotations
@@ -140,6 +142,7 @@ from mtg_utils._tuner.recheck import (  # noqa: F401 — re-exported: the old im
     _next_fueled_add,
     _unfueled_adds,
 )
+from mtg_utils._tuner.removal_guard import RemovalGuard
 from mtg_utils._tuner.upgrade_gates import (  # noqa: F401 — re-exported: the old import path
     _C_SOURCES_PER_PIP,
     _CHEAPER_TIE,
@@ -1010,8 +1013,14 @@ def propose_swaps(
     relied_on: set[str] = set()
 
     def take_cut(
-        pool: str, keep: Collection[str] = (), filling: str | None = None
+        pool: str,
+        keep: Collection[str] = (),
+        filling: str | None = None,
+        adding: dict | None = None,
     ) -> tuple[str, CardClass] | None:
+        """The pool's next cut. ``adding`` is the add the cut pays for, where
+        it is already found: a cut the removal floor's guard refuses for it
+        (``lowers_removal``) is passed over and put back, as a fill's is."""
         skipped: list[tuple[str, CardClass]] = []
         found = None
         for reason, card in cut_iters.get(pool, iter(())):
@@ -1027,16 +1036,24 @@ def propose_swaps(
                 # Kept for a later issue.
                 skipped.append((reason, card))
                 continue
-            if used_cuts[card.name] < card.quantity:
-                found = (reason, card)
-                break
+            if used_cuts[card.name] >= card.quantity:
+                continue
+            if adding is not None and lowers_removal(card.record, card.roles, adding):
+                # The removal floor's guard: kept for a later issue, whose
+                # add or the swaps before it may allow the cut.
+                skipped.append((reason, card))
+                continue
+            found = (reason, card)
+            break
         if skipped:
             # The pool iterator is shared: put back what this fill passed over.
             rest = list(cut_iters.get(pool, iter(())))
             cut_iters[pool] = iter(skipped + rest)
         return found
 
-    def take_lane_ok_cut(keep: Collection[str] = ()) -> tuple[str, CardClass] | None:
+    def take_lane_ok_cut(
+        keep: Collection[str] = (), adding: dict | None = None
+    ) -> tuple[str, CardClass] | None:
         """A ``lane_ok`` remedy's cut once its own pool is dry: the jobless
         upgrade slots, then the lane's least-played half — every card that is
         none of the commander's tribe or its payoffs across both before one
@@ -1068,6 +1085,10 @@ def propose_swaps(
                         # Infinite while card draw was two short (Sliver
                         # Swarm, 2026-11-02).
                         continue
+                    if adding is not None and lowers_removal(
+                        card.record, card.roles, adding
+                    ):
+                        continue  # the removal floor's guard (``take_cut``)
                     return reason, card
         return None
 
@@ -1133,13 +1154,39 @@ def propose_swaps(
     if ctx.protection_target:
         job_room["protection"] = ctx.protection_target - ctx.protection_count
     removal_floor = events_row(ctx.budgets.get("interaction", {}))
+    # The removal floor's guard (``removal_guard``; the owner's ruling of
+    # 2026-12-13): the deck's expected removals, kept as the swaps land
+    # (``count_jobs``), and every swap that would take them under the floor,
+    # or a deck that started under it lower than it started, refused where it
+    # is weighed. None off a board with a removal floor.
+    removal_guard = RemovalGuard.of(ctx.budgets, ctx.deck_mana)
+
+    def lowers_removal(
+        cut_record: dict, cut_roles: Collection[str], add_card: dict | None
+    ) -> bool:
+        """Whether the guard refuses taking ``cut_record`` (its roles) out of
+        the deck for ``add_card`` (``None``: an add not known yet, read as no
+        removal)."""
+        if removal_guard is None:
+            return False
+        lost = removal_guard.worth(cut_record, cut_roles)
+        if lost <= 0:
+            return False
+        gained = (
+            removal_guard.worth(add_card, role_of(add_card, deck_mana=ctx.deck_mana))
+            if add_card is not None
+            else 0.0
+        )
+        return removal_guard.refuses(lost, gained)
 
     def slot_full(job: str | None, cut: CardClass) -> bool:
         """Whether an upgrade of ``cut`` under ``job`` fills a full job, so its
         slot may move onto the theme (the docstring). A removal card of a deck
         at or under its removal floor keeps its slot whatever job it is
         upgraded under (a Wrath's is the board-wipe row, which can be full
-        while the deck's expected removals are short)."""
+        while the deck's expected removals are short). Read in cards (the
+        row's ``min``); the events are the guard's (``lowers_removal``), which
+        refuses the move or the swap itself where this count lets it through."""
         if job not in job_room or job_room[job] > 0:
             return False
         return not (
@@ -1154,6 +1201,8 @@ def propose_swaps(
             held.add("protection")
         for job in job_room.keys() & held:
             job_room[job] -= step
+        if removal_guard is not None:
+            removal_guard.book(record, roles, step)
 
     # Search + rank a spec ONCE per propose_swaps call, memoized. The ranked ORDER
     # depends only on in_deck (fixed), not on which cards have been used — so the fill
@@ -2146,7 +2195,12 @@ def propose_swaps(
             exclude=set(in_deck) | set(ctx.exclude),
             cap=max(1, int(mana_base.FIXING_SWAP_SHARE * ctx.max_swaps)),
             room=lambda: ctx.max_swaps - len(swaps),
-            cut_ok=lambda r: fixing_cut(r) is not None,
+            # The removal floor's guard reads the cut alone, as an add of no
+            # removal: the pass weighs its adds after its cuts are allowed.
+            cut_ok=lambda r: (
+                (c := fixing_cut(r)) is not None
+                and not lowers_removal(c.record, c.roles, None)
+            ),
             cost=fixing_cost,
             take=fixing_take,
             free=lambda c: is_basic_land(c) or coverage(c).short == 0,
@@ -2191,8 +2245,8 @@ def propose_swaps(
                 affordable=land_cost,
                 deck=land_deck,
             )
-            if pick is None:
-                continue
+            if pick is None or lowers_removal(cut.record, cut.roles, pick[0]):
+                continue  # no add, or the removal floor's guard refuses it
             add_card, cost = pick
             land_spent += cost
             old_pass_swaps += 1
@@ -2354,7 +2408,14 @@ def propose_swaps(
                             if picked is not None
                             else ledger.share(ctx.max_swaps - len(swaps))
                         )
-                        if moved is not None and moved[1] <= cap:
+                        if (
+                            moved is not None
+                            and moved[1] <= cap
+                            # The removal floor's guard: a move it refuses
+                            # leaves the slot to the job's own add, weighed
+                            # below as any upgrade's is.
+                            and not lowers_removal(cut.record, cut.roles, moved[0])
+                        ):
                             picked, avenue = moved, moved_avenue
                             source, job_read = target, None
                         else:
@@ -2369,6 +2430,14 @@ def propose_swaps(
                             f"upgrade {source.label}: "
                             f"{picked[0].get('name', '')} — {why}"
                         )
+                if picked is not None and lowers_removal(
+                    cut.record, cut.roles, picked[0]
+                ):
+                    # The removal floor's guard: an upgrade's add (the
+                    # job's, the theme's or a tribe's) or a trim's that
+                    # would make the deck's removal worse. The cut is passed
+                    # over, as a cut with no add is; a trim tries its next.
+                    continue
                 if picked is None and trim:
                     if rejected_hits and not trims:
                         names = ", ".join(dict.fromkeys(rejected_hits))
@@ -2423,9 +2492,10 @@ def propose_swaps(
                 remedy.cut_from,
                 issue.relies_on,
                 filling=issue.role if issue.kind == "role_short" else None,
+                adding=picked[0],
             )
             if cut_entry is None and remedy.lane_ok:
-                cut_entry = take_lane_ok_cut(issue.relies_on)
+                cut_entry = take_lane_ok_cut(issue.relies_on, adding=picked[0])
             if cut_entry is None:
                 break  # no appropriate cut for this issue — don't grab a wrong one
             reason, cut = cut_entry
@@ -2557,7 +2627,9 @@ def propose_swaps(
         repick = _next_fueled_add(
             search, cut, find_add, committed, deck_records, ctx.commanders, unfueled
         )
-        if repick is None:
+        if repick is None or lowers_removal(cut.record, cut.roles, repick[0]):
+            # No fuelled add, or one the removal floor's guard refuses on the
+            # deck the drop leaves: the cut stays in the deck.
             continue
         new_card, new_cost, off_avenue = repick
         commit(
@@ -2640,6 +2712,9 @@ def propose_swaps(
         refused: list[str] = []
         settle_stop[0] = name
         spec, options = search
+        # The held add's roles: what its slot holds of the deck's expected
+        # removals, for the removal floor's guard.
+        held_roles = role_of(add_card, deck_mana=ctx.deck_mana)
         while True:
             picked = find_on_page(spec, **options)
             if picked is None or picked[2]:
@@ -2651,10 +2726,12 @@ def propose_swaps(
                 settle_keeps_shares(add_card, picked[0], state.avenue)
                 and i not in after
                 and not (after - {i}) - before
+                and not lowers_removal(add_card, held_roles, picked[0])
             ):
                 break
             # Unfed itself, starving another add or moving a share the wrong
-            # way: the next card ahead.
+            # way, or worth fewer of the deck's expected removals where the
+            # removal floor's guard refuses it: the next card ahead.
             refused.append(picked[0].get("name", ""))
             settle_held.add(refused[-1])
         settle_stop[0] = None
