@@ -637,6 +637,34 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``test_self_exile_returned_to_an_opponent_canary`` fails once phase
   writes the controller.
 
+* **A self-exile returned transformed, typed on the earlier target.** "{T}:
+  Chandra deals 1 damage to target player or planeswalker. If Chandra has
+  dealt 3 or more damage this turn, exile her, then return her to the
+  battlefield transformed under her owner's control." (Chandra, Fire of
+  Kaladesh) is parsed as the damage, then an unconditional ``ChangeZone``
+  to ``Exile`` of ``ParentTarget`` (the damage's target) and nothing after
+  it: phase swallows the condition and the return (its parse warning
+  ``SwallowedClause``), so every read takes it as an exile of the player's
+  planeswalker the damage was aimed at. By the text it is the card itself
+  exiled and returned with its back face up (CR 712.14a), a new object
+  (CR 400.7). It is rewritten to the form phase types for "If there are
+  five or more cards in your graveyard, exile Jace, then return him to the
+  battlefield transformed under his owner's control" (Jace, Vryn's
+  Prodigy): the exile of ``SelfRef``, then a ``ChangeZone`` of its
+  ``ParentTarget`` to the ``Battlefield`` with ``enter_transformed``, each
+  under the condition, here phase's form for "~ has dealt N or more damage
+  this turn" (``QuantityComparison`` of ``DamageDealtThisTurn`` with the
+  card as its ``source``: Whirling Dervish). Gate: a body exiling
+  ``ParentTarget`` after an earlier body that names an object, with no
+  condition and nothing after it, whose ability's description the clause
+  grammar reads as the card exiling itself and returning transformed
+  (:func:`~mtg_utils._card_ir.clause_grammar.self_exile_transformed`). The
+  description check tells it from a plain exile of the earlier target:
+  census at v0.133.0 (``impact/exile-misparses/rowcensus.txt``), the
+  structure alone takes 63 faces, the grammar keeps
+  Chandra's alone. ``test_self_exile_transformed_canary`` fails once phase
+  types the card or the return.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -657,6 +685,7 @@ from mtg_utils._card_ir.clause_grammar import (
     PowerDamageTarget,
     PumpSubject,
     SacrificedGuard,
+    SelfTransform,
     SplitPump,
     attached_attackers_kind,
     binding_sentence,
@@ -674,6 +703,7 @@ from mtg_utils._card_ir.clause_grammar import (
     power_damage_target,
     returns_to_an_opponent,
     sacrificed_guard,
+    self_exile_transformed,
     split_pump,
     starting_player_tapped,
     subtype_keyword_grant,
@@ -2749,6 +2779,69 @@ def _self_exiles_returned_to_an_opponent(rec: dict) -> list[dict]:
     return out
 
 
+def _swallowed_self_transforms(rec: dict) -> list[tuple[dict, SelfTransform]]:
+    """``(body, read)`` for each body exiling ``ParentTarget`` (a ``ChangeZone``
+    to ``Exile``) after an earlier body that names an object, with no
+    condition and no body after it, whose ability's description the clause
+    grammar reads as the card exiling itself and returning transformed
+    (:func:`~mtg_utils._card_ir.clause_grammar.self_exile_transformed`): 1
+    card at v0.133.0 (Chandra, Fire of Kaladesh)."""
+    out: list[tuple[dict, SelfTransform]] = []
+    for body, description, _trig, earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        if (
+            earlier.object
+            and effect.get("type") == "ChangeZone"
+            and effect.get("destination") == "Exile"
+            and (effect.get("target") or {}).get("type") == "ParentTarget"
+            and body.get("sub_ability") is None
+            and body.get("condition") is None
+            and (read := self_exile_transformed(description)) is not None
+        ):
+            out.append((body, read))
+    return out
+
+
+def _dealt_this_turn(dealt: int) -> dict:
+    """ "~ has dealt N or more damage this turn" as phase types it with the
+    card as the damage's source (Whirling Dervish's ``DamageDealtThisTurn``),
+    to anything (``Any``: Dragon Cultist's target)."""
+    return {
+        "type": "QuantityComparison",
+        "lhs": {
+            "type": "Ref",
+            "qty": {
+                "type": "DamageDealtThisTurn",
+                "source": {"type": "SelfRef"},
+                "target": {"type": "Any"},
+            },
+        },
+        "comparator": "GE",
+        "rhs": {"type": "Fixed", "value": dealt},
+    }
+
+
+def _transformed_return(condition: dict | None) -> dict:
+    """ "then return him to the battlefield transformed under his owner's
+    control" as phase types it after an exile of the card itself (Jace, Vryn's
+    Prodigy): a ``ChangeZone`` of the exile's ``ParentTarget`` to the
+    ``Battlefield`` with ``enter_transformed``, under the exile's condition."""
+    return {
+        **_PLAIN_BODY,
+        "effect": {
+            "type": "ChangeZone",
+            "origin": None,
+            "destination": "Battlefield",
+            "target": {"type": "ParentTarget"},
+            "owner_library": False,
+            "enter_transformed": True,
+            "enter_tapped": False,
+            "enters_attacking": False,
+        },
+        "condition": copy.deepcopy(condition),
+    }
+
+
 def _parked_escape_triggers(rec: dict) -> list[tuple[dict, EscapeTrigger]]:
     """``(body, read)`` for each ability phase parks whole as an
     ``enters_with_clause`` (a ``Spell`` body whose effect is that
@@ -2923,7 +3016,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     escapes = _parked_escape_triggers(rec)
     token_unlesses = _token_trigger_unlesses(rec)
     to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
+    self_transforms = _swallowed_self_transforms(rec)
     found = (
+        self_transforms,
         to_an_opponent,
         token_unlesses,
         escapes,
@@ -2978,6 +3073,13 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(back)]
         assert isinstance(target, dict)
         target["enters_under"] = "Opponent"
+    for body, read in self_transforms:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        condition = None if read.dealt is None else _dealt_this_turn(read.dealt)
+        target["effect"]["target"] = {"type": "SelfRef"}
+        target["condition"] = condition
+        target["sub_ability"] = _transformed_return(condition)
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)

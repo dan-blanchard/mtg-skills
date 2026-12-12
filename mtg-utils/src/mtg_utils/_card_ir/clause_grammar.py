@@ -3586,3 +3586,58 @@ def escape_trigger(text: str) -> EscapeTrigger | None:
         trigger=trigger,
         instruction=linked[1].strip(),
     )
+
+
+# ── The card exiling itself and returning transformed ──────────────────────────
+
+
+@dataclass(frozen=True)
+class SelfTransform:
+    """A clause that exiles the card itself and returns it to the battlefield
+    transformed, and the damage the card must have dealt this turn for it to,
+    where the clause's condition states that (``None`` where it states none)."""
+
+    dealt: int | None
+
+
+#: The card itself, as an ability's description names it: "~" (phase writes the
+#: card's name so) or the pronoun the card's own text uses for it.
+_THE_CARD = comb.alt(
+    comb.keyword({"her", "him"}),
+    comb.seq(comb.preceded(comb.ws(), comb.tag("~")), comb.opt(comb.tag(","))),
+)
+_EXILED_AND_RETURNED_TRANSFORMED = comb.scan(
+    comb.seq(
+        comb.keyword({"exile"}),
+        _THE_CARD,
+        comb.phrase({"then"}, {"return"}, {"her", "him"}),
+        comb.phrase({"to"}, {"the"}, {"battlefield"}, {"transformed"}),
+    )
+)
+_HAS_DEALT_THIS_TURN = comb.scan(
+    comb.seq(
+        comb.keyword({"if"}),
+        comb.preceded(comb.ws(), comb.tag("~")),
+        comb.phrase({"has"}, {"dealt"}),
+        comb.alt(comb.regex_word(re.compile(r"\d+")), comb.keyword(_NUMBER_WORDS)),
+        comb.phrase({"or"}, {"more"}, {"damage"}, {"this"}, {"turn"}),
+    )
+)
+
+
+def self_exile_transformed(description: str) -> SelfTransform | None:
+    """The card exiling itself and returning to the battlefield transformed,
+    where an ability's description says so: "If ~ has dealt 3 or more damage
+    this turn, exile her, then return her to the battlefield transformed under
+    her owner's control." (Chandra, Fire of Kaladesh: dealt 3). CR 712.14a: a
+    double-faced card put onto the battlefield "transformed" enters with its
+    back face up; the card is a new object (CR 400.7). The object is the card
+    itself ("~", or "her" / "him"), never an "it" that could be a target.
+    ``None`` for anything else."""
+    if _EXILED_AND_RETURNED_TRANSFORMED.run(description) is None:
+        return None
+    condition = _HAS_DEALT_THIS_TURN.run(description)
+    if condition is None:
+        return SelfTransform(dealt=None)
+    word = comb.norm_word(condition[0][3])
+    return SelfTransform(dealt=int(word) if word.isdigit() else _NUMBER_WORDS[word])

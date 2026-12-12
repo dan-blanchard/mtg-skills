@@ -2726,3 +2726,45 @@ def test_an_escape_only_trigger_is_no_recast_payload():
     assert "edict_makers" in _keys("Pharika's Spawn")
     assert "recast_etb" in _keys("Rafter Demon")
     assert "recast_etb" in _keys("Leonardo, Leader in Blue")
+
+
+@pytest.mark.retirement_canary
+def test_self_exile_transformed_canary():
+    """Chandra, Fire of Kaladesh's "{T}: Chandra deals 1 damage to target
+    player or planeswalker. If Chandra has dealt 3 or more damage this turn,
+    exile her, then return her to the battlefield transformed under her
+    owner's control.": phase types the exile on ``ParentTarget`` (the damage's
+    target) with no condition and no return (parse warning
+    ``SwallowedClause``). The stage writes Jace, Vryn's Prodigy's form: the
+    exile of ``SelfRef``, then its return to the battlefield transformed,
+    each under "~ has dealt 3 or more damage this turn"."""
+    front, _back = test_phase_records(
+        "Chandra, Fire of Kaladesh // Chandra, Roaring Flame"
+    )
+    (ability,) = front["abilities"]
+    exile = ability["sub_ability"]
+    assert exile["effect"]["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes self-exile returned transformed: RETIRE-READY — "
+        "phase types Chandra, Fire of Kaladesh's exile on the card itself. "
+        "Delete the row and this canary."
+    )
+    assert exile["sub_ability"] is None
+    assert exile["condition"] is None
+    (fixed,) = correct_misparsed_shapes(front)["abilities"]
+    exile = fixed["sub_ability"]
+    assert exile["effect"]["target"] == {"type": "SelfRef"}
+    back = exile["sub_ability"]["effect"]
+    assert back["destination"] == "Battlefield"
+    assert back["enter_transformed"] is True
+    assert back["target"] == {"type": "ParentTarget"}
+    for body in (exile, exile["sub_ability"]):
+        condition = body["condition"]
+        assert condition["lhs"]["qty"]["type"] == "DamageDealtThisTurn"
+        assert condition["lhs"]["qty"]["source"] == {"type": "SelfRef"}
+        assert (condition["comparator"], condition["rhs"]["value"]) == ("GE", 3)
+    assert front["abilities"][0]["sub_ability"]["sub_ability"] is None  # untouched
+    # an exile of what the earlier body named is left alone: "When this
+    # creature enters, target opponent reveals their hand and you choose a
+    # nonland card from it. Exile that card." (Tidehollow Sculler)
+    (sculler,) = test_phase_records("Tidehollow Sculler")
+    assert correct_misparsed_shapes(sculler) is sculler
