@@ -61,7 +61,7 @@ from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
 )
 from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
-from mtg_utils._card_ir.clause_grammar import opens_on_an_event
+from mtg_utils._card_ir.clause_grammar import opens_on_an_event, stated_damage
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import (
     iter_typed_nodes,
@@ -3880,6 +3880,19 @@ def _recovered_held(cnode: ConceptNode) -> bool:
     return opens_on_an_event(cnode.raw or "")
 
 
+def _recovered_amount(cnode: ConceptNode) -> int | None:
+    """The damage a clause phase left unparsed deals, where it states a fixed
+    amount (``clause_grammar.stated_damage``: "~ deals 1 damage to any target"
+    — Karn, Living Legacy's emblem), so the number reads the board's share of
+    creatures with that toughness or less, as a typed ``DealDamage`` of that
+    amount; ``None`` where its amount is an X or a count the grammar cannot
+    place ("where X is the number of times ~ has mutated" — Porcuparrot, 0
+    unless it has mutated), which the wider walk holds (no link) rather than
+    read as a kill of any creature. Main's older recovered damage links
+    (:func:`_recovered_link`'s) read no amount: the backlog."""
+    return stated_damage(cnode.raw or "")
+
+
 def _recovered_wider_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -3907,11 +3920,16 @@ def _recovered_wider_link(
     permanents are exchanged this way, destroy all Auras attached to them" —
     Gauntlets of Chaos: the Auras on two permanents, read as every Aura). Only
     the routes in :data:`_RECOVERED_WIDER`; a clause it holds
-    (:func:`_recovered_held`) has none."""
+    (:func:`_recovered_held`) has none, and damage only of the amount its
+    clause states (:func:`_recovered_amount`)."""
     if route not in _RECOVERED_WIDER or _recovered_held(cnode):
         return None
     words = set(cnode.subject)
+    amount = None
     if route == "damage":
+        amount = _recovered_amount(cnode)
+        if amount is None:
+            return None
         hit = "AnyTarget" in words
         types: tuple[str, ...] = ("Creature",) if hit else ()
     else:
@@ -3936,6 +3954,7 @@ def _recovered_wider_link(
         verb="Unimplemented",
         types=types,
         creature=hit,
+        amount=amount,
         # the recovery stage's mark, as :func:`_recovered_link` reads it: the
         # verb's own object is a target ("Destroy target Aura attached to a
         # creature"; "deals 3 damage to any target"), not every permanent of
@@ -4002,19 +4021,29 @@ def _recovered_target_half(
     Read only where the clause names no player, planeswalker or "any target",
     so the target is the creature ("target player or planeswalker and each
     creature that player controls" — Bonfire of the Damned: its target is
-    :func:`_recovered_damage_to`'s)."""
+    :func:`_recovered_damage_to`'s). Of the amount its clause states
+    (:func:`_recovered_amount`: Homing Lightning's 4), and none where it states
+    none."""
     words = set(cnode.subject)
+    amount = _recovered_amount(cnode)
     if (
         link is None
         or link.route != "damage"
         or link.reach != "all"
         or "Targeted" not in words
         or {"Player", "Planeswalker", "AnyTarget"} & words
+        or amount is None
     ):
         return None
     # the creature the clause targets, where the recovery stage marks the
     # verb's own object a target (``TARGET_OBJECT``)
-    return replace(link, reach="one", one_player=False, targeted=TARGET_OBJECT in words)
+    return replace(
+        link,
+        reach="one",
+        one_player=False,
+        targeted=TARGET_OBJECT in words,
+        amount=amount,
+    )
 
 
 def _recovered_damage_to(
@@ -4039,12 +4068,15 @@ def _recovered_damage_to(
     the creatures beside them ("target player or planeswalker and each
     creature that player controls" — Bonfire of the Damned) is not in the
     reading, and no number or row reads these links. A clause the wider walk
-    holds (:func:`_recovered_held`) has none."""
+    holds (:func:`_recovered_held`) has none, nor one whose clause states no
+    amount (:func:`_recovered_amount`)."""
     words = set(cnode.subject)
+    amount = _recovered_amount(cnode)
     if (
         recovered_route(cnode) != "damage"
         or "Targeted" not in words
         or _recovered_held(cnode)
+        or amount is None
     ):
         return
     for kind, route in DAMAGE_ROUTES.items():
@@ -4061,6 +4093,7 @@ def _recovered_damage_to(
             verb="Unimplemented",
             types=(kind,),
             creature=False,
+            amount=amount,
             # the recovery stage's mark: the verb's own object is a target
             # ("deals 3 damage to any target"; "target player or planeswalker")
             targeted=TARGET_OBJECT in words,

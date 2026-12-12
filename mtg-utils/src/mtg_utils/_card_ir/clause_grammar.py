@@ -3227,6 +3227,31 @@ def another_creature(description: str) -> bool:
     return bool(_ANOTHER_CREATURE_RX.search(description))
 
 
+# ── How much damage a parked clause deals ─────────────────────────────────────
+
+_STATED_DAMAGE = comb.preceded(
+    comb.find_word({"deal", "deals"}),
+    comb.seq2(
+        comb.alt(comb.regex_word(re.compile(r"\d+")), comb.keyword(_NUMBER_WORDS)),
+        comb.keyword({"damage"}),
+    ),
+)
+
+
+def stated_damage(clause: str) -> int | None:
+    """The fixed amount of damage a clause phase parks deals, where it states
+    one: "~ deals 1 damage to any target" (Karn, Living Legacy's emblem), 1.
+    ``None`` where its amount is an X or a count ("deals X damage", "deal
+    damage to any target equal to the number of times that spell was
+    kicked", "it deals that much damage"; a binding alone, "where X is the
+    number of times ~ has mutated")."""
+    read = _STATED_DAMAGE.run(clause)
+    if read is None:
+        return None
+    word = comb.norm_word(read[0][0])
+    return int(word) if word.isdigit() else _NUMBER_WORDS[word]
+
+
 # ── How many cards a parked discard takes ─────────────────────────────────────
 
 _DISCARDS_A_COUNT = comb.seq(

@@ -123,36 +123,22 @@ def test_what_gap_1_holds():
 @pytest.mark.parametrize(
     ("name", "board", "side", "hand"),
     [
-        # Mount Velus Manticore ({2}{R}{R}): "At the beginning of combat on your
-        # turn, you may discard a card. When you do, this creature deals X
-        # damage to any target." A recovered reading counts once, a ceiling on
-        # its trigger at the step's own rate (the owner's ruling of
-        # 2026-12-02): the smaller of the once reading, 0.7885 / 0.8433 /
-        # 0.8831 uses (the number's intermediate) each taking a creature of
-        # theirs untimed (the board's take: 0.7010 / 0.5003 / 0.9304) or 1.0
-        # of yours, and the repeating one (on limited your side: 0.7413 uses
-        # x 1.0, the smaller there). Was 0.
-        ("Mount Velus Manticore", LIMITED, "theirs", 0.7885 * 0.7010),
-        ("Mount Velus Manticore", BRAWL, "theirs", 0.8433 * 0.5003),
-        ("Mount Velus Manticore", COMMANDER, "theirs", 0.8831 * 0.9304),
-        ("Mount Velus Manticore", LIMITED, "yours", 0.7413),
-        ("Mount Velus Manticore", BRAWL, "yours", 0.8433),
-        ("Mount Velus Manticore", COMMANDER, "yours", 0.8831),
-        # Voracious Dragon ({3}{R}{R}): "Devour 1 / When this creature enters,
-        # it deals damage to any target equal to twice the number of Goblins
-        # it devoured." Its devour (your own creatures, CR 702.82a) and its
-        # damage (either side's) are separate abilities, added on your side:
-        # 2 x 0.8599 on Commander (was the devour alone, 0.8599); their side
-        # the damage, 0.8599 x the kill level (was 0).
-        ("Voracious Dragon", COMMANDER, "yours", 2 * 0.8599),
-        ("Voracious Dragon", COMMANDER, "theirs", 0.8599 * KILL),
-        # Zenith Flare ({2}{R}{W} instant): "deals X damage to any target":
-        # one cast, a four-mana removal spell's arrival (0.7478 / 0.7626 /
-        # 0.8413), times the kill level on their side. Was 0.
-        ("Zenith Flare", LIMITED, "theirs", 0.7478 * KILL),
-        ("Zenith Flare", BRAWL, "theirs", 0.7626 * KILL),
-        ("Zenith Flare", COMMANDER, "theirs", 0.8413 * KILL),
-        ("Zenith Flare", COMMANDER, "yours", 0.8413),
+        # Blazing Torch ({1}): 'Equipped creature has "{T}, Sacrifice Blazing
+        # Torch: Blazing Torch deals 2 damage to any target."' Read once, of
+        # the 2 damage its clause states (fix round 1): 0.8806 / 0.8726 /
+        # 0.8905 uses (the number's intermediate) times what a typed 2 damage
+        # takes on each board, Shock's own per use (0.6791 / 0.7409 / 0.7462
+        # of theirs, 0.7746 / 0.8166 / 0.6871 of yours). Was 0.
+        ("Blazing Torch", LIMITED, "theirs", 0.8806 * 0.6791),
+        ("Blazing Torch", BRAWL, "theirs", 0.8726 * 0.7409),
+        ("Blazing Torch", COMMANDER, "theirs", 0.8905 * 0.7462),
+        ("Blazing Torch", COMMANDER, "yours", 0.8905 * 0.6871),
+        # Ninja's Kunai ({1}): "... deals 3 damage to any target", the same
+        # uses times a typed 3 damage, Lightning Bolt's per use (0.8327 /
+        # 0.8191 / 0.8409 of theirs). Was 0.
+        ("Ninja's Kunai", LIMITED, "theirs", 0.8806 * 0.8327),
+        ("Ninja's Kunai", BRAWL, "theirs", 0.8726 * 0.8191),
+        ("Ninja's Kunai", COMMANDER, "theirs", 0.8905 * 0.8409),
     ],
     ids=_id,
 )
@@ -430,16 +416,15 @@ def test_base_toughness_0_is_a_kill(board, uses):
         ("Blazing Torch", "damage", "one", True),
         ("Blazing Torch", "loyalty", "one", True),
         ("Blazing Torch", "defense", "one", True),
-        ("Zenith Flare", "damage", "one", True),
         # a recovered destroy of "target Aura attached to a creature"
         ("Devout Harpist", "destroy", "one", True),
         # "destroy all Plains that weren't chosen": no target
         ("Raiding Party", "destroy", "all", False),
         # "You destroy four lands you control": no target
         ("Burning of Xinye", "destroy", "one", False),
-        # "target player or planeswalker and each creature …": the
-        # planeswalker is the target, each creature is not
-        ("Bonfire of the Damned", "loyalty", "one", True),
+        # "target player or planeswalker and each creature …": each creature
+        # is not a target (its planeswalker link, of X damage, is held: fix
+        # round 1)
         ("Bonfire of the Damned", "damage", "all", False),
         # "target creature and each other creature with the same name": the
         # target half is the target
@@ -492,7 +477,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
     assert all(link.ultimate and link.targeted for link in links)
     # and none of the slice's other links is one
     assert not any(
-        link.ultimate for link in card_leave_links(test_card("Keranos, God of Storms"))
+        link.ultimate for link in card_leave_links(test_card("Blazing Torch"))
     )
 
 
@@ -578,6 +563,78 @@ def test_a_recovered_clause_that_opens_on_its_own_event_is_held(name):
     # record nor the recovery stage marks, at a moment the unit's delivery
     # does not give. The wider walk holds it (no link), so the card reads
     # what it read before the slice: no recovered link, and no number from it.
+    assert _recovered(name) == []
+    for board in BOARDS:
+        assert impact(test_card(name), board, "theirs")[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "amount"),
+    [
+        # "~ deals 1 damage to any target" (Karn, Living Legacy's emblem)
+        ("Karn, Living Legacy", 1),
+        # "~ deals 2 damage to any target" (Blazing Torch's granted ability)
+        ("Blazing Torch", 2),
+    ],
+)
+def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
+    # The amount the clause states, read by the shared clause grammar, on
+    # every link the wider walk makes of it (creature, planeswalker, battle),
+    # so the number reads the board's share for that toughness as a typed
+    # DealDamage of that amount does (it read a full kill before).
+    links = [
+        link
+        for link in card_leave_links(test_card(name))
+        if link.verb == "Unimplemented" and link.route != "sacrifice"
+    ]
+    assert {link.route for link in links} == {"damage", "loyalty", "defense"}
+    assert {link.amount for link in links} == {amount}
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "hand"),
+    [
+        # Karn, Living Legacy ({4}, loyalty 4): its [-7] emblem, "Tap an
+        # untapped artifact you control: This emblem deals 1 damage to any
+        # target." Read once (a recovered reading), the same at its own rate:
+        # 0.2914 / 0.2310 / 0.4166 uses (the number's intermediate) times what
+        # a typed 1 damage takes, Mogg Fanatic's own per use (0.4274 / 0.5309
+        # / 0.5795 of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
+        # now under the two-player boards' 0.20 removal line.
+        (LIMITED, "theirs", 0.2914 * 0.4274),
+        (BRAWL, "theirs", 0.2310 * 0.5309),
+        (COMMANDER, "theirs", 0.4166 * 0.5795),
+    ],
+    ids=_id,
+)
+def test_karns_one_damage_is_no_full_kill(board, side, hand):
+    card = test_card("Karn, Living Legacy")
+    assert impact(card, board, side)[0] == pytest.approx(hand, abs=WITHIN)
+    if board is not COMMANDER:
+        assert not removes_for_a_row(card, board)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "this creature deals X damage to any target, where X is the number
+        # of card types the discarded card has" (Mount Velus Manticore)
+        "Mount Velus Manticore",
+        # "deals X damage to any target ..., where X is the number of cards
+        # with a cycling ability in your graveyard" (Zenith Flare)
+        "Zenith Flare",
+        # "deal damage to any target equal to twice the number of Goblins it
+        # devoured" (Voracious Dragon): 0 unless it devoured a Goblin
+        "Voracious Dragon",
+        # "deal damage to any target equal to the number of times that spell
+        # was kicked" (Rumbling Aftershocks)
+        "Rumbling Aftershocks",
+    ],
+)
+def test_a_recovered_damage_clause_of_no_stated_amount_is_held(name):
+    # An amount that is an X or a count the grammar cannot place is not read
+    # as a kill of any creature: the wider walk holds the clause (no link),
+    # so the card reads what it read before the slice.
     assert _recovered(name) == []
     for board in BOARDS:
         assert impact(test_card(name), board, "theirs")[0] == 0
