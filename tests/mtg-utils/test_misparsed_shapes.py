@@ -9,7 +9,11 @@ from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
 from mtg_utils._analysis.roles import is_board_wipe, role_of
-from mtg_utils._card_ir.clause_grammar import sacrificed_guard, targets_you_own
+from mtg_utils._card_ir.clause_grammar import (
+    rest_destroyed,
+    sacrificed_guard,
+    targets_you_own,
+)
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
@@ -3069,3 +3073,45 @@ def test_attached_controller_damage_canary():
     assert tap["target"] == {"type": "ParentTarget"}
     (cursed,) = test_phase_records("Cursed Land")
     assert correct_misparsed_shapes(cursed) is cursed
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Divine Reckoning", "Last One Standing"])
+def test_rest_destroyed_canary(name):
+    """Divine Reckoning's "Each player chooses a creature they control. Destroy
+    the rest." and Last One Standing's "Choose a creature at random, then
+    destroy the rest.": phase types a
+    ``Destroy`` of the choice's ``TrackedSet``. The stage writes Duneblast's
+    ``DestroyAll`` of the creatures not in the set; Highcliff Felidar's
+    "Destroy those creatures" is left alone."""
+    (rec,) = test_phase_records(name)
+    destroy = rec["abilities"][0]["sub_ability"]["effect"]
+    assert destroy == {
+        "type": "Destroy",
+        "target": {"type": "TrackedSet", "id": 0},
+        "cant_regenerate": False,
+    }, (
+        "misparsed_shapes rest destroyed: RETIRE-READY — phase types the rest. "
+        "Delete _rest_destroyed and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
+    assert fixed["type"] == "DestroyAll"
+    assert fixed["target"]["type_filters"] == ["Creature"]
+    assert fixed["target"]["properties"] == [
+        {"type": "Not", "prop": {"type": "InTrackedSet", "id": 0}}
+    ]
+    (felidar,) = test_phase_records("Highcliff Felidar")
+    assert correct_misparsed_shapes(felidar) is felidar
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Each player chooses a creature they control. Destroy the rest.", "Creature"),
+        ("Choose a creature at random, then destroy the rest.", "Creature"),
+        ("Choose up to one creature. Destroy the rest.", None),
+        ("choose a land of each basic land type, then destroy those lands.", None),
+    ],
+)
+def test_rest_destroyed_grammar(text, kind):
+    assert rest_destroyed(text) == kind

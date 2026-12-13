@@ -2597,6 +2597,41 @@ def chosen_creature(text: str) -> ChosenCreature | None:
     )
 
 
+# ── "Destroy the rest" after a choice ──────────────────────────────────────────
+
+#: The card type a "choose a …" names, in phase's spelling.
+_CHOSEN_TYPES: dict[str, str] = {
+    "creature": "Creature",
+    "artifact": "Artifact",
+    "enchantment": "Enchantment",
+    "land": "Land",
+    "planeswalker": "Planeswalker",
+    "permanent": "Permanent",
+}
+
+_REST_DESTROYED = comb.seq(
+    comb.opt(comb.phrase({"each"}, {"player"})),
+    comb.keyword({"choose", "chooses"}),
+    comb.keyword({"a", "an"}),
+    comb.keyword(_CHOSEN_TYPES),
+    comb.take_until("destroy the rest"),
+    comb.tag("destroy the rest"),
+)
+
+
+def rest_destroyed(text: str) -> str | None:
+    """The card type of the permanents an ability chooses before destroying
+    every other one, where its description is that and nothing more: "Each
+    player chooses a creature they control. Destroy the rest." (Divine
+    Reckoning); "Choose a creature at random, then destroy the rest." (Last
+    One Standing). ``None`` for anything else ("destroy those lands" names
+    the chosen ones)."""
+    read = _REST_DESTROYED.run(text.strip())
+    if read is None or read[1].strip(" ."):
+        return None
+    return _CHOSEN_TYPES[read[0][3]]
+
+
 # ── A player named by a phrase phase could not classify ────────────────────────
 
 _PLAYER_PHRASE = comb.alt(

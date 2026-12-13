@@ -871,6 +871,24 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``test_attached_controller_damage_canary`` fails once phase types the
   player.
 
+* **"Destroy the rest" typed as the chosen.** "Each player chooses a creature
+  they control. Destroy the rest." (Divine Reckoning) and "Choose a creature
+  at random, then destroy the rest." (Last One Standing) are typed as a
+  ``Destroy`` of the choice's ``TrackedSet``: the chosen creatures, where the
+  text destroys every other one. Phase writes "Choose up to one creature.
+  Destroy the rest." (Duneblast) as a ``DestroyAll`` of the type with
+  ``Not`` ``InTrackedSet``, which the ``Destroy`` is written as. The
+  structure alone over-matches (39 abilities destroy, sacrifice or damage a
+  ``TrackedSet``: "destroy those lands" — Sundering Titan; "Destroy those
+  creatures" — Highcliff Felidar), so the description is read by the shared
+  clause grammar (:func:`~mtg_utils._card_ir.clause_grammar.
+  rest_destroyed`: a choice of a card type, then "destroy the rest"); the
+  two are the cards it reads at v0.133.0. Global Ruin and Stick Together
+  ("then sacrifices the rest") are a sacrifice, whose phase form
+  (``ChooseAndSacrificeRest``) names card types and no basic land type or
+  party: left. ``test_rest_destroyed_canary`` fails once phase types the
+  rest.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -909,6 +927,7 @@ from mtg_utils._card_ir.clause_grammar import (
     parked_pump,
     per_opponent_head,
     power_damage_target,
+    rest_destroyed,
     returns_to_an_opponent,
     sacrificed_guard,
     self_exile_transformed,
@@ -2281,6 +2300,24 @@ def _attached_controllers_damaged(rec: dict) -> list[dict]:
     ]
 
 
+def _rest_destroyed(rec: dict) -> list[tuple[dict, str]]:
+    """Each ``Destroy`` of a ``TrackedSet`` in an ability whose description is
+    a choice and "destroy the rest" (the shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.rest_destroyed`), with the
+    chosen card type: phase writes the set of the chosen permanents, where the
+    text destroys every other permanent of that type ("Each player chooses a
+    creature they control. Destroy the rest." — Divine Reckoning; Last One
+    Standing; the two at v0.133.0)."""
+    return [
+        (effect, kind)
+        for head, description in _described_heads(rec)
+        if (kind := rest_destroyed(description)) is not None
+        for body in _chain(head)
+        if (effect := body.get("effect") or {}).get("type") == "Destroy"
+        and (effect.get("target") or {}).get("type") == "TrackedSet"
+    ]
+
+
 def _fallback_players_damaged(rec: dict) -> list[dict]:
     """Each ``DealDamage`` of ``Any`` on a face whose ``TargetFallback`` parse
     warning (phase: "parse_target could not classify") names a player (the
@@ -3600,8 +3637,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     dropped_owned = _dropped_owned_targets(rec)
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
+    rests = _rest_destroyed(rec)
     attached_controllers = _attached_controllers_damaged(rec)
     found = (
+        rests,
         spell_sources,
         fallback_players,
         attached_controllers,
@@ -3658,6 +3697,19 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for effect, kind in rests:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        tracked = target["target"]
+        target["type"] = "DestroyAll"
+        target["target"] = {
+            "type": "Typed",
+            "type_filters": [kind],
+            "controller": None,
+            "properties": [
+                {"type": "Not", "prop": {"type": "InTrackedSet", "id": tracked["id"]}}
+            ],
+        }
     for effect in spell_sources:
         target = memo[id(effect)]
         assert isinstance(target, dict)

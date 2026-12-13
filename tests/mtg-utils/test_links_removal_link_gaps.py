@@ -227,16 +227,17 @@ def test_those_creatures_after_a_group_are_the_group(board, hand):
     assert sweeps_for_a_row(card, board)
 
 
-def test_what_gap_5_holds():
+def test_what_gap_5_held_is_read():
     # Divine Reckoning: "Each player chooses a creature they control. Destroy
     # the rest." Phase writes "the rest" as the set chosen; nothing in its
-    # structure tells it from "those". It keeps its reach-one link.
+    # structure tells it from "those", so a misparsed_shapes row reads the
+    # description ("the removal key misreads", ``_rest_destroyed``): a sweep.
     (link,) = [
         link
         for link in card_leave_links(test_card("Divine Reckoning"))
         if link.route == "destroy"
     ]
-    assert link.reach == "one"
+    assert link.reach == "all"
 
 
 # ── Gap 3: the side misreads ──────────────────────────────────────────────────

@@ -10,6 +10,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
     removes_one,
+    sweeps,
 )
 from mtg_utils.testkit import test_card
 
@@ -111,6 +112,18 @@ def test_an_unattach_trigger_names_the_equipped_creature(name, route):
     assert link.route == route
     assert link.whose == "yours"
     assert link.types == ("Creature",)
+
+
+# ── A sweep read as one ───────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("name", ["Divine Reckoning", "Last One Standing"])
+def test_destroy_the_rest_is_a_sweep(name):
+    (link,) = _links(name)
+    assert link.reach == "all"
+    assert link.types == ("Creature",)
+    assert sweeps(link)
+    assert not removes_one(link)
 
 
 # ── Land-only destruction read untyped ────────────────────────────────────────
