@@ -7597,14 +7597,21 @@ BRIDGES.update(
 _REMOVAL_KEYS_CENSUS = "MTGJSON + phase v0.133.0 card-data, 2026-12-14"
 
 
-def _no_until_leaves_link(tree: ConceptTree) -> bool:
-    """No leave link of the card is in the ``exile_until_leaves`` key's view
-    (``links.labels.exiles_until_it_leaves``)."""
+def _no_view_link(tree: ConceptTree, key: str) -> bool:
+    """No leave link of the card is in the view of the removal key ``key``
+    (``links.labels.KEY_VIEWS``): the gap every removal-key row is gated on,
+    so a row stands down once the links read its clause."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, which the lanes
     # package (and so this module's import chain) is still initializing.
     from mtg_utils._analysis.links.labels import key_view_links
 
-    return not key_view_links(tree, "exile_until_leaves")
+    return not key_view_links(tree, key)
+
+
+def _no_until_leaves_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``exile_until_leaves`` key's view
+    (``links.labels.exiles_until_it_leaves``)."""
+    return _no_view_link(tree, "exile_until_leaves")
 
 
 # Hixus, Prison Warden: "Whenever a creature deals combat damage to you, if Hixus
@@ -7634,9 +7641,7 @@ _HAND_OR_CREATURE_EXILE_RX = re.compile(
 def _no_exile_removal_link(tree: ConceptTree) -> bool:
     """No leave link of the card is in the ``exile_removal`` key's view
     (``links.labels.exiles_one``)."""
-    from mtg_utils._analysis.links.labels import key_view_links
-
-    return not key_view_links(tree, "exile_removal")
+    return _no_view_link(tree, "exile_removal")
 
 
 # Five single-target exiles phase v0.133.0 parks whole as a residue the recovery
@@ -7689,9 +7694,7 @@ _DIE_ROW_EXILE_RX = re.compile(r"\b6 — exile it\b", re.IGNORECASE)
 def _no_fight_link(tree: ConceptTree) -> bool:
     """No leave link of the card is in the ``fight_makers`` key's view
     (``links.labels.fights``)."""
-    from mtg_utils._analysis.links.labels import key_view_links
-
-    return not key_view_links(tree, "fight_makers")
+    return _no_view_link(tree, "fight_makers")
 
 
 # Gimli, Mournful Avenger: "When this ability resolves for the third time this
@@ -7909,9 +7912,7 @@ BRIDGES.update(
 def _no_bounce_link(tree: ConceptTree) -> bool:
     """No leave link of the card is in the ``bounce_tempo`` key's view
     (``links.labels.bounces``)."""
-    from mtg_utils._analysis.links.labels import key_view_links
-
-    return not key_view_links(tree, "bounce_tempo")
+    return _no_view_link(tree, "bounce_tempo")
 
 
 # Four returns of "those" or "the other" a choice before them made, phase's

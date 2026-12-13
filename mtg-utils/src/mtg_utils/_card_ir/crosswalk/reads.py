@@ -10854,8 +10854,9 @@ def recovered_each_permanent(
 def recovered_land_sweep(c: ConceptNode) -> bool:
     """A parked destroy over lands as a class (:func:`recovered_each_permanent`:
     "destroy all Plains that weren't chosen this way by any player" — Raiding
-    Party), the one read behind ``land_destruction`` and
-    :func:`mass_land_denial`."""
+    Party), read by :func:`mass_land_denial` (the ``land_destruction`` lane
+    reads the leave links since ADR-0070's "the removal lanes become labels,
+    part two")."""
     return recovered_each_permanent(
         c, verbs=frozenset({"destroy"}), types=frozenset({"Land"})
     )

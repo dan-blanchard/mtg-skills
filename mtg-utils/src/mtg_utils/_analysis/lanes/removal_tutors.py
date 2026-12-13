@@ -2754,9 +2754,10 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
     """
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
-    from mtg_utils._analysis.links.labels import key_view_links, land_removal_kinds
+    from mtg_utils._analysis.links.deaths import leave_links
+    from mtg_utils._analysis.links.labels import land_removal_kinds
 
-    kinds = set(land_removal_kinds(key_view_links(tree, "land_destruction")))
+    kinds = set(land_removal_kinds(leave_links(tree)))
     if any("Land" in types for _c, types in _edict_answers(tree, must=True)):
         kinds.add("sacrifice")
     for unit in tree.units:

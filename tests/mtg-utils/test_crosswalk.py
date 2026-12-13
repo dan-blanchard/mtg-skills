@@ -17556,8 +17556,9 @@ def test_v23_bump_gain_class_pins(name, key):
 
 
 def test_v23_bump_recall_rider_bounce_sheds():
-    """Adjudicated sheds (task #84): the typed-recall rider gates in
-    ``_arm_bounce_tempo`` (CR 402.1 vs 404.1). Feather, the Redeemed's
+    """Adjudicated sheds (task #84): the typed-recall rider gates of the bounce
+    lane (CR 402.1 vs 404.1; since ADR-0070's "the removal lanes become labels,
+    part two", ``links.labels.bounces``). Feather, the Redeemed's
     "return it to your hand at the beginning of the next end step" bounces
     the TRACKED exiled spell card of its own recursion chain — a
     spellslinger recursion engine, never a battlefield tempo bounce; Random
