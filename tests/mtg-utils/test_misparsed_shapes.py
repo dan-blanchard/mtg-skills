@@ -9,7 +9,7 @@ from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
 from mtg_utils._analysis.roles import is_board_wipe, role_of
-from mtg_utils._card_ir.clause_grammar import sacrificed_guard
+from mtg_utils._card_ir.clause_grammar import sacrificed_guard, targets_you_own
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
@@ -2926,3 +2926,63 @@ def test_milled_card_put_canary():
     assert all(arm.get("controller") is None for arm in put(rec)["target"]["filters"])
     (shaman,) = test_phase_records("Glowspore Shaman")
     assert correct_misparsed_shapes(shaman) is shaman
+
+
+@pytest.mark.retirement_canary
+def test_dropped_owned_target_canary():
+    """Become Anonymous's "Exile target nontoken creature you own and the top
+    two cards of your library …": phase types the exile's ``Typed``
+    ``Creature`` with ``NonToken`` and no ``Owned``, any player's creature.
+    The stage adds phase's ``Owned`` of ``You`` (Time Machine's "target
+    nontoken creature you own") where the shared clause grammar reads the
+    filter's types inside a "you own" object phrase; The Eagles Are Coming!'s
+    mass return of the chosen creatures (its ``TargetOnly`` holds the owner)
+    and Word of Undoing ("all white Auras you own attached to it") are left
+    alone."""
+    (rec,) = test_phase_records("Become Anonymous")
+
+    def exiled(face: dict) -> dict:
+        (ability,) = face["abilities"]
+        return ability["effect"]["target"]
+
+    assert exiled(rec)["properties"] == [{"type": "NonToken"}], (
+        "misparsed_shapes dropped owned target: RETIRE-READY — phase types "
+        "Become Anonymous's owner. Delete _dropped_owned_targets and this canary."
+    )
+    assert exiled(correct_misparsed_shapes(rec))["properties"] == [
+        {"type": "NonToken"},
+        {"type": "Owned", "controller": "You"},
+    ]
+    assert exiled(rec)["properties"] == [{"type": "NonToken"}]  # untouched
+    for name in ("The Eagles Are Coming!", "Word of Undoing"):
+        (other,) = test_phase_records(name)
+        assert correct_misparsed_shapes(other) is other, name
+
+
+@pytest.mark.parametrize(
+    ("text", "phrases"),
+    [
+        (
+            (
+                "Exile target nontoken creature you own and the top two cards "
+                "of your library in a face-down pile"
+            ),
+            ({"nontoken", "creature"},),
+        ),
+        (
+            (
+                "Return one or two target creatures and/or enchantments you "
+                "own to your hand."
+            ),
+            ({"creatures", "and/or", "enchantments"},),
+        ),
+        (
+            "Return target creature and all white Auras you own attached to it",
+            ({"white", "auras"},),
+        ),
+        ("Destroy target creature you control.", ()),
+        ('Enchanted creature has "Exile target creature you own."', ()),
+    ],
+)
+def test_targets_you_own(text, phrases):
+    assert targets_you_own(text) == tuple(frozenset(p) for p in phrases)

@@ -798,6 +798,35 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   put cards the card exiled). ``test_milled_card_put_canary`` fails
   once phase types the zone.
 
+* **A target "you own" with the owner dropped.** "Exile target nontoken
+  creature you own and the top two cards of your library in a face-down
+  pile, shuffle that pile, then cloak those cards." (Become Anonymous) is
+  parsed as a ``ChangeZone`` to ``Exile`` of a ``Typed`` ``Creature`` with
+  ``NonToken`` and no ``Owned``: any player's creature. A permanent's owner
+  is the owner of the card that represents it (CR 110.2). The filter is
+  given phase's ``Owned`` of ``You``, the form it types for "target nontoken
+  creature you own" (Time Machine) and "target creature you own"
+  (Northampton Farm), which the links read as yours (the owner's ruling of
+  2026-12-14, "Yours, everywhere"). Gate: a one-object instruction (no mass
+  verb) on a ``Typed`` filter with no controller, no zone and no owner,
+  whose string types sit inside one object phrase the ability's description
+  names as one "you own", read by the shared clause grammar
+  (:func:`~mtg_utils._card_ir.clause_grammar.targets_you_own`). The
+  description check is what keeps every other one-object instruction out
+  (the structure alone takes nearly every "destroy target creature"):
+  census at v0.133.0 (``impact/removal-keys-2-fixes/owned-text-census.txt``),
+  of the bodies whose ability the grammar reads as naming an object "you
+  own" with a ``Typed`` filter holding no owner and no controller, three
+  are left after the owned ones: Become Anonymous, the row's; Scarab of the
+  Unseen's return of the Auras attached to the owned target and The Eagles
+  Are Coming!'s return of each chosen creature, both mass verbs over a
+  target whose own ``TargetOnly`` holds the ``Owned``; five more whose "you
+  own" names another object than the filter (Word of Undoing's "white
+  Auras you own", Remove Enchantments, Cloudkill, Mycelic Ballad, Rarity)
+  are kept out by the types or the mass verb.
+  ``test_dropped_owned_target_canary`` fails
+  once phase types the owner.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -841,6 +870,7 @@ from mtg_utils._card_ir.clause_grammar import (
     split_pump,
     starting_player_tapped,
     subtype_keyword_grant,
+    targets_you_own,
     tokens_created_with_the_card,
     untargeted_object_effects,
     verb_list_pump,
@@ -3150,6 +3180,41 @@ def _dug_card_exiles(rec: dict) -> list[dict]:
     ]
 
 
+#: Phase's ``Owned`` property of ``You`` ("target nontoken creature you own" —
+#: Time Machine; "target creature you own" — Northampton Farm).
+_OWNED_BY_YOU = {"type": "Owned", "controller": "You"}
+
+
+def _dropped_owned_targets(rec: dict) -> list[dict]:
+    """The ``Typed`` target of each one-object instruction (no mass verb) that
+    names no controller, no zone and no owner, whose string types the clause
+    grammar reads inside one object phrase the ability's description names as
+    one "you own" (:func:`~mtg_utils._card_ir.clause_grammar.targets_you_own`):
+    phase dropped the "you own" (Become Anonymous, the one at v0.133.0)."""
+    out = []
+    for body, description, _trig, _earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        target = effect.get("target") or {}
+        if str(effect.get("type") or "").endswith("All") or not (
+            target.get("type") == "Typed" and target.get("controller") is None
+        ):
+            continue
+        props = {
+            p.get("type") for p in target.get("properties") or () if isinstance(p, dict)
+        }
+        words = [
+            t.lower() for t in target.get("type_filters") or () if isinstance(t, str)
+        ]
+        if not words or props & {"Owned", "InZone"}:
+            continue
+        if any(
+            all(w in phrase or f"{w}s" in phrase for w in words)
+            for phrase in targets_you_own(description)
+        ):
+            out.append(target)
+    return out
+
+
 def _zoneless_filter(filt: object) -> bool:
     """A ``Typed`` filter, or an ``Or`` of them, that names no controller and
     no zone: phase's battlefield default for a card it means elsewhere."""
@@ -3421,7 +3486,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     made_with_it = _tokens_made_with_it(rec)
     dug_exiles = _dug_card_exiles(rec)
     milled_puts = _milled_card_puts(rec)
+    dropped_owned = _dropped_owned_targets(rec)
     found = (
+        dropped_owned,
         milled_puts,
         dug_exiles,
         made_with_it,
@@ -3493,6 +3560,13 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "TrackedSet", "id": 0}
+    for filt in dropped_owned:
+        target = memo[id(filt)]
+        assert isinstance(target, dict)
+        target["properties"] = [
+            *(target.get("properties") or ()),
+            copy.deepcopy(_OWNED_BY_YOU),
+        ]
     for effect in milled_puts:
         target = memo[id(effect)]
         assert isinstance(target, dict)

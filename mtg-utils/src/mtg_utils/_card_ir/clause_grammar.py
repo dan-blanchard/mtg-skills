@@ -3704,3 +3704,50 @@ def tokens_created_with_the_card(description: str) -> bool:
     object]" is linked to the card's ability that creates them, and refers
     only to the objects that ability put onto the battlefield."""
     return _CREATED_WITH_THE_CARD.run(description) is not None
+
+
+# ── A target "you own" ─────────────────────────────────────────────────────────
+
+#: The words that open an object phrase: a target, or a permanent named by
+#: what it is ("a nonland permanent you own", "all permanents you own").
+_OBJECT_PHRASE_OPENS = frozenset({"target", "a", "an", "another", "all", "each", "any"})
+#: The words that end an object phrase before its "you own": another
+#: object, a player, a joined clause.
+_OBJECT_PHRASE_ENDS = _OBJECT_PHRASE_OPENS | {
+    "and",
+    "or",
+    "you",
+    "then",
+    "with",
+    "from",
+    "that",
+    "to",
+    "of",
+    "its",
+}
+#: "target nontoken creature you own": the words between the phrase's opening
+#: word and "you own", none of them ending the object phrase.
+_TARGET_YOU_OWN = comb.scan(
+    comb.seq(
+        comb.keyword(_OBJECT_PHRASE_OPENS),
+        comb.many(
+            comb.satisfy(lambda w: w not in _OBJECT_PHRASE_ENDS).map(comb.norm_word)
+        ),
+        comb.phrase({"you"}, {"own"}),
+    )
+)
+
+
+def targets_you_own(description: str) -> tuple[frozenset[str], ...]:
+    """The words of each object phrase an ability's description names as one
+    "you own", one set per phrase: "Exile target nontoken creature you
+    own and the top two cards of your library" (Become Anonymous:
+    ``({"nontoken", "creature"},)``). A permanent's owner is the owner of the
+    card that represents it, its controller by default the player under whose
+    control it entered (CR 110.2). Empty where no target is one you own."""
+    out: list[frozenset[str]] = []
+    rest = _unquoted(description)
+    while (read := _TARGET_YOU_OWN.run(rest)) is not None:
+        out.append(frozenset(read[0][1]))
+        rest = read[1]
+    return tuple(out)
