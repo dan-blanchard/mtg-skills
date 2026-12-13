@@ -802,15 +802,12 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     the owner's decision of 2026-12-14, "targeted removal only"), and so where
     a link removes the object the card's own Aura spell targets as it is cast
     (``labels.removes_its_aura_target``: Paroxysm; CR 115.1b; the
-    coordinator's G132 (1)), though that link is not ``targeted``.
-    ``removal|you|damage`` beside it where a link of the view deals damage
-    (``labels.damages_one``): the ``burn`` preset reads it (G125 (3)). Neither
-    subject opens an avenue: the "Removal / interaction" serve counts the bare
+    coordinator's G132 (1)), though that link is not ``targeted``. The
+    subject opens no avenue: the "Removal / interaction" serve counts the bare
     ident alone."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
     from mtg_utils._analysis.links.labels import (
-        damages_one,
         key_view_links,
         removes_its_aura_target,
     )
@@ -821,8 +818,6 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     signals = [Signal("removal", "you", "", "", tree.name, "high")]
     if any(link.targeted or removes_its_aura_target(tree, link) for link in links):
         signals.append(Signal("removal", "you", "target", "", tree.name, "high"))
-    if any(map(damages_one, links)):
-        signals.append(Signal("removal", "you", "damage", "", tree.name, "high"))
     return signals
 
 

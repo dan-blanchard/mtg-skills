@@ -8097,18 +8097,14 @@ def _no_removal_link(tree: ConceptTree) -> bool:
     return _no_view_link(tree, "removal")
 
 
-def _removal_rows(bridge: Bridge, *, damage: bool = False) -> tuple[Bridge, ...]:
+def _removal_rows(bridge: Bridge) -> tuple[Bridge, Bridge]:
     """A ``removal`` row and its twin emitting ``removal|you|target`` (the
-    card's text targets the permanent it removes), and with ``damage`` a third
-    emitting ``removal|you|damage`` (its removal is damage, which the ``burn``
-    preset reads: the coordinator's G132 (2)): one gap, one match, one
-    retirement, two or three idents."""
-    twins = [replace(bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target")]
-    if damage:
-        twins.append(
-            replace(bridge, bridge_id=f"{bridge.bridge_id}_damage", subject="damage")
-        )
-    return (bridge, *twins)
+    card's text targets the permanent it removes): one gap, one match, one
+    retirement, two idents."""
+    return (
+        bridge,
+        replace(bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target"),
+    )
 
 
 # Four removals phase v0.133.0 parks whole in a clause that opens on an event of
@@ -8530,7 +8526,6 @@ BRIDGES.update(
                     gap=_event_opened_parked_damage_unlinked,
                     match=_event_opened_parked_damage,
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8565,7 +8560,6 @@ BRIDGES.update(
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8587,7 +8581,6 @@ BRIDGES.update(
                     gap=_target_and_mass_damage_unlinked,
                     match=_target_and_mass_damage,
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8649,7 +8642,6 @@ BRIDGES.update(
                     gap=_no_removal_link,
                     match=_oracle_match(_TOUGHNESS_EXCHANGE_RX),
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8669,7 +8661,6 @@ BRIDGES.update(
                     gap=_no_removal_link,
                     match=_oracle_match(_PER_OPPONENT_TARGET_DAMAGE_RX),
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8689,7 +8680,6 @@ BRIDGES.update(
                     gap=_no_removal_link,
                     match=_oracle_match(_COMBAT_STATE_TARGET_DAMAGE_RX),
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8709,7 +8699,6 @@ BRIDGES.update(
                     gap=_no_removal_link,
                     match=_insult_injury_match,
                 ),
-                damage=True,
             ),
             *_removal_rows(
                 _residue_row(
@@ -8723,7 +8712,6 @@ BRIDGES.update(
                     _oracle_match(_TETSUO_RX),
                     hits=1,
                 ),
-                damage=True,
             ),
         )
     }

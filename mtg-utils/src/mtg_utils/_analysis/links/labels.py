@@ -733,28 +733,6 @@ def removes_one(link: DeathLink) -> bool:
     )
 
 
-#: The routes of the ``removal`` key's view that are damage: to a creature
-#: (CR 120.1, 704.5g) or to a battle (CR 120.3h + 704.5v).
-_DAMAGE_ROUTES: frozenset[str] = frozenset({"damage", "defense"})
-
-
-def damages_one(link: DeathLink) -> bool:
-    """The ``removal`` key's view (:func:`removes_one`) where it deals damage
-    ("deals 3 damage to any target" — Lightning Bolt), not a destroy, a tuck, a
-    toughness change or a sacrifice (Murder): the ``removal|you|damage``
-    subject the ``burn`` preset reads (the coordinator's G125 (3): direct damage
-    by its own description)."""
-    return removes_one(link) and link.route in _DAMAGE_ROUTES
-
-
-def damages_all(link: DeathLink) -> bool:
-    """A sweep (:func:`sweeps`) by damage ("deals 2 damage to each creature" —
-    Pyroclasm), not made by a planeswalker's ultimate (``ultimate``: the
-    coordinator's G118): the ``burn`` preset's sweep half (the coordinator's
-    G132 (2): a damage sweep is damage by its text)."""
-    return sweeps(link) and link.route in _DAMAGE_ROUTES and not link.ultimate
-
-
 def removes_its_aura_target(tree: ConceptTree, link: DeathLink) -> bool:
     """Whether ``link`` removes the object the card's own Aura spell targets as
     it is cast: the card has a printed enchant ability

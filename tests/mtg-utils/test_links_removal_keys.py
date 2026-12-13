@@ -18,7 +18,6 @@ from mtg_utils._analysis.lanes.triggers_damage import _bounce_tempo
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
-    damages_one,
     key_view_links,
     land_removal_kinds,
     removes_its_aura_target,
@@ -433,10 +432,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Tetsuo, Imperial Champion",
     }
 )
-#: The ledger pins whose removal is a destroy, not damage (no ``damage`` twin).
-_REMOVAL_LEDGER_DESTROYS = frozenset(
-    {"Argentum Masticore", "Shackles of Treachery", "Callidus Assassin", "Evil Twin"}
-)
 
 
 @pytest.mark.parametrize(
@@ -445,7 +440,7 @@ _REMOVAL_LEDGER_DESTROYS = frozenset(
         # "Destroy target creature."
         ("Murder", {"", "target"}),
         # "Shock deals 2 damage to any target." (CR 115.4)
-        ("Shock", {"", "target", "damage"}),
+        ("Shock", {"", "target"}),
         # "Put target attacking creature on the bottom of its owner's library."
         ("Condemn", {"", "target"}),
         # in by the label, untargeted: "Whenever this creature deals combat damage
@@ -453,7 +448,7 @@ _REMOVAL_LEDGER_DESTROYS = frozenset(
         # decision of 2026-12-12: untargeted, combat-tied kills are in the key)
         ("Ohran Viper", {""}),
         # "Whenever a creature enters, this enchantment deals 2 damage to it."
-        ("Aether Flash", {"", "damage"}),
+        ("Aether Flash", {""}),
         # an Aura's kill of the creature it enchants: the Aura spell targets it
         # as it is cast (CR 115.1b; the coordinator's G132 (1)): "If that card is
         # a land card, destroy that creature."
@@ -467,14 +462,7 @@ _REMOVAL_LEDGER_DESTROYS = frozenset(
         # 701.21a)
         ("Sarkhan the Mad", {"", "target"}),
         ("Mercy Killing", {"", "target"}),
-        *(
-            (
-                pin,
-                {"", "target"}
-                | ({""} if pin in _REMOVAL_LEDGER_DESTROYS else {"damage"}),
-            )
-            for pin in sorted(_REMOVAL_LEDGER_PINS)
-        ),
+        *((pin, {"", "target"}) for pin in sorted(_REMOVAL_LEDGER_PINS)),
     ],
 )
 def test_one_permanent_of_another_player_removed_is_removal(name, subjects):
@@ -511,7 +499,7 @@ def test_planeswalker_only_damage_own_permanents_and_picked_sacrifices_are_not(n
 def test_removal_rows_fire_on_their_pins():
     rows = bridges_for("removal")
     assert {pin for row in rows for pin in row.pins} == _REMOVAL_LEDGER_PINS
-    assert {row.subject for row in rows} == {"", "target", "damage"}
+    assert {row.subject for row in rows} == {"", "target"}
     for row in rows:
         for pin in row.pins:
             card = test_card(pin)
@@ -523,9 +511,8 @@ def test_removal_rows_fire_on_their_pins():
 
 def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
     """The lane emits per face exactly where the card's links hold a link in the
-    view, its ``target`` subject exactly where one of them is targeted or takes
-    the object the card's own Aura spell targets, and its ``damage`` subject
-    exactly where one deals damage."""
+    view, and its ``target`` subject exactly where one of them is targeted or
+    takes the object the card's own Aura spell targets."""
     for card in snapshot_records():
         for tree in trees_for(card, bulk=card):
             idents = {s.subject for s in _removal(tree)}
@@ -534,7 +521,6 @@ def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
             assert ("target" in idents) == any(
                 link.targeted or removes_its_aura_target(tree, link) for link in view
             ), card["name"]
-            assert ("damage" in idents) == any(map(damages_one, view)), card["name"]
 
 
 @pytest.mark.parametrize(
@@ -591,11 +577,6 @@ def test_the_removal_preset_counts_targeted_removal(name, in_count):
 )
 def test_the_burn_preset_is_damage_that_can_hit_a_player(name, burn):
     assert get_preset("burn").matches(test_card(name)) is burn
-
-
-def test_a_damage_link_is_in_the_burn_view_and_a_destroy_is_not():
-    assert any(map(damages_one, card_leave_links(test_card("Shock"))))
-    assert not any(map(damages_one, card_leave_links(test_card("Murder"))))
 
 
 @pytest.mark.parametrize("name", ["Lava Axe", "Boros Charm"])
