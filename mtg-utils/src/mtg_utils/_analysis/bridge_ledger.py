@@ -8141,7 +8141,9 @@ def _event_opened_parked_removal_unlinked(tree: ConceptTree) -> bool:
 # and any target"), Morgue Burst, Rumbling Aftershocks, Sentinel Tower and
 # Voracious Dragon park the damage clause; Mount Velus Manticore, Niv-Mizzet,
 # Guildpact, Porcuparrot and Zenith Flare park the "where X is ..." their damage
-# deals.
+# deals. The read is of the clause the recovery stage reads as damage
+# (``recovered_by`` "damage"), so the same "where X" parked on another verb is
+# none of these (Archipelagore's tap, Insatiable Hemophage's life loss).
 _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"^(?:deal damage equal to its power to you and any target"
     r"|deal damage to any target equal to the power of the card returned this way"
@@ -8159,7 +8161,10 @@ _COUNTED_PARKED_DAMAGE_RX = re.compile(
 
 
 def _counted_parked_damage(tree: ConceptTree) -> bool:
-    return _says(_COUNTED_PARKED_DAMAGE_RX, tree.residues())
+    return any(
+        c.recovered_by == "damage" and _COUNTED_PARKED_DAMAGE_RX.search(c.raw or "")
+        for c in tree.iter_concepts()
+    )
 
 
 def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
@@ -8253,7 +8258,14 @@ _COMBAT_STATE_TARGET_DAMAGE_RX = re.compile(
 # creature and 2 damage to target player or planeswalker." Phase gives the face no
 # unit (the W2c gap ``insult_injury_aftermath_face_unparsed`` names).
 # Tetsuo, Imperial Champion's attack trigger, gated "if it's equipped", parks its
-# first mode's "deals damage ... to any target".
+# first mode's "deals damage ... to any target" (the gate the parked condition,
+# as the row's other keys read it: Awaken the Sleeper's "If it's equipped, you
+# may destroy all Equipment" is no such residue).
+
+
+def _tetsuo_removal_gap(tree: ConceptTree) -> bool:
+    return _tetsuo_gap(tree) and _no_removal_link(tree)
+
 
 BRIDGES.update(
     {
@@ -8589,7 +8601,8 @@ BRIDGES.update(
                         "retires when it reads that recipient as the other target"
                     ),
                     census=(
-                        "1 hit / every card the bulk holds (Grim Contest), "
+                        "2 hits / every card the bulk holds (Grim Contest; The "
+                        "Great Aerie, a plane legal nowhere), "
                         f"{_REMOVAL_KEYS_CENSUS}"
                     ),
                     pins=("Grim Contest",),
@@ -8662,7 +8675,7 @@ BRIDGES.update(
                     "the 'if it's equipped' gate on a modal attack trigger whose "
                     "first mode burns any target",
                     ("Tetsuo, Imperial Champion",),
-                    _no_removal_link,
+                    _tetsuo_removal_gap,
                     _oracle_match(_TETSUO_RX),
                     hits=1,
                 )
