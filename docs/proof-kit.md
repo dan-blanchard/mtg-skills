@@ -239,7 +239,11 @@ bytes; any later change to a worker changes `KITHASH` again, and no record names
 a new proof is made. Proved so far (2026-12-12, in
 `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`): the installed kit of `KITHASH
 3e694e66…` (kit v2 as installed on 2026-12-12), so its baselines (`b5c6922c…` and later)
-can be adopted. The installed kit's older baselines (`KITHASH 4a649c6e…`, dumped before
+can be adopted. Proved again for the fix round's `KITHASH 2db322af…` (2026-12-12,
+`proof-kit-in-repo/fix1/same-bytes-22af7594.txt`: the fixed kit's baseline of main 22af7594
+against the installed kit's `cec3182a…`, every dump file identical once decompressed); a
+root's baselines adopted under an earlier `KITHASH` of this kit are adopted again from the
+installed kit's folders. The installed kit's older baselines (`KITHASH 4a649c6e…`, dumped before
 kit v2's tier b) cannot: the installed kit already refused them as baselines, and a
 `proof-kit baseline` of their commit re-dumps them.
 

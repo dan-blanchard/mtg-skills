@@ -114,4 +114,8 @@ quick` on the installed kit's pair (a), 407ede97 against main b0eb92c6 re-dumped
 baseline, writes need pages equal byte for byte to the full dump's
 (`quick-407ede97.compare.txt`: 62 dirty cards, the sample 0 of 300 per format, as before);
 `precon-score quick K1 3d47b695 N167` shows 0 changed pairs on all three sets in 616 s (N167
-by `go-quick.sh`: 9 min 59 s).
+by `go-quick.sh`: 9 min 59 s). After the review's fix round 1 (`KITHASH 2db322af…`, which no longer covers the guard or
+`cache.py`), the fixed kit's `proof-kit baseline 22af7594` equals the installed kit's baseline
+of that tree (`cec3182a…`) file for file once decompressed (`fix1/same-bytes-22af7594.txt`;
+1,107 s, 2.6 GB peak for the orchestrating process), and `verdict` on the installed pair
+`ef04…` to `dd20…` prints the installed lines byte for byte (`fix1/verdict-fix1-ef04-dd20.txt`).
