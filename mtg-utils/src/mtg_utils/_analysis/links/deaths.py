@@ -2220,8 +2220,11 @@ def _link(
         and reach == "one"
         and effect_takes_any_number(root, node),
         # a target the controller chose; never the object an Aura or
-        # Equipment is on (CR 115.1b)
+        # Equipment is on (CR 115.1b), nor the card itself where phase binds
+        # its "sacrifice this creature" to the ability's target (Heart Wolf:
+        # ``ConceptNode.sacrificed_it``, read into ``whose`` above)
         targeted=not on_host
+        and whose != "self"
         and root is not None
         and effect_targets_object(root, node, unit, target),
         keeps=_creatures_kept(node)

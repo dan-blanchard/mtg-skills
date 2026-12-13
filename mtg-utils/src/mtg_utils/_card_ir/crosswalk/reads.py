@@ -16885,6 +16885,23 @@ _CHOSEN_NOT_TARGETED_EFFECTS = frozenset({"ChooseAndSacrificeRest", "Sacrifice"}
 _TRACKED_SET_TAGS = frozenset({"TrackedSet", "TrackedSetFiltered"})
 
 
+def sacrifices_a_target(effect_node: object) -> bool:
+    """Whether a sacrifice gives up an object an earlier clause of its ability
+    named by an "it" (phase's ``ParentTarget`` / ``ParentTargetSlot``), not
+    one its player picks: "Target creature's controller sacrifices it"
+    (Mercy Killing, Sarkhan the Mad); "choose target creature that player
+    controls. The player sacrifices that creature" (Ashling, the
+    Extinguisher). Such a sacrifice is no choice made without targeting
+    (:data:`_CHOSEN_NOT_TARGETED_EFFECTS`): whether the object is a target is
+    the earlier clause's (CR 115.10a), as for any other "it"; "Target player
+    sacrifices a creature" (Diabolic Edict) stays its player's pick (CR
+    701.21a)."""
+    return (
+        tag_of(effect_node) == "Sacrifice"
+        and tag_of(getattr(effect_node, "target", None)) in _ONE_OF_THE_TARGETS
+    )
+
+
 def effect_targets(
     root: object, effect_node: object, unit: AbilityUnit | None = None
 ) -> bool:
@@ -16906,8 +16923,9 @@ def effect_targets(
     target = getattr(effect_node, "target", MISSING)
     if not _present(target) or target is None:
         return False
-    if acts_on_a_group(effect_node, unit) or tag_of(effect_node) in (
-        _CHOSEN_NOT_TARGETED_EFFECTS
+    if acts_on_a_group(effect_node, unit) or (
+        tag_of(effect_node) in _CHOSEN_NOT_TARGETED_EFFECTS
+        and not sacrifices_a_target(effect_node)
     ):
         return False
     if tag_of(target) in _TRACKED_SET_TAGS:
@@ -17021,6 +17039,14 @@ def effect_targets_object(
         # "Target opponent chooses a creature they control. Destroy that
         # creature." (Imperial Edict): the opponent is the target, and the
         # creature is their choice (CR 115.10a)
+        return False
+    if sacrifices_a_target(effect_node) and set(filter_inzone_zones(named)) - {
+        "Battlefield"
+    }:
+        # "Return target creature card from a graveyard onto the battlefield
+        # ... When it leaves, ... sacrifice it": the card targeted in the
+        # graveyard is a new object on the battlefield (CR 400.7), no target
+        # of the sacrifice
         return False
     if target in _TARGET_DESCRIPTIONS:
         return effect_targets(root, effect_node, unit)

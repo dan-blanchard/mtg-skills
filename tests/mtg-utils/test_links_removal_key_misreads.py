@@ -369,3 +369,47 @@ def test_a_player_named_but_not_targeted_is_no_targeted_player(name):
     links = _links(name)
     assert links
     assert not any(link.targets_player for link in links)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Target creature's controller sacrifices it, then creates X 1/1 …"
+        "Mercy Killing",
+        # "Target permanent's controller sacrifices it."
+        "Reweave",
+        # "{T}: Target artifact creature's controller sacrifices it."
+        "Arcum Dagsson",
+        # "choose target creature that player controls. The player sacrifices
+        # that creature."
+        "Ashling, the Extinguisher",
+    ],
+)
+def test_a_target_its_controller_sacrifices_is_targeted(name):
+    """CR 115.10a: the permanent "target" identifies is a target, though its
+    controller is the one who sacrifices it (CR 701.21a)."""
+    (link, *_) = [link for link in _links(name) if link.route == "sacrifice"]
+    assert link.targeted
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Target player sacrifices a creature.": the player's own pick
+        "Diabolic Edict",
+        # "Return target creature card from a graveyard onto the battlefield
+        # … sacrifice it": the card targeted in a graveyard is a new object
+        # (CR 400.7)
+        "Necromancy",
+        # "choose target Elemental creature card in your graveyard … Return
+        # that card to the battlefield tapped and attacking. Sacrifice it at
+        # the beginning of the next end step.": the same, its card a new
+        # object on the battlefield
+        "Thunderkin Awakener",
+        # "Target Dwarf creature gets +2/+0 … When that creature leaves the
+        # battlefield this turn, sacrifice this creature.": the card itself
+        "Heart Wolf",
+    ],
+)
+def test_a_sacrifice_of_no_target_stays_untargeted(name):
+    assert not any(link.targeted for link in _links(name) if link.route == "sacrifice")
