@@ -209,3 +209,11 @@ def test_a_self_only_blinker_leaves_the_blink_page():
     assert not spec.serve.matches(test_card("Aetherling"))
     test_signals("Flickerwisp")
     assert spec.serve.matches(test_card("Flickerwisp"))
+
+
+def test_the_permanents_entering_page_serves_a_self_blinker_by_its_own_serve():
+    """``PERMANENT_ENTRY_SUBJECTS`` holds ``self_blink``: the page's own serve,
+    not only its flicker extra, takes a card that blinks itself."""
+    spec = spec_for(Signal("permanent_etb", "you", "", "", "cmd"))
+    test_signals("Aetherling")
+    assert spec.serve.matches(test_card("Aetherling"))
