@@ -58,6 +58,31 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
   after its cuts are allowed): a removal land for a removal land is refused where the cut
   alone would be.
 
+**What the removal key's misreads left** (ADR-0070's amendment "before the removal key
+switches: the link misreads its recount found", 2026-12-14; outputs
+`~/mtg/tuner-work/cause-graph/impact/removal-key-misreads/`)
+
+- **For ledger rows in the `removal` key's slice:** Brightflame ("X damage to target
+  creature and each other creature that shares a color with it": the targeted creature and
+  a sweep of the creatures sharing a color, two links where the recovered one is reach
+  `all`, untargeted) and Combo Attack ("Two target creatures your team controls each deal
+  damage equal to their power to target creature": one targeted link, its "each" the
+  dealers). One structure (the recovery's `TargetObject` with `Mass`) does not cover both.
+- **"Then sacrifices the rest"** (Global Ruin: "a land of each basic land type"; Stick
+  Together: "a party"): typed as a one-permanent edict of a `TrackedSet` (no types), where
+  every other permanent is sacrificed; phase's `ChooseAndSacrificeRest` names card types
+  only. Global Ruin is mass land denial by the Brackets' definition and no key reads it so.
+- **Phase drops a "non-…" enchant restriction** (27 faces open on an enchant line with no
+  `Enchant` keyword: Call to Serve, Captured by the Consulate, Strangling Grasp, Soul
+  Tithe); the row types only a trigger opening on "enchanted <type>" (Uncontrolled
+  Infestation, Decomposition). Every other read of the enchanted object on those faces
+  (`host_side`, `card_enchant_filter`) is untyped.
+- **Sundering Titan reads one land a use** where it destroys up to one of each basic land
+  type (CR 205.3i: five), no number reads lands; the `land_destruction` page holds it.
+- **Captain's Hook and the Grafts** read the creature they leave as yours (`host_side`);
+  equip attaches to a creature you control (CR 702.6a), but a creature another player gained
+  control of can be the one they leave.
+
 **What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
 labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
 
@@ -1859,12 +1884,30 @@ labels: the link gaps the census found", 2026-12-13; census
   PLAYER (Diabolic Edict, Lava Axe) and an Aura spell's target (CR 115.1b); and Berserk's
   class (18 delayed kills of a targeted creature) is `targeted`, so on the crimes page,
   where the owner's sentence named Berserk as staying off: tell him in that slice.
-  (d) MISREADS OF `targeted`: a creature a target opponent chooses read as targeted
-  (Imperial Edict, Wei Assassins); at least 15 legal cards read untargeted where the
-  permanent is targeted (Bartz and Boko, Signature Slam, Six-Sided Die, Inquisitor's Snare,
-  Dead Ringers, Friendly Fire, Impact Resonance, Arcum's Whistle, Malamet Battle Glyph,
-  Longstalk Brawl, Alpha Brawl); 13 read targeted on a removal link (Suffocation, No
-  Quarter). (e) DONE: `reads.is_ultimate` reads no ultimate on a walker printed with no
+  (d) MISREADS OF `targeted`: DONE in part (ADR-0070's amendment "before the removal key
+  switches: the link misreads its recount found"): a damage recipient every source shares
+  is a target where phase writes a description (Bartz and Boko, Signature Slam, Master of
+  the Wild Hunt's first link); "those creatures" after a clause acting on one of two
+  targets are the targets (Malamet Battle Glyph, Longstalk Brawl); a creature a target
+  opponent chooses is no target (Imperial Edict, Wei Assassins: CR 115.10a); phase's
+  fallback `Any` on an instruction that deals no damage, in an ability choosing no target,
+  is no target (No Quarter, Chaos Moon, Golden Demise's "instead" arm, Witch's Vengeance,
+  Order of the Alabaster Host: CR 115.4); Suffocation's link is
+  gone (its damage is a player's). LEFT, each its own shape of one or two cards: an "it"
+  after a parked heading target (Inquisitor's Snare); the die's rows typed as separate
+  abilities (Six-Sided Die); recovered clauses the recovery marks no `TargetObject` ("two
+  target", "among any number of target": Dead Ringers, Impact Resonance; a recovered "that
+  creature": Friendly Fire, Arcum's Whistle; the mark is read by lanes, so fixing it is a
+  lane slice); a group defined relative to the target between it and its "that creature"
+  (Alpha Brawl's second link); the recovered "instead" "it" (Bring Low, Dragon's Fire);
+  "the other" of two targets (Retribution). Read targeted though chosen: a random choice
+  (Cinderheart Giant, whose ruling says it is not targeted, though phase's `Random`
+  selection also marks "any target chosen at random", which is); "for each player …
+  that player controls" with no "target" (Krenko's Buzzcrusher, whose ruling says so);
+  Penregon Besieged's perpetual
+  -1/-1; and "switch each creature's power and toughness" typed as one creature
+  (Mannichi, the Fevered Dream; Mangled Soulrager; Reverse the Polarity), whose reach
+  `one` is a NUMBER misread as well (its own slice). (e) DONE: `reads.is_ultimate` reads no ultimate on a walker printed with no
   loyalty of its own whose replacement puts every loyalty counter on it as it enters
   (Dakkon, Shadow Slayer; Jeska, Thrice Reborn); a walker printed above 0 that enters with
   additional counters keeps its ultimate (Ral, Leyline Prodigy), as `deaths`' loyalty wait
