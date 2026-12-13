@@ -13385,7 +13385,7 @@ def targets_a_player(unit: AbilityUnit) -> bool:
     return False
 
 
-def _that_permanent_or_player(arm: object, arms: list[object]) -> bool:
+def _that_permanent_or_player(arm: object, arms: tuple[object, ...]) -> bool:
     """Whether a ``Player`` arm stands beside a back reference to one of the
     ability's targets: "Choose any target. … ~ deals damage … to that
     permanent or player" (Blast of Genius, Erratic Explosion: phase's
