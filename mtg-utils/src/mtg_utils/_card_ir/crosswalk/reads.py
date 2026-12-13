@@ -13332,7 +13332,34 @@ def targets_a_player(unit: AbilityUnit) -> bool:
     a targeted player controls (:data:`TARGETED_PLAYER_CONTROLLERS`: "Target
     player sacrifices a creature" — Diabolic Edict; "Target opponent chooses
     a creature they control" — Imperial Edict). Never "any target" (``Any``)
-    nor the controller of a targeted object ("that creature's controller")."""
+    nor the controller of a targeted object ("that creature's controller").
+
+    A player the instruction names is a target only as the instruction's own
+    structure makes it one (CR 115.10a: "Unless that object or player is
+    identified by the word 'target' … it's not a target"), so none of these
+    is:
+
+    * the player a "for each opponent" body is on, whose permanent is the
+      target (:func:`effect_owner_targets_per_opponent`: "for each opponent,
+      exile up to one target creature that player controls" — Haytham
+      Kenway; phase's ``TargetPlayer`` there is the loop's opponent);
+    * "that permanent or player" after "Choose any target" (a ``Player`` arm
+      beside the back reference to that target: Blast of Genius), the earlier
+      "any target" (CR 115.4), which this fact never counts;
+    * the player who takes an option the instruction offers any player or
+      opponent (:func:`effect_offered_to`: "any opponent may have it deal 4
+      damage to them" — Vexing Devil; "Any player may have ~ deal 6 damage
+      to them" — Breaking Point);
+    * a player the ability chooses without targeting (phase's
+      ``ChosenPlayer``, :func:`names_a_targeted_player`: "choose an opponent
+      at random" — Vial Smasher the Fierce; "an opponent draws a card" —
+      Baleful Mastery);
+    * the player a trigger's damage was dealt to
+      (:func:`_names_the_damaged_player`: "Whenever an instant or sorcery
+      spell you control deals damage to an opponent, ~ deals that much damage
+      to target creature that player controls" — Satyr Firedancer)."""
+    root = unit.node
+    damaged_player = _names_the_damaged_player(unit)
     for c in unit.effects:
         node = c.node
         target = (
@@ -13340,12 +13367,50 @@ def targets_a_player(unit: AbilityUnit) -> bool:
             if tag_of(node) == "EachSourceDealsDamage"
             else getattr(node, "target", None)
         )
-        if names_a_targeted_player(target) or any(
-            filter_controller(arm, unit) in TARGETED_PLAYER_CONTROLLERS
-            for arm in or_arms(target)
+        arms = or_arms(target)
+        if effect_offered_to(root, node) is None and any(
+            names_a_targeted_player(arm) and not _that_permanent_or_player(arm, arms)
+            for arm in arms
+        ):
+            return True
+        if (
+            not damaged_player
+            and not effect_owner_targets_per_opponent(root, node)
+            and any(
+                filter_controller(arm, unit) in TARGETED_PLAYER_CONTROLLERS
+                for arm in arms
+            )
         ):
             return True
     return False
+
+
+def _that_permanent_or_player(arm: object, arms: list[object]) -> bool:
+    """Whether a ``Player`` arm stands beside a back reference to one of the
+    ability's targets: "Choose any target. … ~ deals damage … to that
+    permanent or player" (Blast of Genius, Erratic Explosion: phase's
+    ``Or[ParentTarget, Player]``), the player half of the earlier "any
+    target", no target of its own."""
+    return tag_of(arm) == "Player" and any(
+        tag_of(other) in _ONE_OF_THE_TARGETS for other in arms
+    )
+
+
+def _names_the_damaged_player(unit: AbilityUnit) -> bool:
+    """Whether a trigger's "that player" is the player its damage event was
+    dealt to: a trigger on damage dealt (:data:`_DONE_TO_A_PLAYER`) whose
+    ``valid_target`` names a player ("Whenever one or more Cats you control
+    deal combat damage to a player, destroy up to one target artifact or
+    enchantment that player controls" — Feline Sovereign), which phase
+    writes ``TargetPlayer`` though no player is a target."""
+    if unit.origin != "trigger" or unit.trigger_event not in _DONE_TO_A_PLAYER:
+        return False
+    watched = getattr(unit.node, "valid_target", MISSING)
+    return tag_of(watched) == "Player" or (
+        tag_of(watched) == "Typed"
+        and not _filter_type_words(watched)
+        and filter_controller(watched) is not None
+    )
 
 
 def sacrifice_actor(
@@ -17025,9 +17090,15 @@ def names_a_targeted_player(filt: object) -> bool:
     ``Player`` ("target player or planeswalker" — Lava Axe), or phase's bare
     ``Typed`` of a player with no type word, no property and a controller
     ("target opponent" — Strategic Betrayal), never "any target" (``Any``, a
-    bare ``Typed`` with no controller: "any other target")."""
+    bare ``Typed`` with no controller: "any other target") nor a player the
+    ability chooses without targeting (a ``ChosenPlayer``: "choose an opponent
+    at random" — Vial Smasher the Fierce; CR 115.10a)."""
     return any(
-        tag_of(arm) == "Player" or damage_target_names_a_player(arm)
+        tag_of(arm) == "Player"
+        or (
+            damage_target_names_a_player(arm)
+            and filter_controller(arm) != CHOSEN_PLAYER_SCOPE
+        )
         for arm in or_arms(filt)
     )
 

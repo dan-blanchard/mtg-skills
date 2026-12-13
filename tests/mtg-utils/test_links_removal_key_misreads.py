@@ -336,3 +336,36 @@ def test_an_ability_targeting_a_player_says_so(name):
 )
 def test_an_ability_targeting_no_player_says_so(name):
     assert not any(link.targets_player for link in _links(name))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "for each opponent, exile up to one target nonland permanent that
+        # player controls": the permanent is the target, "that player" the
+        # opponent the body is on
+        "Grasp of Fate",
+        # "Choose any target. (…) to that permanent or player": "any target"
+        "Blast of Genius",
+        "Erratic Explosion",
+        # "any opponent may have it deal 4 damage to them": the player who
+        # takes the option
+        "Vexing Devil",
+        # "Any player may have ~ deal 6 damage to them."
+        "Breaking Point",
+        # "If the {1}{B} cost was paid, an opponent draws a card.": a player
+        # chosen, not targeted
+        "Baleful Mastery",
+        # "Whenever an instant or sorcery spell you control deals damage to an
+        # opponent, ~ deals that much damage to target creature that player
+        # controls": the player the damage was dealt to
+        "Satyr Firedancer",
+    ],
+)
+def test_a_player_named_but_not_targeted_is_no_targeted_player(name):
+    """CR 115.10a: a player is a target only where "target" identifies it;
+    phase's bare ``Typed`` or ``TargetPlayer`` names a player, the
+    instruction's own structure says whether it is targeted."""
+    links = _links(name)
+    assert links
+    assert not any(link.targets_player for link in links)
