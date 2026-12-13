@@ -452,7 +452,7 @@ _REMOVAL_LEDGER_PINS = frozenset(
         # trample ... At the beginning of the next end step, destroy that creature
         # if it attacked this turn" (the coordinator's G119 (1): targeted)
         ("Berserk", {"", "target"}),
-        # in by the view: "[−2]: Target creature's controller sacrifices it" (a
+        # in by the view: "[-2]: Target creature's controller sacrifices it" (a
         # target its controller must sacrifice, the coordinator's G125 (4); CR
         # 701.21a)
         ("Sarkhan the Mad", {"", "target"}),
@@ -513,9 +513,7 @@ def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
         }
         view = card_key_view_links(card, "removal")
         assert ("" in idents) == bool(view), card["name"]
-        assert ("target" in idents) == any(link.targeted for link in view), card[
-            "name"
-        ]
+        assert ("target" in idents) == any(link.targeted for link in view), card["name"]
 
 
 @pytest.mark.parametrize(
