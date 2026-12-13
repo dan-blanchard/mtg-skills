@@ -187,3 +187,25 @@ def test_a_where_x_binding_is_no_part_of_the_target():
 )
 def test_names_your_own_target(text, yours):
     assert names_your_own_target(text) is yours
+
+
+# ── The targeted fact (read by nothing yet) ───────────────────────────────────
+
+
+def _targeted(name: str) -> list[bool]:
+    return [link.targeted for link in _links(name)]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "each other Bird you control deals damage equal to its power to target
+        # creature an opponent controls" (ruling: "targets only one creature")
+        "Bartz and Boko",
+        # "each modified creature you control deals damage equal to its power
+        # to target creature you don't control"
+        "Signature Slam",
+    ],
+)
+def test_a_shared_damage_recipient_is_a_target(name):
+    assert _targeted(name) == [True]

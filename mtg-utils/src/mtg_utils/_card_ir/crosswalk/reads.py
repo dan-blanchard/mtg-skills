@@ -16841,6 +16841,15 @@ def effect_targets_object(
     2 damage to each of two target creatures. Hellbent — Destroy those
     creatures instead"): the earlier clause's own read
     (:func:`acts_on_earlier_result`)."""
+    if tag_of(effect_node) == "EachSourceDealsDamage":
+        # one recipient every source shares ("each other Bird you control
+        # deals damage equal to its power to target creature an opponent
+        # controls" — Bartz and Boko): a target where phase writes it as a
+        # description of its own
+        return (
+            tag_of(damage_recipient(effect_node)) in _TARGET_DESCRIPTIONS
+            and tag_of(named) in _TARGET_DESCRIPTIONS
+        )
     target = tag_of(getattr(effect_node, "target", None))
     if target in _TRACKED_SET_TAGS:
         earlier = acts_on_earlier_result(root, effect_node)
