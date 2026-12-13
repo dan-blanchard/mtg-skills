@@ -16859,6 +16859,16 @@ def effect_targets_object(
         return False
     if target in _TRACKED_SET_TAGS:
         earlier = acts_on_earlier_result(root, effect_node)
+        while (
+            earlier is not None
+            and tag_of(getattr(earlier, "target", None)) in _ONE_OF_THE_TARGETS
+        ):
+            # "Choose target creature you control and target creature you
+            # don't control. If the creature you control entered this turn,
+            # put a +1/+1 counter on it. Then those creatures fight each
+            # other." (Malamet Battle Glyph): "those" are the targets chosen
+            # before the clause that acts on one of them
+            earlier = earlier_clause(root, earlier)
         return (
             earlier is not None
             and tag_of(getattr(earlier, "target", None)) in _TARGET_DESCRIPTIONS
@@ -16885,6 +16895,10 @@ def effect_targets_object(
 _DAMAGE_EFFECTS: frozenset[str] = frozenset(
     {"DealDamage", "DamageAll", "EachSourceDealsDamage"}
 )
+
+#: The back references to one of an ability's targets: "it", the first or
+#: second target ("put a +1/+1 counter on it" between two choices).
+_ONE_OF_THE_TARGETS: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
 #: The back references by which an instruction acts on what an earlier clause
 #: of its chain named or made: the objects it named or chose ("You may play
