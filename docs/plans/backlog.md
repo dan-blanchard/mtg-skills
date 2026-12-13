@@ -92,7 +92,13 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   - Lluwen's put is written "from your graveyard" (Glowspore Shaman's form), wider than "from
     among the milled cards" on your own side only: phase's `TrackedSetFiltered` form for the
     milled set gives no zone to the card-draw read of a library put (`draws._library_put`)
-    nor to the `topdeck_stack` lane; reading that form there would let the row write it.
+    nor to the `topdeck_stack` lane; reading that form there would let the row write it. The
+    wider form gives Lluwen `creature_recursion|you|library` and, as a commander, the need
+    "Creature Land cards reaching your graveyard" (its first need on Commander and Historic
+    Brawl), neither true of the text; both go when the row writes phase's
+    `TrackedSetFiltered` form and `draws._library_put` and the `topdeck_stack` lane read a
+    tracked set of milled cards as in the graveyard (no other card of the bulk has a library
+    put of such a set).
 
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)

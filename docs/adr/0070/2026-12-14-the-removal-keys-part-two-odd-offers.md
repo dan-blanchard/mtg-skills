@@ -133,15 +133,18 @@ links gone), it is the only one with no zone. Canary:
 
 Moved: its leave link is gone; theirs and its removal events 0.7972 / 0.8266 / 0.8408 -> 0,
 out of the removal row on the three boards (the scored move); yours 0.8713 / 0.9034 /
-0.9189 -> 0; lanes: `land_destruction|you|tuck` out, `creature_recursion|you|library` in
-(a creature card from your graveyard to your library: right by the text); out of the
+0.9189 -> 0; lanes: `land_destruction|you|tuck` out, `creature_recursion|you|library` in,
+by the row's wider form (known wrong: Lluwen picks only among the four cards it milled,
+never a creature card already in the graveyard); out of the
 `land-removal` and `removal-label` presets. The card-draw links read the put as a
-`select` (a filtered card a later draw finds, CR 401.4 as the read cites it), Glowspore
+`select` (a filtered card a later draw finds; the read's own rule tag, CR 401.4, is about
+arranging two or more cards and is not the reason), Glowspore
 Shaman's link exactly: cards gained 0 -> 0.2069 / 0.2146 / 0.2182, equal to Glowspore
 Shaman's on every board: right, the same put from the same enters trigger of a 2-mana
 creature. As a commander (Commander and Historic Brawl) it gains the graveyard-fill need
-"Creature Land cards reaching your graveyard" (its put takes a creature or land card from
-your graveyard: right by the text): a new need of 2,241 suppliers on Commander and 1,148 on
+"Creature Land cards reaching your graveyard" (by the row's wider form, known wrong: by the text the put picks
+only among the cards Lluwen itself milled, so no other card's milling, discard or sacrifice
+feeds it): a new need of 2,241 suppliers on Commander and 1,148 on
 Historic Brawl, its page in name order (the edict read's `edicts_your_cards` and the
 discard, mill and sacrifice lanes); it is Lluwen's alone.
 
@@ -184,10 +187,11 @@ Psionic Sliver's self-damage link), none loose; link values on the same seven; l
 (Become Anonymous, Get Out, Hibernation Sliver, Lluwen, Paroxysm), each named above; the
 table scan 31 rows, none not ok. Need pages: Commander 277 changed in order and in values,
 Historic Brawl 20, by card (Commander pages): Paroxysm enters 277 (the "creatures that
-dies", "the commander dying" and "opponents' creatures dying" pages, at places 3,576 and
-deeper, 0.6141 on your own side); Psionic Sliver's row changes on 213 by one strength part
-(its self-damage no longer aimed), its value and place unchanged; Predatory Urge's on 64
-("opponents' creatures dying": 1.1419 to 0.5710, place 124 to 610; elsewhere the last
+dies", "the commander dying" and "opponents' creatures dying" pages, at places 3,508 and
+deeper (1-based), 0.6141 on your own side); Psionic Sliver's row changes on 213 by one strength part
+(its self-damage no longer aimed), its value unchanged, its place moving by one on 39 pages as
+other cards move; Predatory Urge's on 64
+("opponents' creatures dying": 1.1419 to 0.5710, place 125 to 611 (1-based); elsewhere the last
 digit); Hibernation Sliver, Get Out, Become Anonymous and Lluwen on 36 each (the "creatures
 that leaves" and commander-leaving pages: Lluwen 1.2416 to 0.3226, its bodies alone, place
 1,277 to 3,898, and off two pages; the others by their side numbers above); on Historic
