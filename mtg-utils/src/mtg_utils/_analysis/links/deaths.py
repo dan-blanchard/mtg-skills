@@ -804,11 +804,16 @@ class DeathLink:
     #: beginning of a step a delayed triggered ability waits for (CR 603.7a:
     #: ``next:End`` — Flickerwisp, ``yours:Upkeep`` — Obzedat, Ghost Council),
     #: ``event`` on another event (Tawnos's Coffin), ``leaves`` when the card
-    #: leaves the battlefield (``back`` ``until_leaves``, CR 610.3); ``""``
-    #: where it does not come back. Read by nothing yet.
+    #: leaves the battlefield (``back`` ``until_leaves``, CR 610.3; for Synod
+    #: Sanctum and Safe Haven the return is the card's own sacrificing
+    #: ability and for Helvault its going to a graveyard: an exile or bounce
+    #: of the card leaves the cards exiled); ``""`` where it does not come
+    #: back. Read by nothing yet.
     returns: str = ""
     #: Under whose control it comes back (``reads.return_control``): ``owner``
-    #: (CR 610.3c), ``you`` (Cloudshift), ``redistributed`` (Thieves'
+    #: (the return names its owner — CR 610.3c for an "until" return — or
+    #: names no controller, which CR 110.2a puts under the ability's
+    #: controller), ``you`` (Cloudshift), ``redistributed`` (Thieves'
     #: Auction), ``opponent`` (Sol'Kanar the Tainted: ``back`` ``""``, CR
     #: 110.2a); ``""`` where it does not come back. Read by nothing yet.
     under: str = ""

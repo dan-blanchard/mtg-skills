@@ -309,16 +309,35 @@ the link gaps the census found", 2026-12-13; census
   blinks. A key slice that emits per tree reads the card's form for a transforming card.
 - **`DeathLink.under` reads `owner` for a return that states no controller**: phase writes
   no `enters_under` for "under its owner's control" nor for none, which CR 110.2a puts
-  under the ability's controller (6 cards, 2 legal: Yorion, Sky Nomad; Unyielding
-  Gatekeeper); the same player wherever the controller owns the permanent.
+  under the ability's controller (15 links on 15 cards, 11 legal: Yorion, Sky Nomad;
+  Unyielding Gatekeeper; the nine legal back-face Sagas returned "(front face up)", The
+  Argent Etchings …); the same player wherever the controller owns the permanent.
+  Unyielding Gatekeeper's "If you controlled it, return it" is under your control by CR
+  110.2a; read `you` with `whose` either, `blinks` would drop it though only your own
+  permanent returns: settle before a key reads `under`.
+- **Koya, Death from Above's return reads `now`**: phase writes "If you don't, return that
+  card" as the `sub_ability` after its `CreateDelayedTrigger` ("At the beginning of the
+  next end step, you may pay {3}{B}"), outside it; the text returns it at the next end
+  step (a `misparsed_shapes` row). Gilraen, Dúnedain Protector's next-end-step arm is no
+  fact either.
+- **`returns` `leaves` overstates three cards**: Synod Sanctum and Safe Haven return what
+  they exiled by the card's own sacrificing ability, Helvault on its going to a graveyard,
+  so an exile or bounce of the card leaves the cards exiled; a value of its own before a
+  protection read uses `returns`.
+- **A module constant bound twice**: `reads._CHANCE_TAGS` (4286 `{RollDie, Vote}`; 15998
+  `FLIP_COIN_TAGS | {RollDie}`), so `parked_otherwise_weighed` refuses no vote (Vault 11:
+  Voter's Dilemma; effect unmeasured); neither ruff nor ty flags it; an AST test failing
+  on a duplicate top-level binding in `_analysis/links/` and `crosswalk/` would catch it
+  and the `_CAN_BE_YOURS` shadow the blink facts' first dump found.
 - **For the blink key slices** (census `impact/blink-facts/census.txt`): bridge-ledger rows
   keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin, Frenetic Sliver, Cosmic
-  Intervention and Gossip's Talent (held link gaps above); unruled: Rescue from the
-  Underworld (a sacrificed creature returned from the graveyard at your next upkeep: a
-  maker, or a death and a reanimation), Thieves' Auction (each player puts an exiled card
-  onto the battlefield under their own control: no `blinks` by the view as built), The Best
-  of Both Worlds (once its link exists, it returns your assimilated creature to its owner:
-  `under` `owner` with `whose` `yours` would read a maker). Cosima, God of the Voyage (its
+  Intervention and Gossip's Talent (held link gaps above); ruled (the coordinator's G127): Rescue from the
+  Underworld (a sacrificed creature returned from the graveyard at your next upkeep) is a
+  death and a reanimation, no maker (G127 (1)); Thieves' Auction (each player puts an
+  exiled card onto the battlefield under their own control) is no maker (G127 (2): no
+  `blinks` by the view as built); The Best of Both Worlds: no maker and no ledger row
+  (G127 (3)); the view as built would admit its link once it exists (`whose` yours,
+  `under` owner), so that link's slice must keep it out. Cosima, God of the Voyage (its
   return is a trigger the exile grants the exiled card) and Lae'zel, Githyanki Warrior (a
   trigger its cast grants itself) are self-blinks no link reads: in neither `self_blink`
   nor `blinks_itself`.

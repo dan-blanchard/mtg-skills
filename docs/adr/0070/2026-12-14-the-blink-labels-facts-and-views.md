@@ -74,7 +74,7 @@ three new fields (the proof below).
 | `yours:Upkeep`, `yours:End` | `AtNextPhaseForPlayer` with no binding: "your next upkeep" (Obzedat, Ghost Council; Kaya; Teysa of the Ghost Council), "your next end step" (Housemeld) | 6 / 6, 1 / 1 |
 | `owners:End`, `owners:DeclareAttackers` | `AtNextPhaseForPlayer{binding: ParentTargetOwner}`: "that player's next end step" (The Eternal Wanderer), Noctis, Heir Apparent | 1 / 1 each |
 | `event` | any other delayed condition: "When this artifact leaves the battlefield or becomes untapped" (Tawnos's Coffin) | 2 / 1 |
-| `leaves` | `back` `until_leaves` (CR 610.3) | 144 / 135 |
+| `leaves` | `back` `until_leaves` (CR 610.3); for Synod Sanctum and Safe Haven the return is the card's own sacrificing ability and for Helvault its going to a graveyard: an exile or bounce of the card leaves the cards exiled | 144 / 135 |
 
 The design counted 85 at once, 68 next end step, 7 next upkeep, 2 until an event from its
 TREE read (every exile-and-return in one unit, a graveyard return among them: Rescue from the
@@ -91,7 +91,9 @@ Auction, Gerrymandering); `opponent` 2 / 2 (Sol'Kanar the Tainted, Zuko, Conflic
 `back` is `""` (`returns_what_it_took` refuses them, G124); every other link with `returns`
 has `back`. Known: phase writes no `enters_under` either for a return that states no
 controller, which CR 110.2a puts under the control of the player told to put it there (the
-ability's controller): 6 cards, 2 legal (Yorion, Sky Nomad; Unyielding Gatekeeper), read
+ability's controller): 15 links on 15 cards, 11 legal (Yorion, Sky Nomad; Unyielding
+Gatekeeper; the nine legal back-face Sagas returned "(front face up)", The Argent Etchings
+…), read
 `owner`, the same player for a permanent its controller owns (`unstated.txt`).
 
 **`transformed`**: what comes back is not the face that left: the return's
@@ -101,7 +103,7 @@ cards, all self-exiles: 51 front faces (29 front-face Sagas, Kytheon, Hero of Ak
 Norn, Ajani, Nacatl Pariah …) and 10 back-face Sagas (The Argent Etchings, Fate Reforged,
 The True Scriptures, Esper Terra …); no modal double-faced card's back face blinks itself.
 A tree's own `leave_links` does not know its face, so there only `enter_transformed` is read.
-Ten read from their text (`cards2.txt`, `cards3.txt`): Kytheon, Ajani, Nacatl Pariah,
+Eleven read from their text (`cards2.txt`, `cards3.txt`): Kytheon, Ajani, Nacatl Pariah,
 Jace, Vryn's Prodigy, Liliana, Heretical Healer, Nissa, Vastwood Seer, Chandra, Fire of
 Kaladesh, Elesh Norn and Sheoldred ("exile [it], then return [it] to the battlefield
 transformed under [its] owner's control"), Fable of the Mirror-Breaker ("Exile this Saga,
@@ -149,9 +151,9 @@ Guardian; Conqueror's Galleon); blinks only itself with no link or return read 3
 permanent leaves the battlefield 6 / 5 / 5, (a) CR 603.6c (Death or Glory, Dubious
 Challenge, Esper Origins); held link gaps 4, (b) (Kaya, Ghost Assassin's creature arm,
 Frenetic Sliver, Cosmic Intervention, Gossip's Talent); The Best of Both Worlds, (b) then
-unruled; under your control 2 / 2 / 1, (c) G122 (3); under an opponent's 2, (c) G124; an
-opponent's only 1, (c) G122 (2); redistributed 2 / 1 / 1, unruled; a sacrificed creature
-returned from the graveyard (Rescue from the Underworld), unruled. View only, maker: the 13
+(c) G127 (3); under your control 2 / 2 / 1, (c) G122 (3); under an opponent's 2, (c) G124; an
+opponent's only 1, (c) G122 (2); redistributed 2 / 1 / 1, (c) G127 (2); a sacrificed creature
+returned from the graveyard (Rescue from the Underworld), (c) G127 (1). View only, maker: the 13
 own until-leaves exiles, (c) boundary (2) (Glorious Protector, Idris, Safe Haven, Helvault,
 Wormfang Newt …; today they hold `permanent_etb|you|put`, `self_etb_payload`, `ltb_matters`
 and no blink key: `own-until-leaves.txt`). Key only, self-blink: the 22 other-face returns
@@ -171,7 +173,7 @@ Navigator to the maker view (the holder's blink, `yours`).
 
 The maker key's slice: 69 cards leave it and 13 enter; four bridge-ledger rows keep it on
 Kaya, Ghost Assassin, Frenetic Sliver, Cosmic Intervention and Gossip's Talent until their
-links exist (and The Best of Both Worlds if it is ruled a maker). The self-blink key's slice:
+links exist (none for The Best of Both Worlds: G127 (3)). The self-blink key's slice:
 25 leave, Estrid's Invocation enters, no ledger row. The per-tree form does not see a back
 face, so a lane emitting per tree must read the card's form for a transforming card. Readers
 re-checked against today's code: the design's section 3 holds, line numbers aside, with these
@@ -186,7 +188,12 @@ The first full dump (f24de531, `verdict-f24de531.txt`) found the mana number at 
 the maker view's side set was first named `_CAN_BE_YOURS`, the name the mana label
 `makes_mana` already bound to `{yours, each, either}`, and the second binding replaced the
 first, so every mana link a card makes for each player left the label (Gauntlet of Power,
-City Hall, Avatar of Growth). c1e96b3e renames it `_BLINK_CAN_TAKE_YOURS`. The full dump of
+City Hall, Avatar of Growth). c1e96b3e renames it `_BLINK_CAN_TAKE_YOURS`. With the rename
+undone, four tests fail (`test_links_mana.py::test_mana_each_player_adds_is_everyones`,
+`::test_a_search_each_player_makes_is_everyones`,
+`test_links_mana_who_receives.py::test_the_first_players_land_is_each_players_on_their_own_upkeep`,
+`test_links_mana_impact.py::test_a_limit_the_number_cannot_price_counts_once[Oath of
+Lieges]`): they were not run before that dump. The full dump of
 c1e96b3e (`dump-c1e96b3e/`, SRCHASH 5211ef4b…) against main dca5ed35's baseline
 (`verdict-c1e96b3e.txt`): `VERDICT: nothing the tuner reads moved (no scoring run needed)`;
 numbers, card basics, link values, lanes, need pages (Commander 503, Historic Brawl 342) and
