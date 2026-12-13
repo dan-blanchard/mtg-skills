@@ -61,6 +61,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_core_types,
     filter_mana_value_floor,
     is_opponent_cast_trigger_def,
+    is_ultimate,
     iter_nested_granted_effect_concepts,
     modify_cost_mode,
     opponent_scope_clause,
@@ -267,15 +268,28 @@ def _ir_removal_reach(card: dict) -> tuple[bool, int | None, bool] | None:
     Axe), never player-only damage (Screeching Soulbreaker's "1 damage to each
     opponent"), and an effect on the card itself reaches nothing (the shared walk
     counts any -X/-X). The floor is the lowest among the reaching effects (Your
-    Fate Ends Here → 3; ``None`` when any has none).
+    Fate Ends Here → 3; ``None`` when any has none). A planeswalker's ultimate
+    reaches nothing (``is_ultimate``; the coordinator's G118 and G132 (3)), the
+    damage of an emblem it makes included (Koth of the Hammer's [-5]), which the
+    shared walk's granted-body read does not hold back.
     """
     walkers = by_damage = False
     floors: list[int] = []
+    trees = trees_for(card, bulk=card)
+    ultimate = {
+        id(c.node)
+        for tree in trees
+        for unit in tree.units
+        if is_ultimate(unit, tree)
+        for c in iter_nested_granted_effect_concepts(unit.node)
+    }
     answers = (
-        *removal_edict_answers(card, soft=True),
-        *removal_edict_answers(card, "edict"),
+        *removal_edict_answers(card, soft=True, trees=trees),
+        *removal_edict_answers(card, "edict", trees=trees),
     )
     for c, types in answers:
+        if id(c.node) in ultimate:
+            continue  # an ultimate's emblem (G118)
         rt = recipient_tag(c.node)
         if rt == "SelfRef":
             continue  # a shrink on the card itself (Loot, the Anomaly's -2/-0)
