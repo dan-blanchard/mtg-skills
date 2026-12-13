@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk import (
     iter_typed_nodes,
     keyword_resource_events,
     lets_you_play_exiled,
+    milled_set,
     mod_keyword_name,
     modal_mode_description,
     normalised_keyword_name,
@@ -103,8 +104,12 @@ from mtg_utils._card_ir.crosswalk import (
     walk_effect_chain,
     watches_enchanted_opponent,
     watches_itself,
+    zone_change_origins,
 )
-from mtg_utils._card_ir.crosswalk.reads import EXTRA_STEP_TRIGGER_PHASES
+from mtg_utils._card_ir.crosswalk.reads import (
+    EXTRA_STEP_TRIGGER_PHASES,
+    mill_reaches_you,
+)
 from mtg_utils._card_ir.mirror.runtime import (
     TypedMirrorNode,
 )
@@ -2835,6 +2840,17 @@ def _topdeck_stack(tree: ConceptTree) -> list[Signal]:
                 or (ttag == "Any" and unit_is_self_tutor(unit) is True)
             ):
                 origins.add(_stacked_card_origin(unit, tgt))
+                continue
+            # Cards a mill of your library put into your graveyard (CR
+            # 701.17a), put back on top: your library, stacked from your
+            # graveyard ("mill four cards, then you may put a creature or land
+            # card from among the milled cards on top of your library" —
+            # Lluwen, Imperfect Naturalist).
+            mill = milled_set(unit.node, node)
+            if mill is not None and mill_reaches_you(unit, mill):
+                origins.update(
+                    zone.lower() for zone in zone_change_origins(node, unit.node)
+                )
         # A "put a card from your hand on top of your library" COST (Leashling,
         # Penance, Hidden Retreat) is an ``EffectCost`` leaf around the put.
         for leaf, _how in controller_paid_cost_leaves(unit):

@@ -777,26 +777,29 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   zone and no controller: every read takes it as a tuck of a permanent on
   the battlefield, either player's. To mill is to put cards from the top of
   a library into that player's graveyard (CR 701.17a), so the card put is a
-  card in its controller's graveyard, no permanent (CR 110.1). It is
-  written in the form phase types after a mill for "you may put a land
-  card from your graveyard on top of your library" (Glowspore Shaman; an
-  ``Or`` of such filters — Halo-Charged Skaab): each arm with ``controller:
-  You`` and ``InZone`` ``Graveyard``, wider than the text on your own side
-  only (any such card of your graveyard, not only a milled one). Phase's
-  form for "from among the milled cards" into a hand, a ``TrackedSetFiltered``
-  of the mill's set (Dredger's Insight), is not taken: no read takes a zone
-  from it for a put on a library, so the card would lose the
-  ``topdeck_stack`` keys it holds by its put. Gate: a
+  card in its controller's graveyard, no permanent (CR 110.1), and only one
+  of the cards that mill put there. It is written in the form phase types
+  for "an artifact, creature, or land card from among the milled cards"
+  (Dredger's Insight, into a hand): a ``TrackedSetFiltered`` of the mill's
+  set whose filter is the put's own ``Or``. A read that asks where such a
+  set's cards are takes the zone the mill put them in
+  (``crosswalk.zone_change_origins`` given the ability's root, over
+  ``crosswalk.milled_set``): the card-draw ``select`` link and the
+  ``topdeck_stack`` keys. A read of a filter's own zone sees none, so no
+  graveyard recursion and no "cards reaching your graveyard" need is read
+  off it: the card put was in the library when the ability began. Gate: a
   ``PutAtLibraryPosition`` right after a ``Mill`` of the ``Controller``'s
   library whose filter (a ``Typed``, or an ``Or`` of them) names no zone and
   no controller; no description check, the structure alone being exact:
-  census at v0.133.0 (``impact/removal-keys-2-fixes/lluwen-census.txt``),
-  of the eight faces with a ``PutAtLibraryPosition`` after a ``Mill`` (four
-  right after one) it is the only one whose filter names no zone (Glowspore
+  census at v0.133.0 (``impact/lluwen-milled-set/census.txt``), of the
+  eight faces with a ``PutAtLibraryPosition`` after a ``Mill`` (four right
+  after one) it is the only one whose filter names no zone (Glowspore
   Shaman, Halo-Charged Skaab, Sequestered Stash, Flitting Guerrilla and
   Stillness in Motion name the graveyard; Scroll Rack and Tibalt's Trickery
-  put cards the card exiled). ``test_milled_card_put_canary`` fails
-  once phase types the zone.
+  put cards the card exiled); of the 67 instructions on 65 faces that act
+  on a tracked set of milled cards once corrected, it is the only one that
+  puts a card on a library (54 into a hand, 10 onto the battlefield, two
+  plays). ``test_milled_card_put_canary`` fails once phase types the zone.
 
 * **A target "you own" with the owner dropped.** "Exile target nontoken
   creature you own and the top two cards of your library in a face-down
@@ -3249,21 +3252,12 @@ def _milled_card_puts(rec: dict) -> list[dict]:
     ]
 
 
-#: Phase's zone property for a card in a graveyard ("a land card from your
-#: graveyard" — Glowspore Shaman).
-_IN_GRAVEYARD = {"type": "InZone", "zone": "Graveyard"}
-
-
-def _in_your_graveyard(filt: dict) -> None:
-    """Write ``filt`` (in place) as phase types a card in your graveyard: each
-    ``Typed`` arm with ``controller: You`` and ``InZone`` ``Graveyard`` (Halo-Charged
-    Skaab's ``Or``, Glowspore Shaman's one filter)."""
-    for arm in filt.get("filters") or () if filt.get("type") == "Or" else (filt,):
-        arm["controller"] = "You"
-        arm["properties"] = [
-            *(arm.get("properties") or ()),
-            copy.deepcopy(_IN_GRAVEYARD),
-        ]
+def _among_the_milled(filt: dict) -> dict:
+    """ "a creature or land card from among the milled cards" as phase types
+    it after a mill (Dredger's Insight's "an artifact, creature, or land card
+    from among the milled cards"): a ``TrackedSetFiltered`` of the mill's set,
+    its filter the put's own."""
+    return {"type": "TrackedSetFiltered", "id": 0, "filter": filt}
 
 
 def _dealt_this_turn(dealt: int) -> dict:
@@ -3570,7 +3564,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     for effect in milled_puts:
         target = memo[id(effect)]
         assert isinstance(target, dict)
-        _in_your_graveyard(target["target"])
+        target["target"] = _among_the_milled(target["target"])
     for effect in made_with_it:
         target = memo[id(effect)]
         assert isinstance(target, dict)

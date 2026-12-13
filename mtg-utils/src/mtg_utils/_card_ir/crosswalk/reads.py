@@ -5041,15 +5041,55 @@ def filter_named_zones(filt: object) -> tuple[str, ...]:
     return (*filter_inzone_zones(filt), *filter_inanyzone_zones(filt))
 
 
-def zone_change_origins(node: TypedMirrorNode) -> tuple[str, ...]:
+def zone_change_origins(
+    node: TypedMirrorNode, root: object | None = None
+) -> tuple[str, ...]:
     """The zones a zone-change effect takes its object from: its own
     ``origin``, or, when phase names none, the zones the object's filter says
     it is in (:func:`filter_named_zones` — "from your hand or from the command
-    zone", Next of Kin; "from your hand or graveyard", Swift Warkite)."""
+    zone", Next of Kin; "from your hand or graveyard", Swift Warkite). Given
+    the ability's ``root``, the cards of a tracked set an earlier mill of the
+    chain made (:func:`milled_set`) are in the zone that mill put them in, a
+    graveyard (CR 701.17a: "that player puts that many cards from the top of
+    their library into their graveyard"): "you may put a creature or land
+    card from among the milled cards on top of your library" (Lluwen,
+    Imperfect Naturalist's put as the correction layer writes it)."""
     origin = getattr(node, "origin", None)
     if isinstance(origin, str):
         return (origin,)
-    return filter_named_zones(effect_filter(node))
+    zones = filter_named_zones(effect_filter(node))
+    if zones or root is None:
+        return zones
+    destination = getattr(milled_set(root, node), "destination", None)
+    return (destination,) if isinstance(destination, str) else ()
+
+
+#: What a tracked set may be stamped as caused by for it to be the cards a
+#: mill put into a graveyard: nothing ("from among the milled cards" —
+#: Dredger's Insight) or the mill ("milled this way" — Blanchwood Prowler).
+_MILLED_CAUSES: frozenset[object] = frozenset({None, MISSING, "Milled"})
+
+
+def milled_set(root: object, effect_node: object) -> TypedMirrorNode | None:
+    """The ``Mill`` whose cards ``effect_node`` acts on, where its target is a
+    tracked set (``TrackedSet`` / ``TrackedSetFiltered``) of the nearest
+    earlier clause of its chain (:func:`acts_on_earlier_result`) and that
+    clause is a mill into a graveyard (CR 701.17a; a ``Mill`` to another zone
+    is no mill: Scroll Rack's swap): "mill four cards. You may put an
+    artifact, creature, or land card from among the milled cards into your
+    hand" (Dredger's Insight). ``None`` otherwise, or where phase stamps the
+    set as caused by something else."""
+    target = getattr(effect_node, "target", None)
+    if tag_of(target) not in _TRACKED_SET_TAGS:
+        return None
+    if getattr(target, "caused_by", None) not in _MILLED_CAUSES:
+        return None
+    earlier = acts_on_earlier_result(root, effect_node)
+    if tag_of(earlier) != "Mill" or getattr(earlier, "destination", None) != (
+        "Graveyard"
+    ):
+        return None
+    return cast("TypedMirrorNode", earlier)
 
 
 # The card types a ``Typed`` filter must not carry for its ``Named`` property to name a

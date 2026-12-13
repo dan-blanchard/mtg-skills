@@ -2901,29 +2901,35 @@ def test_milled_card_put_canary():
     """Lluwen, Imperfect Naturalist's "mill four cards, then you may put a
     creature or land card from among the milled cards on top of your library":
     phase types the put's ``Or`` of ``Creature`` and ``Land`` with no zone, so
-    every read takes it as a tuck of a permanent. The stage writes Glowspore
-    Shaman's "a land card from your graveyard" (``controller: You`` and
-    ``InZone`` ``Graveyard`` on each arm); Glowspore Shaman, which names its
-    graveyard, is left alone."""
+    every read takes it as a tuck of a permanent. The stage writes the form
+    phase types for Dredger's Insight's "an artifact, creature, or land card
+    from among the milled cards": a ``TrackedSetFiltered`` of the mill's set
+    holding the put's own filter. Glowspore Shaman, whose put names its
+    graveyard, and Dredger's Insight, already in that form, are left alone."""
     (rec,) = test_phase_records("Lluwen, Imperfect Naturalist")
 
     def put(face: dict) -> dict:
         return face["triggers"][0]["execute"]["sub_ability"]["effect"]
 
-    arms = put(rec)["target"]["filters"]
-    assert all(
-        arm.get("controller") is None and not arm.get("properties") for arm in arms
-    ), (
+    target = put(rec)["target"]
+    zoneless = target.get("type") == "Or" and all(
+        arm.get("controller") is None and not arm.get("properties")
+        for arm in target.get("filters") or ()
+    )
+    assert zoneless, (
         "misparsed_shapes milled card put: RETIRE-READY — phase types the zone "
         "of Lluwen, Imperfect Naturalist's put. Delete _milled_card_puts and "
         "this canary."
     )
     fixed = put(correct_misparsed_shapes(rec))
     assert fixed["type"] == "PutAtLibraryPosition"
-    for arm in fixed["target"]["filters"]:
-        assert arm["controller"] == "You"
-        assert arm["properties"] == [{"type": "InZone", "zone": "Graveyard"}]
-    assert all(arm.get("controller") is None for arm in put(rec)["target"]["filters"])
+    assert fixed["target"] == {"type": "TrackedSetFiltered", "id": 0, "filter": target}
+    assert put(rec)["target"]["type"] == "Or"  # the record itself untouched
+    (insight,) = test_phase_records("Dredger's Insight")
+    phase_form = insight["triggers"][1]["execute"]["sub_ability"]["effect"]["target"]
+    assert phase_form.keys() == fixed["target"].keys()
+    assert phase_form["type"] == "TrackedSetFiltered"
+    assert correct_misparsed_shapes(insight) is insight
     (shaman,) = test_phase_records("Glowspore Shaman")
     assert correct_misparsed_shapes(shaman) is shaman
 

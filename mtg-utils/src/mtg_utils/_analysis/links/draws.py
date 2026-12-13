@@ -87,12 +87,14 @@ from mtg_utils._card_ir.crosswalk.reads import (
     linked_exile_uses,
     list_field,
     memo_on,
+    milled_set,
     once_with_its_removal,
     replacement_event_tag,
     static_mode_tag,
     tag_of,
     token_creator_side,
     unit_repeats,
+    zone_change_origins,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
@@ -2504,17 +2506,29 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
     """A ``PutAtLibraryPosition`` that puts a card from a graveyard or exile on
     top of its owner's library: a card a later draw finds (``select``). A put
     from a hand is a fact of the links beside it (Brainstorm); a permanent put
-    on top is the leave family's; one after a search is read with the search."""
+    on top is the leave family's; one after a search is read with the search.
+    A card from among the cards an earlier mill of the chain put into a
+    graveyard (``reads.milled_set``; its zone by ``reads.zone_change_origins``
+    given the root, CR 701.17a) is one of the milled player's own cards:
+    whose by the mill's player (``reads.instruction_player``). "mill four
+    cards, then you may put a creature or land card from among the milled
+    cards on top of your library" (Lluwen, Imperfect Naturalist)."""
     step = read.steps[at]
     node = step.node
     target = getattr(node, "target", None)
     zone = _zone_of(target)
+    whose = _hand_owner(target)
+    mill = None if zone else milled_set(read.root, node)
+    if mill is not None:
+        zone = next(iter(zone_change_origins(node, read.root)), "")
+        whose = _whose(
+            read.tree, read.unit, read.root, mill, getattr(mill, "target", None)
+        )
     if zone not in ("Graveyard", "Exile"):
         return None
     if tag_of(getattr(node, "position", None)) != "Top":
         return None
     amount, kind, counts = _amount(getattr(node, "count", None))
-    whose = _hand_owner(target)
     facts = _base(read, step, "select", "PutAtLibraryPosition", "CR 401.4", whose)
     facts["from_zone"] = zone
     return DrawLink(

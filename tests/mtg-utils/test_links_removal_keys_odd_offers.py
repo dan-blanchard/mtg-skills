@@ -231,7 +231,8 @@ def test_lluwen_puts_a_milled_card_no_permanent():
     # is in a graveyard (CR 701.17a), no permanent: no leave link (it was a
     # tuck of either player's creature or land), out of the removal row and
     # the "Land destruction" page; the put is a card a later draw finds (a
-    # ``select``), as Glowspore Shaman's "a land card from your graveyard".
+    # ``select``), as Glowspore Shaman's "a land card from your graveyard",
+    # though only one of the cards Lluwen milled (``test_links_milled_set``).
     card = test_card("Lluwen, Imperfect Naturalist")
     assert not card_leave_links(card)
     assert "land_destruction" not in _keys("Lluwen, Imperfect Naturalist")
