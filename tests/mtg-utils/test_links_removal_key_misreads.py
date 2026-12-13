@@ -137,4 +137,10 @@ def _land_only(name: str) -> None:
     assert card_key_view_links(test_card(name), "land_destruction")
 
 
+def test_an_enchanted_land_destroyed_is_land_destruction():
+    """'Enchant nonbasic land / When enchanted land becomes tapped, destroy
+    it' (Uncontrolled Infestation; a misparsed_shapes row)."""
+    _land_only("Uncontrolled Infestation")
+
+
 # ── A target read as yours ────────────────────────────────────────────────────

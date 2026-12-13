@@ -3115,3 +3115,23 @@ def test_rest_destroyed_canary(name):
 )
 def test_rest_destroyed_grammar(text, kind):
     assert rest_destroyed(text) == kind
+
+
+@pytest.mark.retirement_canary
+def test_untyped_enchanted_trigger_canary():
+    """Uncontrolled Infestation's "Enchant nonbasic land / When enchanted land
+    becomes tapped, destroy it": phase gives the face no ``Enchant`` keyword
+    and its trigger watches ``AttachedTo``, untyped. The stage writes Gremlin
+    Infestation's ``Typed`` land with ``EnchantedBy``; Kudzu, whose keyword
+    types it, is left alone."""
+    (rec,) = test_phase_records("Uncontrolled Infestation")
+    assert rec["triggers"][0]["valid_card"] == {"type": "AttachedTo"}, (
+        "misparsed_shapes untyped enchanted trigger: RETIRE-READY — phase types "
+        "the watch. Delete _untyped_enchanted_triggers and this canary."
+    )
+    assert not any("Enchant" in kw for kw in rec["keywords"] if isinstance(kw, dict))
+    fixed = correct_misparsed_shapes(rec)["triggers"][0]["valid_card"]
+    assert fixed["type_filters"] == ["Land"]
+    assert fixed["properties"] == [{"type": "EnchantedBy"}]
+    (kudzu,) = test_phase_records("Kudzu")
+    assert correct_misparsed_shapes(kudzu) is kudzu

@@ -2648,6 +2648,24 @@ def names_a_player(phrase: str) -> bool:
     return _PLAYER_PHRASE.run(phrase.strip()) is not None
 
 
+# ── A trigger on the enchanted permanent ───────────────────────────────────────
+
+_ENCHANTED_EVENT = comb.seq(
+    comb.keyword({"when", "whenever"}),
+    comb.keyword({"enchanted"}),
+    comb.keyword(_CHOSEN_TYPES),
+)
+
+
+def enchanted_trigger_type(text: str) -> str | None:
+    """The card type of the enchanted permanent a trigger opens on: "When
+    enchanted land becomes tapped, destroy it." (Uncontrolled Infestation)
+    names a land, "When enchanted creature dies, …" (Decomposition) a
+    creature. ``None`` for a trigger opening on anything else."""
+    read = _ENCHANTED_EVENT.run(text.strip())
+    return None if read is None else _CHOSEN_TYPES[read[0][2]]
+
+
 # ── A draw trigger's card ──────────────────────────────────────────────────────
 
 _DRAWN_CARD = comb.seq(

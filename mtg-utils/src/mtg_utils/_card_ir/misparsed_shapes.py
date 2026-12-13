@@ -889,6 +889,22 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   party: left. ``test_rest_destroyed_canary`` fails once phase types the
   rest.
 
+* **An Aura's trigger on its enchanted permanent with the enchant
+  restriction dropped.** "Enchant nonbasic land / When enchanted land
+  becomes tapped, destroy it." (Uncontrolled Infestation) has no ``Enchant``
+  keyword in phase's record (phase drops an enchant restriction it cannot
+  parse: 27 faces at v0.133.0 open on one and carry no keyword), and its
+  trigger watches ``AttachedTo``, so nothing types the permanent (CR
+  303.4a), and the destroy names no type.
+  Where the trigger opens on "When[ever] enchanted <type>" (the shared
+  clause grammar, :func:`~mtg_utils._card_ir.clause_grammar.
+  enchanted_trigger_type`), its ``valid_card`` is written as phase writes
+  "When enchanted artifact is put into a graveyard" (Gremlin Infestation: a
+  ``Typed`` of the type with ``EnchantedBy``). Two at v0.133.0: Uncontrolled
+  Infestation and Decomposition ("When enchanted creature dies, its
+  controller loses 2 life"). ``test_untyped_enchanted_trigger_canary``
+  fails once phase types the keyword.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -917,6 +933,7 @@ from mtg_utils._card_ir.clause_grammar import (
     chosen_creature,
     copies_each_chosen,
     drawn_card_subtype,
+    enchanted_trigger_type,
     escape_trigger,
     guard_sentence,
     lead_object,
@@ -2318,6 +2335,39 @@ def _rest_destroyed(rec: dict) -> list[tuple[dict, str]]:
     ]
 
 
+def _has_enchant(rec: dict) -> bool:
+    """Whether the face carries phase's ``Enchant`` keyword."""
+    return any(
+        isinstance(kw, dict) and "Enchant" in kw for kw in rec.get("keywords") or ()
+    )
+
+
+def _untyped_enchanted_triggers(rec: dict) -> list[tuple[dict, str]]:
+    """Each trigger of an Aura face phase gave no ``Enchant`` keyword that
+    watches ``AttachedTo`` and opens on "When[ever] enchanted <type>" (the
+    shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.enchanted_trigger_type`), with
+    that type: phase dropped the enchant restriction ("Enchant nonbasic land"
+    — Uncontrolled Infestation; "Enchant black creature" — Decomposition; the
+    two at v0.133.0), which is all that types the permanent the Aura is on
+    (CR 303.4a), so the trigger's own words name it."""
+    card_type = rec.get("card_type") or {}
+    if not isinstance(card_type, dict) or "Aura" not in (
+        card_type.get("subtypes") or ()
+    ):
+        return []
+    if _has_enchant(rec):
+        return []
+    return [
+        (trig, kind)
+        for trig in rec.get("triggers") or ()
+        if isinstance(trig, dict)
+        and (trig.get("valid_card") or {}).get("type") == "AttachedTo"
+        and (kind := enchanted_trigger_type(str(trig.get("description") or "")))
+        is not None
+    ]
+
+
 def _fallback_players_damaged(rec: dict) -> list[dict]:
     """Each ``DealDamage`` of ``Any`` on a face whose ``TargetFallback`` parse
     warning (phase: "parse_target could not classify") names a player (the
@@ -3638,8 +3688,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
     rests = _rest_destroyed(rec)
+    enchanted_watches = _untyped_enchanted_triggers(rec)
     attached_controllers = _attached_controllers_damaged(rec)
     found = (
+        enchanted_watches,
         rests,
         spell_sources,
         fallback_players,
@@ -3697,6 +3749,15 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for trig, kind in enchanted_watches:
+        target = memo[id(trig)]
+        assert isinstance(target, dict)
+        target["valid_card"] = {
+            "type": "Typed",
+            "type_filters": [kind],
+            "controller": None,
+            "properties": [{"type": "EnchantedBy"}],
+        }
     for effect, kind in rests:
         target = memo[id(effect)]
         assert isinstance(target, dict)
