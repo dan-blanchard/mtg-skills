@@ -25,7 +25,7 @@ from mtg_utils._proof_kit.verdict import verdict
 BANNER = (
     "=== QUICK COMPARISON (need pages recomputed for changed cards only): NO MERGE "
     "PROOF; "
-    "one full dump run is the gate before every merge ==="
+    "one full dump.sh run is the gate before every merge ==="
 )
 
 

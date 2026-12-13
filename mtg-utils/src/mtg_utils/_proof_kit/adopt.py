@@ -14,7 +14,17 @@ pair of (``KITHASH``, ``DATA``) stamps in ``<root>/kit-equivalence.json``. ``ado
 then copies an old kit's finished baseline into ``<root>/baselines/<its tree>/`` with
 this kit's stamps, but only when its (``KITHASH``, ``DATA``) is a recorded pair, its
 ``MADE`` records every dump file with its sha256 and it holds ``DONE`` and no ``QUICK``.
-Its ``dump.duckdb`` is not copied (rebuild it). The workers' statements are the old
+Its ``dump.duckdb`` is not copied (rebuild it). Where the old folder holds ``COMMIT``,
+its name must be the tree of that commit's ``mtg-utils/src`` in the checkout (``git
+rev-parse <commit>:mtg-utils/src``), or it is refused. The CLI holds the account's dump
+lock around it.
+
+What ``adopt`` assumes: an installed baseline's ``DATA`` never named the bulk (the
+installed runner's cache held phase's card-data only, so ``DATA`` hashed that alone),
+so ``adopt`` takes the old baseline to have been dumped over the bulk the proof's own
+new dump read (the new ``DATA`` it writes names that bulk). It cannot tell a baseline
+dumped over another bulk; every kept baseline was dumped after the real bulk of
+2026-11-17 was downloaded. The workers' statements are the old
 kit's, so the same code over the same card data writes the same bytes; a later change to
 a worker changes ``KITHASH`` again, and no record names the new one until a new proof is
 made.
@@ -26,6 +36,7 @@ import gzip
 import hashlib
 import json
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -138,14 +149,33 @@ def prove(root: Path, old: Path, new: Path, say=print) -> int:  # noqa: ANN001
     return 0
 
 
-def adopt(root: Path, old: Path, say=print) -> int:  # noqa: ANN001
+def _tree_of(repo: Path, commit: str) -> str | None:
+    out = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet",
+         f"{commit}:mtg-utils/src"],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def adopt(root: Path, old: Path, say=print, repo: Path | None = None) -> int:  # noqa: ANN001
     """Copy ``old`` (another kit's baseline) into ``<root>/baselines/<its name>`` with
-    this kit's stamps, where a proof recorded its stamp pair."""
+    this kit's stamps, where a proof recorded its stamp pair. ``repo``: the checkout
+    whose history names the trees of the old folders' ``COMMIT`` stamps."""
     old = old.resolve()
     why = _finished(old)
     if why:
         say(f"REFUSED: {why}")
         return 2
+    commit = stamp(old, "COMMIT")
+    if commit is not None:
+        tree = _tree_of(repo, commit) if repo is not None else None
+        if tree != old.name:
+            say(
+                f"REFUSED: {old}'s name is not the mtg-utils/src tree of its COMMIT "
+                f"{commit} ({tree or 'unknown to the checkout'})"
+            )
+            return 2
     kh = kithash()
     pair = (stamp(old, "KITHASH"), stamp(old, "DATA"))
     match = [

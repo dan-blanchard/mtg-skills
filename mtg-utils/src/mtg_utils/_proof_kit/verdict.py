@@ -18,6 +18,8 @@ Changes after the second check (the verification of phase C part one's fix round
 2026-12-04): a value key missing on BOTH sides, an ERR in lanes on either side, and the table
 scan's own anomalies (errors, pair atoms, closure-neither atoms, a row missing from the scan,
 an unexplained atom the base does not also have) reach the verdict line too.
+The in-repo kit (2026-12-14): a side whose SRCHASH is missing, empty or the hash of no
+file makes the proof not valid (a dump of a source that did not exist).
 Kit v2 (2026-12-12, drafts/brief-kit-v2.md). Tier a, in every dump: ``events`` per board in
 pool.json (the removal floor's per-card value, which the tuner reads: a move is a tuner-read
 move) and each card's basics (``card``: type line, mana value, formats). Tier b, in FULL
@@ -39,6 +41,8 @@ import collections
 import gzip
 import json
 import os
+
+from mtg_utils._proof_kit.dump import empty_srchash
 
 TUNER = {"theirs", "yours", "bodies", "removal_row", "wipe_row", "events"}
 NEED_READ = {
@@ -95,6 +99,12 @@ def verdict(base: str, head: str) -> None:
         if not os.path.exists(f"{side}/DONE"):
             invalid.append(
                 f"{os.path.basename(side)} has no DONE (dump unfinished or failed)"
+            )
+    for side in (A, B):  # the in-repo kit: a dump of no source tree compares as nothing
+        if empty_srchash(stamp(side, "SRCHASH")):
+            invalid.append(
+                f"{os.path.basename(side)}'s SRCHASH is missing, empty or the hash of no "
+                "file (the dump ran on no source tree)"
             )
     for name in ("KITHASH", "DATA"):
         a, b = stamp(A, name), stamp(B, name)

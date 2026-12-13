@@ -17,9 +17,11 @@ the tuning, the three scoreboards side by side (``scoreboard.py`` of that commit
 under ``/usr/bin/time -l``) against the last full run's ``sb-<set>-<sbbase>.json``.
 
 The cache is refused as the proof kit's is (``cache.refuse``: never the real cache, the
-bulk linked in), and linked from the real card data only when it does not exist yet (an
-existing scoring cache is used as it is). ONE scoring run at a time (the scoring root's
-lock); a scoring run and a dump may overlap. A run refuses a tag whose files exist (a
+bulk linked in, the kit's marker), and linked from the real card data only when it does
+not exist yet (an existing scoring cache is used as it is: ``cache.mark`` gives it the
+marker, or refuses it if it holds card data the kit did not link). ONE scoring run at a
+time on this account (``lock.SCORE_LOCK``, every process of the run holding it); a
+scoring run and a dump may overlap. A run refuses a tag whose files exist (a
 run's output is never overwritten).
 """
 
@@ -36,6 +38,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from mtg_utils._proof_kit import cache as kit_cache
+from mtg_utils._proof_kit import lock as kit_lock
 from mtg_utils._proof_kit.dump import _side_by_side
 
 SETS = ("25", "ho", "fresh")
@@ -87,6 +90,7 @@ def ci_checks(tree: Path, log: Path) -> None:
                 cmd,
                 cwd=cwd,
                 env={**env, **(extra or {})},
+                pass_fds=kit_lock.pass_fds(),
                 capture_output=True,
                 text=True,
                 check=False,
@@ -202,6 +206,8 @@ class Run:
             return 2
         if not self.cache.exists():
             kit_cache.prepare(self.cache)
+        else:  # an existing scoring cache is used as it is: marked, nothing linked
+            kit_cache.mark(self.cache)
         kit_cache.refuse(self.cache)
         self.tree.parent.mkdir(parents=True, exist_ok=True)
         add = subprocess.run(
@@ -273,6 +279,7 @@ class Run:
                 ["uv", "run", "build-signals-index"],
                 cwd=mu,
                 env=env,
+                pass_fds=kit_lock.pass_fds(),
                 stdout=fh,
                 stderr=subprocess.STDOUT,
                 check=False,
@@ -290,6 +297,7 @@ class Run:
                     ["uv", "run", "python", f"{audit}/misses.py", str(sroot)],
                     cwd=mu,
                     env=env,
+                    pass_fds=kit_lock.pass_fds(),
                     stdout=fh,
                     stderr=subprocess.STDOUT,
                     check=False,
@@ -325,6 +333,7 @@ class Run:
                         ],
                         cwd=mu,
                         env=env,
+                        pass_fds=kit_lock.pass_fds(),
                         stdout=out,
                         stderr=err,
                         check=False,

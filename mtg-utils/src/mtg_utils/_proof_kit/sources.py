@@ -12,7 +12,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from mtg_utils._proof_kit.dump import FAILED, REFUSED, _err, _say, dump, kithash, stamp
+from mtg_utils._proof_kit.dump import (
+    FAILED,
+    REFUSED,
+    _err,
+    _say,
+    dump,
+    empty_srchash,
+    kithash,
+    source_refusal,
+    stamp,
+)
 
 ARCHIVED = ("mtg-utils/src", "tests/fixtures/phase_mirror_schema.json")
 
@@ -41,6 +51,10 @@ def archive(repo: Path, rev: str, into: Path) -> None:
         raise RuntimeError(f"git archive {rev} failed")
 
 
+class SourceError(Exception):
+    """A source a dump refuses to run: no folder or revision, or no package in it."""
+
+
 class Source:
     """A dump's source: a folder holding ``mtg-utils/src`` (a worktree, an archive copy)
     as it is, or a git revision of the kit's repo archived under ``<root>/tmp`` for the
@@ -50,11 +64,19 @@ class Source:
         self._made: Path | None = None
         p = Path(spec).expanduser()
         if p.is_dir():
-            if not (p / "mtg-utils" / "src").is_dir():
-                raise RuntimeError(f"{p} holds no mtg-utils/src")
+            why = source_refusal(p)
+            if why:
+                raise SourceError(f"REFUSED: {why}")
             self.path = p.resolve()
             return
-        sha = git(repo, "rev-parse", f"{spec}^{{commit}}")
+        sha = git(
+            repo, "rev-parse", "--verify", "--quiet", f"{spec}^{{commit}}", check=False
+        )
+        if not sha:
+            raise SourceError(
+                f"REFUSED: the source {spec} is neither a folder nor a revision of "
+                f"{repo}"
+            )
         tmp.mkdir(parents=True, exist_ok=True)
         self._made = Path(tempfile.mkdtemp(prefix=f"src-{sha[:12]}-", dir=tmp))
         archive(repo, sha, self._made)
@@ -80,6 +102,12 @@ def baseline(repo: Path, rev: str, root: Path, cache: Path) -> int:
     out = root / "baselines" / tree
     kh = kithash()
     have = stamp(out, "KITHASH")
+    if (out / "SRCHASH").exists() and empty_srchash(stamp(out, "SRCHASH")):
+        _err(
+            f"REFUSED: {out}'s SRCHASH is empty or the hash of no file (a dump of no "
+            f"source tree): move it aside (mv {out} {out}-nosource) and run again"
+        )
+        return REFUSED
     if have is not None and have != kh:
         _err(
             f"REFUSED: {out} was dumped by another kit (KITHASH {have}, this kit's "

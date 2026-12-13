@@ -9,7 +9,9 @@ never run in CI. See ``docs/proof-kit.md`` ("The scoring runs").
 
 The scoring root is ``--root``, else ``$MTG_SKILLS_PRECON_SCORE_DIR``, else
 ``~/mtg-skills-work/precon-score``: ``roots/<set>/`` (the decks, articles, budgets),
-``cache-X/`` (the private cache), and every run's files. One scoring run at a time.
+``cache-X/`` (the private cache), and every run's files. One scoring run at a time on
+this account (``precon-score.lock`` in the real mtg-skills cache root, or in
+``$MTG_SKILLS_PROOF_KIT_LOCK_DIR``), held by every process the run starts.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import subprocess
 import sys
 
 from mtg_utils._proof_kit import cache as kit_cache
-from mtg_utils._proof_kit.lock import LockTimeout, held
+from mtg_utils._proof_kit.lock import SCORE_LOCK, LockTimeout, held, lock_path
 from mtg_utils._proof_kit.roots import RootError, checkout, precon_score_root
 from mtg_utils._proof_kit.score import Run
 
@@ -77,7 +79,9 @@ def main(argv: list[str] | None = None) -> None:
             ci=not getattr(args, "no_ci", False),
         )
         with held(
-            root / "precon-score.lock", f"{args.command} {args.run}", wait=args.wait
+            lock_path(SCORE_LOCK),
+            f"{args.command} {args.run} (root {root})",
+            wait=args.wait,
         ):
             sys.exit(run.go())
     except (RootError, kit_cache.CacheError, LockTimeout, ValueError) as exc:

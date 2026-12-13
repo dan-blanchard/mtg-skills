@@ -12,19 +12,26 @@ runs, not what it makes:
   the target.
 - THE PRIVATE CACHE. Every worker runs with ``MTG_SKILLS_CACHE_DIR`` the work root's
   ``cache/`` (``cache.prepare`` links the card data in), ``MTG_SKILLS_TREE_STORE=none``,
-  ``MTG_SKILLS_CARD_IR_SPANS=none``, ``PYTHONHASHSEED=0``; the cache is refused before
-  any step (``cache.refuse``) and again by each worker (``_kit_guard.check``).
+  ``MTG_SKILLS_CARD_IR_SPANS=none``, ``PYTHONHASHSEED=0``, and the network closed to
+  it (``cache.NO_NETWORK``); the cache is refused before any step (``cache.refuse``)
+  and again by each worker (``_kit_guard.check``), and so is a cache missing the phase
+  data of the target's ``PHASE_TAG`` (``cache.phase_refusal``: a dump never downloads).
+- THE SOURCE. A source with no ``mtg-utils/src/mtg_utils`` package, or no ``.py`` file
+  in it, is refused before any stamp is written (``source_refusal``): its workers would
+  import some other ``mtg_utils`` and stamp an empty ``SRCHASH``.
 - ORCHESTRATION in Python: the steps' two tracks are threads running subprocesses, the
   need pages three processes side by side, as before (measured peaks: the quick phase
   4.9 GB, the need pages 6.2 GB, under the owner's 7 GB for a dump); the wait for
-  another dump is the work root's lock (``lock.held``), which the CLI takes around a
-  whole command.
+  another dump is the account's one dump lock (``lock.held``), which the CLI takes
+  around a whole command and every worker inherits (``lock.pass_fds``).
 
 STAMPS (each a file in the dump folder): ``SRCHASH`` (the target's ``mtg-utils/src``:
 every ``*.py``, ``*.json`` and ``*.toml`` file, ``shasum`` lines over the sorted ``./``
 paths, hashed: the installed definition, so the same tree stamps the same), ``KITHASH``
-(``kithash``: the bytes of the eight workers that write dump files, the guard, this
-module and ``cache.py``), ``DATA`` (``cache.data_stamp``), ``MADE`` (each file a step
+(``kithash``: the bytes of what can change a dump's bytes, ``STAMPED``: the nine workers
+that write dump files, ``needs_quick.py`` included, this module and ``quick.py``; not
+the guard, ``cache.py`` or the lock, whose safety fixes must not invalidate every
+baseline), ``DATA`` (``cache.data_stamp``), ``MADE`` (each file a step
 moved into place, with its sha256), ``DONE`` (a finished full dump), ``QUICK`` (a quick
 dump's report; its ``KITHASH`` is ``QUICK-not-a-full-dump:<kit hash>``), ``COMMIT`` (a
 baseline's).
@@ -44,11 +51,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mtg_utils._proof_kit import cache as kit_cache
+from mtg_utils._proof_kit import lock as kit_lock
 
 HERE = Path(__file__).resolve().parent
 WORKERS = HERE / "workers"
 # the files KITHASH covers, in this order: the installed kit's eight workers in its
-# order, the guard, then what replaced its runner and dump.sh (this module, cache.py)
+# order, the quick dump's worker, then what replaced its runner and dump.sh (this
+# module) and dump_quick.sh (quick.py). What cannot change a dump's bytes is left out
+# (the guard, cache.py, lock.py), so a safety fix keeps every baseline comparable.
 STAMPED = (
     *(
         WORKERS / f
@@ -61,11 +71,11 @@ STAMPED = (
             "poolx.py",
             "needs.py",
             "needs_merge.py",
-            "_kit_guard.py",
+            "needs_quick.py",
         )
     ),
     HERE / "dump.py",
-    HERE / "cache.py",
+    HERE / "quick.py",
 )
 # every dump file a step makes; MADE records each one a step of this stamp moved in
 FILES = (
@@ -87,6 +97,29 @@ REFUSED, FAILED = 2, 1
 
 def sha1(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
+
+
+# SRCHASH over no file at all: this port's (``sha1`` of no lines) and the installed
+# shell's (``xargs shasum`` with no file reads standard input, so one ``-`` line); a
+# dump stamped with either (or with nothing) ran on no source tree
+EMPTY_SRCHASHES = frozenset({sha1(b""), sha1(f"{sha1(b'')}  -\n".encode())})
+
+
+def source_refusal(source: Path) -> str | None:
+    """Why ``source`` is no tree a dump can run (``None``: it is)."""
+    pkg = source / "mtg-utils" / "src" / "mtg_utils"
+    if not source.is_dir():
+        return f"the source {source} does not exist"
+    if not pkg.is_dir():
+        return f"the source {source} holds no mtg-utils/src/mtg_utils package"
+    if not any(pkg.rglob("*.py")):
+        return f"the source {source}'s mtg-utils/src/mtg_utils holds no .py file"
+    return None
+
+
+def empty_srchash(value: str | None) -> bool:
+    """A ``SRCHASH`` stamp that names no source (missing, empty, or no file hashed)."""
+    return not value or value in EMPTY_SRCHASHES
 
 
 def sha256_file(p: Path) -> str:
@@ -153,6 +186,7 @@ def run_worker(
         "PYTHONHASHSEED": "0",
         **(env or {}),
     }
+    run_env.update(kit_cache.NO_NETWORK)
     cmd = [sys.executable, str(WORKERS / script), *args]
     if timed and Path("/usr/bin/time").exists():
         cmd = ["/usr/bin/time", "-l", *cmd]
@@ -165,6 +199,7 @@ def run_worker(
             stderr=subprocess.STDOUT,
             cwd=source / "mtg-utils",
             env=run_env,
+            pass_fds=kit_lock.pass_fds(),
             check=False,
         ).returncode
 
@@ -245,11 +280,25 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
     """``dump.sh <root> <out> [noneeds | quick]``: 0 done, 1 failed, 2 refused."""
     if mode not in ("", "noneeds", "quick"):
         raise ValueError(mode)
+    why = source_refusal(source)
+    if why:
+        _err(f"REFUSED: {why}")
+        return REFUSED
     out.mkdir(parents=True, exist_ok=True)
     out, source = out.resolve(), source.resolve()
     kit_cache.refuse(cache)
+    why, notes = kit_cache.phase_refusal(cache, source)
+    if why:
+        _err(f"REFUSED: {why}")
+        return REFUSED
+    for note in notes:
+        _say(note)
+    src_hash = srchash(source)
+    if empty_srchash(src_hash):
+        _err(f"REFUSED: the source {source} hashes no file (an empty SRCHASH)")
+        return REFUSED
     stamps = {
-        "SRCHASH": srchash(source),
+        "SRCHASH": src_hash,
         "KITHASH": kithash(),
         "DATA": kit_cache.data_stamp(cache),
     }

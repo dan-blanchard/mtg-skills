@@ -1,30 +1,37 @@
-"""List (or, with ``delete``, remove) whole-pool dump data that is no longer needed.
+"""List (or, with ``delete``, remove) whole-pool dump folders no longer needed, inside
+the work root only.
 
 The installed ``dump_cleanup.py`` named the coordinator's slice folders by pattern and
 kept a hand-listed set of baselines; those names are one session's conventions, not a
-rule, so here the caller names them: the folders to clean, and which baselines to keep.
+rule, so here the caller names the folders to clean. The rules:
 
-Only: stamped dump folders (a folder holding ``SRCHASH``) under the folders given, loose
-dump files by name (``DUMP``, over 1 MB, not links) beside them, and, with
-``baselines=True``, every folder of ``<root>/baselines/`` not named in ``keep``. Never:
-the work root's private cache or baselines through a folder given, anything outside the
-folders named, a link, or a file of another kind (each such file over 3 MB is listed as
-kept, so nothing large is missed silently).
+- NEVER OUTSIDE THE WORK ROOT. Every folder given must resolve inside the resolved work
+  root, and must not itself be a symbolic link; no option overrides that.
+- A DUMP is a folder holding the kit's own stamps, ``SRCHASH``, ``KITHASH`` and
+  ``MADE`` (regular files); it is removed whole. A dump folder holding a file named
+  ``KEEP`` is never removed (listed as kept). Nothing else is removed: no loose file,
+  whatever its name, and nothing reached through a link.
+- The private cache (``<root>/cache``) is never walked; the baselines
+  (``<root>/baselines``) are walked only for the trees named one by one
+  (``baselines``), each of which must be a dump; there is no "every baseline not kept".
+- The dry run is the default: it prints exactly what ``delete`` would remove, with
+  sizes. The CLI holds the account's dump lock around it, so it never removes a folder
+  a dump is writing.
 """
 
 from __future__ import annotations
 
-import re
 import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-DUMP = re.compile(
-    r"^(v?pool|poolx|linkvals|lanes|lanesall|needs|linkfacts|links|facts|corr|iso|guard|"
-    r"rtuner|identity|tun|labels|fix4)([-.].*)?\.(json|json\.gz|jsonl|jsonl\.gz)$"
-)
-LOOSE_MIN = 1_000_000
+STAMPS = ("SRCHASH", "KITHASH", "MADE")
+KEEP = "KEEP"
 KEPT_LIST_MIN = 3_000_000
+
+
+class CleanupError(Exception):
+    """A folder ``cleanup`` refuses to touch."""
 
 
 def size(p: Path) -> int:
@@ -35,65 +42,104 @@ def size(p: Path) -> int:
     )
 
 
+def is_dump(d: Path) -> bool:
+    """A folder holding the kit's own stamps (``STAMPS``, regular files)."""
+    return not d.is_symlink() and all(
+        (d / s).is_file() and not (d / s).is_symlink() for s in STAMPS
+    )
+
+
+def _inside(root: Path, given: Path) -> Path:
+    if given.is_symlink():
+        raise CleanupError(f"REFUSED: {given} is a symbolic link")
+    p = given.resolve()
+    if not (p == root or root in p.parents):
+        raise CleanupError(f"REFUSED: {p} is not inside the work root {root}")
+    if not p.is_dir():
+        raise CleanupError(f"REFUSED: {p} is no folder")
+    return p
+
+
 def targets(
-    root: Path, dirs: Iterable[Path], *, baselines: bool, keep: Iterable[str]
-) -> tuple[list[Path], list[Path]]:
-    """(what would be removed, large files kept)."""
-    protected = {(root / "baselines").resolve(), (root / "cache").resolve()}
+    root: Path, dirs: Iterable[Path], *, baselines: Iterable[str] = ()
+) -> tuple[list[Path], list[Path], list[Path]]:
+    """(dump folders to remove, dump folders kept by ``KEEP``, large files kept)."""
+    root = root.resolve()
+    protected = {root / "baselines", root / "cache"}
     out: list[Path] = []
+    keep: list[Path] = []
     kept: list[Path] = []
+
+    def take(d: Path) -> None:
+        if d not in out and d not in keep:
+            (keep if (d / KEEP).exists() else out).append(d)
+
     for given in dirs:
-        stack = [given.resolve()]
+        stack = [_inside(root, Path(given))]
         while stack:
             d = stack.pop()
             if d in protected or d.is_symlink():
                 continue
-            if (d / "SRCHASH").exists():
-                out.append(d)
+            if is_dump(d):
+                take(d)
                 continue
             for p in sorted(d.iterdir()):
                 if p.is_symlink():
                     continue
                 if p.is_dir():
                     stack.append(p)
-                elif DUMP.match(p.name) and p.stat().st_size > LOOSE_MIN:
-                    out.append(p)
                 elif p.stat().st_size > KEPT_LIST_MIN:
                     kept.append(p)
-    if baselines:
-        keep = set(keep)
-        b = root / "baselines"
-        if b.is_dir():
-            out += [p for p in sorted(b.iterdir()) if p.is_dir() and p.name not in keep]
-    return out, kept
+    for tree in baselines:
+        if not tree or "/" in tree or tree in (".", ".."):
+            raise CleanupError(f"REFUSED: {tree!r} is no baseline name")
+        d = root / "baselines" / tree
+        if d.is_symlink() or not d.is_dir() or not is_dump(d):
+            raise CleanupError(f"REFUSED: {d} is no baseline dump of this root")
+        take(d)
+    return out, keep, kept
 
 
 def cleanup(
     root: Path,
     dirs: Iterable[Path],
     *,
-    baselines: bool = False,
-    keep: Iterable[str] = (),
+    baselines: Iterable[str] = (),
     delete: bool = False,
     say: Callable[[str], object] = print,
 ) -> int:
-    dirs = [Path(d) for d in dirs]
-    out, kept = targets(root, dirs, baselines=baselines, keep=keep)
+    """List what ``delete`` removes (the default), or remove it. 2: refused."""
+    root = root.resolve()
+    try:
+        out, keep, kept = targets(root, [Path(d) for d in dirs], baselines=baselines)
+    except CleanupError as exc:
+        say(str(exc))
+        return 2
     total = sum(size(t) for t in out)
-    say(f"{len(out)} targets, {total / 1e9:.2f} GB")
+    verb = "to remove" if delete else "that --delete would remove"
+    say(f"{len(out)} dump folders {verb}, {total / 1e9:.2f} GB")
     for t in out:
         say(f"  {size(t) / 1e6:.0f}MB {t}")
-    say(f"large files KEPT: {len(kept)}, {sum(map(size, kept)) / 1e9:.2f} GB")
+    say(f"dump folders KEPT (a {KEEP} file): {len(keep)}")
+    for t in keep:
+        say(f"  keep {size(t) / 1e6:.0f}MB {t}")
+    say(
+        f"large files KEPT (never removed): {len(kept)}, "
+        f"{sum(map(size, kept)) / 1e9:.2f} GB"
+    )
     for p in kept:
         say(f"  keep {size(p) / 1e6:.0f}MB {p}")
-    if delete:
-        allowed = [d.resolve() for d in dirs] + [(root / "baselines").resolve()]
-        for t in out:
-            if not any(t == a or a in t.parents for a in allowed):
-                raise AssertionError(f"{t} is outside the folders given")
-            if t.is_dir():
-                shutil.rmtree(t)
-            else:
-                t.unlink()
-        say("deleted")
+    if not delete:
+        return 0
+    for t in out:  # checked again just before each removal
+        if (
+            t.is_symlink()
+            or root not in t.resolve().parents
+            or not is_dump(t)
+            or (t / KEEP).exists()
+        ):
+            say(f"REFUSED: {t} changed since it was listed; nothing more removed")
+            return 2
+        shutil.rmtree(t)
+    say("deleted")
     return 0

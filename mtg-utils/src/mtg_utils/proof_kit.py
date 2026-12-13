@@ -14,12 +14,15 @@ moved between two dumps. See ``docs/proof-kit.md``.
     proof-kit cmp pool|facts|lanes|needs <a> <b>   # one dump file against another
     proof-kit duck-build|duck-diff|duck-query|duck-proof ...  # DuckDB tables
     proof-kit adopt --prove <old dump> <new dump> | adopt <old baseline>...
-    proof-kit cleanup <dir>... [--baselines --keep <tree>...] [--delete]
-    proof-kit card "<name>" ...                 # oracle text and rulings, local data
+    proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
+    proof-kit card "<name>" ...                 # oracle text and rulings (see below)
     proof-kit kithash
 
 The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
-``~/mtg-skills-work/proof-kit``: its private cache, its baselines and its lock.
+``~/mtg-skills-work/proof-kit``: its private cache and its baselines. The dump lock is
+one per user account (``proof-kit.lock`` in the real mtg-skills cache root, or in
+``$MTG_SKILLS_PROOF_KIT_LOCK_DIR``), taken by ``dump``, ``quick``, ``baseline``,
+``adopt`` and ``cleanup``, and held by every worker they start.
 """
 
 from __future__ import annotations
@@ -36,11 +39,11 @@ from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import cleanup as kit_cleanup
 from mtg_utils._proof_kit.cmp import cmp
 from mtg_utils._proof_kit.dump import dump, kithash
-from mtg_utils._proof_kit.lock import LockTimeout, held
+from mtg_utils._proof_kit.lock import DUMP_LOCK, LockTimeout, held, lock_path
 from mtg_utils._proof_kit.quick import quick
 from mtg_utils._proof_kit.quick_verdict import quick_verdict
 from mtg_utils._proof_kit.roots import RootError, checkout, proof_kit_root
-from mtg_utils._proof_kit.sources import Source, baseline
+from mtg_utils._proof_kit.sources import Source, SourceError, baseline
 from mtg_utils._proof_kit.verdict import verdict
 
 DUCK = Path(__file__).resolve().parent / "_proof_kit" / "duck"
@@ -100,7 +103,8 @@ def _cache(root: Path) -> Path:
 
 
 def _locked(args: argparse.Namespace, root: Path, what: str):  # noqa: ANN202
-    return held(root / "dump.lock", what, wait=args.wait)
+    """The account's one dump lock (whatever the root), for the whole command."""
+    return held(lock_path(DUMP_LOCK), f"{what} (root {root})", wait=args.wait)
 
 
 def cmd_dump(args: argparse.Namespace, root: Path) -> int:
@@ -156,34 +160,36 @@ def cmd_duck(args: argparse.Namespace, _root: Path) -> int:
 
 
 def cmd_adopt(args: argparse.Namespace, root: Path) -> int:
-    if args.prove:
-        if len(args.dirs) != 2:
-            print(
-                "adopt --prove <old kit's full dump> <this kit's full dump of the "
-                "same tree>"
-            )
-            return 2
-        return kit_adopt.prove(root, Path(args.dirs[0]), Path(args.dirs[1]))
-    rc = 0
-    for d in args.dirs:
-        rc = max(rc, kit_adopt.adopt(root, Path(d)))
-    return rc
+    if args.prove and len(args.dirs) != 2:
+        print(
+            "adopt --prove <old kit's full dump> <this kit's full dump of the same "
+            "tree>"
+        )
+        return 2
+    with _locked(args, root, "adopt"):
+        if args.prove:
+            return kit_adopt.prove(root, Path(args.dirs[0]), Path(args.dirs[1]))
+        repo = checkout()
+        rc = 0
+        for d in args.dirs:
+            rc = max(rc, kit_adopt.adopt(root, Path(d), repo=repo))
+        return rc
 
 
 def cmd_cleanup(args: argparse.Namespace, root: Path) -> int:
-    return kit_cleanup.cleanup(
-        root,
-        [Path(d) for d in args.dirs],
-        baselines=args.baselines,
-        keep=args.keep,
-        delete=args.delete,
-    )
+    with _locked(args, root, "cleanup"):
+        return kit_cleanup.cleanup(
+            root,
+            [Path(d) for d in args.dirs],
+            baselines=args.baseline,
+            delete=args.delete,
+        )
 
 
 def cmd_card(args: argparse.Namespace, _root: Path) -> int:
-    """The installed ``card.sh``: ``scryfall-lookup`` and ``rulings-lookup`` per name,
-    read
-    from the local MTGJSON card data (no network), nothing kept."""
+    """The installed ``card.sh``: per name, oracle text and rulings
+    (``scryfall-lookup``, ``rulings-lookup``), read from the local card data first; a
+    name it lacks is asked of Scryfall (the normal tools, under your normal cache)."""
     bindir = Path(sys.executable).parent
     for name in args.names:
         print(f"### {name}", flush=True)
@@ -268,13 +274,24 @@ def parser() -> argparse.ArgumentParser:
     )
     s.add_argument("dirs", nargs="+")
     s.set_defaults(func=cmd_adopt)
-    s = sub.add_parser("cleanup", help="list (or delete) dump data no longer needed")
-    s.add_argument("dirs", nargs="*")
-    s.add_argument("--baselines", action="store_true", help="baselines not kept, too")
-    s.add_argument("--keep", nargs="*", default=[], help="baseline trees to keep")
-    s.add_argument("--delete", action="store_true")
+    s = sub.add_parser(
+        "cleanup", help="list (or delete) dump folders inside the work root"
+    )
+    s.add_argument("dirs", nargs="*", help="folders inside the work root to clean")
+    s.add_argument(
+        "--baseline",
+        action="append",
+        default=[],
+        metavar="TREE",
+        help="a baseline to remove, named one by one (<root>/baselines/<TREE>)",
+    )
+    s.add_argument("--delete", action="store_true", help="remove (default: list)")
     s.set_defaults(func=cmd_cleanup)
-    s = sub.add_parser("card", help="oracle text and rulings of several cards")
+    s = sub.add_parser(
+        "card",
+        help="oracle text and rulings of several cards (local data first, then "
+        "Scryfall under your normal cache)",
+    )
     s.add_argument("names", nargs="+")
     s.set_defaults(func=cmd_card)
     s = sub.add_parser("kithash", help="this kit's KITHASH")
@@ -287,7 +304,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         root = proof_kit_root(args.root)
         sys.exit(args.func(args, root))
-    except (RootError, kit_cache.CacheError, LockTimeout) as exc:
+    except (RootError, kit_cache.CacheError, LockTimeout, SourceError) as exc:
         print(exc, file=sys.stderr)
         sys.exit(2)
 

@@ -1,15 +1,24 @@
-"""One heavy run at a time, whoever starts it: a lock file in the work root.
+"""One heavy run at a time on this machine, whoever starts it and whatever its root.
 
 In place of the installed kit's ``pgrep`` guard (a process-name pattern that waited up
-to an hour for any other dump): ``held`` takes an exclusive ``flock`` on
-``<root>/<name>``, waiting (``wait`` seconds, then ``LockTimeout``) while another
-process holds it. The kernel drops the lock when its holder dies, so a killed run never
-leaves it taken. The holder writes who it is into the file, and a waiter prints it once.
+to an hour for any other dump): ``held`` takes an exclusive ``flock`` on a lock file,
+waiting (``wait`` seconds, then ``LockTimeout``) while another process holds it. The
+holder writes who it is into the file, and a waiter prints it once.
 
-The proof kit takes ``dump.lock`` (a full, quick or baseline dump: never two dumps on
-this machine, the owner's 7 GB budget being one dump's); ``precon-score`` takes
-``precon-score.lock`` in its own root (one scoring run at a time). The two do not
-exclude each other: a scoring run and a dump may overlap, as they did before.
+ONE LOCK FILE PER USER ACCOUNT, not per work root (``lock_path``): ``proof-kit.lock``
+(a full, quick or baseline dump, and ``adopt`` and ``cleanup``: never two at once on
+this machine, the owner's 7 GB budget being one dump's) and ``precon-score.lock`` (one
+scoring run at a time), both in the user's real mtg-skills cache root as the password
+database names it (``_kit_guard.account_cache_root``, so a changed ``HOME`` does not
+move it), or in ``$MTG_SKILLS_PROOF_KIT_LOCK_DIR`` where set (the tests). A lock file
+is no card data, and no worker sees that folder. The two locks do not exclude each
+other: a scoring run and a dump may overlap, as they did before.
+
+THE WORKERS HOLD THE LOCK TOO. An ``flock`` belongs to the open file description, which
+a child process shares when it inherits the descriptor: every subprocess a locked run
+starts is given it (``pass_fds()``), so a holder killed with its workers still running
+does not free the lock. The lock is free when the last process holding the description
+exits (or the holder releases it after its workers finished).
 """
 
 from __future__ import annotations
@@ -21,8 +30,28 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from mtg_utils._proof_kit.workers._kit_guard import account_cache_root
+
+LOCK_DIR_ENV = "MTG_SKILLS_PROOF_KIT_LOCK_DIR"
+DUMP_LOCK = "proof-kit"
+SCORE_LOCK = "precon-score"
 WAIT_SECONDS = 3600  # the installed guard's limit: an hour
 POLL_SECONDS = 15  # the installed guard's poll
+
+
+# the descriptors of the locks this process holds, handed to every worker it starts
+_HELD: list[int] = []
+
+
+def lock_path(name: str) -> Path:
+    """The account's one lock file ``<name>.lock`` (``DUMP_LOCK``, ``SCORE_LOCK``)."""
+    where = os.environ.get(LOCK_DIR_ENV)
+    return (Path(where) if where else account_cache_root()) / f"{name}.lock"
+
+
+def pass_fds() -> tuple[int, ...]:
+    """The lock descriptors this process holds, for ``subprocess``'s ``pass_fds``."""
+    return tuple(_HELD)
 
 
 class LockTimeout(Exception):  # noqa: N818 - a timeout, not an error of the caller's
@@ -59,9 +88,11 @@ def held(
                 time.sleep(poll)
         os.ftruncate(fd, 0)
         os.pwrite(fd, f"pid {os.getpid()} {what} since {time.ctime()}\n".encode(), 0)
+        _HELD.append(fd)
         try:
             yield
         finally:
+            _HELD.remove(fd)
             os.ftruncate(fd, 0)
             fcntl.flock(fd, fcntl.LOCK_UN)
     finally:

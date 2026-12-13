@@ -3,6 +3,7 @@ merge proof: ``docs/proof-kit.md``, the quick mode's blind spots)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from mtg_utils._proof_kit.dump import (
     date_line,
     dump,
     run_worker,
+    source_refusal,
     stamp,
 )
 from mtg_utils._proof_kit.sources import git
@@ -62,6 +64,10 @@ def quick(
 ) -> int:
     """``dump_quick.sh <root> <out> <baseline dir> [<tree>]``: a QUICK dump, for
     in-between comparisons only (never a merge proof; docs/proof-kit.md)."""
+    why = source_refusal(source)
+    if why:
+        _err(f"REFUSED: {why}")
+        return REFUSED
     source, out, base = source.resolve(), out.resolve(), base.resolve()
     baselines = (root / "baselines").resolve()
     if out == baselines or baselines in out.parents:
@@ -246,7 +252,9 @@ def quick(
         if log.exists():
             for line in log.read_text(errors="replace").splitlines():
                 if "real" in line or "maximum resident" in line:
-                    _say(f"  {name}:{' '.join(line.split())}")
+                    # dump_quick.sh's `tr -s ' '`: runs of spaces squeezed, the
+                    # leading one kept
+                    _say(f"  {name}:{re.sub(' +', ' ', line)}")
     _say(f"quick dump done: {out} (QUICK, no DONE)")
     if notvalid:
         _say(notvalid)
