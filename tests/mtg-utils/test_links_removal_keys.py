@@ -565,27 +565,31 @@ def test_the_removal_preset_counts_targeted_removal(name, in_count):
 @pytest.mark.parametrize(
     ("name", "burn"),
     [
+        # damage that can hit a player (the owner's ruling of 2026-12-14, "Damage
+        # that can hit a player"): "Lightning Bolt deals 3 damage to any target."
         ("Lightning Bolt", True),
-        # creature-only damage, by the removal key's damage link
-        ("Shock", True),
-        # damage to a player or planeswalker, by ``direct_damage``
+        # "Whenever another creature you control enters, Purphoros deals 2 damage
+        # to each opponent."
+        ("Purphoros, God of the Forge", True),
+        # "Earthquake deals X damage to each creature without flying and each
+        # player."
+        ("Earthquake", True),
+        # "Lava Axe deals 5 damage to target player or planeswalker."
         ("Lava Axe", True),
-        # a destroy is no burn (the coordinator's G125 (3))
-        # a damage sweep, damage by its text (the coordinator's G132 (2)):
-        # "Pyroclasm deals 2 damage to each creature."
-        ("Pyroclasm", True),
-        # a ledger row's damage: "X damage to target creature and each other
-        # creature that shares a color with it"
-        ("Brightflame", True),
+        # damage that can only hit creatures is removal or a board wipe, no burn:
+        # "Abrade deals 3 damage to target creature."
+        ("Abrade", False),
+        # "Blasphemous Act deals 13 damage to each creature."
+        ("Blasphemous Act", False),
+        ("Pyroclasm", False),
+        # a destroy is no burn: "Destroy target creature."
         ("Murder", False),
-        ("Ohran Viper", False),
-        ("Condemn", False),
         # a fight is no burn: "Target creature you control fights target creature
         # you don't control"
         ("Prey Upon", False),
     ],
 )
-def test_the_burn_preset_is_damage(name, burn):
+def test_the_burn_preset_is_damage_that_can_hit_a_player(name, burn):
     assert get_preset("burn").matches(test_card(name)) is burn
 
 

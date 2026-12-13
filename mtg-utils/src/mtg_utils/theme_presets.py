@@ -730,17 +730,6 @@ def _removal_label_concept(card: dict) -> bool:
     return is_removal(card)
 
 
-def _damage_sweep_concept(card: dict) -> bool:
-    """concept arm for the 'burn' preset: a sweep by damage
-    (``links.labels.damages_all``: Pyroclasm, Klauth's Will), damage by its text
-    (the coordinator's G132 (2)); a single-target damage is the ``removal``
-    key's ``damage`` subject."""
-    from mtg_utils._analysis.links.deaths import card_leave_links
-    from mtg_utils._analysis.links.labels import damages_all
-
-    return any(damages_all(link) for link in card_leave_links(card))
-
-
 def _toughness_debuff_concept(card: dict) -> bool:
     """concept arm for the 'removal' preset: a debuff that lowers a creature's
     toughness (``lanes.toughness_debuff`` — a creature at 0 toughness dies, CR
@@ -3012,30 +3001,30 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Malik, Grim Manipulator",
         ),
     ),
-    # Burn: direct damage to a creature, player, planeswalker or battle. Union
-    # of `direct_damage` (CR 120.1 — a DealDamage / DamageEachPlayer /
-    # DamageAll effect that reaches a PLAYER — Lightning Bolt, Fanatic of
-    # Mogis), the `removal` key's `damage` subject (a creature-only bolt like
-    # Shock; the coordinator's G125 (3), ADR-0070's "the removal lanes become
-    # labels, part three") and a damage sweep (`labels.damages_all`: G132 (2)),
-    # so a destroy-only removal (Murder) is no burn. Granted damage (Arc
-    # Spitter, Lavamancer's Skill) is read by the links as any other.
+    # Burn: damage that can hit a PLAYER (the owner's ruling of 2026-12-14,
+    # "Damage that can hit a player"): `direct_damage` (CR 120.1 — a DealDamage
+    # / DamageEachPlayer / DamageAll effect whose recipient can be a player: any
+    # target, a target player or opponent, each opponent, each player —
+    # Lightning Bolt; Purphoros, God of the Forge; Earthquake). Damage that can
+    # only hit creatures or other permanents (Abrade, Blasphemous Act) is
+    # removal or a board wipe, served by those pages; a destroy-only removal
+    # (Murder) and a fight are no burn either.
     Preset(
         name="burn",
         description=(
-            "Deals direct damage to a creature, player, planeswalker, or any target."
+            "Deals damage that can hit a player: any target, a target player or "
+            "opponent, each opponent, or each player."
         ),
-        # Direct damage by its own description (the coordinator's G125 (3) and
-        # G132 (2)): damage to a player (``direct_damage``), the ``removal``
-        # key's damage (its ``damage`` subject, the ledger's damage rows too) and
-        # a damage sweep (a concept arm over the wipe label's damage links),
-        # never a destroy-only removal (Murder) the whole key would bring in, a
-        # fight or damage to your own permanents only.
         signal_keys=("direct_damage",),
-        signal_idents=("removal|you|damage",),
-        concept=_damage_sweep_concept,
-        should_match=("Lightning Bolt", "Shock"),
+        should_match=(
+            "Lightning Bolt",
+            "Shock",
+            "Purphoros, God of the Forge",
+            "Earthquake",
+        ),
         should_not_match=(
+            "Abrade",
+            "Blasphemous Act",
             "Murder",
             "Counterspell",
             "Llanowar Elves",
