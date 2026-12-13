@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.deaths import _recovered_side, card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
@@ -15,6 +15,8 @@ from mtg_utils._analysis.links.labels import (
     sweeps_for_a_row,
 )
 from mtg_utils._card_ir.clause_grammar import names_your_own_target
+from mtg_utils._card_ir.recovery import YOUR_TARGET
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -97,6 +99,24 @@ def test_a_recovered_target_you_control_is_yours():
     (link,) = _creature_damage("Simulacrum")
     assert link.whose == "yours"
     assert not removes_one(link)
+
+
+def test_the_wider_walk_reads_a_recovered_target_you_control_as_yours():
+    """The wider walk's side of a recovered clause (``deaths._recovered_side``,
+    read for a destroy of a noncreature permanent and for damage to a
+    planeswalker or battle) reads the recovery's ``YourTarget`` as
+    :func:`deaths._recovered_link` does: Simulacrum's clause ("deals damage to
+    target creature you control …"), yours. No card of the bulk has a link
+    that only this read decides at v0.133.0 (five carry the mark; each one's
+    links are equal with the read off), so the clause itself is read here."""
+    (tree,) = trees_for(test_card("Simulacrum"))
+    sides = [
+        _recovered_side(unit, cnode)
+        for unit in tree.units
+        for cnode in unit.effects
+        if YOUR_TARGET in cnode.subject
+    ]
+    assert sides == ["yours"]
 
 
 @pytest.mark.parametrize(
